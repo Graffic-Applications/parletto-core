@@ -1,23 +1,29 @@
-<div class="chat-rooms-container">
-  <h2>Chat Rooms</h2>
-  
-  <% if @chat_rooms.any? %>
-    <div class="chat-rooms-list">
-      <% @chat_rooms.each do |chat_room| %>
-        <div class="chat-room-card">
-          <h3><%= link_to chat_room.name, chat_room_path(chat_room), class: "chat-room-link" %></h3>
-          <p class="message-count"><%= pluralize(chat_room.messages.count, 'message') %></p>
-          <p class="created-at">Created <%= time_ago_in_words(chat_room.created_at) %> ago</p>
+<div class="welcome-container">
+  <div class="welcome-content">
+    <div class="welcome-icon">💬</div>
+    <h1>Welcome to Chat App</h1>
+    <p>Select a channel from the sidebar to start chatting, or create a new one.</p>
+    
+    <% if @chat_rooms.any? %>
+      <div class="recent-channels">
+        <h3>Recent Channels</h3>
+        <div class="channels-preview">
+          <% @chat_rooms.limit(3).each do |chat_room| %>
+            <div class="channel-preview">
+              <span class="channel-hash">#</span>
+              <span class="channel-name"><%= chat_room.name %></span>
+              <span class="message-count"><%= chat_room.messages.count %></span>
+            </div>
+          <% end %>
         </div>
-      <% end %>
-    </div>
-  <% else %>
-    <div class="empty-state">
-      <p>No chat rooms yet. <%= link_to "Create the first one!", new_chat_room_path, class: "create-link" %></p>
-    </div>
-  <% end %>
-  
-  <div class="actions">
-    <%= link_to "Create New Chat Room", new_chat_room_path, class: "btn btn-primary" %>
+      </div>
+    <% else %>
+      <div class="get-started">
+        <h3>Get Started</h3>
+        <p>Create your first channel to start chatting with your team.</p>
+        <button data-action="click->modal#open" class="btn btn-primary">Create Channel</button>
+      </div>
+    <% end %>
   </div>
 </div>
+

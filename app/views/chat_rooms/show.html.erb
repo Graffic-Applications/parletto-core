@@ -1,30 +1,44 @@
 <div class="chat-room-container">
   <div class="chat-header">
-    <h2><%= @chat_room.name %></h2>
-    <%= link_to "← Back to Chat Rooms", chat_rooms_path, class: "back-link" %>
+    <div class="channel-info">
+      <span class="channel-hash">#</span>
+      <h2><%= @chat_room.name %></h2>
+    </div>
+    <div class="channel-actions">
+      <span class="member-count"><%= @chat_room.messages.count %> messages</span>
+    </div>
   </div>
   
   <div class="messages-container" id="messages">
-    <% @messages.each do |message| %>
-      <div class="message">
-        <div class="message-header">
-          <strong><%= message.user.name %></strong>
-          <span class="timestamp"><%= message.created_at.strftime("%H:%M") %></span>
+    <% if @messages.any? %>
+      <% @messages.each do |message| %>
+        <div class="message">
+          <div class="message-avatar">
+            <div class="avatar"><%= message.user.name.first.upcase %></div>
+          </div>
+          <div class="message-content-wrapper">
+            <div class="message-header">
+              <strong class="message-author"><%= message.user.name %></strong>
+              <span class="timestamp"><%= message.created_at.strftime("%b %d, %H:%M") %></span>
+            </div>
+            <div class="message-content">
+              <%= message.content %>
+            </div>
+          </div>
         </div>
-        <div class="message-content">
-          <%= message.content %>
-        </div>
+      <% end %>
+    <% else %>
+      <div class="empty-messages">
+        <p>No messages yet. Start the conversation!</p>
       </div>
     <% end %>
   </div>
   
   <div class="message-form">
     <%= form_with model: [@chat_room, @message], local: true, class: "new-message-form" do |form| %>
-      <div class="form-group">
-        <%= form.text_area :content, placeholder: "Type your message...", class: "message-input", rows: 3 %>
-      </div>
-      <div class="form-actions">
-        <%= form.submit "Send Message", class: "btn btn-primary" %>
+      <div class="message-input-wrapper">
+            <%= form.text_area :content, placeholder: "Message ##{@chat_room.name}", class: "message-input", rows: 1 %>
+        <%= form.submit "Send", class: "send-button" %>
       </div>
     <% end %>
   </div>

@@ -8,6 +8,9 @@ class ApplicationController < ActionController::Base
   # Authentication helpers
   helper_method :current_user, :logged_in?
   
+  # Load chat rooms for sidebar
+  before_action :load_chat_rooms_for_sidebar, if: :logged_in?
+  
   private
   
   def current_user
@@ -36,5 +39,9 @@ class ApplicationController < ActionController::Base
       flash[:danger] = "Please log in to access this page."
       redirect_to login_path
     end
+  end
+  
+  def load_chat_rooms_for_sidebar
+    @chat_rooms = ChatRoom.all.order(:name)
   end
 end

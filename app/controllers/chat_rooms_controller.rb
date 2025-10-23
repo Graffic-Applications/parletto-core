@@ -11,17 +11,19 @@ class ChatRoomsController < ApplicationController
     @message = Message.new
   end
 
-  def new
-    @chat_room = ChatRoom.new
-  end
-
   def create
     @chat_room = ChatRoom.new(chat_room_params)
     
     if @chat_room.save
-      redirect_to @chat_room, notice: 'Chat room was successfully created.'
+      respond_to do |format|
+        format.html { redirect_to @chat_room, notice: 'Chat room was successfully created.' }
+        format.json { render json: { success: true, chat_room: @chat_room, redirect_url: chat_room_path(@chat_room) } }
+      end
     else
-      render :new
+      respond_to do |format|
+        format.html { render :new }
+        format.json { render json: { success: false, errors: @chat_room.errors.full_messages } }
+      end
     end
   end
 

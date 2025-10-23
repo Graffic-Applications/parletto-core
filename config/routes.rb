@@ -10,7 +10,7 @@ Rails.application.routes.draw do
   delete 'logout', to: 'sessions#destroy'
   
   resources :users, only: [:new, :create]
-  resources :chat_rooms do
+  resources :chat_rooms, except: [:new] do
     resources :messages, only: [:create]
   end
 
