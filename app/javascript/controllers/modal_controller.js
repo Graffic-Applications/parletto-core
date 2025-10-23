@@ -5,13 +5,15 @@ export default class extends Controller {
   static values = { url: String };
 
   open() {
-    this.modalTarget.style.display = "block";
+    this.modalTarget.classList.remove("hidden");
+    this.modalTarget.classList.add("flex");
     document.body.style.overflow = "hidden";
     this.clearErrors();
   }
 
   close() {
-    this.modalTarget.style.display = "none";
+    this.modalTarget.classList.add("hidden");
+    this.modalTarget.classList.remove("flex");
     document.body.style.overflow = "auto";
     this.clearErrors();
   }
@@ -70,7 +72,10 @@ export default class extends Controller {
 
   // Close modal with Escape key
   keydown(event) {
-    if (event.key === "Escape" && this.modalTarget.style.display === "block") {
+    if (
+      event.key === "Escape" &&
+      !this.modalTarget.classList.contains("hidden")
+    ) {
       this.close();
     }
   }
@@ -82,11 +87,11 @@ export default class extends Controller {
       li.textContent = error;
       this.errorListTarget.appendChild(li);
     });
-    this.errorMessagesTarget.style.display = "block";
+    this.errorMessagesTarget.classList.remove("hidden");
   }
 
   clearErrors() {
-    this.errorMessagesTarget.style.display = "none";
+    this.errorMessagesTarget.classList.add("hidden");
     this.errorListTarget.innerHTML = "";
   }
 }

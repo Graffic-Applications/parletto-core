@@ -1,27 +1,27 @@
-<div class="welcome-container">
-  <div class="welcome-content">
-    <div class="welcome-icon">💬</div>
-    <h1>Welcome to Chat App</h1>
-    <p>Select a channel from the sidebar to start chatting, or create a new one.</p>
+<div class="flex-1 flex items-center justify-center p-8">
+  <div class="text-center max-w-lg">
+    <div class="text-6xl mb-4">💬</div>
+    <h1 class="text-3xl font-bold text-gray-900 mb-4">Welcome to Chat App</h1>
+    <p class="text-lg text-gray-600 mb-8">Select a channel from the sidebar to start chatting, or create a new one.</p>
     
     <% if @chat_rooms.any? %>
-      <div class="recent-channels">
-        <h3>Recent Channels</h3>
-        <div class="channels-preview">
+      <div class="mb-8">
+        <h3 class="text-xl font-semibold text-gray-900 mb-4">Recent Channels</h3>
+        <div class="space-y-3">
           <% @chat_rooms.limit(3).each do |chat_room| %>
-            <div class="channel-preview">
-              <span class="channel-hash">#</span>
-              <span class="channel-name"><%= chat_room.name %></span>
-              <span class="message-count"><%= chat_room.messages.count %></span>
+            <div class="flex items-center p-4 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors">
+              <span class="text-purple-600 font-bold mr-3">#</span>
+              <span class="flex-1 text-gray-900 font-medium"><%= chat_room.name %></span>
+              <span class="bg-purple-600 text-white text-sm px-3 py-1 rounded-full"><%= chat_room.messages.count %></span>
             </div>
           <% end %>
         </div>
       </div>
     <% else %>
-      <div class="get-started">
-        <h3>Get Started</h3>
-        <p>Create your first channel to start chatting with your team.</p>
-        <button data-action="click->modal#open" class="btn btn-primary">Create Channel</button>
+      <div>
+        <h3 class="text-xl font-semibold text-gray-900 mb-4">Get Started</h3>
+        <p class="text-gray-600 mb-6">Create your first channel to start chatting with your team.</p>
+        <button data-action="click->modal#open" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-3 px-6 rounded-lg transition-colors">Create Channel</button>
       </div>
     <% end %>
   </div>

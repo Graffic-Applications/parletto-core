@@ -137,3 +137,6 @@ yarn-error.log*
 # Gemfile.lock
 # package-lock.json
 # yarn.lock
+
+/app/assets/builds/*
+!/app/assets/builds/.keep
