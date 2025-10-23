@@ -1,17 +1,20 @@
 Rails.application.routes.draw do
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
+  # Mount Action Cable
+  mount ActionCable.server => "/cable"
+
   # Chat application routes
   root "chat_rooms#index"
-  
+
   # Authentication routes
-  get    'login',  to: 'sessions#new'
-  post   'login', to: 'sessions#create'
-  delete 'logout', to: 'sessions#destroy'
-  
-  resources :users, only: [:new, :create]
-  resources :chat_rooms, except: [:new] do
-    resources :messages, only: [:create]
+  get    "login",  to: "sessions#new"
+  post   "login", to: "sessions#create"
+  delete "logout", to: "sessions#destroy"
+
+  resources :users, only: [ :new, :create ]
+  resources :chat_rooms, except: [ :new ] do
+    resources :messages, only: [ :create ]
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

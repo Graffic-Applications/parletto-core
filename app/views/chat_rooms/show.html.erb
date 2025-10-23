@@ -1,4 +1,6 @@
-<div class="h-full flex flex-col bg-white">
+<div class="h-full flex flex-col bg-white" 
+     data-controller="chat-room" 
+     data-chat-room-chat-room-id-value="<%= @chat_room.id %>">
   <div class="bg-purple-800 text-white p-4 flex justify-between items-center border-b border-purple-900 flex-shrink-0">
     <div class="flex items-center gap-2">
       <span class="text-purple-300 font-bold text-xl">#</span>
@@ -9,26 +11,13 @@
     </div>
   </div>
   
-  <div class="flex-1 overflow-y-auto p-4 bg-gray-50" id="messages">
+  <div class="flex-1 overflow-y-auto p-4 bg-gray-50" 
+       data-chat-room-target="messages" 
+       id="messages">
     <% if @messages.any? %>
       <div class="space-y-4">
         <% @messages.each do |message| %>
-          <div class="flex gap-3">
-            <div class="flex-shrink-0">
-              <div class="w-9 h-9 bg-purple-600 text-white rounded flex items-center justify-center font-bold text-sm">
-                <%= message.user.name.first.upcase %>
-              </div>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <strong class="text-gray-900 text-sm font-semibold"><%= message.user.name %></strong>
-                <span class="text-gray-500 text-xs"><%= message.created_at.strftime("%b %d, %H:%M") %></span>
-              </div>
-              <div class="text-gray-800 text-sm leading-relaxed">
-                <%= message.content %>
-              </div>
-            </div>
-          </div>
+          <%= render 'messages/message', message: message %>
         <% end %>
       </div>
     <% else %>
@@ -39,8 +28,18 @@
   </div>
   
   <div class="p-4 bg-white border-t border-gray-200 flex-shrink-0">
-    <%= form_with model: [@chat_room, @message], local: true, class: "flex gap-3 items-end" do |form| %>
-      <%= form.text_area :content, placeholder: "Message ##{@chat_room.name}", class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent min-h-10 max-h-32", rows: 1 %>
+    <%= form_with model: [@chat_room, @message], 
+                  local: false, 
+                  class: "flex gap-3 items-end",
+                  data: { 
+                    action: "submit->chat-room#submitForm",
+                    chat_room_target: "form"
+                  } do |form| %>
+      <%= form.text_area :content, 
+                        placeholder: "Message ##{@chat_room.name}", 
+                        class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent min-h-10 max-h-32", 
+                        rows: 1,
+                        data: { chat_room_target: "content" } %>
       <%= form.submit "Send", class: "bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex-shrink-0" %>
     <% end %>
   </div>
