@@ -6,56 +6,41 @@ export default class extends Controller {
   static values = { chatRoomId: Number };
 
   connect() {
-    console.log("Connecting to WebSocket for chat room:", this.chatRoomIdValue);
-    this.consumer = createConsumer();
-    this.subscription = this.consumer.subscriptions.create(
-      {
-        channel: "ChatRoomChannel",
-        chat_room_id: this.chatRoomIdValue,
-      },
-      {
-        connected: () => {
-          console.log("WebSocket connected successfully");
-        },
-        disconnected: () => {
-          console.log("WebSocket disconnected");
-        },
-        rejected: () => {
-          console.log("WebSocket connection rejected");
-        },
-        received: (data) => {
-          console.log("Received WebSocket message:", data);
-          this.handleMessage(data);
-        },
-      }
+    console.log(
+      "Chat room controller connected for room:",
+      this.chatRoomIdValue
     );
+    // Mark this room as read when user enters
+    this.markRoomAsRead();
   }
 
   disconnect() {
-    if (this.subscription) {
-      this.subscription.unsubscribe();
-    }
-    if (this.consumer) {
-      this.consumer.disconnect();
-    }
+    // No WebSocket connections to clean up in this controller
+    // The NotificationsController handles the single WebSocket connection
   }
 
-  handleMessage(data) {
-    // Add the new message to the messages container
-    const messageElement = document.createElement("div");
-    messageElement.innerHTML = data.message;
-
-    // Find the messages container and add the new message
-    const messagesContainer =
-      this.messagesTarget.querySelector(".space-y-4") || this.messagesTarget;
-    messagesContainer.appendChild(messageElement.firstElementChild);
-
-    // Scroll to the bottom of the messages
-    this.scrollToBottom();
-  }
+  // This method is now handled by the NotificationsController
+  // when it receives a message for the current room
 
   scrollToBottom() {
     this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
+  }
+
+  removeNoMessagesPlaceholder() {
+    // Remove the "No messages yet" placeholder if it exists
+    const noMessagesPlaceholder =
+      this.messagesTarget.querySelector(".text-center.py-12");
+    if (noMessagesPlaceholder) {
+      noMessagesPlaceholder.remove();
+    }
+
+    // Ensure we have a proper messages container
+    let messagesContainer = this.messagesTarget.querySelector(".space-y-4");
+    if (!messagesContainer) {
+      messagesContainer = document.createElement("div");
+      messagesContainer.className = "space-y-4";
+      this.messagesTarget.appendChild(messagesContainer);
+    }
   }
 
   clearForm() {
@@ -76,6 +61,9 @@ export default class extends Controller {
 
     console.log("Submitting form to:", form.action);
     console.log("Form data:", content);
+
+    // Remove the "No messages yet" placeholder if it exists (for first message)
+    this.removeNoMessagesPlaceholder();
 
     // Clear the form immediately for better UX
     this.clearForm();
@@ -101,5 +89,24 @@ export default class extends Controller {
       .catch((error) => {
         console.error("Error sending message:", error);
       });
+  }
+
+  markRoomAsRead() {
+    // Find the notifications controller and mark this room as read
+    const notificationsController =
+      this.application.getControllerForElementAndIdentifier(
+        document.body,
+        "notifications"
+      );
+
+    console.log(
+      "Notifications controller for mark as read:",
+      notificationsController
+    );
+    if (notificationsController) {
+      notificationsController.markAsRead(this.chatRoomIdValue);
+    } else {
+      console.error("Notifications controller not found!");
+    }
   }
 }

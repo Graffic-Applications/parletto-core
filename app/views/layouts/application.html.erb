@@ -24,7 +24,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body data-controller="modal" data-modal-url-value="<%= chat_rooms_path %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-gray-50">
+  <body data-controller="modal notifications" data-modal-url-value="<%= chat_rooms_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-gray-50">
     <div class="h-screen flex flex-col">
       <nav class="bg-purple-800 text-white shadow-lg flex-shrink-0">
         <div class="max-w-full mx-auto px-4 flex justify-between items-center py-3">
@@ -55,6 +55,8 @@
                     <span class="text-purple-300 font-bold mr-2 text-sm">#</span>
                     <span class="flex-1 text-sm font-medium"><%= chat_room.name %></span>
                     <span class="bg-purple-900 text-purple-300 text-xs px-2 py-1 rounded-full min-w-5 text-center"><%= chat_room.messages.count %></span>
+                    <!-- Unread count badge -->
+                    <span data-notifications-target="unreadBadge" data-room-id="<%= chat_room.id %>" class="hidden bg-red-500 text-white text-xs px-2 py-1 rounded-full min-w-5 text-center ml-2">0</span>
                   <% end %>
                 <% end %>
               <% else %>
