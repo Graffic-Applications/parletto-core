@@ -9,12 +9,6 @@ class MessagesController < ApplicationController
     @message.chat_room = @chat_room
 
     if @message.save
-      # Broadcast the message to all subscribers of this chat room
-      Rails.logger.info "MessagesController: Broadcasting message #{@message.id} to chat room #{@chat_room.id}"
-      ChatRoomChannel.broadcast_to(@chat_room, {
-        message: render_message(@message)
-      })
-
       # Broadcast notification to all users for unread count updates
       broadcast_notification_to_all_users(@message)
 

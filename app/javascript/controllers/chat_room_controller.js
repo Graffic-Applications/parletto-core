@@ -14,13 +14,7 @@ export default class extends Controller {
     this.markRoomAsRead();
   }
 
-  disconnect() {
-    // No WebSocket connections to clean up in this controller
-    // The NotificationsController handles the single WebSocket connection
-  }
-
-  // This method is now handled by the NotificationsController
-  // when it receives a message for the current room
+  disconnect() {}
 
   scrollToBottom() {
     this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
