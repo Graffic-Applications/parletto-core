@@ -1,0 +1,23 @@
+<div class="chat-rooms-container">
+  <h2>Chat Rooms</h2>
+  
+  <% if @chat_rooms.any? %>
+    <div class="chat-rooms-list">
+      <% @chat_rooms.each do |chat_room| %>
+        <div class="chat-room-card">
+          <h3><%= link_to chat_room.name, chat_room_path(chat_room), class: "chat-room-link" %></h3>
+          <p class="message-count"><%= pluralize(chat_room.messages.count, 'message') %></p>
+          <p class="created-at">Created <%= time_ago_in_words(chat_room.created_at) %> ago</p>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="empty-state">
+      <p>No chat rooms yet. <%= link_to "Create the first one!", new_chat_room_path, class: "create-link" %></p>
+    </div>
+  <% end %>
+  
+  <div class="actions">
+    <%= link_to "Create New Chat Room", new_chat_room_path, class: "btn btn-primary" %>
+  </div>
+</div>

@@ -1,0 +1,31 @@
+<div class="chat-room-container">
+  <div class="chat-header">
+    <h2><%= @chat_room.name %></h2>
+    <%= link_to "← Back to Chat Rooms", chat_rooms_path, class: "back-link" %>
+  </div>
+  
+  <div class="messages-container" id="messages">
+    <% @messages.each do |message| %>
+      <div class="message">
+        <div class="message-header">
+          <strong><%= message.user.name %></strong>
+          <span class="timestamp"><%= message.created_at.strftime("%H:%M") %></span>
+        </div>
+        <div class="message-content">
+          <%= message.content %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+  
+  <div class="message-form">
+    <%= form_with model: [@chat_room, @message], local: true, class: "new-message-form" do |form| %>
+      <div class="form-group">
+        <%= form.text_area :content, placeholder: "Type your message...", class: "message-input", rows: 3 %>
+      </div>
+      <div class="form-actions">
+        <%= form.submit "Send Message", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+</div>

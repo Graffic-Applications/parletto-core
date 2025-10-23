@@ -1,0 +1,32 @@
+<div class="container mt-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="text-center">Login</h2>
+        </div>
+        <div class="card-body">
+          <%= form_with url: login_path, local: true, class: "form" do |f| %>
+            <div class="mb-3">
+              <%= f.label :email, "Email", class: "form-label" %>
+              <%= f.email_field :email, name: "session[email]", class: "form-control", required: true %>
+            </div>
+            
+            <div class="mb-3">
+              <%= f.label :password, "Password", class: "form-label" %>
+              <%= f.password_field :password, name: "session[password]", class: "form-control", required: true %>
+            </div>
+            
+            <div class="d-grid">
+              <%= f.submit "Login", class: "btn btn-primary" %>
+            </div>
+          <% end %>
+          
+          <div class="text-center mt-3">
+            <p>Don't have an account? <%= link_to "Sign up", new_user_path %></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
