@@ -7,6 +7,18 @@ class ChatRoomsController < ApplicationController
   end
 
   def show
+    # Ensure user is a member of this chat room
+    membership = current_user.ensure_membership_in(@chat_room)
+
+    # Mark room as read when user enters
+    membership.mark_as_read!
+
+    # Broadcast updated unread counts to the user
+    NotificationsChannel.broadcast_to(current_user, {
+      type: "unread_counts",
+      counts: current_user.unread_counts_for_rooms
+    })
+
     @messages = @chat_room.messages.includes(:user).recent.limit(50).reverse
     @message = Message.new
   end
@@ -15,6 +27,9 @@ class ChatRoomsController < ApplicationController
     @chat_room = ChatRoom.new(chat_room_params)
 
     if @chat_room.save
+      # Make the creator a member of the room
+      current_user.ensure_membership_in(@chat_room)
+
       # Broadcast new room creation to all users
       broadcast_new_room_to_all_users(@chat_room)
 

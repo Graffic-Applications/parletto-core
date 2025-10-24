@@ -54,9 +54,8 @@
                   <%= link_to chat_room_path(chat_room), class: "flex items-center px-4 py-2 text-purple-100 hover:bg-purple-700 hover:text-white transition-colors relative #{'bg-blue-600 text-white' if @chat_room == chat_room}" do %>
                     <span class="text-purple-300 font-bold mr-2 text-sm">#</span>
                     <span class="flex-1 text-sm font-medium"><%= chat_room.name %></span>
-                    <span class="bg-purple-900 text-purple-300 text-xs px-2 py-1 rounded-full min-w-5 text-center"><%= chat_room.messages.count %></span>
                     <!-- Unread count badge -->
-                    <span data-notifications-target="unreadBadge" data-room-id="<%= chat_room.id %>" class="hidden bg-red-500 text-white text-xs px-2 py-1 rounded-full min-w-5 text-center ml-2">0</span>
+                    <span data-notifications-target="unreadBadge" data-room-id="<%= chat_room.id %>" class="hidden !bg-red-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #ef4444 !important; color: white !important;">0</span>
                   <% end %>
                 <% end %>
               <% else %>

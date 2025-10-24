@@ -7,9 +7,19 @@ export default class extends Controller {
 
   connect() {
     console.log(
-      "Connecting to Notifications WebSocket for user:",
+      "=== NOTIFICATIONS CONTROLLER CONNECT ===",
+      "User ID:",
       this.userIdValue
     );
+
+    // Prevent multiple connections
+    if (this.subscription) {
+      console.log(
+        "=== NOTIFICATIONS CONTROLLER ALREADY CONNECTED - SKIPPING ==="
+      );
+      return;
+    }
+
     this.consumer = createConsumer();
     this.subscription = this.consumer.subscriptions.create(
       {
@@ -17,16 +27,16 @@ export default class extends Controller {
       },
       {
         connected: () => {
-          console.log("Notifications WebSocket connected successfully");
+          console.log("=== NOTIFICATIONS WEBSOCKET CONNECTED SUCCESSFULLY ===");
         },
         disconnected: () => {
-          console.log("Notifications WebSocket disconnected");
+          console.log("=== NOTIFICATIONS WEBSOCKET DISCONNECTED ===");
         },
         rejected: () => {
-          console.log("Notifications WebSocket connection rejected");
+          console.log("=== NOTIFICATIONS WEBSOCKET CONNECTION REJECTED ===");
         },
         received: (data) => {
-          console.log("Received notification:", data);
+          console.log("=== RECEIVED NOTIFICATION ===", data);
           this.handleNotification(data);
         },
       }
@@ -34,6 +44,7 @@ export default class extends Controller {
 
     // Initialize unread counts state
     this.unreadCounts = {};
+    console.log("=== NOTIFICATIONS CONTROLLER INITIALIZED ===");
   }
 
   disconnect() {
@@ -79,8 +90,10 @@ export default class extends Controller {
       // Update the badge for this room
       this.updateUnreadBadge(roomId, this.unreadCounts[roomId]);
 
-      // Show a subtle notification (optional)
-      this.showMessageNotification(data);
+      console.log(
+        `New message in room ${roomId}, updated counts:`,
+        this.unreadCounts
+      );
     }
   }
 
@@ -92,18 +105,20 @@ export default class extends Controller {
   }
 
   handleNewRoom(data) {
-    // Add new room to sidebar (if not already present)
-    this.addRoomToSidebar(data);
+    // New room created - could add to sidebar in the future
+    console.log(`New room created: #${data.room_name}`);
   }
 
   handleUnreadCounts(data) {
     // Initialize unread counts from server
-    this.unreadCounts = data.counts;
+    this.unreadCounts = data.counts || {};
 
     // Update all badges
     Object.entries(this.unreadCounts).forEach(([roomId, count]) => {
       this.updateUnreadBadge(roomId, count);
     });
+
+    console.log("Initialized unread counts:", this.unreadCounts);
   }
 
   updateUnreadBadge(roomId, count) {
@@ -120,29 +135,6 @@ export default class extends Controller {
         badge.classList.add("hidden");
       }
     }
-  }
-
-  showMessageNotification(data) {
-    // Optional: Show a toast notification for new messages
-    // This could be enhanced with a proper notification system
-    console.log(`New message in #${data.room_name}: ${data.message_preview}`);
-  }
-
-  addRoomToSidebar(data) {
-    // Add new room to sidebar dynamically
-    // This would require updating the DOM to add the new room
-    console.log(`New room created: #${data.room_name}`);
-  }
-
-  markAsRead(roomId) {
-    // Send mark-as-read event to server
-    if (this.subscription) {
-      this.subscription.perform("mark_as_read", { room_id: roomId });
-    }
-
-    // Reset unread count for this room
-    this.unreadCounts[roomId] = 0;
-    this.updateUnreadBadge(roomId, 0);
   }
 
   getCurrentRoomId() {

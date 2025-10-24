@@ -7,14 +7,17 @@ export default class extends Controller {
 
   connect() {
     console.log(
-      "Chat room controller connected for room:",
-      this.chatRoomIdValue
+      "=== CHAT ROOM CONTROLLER CONNECT ===",
+      "Room ID:",
+      this.chatRoomIdValue,
+      "Messages target:",
+      this.messagesTarget
     );
-    // Mark this room as read when user enters
-    this.markRoomAsRead();
   }
 
-  disconnect() {}
+  disconnect() {
+    // No cleanup needed
+  }
 
   scrollToBottom() {
     this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
@@ -83,24 +86,5 @@ export default class extends Controller {
       .catch((error) => {
         console.error("Error sending message:", error);
       });
-  }
-
-  markRoomAsRead() {
-    // Find the notifications controller and mark this room as read
-    const notificationsController =
-      this.application.getControllerForElementAndIdentifier(
-        document.body,
-        "notifications"
-      );
-
-    console.log(
-      "Notifications controller for mark as read:",
-      notificationsController
-    );
-    if (notificationsController) {
-      notificationsController.markAsRead(this.chatRoomIdValue);
-    } else {
-      console.error("Notifications controller not found!");
-    }
   }
 }

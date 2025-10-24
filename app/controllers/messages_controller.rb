@@ -9,6 +9,11 @@ class MessagesController < ApplicationController
     @message.chat_room = @chat_room
 
     if @message.save
+      # Atomically increment unread count for all memberships in this room except the sender
+      ChatRoomMembership.where(chat_room: @chat_room)
+                        .where.not(user: current_user)
+                        .update_all("unread_count = unread_count + 1")
+
       # Broadcast notification to all users for unread count updates
       broadcast_notification_to_all_users(@message)
 
