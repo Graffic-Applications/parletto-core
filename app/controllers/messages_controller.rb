@@ -45,10 +45,14 @@ class MessagesController < ApplicationController
   end
 
   def broadcast_notification_to_all_users(message)
+    Rails.logger.info "=== BROADCASTING MESSAGE TO ALL USERS ==="
+    Rails.logger.info "Message: #{message.content} from #{message.user.name}"
+
     # Get all users for broadcasting (in production, you might want to optimize this)
     User.find_each do |user|
       if user.id == message.user_id
         # Send to sender with a different type to display in current room
+        Rails.logger.info "Sending own_message to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: "own_message",
           room_id: message.chat_room.id,
@@ -60,6 +64,7 @@ class MessagesController < ApplicationController
         })
       else
         # Send to other users as unread notification
+        Rails.logger.info "Sending new_message to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: "new_message",
           room_id: message.chat_room.id,
@@ -71,5 +76,15 @@ class MessagesController < ApplicationController
         })
       end
     end
+
+    # Send updated unread counts to all users who are not the sender
+    User.where.not(id: current_user.id).find_each do |user|
+      NotificationsChannel.broadcast_to(user, {
+        type: "unread_counts",
+        counts: user.unread_counts_for_rooms
+      })
+    end
+
+    Rails.logger.info "=== BROADCASTING COMPLETED ==="
   end
 end

@@ -13,8 +13,33 @@
        id="messages">
     <% if @messages.any? %>
       <div class="space-y-4">
-        <% @messages.each do |message| %>
-          <%= render 'messages/message', message: message %>
+        <% if @show_new_messages_demarcation %>
+          <% old_messages = @messages.select { |m| m.created_at <= @last_read_at } %>
+          <% new_messages = @messages.select { |m| m.created_at > @last_read_at } %>
+          
+          <!-- Old messages -->
+          <% old_messages.each do |message| %>
+            <%= render 'messages/message', message: message %>
+          <% end %>
+          
+          <!-- Demarcation line -->
+          <div class="flex items-center my-6" data-demarcation="new-messages">
+            <div class="flex-1 border-t border-gray-300"></div>
+            <div class="px-3 py-1 bg-purple-100 text-purple-700 text-sm font-medium rounded-full">
+              New Messages Since Last Visit
+            </div>
+            <div class="flex-1 border-t border-gray-300"></div>
+          </div>
+          
+          <!-- New messages -->
+          <% new_messages.each do |message| %>
+            <%= render 'messages/message', message: message %>
+          <% end %>
+        <% else %>
+          <!-- All messages (no demarcation) -->
+          <% @messages.each do |message| %>
+            <%= render 'messages/message', message: message %>
+          <% end %>
         <% end %>
       </div>
     <% else %>

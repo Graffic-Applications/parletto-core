@@ -6,17 +6,59 @@ export default class extends Controller {
   static values = { chatRoomId: Number };
 
   connect() {
-    console.log(
-      "=== CHAT ROOM CONTROLLER CONNECT ===",
-      "Room ID:",
-      this.chatRoomIdValue,
-      "Messages target:",
-      this.messagesTarget
+    // Listen for the notifications WebSocket to be connected
+    document.addEventListener(
+      "notifications:connected",
+      this.handleNotificationsConnected.bind(this)
     );
   }
 
   disconnect() {
-    // No cleanup needed
+    // Clean up event listener
+    document.removeEventListener(
+      "notifications:connected",
+      this.handleNotificationsConnected.bind(this)
+    );
+  }
+
+  handleNotificationsConnected(event) {
+    console.log("Notifications WebSocket connected, marking room as read");
+    this.markRoomAsRead();
+  }
+
+  markRoomAsRead() {
+    console.log("Marking room as read for room:", this.chatRoomIdValue);
+
+    // Get the notifications controller to send the mark_as_read request
+    const notificationsElement = document.querySelector(
+      '[data-controller*="notifications"]'
+    );
+    if (!notificationsElement) {
+      console.error("Notifications element not found");
+      return;
+    }
+
+    const notificationsController =
+      this.application.getControllerForElementAndIdentifier(
+        notificationsElement,
+        "notifications"
+      );
+
+    if (!notificationsController) {
+      console.error("Notifications controller not found");
+      return;
+    }
+
+    if (!notificationsController.subscription) {
+      console.error("Notifications subscription not found");
+      return;
+    }
+
+    console.log("Sending mark_as_read request to the server");
+    // Send mark_as_read request to the server
+    notificationsController.subscription.perform("mark_as_read", {
+      room_id: this.chatRoomIdValue,
+    });
   }
 
   scrollToBottom() {
@@ -56,9 +98,6 @@ export default class extends Controller {
 
     if (!content.trim()) return;
 
-    console.log("Submitting form to:", form.action);
-    console.log("Form data:", content);
-
     // Remove the "No messages yet" placeholder if it exists (for first message)
     this.removeNoMessagesPlaceholder();
 
@@ -71,20 +110,25 @@ export default class extends Controller {
       headers: {
         "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
           .content,
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
       },
     })
       .then((response) => {
-        console.log("Response status:", response.status);
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
         return response.json();
       })
       .then((data) => {
-        console.log("Response data:", data);
         if (!data.success) {
           console.error("Failed to send message:", data.errors);
         }
       })
       .catch((error) => {
         console.error("Error sending message:", error);
+        // Show user-friendly error message
+        alert("Failed to send message. Please try again.");
       });
   }
 }

@@ -6,17 +6,8 @@ export default class extends Controller {
   static values = { userId: Number };
 
   connect() {
-    console.log(
-      "=== NOTIFICATIONS CONTROLLER CONNECT ===",
-      "User ID:",
-      this.userIdValue
-    );
-
     // Prevent multiple connections
     if (this.subscription) {
-      console.log(
-        "=== NOTIFICATIONS CONTROLLER ALREADY CONNECTED - SKIPPING ==="
-      );
       return;
     }
 
@@ -28,12 +19,28 @@ export default class extends Controller {
       {
         connected: () => {
           console.log("=== NOTIFICATIONS WEBSOCKET CONNECTED SUCCESSFULLY ===");
+          this.isConnected = true;
+          // Dispatch a custom event on the document to notify other controllers
+          document.dispatchEvent(
+            new CustomEvent("notifications:connected", {
+              detail: { controller: this },
+            })
+          );
         },
         disconnected: () => {
           console.log("=== NOTIFICATIONS WEBSOCKET DISCONNECTED ===");
+          this.isConnected = false;
+          // Attempt to reconnect after a short delay
+          setTimeout(() => {
+            if (!this.subscription) {
+              console.log("=== ATTEMPTING TO RECONNECT ===");
+              this.connect();
+            }
+          }, 1000);
         },
         rejected: () => {
           console.log("=== NOTIFICATIONS WEBSOCKET CONNECTION REJECTED ===");
+          this.isConnected = false;
         },
         received: (data) => {
           console.log("=== RECEIVED NOTIFICATION ===", data);
@@ -44,7 +51,7 @@ export default class extends Controller {
 
     // Initialize unread counts state
     this.unreadCounts = {};
-    console.log("=== NOTIFICATIONS CONTROLLER INITIALIZED ===");
+    this.isConnected = false;
   }
 
   disconnect() {
@@ -71,7 +78,7 @@ export default class extends Controller {
         this.handleUnreadCounts(data);
         break;
       default:
-        console.log("Unknown notification type:", data.type);
+        console.error("Unknown notification type:", data.type);
     }
   }
 
@@ -82,23 +89,10 @@ export default class extends Controller {
     if (currentRoomId && currentRoomId.toString() === data.room_id.toString()) {
       // Display the message in the current room
       this.displayMessageInCurrentRoom(data);
-    } else {
-      // Increment unread count for other rooms
-      const roomId = data.room_id;
-      this.unreadCounts[roomId] = (this.unreadCounts[roomId] || 0) + 1;
-
-      // Update the badge for this room
-      this.updateUnreadBadge(roomId, this.unreadCounts[roomId]);
-
-      console.log(
-        `New message in room ${roomId}, updated counts:`,
-        this.unreadCounts
-      );
     }
   }
 
   handleOwnMessage(data) {
-    console.log("Handling own message:", data);
     // This is the sender's own message - always display it in the current room
     // and don't increment unread counts
     this.displayMessageInCurrentRoom(data);
@@ -106,7 +100,6 @@ export default class extends Controller {
 
   handleNewRoom(data) {
     // New room created - could add to sidebar in the future
-    console.log(`New room created: #${data.room_name}`);
   }
 
   handleUnreadCounts(data) {
@@ -117,8 +110,6 @@ export default class extends Controller {
     Object.entries(this.unreadCounts).forEach(([roomId, count]) => {
       this.updateUnreadBadge(roomId, count);
     });
-
-    console.log("Initialized unread counts:", this.unreadCounts);
   }
 
   updateUnreadBadge(roomId, count) {
@@ -142,7 +133,6 @@ export default class extends Controller {
     const chatRoomElement = document.querySelector(
       '[data-controller*="chat-room"]'
     );
-    console.log("Chat room element found:", chatRoomElement);
 
     if (chatRoomElement) {
       const chatRoomController =
@@ -150,12 +140,7 @@ export default class extends Controller {
           chatRoomElement,
           "chat-room"
         );
-      console.log("Chat room controller found:", chatRoomController);
       if (chatRoomController && chatRoomController.chatRoomIdValue) {
-        console.log(
-          "Current room ID from controller:",
-          chatRoomController.chatRoomIdValue
-        );
         return chatRoomController.chatRoomIdValue;
       }
     }
@@ -163,17 +148,14 @@ export default class extends Controller {
     // Fallback: try to extract from URL
     const pathMatch = window.location.pathname.match(/\/chat_rooms\/(\d+)/);
     const roomId = pathMatch ? parseInt(pathMatch[1]) : null;
-    console.log("Current room ID from URL:", roomId);
     return roomId;
   }
 
   displayMessageInCurrentRoom(data) {
-    console.log("Displaying message in current room:", data);
     // Find the chat room controller and use its methods to display the message
     const chatRoomElement = document.querySelector(
       '[data-controller*="chat-room"]'
     );
-    console.log("Chat room element for display:", chatRoomElement);
 
     const chatRoomController = chatRoomElement
       ? this.application.getControllerForElementAndIdentifier(
@@ -182,11 +164,9 @@ export default class extends Controller {
         )
       : null;
 
-    console.log("Chat room controller for display:", chatRoomController);
     if (chatRoomController) {
       // Use the server-rendered HTML if available, otherwise fall back to client rendering
       const messageHtml = data.message_html || this.renderMessage(data);
-      console.log("Message HTML:", messageHtml);
 
       // Call the chat room controller's message handling methods
       chatRoomController.removeNoMessagesPlaceholder();
@@ -198,11 +178,22 @@ export default class extends Controller {
       // Find the messages container and add the new message
       const messagesContainer =
         chatRoomController.messagesTarget.querySelector(".space-y-4");
-      console.log("Messages container found:", messagesContainer);
       if (messagesContainer) {
-        messagesContainer.appendChild(messageElement.firstElementChild);
+        // Check if there's a demarcation line and add message after it
+        const demarcationLine = messagesContainer.querySelector(
+          '[data-demarcation="new-messages"]'
+        );
+        if (demarcationLine) {
+          // Add message after the demarcation line
+          demarcationLine.parentNode.insertBefore(
+            messageElement.firstElementChild,
+            demarcationLine.nextSibling
+          );
+        } else {
+          // No demarcation line, add to end
+          messagesContainer.appendChild(messageElement.firstElementChild);
+        }
         chatRoomController.scrollToBottom();
-        console.log("Message added to container");
       } else {
         console.error("Messages container not found!");
       }

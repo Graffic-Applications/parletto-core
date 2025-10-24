@@ -10,17 +10,19 @@ class ChatRoomsController < ApplicationController
     # Ensure user is a member of this chat room
     membership = current_user.ensure_membership_in(@chat_room)
 
-    # Mark room as read when user enters
-    membership.mark_as_read!
+    # Store the last_read_at timestamp before marking as read
+    @last_read_at = membership.last_read_at
 
-    # Broadcast updated unread counts to the user
-    NotificationsChannel.broadcast_to(current_user, {
-      type: "unread_counts",
-      counts: current_user.unread_counts_for_rooms
-    })
+    # Don't mark as read here - let the client-side JavaScript handle it
+    # when the page is actually visible
 
     @messages = @chat_room.messages.includes(:user).recent.limit(50).reverse
     @message = Message.new
+
+    # Determine if we should show the "new messages" demarcation
+    # Show demarcation if there were messages after the user's last visit
+    @show_new_messages_demarcation = @last_read_at.present? &&
+                                     @chat_room.messages.where("created_at > ?", @last_read_at).exists?
   end
 
   def create
