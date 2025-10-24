@@ -26,20 +26,7 @@
 
   <body data-controller="modal notifications" data-modal-url-value="<%= chat_rooms_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-gray-50">
     <div class="h-screen flex flex-col">
-      <nav class="bg-purple-800 text-white shadow-lg flex-shrink-0">
-        <div class="max-w-full mx-auto px-4 flex justify-between items-center py-3">
-          <h1><%= link_to "Chat App", root_path, class: "text-white text-xl font-bold hover:text-purple-200 transition-colors" %></h1>
-          <div class="flex gap-4 items-center">
-            <% if logged_in? %>
-              <span class="text-purple-100 font-medium px-4 py-2 text-sm">Welcome, <%= current_user.name %>!</span>
-              <%= link_to "Logout", logout_path, data: { turbo_method: :delete }, class: "text-white hover:bg-white hover:bg-opacity-10 px-4 py-2 rounded transition-colors text-sm" %>
-            <% else %>
-              <%= link_to "Login", login_path, class: "text-white hover:bg-white hover:bg-opacity-10 px-4 py-2 rounded transition-colors text-sm" %>
-              <%= link_to "Sign Up", new_user_path, class: "text-white hover:bg-white hover:bg-opacity-10 px-4 py-2 rounded transition-colors text-sm" %>
-            <% end %>
-          </div>
-        </div>
-      </nav>
+      
       
       <div class="flex flex-1 overflow-hidden">
         <% if logged_in? %>
