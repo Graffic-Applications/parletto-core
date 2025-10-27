@@ -3,7 +3,7 @@ class ChatRoomsController < ApplicationController
   before_action :set_chat_room, only: [ :show ]
 
   def index
-    @chat_rooms = ChatRoom.all
+    @chat_rooms = ChatRoom.all.order(:name)
   end
 
   def show

@@ -11,6 +11,9 @@ export default class extends Controller {
       "notifications:connected",
       this.handleNotificationsConnected.bind(this)
     );
+
+    // Handle initial scroll behavior
+    this.handleInitialScroll();
   }
 
   disconnect() {
@@ -63,6 +66,55 @@ export default class extends Controller {
 
   scrollToBottom() {
     this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
+  }
+
+  handleInitialScroll() {
+    // Wait for the DOM to be fully rendered
+    setTimeout(() => {
+      const newMessagesDemarcation = this.messagesTarget.querySelector(
+        '[data-demarcation="new-messages"]'
+      );
+
+      if (newMessagesDemarcation) {
+        // There are new messages - scroll to show the furthest back recent message
+        this.scrollToShowNewMessages(newMessagesDemarcation);
+      } else {
+        // No new messages - scroll to bottom
+        this.scrollToBottom();
+      }
+    }, 100);
+  }
+
+  scrollToShowNewMessages(demarcationElement) {
+    // Get the first new message after the demarcation
+    const newMessages = Array.from(
+      this.messagesTarget.querySelectorAll("[data-message-id]")
+    );
+    const demarcationIndex = Array.from(this.messagesTarget.children).indexOf(
+      demarcationElement
+    );
+
+    // Find the first message after the demarcation
+    let firstNewMessage = null;
+    for (
+      let i = demarcationIndex + 1;
+      i < this.messagesTarget.children.length;
+      i++
+    ) {
+      const child = this.messagesTarget.children[i];
+      if (child.querySelector("[data-message-id]")) {
+        firstNewMessage = child;
+        break;
+      }
+    }
+
+    if (firstNewMessage) {
+      // Scroll to show the first new message at the top of the viewport
+      firstNewMessage.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      // Fallback to bottom if no new messages found
+      this.scrollToBottom();
+    }
   }
 
   removeNoMessagesPlaceholder() {
@@ -123,6 +175,11 @@ export default class extends Controller {
       .then((data) => {
         if (!data.success) {
           console.error("Failed to send message:", data.errors);
+        } else {
+          // Scroll to bottom after successfully sending a message
+          setTimeout(() => {
+            this.scrollToBottom();
+          }, 100);
         }
       })
       .catch((error) => {

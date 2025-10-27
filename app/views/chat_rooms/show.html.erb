@@ -1,16 +1,16 @@
 <div class="h-full flex flex-col bg-white" 
      data-controller="chat-room" 
      data-chat-room-chat-room-id-value="<%= @chat_room.id %>">
-  <div class="bg-purple-800 text-white p-4 flex justify-between items-center border-b border-purple-900 flex-shrink-0">
+  <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
-      <span class="text-purple-300 font-bold text-xl">#</span>
+      <span class="text-teal-600 font-bold text-xl">#</span>
       <h2 class="text-lg font-semibold"><%= @chat_room.name %></h2>
     </div>
     
     <!-- User Menu with Avatar -->
     <div class="relative" data-controller="dropdown">
-      <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="flex items-center gap-2 text-white group cursor-pointer">
-        <div class="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 aspect-square transition-colors group-hover:bg-purple-400">
+      <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="flex items-center gap-2 text-gray-700 group cursor-pointer">
+        <div class="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 aspect-square transition-colors group-hover:bg-teal-500">
           <%= current_user.name.first.upcase %>
         </div>
       </button>
@@ -43,7 +43,7 @@
           <!-- Demarcation line -->
           <div class="flex items-center my-6" data-demarcation="new-messages">
             <div class="flex-1 border-t border-gray-300"></div>
-            <div class="px-3 py-1 bg-purple-100 text-purple-700 text-sm font-medium rounded-full">
+            <div class="px-3 py-1 bg-teal-50 text-teal-700 text-sm font-medium rounded-full border border-teal-200">
               New Messages Since Last Visit
             </div>
             <div class="flex-1 border-t border-gray-300"></div>
@@ -77,10 +77,10 @@
                   } do |form| %>
       <%= form.text_area :content, 
                         placeholder: "Message ##{@chat_room.name}", 
-                        class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent min-h-10 max-h-32", 
+                        class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent min-h-10 max-h-32", 
                         rows: 1,
                         data: { chat_room_target: "content" } %>
-      <%= form.submit "Send", class: "bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex-shrink-0" %>
+      <%= form.submit "Send", class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex-shrink-0" %>
     <% end %>
   </div>
 </div>
