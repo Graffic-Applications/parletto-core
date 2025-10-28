@@ -14,6 +14,9 @@ export default class extends Controller {
 
     // Handle initial scroll behavior
     this.handleInitialScroll();
+
+    // Setup auto-resize for textarea
+    this.setupAutoResize();
   }
 
   disconnect() {
@@ -137,6 +140,59 @@ export default class extends Controller {
   clearForm() {
     if (this.hasContentTarget) {
       this.contentTarget.value = "";
+      this.resizeTextarea();
+    }
+  }
+
+  setupAutoResize() {
+    if (this.hasContentTarget) {
+      // Add input event listener for auto-resize
+      this.contentTarget.addEventListener('input', this.resizeTextarea.bind(this));
+      this.contentTarget.addEventListener('paste', () => {
+        // Handle paste events with a slight delay to ensure content is processed
+        setTimeout(() => this.resizeTextarea(), 10);
+      });
+      
+      // Initial resize
+      this.resizeTextarea();
+    }
+  }
+
+  resizeTextarea() {
+    if (!this.hasContentTarget) return;
+
+    const textarea = this.contentTarget;
+    const form = this.formTarget;
+    
+    // Reset height to auto to get the correct scrollHeight
+    textarea.style.height = 'auto';
+    
+    // Calculate the new height based on content
+    const scrollHeight = textarea.scrollHeight;
+    const minHeight = 40; // min-h-10 equivalent (2.5rem = 40px)
+    const maxHeight = 128; // max-h-32 equivalent (8rem = 128px)
+    
+    // Set the height, constrained by min and max
+    const newHeight = Math.max(minHeight, Math.min(scrollHeight, maxHeight));
+    textarea.style.height = `${newHeight}px`;
+    
+    // Adjust form container to expand upward
+    const currentHeight = form.offsetHeight;
+    const heightDifference = newHeight - (textarea.style.height === 'auto' ? minHeight : parseInt(textarea.style.height) || minHeight);
+    
+    if (heightDifference !== 0) {
+      // Store the original bottom position
+      const rect = form.getBoundingClientRect();
+      const bottomPosition = rect.bottom;
+      
+      // Adjust the form's transform to expand upward
+      const currentTransform = form.style.transform || '';
+      const translateY = currentTransform.match(/translateY\(([^)]+)\)/);
+      const currentTranslateY = translateY ? parseFloat(translateY[1]) : 0;
+      
+      // Calculate new translateY to expand upward
+      const newTranslateY = currentTranslateY - heightDifference;
+      form.style.transform = `translateY(${newTranslateY}px)`;
     }
   }
 

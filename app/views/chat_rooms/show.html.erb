@@ -52,15 +52,16 @@
   <div class="p-4 bg-white border-t border-gray-200 flex-shrink-0">
     <%= form_with model: [@chat_room, @message], 
                   local: false, 
-                  class: "flex gap-3 items-end",
+                  class: "flex gap-3 items-end transition-transform duration-150 ease-out",
                   data: { 
                     action: "submit->chat-room#submitForm",
                     chat_room_target: "form"
                   } do |form| %>
       <%= form.text_area :content, 
                         placeholder: "Message ##{@chat_room.name}", 
-                        class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent min-h-10 max-h-32", 
+                        class: "flex-1 px-3 py-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent min-h-10 max-h-32 overflow-hidden transition-all duration-150 ease-out", 
                         rows: 1,
+                        style: "height: 40px;",
                         data: { chat_room_target: "content" } %>
       <%= form.submit "Send", class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex-shrink-0" %>
     <% end %>
