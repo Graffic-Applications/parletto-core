@@ -1,9 +1,11 @@
 class ChatRoomsController < ApplicationController
   before_action :require_login
+  before_action :require_organization
+  before_action :require_organization_membership
   before_action :set_chat_room, only: [ :show ]
 
   def index
-    @chat_rooms = ChatRoom.all.order(:name)
+    @chat_rooms = current_organization.chat_rooms.order(:name)
   end
 
   def show
@@ -26,14 +28,14 @@ class ChatRoomsController < ApplicationController
   end
 
   def create
-    @chat_room = ChatRoom.new(chat_room_params)
+    @chat_room = current_organization.chat_rooms.build(chat_room_params)
 
     if @chat_room.save
       # Make the creator a member of the room
       current_user.ensure_membership_in(@chat_room)
 
-      # Broadcast new room creation to all users
-      broadcast_new_room_to_all_users(@chat_room)
+      # Broadcast new room creation to organization members
+      broadcast_new_room_to_organization_members(@chat_room)
 
       respond_to do |format|
         format.html { redirect_to @chat_room, notice: "Chat room was successfully created." }
@@ -50,16 +52,16 @@ class ChatRoomsController < ApplicationController
   private
 
   def set_chat_room
-    @chat_room = ChatRoom.find(params[:id])
+    @chat_room = current_organization.chat_rooms.find(params[:id])
   end
 
   def chat_room_params
     params.require(:chat_room).permit(:name)
   end
 
-  def broadcast_new_room_to_all_users(chat_room)
-    # Broadcast new room creation to all users
-    User.find_each do |user|
+  def broadcast_new_room_to_organization_members(chat_room)
+    # Broadcast new room creation to organization members only
+    current_organization.users.find_each do |user|
       NotificationsChannel.broadcast_to(user, {
         type: "new_room",
         room_id: chat_room.id,

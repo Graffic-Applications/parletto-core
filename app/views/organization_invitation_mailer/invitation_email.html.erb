@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <style>
+      /* Email styles */
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .logo {
+        font-size: 24px;
+        font-weight: bold;
+        color: #0d9488;
+      }
+      .content {
+        background: #f9fafb;
+        padding: 30px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+      .button {
+        display: inline-block;
+        background: #0d9488;
+        color: white;
+        padding: 12px 24px;
+        text-decoration: none;
+        border-radius: 6px;
+        font-weight: 500;
+        margin: 20px 0;
+      }
+      .footer {
+        text-align: center;
+        font-size: 14px;
+        color: #6b7280;
+        margin-top: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="logo">Chat App</div>
+    </div>
+    
+    <div class="content">
+      <h1>You're invited to join <%= @organization.name %>!</h1>
+      
+      <p>Hello!</p>
+      
+      <p><%= @invitation.invited_by.name %> has invited you to join <strong><%= @organization.name %></strong> on Chat App. This will give you access to the organization's chat rooms and allow you to collaborate with your team.</p>
+      
+      <p>To accept this invitation, click the button below:</p>
+      
+      <p style="text-align: center;">
+        <a href="<%= @invitation_url %>" class="button">Join Organization</a>
+      </p>
+      
+      <p>This invitation will expire on <%= @invitation.expires_at.strftime("%B %d, %Y at %I:%M %p") %>.</p>
+      
+      <p>If you don't have an account yet, you'll be able to create one when you click the link above.</p>
+      
+      <p>Best regards,<br>The Chat App Team</p>
+    </div>
+    
+    <div class="footer">
+      <p>If you didn't expect this invitation, you can safely ignore this email.</p>
+    </div>
+  </body>
+</html>

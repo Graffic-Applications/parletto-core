@@ -1,0 +1,40 @@
+<div class="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+  <div class="sm:mx-auto sm:w-full sm:max-w-md">
+    <div class="text-center">
+      <h1 class="text-3xl font-bold text-gray-900">Welcome to Chat App!</h1>
+      <p class="mt-2 text-sm text-gray-600">Choose an organization to join</p>
+    </div>
+  </div>
+
+  <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+    <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
+      <div class="space-y-6">
+        <!-- Join Existing Organization -->
+        <div>
+          <h2 class="text-lg font-medium text-gray-900 mb-4">Join an Organization</h2>
+          <div class="space-y-3">
+            <% @organizations.each do |organization| %>
+              <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div>
+                  <div class="font-medium text-gray-900"><%= organization.name %></div>
+                  <div class="text-sm text-gray-500"><%= pluralize(organization.users.count, 'member') %></div>
+                </div>
+                <button class="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm">
+                  Join
+                </button>
+              </div>
+            <% end %>
+          </div>
+        </div>
+
+        <!-- Create New Organization Option -->
+        <div class="border-t border-gray-200 pt-6">
+          <div class="text-center">
+            <p class="text-sm text-gray-600 mb-4">Don't see your organization?</p>
+            <%= link_to "Create New Organization", onboarding_organizations_create_path, class: "bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors" %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

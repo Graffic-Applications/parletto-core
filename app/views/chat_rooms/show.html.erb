@@ -4,25 +4,7 @@
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
       <span class="text-teal-600 font-bold text-xl">#</span>
-      <h2 class="text-lg font-semibold"><%= @chat_room.name %></h2>
-    </div>
-    
-    <!-- User Menu with Avatar -->
-    <div class="relative" data-controller="dropdown">
-      <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="flex items-center gap-2 text-gray-700 group cursor-pointer">
-        <div class="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 aspect-square transition-colors group-hover:bg-teal-500">
-          <%= current_user.name.first.upcase %>
-        </div>
-      </button>
-      
-      <!-- Dropdown Menu -->
-      <div data-dropdown-target="menu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200" style="position: absolute; top: 100%; right: 0; z-index: 1000;">
-        <div class="px-4 py-2 text-sm text-gray-700 border-b border-gray-100">
-          <div class="font-medium"><%= current_user.name %></div>
-          <div class="text-gray-500 text-xs">Signed in</div>
-        </div>
-        <%= link_to "Logout", logout_path, data: { turbo_method: :delete, action: "dropdown#toggle" }, class: "block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" %>
-      </div>
+      <h2 class="text-lg font-bold text-teal-600"><%= @chat_room.name %></h2>
     </div>
   </div>
   

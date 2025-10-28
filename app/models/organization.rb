@@ -1,0 +1,53 @@
+class Organization < ApplicationRecord
+  has_many :organization_memberships, dependent: :destroy
+  has_many :users, through: :organization_memberships
+  has_many :organization_invitations, dependent: :destroy
+  has_many :chat_rooms, dependent: :destroy
+
+  validates :name, presence: true, length: { minimum: 2, maximum: 100 }
+  validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/, message: "can only contain lowercase letters, numbers, and hyphens" }
+
+  before_validation :generate_slug, on: :create
+  after_create :create_general_channel
+
+  scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
+
+  def owners
+    users.joins(:organization_memberships).where(organization_memberships: { role: "owner" })
+  end
+
+  def members
+    users.joins(:organization_memberships).where(organization_memberships: { role: "member" })
+  end
+
+  def pending_invitations
+    organization_invitations.where(accepted_at: nil).where("expires_at > ?", Time.current)
+  end
+
+  private
+
+  def generate_slug
+    return if slug.present?
+
+    base_slug = name.downcase.gsub(/[^a-z0-9\s]/, "").gsub(/\s+/, "-")
+    self.slug = base_slug
+
+    # Ensure uniqueness
+    counter = 1
+    while Organization.exists?(slug: self.slug)
+      self.slug = "#{base_slug}-#{counter}"
+      counter += 1
+    end
+  end
+
+  def create_general_channel
+    general_channel = chat_rooms.create!(name: "General")
+
+    # Add all organization members to the General channel
+    # Note: This will be empty initially since membership is created after organization
+    # The membership will be added when the user joins the organization
+    users.each do |user|
+      general_channel.chat_room_memberships.create!(user: user)
+    end
+  end
+end

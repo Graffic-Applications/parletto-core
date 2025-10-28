@@ -1,12 +1,21 @@
 class MessagesController < ApplicationController
   before_action :require_login
+  before_action :require_organization
+  before_action :require_organization_membership
 
   def create
     Rails.logger.info "MessagesController#create called with params: #{params.inspect}"
     @message = Message.new(message_params)
     @message.user = current_user
-    @chat_room = ChatRoom.find(params[:chat_room_id])
+    @chat_room = current_organization.chat_rooms.find(params[:chat_room_id])
     @message.chat_room = @chat_room
+
+    # Verify user has access to this chat room
+    unless current_user.chat_room_memberships.exists?(chat_room: @chat_room)
+      flash[:danger] = "You don't have access to this chat room."
+      redirect_to chat_rooms_path
+      return
+    end
 
     if @message.save
       # Atomically increment unread count for all memberships in this room except the sender
@@ -14,8 +23,8 @@ class MessagesController < ApplicationController
                         .where.not(user: current_user)
                         .update_all("unread_count = unread_count + 1")
 
-      # Broadcast notification to all users for unread count updates
-      broadcast_notification_to_all_users(@message)
+      # Broadcast notification to organization members only
+      broadcast_notification_to_organization_members(@message)
 
       Rails.logger.info "MessagesController: Broadcast completed"
 
@@ -44,12 +53,12 @@ class MessagesController < ApplicationController
     )
   end
 
-  def broadcast_notification_to_all_users(message)
-    Rails.logger.info "=== BROADCASTING MESSAGE TO ALL USERS ==="
+  def broadcast_notification_to_organization_members(message)
+    Rails.logger.info "=== BROADCASTING MESSAGE TO ORGANIZATION MEMBERS ==="
     Rails.logger.info "Message: #{message.content} from #{message.user.name}"
 
-    # Get all users for broadcasting (in production, you might want to optimize this)
-    User.find_each do |user|
+    # Get all organization members for broadcasting
+    current_organization.users.find_each do |user|
       if user.id == message.user_id
         # Send to sender with a different type to display in current room
         Rails.logger.info "Sending own_message to user #{user.id}"
@@ -77,8 +86,8 @@ class MessagesController < ApplicationController
       end
     end
 
-    # Send updated unread counts to all users who are not the sender
-    User.where.not(id: current_user.id).find_each do |user|
+    # Send updated unread counts to all organization members who are not the sender
+    current_organization.users.where.not(id: current_user.id).find_each do |user|
       NotificationsChannel.broadcast_to(user, {
         type: "unread_counts",
         counts: user.unread_counts_for_rooms

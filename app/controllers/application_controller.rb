@@ -4,44 +4,102 @@ class ApplicationController < ActionController::Base
 
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
-  
+
   # Authentication helpers
-  helper_method :current_user, :logged_in?
-  
+  helper_method :current_user, :logged_in?, :current_organization, :onboarding_page?
+
   # Load chat rooms for sidebar
   before_action :load_chat_rooms_for_sidebar, if: :logged_in?
-  
+  before_action :set_current_organization, if: :logged_in?
+
   private
-  
+
   def current_user
     @current_user ||= User.find(session[:user_id]) if session[:user_id]
   rescue ActiveRecord::RecordNotFound
     session[:user_id] = nil
   end
-  
+
   def logged_in?
     !current_user.nil?
   end
-  
+
   def log_in(user)
     session[:user_id] = user.id
     @current_user = user
   end
-  
+
   def log_out
     session.delete(:user_id)
+    session.delete(:current_organization_id)
     @current_user = nil
+    @current_organization = nil
     flash[:success] = "You have been logged out."
   end
-  
+
   def require_login
     unless logged_in?
       flash[:danger] = "Please log in to access this page."
       redirect_to login_path
     end
   end
-  
+
+  def current_organization
+    @current_organization ||= Organization.find(session[:current_organization_id]) if session[:current_organization_id]
+  rescue ActiveRecord::RecordNotFound
+    session[:current_organization_id] = nil
+  end
+
+  def set_current_organization
+    return unless logged_in?
+
+    # If no current organization is set, try to set one
+    if session[:current_organization_id].nil?
+      first_organization = current_user.organizations.first
+      if first_organization
+        session[:current_organization_id] = first_organization.id
+        @current_organization = first_organization
+      end
+    end
+
+    # Verify the current organization is still valid for this user
+    if session[:current_organization_id] && !current_user.member_of?(current_organization)
+      session[:current_organization_id] = nil
+      @current_organization = nil
+      set_current_organization # Try again
+    end
+  end
+
+  def require_organization
+    unless current_organization
+      flash[:info] = "Please set up your organization to continue."
+      redirect_to onboarding_organizations_path
+    end
+  end
+
+  def require_organization_membership
+    unless current_organization && current_user.member_of?(current_organization)
+      flash[:danger] = "You don't have access to this organization."
+      redirect_to organizations_path
+    end
+  end
+
+  def require_organization_owner
+    unless current_organization && current_user.owner_of?(current_organization)
+      flash[:danger] = "Only organization owners can perform this action."
+      redirect_to organization_path(current_organization)
+    end
+  end
+
   def load_chat_rooms_for_sidebar
-    @chat_rooms = ChatRoom.all.order(:name)
+    if current_organization
+      @chat_rooms = current_organization.chat_rooms.order(:name)
+    else
+      @chat_rooms = []
+    end
+  end
+
+  def onboarding_page?
+    controller_path.start_with?("onboarding/")
   end
 end

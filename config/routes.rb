@@ -13,6 +13,29 @@ Rails.application.routes.draw do
   delete "logout", to: "sessions#destroy"
 
   resources :users, only: [ :new, :create ]
+
+  # Onboarding routes
+  namespace :onboarding do
+    resources :organizations, only: [ :index ]
+    get "organizations/create", to: "organizations#create"
+    post "organizations/create", to: "organizations#create_organization"
+  end
+
+  # Organization routes
+  resources :organizations, only: [ :index, :new, :create, :show ] do
+    member do
+      patch :switch
+    end
+    resources :organization_invitations, only: [ :create ], path: "invitations"
+  end
+
+  # Invitation routes (public)
+  resources :invitations, only: [ :show ], param: :token do
+    member do
+      patch :accept
+    end
+  end
+
   resources :chat_rooms, except: [ :new ] do
     resources :messages, only: [ :create ]
   end

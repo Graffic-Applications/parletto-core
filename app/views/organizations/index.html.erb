@@ -1,0 +1,49 @@
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <h3 class="text-lg font-semibold text-gray-900">Your Organizations</h3>
+  </div>
+  
+  <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <% @organizations.each do |organization| %>
+      <div class="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between mb-4">
+          <h4 class="text-lg font-semibold text-gray-900"><%= organization.name %></h4>
+          <% membership = current_user.organization_membership_for(organization) %>
+          <span class="px-2 py-1 text-xs font-medium rounded-full <%= membership.owner? ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' %>">
+            <%= membership.role.capitalize %>
+          </span>
+        </div>
+        
+        <div class="text-sm text-gray-600 mb-4">
+          <p><%= pluralize(organization.users.count, 'member') %></p>
+          <p><%= pluralize(organization.chat_rooms.count, 'chat room') %></p>
+        </div>
+        
+        <div class="flex gap-2">
+          <%= link_to "View Details", organization_path(organization), class: "flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-3 rounded-md transition-colors text-center text-sm" %>
+          <% if current_organization != organization %>
+            <button data-action="click->organizations#switchOrganization" data-url="<%= switch_organization_path(organization) %>" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-3 rounded-md transition-colors text-center text-sm">
+              Switch
+            </button>
+          <% else %>
+            <span class="flex-1 bg-teal-200 text-teal-800 font-medium py-2 px-3 rounded-md text-center text-sm">Current</span>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+    
+    <!-- Create New Organization Option -->
+    <div class="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow border-dashed">
+      <div class="flex flex-col items-center justify-center h-full text-center">
+        <div class="text-gray-400 mb-4">
+          <svg class="mx-auto h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+          </svg>
+        </div>
+        <h4 class="text-lg font-semibold text-gray-900 mb-2">Create New Organization</h4>
+        <p class="text-sm text-gray-600 mb-4">Start a new workspace for your team</p>
+        <%= link_to "Create Organization", onboarding_organizations_create_path, class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors" %>
+      </div>
+    </div>
+  </div>
+</div>
