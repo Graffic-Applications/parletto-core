@@ -43,7 +43,7 @@ class OrganizationInvitationsController < ApplicationController
       # User is already logged in
       if @invitation.accept!(current_user)
         flash[:success] = "You have joined #{@invitation.organization.name}!"
-        redirect_to chat_rooms_path
+        redirect_to channels_path
       else
         flash[:danger] = "Unable to join organization. You may already be a member."
         redirect_to organizations_path

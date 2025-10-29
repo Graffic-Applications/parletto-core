@@ -17,7 +17,7 @@ class UsersController < ApplicationController
         if invitation && !invitation.accepted? && !invitation.expired?
           invitation.accept!(@user)
           flash[:success] = "Welcome to Chat App, #{@user.name}! You've joined #{invitation.organization.name}."
-          redirect_to chat_rooms_path
+          redirect_to channels_path
         else
           flash[:success] = "Welcome to Chat App, #{@user.name}!"
           redirect_to onboarding_organizations_path

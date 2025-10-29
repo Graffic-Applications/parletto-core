@@ -16,21 +16,21 @@ users.each do |user_attrs|
   end
 end
 
-# Create sample chat rooms
-chat_rooms = [
+# Create sample channels
+channels = [
   { name: "General Discussion" },
   { name: "Tech Talk" },
   { name: "Random Chat" },
   { name: "Help & Support" }
 ]
 
-chat_rooms.each do |room_attrs|
-  ChatRoom.find_or_create_by!(name: room_attrs[:name])
+channels.each do |channel_attrs|
+  Channel.find_or_create_by!(name: channel_attrs[:name])
 end
 
 # Create sample messages
-general_room = ChatRoom.find_by(name: "General Discussion")
-tech_room = ChatRoom.find_by(name: "Tech Talk")
+general_room = Channel.find_by(name: "General Discussion")
+tech_room = Channel.find_by(name: "Tech Talk")
 
 if general_room && tech_room
   alice = User.find_by(name: "Alice Johnson")
@@ -57,5 +57,5 @@ end
 
 puts "Seed data created successfully!"
 puts "Created #{User.count} users"
-puts "Created #{ChatRoom.count} chat rooms"
+puts "Created #{Channel.count} channels"
 puts "Created #{Message.count} messages"

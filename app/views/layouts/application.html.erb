@@ -25,7 +25,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body data-controller="modal notifications organizations" data-modal-url-value="<%= chat_rooms_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-white">
+  <body data-controller="modal notifications organizations" data-modal-url-value="<%= channels_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-white">
     <div class="h-screen flex flex-col">
       
       <!-- Header with Organization Switcher -->
@@ -70,13 +70,13 @@
               <% end %>
             </div>
             <div class="flex-1 overflow-y-auto py-2">
-              <% if @chat_rooms&.any? %>
-                <% @chat_rooms.each do |chat_room| %>
-                  <%= link_to chat_room_path(chat_room), class: "flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative #{'bg-teal-50 text-teal-700 border-r-2 border-teal-500' if @chat_room == chat_room}" do %>
-                    <span class="font-bold mr-2 text-sm <%= @chat_room == chat_room ? 'text-teal-700 font-semibold' : 'text-gray-400' %>">#</span>
-                    <span class="flex-1 text-sm font-medium <%= @chat_room == chat_room ? 'font-semibold' : '' %>"><%= chat_room.name %></span>
+              <% if @channels&.any? %>
+                <% @channels.each do |channel| %>
+                  <%= link_to channel_path(channel), class: "flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative #{'bg-teal-50 text-teal-700 border-r-2 border-teal-500' if @channel == channel}" do %>
+                    <span class="font-bold mr-2 text-sm <%= @channel == channel ? 'text-teal-700 font-semibold' : 'text-gray-400' %>">#</span>
+                    <span class="flex-1 text-sm font-medium <%= @channel == channel ? 'font-semibold' : '' %>"><%= channel.name %></span>
                     <!-- Unread count badge -->
-                    <span data-notifications-target="unreadBadge" data-room-id="<%= chat_room.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important; display: none;">0</span>
+                    <span data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important; display: none;">0</span>
                   <% end %>
                 <% end %>
               <% else %>
@@ -111,7 +111,7 @@
             <button class="text-gray-400 hover:text-gray-600 text-2xl font-bold" data-action="click->modal#close">&times;</button>
           </div>
           <div class="p-6">
-            <%= form_with model: ChatRoom.new, url: chat_rooms_path, local: false, class: "space-y-4", data: { modal_target: "form", action: "submit->modal#submit" } do |form| %>
+            <%= form_with model: Channel.new, url: channels_path, local: false, class: "space-y-4", data: { modal_target: "form", action: "submit->modal#submit" } do |form| %>
               <div data-modal-target="errorMessages" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                 <h3 class="font-semibold mb-2">Please fix the following errors:</h3>
                 <ul data-modal-target="errorList" class="list-disc list-inside"></ul>

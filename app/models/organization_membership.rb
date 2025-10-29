@@ -21,10 +21,10 @@ class OrganizationMembership < ApplicationRecord
   private
 
   def add_to_general_channel
-    general_channel = organization.chat_rooms.find_by(name: "General")
+    general_channel = organization.channels.find_by(name: "General")
     return unless general_channel
 
     # Add user to the General channel if not already a member
-    general_channel.chat_room_memberships.find_or_create_by(user: user)
+    general_channel.channel_memberships.find_or_create_by(user: user)
   end
 end

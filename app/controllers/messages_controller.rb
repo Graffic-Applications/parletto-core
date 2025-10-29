@@ -7,19 +7,19 @@ class MessagesController < ApplicationController
     Rails.logger.info "MessagesController#create called with params: #{params.inspect}"
     @message = Message.new(message_params)
     @message.user = current_user
-    @chat_room = current_organization.chat_rooms.find(params[:chat_room_id])
-    @message.chat_room = @chat_room
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message.channel = @channel
 
-    # Verify user has access to this chat room
-    unless current_user.chat_room_memberships.exists?(chat_room: @chat_room)
-      flash[:danger] = "You don't have access to this chat room."
-      redirect_to chat_rooms_path
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      flash[:danger] = "You don't have access to this channel."
+      redirect_to channels_path
       return
     end
 
     if @message.save
       # Atomically increment unread count for all memberships in this room except the sender
-      ChatRoomMembership.where(chat_room: @chat_room)
+      ChannelMembership.where(channel: @channel)
                         .where.not(user: current_user)
                         .update_all("unread_count = unread_count + 1")
 
@@ -29,12 +29,12 @@ class MessagesController < ApplicationController
       Rails.logger.info "MessagesController: Broadcast completed"
 
       respond_to do |format|
-        format.html { redirect_to @chat_room }
+        format.html { redirect_to @channel }
         format.json { render json: { success: true, message: @message } }
       end
     else
       respond_to do |format|
-        format.html { redirect_to @chat_room, alert: "Message could not be created." }
+        format.html { redirect_to @channel, alert: "Message could not be created." }
         format.json { render json: { success: false, errors: @message.errors.full_messages } }
       end
     end
@@ -64,8 +64,8 @@ class MessagesController < ApplicationController
         Rails.logger.info "Sending own_message to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: "own_message",
-          room_id: message.chat_room.id,
-          room_name: message.chat_room.name,
+          channel_id: message.channel.id,
+          channel_name: message.channel.name,
           message_preview: message.content.to_plain_text.truncate(50),
           sender_name: message.user.name,
           timestamp: message.created_at.iso8601,
@@ -76,8 +76,8 @@ class MessagesController < ApplicationController
         Rails.logger.info "Sending new_message to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: "new_message",
-          room_id: message.chat_room.id,
-          room_name: message.chat_room.name,
+          channel_id: message.channel.id,
+          channel_name: message.channel.name,
           message_preview: message.content.to_plain_text.truncate(50),
           sender_name: message.user.name,
           timestamp: message.created_at.iso8601,
@@ -90,7 +90,7 @@ class MessagesController < ApplicationController
     current_organization.users.where.not(id: current_user.id).find_each do |user|
       NotificationsChannel.broadcast_to(user, {
         type: "unread_counts",
-        counts: user.unread_counts_for_rooms
+        counts: user.unread_counts_for_channels
       })
     end
 

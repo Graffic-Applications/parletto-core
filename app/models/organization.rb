@@ -2,7 +2,7 @@ class Organization < ApplicationRecord
   has_many :organization_memberships, dependent: :destroy
   has_many :users, through: :organization_memberships
   has_many :organization_invitations, dependent: :destroy
-  has_many :chat_rooms, dependent: :destroy
+  has_many :channels, dependent: :destroy
 
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }
   validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/, message: "can only contain lowercase letters, numbers, and hyphens" }
@@ -41,13 +41,13 @@ class Organization < ApplicationRecord
   end
 
   def create_general_channel
-    general_channel = chat_rooms.create!(name: "General")
+    general_channel = channels.create!(name: "General")
 
     # Add all organization members to the General channel
     # Note: This will be empty initially since membership is created after organization
     # The membership will be added when the user joins the organization
     users.each do |user|
-      general_channel.chat_room_memberships.create!(user: user)
+      general_channel.channel_memberships.create!(user: user)
     end
   end
 end

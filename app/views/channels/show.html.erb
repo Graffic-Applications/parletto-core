@@ -1,10 +1,10 @@
 <div class="h-full flex flex-col bg-white" 
      data-controller="chat-room" 
-     data-chat-room-chat-room-id-value="<%= @chat_room.id %>">
+     data-chat-room-chat-room-id-value="<%= @channel.id %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
       <span class="text-teal-600 font-bold text-xl">#</span>
-      <h2 class="text-lg font-bold text-teal-600"><%= @chat_room.name %></h2>
+      <h2 class="text-lg font-bold text-teal-600"><%= @channel.name %></h2>
     </div>
   </div>
   
@@ -50,7 +50,7 @@
   </div>
   
   <div class="bg-white border-t border-gray-200 flex-shrink-0">
-    <%= form_with model: [@chat_room, @message], 
+    <%= form_with model: [@channel, @message], 
                   local: false, 
                   class: "flex gap-3 items-end transition-transform duration-150 ease-out",
                   data: { 
@@ -60,7 +60,7 @@
       <div class="flex-1">
         <div class="relative" data-controller="trix-icons">
           <%= form.rich_text_area :content, 
-                                  placeholder: "Message ##{@chat_room.name}", 
+                                  placeholder: "Message ##{@channel.name}", 
                                   class: "chat-trix-editor", 
                                   data: { chat_room_target: "content", trix_icons_target: "editor" } %>
           <template data-trix-icons-target="sendButtonTemplate">
@@ -75,3 +75,5 @@
     <% end %>
   </div>
 </div>
+
+

@@ -1,6 +1,6 @@
 class Message < ApplicationRecord
   belongs_to :user
-  belongs_to :chat_room
+  belongs_to :channel
 
   has_rich_text :content
 

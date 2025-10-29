@@ -8,8 +8,8 @@ class ApplicationController < ActionController::Base
   # Authentication helpers
   helper_method :current_user, :logged_in?, :current_organization, :onboarding_page?
 
-  # Load chat rooms for sidebar
-  before_action :load_chat_rooms_for_sidebar, if: :logged_in?
+  # Load channels for sidebar
+  before_action :load_channels_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
 
   private
@@ -91,11 +91,11 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  def load_chat_rooms_for_sidebar
+  def load_channels_for_sidebar
     if current_organization
-      @chat_rooms = current_organization.chat_rooms.order(:name)
+      @channels = current_organization.channels.order(:name)
     else
-      @chat_rooms = []
+      @channels = []
     end
   end
 

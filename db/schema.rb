@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_28_033913) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_29_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -49,34 +49,34 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_28_033913) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
-  create_table "chat_room_memberships", force: :cascade do |t|
-    t.integer "chat_room_id", null: false
+  create_table "channel_memberships", force: :cascade do |t|
+    t.integer "channel_id", null: false
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
     t.integer "unread_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
-    t.index ["chat_room_id"], name: "index_chat_room_memberships_on_chat_room_id"
-    t.index ["last_read_at"], name: "index_chat_room_memberships_on_last_read_at"
-    t.index ["unread_count"], name: "index_chat_room_memberships_on_unread_count"
-    t.index ["user_id", "chat_room_id"], name: "index_chat_room_memberships_on_user_id_and_chat_room_id", unique: true
-    t.index ["user_id"], name: "index_chat_room_memberships_on_user_id"
+    t.index ["channel_id"], name: "index_channel_memberships_on_channel_id"
+    t.index ["last_read_at"], name: "index_channel_memberships_on_last_read_at"
+    t.index ["unread_count"], name: "index_channel_memberships_on_unread_count"
+    t.index ["user_id", "channel_id"], name: "index_channel_memberships_on_user_id_and_channel_id", unique: true
+    t.index ["user_id"], name: "index_channel_memberships_on_user_id"
   end
 
-  create_table "chat_rooms", force: :cascade do |t|
+  create_table "channels", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name"
     t.integer "organization_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["organization_id"], name: "index_chat_rooms_on_organization_id"
+    t.index ["organization_id"], name: "index_channels_on_organization_id"
   end
 
   create_table "messages", force: :cascade do |t|
-    t.integer "chat_room_id", null: false
+    t.integer "channel_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
-    t.index ["chat_room_id"], name: "index_messages_on_chat_room_id"
+    t.index ["channel_id"], name: "index_messages_on_channel_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
   end
 
@@ -124,10 +124,10 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_28_033913) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
-  add_foreign_key "chat_room_memberships", "chat_rooms"
-  add_foreign_key "chat_room_memberships", "users"
-  add_foreign_key "chat_rooms", "organizations"
-  add_foreign_key "messages", "chat_rooms"
+  add_foreign_key "channel_memberships", "channels"
+  add_foreign_key "channel_memberships", "users"
+  add_foreign_key "channels", "organizations"
+  add_foreign_key "messages", "channels"
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"

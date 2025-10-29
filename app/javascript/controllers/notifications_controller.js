@@ -71,8 +71,8 @@ export default class extends Controller {
       case "own_message":
         this.handleOwnMessage(data);
         break;
-      case "new_room":
-        this.handleNewRoom(data);
+      case "new_channel":
+        this.handleNewChannel(data);
         break;
       case "unread_counts":
         this.handleUnreadCounts(data);
@@ -83,23 +83,19 @@ export default class extends Controller {
   }
 
   handleNewMessage(data) {
-    // Check if this message is for the current room
-    const currentRoomId = this.getCurrentRoomId();
+    const currentChannelId = this.getCurrentChannelId();
 
-    if (currentRoomId && currentRoomId.toString() === data.room_id.toString()) {
-      // Display the message in the current room
-      this.displayMessageInCurrentRoom(data);
+    if (currentChannelId && currentChannelId.toString() === data.channel_id.toString()) {
+      this.displayMessageInCurrentChannel(data);
     }
   }
 
   handleOwnMessage(data) {
-    // This is the sender's own message - always display it in the current room
-    // and don't increment unread counts
-    this.displayMessageInCurrentRoom(data);
+    this.displayMessageInCurrentChannel(data);
   }
 
-  handleNewRoom(data) {
-    // New room created - could add to sidebar in the future
+  handleNewChannel(data) {
+    // New channel created - could add to sidebar in the future
   }
 
   handleUnreadCounts(data) {
@@ -107,15 +103,14 @@ export default class extends Controller {
     this.unreadCounts = data.counts || {};
 
     // Update all badges
-    Object.entries(this.unreadCounts).forEach(([roomId, count]) => {
-      this.updateUnreadBadge(roomId, count);
+    Object.entries(this.unreadCounts).forEach(([channelId, count]) => {
+      this.updateUnreadBadge(channelId, count);
     });
   }
 
-  updateUnreadBadge(roomId, count) {
-    // Find the badge element for this room
+  updateUnreadBadge(channelId, count) {
     const badge = this.unreadBadgeTargets.find(
-      (badge) => badge.dataset.roomId === roomId.toString()
+      (badge) => badge.dataset.channelId === channelId.toString()
     );
 
     if (badge) {
@@ -128,8 +123,8 @@ export default class extends Controller {
     }
   }
 
-  getCurrentRoomId() {
-    // Try to find the current room ID from the chat room controller
+  getCurrentChannelId() {
+    // Try to find the current channel ID from the chat room controller
     const chatRoomElement = document.querySelector(
       '[data-controller*="chat-room"]'
     );
@@ -146,12 +141,12 @@ export default class extends Controller {
     }
 
     // Fallback: try to extract from URL
-    const pathMatch = window.location.pathname.match(/\/chat_rooms\/(\d+)/);
-    const roomId = pathMatch ? parseInt(pathMatch[1]) : null;
-    return roomId;
+    const pathMatch = window.location.pathname.match(/\/channels\/(\d+)/);
+    const channelId = pathMatch ? parseInt(pathMatch[1]) : null;
+    return channelId;
   }
 
-  displayMessageInCurrentRoom(data) {
+  displayMessageInCurrentChannel(data) {
     // Find the chat room controller and use its methods to display the message
     const chatRoomElement = document.querySelector(
       '[data-controller*="chat-room"]'

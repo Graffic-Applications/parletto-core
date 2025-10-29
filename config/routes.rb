@@ -5,7 +5,7 @@ Rails.application.routes.draw do
   mount ActionCable.server => "/cable"
 
   # Chat application routes
-  root "chat_rooms#index"
+  root "channels#index"
 
   # Authentication routes
   get    "login",  to: "sessions#new"
@@ -36,7 +36,7 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :chat_rooms, except: [ :new ] do
+  resources :channels, except: [ :new ] do
     resources :messages, only: [ :create ]
   end
 

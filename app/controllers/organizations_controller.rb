@@ -39,7 +39,7 @@ class OrganizationsController < ApplicationController
       @current_organization = @organization
 
       respond_to do |format|
-        format.html { redirect_to chat_rooms_path, notice: "Organization '#{@organization.name}' created successfully!" }
+        format.html { redirect_to channels_path, notice: "Organization '#{@organization.name}' created successfully!" }
         format.json { render json: { success: true, organization: @organization } }
       end
     else
@@ -65,7 +65,7 @@ class OrganizationsController < ApplicationController
     end
 
     respond_to do |format|
-      format.html { redirect_to request.referer || chat_rooms_path }
+      format.html { redirect_to request.referer || channels_path }
       format.json { render json: { success: true, organization: @organization } }
     end
   end

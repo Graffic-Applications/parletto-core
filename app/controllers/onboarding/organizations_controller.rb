@@ -29,7 +29,7 @@ class Onboarding::OrganizationsController < ApplicationController
       @current_organization = @organization
 
       flash[:success] = "Welcome to #{@organization.name}! You're all set up."
-      redirect_to chat_rooms_path
+      redirect_to channels_path
     else
       render :create
     end
