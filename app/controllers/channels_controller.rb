@@ -9,6 +9,8 @@ class ChannelsController < ApplicationController
   end
 
   def show
+    # Track last visited channel for settings back navigation
+    session[:last_channel_id] = params[:id]
     membership = current_user.ensure_membership_in(@channel)
 
     @last_read_at = membership.last_read_at

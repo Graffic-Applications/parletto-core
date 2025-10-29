@@ -16,7 +16,11 @@ Rails.application.routes.draw do
 
   # Onboarding routes
   namespace :onboarding do
-    resources :organizations, only: [ :index ]
+    resources :organizations, only: [ :index ] do
+      member do
+        post :accept_invitation
+      end
+    end
     get "organizations/create", to: "organizations#create"
     post "organizations/create", to: "organizations#create_organization"
   end
@@ -27,6 +31,15 @@ Rails.application.routes.draw do
       patch :switch
     end
     resources :organization_invitations, only: [ :create ], path: "invitations"
+    
+    # Organization Settings
+    get "settings", to: "organization_settings#index", as: "organization_settings"
+    get "settings/server", to: "organization_settings#server_settings", as: "organization_settings_server"
+    patch "settings/server", to: "organization_settings#update_server_settings"
+    get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
+    post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
+    delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
+    patch "settings/members/:user_id", to: "organization_settings#update_member_role", as: "organization_settings_update_member_role"
   end
 
   # Invitation routes (public)

@@ -8,6 +8,29 @@
 
   <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
     <div class="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
+      <!-- Show invited organizations if any -->
+      <% if @invited_organizations.any? %>
+        <div class="mb-6">
+          <h2 class="text-lg font-medium text-gray-900 mb-4">Organizations You're Invited To</h2>
+          <div class="space-y-3">
+            <% @invited_organizations.each do |organization| %>
+              <div class="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg">
+                <div>
+                  <div class="font-medium text-gray-900"><%= organization.name %></div>
+                  <div class="text-sm text-gray-500"><%= pluralize(organization.users.count, 'member') %></div>
+                </div>
+                <%= form_with url: accept_invitation_onboarding_organization_path(organization), method: :post, local: true, class: "inline" do |form| %>
+                  <%= form.submit "Accept Invitation", class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm" %>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+          <div class="border-t border-gray-200 pt-4 mt-4">
+            <p class="text-sm text-gray-600 text-center">Or create a new organization below</p>
+          </div>
+        </div>
+      <% end %>
+
       <%= form_with model: @organization, url: onboarding_organizations_create_path, local: true, class: "space-y-4" do |form| %>
         <% if @organization.errors.any? %>
           <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">

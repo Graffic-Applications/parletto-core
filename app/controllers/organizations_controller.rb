@@ -51,8 +51,8 @@ class OrganizationsController < ApplicationController
   end
 
   def show
-    @members = @organization.users.includes(:organization_memberships)
-    @pending_invitations = @organization.pending_invitations.includes(:invited_by)
+    # Redirect to the new organization settings
+    redirect_to organization_organization_settings_path(@organization)
   end
 
   def switch
