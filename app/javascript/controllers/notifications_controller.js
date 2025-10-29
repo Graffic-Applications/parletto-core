@@ -171,29 +171,40 @@ export default class extends Controller {
       // Call the chat room controller's message handling methods
       chatRoomController.removeNoMessagesPlaceholder();
 
-      // Add the new message to the messages container
-      const messageElement = document.createElement("div");
-      messageElement.innerHTML = messageHtml;
-
       // Find the messages container and add the new message
       const messagesContainer =
         chatRoomController.messagesTarget.querySelector(".space-y-4");
+
       if (messagesContainer) {
-        // Check if there's a demarcation line and add message after it
-        const demarcationLine = messagesContainer.querySelector(
-          '[data-demarcation="new-messages"]'
-        );
-        if (demarcationLine) {
-          // Add message after the demarcation line
-          demarcationLine.parentNode.insertBefore(
-            messageElement.firstElementChild,
-            demarcationLine.nextSibling
+        // Create a temporary container to parse the HTML
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = messageHtml;
+
+        // Get the actual message element
+        const messageElement = tempDiv.firstElementChild;
+
+        if (messageElement) {
+          // Check if there's a demarcation line and add message after it
+          const demarcationLine = messagesContainer.querySelector(
+            '[data-demarcation="new-messages"]'
           );
-        } else {
-          // No demarcation line, add to end
-          messagesContainer.appendChild(messageElement.firstElementChild);
+
+          if (demarcationLine) {
+            // Add message after the demarcation line
+            demarcationLine.parentNode.insertBefore(
+              messageElement,
+              demarcationLine.nextSibling
+            );
+          } else {
+            // No demarcation line, add to end
+            messagesContainer.appendChild(messageElement);
+          }
+
+          // Scroll to bottom after adding the message
+          setTimeout(() => {
+            chatRoomController.scrollToBottom();
+          }, 100);
         }
-        chatRoomController.scrollToBottom();
       } else {
         console.error("Messages container not found!");
       }

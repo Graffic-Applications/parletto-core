@@ -66,7 +66,7 @@ class MessagesController < ApplicationController
           type: "own_message",
           room_id: message.chat_room.id,
           room_name: message.chat_room.name,
-          message_preview: message.content.truncate(50),
+          message_preview: message.content.to_plain_text.truncate(50),
           sender_name: message.user.name,
           timestamp: message.created_at.iso8601,
           message_html: render_message(message) # Include the full HTML for display
@@ -78,7 +78,7 @@ class MessagesController < ApplicationController
           type: "new_message",
           room_id: message.chat_room.id,
           room_name: message.chat_room.name,
-          message_preview: message.content.truncate(50),
+          message_preview: message.content.to_plain_text.truncate(50),
           sender_name: message.user.name,
           timestamp: message.created_at.iso8601,
           message_html: render_message(message) # Include the full HTML for display

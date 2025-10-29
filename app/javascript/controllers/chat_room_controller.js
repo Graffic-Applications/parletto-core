@@ -139,22 +139,87 @@ export default class extends Controller {
 
   clearForm() {
     if (this.hasContentTarget) {
-      this.contentTarget.value = "";
-      this.resizeTextarea();
+      if (this.contentTarget.tagName === "TRIX-EDITOR") {
+        this.contentTarget.editor.loadHTML("");
+        this.resizeRichTextEditor();
+      } else {
+        this.contentTarget.value = "";
+        this.resizeTextarea();
+      }
     }
   }
 
   setupAutoResize() {
     if (this.hasContentTarget) {
-      // Add input event listener for auto-resize
-      this.contentTarget.addEventListener('input', this.resizeTextarea.bind(this));
-      this.contentTarget.addEventListener('paste', () => {
-        // Handle paste events with a slight delay to ensure content is processed
-        setTimeout(() => this.resizeTextarea(), 10);
-      });
-      
-      // Initial resize
-      this.resizeTextarea();
+      // For rich text editor, we need to handle it differently
+      if (this.contentTarget.tagName === "TRIX-EDITOR") {
+        // Add input event listener for auto-resize
+        this.contentTarget.addEventListener(
+          "trix-change",
+          this.resizeRichTextEditor.bind(this)
+        );
+        this.contentTarget.addEventListener(
+          "trix-initialize",
+          this.resizeRichTextEditor.bind(this)
+        );
+
+        // Initial resize
+        setTimeout(() => this.resizeRichTextEditor(), 100);
+      } else {
+        // Fallback for regular textarea
+        this.contentTarget.addEventListener(
+          "input",
+          this.resizeTextarea.bind(this)
+        );
+        this.contentTarget.addEventListener("paste", () => {
+          setTimeout(() => this.resizeTextarea(), 10);
+        });
+
+        // Initial resize
+        this.resizeTextarea();
+      }
+    }
+  }
+
+  resizeRichTextEditor() {
+    if (!this.hasContentTarget) return;
+
+    const editor = this.contentTarget;
+    const form = this.formTarget;
+
+    // Reset height to auto to get the correct scrollHeight
+    editor.style.height = "auto";
+
+    // Calculate the new height based on content
+    const scrollHeight = editor.scrollHeight;
+    const minHeight = 40; // min-h-10 equivalent (2.5rem = 40px)
+    const maxHeight = 128; // max-h-32 equivalent (8rem = 128px)
+
+    // Set the height, constrained by min and max
+    const newHeight = Math.max(minHeight, Math.min(scrollHeight, maxHeight));
+    editor.style.height = `${newHeight}px`;
+
+    // Adjust form container to expand upward
+    const currentHeight = form.offsetHeight;
+    const heightDifference =
+      newHeight -
+      (editor.style.height === "auto"
+        ? minHeight
+        : parseInt(editor.style.height) || minHeight);
+
+    if (heightDifference !== 0) {
+      // Store the original bottom position
+      const rect = form.getBoundingClientRect();
+      const bottomPosition = rect.bottom;
+
+      // Adjust the form's transform to expand upward
+      const currentTransform = form.style.transform || "";
+      const translateY = currentTransform.match(/translateY\(([^)]+)\)/);
+      const currentTranslateY = translateY ? parseFloat(translateY[1]) : 0;
+
+      // Calculate new translateY to expand upward
+      const newTranslateY = currentTranslateY - heightDifference;
+      form.style.transform = `translateY(${newTranslateY}px)`;
     }
   }
 
@@ -163,33 +228,37 @@ export default class extends Controller {
 
     const textarea = this.contentTarget;
     const form = this.formTarget;
-    
+
     // Reset height to auto to get the correct scrollHeight
-    textarea.style.height = 'auto';
-    
+    textarea.style.height = "auto";
+
     // Calculate the new height based on content
     const scrollHeight = textarea.scrollHeight;
     const minHeight = 40; // min-h-10 equivalent (2.5rem = 40px)
     const maxHeight = 128; // max-h-32 equivalent (8rem = 128px)
-    
+
     // Set the height, constrained by min and max
     const newHeight = Math.max(minHeight, Math.min(scrollHeight, maxHeight));
     textarea.style.height = `${newHeight}px`;
-    
+
     // Adjust form container to expand upward
     const currentHeight = form.offsetHeight;
-    const heightDifference = newHeight - (textarea.style.height === 'auto' ? minHeight : parseInt(textarea.style.height) || minHeight);
-    
+    const heightDifference =
+      newHeight -
+      (textarea.style.height === "auto"
+        ? minHeight
+        : parseInt(textarea.style.height) || minHeight);
+
     if (heightDifference !== 0) {
       // Store the original bottom position
       const rect = form.getBoundingClientRect();
       const bottomPosition = rect.bottom;
-      
+
       // Adjust the form's transform to expand upward
-      const currentTransform = form.style.transform || '';
+      const currentTransform = form.style.transform || "";
       const translateY = currentTransform.match(/translateY\(([^)]+)\)/);
       const currentTranslateY = translateY ? parseFloat(translateY[1]) : 0;
-      
+
       // Calculate new translateY to expand upward
       const newTranslateY = currentTranslateY - heightDifference;
       form.style.transform = `translateY(${newTranslateY}px)`;
@@ -202,7 +271,14 @@ export default class extends Controller {
 
     const form = event.target;
     const formData = new FormData(form);
-    const content = formData.get("message[content]");
+
+    // Handle rich text content differently
+    let content;
+    if (this.contentTarget.tagName === "TRIX-EDITOR") {
+      content = this.contentTarget.editor.getDocument().toString();
+    } else {
+      content = formData.get("message[content]");
+    }
 
     if (!content.trim()) return;
 

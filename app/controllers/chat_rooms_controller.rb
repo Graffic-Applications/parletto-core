@@ -38,7 +38,7 @@ class ChatRoomsController < ApplicationController
       broadcast_new_room_to_organization_members(@chat_room)
 
       respond_to do |format|
-        format.html { redirect_to @chat_room, notice: "Chat room was successfully created." }
+        format.html { redirect_to @chat_room, notice: "Channel was successfully created." }
         format.json { render json: { success: true, chat_room: @chat_room, redirect_url: chat_room_path(@chat_room) } }
       end
     else

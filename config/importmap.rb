@@ -8,3 +8,5 @@ pin "actioncable", to: "https://cdn.jsdelivr.net/npm/@rails/actioncable@8.1.0/ap
 pin_all_from "app/javascript/controllers", under: "controllers"
 pin "@stimulus-components/dropdown", to: "@stimulus-components--dropdown.js" # @3.0.0
 pin "stimulus-use" # @0.52.3
+pin "trix" # @2.1.15
+pin "@rails/actiontext", to: "actiontext.esm.js"
