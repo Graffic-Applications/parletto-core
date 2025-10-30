@@ -15,11 +15,17 @@ class ChannelsController < ApplicationController
 
     @last_read_at = membership.last_read_at
 
-    @messages = @channel.messages.includes(:user).recent.limit(50).reverse
+    @messages = @channel.messages.where(thread_root_id: nil).includes(:user).recent.limit(50).reverse
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
-                                     @channel.messages.where("created_at > ?", @last_read_at).exists?
+                                     @channel.messages.where(thread_root_id: nil).where("created_at > ?", @last_read_at).exists?
+
+    # Optional deep-link to a thread in this channel
+    if params[:thread].present?
+      candidate = @channel.messages.find_by(id: params[:thread])
+      @open_thread_root_id = candidate&.thread_root_id.nil? ? candidate&.id : candidate&.thread_root_id
+    end
   end
 
   def members
@@ -29,6 +35,37 @@ class ChannelsController < ApplicationController
     respond_to do |format|
       format.json { render json: members }
     end
+  end
+
+  # Dedicated thread route: /channels/:id/threads/:root_id
+  def thread
+    # Resolve channel either from explicit :id or derive from the root message
+    if params[:id].present?
+      @channel = current_organization.channels.find(params[:id])
+    else
+      root = Message.joins(:channel)
+                    .where(id: params[:root_id])
+                    .where(channels: { organization_id: current_organization.id })
+                    .first!
+      @channel = root.channel
+      params[:id] = @channel.id
+    end
+    # Reuse show logic
+    session[:last_channel_id] = params[:id]
+    membership = current_user.ensure_membership_in(@channel)
+
+    @last_read_at = membership.last_read_at
+
+    @messages = @channel.messages.where(thread_root_id: nil).includes(:user).recent.limit(50).reverse
+    @message = Message.new
+
+    @show_new_messages_demarcation = @last_read_at.present? &&
+                                     @channel.messages.where(thread_root_id: nil).where("created_at > ?", @last_read_at).exists?
+
+    candidate = @channel.messages.find_by(id: params[:root_id])
+    @open_thread_root_id = candidate&.thread_root_id.nil? ? candidate&.id : candidate&.thread_root_id
+
+    render :show
   end
 
   def create

@@ -50,7 +50,15 @@ Rails.application.routes.draw do
   end
 
   resources :channels, except: [ :new ] do
-    resources :messages, only: [ :create ]
+    # Dedicated thread deep-link: /channels/:id/threads/:root_id
+    get "threads/:root_id", to: "channels#thread", as: :thread
+    resources :messages, only: [ :create ] do
+      member do
+        get :thread
+        post :replies
+        post :mark_read
+      end
+    end
     member do
       get :members
     end

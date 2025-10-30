@@ -43,6 +43,74 @@ class MessagesController < ApplicationController
     end
   end
 
+  def thread
+    @channel = current_organization.channels.find(params[:channel_id])
+    @root_message = @channel.messages.find(params[:id])
+    unless @root_message.thread_root_id.nil?
+      @root_message = @root_message.thread_root_or_self
+    end
+    @replies = @root_message.replies.includes(:user).order(created_at: :asc).limit(50)
+
+    respond_to do |format|
+      format.html do
+        render partial: "messages/thread_panel", locals: { channel: @channel, root_message: @root_message, replies: @replies }
+      end
+      format.json do
+        html = ApplicationController.render(partial: "messages/thread_panel", locals: { channel: @channel, root_message: @root_message, replies: @replies })
+        render json: { success: true, html: html }
+      end
+    end
+  end
+
+  def replies
+    @channel = current_organization.channels.find(params[:channel_id])
+    @root_message = @channel.messages.find(params[:id])
+
+    @message = Message.new(message_params)
+    @message.user = current_user
+    @message.channel = @channel
+    @message.thread_root = @root_message
+
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      render json: { success: false, error: "No access" }, status: :forbidden and return
+    end
+
+    if @message.save
+      # Mentions within thread reply
+      create_mentions(@message)
+
+      # Ensure participation for sender and root author
+      ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
+      ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message)
+
+      # Increment unread for other participants
+      ThreadParticipation.where(root_message: @root_message).where.not(user: current_user).update_all("unread_count = unread_count + 1")
+
+      broadcast_thread_reply(@root_message, @message)
+
+      respond_to do |format|
+        format.html { redirect_to channel_path(@channel) }
+        format.json do
+          html = ApplicationController.render(partial: "messages/message", locals: { message: @message })
+          render json: { success: true, message_id: @message.id, html: html }
+        end
+      end
+    else
+      respond_to do |format|
+        format.html { redirect_to channel_path(@channel), alert: "Reply could not be created." }
+        format.json { render json: { success: false, errors: @message.errors.full_messages } }
+      end
+    end
+  end
+
+  def mark_read
+    @channel = current_organization.channels.find(params[:channel_id])
+    @root_message = @channel.messages.find(params[:id])
+    participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
+    participation.update!(unread_count: 0, last_read_at: Time.current)
+    render json: { success: true }
+  end
+
   private
 
   def message_params
@@ -121,5 +189,42 @@ class MessagesController < ApplicationController
     end
 
     Rails.logger.info "=== BROADCASTING COMPLETED ==="
+  end
+
+  def broadcast_thread_reply(root_message, reply)
+    root_id = root_message.id
+    reply_html = render_message(reply)
+
+    # Notify each participant; sender gets own type
+    ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
+      if tp.user_id == reply.user_id
+        NotificationsChannel.broadcast_to(tp.user, {
+          type: "own_thread_reply",
+          channel_id: reply.channel.id,
+          root_message_id: root_id,
+          message_preview: reply.content.to_plain_text.truncate(50),
+          sender_name: reply.user.name,
+          timestamp: reply.created_at.iso8601,
+          message_html: reply_html
+        })
+      else
+        NotificationsChannel.broadcast_to(tp.user, {
+          type: "thread_reply",
+          channel_id: reply.channel.id,
+          root_message_id: root_id,
+          message_preview: reply.content.to_plain_text.truncate(50),
+          sender_name: reply.user.name,
+          timestamp: reply.created_at.iso8601,
+          message_html: reply_html
+        })
+
+        # Send updated unread count for this thread
+        NotificationsChannel.broadcast_to(tp.user, {
+          type: "thread_unread_counts",
+          root_message_id: root_id,
+          unread_count: tp.reload.unread_count
+        })
+      end
+    end
   end
 end

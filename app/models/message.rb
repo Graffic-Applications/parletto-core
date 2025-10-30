@@ -1,12 +1,23 @@
 class Message < ApplicationRecord
   belongs_to :user
   belongs_to :channel
+  belongs_to :thread_root, class_name: "Message", optional: true, counter_cache: :replies_count
 
   has_rich_text :content
   has_many :mentions, dependent: :destroy
   has_many :mentioned_users, through: :mentions, source: :user
+  has_many :replies, class_name: "Message", foreign_key: :thread_root_id, dependent: :destroy
+  has_many :thread_participations, foreign_key: :root_message_id, dependent: :destroy
 
   validates :content, presence: true, length: { minimum: 1, maximum: 1000 }
 
   scope :recent, -> { order(created_at: :desc) }
+
+  def root?
+    thread_root_id.nil?
+  end
+
+  def thread_root_or_self
+    thread_root || self
+  end
 end

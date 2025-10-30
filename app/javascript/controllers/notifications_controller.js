@@ -74,6 +74,15 @@ export default class extends Controller {
       case "own_message":
         this.handleOwnMessage(data);
         break;
+      case "thread_reply":
+        this.handleThreadReply(data);
+        break;
+      case "own_thread_reply":
+        this.handleThreadReply(data);
+        break;
+      case "thread_unread_counts":
+        this.handleThreadUnreadCounts(data);
+        break;
       case "new_channel":
         this.handleNewChannel(data);
         break;
@@ -88,15 +97,67 @@ export default class extends Controller {
   handleNewMessage(data) {
     const currentChannelId = this.getCurrentChannelId();
 
-    if (currentChannelId && currentChannelId.toString() === data.channel_id.toString()) {
+    if (
+      currentChannelId &&
+      currentChannelId.toString() === data.channel_id.toString()
+    ) {
       this.displayMessageInCurrentChannel(data);
+    }
+  }
+
+  handleThreadReply(data) {
+    const currentChannelId = this.getCurrentChannelId();
+    if (
+      !currentChannelId ||
+      currentChannelId.toString() !== data.channel_id.toString()
+    )
+      return;
+
+    // If thread panel for this root is open, append the reply
+    const panel = document.querySelector(
+      '[data-thread-panel-target="replies"]'
+    );
+    if (panel) {
+      const temp = document.createElement("div");
+      temp.innerHTML = data.message_html;
+      const node = temp.firstElementChild;
+      if (node) panel.appendChild(node);
+    }
+  }
+
+  handleThreadUnreadCounts(data) {
+    // Update the unread badge on the message's thread button
+    const rootId = data.root_message_id;
+    const unread = data.unread_count || 0;
+    const container = document.querySelector(`[data-message-id='${rootId}']`);
+    if (!container) return;
+    const btn = container.querySelector(
+      "button[data-controller*='thread-panel']"
+    );
+    if (!btn) return;
+    // Find or create small badge span
+    let badge = btn.querySelector("span.inline-flex.bg-teal-600");
+    if (unread > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className =
+          "ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-teal-600 text-white";
+        btn.appendChild(badge);
+      }
+      badge.textContent = unread.toString();
+      badge.classList.remove("hidden");
+    } else if (badge) {
+      badge.classList.add("hidden");
     }
   }
 
   handleMention(data) {
     const currentChannelId = this.getCurrentChannelId();
 
-    if (currentChannelId && currentChannelId.toString() === data.channel_id.toString()) {
+    if (
+      currentChannelId &&
+      currentChannelId.toString() === data.channel_id.toString()
+    ) {
       this.displayMessageInCurrentChannel(data);
     } else {
       // Show special mention notification
@@ -236,14 +297,20 @@ export default class extends Controller {
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-1">
-            <span class="text-sm font-medium text-teal-900">#${data.channel_name}</span>
-            <span class="text-xs text-teal-600">${new Date(data.timestamp).toLocaleTimeString()}</span>
+            <span class="text-sm font-medium text-teal-900">#${
+              data.channel_name
+            }</span>
+            <span class="text-xs text-teal-600">${new Date(
+              data.timestamp
+            ).toLocaleTimeString()}</span>
             <span class="text-xs bg-teal-200 text-teal-800 px-2 py-1 rounded-full font-medium">
               Mention
             </span>
           </div>
           <p class="text-sm text-teal-700 mb-1">
-            <strong>${data.sender_name}</strong> mentioned you: ${data.message_preview}
+            <strong>${data.sender_name}</strong> mentioned you: ${
+      data.message_preview
+    }
           </p>
         </div>
       </div>
@@ -260,8 +327,10 @@ export default class extends Controller {
 
   addToNotificationsContainer(notification) {
     // Try to find a notifications container, or create a simple toast
-    let container = document.querySelector('[data-notifications-target="container"]');
-    
+    let container = document.querySelector(
+      '[data-notifications-target="container"]'
+    );
+
     if (!container) {
       // Create a simple toast container
       container = document.createElement("div");
@@ -269,9 +338,9 @@ export default class extends Controller {
       container.setAttribute("data-notifications-target", "container");
       document.body.appendChild(container);
     }
-    
+
     container.appendChild(notification);
-    
+
     // Auto-remove after 5 seconds
     setTimeout(() => {
       if (notification.parentNode) {

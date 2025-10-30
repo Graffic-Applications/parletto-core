@@ -13,6 +13,13 @@
   <div class="flex-1 overflow-y-auto p-4 bg-gray-50" 
        data-chat-room-target="messages" 
        id="messages">
+    <% if defined?(@open_thread_root_id) && @open_thread_root_id.present? %>
+      <div class="hidden"
+           data-controller="thread-panel"
+           data-thread-panel-channel-id-value="<%= @channel.id %>"
+           data-thread-panel-root-message-id-value="<%= @open_thread_root_id %>"
+           data-open-immediately="true"></div>
+    <% end %>
     <% if @messages.any? %>
       <div class="space-y-4">
         <% if @show_new_messages_demarcation %>

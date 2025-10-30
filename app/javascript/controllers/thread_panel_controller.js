@@ -1,0 +1,209 @@
+import { Controller } from "@hotwired/stimulus";
+
+// Controls the right-side thread panel: open, close, submit replies, and mark read
+export default class extends Controller {
+  static values = {
+    channelId: Number,
+    rootMessageId: Number,
+  };
+
+  static targets = ["replies", "form"];
+
+  connect() {
+    // If this controller is attached to the panel root, set panel reference
+    this.panel = this.element.matches('[data-thread-panel-root="true"]')
+      ? this.element
+      : null;
+
+    // Auto-open when rendered as a hidden trigger with IDs
+    const hasIds = this.hasChannelIdValue && this.hasRootMessageIdValue;
+    const isTrigger =
+      !this.panel && hasIds && this.element.dataset.openImmediately === "true";
+    if (isTrigger) {
+      this.openNow();
+    }
+  }
+
+  async open(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    return this.openNow();
+  }
+
+  async openNow() {
+    try {
+      const url = `/channels/${this.channelIdValue}/messages/${this.rootMessageIdValue}/thread`;
+      const response = await fetch(url, { headers: { Accept: "text/html" } });
+      const html = await response.text();
+      this.renderPanel(html);
+      this.markRead();
+      this.updateUrlToThread();
+    } catch (e) {
+      // no-op
+    }
+  }
+
+  close(event) {
+    if (event) event.preventDefault();
+    const panelEl =
+      this.panel || document.querySelector('[data-thread-panel-root="true"]');
+    if (panelEl) {
+      // Reset main messages area right margin
+      const messages = document.getElementById("messages");
+      if (messages) messages.style.marginRight = "";
+      panelEl.remove();
+      if (this.panel === panelEl) this.panel = null;
+      this.updateUrlToChannel();
+    }
+  }
+
+  renderPanel(html) {
+    const existing = document.querySelector('[data-thread-panel-root="true"]');
+    if (existing) existing.remove();
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = html;
+    this.panel = wrapper.firstElementChild;
+    document.body.appendChild(this.panel);
+    // Initialize resizer and layout adjustments
+    this.initializeResizablePanel();
+  }
+
+  async submit(event) {
+    event.preventDefault();
+    const form = event.target;
+
+    // Sync Trix editor content into the hidden input and guard against empty submissions
+    const editor = form.querySelector("trix-editor");
+    const hiddenInput = form.querySelector('input[name="message[content]"]');
+    if (editor && hiddenInput) {
+      const plainText = editor.editor.getDocument().toString().trim();
+      if (!plainText) {
+        alert("Content can't be blank");
+        return;
+      }
+      // Send at least the plain text; ActionText will wrap as needed
+      hiddenInput.value = editor.editor.getDocument().toString();
+    }
+
+    const formData = new FormData(form);
+
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "X-CSRF-Token": this.csrfToken(),
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+
+      if (data && data.success) {
+        const temp = document.createElement("div");
+        temp.innerHTML = data.html;
+
+        const panelRoot =
+          this.panel ||
+          form.closest('[data-controller~="thread-panel"]') ||
+          document;
+
+        const editorEl = panelRoot.querySelector("trix-editor");
+        if (editorEl) editorEl.editor.loadHTML("");
+
+        this.markRead();
+      } else {
+        const errors =
+          data && data.errors
+            ? data.errors.join(", ")
+            : "Reply could not be created.";
+        alert(errors);
+      }
+    } catch (e) {
+      // Silently ignore network errors here to avoid intrusive alerts
+      console.error("Thread reply network error", e);
+    }
+  }
+
+  async markRead() {
+    try {
+      await fetch(
+        `/channels/${this.channelIdValue}/messages/${this.rootMessageIdValue}/mark_read`,
+        {
+          method: "POST",
+          headers: {
+            "X-CSRF-Token": this.csrfToken(),
+            Accept: "application/json",
+          },
+        }
+      );
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  csrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
+
+  updateUrlToThread() {
+    const desiredPath = `/channels/${this.channelIdValue}/threads/${this.rootMessageIdValue}`;
+    if (window.location.pathname !== desiredPath) {
+      history.pushState({}, "", desiredPath);
+    }
+  }
+
+  updateUrlToChannel() {
+    const desiredPath = `/channels/${this.channelIdValue}`;
+    if (window.location.pathname !== desiredPath) {
+      history.pushState({}, "", desiredPath);
+    }
+  }
+
+  initializeResizablePanel() {
+    const panel =
+      this.panel || document.querySelector('[data-thread-panel-root="true"]');
+    if (!panel) return;
+
+    // Default width
+    let width = panel.offsetWidth || 384; // ~max-w-md default
+    this.applyLayoutWidth(width);
+
+    // Setup drag handle
+    const handle = panel.querySelector("[data-thread-panel-resizer]");
+    if (!handle) return;
+
+    let startX = 0;
+    let startWidth = width;
+
+    const onMouseMove = (e) => {
+      const delta = startX - e.clientX;
+      const newWidth = Math.max(320, Math.min(720, startWidth + delta));
+      width = newWidth;
+      this.applyLayoutWidth(width);
+    };
+
+    const onMouseUp = () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
+
+    handle.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      startX = e.clientX;
+      startWidth = width;
+      document.addEventListener("mousemove", onMouseMove);
+      document.addEventListener("mouseup", onMouseUp);
+    });
+  }
+
+  applyLayoutWidth(widthPx) {
+    const panel =
+      this.panel || document.querySelector('[data-thread-panel-root="true"]');
+    if (panel) panel.style.width = `${widthPx}px`;
+    const messages = document.getElementById("messages");
+    if (messages) messages.style.marginRight = `${widthPx}px`;
+  }
+}
