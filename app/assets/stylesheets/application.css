@@ -11,3 +11,24 @@
 
 /* Custom styles for Tailwind-enhanced app */
 /* All styling is now handled by Tailwind CSS utility classes */
+
+/* Mention styling */
+.mention {
+  background-color: #0d9488;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+/* Mention styling in Trix editor */
+trix-editor .mention {
+  background-color: #0d9488;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  display: inline-block;
+}

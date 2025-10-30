@@ -1,6 +1,8 @@
 <div class="h-full flex flex-col bg-white" 
-     data-controller="chat-room" 
-     data-chat-room-chat-room-id-value="<%= @channel.id %>">
+     data-controller="chat-room mention-autocomplete" 
+     data-chat-room-chat-room-id-value="<%= @channel.id %>"
+     data-mention-autocomplete-channel-id-value="<%= @channel.id %>"
+     data-mention-autocomplete-members-url-value="<%= members_channel_path(@channel) %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
       <span class="text-teal-600 font-bold text-xl">#</span>
@@ -62,7 +64,18 @@
           <%= form.rich_text_area :content, 
                                   placeholder: "Message ##{@channel.name}", 
                                   class: "chat-trix-editor", 
-                                  data: { chat_room_target: "content", trix_icons_target: "editor" } %>
+                                  data: { 
+                                    chat_room_target: "content", 
+                                    trix_icons_target: "editor",
+                                    mention_autocomplete_target: "editor"
+                                  } %>
+          
+          <!-- Mention autocomplete dropdown -->
+          <div class="hidden fixed z-[9999] bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
+               data-mention-autocomplete-target="dropdown">
+            <div data-mention-autocomplete-target="list"></div>
+          </div>
+          
           <template data-trix-icons-target="sendButtonTemplate">
             <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer">
               <%= lucide_icon('send-horizontal', size: 16) %>

@@ -2,7 +2,7 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show ]
+  before_action :set_channel, only: [ :show, :members ]
 
   def index
     @channels = current_organization.channels.order(:name)
@@ -20,6 +20,15 @@ class ChannelsController < ApplicationController
 
     @show_new_messages_demarcation = @last_read_at.present? &&
                                      @channel.messages.where("created_at > ?", @last_read_at).exists?
+  end
+
+  def members
+    # Get all organization members who have access to this channel, excluding current user
+    members = @channel.users.where.not(id: current_user.id).select(:id, :name, :email).order(:name)
+
+    respond_to do |format|
+      format.json { render json: members }
+    end
   end
 
   def create

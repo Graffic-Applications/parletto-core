@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_29_191230) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_30_002511) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -71,6 +71,16 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_29_191230) do
     t.index ["organization_id"], name: "index_channels_on_organization_id"
   end
 
+  create_table "mentions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "message_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["message_id", "user_id"], name: "index_mentions_on_message_id_and_user_id", unique: true
+    t.index ["message_id"], name: "index_mentions_on_message_id"
+    t.index ["user_id"], name: "index_mentions_on_user_id"
+  end
+
   create_table "messages", force: :cascade do |t|
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
@@ -128,6 +138,8 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_29_191230) do
   add_foreign_key "channel_memberships", "channels"
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
+  add_foreign_key "mentions", "messages"
+  add_foreign_key "mentions", "users"
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"

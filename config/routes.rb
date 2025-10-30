@@ -51,6 +51,9 @@ Rails.application.routes.draw do
 
   resources :channels, except: [ :new ] do
     resources :messages, only: [ :create ]
+    member do
+      get :members
+    end
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

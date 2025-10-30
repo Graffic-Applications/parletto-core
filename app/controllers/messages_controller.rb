@@ -18,6 +18,9 @@ class MessagesController < ApplicationController
     end
 
     if @message.save
+      # Parse and create mentions
+      create_mentions(@message)
+
       # Atomically increment unread count for all memberships in this room except the sender
       ChannelMembership.where(channel: @channel)
                         .where.not(user: current_user)
@@ -47,10 +50,29 @@ class MessagesController < ApplicationController
   end
 
   def render_message(message)
-    ApplicationController.render(
+    Rails.logger.info "Rendering message HTML for message #{message.id}"
+    html = ApplicationController.render(
       partial: "messages/message",
       locals: { message: message }
     )
+    Rails.logger.info "Rendered HTML length: #{html.length}"
+    html
+  end
+
+  def create_mentions(message)
+    content_text = message.content.to_plain_text
+    mention_pattern = /@(\w+)/
+    mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq
+
+    mentioned_usernames.each do |username|
+      # Find user by name in the current organization
+      user = current_organization.users.find_by(name: username)
+      if user && user != current_user
+        # Create mention record
+        message.mentions.find_or_create_by(user: user)
+        Rails.logger.info "Created mention: #{user.name} mentioned in message #{message.id}"
+      end
+    end
   end
 
   def broadcast_notification_to_organization_members(message)
@@ -72,16 +94,20 @@ class MessagesController < ApplicationController
           message_html: render_message(message) # Include the full HTML for display
         })
       else
-        # Send to other users as unread notification
-        Rails.logger.info "Sending new_message to user #{user.id}"
+        # Check if this user was mentioned by looking at the mentions directly
+        is_mentioned = message.mentions.exists?(user: user)
+        notification_type = is_mentioned ? "mention" : "new_message"
+
+        Rails.logger.info "Sending #{notification_type} to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
-          type: "new_message",
+          type: notification_type,
           channel_id: message.channel.id,
           channel_name: message.channel.name,
           message_preview: message.content.to_plain_text.truncate(50),
           sender_name: message.user.name,
           timestamp: message.created_at.iso8601,
-          message_html: render_message(message) # Include the full HTML for display
+          message_html: render_message(message), # Include the full HTML for display
+          is_mention: is_mentioned
         })
       end
     end
