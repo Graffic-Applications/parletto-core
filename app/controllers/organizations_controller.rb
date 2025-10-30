@@ -36,6 +36,7 @@ class OrganizationsController < ApplicationController
 
       # Set as current organization
       session[:current_organization_id] = @organization.id
+      session.delete(:last_channel_id) # Clear last channel when creating new organization
       @current_organization = @organization
 
       respond_to do |format|
@@ -58,6 +59,7 @@ class OrganizationsController < ApplicationController
   def switch
     if current_user.member_of?(@organization)
       session[:current_organization_id] = @organization.id
+      session.delete(:last_channel_id) # Clear last channel when switching organizations
       @current_organization = @organization
       flash[:success] = "Switched to #{@organization.name}"
     else
