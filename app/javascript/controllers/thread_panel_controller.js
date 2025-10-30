@@ -65,6 +65,8 @@ export default class extends Controller {
     document.body.appendChild(this.panel);
     // Initialize resizer and layout adjustments
     this.initializeResizablePanel();
+    // Focus reply editor after panel mounts
+    this.focusEditorSoon();
   }
 
   async submit(event) {
@@ -205,5 +207,34 @@ export default class extends Controller {
     if (panel) panel.style.width = `${widthPx}px`;
     const messages = document.getElementById("messages");
     if (messages) messages.style.marginRight = `${widthPx}px`;
+  }
+
+  // Ensure the Trix editor receives focus after open
+  focusEditorSoon() {
+    const tryFocus = () => {
+      const panelRoot =
+        this.panel || document.querySelector('[data-thread-panel-root="true"]');
+      if (!panelRoot) return;
+      const editorEl = panelRoot.querySelector("trix-editor");
+      if (editorEl) {
+        // Use requestAnimationFrame to wait for Trix to initialize
+        requestAnimationFrame(() => {
+          try {
+            editorEl.focus();
+            // Place caret at end
+            if (editorEl.editor) {
+              const doc = editorEl.editor.getDocument();
+              editorEl.editor.setSelectedRange([
+                doc.getLength(),
+                doc.getLength(),
+              ]);
+            }
+          } catch (_) {}
+        });
+      }
+    };
+    // Try after mount and again soon to be safe
+    requestAnimationFrame(tryFocus);
+    setTimeout(tryFocus, 50);
   }
 }

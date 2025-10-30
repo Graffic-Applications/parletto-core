@@ -10,7 +10,7 @@
     </div>
   </div>
   
-  <div class="flex-1 overflow-y-auto p-4 bg-gray-50" 
+  <div class="flex-1 overflow-y-auto bg-gray-50" 
        data-chat-room-target="messages" 
        id="messages">
     <% if defined?(@open_thread_root_id) && @open_thread_root_id.present? %>
@@ -21,7 +21,7 @@
            data-open-immediately="true"></div>
     <% end %>
     <% if @messages.any? %>
-      <div class="space-y-4">
+      <div>
         <% if @show_new_messages_demarcation %>
           <% old_messages = @messages.select { |m| m.created_at <= @last_read_at } %>
           <% new_messages = @messages.select { |m| m.created_at > @last_read_at } %>

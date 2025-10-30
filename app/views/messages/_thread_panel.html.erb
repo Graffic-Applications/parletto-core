@@ -15,13 +15,13 @@
 
   <div data-thread-panel-resizer class="absolute left-0 top-0 h-full w-1 cursor-col-resize hover:bg-teal-200/30"></div>
 
-  <div class="p-3 border-b border-gray-100">
-    <%= render 'messages/message', message: root_message, hide_thread_link: true %>
+  <div class="border-b border-gray-100">
+    <%= render 'messages/message', message: root_message, hide_thread_link: true, in_thread_panel: true %>
   </div>
 
-  <div class="flex-1 overflow-y-auto p-3 space-y-3" data-thread-panel-target="replies">
+  <div class="flex-1 overflow-y-auto" data-thread-panel-target="replies">
     <% replies.each do |reply| %>
-      <%= render 'messages/message', message: reply %>
+      <%= render 'messages/message', message: reply, in_thread_panel: true %>
     <% end %>
   </div>
 
