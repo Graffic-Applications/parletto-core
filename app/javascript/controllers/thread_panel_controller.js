@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { buildTrimmedSubmission, trimTrixHtml } from "utils/message_submission";
 
 // Controls the right-side thread panel: open, close, submit replies, and mark read
 export default class extends Controller {
@@ -8,6 +9,10 @@ export default class extends Controller {
   };
 
   static targets = ["replies", "form"];
+
+  trimTrixHtml(html) {
+    return trimTrixHtml(html);
+  }
 
   connect() {
     // If this controller is attached to the panel root, set panel reference
@@ -67,26 +72,23 @@ export default class extends Controller {
     this.initializeResizablePanel();
     // Focus reply editor after panel mounts
     this.focusEditorSoon();
+    // Setup editor shortcuts like Shift+Enter submit
+    this.setupEditorShortcuts();
   }
 
   async submit(event) {
     event.preventDefault();
     const form = event.target;
 
-    // Sync Trix editor content into the hidden input and guard against empty submissions
     const editor = form.querySelector("trix-editor");
-    const hiddenInput = form.querySelector('input[name="message[content]"]');
-    if (editor && hiddenInput) {
-      const plainText = editor.editor.getDocument().toString().trim();
-      if (!plainText) {
-        alert("Content can't be blank");
-        return;
-      }
-      // Send at least the plain text; ActionText will wrap as needed
-      hiddenInput.value = editor.editor.getDocument().toString();
+    const { content, formData, isBlank } = buildTrimmedSubmission({
+      form,
+      contentElement: editor,
+    });
+    if (isBlank) {
+      console.log("[thread-panel] blocking submit due to isBlank");
+      return;
     }
-
-    const formData = new FormData(form);
 
     try {
       const response = await fetch(form.action, {
@@ -162,6 +164,32 @@ export default class extends Controller {
     if (window.location.pathname !== desiredPath) {
       history.pushState({}, "", desiredPath);
     }
+  }
+
+  setupEditorShortcuts() {
+    const panelRoot =
+      this.panel || document.querySelector('[data-thread-panel-root="true"]');
+    if (!panelRoot) return;
+    const editorEl = panelRoot.querySelector("trix-editor");
+    if (!editorEl) return;
+
+    if (!this._onThreadEditorKeydown) {
+      this._onThreadEditorKeydown = (e) => {
+        if (e.key === "Enter" && e.shiftKey) {
+          e.preventDefault();
+          const form = panelRoot.querySelector("form");
+          if (form) {
+            const evt = new Event("submit", {
+              bubbles: true,
+              cancelable: true,
+            });
+            form.dispatchEvent(evt);
+          }
+        }
+      };
+    }
+
+    editorEl.addEventListener("keydown", this._onThreadEditorKeydown);
   }
 
   initializeResizablePanel() {

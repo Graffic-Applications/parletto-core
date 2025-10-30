@@ -15,7 +15,15 @@ class ChannelsController < ApplicationController
 
     @last_read_at = membership.last_read_at
 
-    @messages = @channel.messages.where(thread_root_id: nil).includes(:user).recent.limit(50).reverse
+    # Load only the most recent 20 top-level messages for performance
+    @messages = @channel.messages
+                         .where(thread_root_id: nil)
+                         .includes(:user)
+                         .order(created_at: :desc, id: :desc)
+                         .limit(20)
+                         .reverse
+    @oldest_message_id = @messages.first&.id
+    @has_more_messages = @oldest_message_id.present? && @channel.messages.where(thread_root_id: nil).where("id < ?", @oldest_message_id).exists?
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
@@ -56,7 +64,15 @@ class ChannelsController < ApplicationController
 
     @last_read_at = membership.last_read_at
 
-    @messages = @channel.messages.where(thread_root_id: nil).includes(:user).recent.limit(50).reverse
+    # Load only the most recent 20 top-level messages for performance
+    @messages = @channel.messages
+                         .where(thread_root_id: nil)
+                         .includes(:user)
+                         .order(created_at: :desc, id: :desc)
+                         .limit(20)
+                         .reverse
+    @oldest_message_id = @messages.first&.id
+    @has_more_messages = @oldest_message_id.present? && @channel.messages.where(thread_root_id: nil).where("id < ?", @oldest_message_id).exists?
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&

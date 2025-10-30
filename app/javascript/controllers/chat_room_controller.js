@@ -1,9 +1,20 @@
 import { Controller } from "@hotwired/stimulus";
+import { buildTrimmedSubmission, trimTrixHtml } from "utils/message_submission";
 import { createConsumer } from "actioncable";
 
 export default class extends Controller {
-  static targets = ["messages", "form", "content"];
-  static values = { chatRoomId: Number };
+  static targets = ["messages", "form", "content", "topSentinel"];
+  static values = {
+    chatRoomId: Number,
+    messagesUrl: String,
+    oldestId: Number,
+    hasMore: Boolean,
+  };
+
+  // Keep for backward compatibility where referenced in debug logs
+  trimTrixHtml(html) {
+    return trimTrixHtml(html);
+  }
 
   connect() {
     // Listen for the notifications WebSocket to be connected
@@ -17,6 +28,16 @@ export default class extends Controller {
 
     // Setup auto-resize for textarea
     this.setupAutoResize();
+
+    // Setup editor shortcuts like Shift+Enter submit
+    this.setupEditorShortcuts();
+
+    // Infinite scroll state
+    this.isLoadingOlder = false;
+
+    // Attach scroll listener for upward infinite scrolling
+    this.onScrollHandler = this.onScroll.bind(this);
+    this.messagesTarget.addEventListener("scroll", this.onScrollHandler);
   }
 
   disconnect() {
@@ -25,16 +46,91 @@ export default class extends Controller {
       "notifications:connected",
       this.handleNotificationsConnected.bind(this)
     );
+
+    if (this.onScrollHandler) {
+      this.messagesTarget.removeEventListener("scroll", this.onScrollHandler);
+    }
+  }
+
+  onScroll() {
+    if (!this.hasMoreValue || this.isLoadingOlder) return;
+    // If near the top, load older messages
+    if (this.messagesTarget.scrollTop <= 80) {
+      this.loadOlderMessages();
+    }
+  }
+
+  showTopLoader(show) {
+    if (!this.hasTopSentinelTarget) return;
+    this.topSentinelTarget.classList.toggle("hidden", !show);
+  }
+
+  loadOlderMessages() {
+    if (!this.messagesUrlValue || !this.oldestIdValue) return;
+    this.isLoadingOlder = true;
+    this.showTopLoader(true);
+
+    const container = this.messagesTarget;
+    const prevScrollHeight = container.scrollHeight;
+
+    const url = `${this.messagesUrlValue}?before_id=${this.oldestIdValue}`;
+    fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      credentials: "same-origin",
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        if (!data.success) return;
+
+        if (data.html && data.html.length > 0) {
+          // Create a wrapper to parse HTML and prepend
+          const wrapper = document.createElement("div");
+          wrapper.innerHTML = data.html;
+
+          // Insert after the top sentinel if present
+          const insertionPoint = this.hasTopSentinelTarget
+            ? this.topSentinelTarget.nextSibling
+            : container.firstChild;
+
+          const fragments = Array.from(wrapper.childNodes);
+          fragments.forEach((node) => {
+            container.insertBefore(node, insertionPoint);
+          });
+
+          // Update cursor and has_more
+          if (data.oldest_id) this.oldestIdValue = parseInt(data.oldest_id, 10);
+          this.hasMoreValue = !!data.has_more;
+
+          // Maintain scroll position relative to content
+          const newScrollHeight = container.scrollHeight;
+          const delta = newScrollHeight - prevScrollHeight;
+          container.scrollTop = container.scrollTop + delta;
+        } else {
+          // No HTML means no more
+          this.hasMoreValue = false;
+        }
+      })
+      .catch((e) => console.error("Failed to load older messages:", e))
+      .finally(() => {
+        this.isLoadingOlder = false;
+        this.showTopLoader(false);
+      });
   }
 
   handleNotificationsConnected(event) {
     console.log("Notifications WebSocket connected, marking room as read");
     this.markRoomAsRead();
+    // Ensure we show the newest messages at the bottom on connect
+    setTimeout(() => this.scrollToBottom(), 150);
   }
 
   markRoomAsRead() {
-    console.log("Marking room as read for room:", this.chatRoomIdValue);
-
     // Get the notifications controller to send the mark_as_read request
     const notificationsElement = document.querySelector(
       '[data-controller*="notifications"]'
@@ -60,7 +156,6 @@ export default class extends Controller {
       return;
     }
 
-    console.log("Sending mark_as_read request to the server");
     // Send mark_as_read request to the server
     notificationsController.subscription.perform("mark_as_read", {
       channel_id: this.chatRoomIdValue,
@@ -84,6 +179,9 @@ export default class extends Controller {
       } else {
         // No new messages - scroll to bottom
         this.scrollToBottom();
+        // Re-assert after layout settles
+        requestAnimationFrame(() => this.scrollToBottom());
+        setTimeout(() => this.scrollToBottom(), 250);
       }
     }, 100);
   }
@@ -181,6 +279,29 @@ export default class extends Controller {
     }
   }
 
+  setupEditorShortcuts() {
+    if (!this.hasContentTarget) return;
+    if (this.contentTarget.tagName !== "TRIX-EDITOR") return;
+
+    // Bind once and keep reference for cleanup if needed later
+    if (!this._onEditorKeydown) {
+      this._onEditorKeydown = (e) => {
+        // Submit on Shift+Enter
+        if (e.key === "Enter" && e.shiftKey) {
+          e.preventDefault();
+          // Dispatch submit on the form; Stimulus will handle via submit->chat-room#submitForm
+          const event = new Event("submit", {
+            bubbles: true,
+            cancelable: true,
+          });
+          this.formTarget.dispatchEvent(event);
+        }
+      };
+    }
+
+    this.contentTarget.addEventListener("keydown", this._onEditorKeydown);
+  }
+
   resizeRichTextEditor() {
     if (!this.hasContentTarget) return;
 
@@ -270,17 +391,22 @@ export default class extends Controller {
     event.preventDefault();
 
     const form = event.target;
-    const formData = new FormData(form);
+    let formData = new FormData(form);
 
     // Handle rich text content differently
-    let content;
-    if (this.contentTarget.tagName === "TRIX-EDITOR") {
-      content = this.contentTarget.editor.getDocument().toString();
-    } else {
-      content = formData.get("message[content]");
+    const {
+      content,
+      formData: built,
+      isBlank,
+    } = buildTrimmedSubmission({
+      form,
+      contentElement: this.contentTarget,
+    });
+    formData = built;
+    if (isBlank) {
+      console.log("[chat-room] blocking submit due to isBlank");
+      return;
     }
-
-    if (!content.trim()) return;
 
     // Remove the "No messages yet" placeholder if it exists (for first message)
     this.removeNoMessagesPlaceholder();

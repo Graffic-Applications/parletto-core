@@ -3,6 +3,36 @@ class MessagesController < ApplicationController
   before_action :require_organization
   before_action :require_organization_membership
 
+  # GET /channels/:channel_id/messages
+  # Paginated fetch of older top-level messages for a channel
+  def index
+    @channel = current_organization.channels.find(params[:channel_id])
+
+    # Base scope: top-level messages only, newest first for efficient limiting
+    base_scope = @channel.messages
+                         .where(thread_root_id: nil)
+                         .includes(:user)
+                         .order(created_at: :desc, id: :desc)
+
+    if params[:before_id].present?
+      # Use ID as a simple cursor to fetch older messages
+      base_scope = base_scope.where("id < ?", params[:before_id])
+    end
+
+    # Fetch one extra to determine if more are available
+    page = base_scope.limit(21).to_a
+    has_more = page.length > 20
+    page = page.first(20)
+
+    # Reverse for chronological display (oldest at top)
+    @messages = page.reverse
+
+    html = @messages.map { |m| ApplicationController.render(partial: "messages/message", locals: { message: m }) }.join
+    oldest_id = @messages.first&.id
+
+    render json: { success: true, html: html, has_more: has_more, oldest_id: oldest_id }
+  end
+
   def create
     Rails.logger.info "MessagesController#create called with params: #{params.inspect}"
     @message = Message.new(message_params)
