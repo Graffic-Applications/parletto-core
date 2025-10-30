@@ -39,13 +39,14 @@ export default class extends Controller {
   // Handle organization switching from within the modal
   async switchOrganization(event) {
     event.preventDefault();
-    const url = event.target.href;
+    const url = event.currentTarget.dataset.url;
 
     try {
       const response = await fetch(url, {
         method: "PATCH",
         headers: {
-          Accept: "text/html",
+          Accept: "application/json",
+          "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
           "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
             .content,
@@ -53,9 +54,37 @@ export default class extends Controller {
       });
 
       if (response.ok) {
-        // Close the modal and reload the page to reflect the organization change
+        // Close the modal and redirect to channels index to show the new organization's channels
         this.close();
-        window.location.reload();
+        window.location.href = "/channels";
+      } else {
+        console.error("Failed to switch organization");
+      }
+    } catch (error) {
+      console.error("Error switching organization:", error);
+    }
+  }
+
+  // Handle organization switching from the sidebar
+  async switchOrganizationFromSidebar(event) {
+    event.preventDefault();
+    const url = event.currentTarget.dataset.url;
+
+    try {
+      const response = await fetch(url, {
+        method: "PATCH",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
+            .content,
+        },
+      });
+
+      if (response.ok) {
+        // Redirect to channels index to show the new organization's channels
+        window.location.href = "/channels";
       } else {
         console.error("Failed to switch organization");
       }

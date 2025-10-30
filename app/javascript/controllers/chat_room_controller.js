@@ -63,7 +63,7 @@ export default class extends Controller {
     console.log("Sending mark_as_read request to the server");
     // Send mark_as_read request to the server
     notificationsController.subscription.perform("mark_as_read", {
-      room_id: this.chatRoomIdValue,
+      channel_id: this.chatRoomIdValue,
     });
   }
 

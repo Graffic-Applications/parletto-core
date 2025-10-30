@@ -23,7 +23,8 @@ export default class extends Controller {
     if (!container) {
       container = document.createElement("div");
       container.id = "toast-container";
-      container.className = "fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none";
+      container.className =
+        "fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none";
       document.body.appendChild(container);
     }
     this.container = container;
@@ -52,7 +53,9 @@ export default class extends Controller {
     `;
 
     // Close button
-    toast.querySelector("button").addEventListener("click", () => this.dismiss(toast));
+    toast
+      .querySelector("button")
+      .addEventListener("click", () => this.dismiss(toast));
 
     // Insert at end (stack upwards visually)
     this.container.appendChild(toast);
@@ -82,5 +85,3 @@ export default class extends Controller {
     return div.innerHTML;
   }
 }
-
-

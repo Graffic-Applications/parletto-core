@@ -5,7 +5,7 @@ class OrganizationsController < ApplicationController
 
   def index
     @organizations = current_user.organizations.includes(:organization_memberships)
-    
+
     # If user has no organizations, redirect to onboarding create
     if @organizations.empty?
       redirect_to onboarding_organizations_create_path
@@ -65,7 +65,7 @@ class OrganizationsController < ApplicationController
     end
 
     respond_to do |format|
-      format.html { redirect_to request.referer || channels_path }
+      format.html { redirect_to channels_path }
       format.json { render json: { success: true, organization: @organization } }
     end
   end

@@ -10,6 +10,7 @@ class ApplicationController < ActionController::Base
 
   # Load channels for sidebar
   before_action :load_channels_for_sidebar, if: :logged_in?
+  before_action :load_organizations_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
 
   private
@@ -97,6 +98,10 @@ class ApplicationController < ActionController::Base
     else
       @channels = []
     end
+  end
+
+  def load_organizations_for_sidebar
+    @user_organizations = current_user.organizations.includes(:organization_memberships).order(:name)
   end
 
   def onboarding_page?

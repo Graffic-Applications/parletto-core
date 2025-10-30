@@ -31,7 +31,7 @@ Rails.application.routes.draw do
       patch :switch
     end
     resources :organization_invitations, only: [ :create ], path: "invitations"
-    
+
     # Organization Settings
     get "settings", to: "organization_settings#index", as: "organization_settings"
     get "settings/server", to: "organization_settings#server_settings", as: "organization_settings_server"

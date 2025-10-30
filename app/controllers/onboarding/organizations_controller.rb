@@ -4,9 +4,9 @@ class Onboarding::OrganizationsController < ApplicationController
   def index
     @organizations = current_user.organizations.includes(:organization_memberships)
     @invited_organizations = Organization.joins(:organization_invitations)
-                                       .where(organization_invitations: { 
-                                         email: current_user.email, 
-                                         accepted_at: nil 
+                                       .where(organization_invitations: {
+                                         email: current_user.email,
+                                         accepted_at: nil
                                        })
                                        .where("organization_invitations.expires_at > ?", Time.current)
                                        .includes(:organization_invitations)
@@ -22,9 +22,9 @@ class Onboarding::OrganizationsController < ApplicationController
     @organization = Organization.new
     @organizations = current_user.organizations.includes(:organization_memberships)
     @invited_organizations = Organization.joins(:organization_invitations)
-                                       .where(organization_invitations: { 
-                                         email: current_user.email, 
-                                         accepted_at: nil 
+                                       .where(organization_invitations: {
+                                         email: current_user.email,
+                                         accepted_at: nil
                                        })
                                        .where("organization_invitations.expires_at > ?", Time.current)
                                        .includes(:organization_invitations)

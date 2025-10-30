@@ -28,35 +28,61 @@
   <body data-controller="modal notifications organizations toast" data-modal-url-value="<%= channels_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-white" data-toast-notice-value="<%= notice %>" data-toast-alert-value="<%= alert %>">
     <div class="h-screen flex flex-col">
       
-      <!-- Header with Organization Switcher -->
-      <% if logged_in? && !onboarding_page? %>
-        <header class="bg-white border-b border-gray-200 px-4 py-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center">
-              <h1 class="text-lg font-semibold text-gray-900">Chat App</h1>
-            </div>
+      
+      <div class="flex flex-1 overflow-hidden">
+        <% if logged_in? && !onboarding_page? %>
+          <!-- Organizations Sidebar -->
+          <aside class="w-16 bg-gray-50 text-gray-700 flex flex-col flex-shrink-0 border-r border-gray-200 relative overflow-visible">
             
-            <div class="flex items-center space-x-4">
-              <!-- Organization Settings Link -->
-              <% if current_organization %>
-                <%= link_to organization_organization_settings_path(current_organization), class: "text-gray-400 hover:text-gray-600 transition-colors", title: "Organization Settings" do %>
-                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                  </svg>
+            <div class="flex-1 overflow-y-auto py-2 space-y-2 overflow-hidden">
+              <% if @user_organizations&.any? %>
+                <% @user_organizations.each do |organization| %>
+                  <div class="group" data-controller="global-tooltip" data-global-tooltip-content-value="<%= organization.name %>" data-global-tooltip-position-value="right">
+                    <button data-action="click->organizations#switchOrganizationFromSidebar mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" 
+                            data-url="<%= switch_organization_path(organization) %>"
+                            class="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 cursor-pointer <%= 'bg-teal-600 ring-2 ring-teal-300' if current_organization == organization %> <%= 'bg-gray-400 hover:bg-gray-500' if current_organization != organization %>">
+                      <%= organization.name.first.upcase %>
+                    </button>
+                  </div>
                 <% end %>
               <% end %>
               
+              <!-- Add Organization Button -->
+              <div class="relative group" data-controller="global-tooltip" data-global-tooltip-content-value="Create new organization" data-global-tooltip-position-value="right">
+                <%= link_to onboarding_organizations_create_path, 
+                    class: "block w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105 border-2 border-dashed border-gray-300 hover:border-gray-400",
+                    data: { action: "mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" } do %>
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                  </svg>
+                <% end %>
+              </div>
+            </div>
+            
+            <!-- Bottom section with user menu and settings -->
+            <div class="border-t border-gray-200 p-2 space-y-2">
+              <!-- Organization Settings Link -->
+              <% if current_organization %>
+                <div class="relative group" data-controller="global-tooltip" data-global-tooltip-content-value="Organization Settings" data-global-tooltip-position-value="right">
+                  <%= link_to organization_organization_settings_path(current_organization), 
+                      class: "block w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105",
+                      data: { action: "mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" } do %>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                  <% end %>
+                </div>
+              <% end %>
+              
               <!-- User Menu with Avatar -->
-              <div class="relative" data-controller="dropdown">
-                <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="flex items-center gap-2 text-gray-700 group cursor-pointer">
-                  <div class="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 aspect-square transition-colors group-hover:bg-teal-500">
-                    <%= current_user.name.first.upcase %>
-                  </div>
+              <div class="relative group" data-controller="dropdown global-tooltip" data-global-tooltip-content-value="<%= current_user.name %>" data-global-tooltip-position-value="right">
+                <button type="button" data-action="dropdown#toggle click@window->dropdown#hide mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" class="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-teal-600 hover:bg-teal-500">
+                  <%= current_user.name.first.upcase %>
                 </button>
                 
                 <!-- Dropdown Menu -->
-                <div data-dropdown-target="menu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200" style="position: absolute; top: 100%; right: 0; z-index: 1000;">
+                <div data-dropdown-target="menu" class="hidden absolute left-full ml-2 top-0 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200">
                   <div class="px-4 py-2 text-sm text-gray-700 border-b border-gray-100">
                     <div class="font-medium"><%= current_user.name %></div>
                     <div class="text-gray-500 text-xs">Signed in</div>
@@ -66,12 +92,9 @@
                 </div>
               </div>
             </div>
-          </div>
-        </header>
-      <% end %>
-      
-      <div class="flex flex-1 overflow-hidden">
-        <% if logged_in? && !onboarding_page? %>
+          </aside>
+          
+          <!-- Channels Sidebar -->
           <aside class="w-64 bg-white text-gray-700 flex flex-col flex-shrink-0 border-r border-gray-200">
             <div class="p-4 flex justify-between items-center border-b border-gray-100">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500">Channels</h3>
