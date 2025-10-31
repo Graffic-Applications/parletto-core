@@ -1,0 +1,31 @@
+<% reactions = reactions_for_message(message) %>
+<% top_reactions = top_reactions_for_message(message, 5) %>
+<% current_user_param = local_assigns[:current_user] || defined?(current_user) ? current_user : nil %>
+
+<% if reactions.any? %>
+  <div class="relative" data-reactions-container="<%= message.id %>">
+    <div class="flex flex-wrap items-center gap-1">
+    <% reactions.each do |reaction_data| %>
+      <% emoji = reaction_data[:emoji] %>
+      <% count = reaction_data[:count] %>
+      <% users = reaction_data[:users] %>
+      <% user_has_reacted = current_user_param && user_reacted?(message, current_user_param, emoji) %>
+      
+      <button
+        type="button"
+        class="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-gray-300 hover:border-teal-500 hover:bg-teal-50 transition-colors cursor-pointer <%= 'bg-teal-50 border-teal-500' if user_has_reacted %>"
+        data-controller="reaction"
+        data-action="click->reaction#toggle"
+        data-reaction-message-id-value="<%= message.id %>"
+        data-reaction-channel-id-value="<%= message.channel_id %>"
+        data-reaction-emoji-value="<%= emoji %>"
+        data-reaction-current-user-reacted-value="<%= user_has_reacted %>"
+        title="<%= users.map(&:name).join(', ') %>">
+        <span class="text-xs"><%= emoji %></span>
+        <span class="text-xs text-gray-600 <%= 'text-teal-700 font-medium' if user_has_reacted %>"><%= count %></span>
+      </button>
+    <% end %>
+    </div>
+  </div>
+<% end %>
+

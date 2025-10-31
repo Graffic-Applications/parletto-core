@@ -89,6 +89,9 @@ export default class extends Controller {
       case "unread_counts":
         this.handleUnreadCounts(data);
         break;
+      case "reaction_update":
+        this.handleReactionUpdate(data);
+        break;
       default:
         console.error("Unknown notification type:", data.type);
     }
@@ -115,7 +118,11 @@ export default class extends Controller {
 
     // Update the thread count in the message if available
     if (data.replies_count !== undefined && data.root_message_id) {
-      this.updateThreadCount(data.root_message_id, data.replies_count, data.channel_id);
+      this.updateThreadCount(
+        data.root_message_id,
+        data.replies_count,
+        data.channel_id
+      );
     }
 
     // If thread panel for this root is open, append the reply
@@ -127,7 +134,7 @@ export default class extends Controller {
       temp.innerHTML = data.message_html;
       const node = temp.firstElementChild;
       if (node) panel.appendChild(node);
-      
+
       // If thread panel is open, automatically mark it as read
       const panelRoot = panel.closest('[data-thread-panel-root="true"]');
       if (panelRoot) {
@@ -147,7 +154,9 @@ export default class extends Controller {
       if (openRootMessageId === data.root_message_id?.toString()) {
         // Thread is currently open, don't show badge
         const rootId = data.root_message_id;
-        const container = document.querySelector(`[data-message-id='${rootId}']`);
+        const container = document.querySelector(
+          `[data-message-id='${rootId}']`
+        );
         if (container) {
           const threadLinkContainer = container.querySelector(".mt-2");
           if (threadLinkContainer) {
@@ -166,26 +175,26 @@ export default class extends Controller {
         return;
       }
     }
-    
+
     // Thread is not open, update badge normally
     const rootId = data.root_message_id;
     const unread = data.unread_count || 0;
     const container = document.querySelector(`[data-message-id='${rootId}']`);
     if (!container) return;
-    
+
     // Find the "View thread" button specifically (not the hover menu button)
     // Look for the button inside the div.mt-2 container that contains "View thread" text
     const threadLinkContainer = container.querySelector(".mt-2");
     if (!threadLinkContainer) return;
-    
+
     const btn = threadLinkContainer.querySelector(
       "button[data-controller*='thread-panel']"
     );
     if (!btn) return;
-    
+
     // Find or create small badge span
     let badge = btn.querySelector("span.inline-flex.bg-teal-600");
-    
+
     if (unread > 0) {
       if (!badge) {
         badge = document.createElement("span");
@@ -440,7 +449,9 @@ export default class extends Controller {
 
   async markThreadAsRead(channelId, rootMessageId) {
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+      const csrfToken = document.querySelector(
+        'meta[name="csrf-token"]'
+      )?.content;
       if (!csrfToken) return;
 
       await fetch(
@@ -461,7 +472,9 @@ export default class extends Controller {
 
   updateThreadCount(rootMessageId, repliesCount, channelId) {
     // Find the message container
-    const container = document.querySelector(`[data-message-id='${rootMessageId}']`);
+    const container = document.querySelector(
+      `[data-message-id='${rootMessageId}']`
+    );
     if (!container) return;
 
     // Find or create the "View thread" container
@@ -470,11 +483,14 @@ export default class extends Controller {
       // Create the container if it doesn't exist
       threadLinkContainer = document.createElement("div");
       threadLinkContainer.className = "mt-2 flex items-center gap-2";
-      
+
       // Find the message-prose div to insert after
       const messageProse = container.querySelector(".message-prose");
       if (messageProse && messageProse.parentNode) {
-        messageProse.parentNode.insertBefore(threadLinkContainer, messageProse.nextSibling);
+        messageProse.parentNode.insertBefore(
+          threadLinkContainer,
+          messageProse.nextSibling
+        );
       } else {
         // Fallback: append to the flex-1 container
         const flexContainer = container.querySelector(".flex-1");
@@ -490,18 +506,25 @@ export default class extends Controller {
     let btn = threadLinkContainer.querySelector(
       "button[data-controller*='thread-panel']"
     );
-    
+
     if (!btn) {
       // Create the button if it doesn't exist
       btn = document.createElement("button");
-      btn.className = "text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer";
+      btn.className =
+        "text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer";
       btn.setAttribute("data-controller", "thread-panel");
       btn.setAttribute("data-action", "click->thread-panel#open");
       btn.setAttribute("data-thread-panel-channel-id-value", channelId);
-      btn.setAttribute("data-thread-panel-root-message-id-value", rootMessageId);
-      
+      btn.setAttribute(
+        "data-thread-panel-root-message-id-value",
+        rootMessageId
+      );
+
       // Create icon matching lucide message-square-more
-      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const icon = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg"
+      );
       icon.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       icon.setAttribute("width", "14");
       icon.setAttribute("height", "14");
@@ -512,13 +535,14 @@ export default class extends Controller {
       icon.setAttribute("stroke-linecap", "round");
       icon.setAttribute("stroke-linejoin", "round");
       // message-square-more icon paths
-      icon.innerHTML = '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 10h.01"></path><path d="M12 10h.01"></path><path d="M16 10h.01"></path>';
+      icon.innerHTML =
+        '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 10h.01"></path><path d="M12 10h.01"></path><path d="M16 10h.01"></path>';
       icon.style.width = "14px";
       icon.style.height = "14px";
-      
+
       const textSpan = document.createElement("span");
       textSpan.textContent = `View thread (${repliesCount})`;
-      
+
       btn.appendChild(icon);
       btn.appendChild(textSpan);
       threadLinkContainer.appendChild(btn);
@@ -530,6 +554,68 @@ export default class extends Controller {
           span.textContent = `View thread (${repliesCount})`;
           break;
         }
+      }
+    }
+  }
+
+  handleReactionUpdate(data) {
+    const currentChannelId = this.getCurrentChannelId();
+
+    // Only update if we're in the same channel
+    if (
+      currentChannelId &&
+      currentChannelId.toString() === data.channel_id.toString()
+    ) {
+      // Update all instances of this message's reactions (could be in channel view and thread view)
+      const containers = document.querySelectorAll(
+        `[data-reactions-container="${data.message_id}"]`
+      );
+
+      // Parse the new HTML once (might be empty if no reactions)
+      const temp = document.createElement("div");
+      temp.innerHTML = (data.reactions_html || "").trim();
+      const newReactionsSection =
+        temp.querySelector(`[data-reactions-container="${data.message_id}"]`) ||
+        (temp.textContent.trim() ? temp.firstElementChild : null);
+
+      if (
+        newReactionsSection &&
+        newReactionsSection.hasAttribute("data-reactions-container")
+      ) {
+        // There are reactions - update or insert
+        if (containers.length > 0) {
+          // Update existing containers
+          containers.forEach((container) => {
+            if (container && container.parentElement) {
+              // Clone the new section for each instance
+              const clonedSection = newReactionsSection.cloneNode(true);
+              container.parentElement.replaceChild(clonedSection, container);
+            }
+          });
+        } else {
+          // No existing container - insert into all message instances
+          const messageElements = document.querySelectorAll(
+            `[data-message-id="${data.message_id}"]`
+          );
+          messageElements.forEach((messageElement) => {
+            // Find the area where reactions should go (the flex container with gap-2)
+            const reactionsArea = messageElement.querySelector(
+              ".mt-2.flex.items-center.gap-2"
+            );
+            if (reactionsArea) {
+              // Clone and insert the new reactions section
+              const clonedSection = newReactionsSection.cloneNode(true);
+              reactionsArea.appendChild(clonedSection);
+            }
+          });
+        }
+      } else {
+        // No reactions - remove existing containers
+        containers.forEach((container) => {
+          if (container && container.parentElement) {
+            container.remove();
+          }
+        });
       }
     }
   }

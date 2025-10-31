@@ -32,3 +32,45 @@ trix-editor .mention {
   font-size: 0.875rem;
   display: inline-block;
 }
+
+/* Disable hover effects on messages when emoji picker is open, except for the message with the picker */
+/* Force override hover states - even if hover triggers, remove the background */
+#messages.picker-active [data-message-id]:not(.picker-open):hover,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open):hover,
+[data-message-id].picker-blocked:hover {
+  background-color: transparent !important;
+  background: transparent !important;
+}
+
+/* Disable group-hover effects */
+#messages.picker-active
+  [data-message-id]:not(.picker-open)
+  .group-hover\:opacity-100,
+#messages.picker-active
+  [data-message-id]:not(.picker-open).group:hover
+  .group-hover\:opacity-100,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open)
+  .group-hover\:opacity-100,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open).group:hover
+  .group-hover\:opacity-100,
+[data-message-id].picker-blocked .group-hover\:opacity-100,
+[data-message-id].picker-blocked.group:hover .group-hover\:opacity-100,
+[data-message-id].picker-blocked [class*="group-hover"] {
+  opacity: 0 !important;
+}
+
+/* Ensure context menu areas in blocked messages don't trigger hover on parent */
+[data-message-id].picker-blocked [class*="group-hover"] {
+  pointer-events: none !important;
+}
+
+/* Re-enable pointer events for interactive elements within blocked messages */
+[data-message-id].picker-blocked button,
+[data-message-id].picker-blocked a,
+[data-message-id].picker-blocked [data-controller],
+[data-message-id].picker-blocked [data-action] {
+  pointer-events: auto !important;
+}

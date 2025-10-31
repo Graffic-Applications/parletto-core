@@ -167,6 +167,87 @@ class MessagesController < ApplicationController
     end
   end
 
+  def reactions
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+    
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
+      return
+    end
+
+    emoji = params[:emoji]
+    if emoji.blank?
+      render json: { success: false, error: "Emoji is required" }, status: :unprocessable_entity
+      return
+    end
+
+    # Toggle reaction: create if doesn't exist, delete if exists
+    reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
+    
+    if reaction
+      reaction.destroy
+      action = "removed"
+    else
+      reaction = @message.reactions.create!(user: current_user, emoji: emoji)
+      action = "added"
+    end
+
+    # Broadcast reaction changes
+    broadcast_reaction_changes(@message)
+
+    respond_to do |format|
+      format.json do
+        reactions_html = ApplicationController.render(
+          partial: "messages/reactions",
+          locals: { message: @message, current_user: current_user }
+        )
+        render json: {
+          success: true,
+          action: action,
+          reactions_html: reactions_html,
+          message_id: @message.id
+        }
+      end
+    end
+  end
+
+  def destroy_reaction
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+    
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
+      return
+    end
+
+    emoji = params[:emoji]
+    reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
+    
+    if reaction
+      reaction.destroy
+      broadcast_reaction_changes(@message)
+      
+      respond_to do |format|
+        format.json do
+          reactions_html = ApplicationController.render(
+            partial: "messages/reactions",
+            locals: { message: @message, current_user: current_user }
+          )
+          render json: {
+            success: true,
+            reactions_html: reactions_html,
+            message_id: @message.id
+          }
+        end
+      end
+    else
+      render json: { success: false, error: "Reaction not found" }, status: :not_found
+    end
+  end
+
   private
 
   def message_params
@@ -304,6 +385,27 @@ class MessagesController < ApplicationController
           unread_count: tp.reload.unread_count
         })
       end
+    end
+  end
+
+  def broadcast_reaction_changes(message)
+    # Reload message to get fresh reactions
+    message.reload
+    
+    # Render reactions HTML
+    reactions_html = ApplicationController.render(
+      partial: "messages/reactions",
+      locals: { message: message }
+    )
+
+    # Broadcast to all organization members
+    current_organization.users.find_each do |user|
+      NotificationsChannel.broadcast_to(user, {
+        type: "reaction_update",
+        message_id: message.id,
+        channel_id: message.channel.id,
+        reactions_html: reactions_html
+      })
     end
   end
 end

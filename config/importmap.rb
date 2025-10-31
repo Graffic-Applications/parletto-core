@@ -12,3 +12,4 @@ pin "@stimulus-components/popover", to: "@stimulus-components--popover.js" # @7.
 pin "stimulus-use" # @0.52.3
 pin "trix" # @2.1.15
 pin "@rails/actiontext", to: "actiontext.esm.js"
+pin "emoji-mart", to: "https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js"

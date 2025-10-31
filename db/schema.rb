@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_31_164953) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_31_191952) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -133,6 +133,17 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_31_164953) do
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 
+  create_table "reactions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "emoji"
+    t.integer "message_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["message_id", "user_id", "emoji"], name: "index_reactions_on_message_id_and_user_id_and_emoji", unique: true
+    t.index ["message_id"], name: "index_reactions_on_message_id"
+    t.index ["user_id"], name: "index_reactions_on_user_id"
+  end
+
   create_table "thread_participations", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
@@ -168,6 +179,8 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_31_164953) do
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
   add_foreign_key "organization_memberships", "organizations"
   add_foreign_key "organization_memberships", "users"
+  add_foreign_key "reactions", "messages"
+  add_foreign_key "reactions", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
 end
