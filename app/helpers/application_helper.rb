@@ -50,8 +50,28 @@ module ApplicationHelper
     end
   end
 
-  def local_time_format(time, format = "%b %d, %I:%M %p")
+  def local_time_format(time, format = nil)
     return "" if time.nil?
-    time.in_time_zone.strftime(format)
+    
+    local_time = time.in_time_zone
+    time_str = local_time.strftime("%-I:%M %p")
+    
+    # If a custom format is provided, use it
+    if format
+      return local_time.strftime(format)
+    end
+    
+    # Otherwise, use smart date formatting
+    today = Time.zone.now.to_date
+    yesterday = today - 1.day
+    time_date = local_time.to_date
+    
+    if time_date == today
+      "today at #{time_str}"
+    elsif time_date == yesterday
+      "yesterday at #{time_str}"
+    else
+      "#{local_time.strftime("%b %d")} at #{time_str}"
+    end
   end
 end

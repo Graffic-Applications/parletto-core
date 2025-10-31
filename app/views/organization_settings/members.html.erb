@@ -122,7 +122,7 @@
                 <div class="ml-4">
                   <h4 class="text-sm font-medium text-gray-900"><%= invitation.email %></h4>
                   <p class="text-sm text-gray-500">Invited by <%= invitation.invited_by.name %></p>
-                  <p class="text-xs text-gray-400">Sent <%= local_time_format(invitation.created_at, "%B %d, %Y at %I:%M %p") %></p>
+                  <p class="text-xs text-gray-400">Sent <%= local_time_format(invitation.created_at, "%B %d, %Y at %-I:%M %p") %></p>
                 </div>
               </div>
               
