@@ -16,7 +16,7 @@ Rails.application.routes.draw do
 
   # User Settings
   get "user/settings", to: "user_settings#index", as: "user_settings"
-  get "user/settings/photo", to: "user_settings#photo", as: "user_settings_photo"
+  patch "user/settings", to: "user_settings#update"
   post "user/settings/photo", to: "user_settings#upload_photo", as: "user_settings_photo_upload"
 
   # Onboarding routes
@@ -65,10 +65,12 @@ Rails.application.routes.draw do
         get :thread
         post :replies
         post :mark_read
+        patch "thread/mute", to: "messages#toggle_thread_mute", as: :toggle_thread_mute
       end
     end
     member do
       get :members
+      patch :toggle_mute, as: :toggle_channel_mute
     end
   end
 

@@ -80,26 +80,15 @@
                 </div>
               <% end %>
               
-              <!-- User Menu with Avatar -->
-              <div class="relative group" data-controller="dropdown global-tooltip" data-global-tooltip-content-value="<%= current_user.name %>" data-global-tooltip-position-value="right">
-                <button type="button" data-action="dropdown#toggle click@window->dropdown#hide mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" class="w-12 h-12 mx-auto rounded-full flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-teal-600 hover:bg-teal-500 overflow-hidden" id="sidebar-user-avatar" data-user-avatar="true">
+              <!-- User Avatar Link to Settings -->
+              <div class="relative group" data-controller="global-tooltip" data-global-tooltip-content-value="<%= current_user.name %>" data-global-tooltip-position-value="right">
+                <%= link_to user_settings_path, class: "block w-12 h-12 mx-auto rounded-full flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-teal-600 hover:bg-teal-500 overflow-hidden", data: { action: "mouseenter->global-tooltip#show mouseleave->global-tooltip#hide", user_avatar: "true" } do %>
                   <% if @current_user_photo_url.present? %>
                     <img src="<%= @current_user_photo_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover" data-user-avatar-image="true">
                   <% else %>
                     <span data-user-avatar-initials="true"><%= current_user.name.first.upcase %></span>
                   <% end %>
-                </button>
-                
-                <!-- Dropdown Menu -->
-                <div data-dropdown-target="menu" class="hidden absolute left-full ml-2 top-0 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200">
-                  <div class="px-4 py-2 text-sm text-gray-700 border-b border-gray-100">
-                    <div class="font-medium"><%= current_user.name %></div>
-                    <div class="text-gray-500 text-xs">Signed in</div>
-                  </div>
-                  <button data-action="click->organizations#open" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">My Organizations</button>
-                  <%= link_to "User Settings", user_settings_path, class: "block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" %>
-                  <%= button_to "Logout", logout_path, method: :delete, class: "block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors border-0 bg-transparent" %>
-                </div>
+                <% end %>
               </div>
             </div>
           </aside>

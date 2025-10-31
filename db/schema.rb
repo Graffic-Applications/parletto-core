@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_30_130000) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_31_164953) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -53,6 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_30_130000) do
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
+    t.boolean "muted", default: false, null: false
     t.integer "unread_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
@@ -135,6 +136,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_30_130000) do
   create_table "thread_participations", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
+    t.boolean "muted", default: false, null: false
     t.bigint "root_message_id", null: false
     t.integer "unread_count", default: 0, null: false
     t.datetime "updated_at", null: false
@@ -146,6 +148,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_30_130000) do
 
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.text "description"
     t.string "email"
     t.string "name"
     t.string "password_digest"

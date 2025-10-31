@@ -15,16 +15,34 @@
       <span class="text-gray-500 text-xs relative inline-flex items-center">
         <%= message.created_at.strftime("%b %d, %H:%M") %>
         <% if message.thread_root_id.nil? && !local_assigns[:in_thread_panel] %>
+          <% thread_participation = thread_participation(message) %>
           <span class="ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150">
             <span class="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto">
               <button
                 class="inline-flex items-center justify-center rounded p-1 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
-                title="Reply in thread"
-                data-controller="thread-panel"
-                data-action="click->thread-panel#open"
+                data-controller="thread-panel global-tooltip"
+                data-action="click->thread-panel#open mouseenter->global-tooltip#show mouseleave->global-tooltip#hide"
                 data-thread-panel-channel-id-value="<%= message.channel_id %>"
-                data-thread-panel-root-message-id-value="<%= message.id %>">
+                data-thread-panel-root-message-id-value="<%= message.id %>"
+                data-global-tooltip-content-value="Reply in thread"
+                data-global-tooltip-position-value="top">
                 <%= lucide_icon('message-square-plus', size: 16) %>
+              </button>
+              <% is_muted = thread_participation&.muted || false %>
+              <button
+                class="inline-flex items-center justify-center rounded p-1 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+                data-controller="mute global-tooltip"
+                data-action="click->mute#toggle mouseenter->global-tooltip#show mouseleave->global-tooltip#hide"
+                data-mute-url-value="<%= toggle_thread_mute_channel_message_path(message.channel, message) %>"
+                data-mute-muted-value="<%= is_muted %>"
+                data-global-tooltip-content-value="<%= is_muted ? 'Thread Notifications Off' : 'Thread Notifications On' %>"
+                data-global-tooltip-position-value="top">
+                <span data-mute-target="bellIcon" class="<%= 'hidden' if is_muted %>">
+                  <%= lucide_icon('bell', size: 16) %>
+                </span>
+                <span data-mute-target="bellOffIcon" class="<%= 'hidden' unless is_muted %>">
+                  <%= lucide_icon('bell-off', size: 16) %>
+                </span>
               </button>
             </span>
           </span>

@@ -5,6 +5,11 @@ module ApplicationHelper
     tp&.unread_count.to_i
   end
 
+  def thread_participation(root_message)
+    return nil unless current_user
+    ThreadParticipation.find_by(user: current_user, root_message_id: root_message.id)
+  end
+
   def user_photo_url_for(user)
     return nil unless user&.photo&.attached?
     result = PresignedUrlService.generate_for_user_photo(user: user)

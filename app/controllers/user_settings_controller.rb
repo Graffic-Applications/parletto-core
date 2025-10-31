@@ -1,14 +1,25 @@
 class UserSettingsController < ApplicationController
+  layout "user_settings"
   before_action :require_login
 
   def index
-    redirect_to user_settings_photo_path
-  end
-
-  def photo
     # Generate presigned GET URL for existing photo if available
     @photo_url = if current_user.photo.attached?
       PresignedUrlService.generate_for_user_photo(user: current_user)
+    end
+  end
+
+  def update
+    if current_user.update(user_params)
+      flash[:notice] = "Profile updated successfully."
+      redirect_to user_settings_path
+    else
+      # Reload photo URL for the view
+      @photo_url = if current_user.photo.attached?
+        PresignedUrlService.generate_for_user_photo(user: current_user)
+      end
+      flash.now[:alert] = current_user.errors.full_messages.join(", ")
+      render :index, status: :unprocessable_entity
     end
   end
 
@@ -40,6 +51,12 @@ class UserSettingsController < ApplicationController
       Rails.logger.error e.backtrace.join("\n")
       render json: { error: e.message }, status: :unprocessable_entity
     end
+  end
+
+  private
+
+  def user_params
+    params.require(:user).permit(:name, :email, :description)
   end
 end
 

@@ -141,6 +141,24 @@ class MessagesController < ApplicationController
     render json: { success: true }
   end
 
+  def toggle_thread_mute
+    @channel = current_organization.channels.find(params[:channel_id])
+    @root_message = @channel.messages.find(params[:id])
+    
+    # Ensure it's a root message (thread root)
+    unless @root_message.thread_root_id.nil?
+      @root_message = @root_message.thread_root_or_self
+    end
+
+    participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
+    participation.update!(muted: !participation.muted)
+    
+    respond_to do |format|
+      format.json { render json: { success: true, muted: participation.muted } }
+      format.html { redirect_to @channel, notice: participation.muted ? "Thread muted" : "Thread unmuted" }
+    end
+  end
+
   private
 
   def message_params
@@ -194,6 +212,14 @@ class MessagesController < ApplicationController
       else
         # Check if this user was mentioned by looking at the mentions directly
         is_mentioned = message.mentions.exists?(user: user)
+        
+        # Check if channel is muted for this user (mentions bypass mute)
+        membership = ChannelMembership.find_by(user: user, channel: message.channel)
+        is_muted = membership&.muted || false
+        
+        # Skip notification if muted and not mentioned
+        next if is_muted && !is_mentioned
+        
         notification_type = is_mentioned ? "mention" : "new_message"
 
         Rails.logger.info "Sending #{notification_type} to user #{user.id}"
@@ -238,6 +264,15 @@ class MessagesController < ApplicationController
           message_html: reply_html
         })
       else
+        # Check if user is mentioned in the reply (mentions bypass mute)
+        is_mentioned = reply.mentions.exists?(user: tp.user)
+        
+        # Check if thread is muted for this user (mentions bypass mute)
+        is_muted = tp.muted || false
+        
+        # Skip notification if muted and not mentioned
+        next if is_muted && !is_mentioned
+        
         NotificationsChannel.broadcast_to(tp.user, {
           type: "thread_reply",
           channel_id: reply.channel.id,

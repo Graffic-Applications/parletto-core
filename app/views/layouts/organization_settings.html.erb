@@ -24,49 +24,6 @@
 
   <body data-controller="toast" data-toast-notice-value="<%= notice %>" data-toast-alert-value="<%= alert %>" class="h-screen overflow-hidden bg-gray-50">
     <div class="h-screen flex flex-col">
-      <!-- Header -->
-      <header class="bg-white border-b border-gray-200 px-6 py-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <%= link_to((session[:last_channel_id].present? && current_organization.channels.exists?(id: session[:last_channel_id]) ? channel_path(session[:last_channel_id]) : channels_path), class: "text-gray-400 hover:text-gray-600 transition-colors") do %>
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-              </svg>
-            <% end %>
-            <div>
-              <h1 class="text-xl font-semibold text-gray-900"><%= @organization.name %></h1>
-              <p class="text-sm text-gray-500">Organization Settings</p>
-            </div>
-          </div>
-          
-          <div class="flex items-center space-x-4">
-            <!-- User Menu with Avatar -->
-            <div class="relative" data-controller="dropdown">
-              <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="flex items-center gap-2 text-gray-700 group cursor-pointer">
-                <div class="w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center text-white font-semibold text-sm flex-shrink-0 aspect-square transition-colors group-hover:bg-teal-500 overflow-hidden" id="header-user-avatar" data-user-avatar="true">
-                  <% if @current_user_photo_url.present? %>
-                    <img src="<%= @current_user_photo_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover" data-user-avatar-image="true">
-                  <% else %>
-                    <span data-user-avatar-initials="true"><%= current_user.name.first.upcase %></span>
-                  <% end %>
-                </div>
-              </button>
-              
-              <!-- Dropdown Menu -->
-              <div data-dropdown-target="menu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200" style="position: absolute; top: 100%; right: 0; z-index: 1000;">
-                <div class="px-4 py-2 text-sm text-gray-700 border-b border-gray-100">
-                  <div class="font-medium"><%= current_user.name %></div>
-                  <div class="text-gray-500 text-xs">Signed in</div>
-                </div>
-                <button data-action="click->organizations#open" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer">My Organizations</button>
-                <%= link_to "User Settings", user_settings_path, class: "block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors" %>
-                <%= button_to "Logout", logout_path, method: :delete, class: "block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors border-0 bg-transparent" %>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-      
       <div class="flex flex-1 overflow-hidden">
         <!-- Sidebar Menu -->
         <aside class="w-64 bg-white border-r border-gray-200 flex flex-col">

@@ -2,7 +2,7 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show, :members ]
+  before_action :set_channel, only: [ :show, :members, :toggle_mute ]
 
   def index
     @channels = current_organization.channels.non_direct.order(:name)
@@ -21,6 +21,7 @@ class ChannelsController < ApplicationController
     end
 
     @last_read_at = membership.last_read_at
+    @membership = membership
 
     # Load only the most recent 20 top-level messages for performance
     @messages = @channel.messages
@@ -77,6 +78,7 @@ class ChannelsController < ApplicationController
     end
 
     @last_read_at = membership.last_read_at
+    @membership = membership
 
     # Load only the most recent 20 top-level messages for performance
     @messages = @channel.messages
@@ -239,6 +241,21 @@ class ChannelsController < ApplicationController
     redirect_to channel_path(channel), notice: "Direct message started."
   end
 
+  def toggle_mute
+    membership = current_user.channel_memberships.find_by(channel: @channel)
+    unless membership
+      render json: { success: false, error: "Not a member of this channel" }, status: :forbidden
+      return
+    end
+
+    membership.update!(muted: !membership.muted)
+    
+    respond_to do |format|
+      format.json { render json: { success: true, muted: membership.muted } }
+      format.html { redirect_to @channel, notice: membership.muted ? "Channel muted" : "Channel unmuted" }
+    end
+  end
+
   private
 
   def set_channel
@@ -287,6 +304,14 @@ class ChannelsController < ApplicationController
         })
       else
         is_mentioned = message.mentions.exists?(user: user)
+        
+        # Check if channel is muted for this user (mentions bypass mute)
+        membership = ChannelMembership.find_by(user: user, channel: message.channel)
+        is_muted = membership&.muted || false
+        
+        # Skip notification if muted and not mentioned
+        next if is_muted && !is_mentioned
+        
         notification_type = is_mentioned ? "mention" : "new_message"
 
         NotificationsChannel.broadcast_to(user, {
