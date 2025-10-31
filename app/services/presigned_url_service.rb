@@ -1,6 +1,9 @@
 class PresignedUrlService
-  def self.generate_presigned_get_url(key:, expires_in: 1.hour, wait_for_upload: false)
-    service = ActiveStorage::Blob.service
+  # Generate and cache a presigned GET URL for a given object key.
+  # Caches by storage bucket + key + expiry window to avoid repeated signing.
+  # Cache duration is slightly less than the requested expiry to minimize stale entries.
+  def self.generate_presigned_get_url(key:, expires_in: 1.hour, wait_for_upload: false, service: nil, use_cache: true)
+    service ||= ActiveStorage::Blob.service
     return nil unless service.is_a?(ActiveStorage::Service::S3Service)
 
     require "aws-sdk-s3" unless defined?(Aws::S3)
@@ -55,14 +58,33 @@ class PresignedUrlService
       end
     end
 
-    presigned_url = Aws::S3::Presigner.new(client: s3_client).presigned_url(
-      :get_object,
-      bucket: bucket_name,
-      key: key,
-      expires_in: expires_in.to_i
-    )
+    if use_cache
+      cache_key = [
+        "presigned:get:v1",
+        bucket_name,
+        key,
+        expires_in.to_i
+      ].join(":")
 
-    presigned_url
+      # Cache slightly less than requested expiry to avoid returning expired URLs
+      cache_ttl = [expires_in.to_i - 60, 60].max # at least 60s
+
+      return Rails.cache.fetch(cache_key, expires_in: cache_ttl) do
+        Aws::S3::Presigner.new(client: s3_client).presigned_url(
+          :get_object,
+          bucket: bucket_name,
+          key: key,
+          expires_in: expires_in.to_i
+        )
+      end
+    else
+      Aws::S3::Presigner.new(client: s3_client).presigned_url(
+        :get_object,
+        bucket: bucket_name,
+        key: key,
+        expires_in: expires_in.to_i
+      )
+    end
   rescue StandardError => e
     Rails.logger.error "Failed to generate presigned GET URL: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")
@@ -77,6 +99,16 @@ class PresignedUrlService
     { url: url } if url
   end
 
+  def self.generate_for_user_photo(user:, wait_for_upload: false)
+    return nil unless user.photo.attached?
+
+    blob = user.photo.blob
+    # Get the service from the blob's service_name
+    blob_service = blob.service if blob.respond_to?(:service)
+    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service)
+    { url: url } if url
+  end
+
   # Generic method to generate presigned URL for any blob
   #
   # @param blob [ActiveStorage::Blob] The blob to generate URL for
@@ -85,7 +117,9 @@ class PresignedUrlService
   def self.generate_for_blob(blob:, wait_for_upload: false)
     return nil unless blob
 
-    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
+    # Get the service from the blob's service_name
+    blob_service = blob.service if blob.respond_to?(:service)
+    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service)
     { url: url } if url
   end
 end

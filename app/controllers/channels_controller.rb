@@ -25,7 +25,7 @@ class ChannelsController < ApplicationController
     # Load only the most recent 20 top-level messages for performance
     @messages = @channel.messages
                          .where(thread_root_id: nil)
-                         .includes(:user)
+                         .includes(user: { photo_attachment: :blob })
                          .order(created_at: :desc, id: :desc)
                          .limit(20)
                          .reverse
@@ -81,7 +81,7 @@ class ChannelsController < ApplicationController
     # Load only the most recent 20 top-level messages for performance
     @messages = @channel.messages
                          .where(thread_root_id: nil)
-                         .includes(:user)
+                         .includes(user: { photo_attachment: :blob })
                          .order(created_at: :desc, id: :desc)
                          .limit(20)
                          .reverse
@@ -138,8 +138,8 @@ class ChannelsController < ApplicationController
     existing = current_organization.channels
       .direct_messages
       .joins(:channel_memberships)
-      .group('channels.id')
-      .having('COUNT(channel_memberships.id) = ?', 2)
+      .group("channels.id")
+      .having("COUNT(channel_memberships.id) = ?", 2)
       .where(channel_memberships: { user_id: member_ids })
       .to_a
       .find { |ch| ch.user_ids.sort == member_ids.sort }
@@ -151,7 +151,7 @@ class ChannelsController < ApplicationController
 
       messages = existing.messages
                          .where(thread_root_id: nil)
-                         .includes(:user)
+                         .includes(user: { photo_attachment: :blob })
                          .order(created_at: :desc, id: :desc)
                          .limit(20)
                          .reverse
@@ -193,8 +193,8 @@ class ChannelsController < ApplicationController
     existing = current_organization.channels
       .direct_messages
       .joins(:channel_memberships)
-      .group('channels.id')
-      .having('COUNT(channel_memberships.id) = ?', member_ids.size)
+      .group("channels.id")
+      .having("COUNT(channel_memberships.id) = ?", member_ids.size)
       .where(channel_memberships: { user_id: member_ids })
       .to_a
       .find { |ch| ch.user_ids.sort == member_ids.sort }
@@ -221,16 +221,16 @@ class ChannelsController < ApplicationController
         channel: channel,
         content: params[:message][:content]
       )
-      
+
       if message.save
         # Parse and create mentions
         create_mentions(message)
-        
+
         # Increment unread count for other members
         ChannelMembership.where(channel: channel)
                         .where.not(user: current_user)
                         .update_all("unread_count = unread_count + 1")
-        
+
         # Broadcast notification
         broadcast_message_notification(message)
       end

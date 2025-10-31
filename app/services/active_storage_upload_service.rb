@@ -97,13 +97,23 @@ class ActiveStorageUploadService
     filename = @file.original_filename
     content_type = @file.content_type
 
+    # Get the service name from the attachment configuration
+    # The service is stored as :service_name in the reflection options, not :service
+    reflection = @record.class.reflect_on_attachment(@attachment_name)
+    service_name = if reflection && reflection.options[:service_name]
+      reflection.options[:service_name].to_s
+    else
+      # Fallback to default service if no service_name specified
+      Rails.application.config.active_storage.service.to_s
+    end
+
     # Create blob record
     blob = ActiveStorage::Blob.new(
       filename: filename,
       content_type: content_type,
       byte_size: byte_size,
       checksum: checksum,
-      service_name: Rails.application.config.active_storage.service.to_s
+      service_name: service_name
     )
 
     # Save blob (auto-generates key)

@@ -11,7 +11,7 @@ class MessagesController < ApplicationController
     # Base scope: top-level messages only, newest first for efficient limiting
     base_scope = @channel.messages
                          .where(thread_root_id: nil)
-                         .includes(:user)
+                         .includes(user: { photo_attachment: :blob })
                          .order(created_at: :desc, id: :desc)
 
     if params[:before_id].present?
@@ -79,7 +79,7 @@ class MessagesController < ApplicationController
     unless @root_message.thread_root_id.nil?
       @root_message = @root_message.thread_root_or_self
     end
-    @replies = @root_message.replies.includes(:user).order(created_at: :asc).limit(50)
+    @replies = @root_message.replies.includes(user: { photo_attachment: :blob }).order(created_at: :asc).limit(50)
 
     respond_to do |format|
       format.html do

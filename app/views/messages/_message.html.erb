@@ -1,7 +1,12 @@
 <div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? %> <%= 'hover:bg-gray-200' if !local_assigns[:in_thread_panel] && message.thread_root_id.nil? %>" data-message-id="<%= message.id %>">
   <div class="flex-shrink-0">
-    <div class="w-9 h-9 bg-teal-600 text-white rounded flex items-center justify-center font-bold text-sm">
-      <%= message.user.name.first.upcase %>
+    <% user_photo_url = user_photo_url_for(message.user) %>
+    <div class="w-9 h-9 bg-teal-600 text-white rounded-full flex items-center justify-center font-bold text-sm overflow-hidden">
+      <% if user_photo_url.present? %>
+        <img src="<%= user_photo_url %>" alt="<%= message.user.name %>" class="w-full h-full object-cover">
+      <% else %>
+        <%= message.user.name.first.upcase %>
+      <% end %>
     </div>
   </div>
   <div class="flex-1 min-w-0 ">

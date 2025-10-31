@@ -5,6 +5,12 @@ module ApplicationHelper
     tp&.unread_count.to_i
   end
 
+  def user_photo_url_for(user)
+    return nil unless user&.photo&.attached?
+    result = PresignedUrlService.generate_for_user_photo(user: user)
+    result&.dig(:url)
+  end
+
   def dm_display_name(channel)
     other_users = channel.users.where.not(id: current_user.id)
     return other_users.first&.name if other_users.size == 1

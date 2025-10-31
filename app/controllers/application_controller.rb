@@ -118,6 +118,14 @@ class ApplicationController < ActionController::Base
         @organization_icon_urls[org.id] = icon_url&.dig(:url) if icon_url
       end
     end
+
+    # Pre-generate current user photo URL for avatar in sidebar
+    if current_user.photo.attached?
+      photo_url = PresignedUrlService.generate_for_user_photo(user: current_user)
+      @current_user_photo_url = photo_url&.dig(:url)
+    else
+      @current_user_photo_url = nil
+    end
   end
 
   def onboarding_page?

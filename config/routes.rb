@@ -14,6 +14,11 @@ Rails.application.routes.draw do
 
   resources :users, only: [ :new, :create ]
 
+  # User Settings
+  get "user/settings", to: "user_settings#index", as: "user_settings"
+  get "user/settings/photo", to: "user_settings#photo", as: "user_settings_photo"
+  post "user/settings/photo", to: "user_settings#upload_photo", as: "user_settings_photo_upload"
+
   # Onboarding routes
   namespace :onboarding do
     resources :organizations, only: [ :index ] do

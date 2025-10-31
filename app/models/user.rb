@@ -1,6 +1,14 @@
 class User < ApplicationRecord
   has_secure_password
 
+  # Use r2_user_photos service if configured, otherwise use default service
+  # Check if the service is properly configured before using it
+  if defined?(Rails) && Rails.application.credentials.dig(:r2_user_photos, :bucket).present?
+    has_one_attached :photo, service: :r2_user_photos
+  else
+    has_one_attached :photo
+  end
+
   has_many :messages, dependent: :destroy
   has_many :channel_memberships, dependent: :destroy
   has_many :channels, through: :channel_memberships
