@@ -1,64 +1,46 @@
 <div class="p-6">
   <div class="max-w-4xl">
     <div class="mb-8">
-      <h2 class="text-2xl font-bold text-gray-900">Server Settings</h2>
+      <h2 class="text-2xl font-bold text-gray-900">Organization Details</h2>
       <p class="text-gray-600 mt-2">Manage your organization's basic information and settings.</p>
     </div>
 
-    <!-- Organization Icon -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-      <div class="px-6 py-4 border-b border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-900">Organization Icon</h3>
-        <p class="text-sm text-gray-500 mt-1">Upload a photo to represent your organization. This will appear in the organization sidebar.</p>
-      </div>
+    <!-- Organization Settings -->
+    <div class="mb-8">
       
-      <div class="p-6">
-        <div class="flex items-center space-x-6">
-          <div class="flex-shrink-0">
-            <div id="icon-preview" class="w-24 h-24 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-gray-200">
-              <% if @icon_url&.dig(:url) %>
-                <img src="<%= @icon_url[:url] %>" alt="Organization icon" class="w-full h-full object-cover" id="icon-image">
-              <% else %>
-                <span class="text-3xl font-semibold text-gray-400" id="icon-initials"><%= @organization.name.first.upcase %></span>
-              <% end %>
-            </div>
+      <div class="flex items-start space-x-8 mb-8">
+        <div class="shrink-0">
+          <div id="icon-preview" class="w-24 h-24 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-gray-200">
+            <% if @icon_url&.dig(:url) %>
+              <img src="<%= @icon_url[:url] %>" alt="Organization icon" class="w-full h-full object-cover" id="icon-image">
+            <% else %>
+              <span class="text-3xl font-semibold text-gray-400" id="icon-initials"><%= @organization.name.first.upcase %></span>
+            <% end %>
           </div>
-          
-          <div class="flex-1">
-            <label for="icon-upload" class="block">
-              <input type="file" id="icon-upload" accept="image/*" class="hidden" data-controller="icon-upload" 
-                     data-action="change->icon-upload#handleFileSelect"
-                     data-icon-upload-organization-id-value="<%= @organization.id %>"
-                     data-icon-upload-upload-url-path-value="<%= organization_organization_settings_icon_upload_path(@organization) %>">
-              <span class="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-md transition-colors cursor-pointer">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                </svg>
-                Upload Icon
-              </span>
-            </label>
-            <p class="text-xs text-gray-500 mt-2">Recommended size: 512x512 pixels. Maximum file size: 5MB.</p>
-            <div id="upload-progress" class="mt-3 hidden">
-              <div class="w-full bg-gray-200 rounded-full h-2">
-                <div class="bg-teal-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
-              <p class="text-xs text-gray-500 mt-1">Uploading...</p>
+          <label for="icon-upload" class="block mt-3">
+            <input type="file" id="icon-upload" accept="image/*" class="hidden" data-controller="icon-upload" 
+                   data-action="change->icon-upload#handleFileSelect"
+                   data-icon-upload-organization-id-value="<%= @organization.id %>"
+                   data-icon-upload-upload-url-path-value="<%= organization_organization_settings_icon_upload_path(@organization) %>">
+            <span class="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-md transition-colors cursor-pointer text-sm">
+              <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+              </svg>
+              Upload Icon
+            </span>
+          </label>
+          <p class="text-xs text-gray-500 mt-2">Recommended size: 512x512 pixels.<br>Maximum file size: 5MB.</p>
+          <div id="upload-progress" class="mt-3 hidden">
+            <div class="w-full bg-gray-200 rounded-full h-2">
+              <div class="bg-teal-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
             </div>
-            <div id="upload-error" class="mt-2 hidden text-sm text-red-600"></div>
+            <p class="text-xs text-gray-500 mt-1">Uploading...</p>
           </div>
+          <div id="upload-error" class="mt-2 hidden text-sm text-red-600"></div>
         </div>
-      </div>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-      <div class="px-6 py-4 border-b border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-900">Organization Information</h3>
-        <p class="text-sm text-gray-500 mt-1">Update your organization's name and description.</p>
-      </div>
-      
-      <div class="p-6">
-        <%= form_with model: @organization, url: organization_settings_server_path(@organization), method: :patch, local: true, class: "space-y-6" do |form| %>
-          <div class="grid gap-6 md:grid-cols-2">
+        
+        <div class="flex-1">
+          <%= form_with model: @organization, url: organization_settings_details_path(@organization), method: :patch, local: true, class: "space-y-6" do |form| %>
             <div>
               <%= form.label :name, "Organization Name", class: "block text-sm font-medium text-gray-700 mb-2" %>
               <%= form.text_field :name, class: "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent", placeholder: "Enter organization name", required: true %>
@@ -66,27 +48,16 @@
             </div>
             
             <div>
-              <%= form.label :slug, "Organization URL", class: "block text-sm font-medium text-gray-700 mb-2" %>
-              <div class="flex">
-                <span class="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-sm">
-                  chat-app.com/
-                </span>
-                <%= form.text_field :slug, class: "flex-1 px-3 py-2 border border-gray-300 rounded-r-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent", placeholder: "organization-url", readonly: true %>
-              </div>
-              <p class="text-xs text-gray-500 mt-1">This URL is automatically generated and cannot be changed.</p>
+              <%= form.label :description, "Description", class: "block text-sm font-medium text-gray-700 mb-2" %>
+              <%= form.text_area :description, rows: 3, class: "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent", placeholder: "Describe your organization..." %>
+              <p class="text-xs text-gray-500 mt-1">Optional description for your organization.</p>
             </div>
-          </div>
-          
-          <div>
-            <%= form.label :description, "Description", class: "block text-sm font-medium text-gray-700 mb-2" %>
-            <%= form.text_area :description, rows: 3, class: "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent", placeholder: "Describe your organization..." %>
-            <p class="text-xs text-gray-500 mt-1">Optional description for your organization.</p>
-          </div>
-          
-          <div class="flex justify-end pt-4 border-t border-gray-200">
-            <%= form.submit "Save Changes", class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors" %>
-          </div>
-        <% end %>
+            
+            <div class="flex justify-end pt-4 border-t border-gray-200">
+              <%= form.submit "Save Changes", class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors" %>
+            </div>
+          <% end %>
+        </div>
       </div>
     </div>
 
@@ -115,7 +86,7 @@
           </div>
           <div class="ml-4">
             <p class="text-sm font-medium text-gray-500">Channels</p>
-            <p class="text-2xl font-semibold text-gray-900"><%= @organization.channels.count %></p>
+            <p class="text-2xl font-semibold text-gray-900"><%= @organization.channels.non_direct.count %></p>
           </div>
         </div>
       </div>

@@ -39,8 +39,8 @@ Rails.application.routes.draw do
 
     # Organization Settings
     get "settings", to: "organization_settings#index", as: "organization_settings"
-    get "settings/server", to: "organization_settings#server_settings", as: "organization_settings_server"
-    patch "settings/server", to: "organization_settings#update_server_settings"
+    get "settings/details", to: "organization_settings#server_settings", as: "organization_settings_details"
+    patch "settings/details", to: "organization_settings#update_server_settings"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"

@@ -5,7 +5,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon ]
 
   def index
-    redirect_to organization_organization_settings_server_path(@organization)
+    redirect_to organization_organization_settings_details_path(@organization)
   end
 
   def server_settings
@@ -49,7 +49,7 @@ class OrganizationSettingsController < ApplicationController
   def update_server_settings
     if @organization.update(organization_params)
       flash[:notice] = "Organization settings updated successfully!"
-      redirect_to organization_organization_settings_server_path(@organization)
+      redirect_to organization_organization_settings_details_path(@organization)
     else
       flash[:alert] = "Failed to update organization settings."
       render :server_settings
