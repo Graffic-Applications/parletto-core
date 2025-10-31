@@ -49,4 +49,9 @@ module ApplicationHelper
                   )
     end
   end
+
+  def local_time_format(time, format = "%b %d, %I:%M %p")
+    return "" if time.nil?
+    time.in_time_zone.strftime(format)
+  end
 end

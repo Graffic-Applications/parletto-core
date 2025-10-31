@@ -12,6 +12,7 @@ class ApplicationController < ActionController::Base
   before_action :load_channels_for_sidebar, if: :logged_in?
   before_action :load_organizations_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
+  before_action :set_time_zone
 
   private
 
@@ -130,5 +131,21 @@ class ApplicationController < ActionController::Base
 
   def onboarding_page?
     controller_path.start_with?("onboarding/")
+  end
+
+  def set_time_zone
+    timezone = cookies[:user_timezone]
+    if timezone.present?
+      begin
+        Time.zone = timezone
+      rescue ArgumentError => e
+        # Invalid timezone, fall back to UTC
+        Rails.logger.warn("Invalid timezone '#{timezone}': #{e.message}. Falling back to UTC.")
+        Time.zone = "UTC"
+      end
+    else
+      # Default to UTC if no timezone cookie is set
+      Time.zone = "UTC"
+    end
   end
 end

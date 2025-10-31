@@ -13,7 +13,7 @@
     <div class="flex items-center gap-2 mb-1">
       <strong class="text-gray-900 text-sm font-semibold"><%= message.user.name %></strong>
       <span class="text-gray-500 text-xs relative inline-flex items-center">
-        <%= message.created_at.strftime("%b %d, %H:%M") %>
+        <%= local_time_format(message.created_at) %>
         <% if (message.thread_root_id.nil? && !local_assigns[:in_thread_panel]) || local_assigns[:in_thread_panel] %>
           <% thread_participation = local_assigns[:in_thread_panel] ? nil : thread_participation(message) %>
           <%= render 'messages/context_menu', message: message, thread_participation: thread_participation, in_thread_panel: local_assigns[:in_thread_panel] || false %>

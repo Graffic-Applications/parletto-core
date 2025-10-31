@@ -50,7 +50,7 @@
                   <% end %>
                 </div>
                 <p class="text-sm text-gray-500"><%= member.email %></p>
-                <p class="text-xs text-gray-400">Joined <%= member_membership.created_at.strftime("%B %d, %Y") %></p>
+                <p class="text-xs text-gray-400">Joined <%= local_time_format(member_membership.created_at, "%B %d, %Y") %></p>
               </div>
             </div>
             
@@ -122,13 +122,13 @@
                 <div class="ml-4">
                   <h4 class="text-sm font-medium text-gray-900"><%= invitation.email %></h4>
                   <p class="text-sm text-gray-500">Invited by <%= invitation.invited_by.name %></p>
-                  <p class="text-xs text-gray-400">Sent <%= invitation.created_at.strftime("%B %d, %Y at %I:%M %p") %></p>
+                  <p class="text-xs text-gray-400">Sent <%= local_time_format(invitation.created_at, "%B %d, %Y at %I:%M %p") %></p>
                 </div>
               </div>
               
               <div class="flex items-center space-x-3">
                 <span class="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
-                <span class="text-xs text-gray-400">Expires <%= invitation.expires_at.strftime("%b %d") %></span>
+                <span class="text-xs text-gray-400">Expires <%= local_time_format(invitation.expires_at, "%b %d") %></span>
               </div>
             </div>
           <% end %>

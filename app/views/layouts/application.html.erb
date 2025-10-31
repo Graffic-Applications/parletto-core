@@ -23,6 +23,24 @@
     <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
     <%= stylesheet_link_tag "actiontext", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
+    
+    <script>
+      // Detect browser timezone and set cookie for Rails
+      (function() {
+        try {
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (timezone) {
+            // Set cookie with 1 year expiration
+            const expires = new Date();
+            expires.setFullYear(expires.getFullYear() + 1);
+            document.cookie = "user_timezone=" + encodeURIComponent(timezone) + "; expires=" + expires.toUTCString() + "; path=/; SameSite=Lax";
+          }
+        } catch (e) {
+          // Fallback to UTC if timezone detection fails
+          console.warn("Could not detect timezone:", e);
+        }
+      })();
+    </script>
   </head>
 
   <body data-controller="modal notifications organizations toast" data-modal-url-value="<%= channels_path %>" data-notifications-user-id-value="<%= current_user&.id %>" data-action="keydown@window->modal#keydown" class="h-screen overflow-hidden bg-white" data-toast-notice-value="<%= notice %>" data-toast-alert-value="<%= alert %>">

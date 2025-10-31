@@ -37,7 +37,7 @@
                 </span>
                 <span class="text-gray-500 text-xs">·</span>
                 <span class="text-gray-500 text-xs">
-                  <%= message.created_at.strftime("%b %d, %H:%M") %>
+                  <%= local_time_format(message.created_at) %>
                 </span>
               </div>
               <div class="text-gray-800 text-sm line-clamp-2 message-prose">
