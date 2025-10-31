@@ -138,6 +138,14 @@ class MessagesController < ApplicationController
     @root_message = @channel.messages.find(params[:id])
     participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
     participation.update!(unread_count: 0, last_read_at: Time.current)
+    
+    # Send updated thread unread count to the client so the badge disappears
+    NotificationsChannel.broadcast_to(current_user, {
+      type: "thread_unread_counts",
+      root_message_id: @root_message.id,
+      unread_count: 0
+    })
+    
     render json: { success: true }
   end
 
@@ -250,6 +258,10 @@ class MessagesController < ApplicationController
   def broadcast_thread_reply(root_message, reply)
     root_id = root_message.id
     reply_html = render_message(reply)
+    
+    # Reload root message to get updated replies_count from counter_cache
+    root_message.reload
+    updated_replies_count = root_message.replies_count
 
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
@@ -261,7 +273,8 @@ class MessagesController < ApplicationController
           message_preview: reply.content.to_plain_text.truncate(50),
           sender_name: reply.user.name,
           timestamp: reply.created_at.iso8601,
-          message_html: reply_html
+          message_html: reply_html,
+          replies_count: updated_replies_count
         })
       else
         # Check if user is mentioned in the reply (mentions bypass mute)
@@ -280,7 +293,8 @@ class MessagesController < ApplicationController
           message_preview: reply.content.to_plain_text.truncate(50),
           sender_name: reply.user.name,
           timestamp: reply.created_at.iso8601,
-          message_html: reply_html
+          message_html: reply_html,
+          replies_count: updated_replies_count
         })
 
         # Send updated unread count for this thread

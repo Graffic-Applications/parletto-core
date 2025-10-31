@@ -113,6 +113,11 @@ export default class extends Controller {
     )
       return;
 
+    // Update the thread count in the message if available
+    if (data.replies_count !== undefined && data.root_message_id) {
+      this.updateThreadCount(data.root_message_id, data.replies_count);
+    }
+
     // If thread panel for this root is open, append the reply
     const panel = document.querySelector(
       '[data-thread-panel-target="replies"]'
@@ -122,21 +127,65 @@ export default class extends Controller {
       temp.innerHTML = data.message_html;
       const node = temp.firstElementChild;
       if (node) panel.appendChild(node);
+      
+      // If thread panel is open, automatically mark it as read
+      const panelRoot = panel.closest('[data-thread-panel-root="true"]');
+      if (panelRoot) {
+        const rootMessageId = panelRoot.dataset.threadPanelRootMessageIdValue;
+        if (rootMessageId === data.root_message_id?.toString()) {
+          this.markThreadAsRead(data.channel_id, data.root_message_id);
+        }
+      }
     }
   }
 
   handleThreadUnreadCounts(data) {
-    // Update the unread badge on the message's thread button
+    // Check if thread panel is currently open for this root message
+    const panelRoot = document.querySelector('[data-thread-panel-root="true"]');
+    if (panelRoot) {
+      const openRootMessageId = panelRoot.dataset.threadPanelRootMessageIdValue;
+      if (openRootMessageId === data.root_message_id?.toString()) {
+        // Thread is currently open, don't show badge
+        const rootId = data.root_message_id;
+        const container = document.querySelector(`[data-message-id='${rootId}']`);
+        if (container) {
+          const threadLinkContainer = container.querySelector(".mt-2");
+          if (threadLinkContainer) {
+            const btn = threadLinkContainer.querySelector(
+              "button[data-controller*='thread-panel']"
+            );
+            if (btn) {
+              const badge = btn.querySelector("span.inline-flex.bg-teal-600");
+              if (badge) {
+                badge.classList.add("hidden");
+                badge.style.display = "none";
+              }
+            }
+          }
+        }
+        return;
+      }
+    }
+    
+    // Thread is not open, update badge normally
     const rootId = data.root_message_id;
     const unread = data.unread_count || 0;
     const container = document.querySelector(`[data-message-id='${rootId}']`);
     if (!container) return;
-    const btn = container.querySelector(
+    
+    // Find the "View thread" button specifically (not the hover menu button)
+    // Look for the button inside the div.mt-2 container that contains "View thread" text
+    const threadLinkContainer = container.querySelector(".mt-2");
+    if (!threadLinkContainer) return;
+    
+    const btn = threadLinkContainer.querySelector(
       "button[data-controller*='thread-panel']"
     );
     if (!btn) return;
+    
     // Find or create small badge span
     let badge = btn.querySelector("span.inline-flex.bg-teal-600");
+    
     if (unread > 0) {
       if (!badge) {
         badge = document.createElement("span");
@@ -146,8 +195,13 @@ export default class extends Controller {
       }
       badge.textContent = unread.toString();
       badge.classList.remove("hidden");
-    } else if (badge) {
-      badge.classList.add("hidden");
+      badge.style.display = "";
+    } else {
+      // Hide badge when unread is 0
+      if (badge) {
+        badge.classList.add("hidden");
+        badge.style.display = "none";
+      }
     }
   }
 
@@ -192,8 +246,12 @@ export default class extends Controller {
       if (count > 0) {
         badge.textContent = count > 99 ? "99+" : count.toString();
         badge.classList.remove("hidden");
+        // Remove inline display:none style to ensure badge is visible
+        badge.style.display = "";
       } else {
         badge.classList.add("hidden");
+        // Set inline style to ensure badge is hidden
+        badge.style.display = "none";
       }
     }
   }
@@ -371,5 +429,51 @@ export default class extends Controller {
         </div>
       </div>
     `;
+  }
+
+  async markThreadAsRead(channelId, rootMessageId) {
+    try {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+      if (!csrfToken) return;
+
+      await fetch(
+        `/channels/${channelId}/messages/${rootMessageId}/mark_read`,
+        {
+          method: "POST",
+          headers: {
+            "X-CSRF-Token": csrfToken,
+            Accept: "application/json",
+          },
+        }
+      );
+    } catch (e) {
+      // Silently ignore errors
+      console.error("Failed to mark thread as read", e);
+    }
+  }
+
+  updateThreadCount(rootMessageId, repliesCount) {
+    // Find the message container
+    const container = document.querySelector(`[data-message-id='${rootMessageId}']`);
+    if (!container) return;
+
+    // Find the "View thread" button
+    const threadLinkContainer = container.querySelector(".mt-2");
+    if (!threadLinkContainer) return;
+
+    const btn = threadLinkContainer.querySelector(
+      "button[data-controller*='thread-panel']"
+    );
+    if (!btn) return;
+
+    // Find the text span that contains "View thread (X)"
+    // The button contains: icon, then text span, then possibly badge span
+    const spans = btn.querySelectorAll("span");
+    for (const span of spans) {
+      if (span.textContent.includes("View thread")) {
+        span.textContent = `View thread (${repliesCount})`;
+        break;
+      }
+    }
   }
 }

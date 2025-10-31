@@ -114,7 +114,14 @@ export default class extends Controller {
           document;
 
         const editorEl = panelRoot.querySelector("trix-editor");
-        if (editorEl) editorEl.editor.loadHTML("");
+        if (editorEl) {
+          editorEl.editor.loadHTML("");
+          // Also clear the hidden input to prevent stale data on next submission
+          const hiddenInput = form.querySelector('input[name="message[content]"]');
+          if (hiddenInput) {
+            hiddenInput.value = "";
+          }
+        }
 
         this.markRead();
       } else {
