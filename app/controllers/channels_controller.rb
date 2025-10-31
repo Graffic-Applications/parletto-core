@@ -249,7 +249,7 @@ class ChannelsController < ApplicationController
     end
 
     membership.update!(muted: !membership.muted)
-    
+
     respond_to do |format|
       format.json { render json: { success: true, muted: membership.muted } }
       format.html { redirect_to @channel, notice: membership.muted ? "Channel muted" : "Channel unmuted" }
@@ -282,15 +282,15 @@ class ChannelsController < ApplicationController
     # Trix stores mentions as <span class="mention">@username</span>
     html_content = message.content.to_s
     doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-    
+
     # Find all spans with mention class
-    mention_spans = doc.css('span.mention')
-    
+    mention_spans = doc.css("span.mention")
+
     mention_spans.each do |span|
       # Extract text content and remove @ symbol
-      mention_text = span.text.strip.gsub(/^@/, '')
+      mention_text = span.text.strip.gsub(/^@/, "")
       next if mention_text.blank?
-      
+
       # Find user by name in the current organization
       user = current_organization.users.find_by(name: mention_text)
       if user && user != current_user
@@ -314,14 +314,14 @@ class ChannelsController < ApplicationController
         })
       else
         is_mentioned = message.mentions.exists?(user: user)
-        
+
         # Check if channel is muted for this user (mentions bypass mute)
         membership = ChannelMembership.find_by(user: user, channel: message.channel)
         is_muted = membership&.muted || false
-        
+
         # Skip notification if muted and not mentioned
         next if is_muted && !is_mentioned
-        
+
         notification_type = is_mentioned ? "mention" : "new_message"
 
         NotificationsChannel.broadcast_to(user, {

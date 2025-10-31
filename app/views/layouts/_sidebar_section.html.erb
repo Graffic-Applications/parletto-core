@@ -1,0 +1,24 @@
+<%# 
+  Sidebar section component
+  Locals:
+    - title: String - The section title (will be uppercased)
+    - action_button: String (optional) - HTML for action button
+    - show_top_border: Boolean (default: true) - Whether to show top border and top margin
+    - content_block: String (optional) - HTML content to render
+%>
+<% title = local_assigns[:title] %>
+<% action_button = local_assigns[:action_button] %>
+<% show_top_border = local_assigns.fetch(:show_top_border, true) %>
+<% content_block = local_assigns[:content_block] %>
+<div class="<%= show_top_border ? 'mt-4 pt-4 border-t border-gray-100' : '' %>">
+  <div class="px-4 pb-2 flex items-center justify-between">
+    <h4 class="text-xs font-semibold uppercase tracking-wider text-gray-500"><%= title %></h4>
+    <% if action_button.present? %>
+      <%= action_button.html_safe %>
+    <% end %>
+  </div>
+  <% if content_block.present? %>
+    <%= content_block.html_safe %>
+  <% end %>
+</div>
+

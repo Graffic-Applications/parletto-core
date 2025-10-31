@@ -138,21 +138,21 @@ class MessagesController < ApplicationController
     @root_message = @channel.messages.find(params[:id])
     participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
     participation.update!(unread_count: 0, last_read_at: Time.current)
-    
+
     # Send updated thread unread count to the client so the badge disappears
     NotificationsChannel.broadcast_to(current_user, {
       type: "thread_unread_counts",
       root_message_id: @root_message.id,
       unread_count: 0
     })
-    
+
     render json: { success: true }
   end
 
   def toggle_thread_mute
     @channel = current_organization.channels.find(params[:channel_id])
     @root_message = @channel.messages.find(params[:id])
-    
+
     # Ensure it's a root message (thread root)
     unless @root_message.thread_root_id.nil?
       @root_message = @root_message.thread_root_or_self
@@ -160,7 +160,7 @@ class MessagesController < ApplicationController
 
     participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
     participation.update!(muted: !participation.muted)
-    
+
     respond_to do |format|
       format.json { render json: { success: true, muted: participation.muted } }
       format.html { redirect_to @channel, notice: participation.muted ? "Thread muted" : "Thread unmuted" }
@@ -170,7 +170,7 @@ class MessagesController < ApplicationController
   def reactions
     @channel = current_organization.channels.find(params[:channel_id])
     @message = @channel.messages.find(params[:id])
-    
+
     # Verify user has access to this channel
     unless current_user.channel_memberships.exists?(channel: @channel)
       render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
@@ -185,7 +185,7 @@ class MessagesController < ApplicationController
 
     # Toggle reaction: create if doesn't exist, delete if exists
     reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
-    
+
     if reaction
       reaction.destroy
       action = "removed"
@@ -216,7 +216,7 @@ class MessagesController < ApplicationController
   def destroy_reaction
     @channel = current_organization.channels.find(params[:channel_id])
     @message = @channel.messages.find(params[:id])
-    
+
     # Verify user has access to this channel
     unless current_user.channel_memberships.exists?(channel: @channel)
       render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
@@ -225,11 +225,11 @@ class MessagesController < ApplicationController
 
     emoji = params[:emoji]
     reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
-    
+
     if reaction
       reaction.destroy
       broadcast_reaction_changes(@message)
-      
+
       respond_to do |format|
         format.json do
           reactions_html = ApplicationController.render(
@@ -270,37 +270,37 @@ class MessagesController < ApplicationController
     Rails.logger.info "=== CREATE_MENTIONS DEBUG ==="
     Rails.logger.info "Message ID: #{message.id}"
     Rails.logger.info "HTML Content: #{html_content.inspect}"
-    
+
     return if html_content.blank?
-    
+
     doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-    
+
     # Try multiple selectors - Trix might store mentions differently
-    mention_spans = doc.css('span.mention')
+    mention_spans = doc.css("span.mention")
     Rails.logger.info "Found #{mention_spans.count} mention spans with class 'mention'"
-    
+
     # Also check for spans with mention attribute (Trix custom attribute)
     mention_attrs = doc.css('span[data-trix-attribute="mention"], span[mention]')
     Rails.logger.info "Found #{mention_attrs.count} spans with mention attribute"
-    
+
     # Check for any span containing @
-    all_spans = doc.css('span')
+    all_spans = doc.css("span")
     Rails.logger.info "Total spans: #{all_spans.count}"
     all_spans.each_with_index do |span, i|
-      if span.text.include?('@')
+      if span.text.include?("@")
         Rails.logger.info "Span #{i}: class=#{span['class']}, text=#{span.text.inspect}, attributes=#{span.attributes.keys}"
       end
     end
-    
+
     # Combine both approaches
     all_mentions = mention_spans + mention_attrs
-    
+
     all_mentions.each do |span|
       # Extract text content and remove @ symbol
-      mention_text = span.text.strip.gsub(/^@/, '')
+      mention_text = span.text.strip.gsub(/^@/, "")
       Rails.logger.info "Processing mention text: #{mention_text.inspect}"
       next if mention_text.blank?
-      
+
       # Find user by name in the current organization
       user = current_organization.users.find_by(name: mention_text)
       if user
@@ -316,7 +316,7 @@ class MessagesController < ApplicationController
         Rails.logger.info "User not found for mention text: #{mention_text.inspect}"
       end
     end
-    
+
     # Fallback: if no mention spans found, try parsing plain text
     # This handles cases where Trix might not persist the mention attribute
     if all_mentions.empty?
@@ -324,11 +324,11 @@ class MessagesController < ApplicationController
       content_text = message.content.to_plain_text
       mention_pattern = /@([\w]+(?:\s+[\w]+)*)/
       mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq
-      
+
       mentioned_usernames.each do |username|
         username = username.strip
         next if username.blank?
-        
+
         user = current_organization.users.find_by(name: username)
         if user && user != current_user
           mention = message.mentions.find_or_create_by(user: user)
@@ -336,7 +336,7 @@ class MessagesController < ApplicationController
         end
       end
     end
-    
+
     Rails.logger.info "=== END CREATE_MENTIONS DEBUG ==="
   end
 
@@ -361,14 +361,14 @@ class MessagesController < ApplicationController
       else
         # Check if this user was mentioned by looking at the mentions directly
         is_mentioned = message.mentions.exists?(user: user)
-        
+
         # Check if channel is muted for this user (mentions bypass mute)
         membership = ChannelMembership.find_by(user: user, channel: message.channel)
         is_muted = membership&.muted || false
-        
+
         # Skip notification if muted and not mentioned
         next if is_muted && !is_mentioned
-        
+
         notification_type = is_mentioned ? "mention" : "new_message"
 
         Rails.logger.info "Sending #{notification_type} to user #{user.id}"
@@ -399,7 +399,7 @@ class MessagesController < ApplicationController
   def broadcast_thread_reply(root_message, reply)
     root_id = root_message.id
     reply_html = render_message(reply)
-    
+
     # Reload root message to get updated replies_count from counter_cache
     root_message.reload
     updated_replies_count = root_message.replies_count
@@ -420,13 +420,13 @@ class MessagesController < ApplicationController
       else
         # Check if user is mentioned in the reply (mentions bypass mute)
         is_mentioned = reply.mentions.exists?(user: tp.user)
-        
+
         # Check if thread is muted for this user (mentions bypass mute)
         is_muted = tp.muted || false
-        
+
         # Skip notification if muted and not mentioned
         next if is_muted && !is_mentioned
-        
+
         NotificationsChannel.broadcast_to(tp.user, {
           type: "thread_reply",
           channel_id: reply.channel.id,
@@ -451,7 +451,7 @@ class MessagesController < ApplicationController
   def broadcast_reaction_changes(message)
     # Reload message to get fresh reactions
     message.reload
-    
+
     # Render reactions HTML
     reactions_html = ApplicationController.render(
       partial: "messages/reactions",
