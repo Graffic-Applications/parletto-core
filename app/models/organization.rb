@@ -4,6 +4,8 @@ class Organization < ApplicationRecord
   has_many :organization_invitations, dependent: :destroy
   has_many :channels, dependent: :destroy
 
+  has_one_attached :icon
+
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }
   validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/, message: "can only contain lowercase letters, numbers, and hyphens" }
 

@@ -2,7 +2,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon ]
 
   def index
     redirect_to organization_organization_settings_server_path(@organization)
@@ -10,6 +10,70 @@ class OrganizationSettingsController < ApplicationController
 
   def server_settings
     # Load organization settings data
+    # Generate presigned GET URL for existing icon if available
+    @icon_url = if @organization.icon.attached?
+      PresignedUrlService.generate_for_organization_icon(organization: @organization)
+    end
+  end
+
+  def upload_icon
+    unless params[:icon].present?
+      render json: { error: "No file provided" }, status: :unprocessable_entity
+      return
+    end
+
+    # Validate file size (5MB limit)
+    if params[:icon].size > 5.megabytes
+      render json: { error: "File size must be less than 5MB" }, status: :unprocessable_entity
+      return
+    end
+
+    # Validate content type
+    unless params[:icon].content_type&.start_with?("image/")
+      render json: { error: "File must be an image" }, status: :unprocessable_entity
+      return
+    end
+
+    begin
+      # Purge existing icon if present
+      @organization.icon.purge if @organization.icon.attached?
+
+      # Attach the new icon using Active Storage
+      @organization.icon.attach(params[:icon])
+
+      # Reload to ensure the attachment is saved and get the new blob
+      @organization.reload
+
+      # Ensure we have the blob before proceeding
+      unless @organization.icon.attached?
+        render json: { error: "Failed to attach icon" }, status: :unprocessable_entity
+        return
+      end
+
+      blob = @organization.icon.blob
+      Rails.logger.info "New icon attached with blob key: #{blob.key}, filename: #{blob.filename}"
+
+      # Generate presigned GET URL for the new icon
+      # Active Storage uploads are synchronous, but we wait briefly to ensure R2 has the file
+      # Even if the file isn't ready, the presigned URL will work once it is
+      icon_url = PresignedUrlService.generate_for_organization_icon(organization: @organization, wait_for_upload: true)
+
+      # URL generation should always succeed (it doesn't require the file to exist)
+      unless icon_url
+        Rails.logger.error "Failed to generate presigned URL for blob key: #{blob.key}"
+        render json: { error: "Failed to generate access URL" }, status: :unprocessable_entity
+        return
+      end
+
+      render json: {
+        success: true,
+        icon_url: icon_url&.dig(:url)
+      }, status: :ok
+    rescue StandardError => e
+      Rails.logger.error "Failed to upload icon: #{e.message}"
+      Rails.logger.error e.backtrace.join("\n")
+      render json: { error: "Failed to upload icon: #{e.message}" }, status: :unprocessable_entity
+    end
   end
 
   def update_server_settings

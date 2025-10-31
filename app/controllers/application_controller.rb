@@ -109,7 +109,15 @@ class ApplicationController < ActionController::Base
   end
 
   def load_organizations_for_sidebar
-    @user_organizations = current_user.organizations.includes(:organization_memberships).order(:name)
+    @user_organizations = current_user.organizations.includes(:organization_memberships, icon_attachment: :blob).order(:name)
+    # Pre-generate icon URLs for organizations that have icons
+    @organization_icon_urls = {}
+    @user_organizations.each do |org|
+      if org.icon.attached?
+        icon_url = PresignedUrlService.generate_for_organization_icon(organization: org)
+        @organization_icon_urls[org.id] = icon_url&.dig(:url) if icon_url
+      end
+    end
   end
 
   def onboarding_page?

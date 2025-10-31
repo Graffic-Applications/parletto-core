@@ -43,6 +43,11 @@ gem "image_processing", "~> 1.2"
 # Rich text editor for Rails [https://guides.rubyonrails.org/action_text_overview.html]
 gem "actiontext"
 
+# AWS SDK for S3-compatible storage (Cloudflare R2)
+# Pinned to older versions to avoid checksum compatibility issues with R2
+gem "aws-sdk-s3", "1.170", require: false
+gem "aws-sdk-core", "3.211"
+
 # Use Tailwind CSS for styling [https://github.com/rails/tailwindcss-rails]
 gem "tailwindcss-rails"
 

@@ -1,0 +1,79 @@
+class PresignedUrlService
+  def self.generate_presigned_get_url(key:, expires_in: 1.hour, wait_for_upload: false)
+    service = ActiveStorage::Blob.service
+    return nil unless service.is_a?(ActiveStorage::Service::S3Service)
+
+    require "aws-sdk-s3" unless defined?(Aws::S3)
+
+    bucket_obj = service.bucket
+    bucket_name = bucket_obj.is_a?(String) ? bucket_obj : bucket_obj.name
+
+    # Get the actual S3 client from the resource
+    resource = service.client
+    s3_client = if resource.is_a?(Aws::S3::Resource)
+                  resource.client
+    elsif resource.respond_to?(:client)
+                  resource.client
+    else
+                  # Create a new client with service configuration
+                  Aws::S3::Client.new(
+                    access_key_id: service.public_send(:access_key_id),
+                    secret_access_key: service.public_send(:secret_access_key),
+                    region: service.public_send(:region),
+                    endpoint: service.public_send(:endpoint),
+                    force_path_style: service.public_send(:force_path_style)
+                  )
+    end
+
+    # If wait_for_upload is true, wait for the file to exist in R2
+    # Note: Presigned URLs can be generated even if the file doesn't exist yet
+    # They just won't work when accessed until the file is uploaded
+    if wait_for_upload
+      max_attempts = 20
+      attempt = 0
+      file_exists = false
+
+      while attempt < max_attempts && !file_exists
+        begin
+          s3_client.head_object(bucket: bucket_name, key: key)
+          file_exists = true
+          Rails.logger.info "File #{key} found in R2 on attempt #{attempt + 1}"
+        rescue Aws::S3::Errors::NotFound
+          attempt += 1
+          if attempt < max_attempts
+            sleep(0.2) # Wait 200ms before retrying
+          end
+        rescue StandardError => e
+          Rails.logger.warn "Error checking file existence in R2: #{e.message} - generating URL anyway"
+          # Continue to generate URL even if check fails
+          break
+        end
+      end
+
+      unless file_exists
+        Rails.logger.warn "File #{key} not found in R2 after #{attempt} attempts, but generating presigned URL anyway (file may still be uploading)"
+      end
+    end
+
+    presigned_url = Aws::S3::Presigner.new(client: s3_client).presigned_url(
+      :get_object,
+      bucket: bucket_name,
+      key: key,
+      expires_in: expires_in.to_i
+    )
+
+    presigned_url
+  rescue StandardError => e
+    Rails.logger.error "Failed to generate presigned GET URL: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+    nil
+  end
+
+  def self.generate_for_organization_icon(organization:, wait_for_upload: false)
+    return nil unless organization.icon.attached?
+
+    blob = organization.icon.blob
+    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
+    { url: url } if url
+  end
+end

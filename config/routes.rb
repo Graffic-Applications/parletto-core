@@ -40,6 +40,9 @@ Rails.application.routes.draw do
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
     patch "settings/members/:user_id", to: "organization_settings#update_member_role", as: "organization_settings_update_member_role"
+
+    # Icon upload
+    post "settings/icon", to: "organization_settings#upload_icon", as: "organization_settings_icon_upload"
   end
 
   # Invitation routes (public)
