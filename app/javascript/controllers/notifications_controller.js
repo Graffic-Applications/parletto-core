@@ -328,6 +328,13 @@ export default class extends Controller {
             messagesContainer.appendChild(messageElement);
           }
 
+          // Mark channel as read since user is viewing it and saw the message
+          if (this.subscription && data.channel_id) {
+            this.subscription.perform("mark_as_read", {
+              channel_id: data.channel_id,
+            });
+          }
+
           // Scroll to bottom after adding the message
           setTimeout(() => {
             chatRoomController.scrollToBottom();
