@@ -40,8 +40,8 @@
                   <%= message.created_at.strftime("%b %d, %H:%M") %>
                 </span>
               </div>
-              <div class="text-gray-800 text-sm line-clamp-2">
-                <%= truncate(message.content.to_plain_text, length: 150, omission: '...') %>
+              <div class="text-gray-800 text-sm line-clamp-2 message-prose">
+                <%= highlight_mentions(message.content) %>
               </div>
               <% if message.thread_root_id.present? %>
                 <div class="mt-1 text-xs text-gray-500 italic">
