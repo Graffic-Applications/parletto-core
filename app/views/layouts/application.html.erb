@@ -95,7 +95,14 @@
           
           <!-- Channels Sidebar -->
           <aside class="w-64 bg-white text-gray-700 flex flex-col flex-shrink-0 border-r border-gray-200">
-            <div class="p-4 flex justify-between items-center border-b border-gray-100">
+            <!-- Your Mentions Button -->
+            <%= link_to mentions_path, class: "mx-4 mt-4 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 rounded transition-colors #{'bg-teal-50 text-teal-700 border-r-2 border-teal-500' if current_page?(mentions_path)}" do %>
+              <span class="flex items-center">
+                <span class="mr-2">@</span>
+                <span>Your Mentions</span>
+              </span>
+            <% end %>
+            <div class="p-4 flex justify-between items-center border-b border-gray-100 mt-2">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500">Channels</h3>
               <% if current_organization %>
                 <button data-action="click->modal#open" class="text-gray-400 hover:text-teal-600 hover:bg-gray-50 rounded transition-colors cursor-pointer px-2" title="Create new channel">+</button>

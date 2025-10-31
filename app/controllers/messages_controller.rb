@@ -265,19 +265,79 @@ class MessagesController < ApplicationController
   end
 
   def create_mentions(message)
-    content_text = message.content.to_plain_text
-    mention_pattern = /@(\w+)/
-    mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq
-
-    mentioned_usernames.each do |username|
-      # Find user by name in the current organization
-      user = current_organization.users.find_by(name: username)
-      if user && user != current_user
-        # Create mention record
-        message.mentions.find_or_create_by(user: user)
-        Rails.logger.info "Created mention: #{user.name} mentioned in message #{message.id}"
+    # Extract mentions from ActionText HTML content
+    html_content = message.content.to_s
+    Rails.logger.info "=== CREATE_MENTIONS DEBUG ==="
+    Rails.logger.info "Message ID: #{message.id}"
+    Rails.logger.info "HTML Content: #{html_content.inspect}"
+    
+    return if html_content.blank?
+    
+    doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
+    
+    # Try multiple selectors - Trix might store mentions differently
+    mention_spans = doc.css('span.mention')
+    Rails.logger.info "Found #{mention_spans.count} mention spans with class 'mention'"
+    
+    # Also check for spans with mention attribute (Trix custom attribute)
+    mention_attrs = doc.css('span[data-trix-attribute="mention"], span[mention]')
+    Rails.logger.info "Found #{mention_attrs.count} spans with mention attribute"
+    
+    # Check for any span containing @
+    all_spans = doc.css('span')
+    Rails.logger.info "Total spans: #{all_spans.count}"
+    all_spans.each_with_index do |span, i|
+      if span.text.include?('@')
+        Rails.logger.info "Span #{i}: class=#{span['class']}, text=#{span.text.inspect}, attributes=#{span.attributes.keys}"
       end
     end
+    
+    # Combine both approaches
+    all_mentions = mention_spans + mention_attrs
+    
+    all_mentions.each do |span|
+      # Extract text content and remove @ symbol
+      mention_text = span.text.strip.gsub(/^@/, '')
+      Rails.logger.info "Processing mention text: #{mention_text.inspect}"
+      next if mention_text.blank?
+      
+      # Find user by name in the current organization
+      user = current_organization.users.find_by(name: mention_text)
+      if user
+        Rails.logger.info "Found user: #{user.name} (ID: #{user.id})"
+        if user != current_user
+          # Create mention record in mentions table
+          mention = message.mentions.find_or_create_by(user: user)
+          Rails.logger.info "Created/found mention: #{mention.inspect}"
+        else
+          Rails.logger.info "Skipping self-mention"
+        end
+      else
+        Rails.logger.info "User not found for mention text: #{mention_text.inspect}"
+      end
+    end
+    
+    # Fallback: if no mention spans found, try parsing plain text
+    # This handles cases where Trix might not persist the mention attribute
+    if all_mentions.empty?
+      Rails.logger.info "No mention spans found, falling back to plain text parsing"
+      content_text = message.content.to_plain_text
+      mention_pattern = /@([\w]+(?:\s+[\w]+)*)/
+      mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq
+      
+      mentioned_usernames.each do |username|
+        username = username.strip
+        next if username.blank?
+        
+        user = current_organization.users.find_by(name: username)
+        if user && user != current_user
+          mention = message.mentions.find_or_create_by(user: user)
+          Rails.logger.info "Created mention from plain text: #{mention.inspect}"
+        end
+      end
+    end
+    
+    Rails.logger.info "=== END CREATE_MENTIONS DEBUG ==="
   end
 
   def broadcast_notification_to_organization_members(message)

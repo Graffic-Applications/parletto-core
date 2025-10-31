@@ -82,6 +82,9 @@ Rails.application.routes.draw do
   get "dms/check_existing", to: "channels#check_existing_dm", as: :check_existing_dm
   post "dms", to: "channels#create_dm", as: :create_dm
 
+  # Mentions
+  get "mentions", to: "mentions#index", as: :mentions
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
