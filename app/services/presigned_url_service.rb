@@ -76,4 +76,16 @@ class PresignedUrlService
     url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
     { url: url } if url
   end
+
+  # Generic method to generate presigned URL for any blob
+  #
+  # @param blob [ActiveStorage::Blob] The blob to generate URL for
+  # @param wait_for_upload [Boolean] Whether to wait for file to exist before generating URL
+  # @return [Hash] Hash with :url key, or nil if generation fails
+  def self.generate_for_blob(blob:, wait_for_upload: false)
+    return nil unless blob
+
+    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
+    { url: url } if url
+  end
 end
