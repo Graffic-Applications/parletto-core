@@ -115,7 +115,7 @@ export default class extends Controller {
 
     // Update the thread count in the message if available
     if (data.replies_count !== undefined && data.root_message_id) {
-      this.updateThreadCount(data.root_message_id, data.replies_count);
+      this.updateThreadCount(data.root_message_id, data.replies_count, data.channel_id);
     }
 
     // If thread panel for this root is open, append the reply
@@ -452,27 +452,77 @@ export default class extends Controller {
     }
   }
 
-  updateThreadCount(rootMessageId, repliesCount) {
+  updateThreadCount(rootMessageId, repliesCount, channelId) {
     // Find the message container
     const container = document.querySelector(`[data-message-id='${rootMessageId}']`);
     if (!container) return;
 
-    // Find the "View thread" button
-    const threadLinkContainer = container.querySelector(".mt-2");
-    if (!threadLinkContainer) return;
+    // Find or create the "View thread" container
+    let threadLinkContainer = container.querySelector(".mt-2");
+    if (!threadLinkContainer) {
+      // Create the container if it doesn't exist
+      threadLinkContainer = document.createElement("div");
+      threadLinkContainer.className = "mt-2 flex items-center gap-2";
+      
+      // Find the message-prose div to insert after
+      const messageProse = container.querySelector(".message-prose");
+      if (messageProse && messageProse.parentNode) {
+        messageProse.parentNode.insertBefore(threadLinkContainer, messageProse.nextSibling);
+      } else {
+        // Fallback: append to the flex-1 container
+        const flexContainer = container.querySelector(".flex-1");
+        if (flexContainer) {
+          flexContainer.appendChild(threadLinkContainer);
+        } else {
+          return; // Can't find where to insert
+        }
+      }
+    }
 
-    const btn = threadLinkContainer.querySelector(
+    // Find or create the "View thread" button
+    let btn = threadLinkContainer.querySelector(
       "button[data-controller*='thread-panel']"
     );
-    if (!btn) return;
-
-    // Find the text span that contains "View thread (X)"
-    // The button contains: icon, then text span, then possibly badge span
-    const spans = btn.querySelectorAll("span");
-    for (const span of spans) {
-      if (span.textContent.includes("View thread")) {
-        span.textContent = `View thread (${repliesCount})`;
-        break;
+    
+    if (!btn) {
+      // Create the button if it doesn't exist
+      btn = document.createElement("button");
+      btn.className = "text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer";
+      btn.setAttribute("data-controller", "thread-panel");
+      btn.setAttribute("data-action", "click->thread-panel#open");
+      btn.setAttribute("data-thread-panel-channel-id-value", channelId);
+      btn.setAttribute("data-thread-panel-root-message-id-value", rootMessageId);
+      
+      // Create icon matching lucide message-square-more
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      icon.setAttribute("width", "14");
+      icon.setAttribute("height", "14");
+      icon.setAttribute("viewBox", "0 0 24 24");
+      icon.setAttribute("fill", "none");
+      icon.setAttribute("stroke", "currentColor");
+      icon.setAttribute("stroke-width", "2");
+      icon.setAttribute("stroke-linecap", "round");
+      icon.setAttribute("stroke-linejoin", "round");
+      // message-square-more icon paths
+      icon.innerHTML = '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 10h.01"></path><path d="M12 10h.01"></path><path d="M16 10h.01"></path>';
+      icon.style.width = "14px";
+      icon.style.height = "14px";
+      
+      const textSpan = document.createElement("span");
+      textSpan.textContent = `View thread (${repliesCount})`;
+      
+      btn.appendChild(icon);
+      btn.appendChild(textSpan);
+      threadLinkContainer.appendChild(btn);
+    } else {
+      // Update existing button text
+      const spans = btn.querySelectorAll("span");
+      for (const span of spans) {
+        if (span.textContent.includes("View thread")) {
+          span.textContent = `View thread (${repliesCount})`;
+          break;
+        }
       }
     }
   }
