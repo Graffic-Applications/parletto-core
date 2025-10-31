@@ -1,0 +1,52 @@
+<div class="h-full flex flex-col bg-white" data-controller="mention-autocomplete" data-mention-autocomplete-plain-value="true" data-mention-autocomplete-members-url-value="<%= dm_members_path(format: :json) %>">
+  <div class="bg-white text-gray-900 flex justify-between items-center border-b border-gray-200 shrink-0">
+    <div class="flex flex-col gap-2 w-full">
+      <div class="flex-1 flex items-center gap-2">
+        <div class="relative flex items-center flex-wrap gap-2 px-3 py-2 border-2 border-transparent focus-within:border-teal-500 min-h-[42px] bg-white flex-1">
+          <div class="flex flex-wrap gap-2 items-center" data-mention-autocomplete-target="chips"></div>
+          <input type="text" placeholder="Type a name…" class="flex-1 min-w-[120px] border-0 focus:outline-none p-0" data-mention-autocomplete-target="input" />
+          <div class="hidden fixed z-9999 bg-white border border-transparent rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48" data-mention-autocomplete-target="dropdown">
+            <div data-mention-autocomplete-target="list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex-1 overflow-y-auto bg-gray-50" data-mention-autocomplete-target="messagesContainer">
+    <div class="flex items-center justify-center h-full text-gray-400" data-mention-autocomplete-target="emptyState">
+      <div class="text-center">
+        <div class="text-6xl mb-4">💬</div>
+        <p class="text-lg">Pick recipients to start a conversation.</p>
+      </div>
+    </div>
+    <div data-mention-autocomplete-target="messages" style="display: none;"></div>
+  </div>
+
+  <div class="bg-white border-t border-gray-200 shrink-0" data-mention-autocomplete-target="messageForm">
+    <%= form_with url: create_dm_path, method: :post, local: false, class: "flex gap-3 items-end transition-transform duration-150 ease-out", data: { mention_autocomplete_target: "form" } do |f| %>
+      <div class="flex-1">
+        <div class="relative" data-controller="trix-icons">
+          <%= f.rich_text_area :content, 
+                              placeholder: "Type a message…", 
+                              class: "chat-trix-editor", 
+                              disabled: true,
+                              data: { 
+                                trix_icons_target: "editor",
+                                mention_autocomplete_target: "trixEditor"
+                              } %>
+          
+          <template data-trix-icons-target="sendButtonTemplate">
+            <button type="submit" class="bg-gray-400 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm cursor-not-allowed" disabled data-mention-autocomplete-target="submitButton">
+              <%= lucide_icon('send-horizontal', size: 16) %>
+              <span class="text-sm">Send</span>
+            </button>
+          </template>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+
+

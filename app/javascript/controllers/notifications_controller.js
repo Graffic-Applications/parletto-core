@@ -276,10 +276,11 @@ export default class extends Controller {
           }, 100);
         }
       } else {
-        console.error("Messages container not found!");
+        // Messages container not found - likely on a different page layout
       }
     } else {
-      console.error("Chat room controller not found!");
+      // Chat room controller not found - likely on new_dm page or channel list
+      // This is expected and not an error
     }
   }
 

@@ -13,11 +13,19 @@ class Message < ApplicationRecord
 
   scope :recent, -> { order(created_at: :desc) }
 
+  after_create_commit :update_channel_last_message_at
+
   def root?
     thread_root_id.nil?
   end
 
   def thread_root_or_self
     thread_root || self
+  end
+
+  private
+
+  def update_channel_last_message_at
+    channel.update_column(:last_message_at, created_at)
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_30_120001) do
+ActiveRecord::Schema[8.1].define(version: 2025_10_30_130000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -65,9 +65,13 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_30_120001) do
 
   create_table "channels", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.datetime "last_message_at"
     t.string "name"
     t.integer "organization_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
+    t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
   end
 

@@ -8,8 +8,13 @@
      data-mention-autocomplete-members-url-value="<%= members_channel_path(@channel) %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
-      <span class="text-teal-600 font-bold text-xl">#</span>
-      <h2 class="text-lg font-bold text-teal-600"><%= @channel.name %></h2>
+      <% if @channel.dm? %>
+        <span class="text-teal-600 font-bold text-xl">@</span>
+        <h2 class="text-lg font-bold text-teal-600">Direct message with <%= dm_header_display(@channel) %></h2>
+      <% else %>
+        <span class="text-teal-600 font-bold text-xl">#</span>
+        <h2 class="text-lg font-bold text-teal-600"><%= @channel.name %></h2>
+      <% end %>
     </div>
   </div>
   
@@ -76,7 +81,7 @@
       <div class="flex-1">
         <div class="relative" data-controller="trix-icons">
           <%= form.rich_text_area :content, 
-                                  placeholder: "Message ##{@channel.name}", 
+                                  placeholder: @channel.dm? ? "Type a message…" : "Message ##{@channel.name}", 
                                   class: "chat-trix-editor", 
                                   data: { 
                                     chat_room_target: "content", 

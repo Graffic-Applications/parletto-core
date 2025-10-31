@@ -64,6 +64,12 @@ Rails.application.routes.draw do
     end
   end
 
+  # Direct messages creation
+  get "dms/new", to: "channels#new_dm", as: :new_dm
+  get "dms/members", to: "channels#dm_members", as: :dm_members
+  get "dms/check_existing", to: "channels#check_existing_dm", as: :check_existing_dm
+  post "dms", to: "channels#create_dm", as: :create_dm
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check

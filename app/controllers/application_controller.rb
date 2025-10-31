@@ -94,9 +94,17 @@ class ApplicationController < ActionController::Base
 
   def load_channels_for_sidebar
     if current_organization
-      @channels = current_organization.channels.order(:name)
+      @channels = current_organization.channels.non_direct.order(:name)
+      @recent_direct_messages = Channel
+        .direct_messages
+        .for_organization(current_organization)
+        .joins(:channel_memberships)
+        .where(channel_memberships: { user_id: current_user.id })
+        .order(last_message_at: :desc)
+        .limit(5)
     else
       @channels = []
+      @recent_direct_messages = []
     end
   end
 
