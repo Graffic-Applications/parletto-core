@@ -26,13 +26,18 @@
   <div class="bg-white border-t border-gray-200 shrink-0" data-mention-autocomplete-target="messageForm">
     <%= form_with url: create_dm_path, method: :post, local: false, class: "flex gap-3 items-end transition-transform duration-150 ease-out", data: { mention_autocomplete_target: "form" } do |f| %>
       <div class="flex-1">
-        <div class="relative" data-controller="trix-icons">
+        <div class="relative" 
+             data-controller="trix-icons trix-file-upload" 
+             data-trix-file-upload-organization-id-value="<%= current_organization.id %>"
+             data-trix-file-upload-upload-url-value="<%= organization_files_path(current_organization) %>"
+             data-trix-file-upload-delete-url-value="<%= organization_file_path(current_organization, '__BLOB_ID__') %>">
           <%= f.rich_text_area :content, 
                               placeholder: "Type a message…", 
                               class: "chat-trix-editor", 
                               disabled: true,
                               data: { 
                                 trix_icons_target: "editor",
+                                trix_file_upload_target: "editor",
                                 mention_autocomplete_target: "trixEditor"
                               } %>
           

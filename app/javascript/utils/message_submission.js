@@ -86,7 +86,24 @@ export function buildTrimmedSubmission({ form, contentElement }) {
   const htmlText = (textProbeWrapper.textContent || "")
     .replace(/\u00a0/g, " ")
     .trim();
-  const isBlank = (content || "").trim() === "" && htmlText === "";
+
+  // Check if HTML contains attachments (figure elements with data-trix-attachment attribute)
+  // Parse the HTML to look for actual figure elements with the attribute
+  let hasAttachments = false;
+  if (trimmedHtml) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(trimmedHtml, "text/html");
+    const attachmentFigures = doc.querySelectorAll(
+      "figure[data-trix-attachment]"
+    );
+    hasAttachments =
+      attachmentFigures.length > 0 ||
+      trimmedHtml.includes("data-trix-attachment");
+  }
+
+  // Content is blank only if there's no text AND no attachments
+  const isBlank =
+    (content || "").trim() === "" && htmlText === "" && !hasAttachments;
 
   return { content, formData, trimmedHtml, isBlank };
 }

@@ -40,7 +40,7 @@
                   <%= local_time_format(message.created_at) %>
                 </span>
               </div>
-              <div class="text-gray-800 text-sm line-clamp-2 message-prose">
+              <div class="text-gray-800 text-sm line-clamp-2 message-prose trix-content">
                 <%= highlight_mentions(message.content) %>
               </div>
               <% if message.thread_root_id.present? %>

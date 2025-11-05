@@ -1,0 +1,60 @@
+<%
+  # Log attachment details for debugging
+  Rails.logger.info "=== RENDERING ACTION TEXT ATTACHMENT ==="
+  Rails.logger.info "Attachment class: #{attachment.class}"
+  Rails.logger.info "Attachment methods: #{attachment.methods.grep(/url|filename|content|size|href|sgid/).join(', ')}"
+  Rails.logger.info "Attachment inspect: #{attachment.inspect}"
+  
+  # ActionText stores attributes on the HTML node element
+  # Access them via attachment.node which is a Nokogiri node
+  node = attachment.node rescue nil
+  Rails.logger.info "Node present: #{!node.nil?}"
+  Rails.logger.info "Node attributes: #{node.attributes.keys.join(', ')}" if node
+  
+  if node
+    url = node[:url] || node[:href] || "#"
+    filename = (node[:filename] || node[:name] || "File").to_s
+    content_type = node[:'content-type'] || node[:content_type] || "application/octet-stream"
+    filesize = (node[:filesize] || node[:size] || 0).to_i
+    Rails.logger.info "Using node attributes - url: #{url}, filename: #{filename}, content_type: #{content_type}, filesize: #{filesize}"
+  else
+    # Fallback: try attachment object methods
+    url = attachment.respond_to?(:url) ? attachment.url : (attachment.respond_to?(:href) ? attachment.href : "#") rescue "#"
+    filename = attachment.respond_to?(:filename) ? attachment.filename.to_s : "File" rescue "File"
+    content_type = attachment.respond_to?(:content_type) ? attachment.content_type : (attachment.respond_to?(:"content-type") ? attachment.send(:"content-type") : "application/octet-stream") rescue "application/octet-stream"
+    filesize = attachment.respond_to?(:filesize) ? attachment.filesize.to_i : 0 rescue 0
+    Rails.logger.info "Using attachment methods - url: #{url}, filename: #{filename}, content_type: #{content_type}, filesize: #{filesize}"
+    
+    # Try to get attributes from sgid if available
+    if attachment.respond_to?(:sgid)
+      Rails.logger.info "Attachment has sgid: #{attachment.sgid}"
+    end
+    
+    # Try to access attributes directly
+    if attachment.respond_to?(:attributes)
+      attrs = attachment.attributes rescue {}
+      Rails.logger.info "Attachment attributes: #{attrs.inspect}"
+      url ||= attrs[:url] || attrs['url'] || attrs[:href] || attrs['href'] || "#"
+      filename = attrs[:filename] || attrs['filename'] || attrs[:name] || attrs['name'] || filename
+      content_type ||= attrs[:'content-type'] || attrs['content-type'] || attrs[:content_type] || attrs['content_type'] || "application/octet-stream"
+      filesize = attrs[:filesize] || attrs['filesize'] || attrs[:size] || attrs['size'] || filesize
+    end
+  end
+  
+  # Extract extension
+  extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
+  extension ||= "file"
+  
+  Rails.logger.info "Final values - url: #{url}, filename: #{filename}, content_type: #{content_type}, filesize: #{filesize}, extension: #{extension}"
+%>
+<figure class="attachment attachment--file attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
+  <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none">
+    <figcaption class="attachment__caption">
+      <span class="attachment__name"><%= filename %></span>
+      <% if filesize > 0 %>
+        <span class="attachment__size"><%= number_to_human_size(filesize) %></span>
+      <% end %>
+    </figcaption>
+  </a>
+</figure>
+

@@ -98,13 +98,18 @@
                     chat_room_target: "form"
                   } do |form| %>
       <div class="flex-1">
-        <div class="relative" data-controller="trix-icons">
+        <div class="relative" 
+             data-controller="trix-icons trix-file-upload" 
+             data-trix-file-upload-organization-id-value="<%= current_organization.id %>"
+             data-trix-file-upload-upload-url-value="<%= organization_files_path(current_organization) %>"
+             data-trix-file-upload-delete-url-value="<%= organization_file_path(current_organization, '__BLOB_ID__') %>">
           <%= form.rich_text_area :content, 
                                   placeholder: @channel.dm? ? "Type a message…" : "Message ##{@channel.name}", 
                                   class: "chat-trix-editor", 
                                   data: { 
                                     chat_room_target: "content", 
                                     trix_icons_target: "editor",
+                                    trix_file_upload_target: "editor",
                                     mention_autocomplete_target: "editor"
                                   } %>
           

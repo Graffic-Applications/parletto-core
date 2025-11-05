@@ -27,11 +27,21 @@
 
   <div class="border-t border-gray-200 p-0">
     <%= form_with model: [channel, Message.new], url: replies_channel_message_path(channel, root_message), local: false, data: { turbo: false, action: "submit->thread-panel#submit", thread_panel_target: "form" } do |form| %>
-      <div class="relative" data-controller="trix-icons mention-autocomplete" data-mention-autocomplete-channel-id-value="<%= channel.id %>" data-mention-autocomplete-members-url-value="<%= members_channel_path(channel) %>">
+      <div class="relative" 
+           data-controller="trix-icons trix-file-upload mention-autocomplete" 
+           data-trix-file-upload-organization-id-value="<%= channel.organization.id %>"
+           data-trix-file-upload-upload-url-value="<%= organization_files_path(channel.organization) %>"
+           data-trix-file-upload-delete-url-value="<%= organization_file_path(channel.organization, '__BLOB_ID__') %>"
+           data-mention-autocomplete-channel-id-value="<%= channel.id %>" 
+           data-mention-autocomplete-members-url-value="<%= members_channel_path(channel) %>">
         <%= form.rich_text_area :content,
                                 placeholder: "Reply in thread",
                                 class: "chat-trix-editor",
-                                data: { trix_icons_target: "editor", mention_autocomplete_target: "editor" } %>
+                                data: { 
+                                  trix_icons_target: "editor", 
+                                  trix_file_upload_target: "editor",
+                                  mention_autocomplete_target: "editor" 
+                                } %>
 
         <!-- Mention autocomplete dropdown -->
         <div class="hidden fixed z-[9999] bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
