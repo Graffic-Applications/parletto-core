@@ -18,5 +18,3 @@ class Channel < ApplicationRecord
   scope :direct_messages, -> { where(kind: kinds[:dm]) }
   scope :non_direct, -> { where.not(kind: kinds[:dm]) }
 end
-
-

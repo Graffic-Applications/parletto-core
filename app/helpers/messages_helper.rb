@@ -5,47 +5,47 @@ module MessagesHelper
     Rails.logger.info "=== HIGHLIGHT_MENTIONS DEBUG ==="
     Rails.logger.info "Content class: #{content.class}"
     Rails.logger.info "Content present?: #{content.present?}"
-    
+
     # Get the raw HTML which may contain unprocessed <action-text-attachment> tags
     html_content = content.to_s
     Rails.logger.info "Raw HTML from to_s: #{html_content.inspect}"
     Rails.logger.info "Contains action-text-attachment?: #{html_content.include?('action-text-attachment')}"
-    
+
     # Process <action-text-attachment> tags manually if they exist
     # ActionText stores these as custom elements that need to be converted to rendered partials
-    if html_content.include?('<action-text-attachment')
+    if html_content.include?("<action-text-attachment")
       Rails.logger.info "Found unprocessed action-text-attachment tags - processing manually"
-      
-      require 'nokogiri'
+
+      require "nokogiri"
       doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-      
+
       # Find all action-text-attachment elements
-      attachment_elements = doc.css('action-text-attachment')
+      attachment_elements = doc.css("action-text-attachment")
       Rails.logger.info "Found #{attachment_elements.count} action-text-attachment elements"
-      
+
       attachment_elements.each do |element|
         Rails.logger.info "Processing attachment element: #{element.inspect}"
         Rails.logger.info "Element attributes: #{element.attributes.keys.join(', ')}"
-        
+
         # Extract attributes from the element
         url = element[:url] || element[:href] || "#"
         filename = (element[:filename] || element[:name] || "File").to_s
         content_type = element[:'content-type'] || element[:content_type] || "application/octet-stream"
         filesize = (element[:filesize] || element[:size] || 0).to_i
         sgid = element[:sgid]
-        
+
         Rails.logger.info "Extracted - url: #{url}, filename: #{filename}, content_type: #{content_type}, filesize: #{filesize}, sgid: #{sgid}"
-        
+
         # Extract extension
         extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
         extension ||= "file"
-        
+
         # Create the rendered attachment HTML (matching the _attachment.html.erb partial)
         # Escape values for JSON and HTML
         escaped_filename = ERB::Util.html_escape(filename)
         escaped_content_type = ERB::Util.html_escape(content_type)
         escaped_url = ERB::Util.html_escape(url)
-        
+
         # Build JSON for data-trix-attachment attribute (escape quotes)
         json_data = {
           contentType: content_type,
@@ -53,9 +53,9 @@ module MessagesHelper
           filesize: filesize,
           url: url
         }.to_json
-        
+
         size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
-        
+
         attachment_html = <<~HTML
           <figure class="attachment attachment--file attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}">
             <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none">
@@ -66,12 +66,12 @@ module MessagesHelper
             </a>
           </figure>
         HTML
-        
+
         # Replace the element with the rendered HTML
         element.replace(attachment_html)
         Rails.logger.info "Replaced attachment element with rendered HTML"
       end
-      
+
       # Get the processed HTML
       html_content = doc.to_html
       Rails.logger.info "After processing attachments: #{html_content.inspect}"

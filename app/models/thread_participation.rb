@@ -5,5 +5,3 @@ class ThreadParticipation < ApplicationRecord
   validates :user_id, presence: true
   validates :root_message_id, presence: true
 end
-
-

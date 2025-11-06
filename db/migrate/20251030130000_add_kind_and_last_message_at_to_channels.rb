@@ -4,9 +4,6 @@ class AddKindAndLastMessageAtToChannels < ActiveRecord::Migration[7.1]
     add_column :channels, :last_message_at, :datetime
 
     add_index :channels, :kind
-    add_index :channels, [:kind, :last_message_at]
+    add_index :channels, [ :kind, :last_message_at ]
   end
 end
-
-
-

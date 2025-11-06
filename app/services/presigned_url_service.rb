@@ -67,9 +67,9 @@ class PresignedUrlService
       ].join(":")
 
       # Cache slightly less than requested expiry to avoid returning expired URLs
-      cache_ttl = [expires_in.to_i - 60, 60].max # at least 60s
+      cache_ttl = [ expires_in.to_i - 60, 60 ].max # at least 60s
 
-      return Rails.cache.fetch(cache_key, expires_in: cache_ttl) do
+      Rails.cache.fetch(cache_key, expires_in: cache_ttl) do
         Aws::S3::Presigner.new(client: s3_client).presigned_url(
           :get_object,
           bucket: bucket_name,

@@ -6,5 +6,3 @@ class AddThreadFieldsToMessages < ActiveRecord::Migration[7.1]
     add_index :messages, :thread_root_id
   end
 end
-
-

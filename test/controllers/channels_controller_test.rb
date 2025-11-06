@@ -13,11 +13,9 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should create channel" do
-    assert_difference('Channel.count') do
+    assert_difference("Channel.count") do
       post channels_url, params: { channel: { name: "Test Channel" } }
     end
     assert_redirected_to channel_url(Channel.last)
   end
 end
-
-

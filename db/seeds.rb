@@ -36,7 +36,7 @@ if general_room && tech_room
   alice = User.find_by(name: "Alice Johnson")
   bob = User.find_by(name: "Bob Smith")
   charlie = User.find_by(name: "Charlie Brown")
-  
+
   if alice && bob && charlie
     # Messages for General Discussion
     general_room.messages.create!([
@@ -45,7 +45,7 @@ if general_room && tech_room
       { user: charlie, content: "Thanks for setting this up!" },
       { user: alice, content: "You're welcome! Feel free to start chatting." }
     ])
-    
+
     # Messages for Tech Talk
     tech_room.messages.create!([
       { user: bob, content: "Anyone working on Rails projects?" },

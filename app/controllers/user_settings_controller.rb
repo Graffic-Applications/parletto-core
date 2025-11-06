@@ -59,4 +59,3 @@ class UserSettingsController < ApplicationController
     params.require(:user).permit(:name, :email, :description)
   end
 end
-

@@ -12,5 +12,3 @@ class ChannelMembership < ApplicationRecord
     )
   end
 end
-
-

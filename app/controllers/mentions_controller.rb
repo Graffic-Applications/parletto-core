@@ -10,8 +10,7 @@ class MentionsController < ApplicationController
       .joins(message: :channel)
       .where(user_id: current_user.id)
       .where(channels: { organization_id: current_organization.id })
-      .includes(message: [:user, :channel])
+      .includes(message: [ :user, :channel ])
       .order(created_at: :desc)
   end
 end
-

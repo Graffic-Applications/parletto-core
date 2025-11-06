@@ -7,6 +7,6 @@ class CreateMentions < ActiveRecord::Migration[8.1]
       t.timestamps
     end
 
-    add_index :mentions, [:message_id, :user_id], unique: true
+    add_index :mentions, [ :message_id, :user_id ], unique: true
   end
 end

@@ -11,8 +11,6 @@ class CreateThreadParticipations < ActiveRecord::Migration[7.1]
 
     add_index :thread_participations, :root_message_id
     add_foreign_key :thread_participations, :messages, column: :root_message_id
-    add_index :thread_participations, [:user_id, :root_message_id], unique: true, name: "index_thread_participations_on_user_and_root"
+    add_index :thread_participations, [ :user_id, :root_message_id ], unique: true, name: "index_thread_participations_on_user_and_root"
   end
 end
-
-

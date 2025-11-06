@@ -9,7 +9,7 @@ class FilesController < ApplicationController
   # POST /organizations/:organization_id/files
   def create
     file = params[:file]
-    
+
     unless file
       render json: { error: "No file provided" }, status: :unprocessable_entity
       return
@@ -44,7 +44,7 @@ class FilesController < ApplicationController
 
       # Save blob (auto-generates key)
       blob.save!
-      
+
       # Update key to our custom value
       blob.update_column(:key, storage_key)
       blob.reload
@@ -74,7 +74,7 @@ class FilesController < ApplicationController
   # DELETE /organizations/:organization_id/files/:blob_id
   def destroy
     blob = ActiveStorage::Blob.find_by(id: params[:id])
-    
+
     unless blob
       render json: { error: "File not found" }, status: :not_found
       return
@@ -89,7 +89,7 @@ class FilesController < ApplicationController
     begin
       # Purge the blob (deletes from R2 and removes blob record)
       blob.purge
-      
+
       render json: { success: true }, status: :ok
     rescue StandardError => e
       Rails.logger.error "File deletion failed: #{e.message}"
@@ -104,4 +104,3 @@ class FilesController < ApplicationController
     @organization = current_organization
   end
 end
-
