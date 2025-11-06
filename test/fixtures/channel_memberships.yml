@@ -1,0 +1,14 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  user: one
+  channel: one
+  unread_count: 0
+  muted: false
+
+two:
+  user: two
+  channel: two
+  unread_count: 0
+  muted: false
+

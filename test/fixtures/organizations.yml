@@ -1,0 +1,10 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  name: Test Organization One
+  slug: test-organization-one
+
+two:
+  name: Test Organization Two
+  slug: test-organization-two
+

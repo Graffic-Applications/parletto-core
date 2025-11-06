@@ -1,6 +1,12 @@
 require "test_helper"
 
 class ChannelsControllerTest < ActionDispatch::IntegrationTest
+  def setup
+    @user = users(:one)
+    @organization = organizations(:one)
+    log_in_as(@user)
+  end
+
   test "should get index" do
     get channels_url
     assert_response :success
@@ -17,5 +23,11 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
       post channels_url, params: { channel: { name: "Test Channel" } }
     end
     assert_redirected_to channel_url(Channel.last)
+  end
+
+  private
+
+  def log_in_as(user)
+    post login_path, params: { session: { email: user.email, password: "password123" } }
   end
 end
