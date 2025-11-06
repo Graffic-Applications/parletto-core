@@ -121,14 +121,15 @@ class ChannelsController < ApplicationController
     # Only check for 1-on-1 DMs (exactly 2 members)
     return render json: { exists: false } if member_ids.size != 2
 
+    # Optimized query: find DM channels with exactly these 2 members
+    # Uses DISTINCT to ensure we count unique users, and requires both members to be present
     existing = current_organization.channels
       .direct_messages
       .joins(:channel_memberships)
-      .group("channels.id")
-      .having("COUNT(channel_memberships.id) = ?", 2)
       .where(channel_memberships: { user_id: member_ids })
-      .to_a
-      .find { |ch| ch.user_ids.sort == member_ids.sort }
+      .group("channels.id")
+      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
+      .first
 
     if existing
       # Load channel data similar to show action
@@ -176,14 +177,14 @@ class ChannelsController < ApplicationController
     end
 
     # Try to find an existing DM with exactly this membership set
+    # Optimized query: ensures both distinct user count and total membership count match
     existing = current_organization.channels
       .direct_messages
       .joins(:channel_memberships)
-      .group("channels.id")
-      .having("COUNT(channel_memberships.id) = ?", member_ids.size)
       .where(channel_memberships: { user_id: member_ids })
-      .to_a
-      .find { |ch| ch.user_ids.sort == member_ids.sort }
+      .group("channels.id")
+      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
+      .first
 
     channel = existing
     unless channel

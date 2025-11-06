@@ -7,6 +7,12 @@ class MessageNotificationService
     @message = message
     @organization = organization
     @sender = message.user
+    # Preload channel memberships for this channel to avoid N+1 queries
+    @channel_memberships = message.channel.channel_memberships
+                                   .where(user_id: organization.user_ids)
+                                   .index_by(&:user_id)
+    # Preload mentions for this message to avoid N+1 queries
+    @mentioned_user_ids = message.mentions.pluck(:user_id).to_set
   end
 
   def broadcast
@@ -16,7 +22,7 @@ class MessageNotificationService
 
   private
 
-  attr_reader :message, :organization, :sender
+  attr_reader :message, :organization, :sender, :channel_memberships, :mentioned_user_ids
 
   def broadcast_message_notifications
     organization.users.find_each do |user|
@@ -43,7 +49,7 @@ class MessageNotificationService
   end
 
   def broadcast_notification_for_user(user)
-    is_mentioned = message.mentions.exists?(user: user)
+    is_mentioned = mentioned_user_ids.include?(user.id)
     notification_type = is_mentioned ? "mention" : "new_message"
 
     NotificationBroadcaster.deliver(user: user, payload: {
@@ -59,8 +65,8 @@ class MessageNotificationService
   end
 
   def should_skip_notification?(user)
-    is_mentioned = message.mentions.exists?(user: user)
-    membership = ChannelMembership.find_by(user: user, channel: message.channel)
+    is_mentioned = mentioned_user_ids.include?(user.id)
+    membership = channel_memberships[user.id]
     is_muted = membership&.muted || false
 
     # Skip notification if muted and not mentioned (mentions bypass mute)
