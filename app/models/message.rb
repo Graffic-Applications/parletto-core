@@ -1,5 +1,6 @@
 class Message < ApplicationRecord
   include UnreadTracker
+  include ApplicationConstants
 
   belongs_to :user
   belongs_to :channel
@@ -77,43 +78,58 @@ class Message < ApplicationRecord
 
   private
 
-
   def content_presence_and_length
-    # Get HTML - this is the source of truth
     html = get_html_content
 
-    # If we have no HTML at all, it's blank
-    if html.blank? || html.strip.length == 0
-      errors.add(:content, "can't be blank")
-      return
-    end
+    return if validate_html_presence(html)
 
-    # Check for attachments
     has_attachments = html.include?("data-trix-attachment")
+    plain_text = extract_plain_text(html)
 
-    # Extract plain text from HTML
-    plain_text = ""
-    begin
-      doc = Nokogiri::HTML::DocumentFragment.parse(html)
-      plain_text = doc.text.to_s.strip
-    rescue
-      # If Nokogiri fails, try ActionText method
-      begin
-        plain_text = content.to_plain_text.to_s.strip if content.respond_to?(:to_plain_text)
-      rescue
-      end
-    end
+    return if validate_content_not_blank(has_attachments, plain_text)
 
-    # Content is valid if it has attachments OR has text
-    unless has_attachments || plain_text.length > 0
+    validate_content_length(plain_text)
+  end
+
+  def validate_html_presence(html)
+    if html.blank? || html.strip.empty?
       errors.add(:content, "can't be blank")
-      return
+      true
+    else
+      false
     end
+  end
 
-    # Validate length based on plain text only
-    if plain_text.length > 1000
-      errors.add(:content, "is too long (maximum is 1000 characters)")
-    end
+  def extract_plain_text(html)
+    extract_plain_text_from_nokogiri(html) || extract_plain_text_from_action_text || ""
+  end
+
+  def extract_plain_text_from_nokogiri(html)
+    doc = Nokogiri::HTML::DocumentFragment.parse(html)
+    doc.text.to_s.strip
+  rescue StandardError
+    nil
+  end
+
+  def extract_plain_text_from_action_text
+    return nil unless content.respond_to?(:to_plain_text)
+
+    content.to_plain_text.to_s.strip
+  rescue StandardError
+    nil
+  end
+
+  def validate_content_not_blank(has_attachments, plain_text)
+    return false if has_attachments || plain_text.length > 0
+
+    errors.add(:content, "can't be blank")
+    true
+  end
+
+  def validate_content_length(plain_text)
+    return if plain_text.length <= ApplicationConstants::MAX_MESSAGE_LENGTH
+
+    errors.add(:content, "is too long (maximum is #{ApplicationConstants::MAX_MESSAGE_LENGTH} characters)")
   end
 
   def update_channel_last_message_at

@@ -1,6 +1,8 @@
 require "digest"
 
 class FilesController < ApplicationController
+  include ApplicationConstants
+
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
@@ -14,10 +16,9 @@ class FilesController < ApplicationController
       return render_error(errors: "No file provided", status: :unprocessable_entity)
     end
 
-    # Validate file size (50MB max)
-    max_size = 50.megabytes
-    if file.size > max_size
-      return render_error(errors: "File size must be less than 50MB", status: :unprocessable_entity)
+    # Validate file size
+    if file.size > ApplicationConstants::MAX_FILE_SIZE
+      return render_error(errors: "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB", status: :unprocessable_entity)
     end
 
     # Generate storage key at {organization_id}/files/{random_id}

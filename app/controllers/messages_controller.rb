@@ -1,4 +1,6 @@
 class MessagesController < ApplicationController
+  include ApplicationConstants
+
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
@@ -20,9 +22,9 @@ class MessagesController < ApplicationController
     end
 
     # Fetch one extra to determine if more are available
-    page = base_scope.limit(21).to_a
-    has_more = page.length > 20
-    page = page.first(20)
+    page = base_scope.limit(ApplicationConstants::MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
+    has_more = page.length > ApplicationConstants::MESSAGE_PAGE_SIZE
+    page = page.first(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
     # Reverse for chronological display (oldest at top)
     @messages = page.reverse
@@ -61,7 +63,7 @@ class MessagesController < ApplicationController
     unless @root_message.thread_root_id.nil?
       @root_message = @root_message.thread_root_or_self
     end
-    @replies = @root_message.replies.includes(user: { photo_attachment: :blob }).order(created_at: :asc).limit(50)
+    @replies = @root_message.replies.includes(user: { photo_attachment: :blob }).order(created_at: :asc).limit(ApplicationConstants::THREAD_REPLIES_LIMIT)
 
     respond_to do |format|
       format.html do

@@ -1,4 +1,6 @@
 class ChannelsController < ApplicationController
+  include ApplicationConstants
+
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
@@ -136,7 +138,7 @@ class ChannelsController < ApplicationController
                          .where(thread_root_id: nil)
                          .includes(user: { photo_attachment: :blob })
                          .order(created_at: :desc, id: :desc)
-                         .limit(20)
+                         .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
                          .reverse
 
       oldest_message_id = messages.first&.id
@@ -167,8 +169,8 @@ class ChannelsController < ApplicationController
     end
 
     # Ensure all members belong to current organization
-    org_user_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
-    if org_user_ids != member_ids.sort
+    validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
+    if validated_member_ids != member_ids.sort
       return render_error(errors: "Invalid members", status: :unprocessable_entity)
     end
 
@@ -212,7 +214,7 @@ class ChannelsController < ApplicationController
 
   private
 
-  def load_channel_messages(channel, limit: 20)
+  def load_channel_messages(channel, limit: ApplicationConstants::MESSAGE_PAGE_SIZE)
     # Load only the most recent top-level messages for performance
     @messages = channel.messages
                        .where(thread_root_id: nil)
