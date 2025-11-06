@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 import { buildTrimmedSubmission, trimTrixHtml } from "utils/message_submission";
 
 // Controls the right-side thread panel: open, close, submit replies, and mark read
@@ -95,7 +96,7 @@ export default class extends Controller {
         method: "POST",
         body: formData,
         headers: {
-          "X-CSRF-Token": this.csrfToken(),
+          "X-CSRF-Token": getCSRFToken(),
           Accept: "application/json",
           "X-Requested-With": "XMLHttpRequest",
         },
@@ -117,7 +118,9 @@ export default class extends Controller {
         if (editorEl) {
           editorEl.editor.loadHTML("");
           // Also clear the hidden input to prevent stale data on next submission
-          const hiddenInput = form.querySelector('input[name="message[content]"]');
+          const hiddenInput = form.querySelector(
+            'input[name="message[content]"]'
+          );
           if (hiddenInput) {
             hiddenInput.value = "";
           }
@@ -144,7 +147,7 @@ export default class extends Controller {
         {
           method: "POST",
           headers: {
-            "X-CSRF-Token": this.csrfToken(),
+            "X-CSRF-Token": getCSRFToken(),
             Accept: "application/json",
           },
         }
@@ -152,11 +155,6 @@ export default class extends Controller {
     } catch (e) {
       // ignore
     }
-  }
-
-  csrfToken() {
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute("content") : "";
   }
 
   updateUrlToThread() {

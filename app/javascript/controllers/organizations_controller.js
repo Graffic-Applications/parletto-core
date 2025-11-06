@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = ["modal", "content"];
@@ -48,8 +49,7 @@ export default class extends Controller {
           Accept: "application/json",
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
-          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
-            .content,
+          "X-CSRF-Token": getCSRFToken(),
         },
       });
 
@@ -77,8 +77,7 @@ export default class extends Controller {
           Accept: "application/json",
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
-          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
-            .content,
+          "X-CSRF-Token": getCSRFToken(),
         },
       });
 
@@ -136,8 +135,7 @@ export default class extends Controller {
         headers: {
           Accept: "text/html",
           "X-Requested-With": "XMLHttpRequest",
-          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
-            .content,
+          "X-CSRF-Token": getCSRFToken(),
         },
       });
 

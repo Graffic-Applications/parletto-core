@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static values = {
@@ -272,7 +273,7 @@ export default class extends Controller {
         }
         this.handleTrixChange(e);
       });
-      
+
       // Also listen for Trix's attachment-remove event as a backup
       editor.addEventListener("trix-attachment-remove", (e) => {
         const attachment = e.attachment;
@@ -564,7 +565,7 @@ export default class extends Controller {
       });
 
       xhr.open("POST", this.uploadUrlValue);
-      xhr.setRequestHeader("X-CSRF-Token", this.getCSRFToken());
+      xhr.setRequestHeader("X-CSRF-Token", getCSRFToken());
       xhr.send(formData);
     });
   }
@@ -778,16 +779,18 @@ export default class extends Controller {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, "text/html");
     const blobIds = new Set();
-    
+
     // First, look for elements with data-trix-blob-id attribute (our custom attribute)
     const directBlobIds = doc.querySelectorAll("[data-trix-blob-id]");
     directBlobIds.forEach((el) => {
       const id = el.getAttribute("data-trix-blob-id");
       if (id) blobIds.add(id);
     });
-    
+
     // Also parse Trix's data-trix-attachment JSON to extract blob IDs
-    const trixAttachments = doc.querySelectorAll("figure[data-trix-attachment]");
+    const trixAttachments = doc.querySelectorAll(
+      "figure[data-trix-attachment]"
+    );
     trixAttachments.forEach((figure) => {
       const attData = figure.getAttribute("data-trix-attachment");
       if (attData) {
@@ -805,7 +808,7 @@ export default class extends Controller {
         }
       }
     });
-    
+
     return Array.from(blobIds).filter((id) => id); // Filter out null/undefined
   }
 
@@ -945,7 +948,7 @@ export default class extends Controller {
       const response = await fetch(url, {
         method: "DELETE",
         headers: {
-          "X-CSRF-Token": this.getCSRFToken(),
+          "X-CSRF-Token": getCSRFToken(),
           "Content-Type": "application/json",
         },
       });
@@ -1024,11 +1027,6 @@ export default class extends Controller {
       return this.editorTarget;
     }
     return this.element.querySelector("trix-editor");
-  }
-
-  getCSRFToken() {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token ? token.getAttribute("content") : "";
   }
 
   escapeHtml(text) {

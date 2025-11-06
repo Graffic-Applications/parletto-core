@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { updateReactionsDisplay } from "utils/reaction_updater";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = ["pickerContainer", "button"];
@@ -145,7 +146,7 @@ export default class extends Controller {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-CSRF-Token": this.getCSRFToken(),
+            "X-CSRF-Token": getCSRFToken(),
             Accept: "application/json",
           },
           body: JSON.stringify({ emoji: emoji }),
@@ -454,10 +455,5 @@ export default class extends Controller {
     });
 
     this.pickerEventHandlers = null;
-  }
-
-  getCSRFToken() {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token ? token.getAttribute("content") : "";
   }
 }

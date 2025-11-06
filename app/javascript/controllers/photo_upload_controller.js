@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static values = {
@@ -43,7 +44,7 @@ export default class extends Controller {
       const uploadResponse = await fetch(this.uploadUrlPathValue, {
         method: "POST",
         headers: {
-          "X-CSRF-Token": this.getCSRFToken(),
+          "X-CSRF-Token": getCSRFToken(),
         },
         body: formData,
       });
@@ -125,11 +126,6 @@ export default class extends Controller {
     if (errorElement) {
       errorElement.classList.add("hidden");
     }
-  }
-
-  getCSRFToken() {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token ? token.getAttribute("content") : "";
   }
 
   updateSidebarAvatars(photoUrl) {

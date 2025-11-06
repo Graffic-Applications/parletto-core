@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { buildTrimmedSubmission } from "utils/message_submission";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = [
@@ -153,8 +154,7 @@ export default class extends Controller {
           method: "POST",
           body: formData,
           headers: {
-            "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
-              .content,
+            "X-CSRF-Token": getCSRFToken(),
             Accept: "application/json",
             "X-Requested-With": "XMLHttpRequest",
           },

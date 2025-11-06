@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 
 // Handles mute/unmute toggle for channels and threads
 export default class extends Controller {
@@ -27,7 +28,7 @@ export default class extends Controller {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content,
+        "X-CSRF-Token": getCSRFToken(),
         Accept: "application/json",
       },
       credentials: "same-origin",
@@ -48,7 +49,7 @@ export default class extends Controller {
 
   updateIconVisibility() {
     const isMuted = this.mutedValue;
-    
+
     // Show/hide icons based on mute state
     if (this.hasBellIconTarget) {
       this.bellIconTarget.classList.toggle("hidden", isMuted);
@@ -60,33 +61,45 @@ export default class extends Controller {
 
   updateTooltipContent() {
     // Check if this element also has global-tooltip controller
-    const hasTooltip = this.element.dataset.controller?.includes("global-tooltip");
+    const hasTooltip =
+      this.element.dataset.controller?.includes("global-tooltip");
     if (!hasTooltip) return;
 
     const isMuted = this.mutedValue;
     // Determine tooltip text based on context (channel or thread)
     const isChannel = this.urlValue.includes("/toggle_mute");
     const tooltipText = isChannel
-      ? (isMuted ? "Channel Notifications Off" : "Channel Notifications On")
-      : (isMuted ? "Thread Notifications Off" : "Thread Notifications On");
-    
+      ? isMuted
+        ? "Channel Notifications Off"
+        : "Channel Notifications On"
+      : isMuted
+      ? "Thread Notifications Off"
+      : "Thread Notifications On";
+
     // Update the data attribute
     this.element.setAttribute("data-global-tooltip-content-value", tooltipText);
-    
+
     // If tooltip is currently visible, update its content immediately
     try {
       // Get the global-tooltip controller instance
       const controllers = this.application.controllers;
       let tooltipController = null;
-      
+
       for (const controller of controllers) {
-        if (controller.identifier === "global-tooltip" && controller.element === this.element) {
+        if (
+          controller.identifier === "global-tooltip" &&
+          controller.element === this.element
+        ) {
           tooltipController = controller;
           break;
         }
       }
-      
-      if (tooltipController && tooltipController.isVisible && tooltipController.tooltip) {
+
+      if (
+        tooltipController &&
+        tooltipController.isVisible &&
+        tooltipController.tooltip
+      ) {
         tooltipController.tooltip.innerHTML = tooltipText;
         // Update the contentValue so it stays in sync
         tooltipController.contentValue = tooltipText;
@@ -101,4 +114,3 @@ export default class extends Controller {
     }
   }
 }
-

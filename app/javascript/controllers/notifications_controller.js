@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { createConsumer } from "actioncable";
 import { getStrategyForType } from "utils/notifications/strategies";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = ["unreadBadge"];
@@ -86,7 +87,6 @@ export default class extends Controller {
     strategy.handle(data);
   }
 
-
   updateUnreadBadge(channelId, count) {
     const badge = this.unreadBadgeTargets.find(
       (badge) => badge.dataset.channelId === channelId.toString()
@@ -106,12 +106,9 @@ export default class extends Controller {
     }
   }
 
-
   async markThreadAsRead(channelId, rootMessageId) {
     try {
-      const csrfToken = document.querySelector(
-        'meta[name="csrf-token"]'
-      )?.content;
+      const csrfToken = getCSRFToken();
       if (!csrfToken) return;
 
       await fetch(
@@ -217,5 +214,4 @@ export default class extends Controller {
       }
     }
   }
-
 }

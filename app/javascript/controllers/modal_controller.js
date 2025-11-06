@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = ["modal", "form", "errorMessages", "errorList"];
@@ -37,9 +38,7 @@ export default class extends Controller {
         headers: {
           "X-Requested-With": "XMLHttpRequest",
           Accept: "application/json",
-          "X-CSRF-Token": document
-            .querySelector('meta[name="csrf-token"]')
-            .getAttribute("content"),
+          "X-CSRF-Token": getCSRFToken(),
         },
       });
 
