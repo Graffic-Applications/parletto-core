@@ -2,22 +2,22 @@ import { Controller } from "@hotwired/stimulus";
 import { trimTrixHtml } from "utils/message_submission";
 
 /**
- * ChatRoomController - Lightweight coordinator for chat room functionality
- *
+ * ChannelController - Lightweight coordinator for channel functionality
+ * 
  * This controller coordinates between specialized controllers:
  * - MessageListController: Handles infinite scroll and message loading
  * - MessageFormController: Handles form submission and editor shortcuts
  * - AutoResizeController: Handles auto-resizing of text input
  * - ScrollManagerController: Handles scroll operations
- *
+ * 
  * This controller primarily handles:
  * - WebSocket notifications connection
- * - Marking room as read
+ * - Marking channel as read
  * - Backward compatibility methods
  */
 export default class extends Controller {
   static values = {
-    chatRoomId: Number,
+    channelId: Number,
   };
 
   // Keep for backward compatibility where referenced in debug logs
@@ -42,15 +42,15 @@ export default class extends Controller {
   }
 
   handleNotificationsConnected(event) {
-    console.log("Notifications WebSocket connected, marking room as read");
-    this.markRoomAsRead();
+    console.log("Notifications WebSocket connected, marking channel as read");
+    this.markChannelAsRead();
     // Ensure we show the newest messages at the bottom on connect
     setTimeout(() => {
       this.scrollToBottom();
     }, 150);
   }
 
-  markRoomAsRead() {
+  markChannelAsRead() {
     // Get the notifications controller to send the mark_as_read request
     const notificationsElement = document.querySelector(
       '[data-controller*="notifications"]'
@@ -78,7 +78,7 @@ export default class extends Controller {
 
     // Send mark_as_read request to the server
     notificationsController.subscription.perform("mark_as_read", {
-      channel_id: this.chatRoomIdValue,
+      channel_id: this.channelIdValue,
     });
   }
 
@@ -117,3 +117,4 @@ export default class extends Controller {
     }
   }
 }
+

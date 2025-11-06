@@ -266,19 +266,19 @@ export default class extends Controller {
   }
 
   getCurrentChannelId() {
-    // Try to find the current channel ID from the chat room controller
-    const chatRoomElement = document.querySelector(
-      '[data-controller*="chat-room"]'
+    // Try to find the current channel ID from the channel controller
+    const channelElement = document.querySelector(
+      '[data-controller*="channel"]'
     );
 
-    if (chatRoomElement) {
-      const chatRoomController =
+    if (channelElement) {
+      const channelController =
         this.application.getControllerForElementAndIdentifier(
-          chatRoomElement,
-          "chat-room"
+          channelElement,
+          "channel"
         );
-      if (chatRoomController && chatRoomController.chatRoomIdValue) {
-        return chatRoomController.chatRoomIdValue;
+      if (channelController && channelController.channelIdValue) {
+        return channelController.channelIdValue;
       }
     }
 
@@ -301,15 +301,15 @@ export default class extends Controller {
         )
       : null;
 
-    // Also find chat-room controller for backward compatibility methods
-    const chatRoomElement = document.querySelector(
-      '[data-controller*="chat-room"]'
+    // Also find channel controller for backward compatibility methods
+    const channelElement = document.querySelector(
+      '[data-controller*="channel"]'
     );
 
-    const chatRoomController = chatRoomElement
+    const channelController = channelElement
       ? this.application.getControllerForElementAndIdentifier(
-          chatRoomElement,
-          "chat-room"
+          channelElement,
+          "channel"
         )
       : null;
 
@@ -357,9 +357,9 @@ export default class extends Controller {
           }
 
           // Scroll to bottom after adding the message
-          if (chatRoomController) {
+          if (channelController) {
             setTimeout(() => {
-              chatRoomController.scrollToBottom();
+              channelController.scrollToBottom();
             }, 100);
           }
         }
