@@ -289,7 +289,19 @@ export default class extends Controller {
   }
 
   displayMessageInCurrentChannel(data) {
-    // Find the chat room controller and use its methods to display the message
+    // Find the message-list controller to display the message
+    const messageListElement = document.querySelector(
+      '[data-controller*="message-list"]'
+    );
+
+    const messageListController = messageListElement
+      ? this.application.getControllerForElementAndIdentifier(
+          messageListElement,
+          "message-list"
+        )
+      : null;
+
+    // Also find chat-room controller for backward compatibility methods
     const chatRoomElement = document.querySelector(
       '[data-controller*="chat-room"]'
     );
@@ -301,16 +313,16 @@ export default class extends Controller {
         )
       : null;
 
-    if (chatRoomController) {
+    if (messageListController) {
       // Use the server-rendered HTML if available, otherwise fall back to client rendering
       const messageHtml = data.message_html || this.renderMessage(data);
 
-      // Call the chat room controller's message handling methods
-      chatRoomController.removeNoMessagesPlaceholder();
+      // Call the message-list controller's message handling methods
+      messageListController.removeNoMessagesPlaceholder();
 
       // Find the messages container and add the new message
       const messagesContainer =
-        chatRoomController.messagesTarget.querySelector(".space-y-4");
+        messageListController.messagesTarget.querySelector(".space-y-4");
 
       if (messagesContainer) {
         // Create a temporary container to parse the HTML
@@ -345,15 +357,17 @@ export default class extends Controller {
           }
 
           // Scroll to bottom after adding the message
-          setTimeout(() => {
-            chatRoomController.scrollToBottom();
-          }, 100);
+          if (chatRoomController) {
+            setTimeout(() => {
+              chatRoomController.scrollToBottom();
+            }, 100);
+          }
         }
       } else {
         // Messages container not found - likely on a different page layout
       }
     } else {
-      // Chat room controller not found - likely on new_dm page or channel list
+      // Message-list controller not found - likely on new_dm page or channel list
       // This is expected and not an error
     }
   }

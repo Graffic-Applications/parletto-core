@@ -1,9 +1,9 @@
 <div class="h-full flex flex-col bg-white" 
-     data-controller="chat-room mention-autocomplete" 
+     data-controller="chat-room message-list scroll-manager mention-autocomplete" 
      data-chat-room-chat-room-id-value="<%= @channel.id %>"
-     data-chat-room-messages-url-value="<%= channel_messages_path(@channel) %>"
-     data-chat-room-oldest-id-value="<%= @oldest_message_id %>"
-     data-chat-room-has-more-value="<%= @has_more_messages %>"
+     data-message-list-messages-url-value="<%= channel_messages_path(@channel) %>"
+     data-message-list-oldest-id-value="<%= @oldest_message_id %>"
+     data-message-list-has-more-value="<%= @has_more_messages %>"
      data-mention-autocomplete-channel-id-value="<%= @channel.id %>"
      data-mention-autocomplete-members-url-value="<%= members_channel_path(@channel) %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
@@ -38,10 +38,11 @@
   </div>
   
   <div class="flex-1 overflow-y-auto bg-gray-50" 
-       data-chat-room-target="messages" 
+       data-message-list-target="messages"
+       data-scroll-manager-target="messages"
        id="messages">
     <!-- Top sentinel loader for infinite scroll -->
-    <div data-chat-room-target="topSentinel" class="py-2 text-center text-xs text-gray-500 hidden" aria-hidden="true">
+    <div data-message-list-target="topSentinel" class="py-2 text-center text-xs text-gray-500 hidden" aria-hidden="true">
       Loading older messages...
     </div>
     <% if defined?(@open_thread_root_id) && @open_thread_root_id.present? %>
@@ -94,8 +95,9 @@
                   local: false, 
                   class: "flex gap-3 items-end transition-transform duration-150 ease-out",
                   data: { 
-                    action: "submit->chat-room#submitForm",
-                    chat_room_target: "form"
+                    controller: "message-form auto-resize",
+                    action: "submit->message-form#submitForm",
+                    message_form_target: "form"
                   } do |form| %>
       <div class="flex-1">
         <div class="relative" 
@@ -107,7 +109,8 @@
                                   placeholder: @channel.dm? ? "Type a message…" : "Message ##{@channel.name}", 
                                   class: "chat-trix-editor", 
                                   data: { 
-                                    chat_room_target: "content", 
+                                    message_form_target: "content",
+                                    auto_resize_target: "content",
                                     trix_icons_target: "editor",
                                     trix_file_upload_target: "editor",
                                     mention_autocomplete_target: "editor"

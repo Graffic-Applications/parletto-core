@@ -1,0 +1,160 @@
+import { Controller } from "@hotwired/stimulus";
+import { buildTrimmedSubmission } from "utils/message_submission";
+
+export default class extends Controller {
+  static targets = ["form", "content"];
+
+  connect() {
+    this.setupEditorShortcuts();
+  }
+
+  setupEditorShortcuts() {
+    if (!this.hasContentTarget) return;
+    if (this.contentTarget.tagName !== "TRIX-EDITOR") return;
+
+    // Bind once and keep reference for cleanup if needed later
+    if (!this._onEditorKeydown) {
+      this._onEditorKeydown = (e) => {
+        // Submit on Shift+Enter
+        if (e.key === "Enter" && e.shiftKey) {
+          e.preventDefault();
+          // Dispatch submit on the form; Stimulus will handle via submit->message-form#submitForm
+          const event = new Event("submit", {
+            bubbles: true,
+            cancelable: true,
+          });
+          this.formTarget.dispatchEvent(event);
+        }
+      };
+    }
+
+    this.contentTarget.addEventListener("keydown", this._onEditorKeydown);
+  }
+
+  clearForm() {
+    if (!this.hasContentTarget) return;
+
+    if (this.contentTarget.tagName === "TRIX-EDITOR") {
+      this.contentTarget.editor.loadHTML("");
+      // Trigger resize if auto-resize controller is present
+      this.triggerResize();
+    } else {
+      this.contentTarget.value = "";
+      // Trigger resize if auto-resize controller is present
+      this.triggerResize();
+    }
+  }
+
+  triggerResize() {
+    // Find the auto-resize controller and trigger resize
+    const autoResizeElement = this.contentTarget.closest(
+      '[data-controller*="auto-resize"]'
+    );
+    if (autoResizeElement) {
+      const autoResizeController =
+        this.application.getControllerForElementAndIdentifier(
+          autoResizeElement,
+          "auto-resize"
+        );
+      if (autoResizeController) {
+        autoResizeController.resize();
+      }
+    }
+  }
+
+  // Handle form submission with AJAX for better UX
+  submitForm(event) {
+    event.preventDefault();
+
+    const form = event.target;
+    let formData = new FormData(form);
+
+    // Handle rich text content differently
+    const {
+      content,
+      formData: built,
+      isBlank,
+    } = buildTrimmedSubmission({
+      form,
+      contentElement: this.contentTarget,
+    });
+    formData = built;
+    if (isBlank) {
+      console.log("[message-form] blocking submit due to isBlank");
+      return;
+    }
+
+    // Remove the "No messages yet" placeholder if it exists (for first message)
+    this.removeNoMessagesPlaceholder();
+
+    // Clear the form immediately for better UX
+    this.clearForm();
+
+    fetch(form.action, {
+      method: "POST",
+      body: formData,
+      headers: {
+        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
+          .content,
+        Accept: "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (!data.success) {
+          console.error("Failed to send message:", data.errors);
+        } else {
+          // Scroll to bottom after successfully sending a message
+          this.scrollToBottom();
+        }
+      })
+      .catch((error) => {
+        console.error("Error sending message:", error);
+        // Show user-friendly error message
+        alert("Failed to send message. Please try again.");
+      });
+  }
+
+  removeNoMessagesPlaceholder() {
+    // Find the message-list controller to remove placeholder
+    const messageListElement = document.querySelector(
+      '[data-controller*="message-list"]'
+    );
+    if (messageListElement) {
+      const messageListController =
+        this.application.getControllerForElementAndIdentifier(
+          messageListElement,
+          "message-list"
+        );
+      if (messageListController) {
+        messageListController.removeNoMessagesPlaceholder();
+      }
+    }
+  }
+
+  scrollToBottom() {
+    // Find the scroll-manager controller to scroll to bottom
+    const scrollManagerElement = document.querySelector(
+      '[data-controller*="scroll-manager"]'
+    );
+    if (scrollManagerElement) {
+      const scrollManagerController =
+        this.application.getControllerForElementAndIdentifier(
+          scrollManagerElement,
+          "scroll-manager"
+        );
+      if (scrollManagerController) {
+        setTimeout(() => {
+          scrollManagerController.scrollToBottom();
+        }, 100);
+      }
+    }
+  }
+}
+
