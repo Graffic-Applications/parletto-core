@@ -98,7 +98,7 @@ class ChannelsController < ApplicationController
     else
       respond_to do |format|
         format.html { render :new }
-        format.json { render json: { success: false, errors: @channel.errors.full_messages } }
+        format.json { render_error(errors: @channel.errors.full_messages) }
       end
     end
   end
@@ -173,7 +173,7 @@ class ChannelsController < ApplicationController
     # Ensure all members belong to current organization
     org_user_ids = current_organization.users.where(id: member_ids).pluck(:id)
     if org_user_ids.sort != member_ids.sort
-      render json: { success: false, error: "Invalid members" }, status: :unprocessable_entity and return
+      return render_error(errors: "Invalid members", status: :unprocessable_entity)
     end
 
     # Try to find an existing DM with exactly this membership set
@@ -194,7 +194,7 @@ class ChannelsController < ApplicationController
           ChannelMembership.create!(channel: channel, user_id: uid)
         end
       else
-        render json: { success: false, errors: channel.errors.full_messages }, status: :unprocessable_entity and return
+        return render_error(errors: channel.errors.full_messages, status: :unprocessable_entity)
       end
     end
 
@@ -218,8 +218,7 @@ class ChannelsController < ApplicationController
   def toggle_mute
     membership = current_user.channel_memberships.find_by(channel: @channel)
     unless membership
-      render json: { success: false, error: "Not a member of this channel" }, status: :forbidden
-      return
+      return render_error(errors: "Not a member of this channel", status: :forbidden)
     end
 
     membership.update!(muted: !membership.muted)

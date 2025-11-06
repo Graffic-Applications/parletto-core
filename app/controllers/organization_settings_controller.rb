@@ -17,33 +17,31 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def upload_icon
-    begin
-      service = ActiveStorageUploadService.new(
-        record: @organization,
-        attachment_name: :icon,
-        file: params[:icon],
-        max_size: 5.megabytes,
-        allowed_content_types: [ "image/*" ],
-        key_prefix: @organization.id.to_s,
-        key_folder: "icons",
-        generate_url: true,
-        url_service: PresignedUrlService,
-        wait_for_upload: true
-      )
+    service = ActiveStorageUploadService.new(
+      record: @organization,
+      attachment_name: :icon,
+      file: params[:icon],
+      max_size: 5.megabytes,
+      allowed_content_types: [ "image/*" ],
+      key_prefix: @organization.id.to_s,
+      key_folder: "icons",
+      generate_url: true,
+      url_service: PresignedUrlService,
+      wait_for_upload: true
+    )
 
-      result = service.upload
+    result = service.upload
 
-      render json: {
-        success: true,
-        icon_url: result[:url]
-      }, status: :ok
-    rescue ActiveStorageUploadService::ValidationError => e
-      render json: { error: e.message }, status: :unprocessable_entity
-    rescue ActiveStorageUploadService::UploadError => e
-      Rails.logger.error "Failed to upload icon: #{e.message}"
-      Rails.logger.error e.backtrace.join("\n")
-      render json: { error: e.message }, status: :unprocessable_entity
-    end
+    render json: {
+      success: true,
+      icon_url: result[:url]
+    }, status: :ok
+  rescue ActiveStorageUploadService::ValidationError => e
+    render_error(errors: e.message, status: :unprocessable_entity)
+  rescue ActiveStorageUploadService::UploadError => e
+    Rails.logger.error "Failed to upload icon: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+    render_error(errors: e.message, status: :unprocessable_entity)
   end
 
   def update_server_settings

@@ -46,7 +46,7 @@ class OrganizationsController < ApplicationController
     else
       respond_to do |format|
         format.html { render :new, layout: false }
-        format.json { render json: { success: false, errors: @organization.errors.full_messages } }
+        format.json { render_error(errors: @organization.errors.full_messages) }
       end
     end
   end

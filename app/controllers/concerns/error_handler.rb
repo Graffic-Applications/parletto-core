@@ -1,0 +1,120 @@
+module ErrorHandler
+  extend ActiveSupport::Concern
+
+  included do
+    # Handle common exceptions with standardized responses
+    rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
+    rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
+    rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
+    rescue_from StandardError, with: :handle_standard_error
+  end
+
+  # Helper method to render consistent JSON error responses
+  def render_error(errors:, status: :unprocessable_entity, message: nil)
+    error_array = errors.is_a?(Array) ? errors : [ errors ]
+    error_array = [ message ] if message && error_array.empty?
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: error_array
+        }, status: status
+      end
+      format.html do
+        flash[:danger] = error_array.first || "An error occurred"
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+
+  # Helper method to render success JSON responses
+  def render_success(data: {}, status: :ok)
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: true,
+          **data
+        }, status: status
+      end
+      format.html do
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+
+  private
+
+  def handle_record_not_found(exception)
+    Rails.logger.error "Record not found: #{exception.message}"
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: [ "Record not found" ]
+        }, status: :not_found
+      end
+      format.html do
+        flash[:danger] = "The requested resource was not found."
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+
+  def handle_record_invalid(exception)
+    Rails.logger.error "Record invalid: #{exception.message}"
+    errors = exception.record.errors.full_messages
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: errors
+        }, status: :unprocessable_entity
+      end
+      format.html do
+        flash[:danger] = errors.join(", ")
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+
+  def handle_parameter_missing(exception)
+    Rails.logger.error "Parameter missing: #{exception.message}"
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: [ "Missing required parameter: #{exception.param}" ]
+        }, status: :bad_request
+      end
+      format.html do
+        flash[:danger] = "Missing required information."
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+
+  def handle_standard_error(exception)
+    Rails.logger.error "Standard error: #{exception.message}"
+    Rails.logger.error exception.backtrace.join("\n") if exception.backtrace
+
+    # In development, re-raise to show Rails' detailed error page
+    raise exception if Rails.env.development?
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: [ "An unexpected error occurred. Please try again later." ]
+        }, status: :internal_server_error
+      end
+      format.html do
+        flash[:danger] = "An unexpected error occurred. Please try again later."
+        redirect_back(fallback_location: root_path)
+      end
+    end
+  end
+end

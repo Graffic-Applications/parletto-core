@@ -50,13 +50,9 @@ class MessagesController < ApplicationController
         format.json { render json: { success: true, message: @message } }
       end
     else
-      respond_to do |format|
-        format.html do
-          flash[:danger] = result.error || "Message could not be created."
-          redirect_to result.error ? channels_path : @channel
-        end
-        format.json { render json: { success: false, errors: result.errors || [ result.error ] } }
-      end
+      errors = result.errors || [ result.error ].compact
+      errors = [ "Message could not be created." ] if errors.empty?
+      render_error(errors: errors)
     end
   end
 
@@ -101,13 +97,10 @@ class MessagesController < ApplicationController
         end
       end
     else
-      respond_to do |format|
-        format.html { redirect_to channel_path(@channel), alert: "Reply could not be created." }
-        format.json do
-          status = result.error == "No access" ? :forbidden : :unprocessable_entity
-          render json: { success: false, errors: result.errors || [ result.error ] }, status: status
-        end
-      end
+      errors = result.errors || [ result.error ].compact
+      errors = [ "Reply could not be created." ] if errors.empty?
+      status = result.error == "No access" ? :forbidden : :unprocessable_entity
+      render_error(errors: errors, status: status)
     end
   end
 
@@ -151,14 +144,12 @@ class MessagesController < ApplicationController
 
     # Verify user has access to this channel
     unless current_user.channel_memberships.exists?(channel: @channel)
-      render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
-      return
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
     end
 
     emoji = params[:emoji]
     if emoji.blank?
-      render json: { success: false, error: "Emoji is required" }, status: :unprocessable_entity
-      return
+      return render_error(errors: "Emoji is required", status: :unprocessable_entity)
     end
 
     # Toggle reaction: create if doesn't exist, delete if exists
@@ -197,8 +188,7 @@ class MessagesController < ApplicationController
 
     # Verify user has access to this channel
     unless current_user.channel_memberships.exists?(channel: @channel)
-      render json: { success: false, error: "You don't have access to this channel." }, status: :forbidden
-      return
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
     end
 
     emoji = params[:emoji]
@@ -222,7 +212,7 @@ class MessagesController < ApplicationController
         end
       end
     else
-      render json: { success: false, error: "Reaction not found" }, status: :not_found
+      render_error(errors: "Reaction not found", status: :not_found)
     end
   end
 
