@@ -11,7 +11,7 @@ class MessageCreationService
 
     if message.save
       MentionParserService.parse_and_create(message: message, organization: organization, sender_user: user)
-      UnreadCountService.increment_for_channel(channel, except: user)
+      # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
       MessageNotificationService.broadcast(message: message, organization: organization)
       message
     else

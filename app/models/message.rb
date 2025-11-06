@@ -1,4 +1,6 @@
 class Message < ApplicationRecord
+  include UnreadTracker
+
   belongs_to :user
   belongs_to :channel
   belongs_to :thread_root, class_name: "Message", optional: true, counter_cache: :replies_count
@@ -52,9 +54,7 @@ class Message < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
 
   after_create_commit :update_channel_last_message_at
-  # Unread counts are now handled explicitly by MessageCreationService and ThreadReplyService
-  # after_create_commit :increment_channel_unread_counts, if: -> { thread_root_id.nil? }
-  after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }
+  # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
 
   def root?
     thread_root_id.nil?
@@ -118,19 +118,5 @@ class Message < ApplicationRecord
 
   def update_channel_last_message_at
     channel.update_column(:last_message_at, created_at)
-  end
-
-  def increment_channel_unread_counts
-    # Increment unread count for all channel memberships except the sender
-    ChannelMembership.where(channel: channel)
-                     .where.not(user: user)
-                     .update_all("unread_count = unread_count + 1")
-  end
-
-  def increment_thread_unread_counts
-    # Increment unread count for thread participants except the sender
-    ThreadParticipation.where(root_message: thread_root)
-                       .where.not(user: user)
-                       .update_all("unread_count = unread_count + 1")
   end
 end

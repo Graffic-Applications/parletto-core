@@ -38,7 +38,7 @@ class ThreadReplyService
       ThreadParticipation.find_or_create_by!(user: @user, root_message: @root_message)
       ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message)
 
-      # Unread counts for thread participants are now handled by ThreadParticipation callbacks
+      # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
       broadcast_thread_reply
 
       Result.new(success: true, message: @message)
