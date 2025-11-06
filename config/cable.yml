@@ -1,14 +1,44 @@
-# Async adapter only works within the same process, so for manually triggering cable updates from a console,
-# and seeing results in the browser, you must do so from the web console (running inside the dev process),
-# not a terminal started via bin/rails console! Add "console" to any action or any ERB template view
-# to make the web console appear.
+# Action Cable Configuration
+#
+# Action Cable powers real-time features like live messaging and notifications.
+# This file configures the WebSocket adapter for each environment.
+#
+# For more information, see: https://guides.rubyonrails.org/action_cable_overview.html
+
 development:
+  # Async adapter works within the same process (single-server only)
+  # Note: For manually triggering cable updates from a console and seeing results
+  # in the browser, you must do so from the web console (running inside the dev process),
+  # not a terminal started via bin/rails console! Add "console" to any action or any
+  # ERB template view to make the web console appear.
   adapter: async
 
 test:
+  # Test adapter for running tests
   adapter: test
 
 production:
+  # Redis adapter for production (required for multi-server deployments)
+  #
+  # REQUIREMENTS:
+  # - Redis server running and accessible
+  # - REDIS_URL environment variable set (format: redis://host:port/database)
+  #
+  # ALTERNATIVE FOR SINGLE-SERVER:
+  # If running a single server, you can use Solid Cable (SQLite-based) instead:
+  #   1. Install solid_cable gem (already included in Gemfile)
+  #   2. Change adapter to: adapter: solid_cable
+  #   3. Remove the redis url and channel_prefix lines
+  #   4. Run: rails solid_cable:install:migrations
+  #   5. Run: rails db:migrate
+  #
+  # REDIS URL FORMAT:
+  #   redis://[username:password@]host:port[/database]
+  #   Examples:
+  #     - redis://localhost:6379/1
+  #     - redis://user:pass@redis.example.com:6379/0
+  #     - redis://redis:6379/1 (when using Docker/Kamal with service name)
+  #
   adapter: redis
   url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
   channel_prefix: chat_app_production

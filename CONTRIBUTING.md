@@ -1,0 +1,224 @@
+# Contributing to Chat App
+
+Thank you for your interest in contributing to Chat App! This document provides guidelines and instructions for contributing.
+
+## Code of Conduct
+
+By participating in this project, you agree to maintain a respectful and inclusive environment for all contributors.
+
+## Getting Started
+
+### Development Setup
+
+1. **Fork and clone the repository:**
+
+   ```bash
+   git clone https://github.com/your-username/rails-start.git
+   cd rails-start
+   ```
+
+2. **Set up your development environment:**
+
+   ```bash
+   bin/setup
+   ```
+
+   This will:
+
+   - Install Ruby dependencies
+   - Install JavaScript dependencies
+   - Set up the database
+   - Seed sample data
+
+3. **Start the development server:**
+   ```bash
+   bin/dev
+   ```
+
+### Prerequisites
+
+- Ruby 3.4.7 or higher
+- Rails 8.1.0 or higher
+- SQLite3
+- Node.js and npm
+- Git
+
+## Development Workflow
+
+### Creating a Branch
+
+1. Create a feature branch from `main`:
+
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+   Or for bug fixes:
+
+   ```bash
+   git checkout -b fix/your-bug-fix
+   ```
+
+### Making Changes
+
+- Write clear, descriptive commit messages
+- Follow Rails conventions and best practices
+- Keep changes focused and atomic
+- Add tests for new features
+
+### Code Style
+
+This project uses:
+
+- **RuboCop**: Follows the [Rails Omakase](https://rubystyle.guide/) style guide
+- **ESLint / Prettier**: For JavaScript code (if applicable)
+
+Run RuboCop before committing:
+
+```bash
+bin/rubocop
+```
+
+Auto-fix issues where possible:
+
+```bash
+bin/rubocop -a
+```
+
+### Testing
+
+- Write tests for new features and bug fixes
+- Ensure all tests pass before submitting:
+  ```bash
+  rails test
+  ```
+- Aim for good test coverage
+
+### Database Migrations
+
+- Create migrations for schema changes:
+  ```bash
+  rails generate migration YourMigrationName
+  ```
+- Ensure migrations are reversible (use `change` or provide both `up` and `down`)
+- Test migrations in both directions
+
+### Security
+
+- Run security checks before submitting:
+  ```bash
+  bin/brakeman
+  bin/bundler-audit
+  ```
+
+## Pull Request Process
+
+### Before Submitting
+
+1. **Update documentation** if you've changed functionality
+2. **Add tests** for new features
+3. **Run all checks:**
+   ```bash
+   bin/ci
+   ```
+4. **Ensure all tests pass:**
+   ```bash
+   rails test
+   ```
+
+### Submitting a Pull Request
+
+1. **Push your branch:**
+
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+
+2. **Create a Pull Request** on GitHub with:
+
+   - Clear title and description
+   - Reference any related issues
+   - Screenshots (if UI changes)
+   - Checklist of changes
+
+3. **Wait for review:**
+   - Address feedback promptly
+   - Make requested changes
+   - Keep discussions constructive
+
+### Pull Request Checklist
+
+- [ ] Code follows Rails conventions
+- [ ] Tests added/updated and passing
+- [ ] Documentation updated
+- [ ] RuboCop checks pass
+- [ ] Security checks pass (brakeman, bundler-audit)
+- [ ] No sensitive data committed
+- [ ] Commit messages are clear
+
+## Project Structure
+
+```
+app/
+  ├── controllers/     # Application controllers
+  ├── models/          # ActiveRecord models
+  ├── views/           # ERB templates
+  ├── javascript/      # Stimulus controllers and JS
+  ├── channels/        # Action Cable channels
+  ├── mailers/         # Email templates
+  └── services/        # Service objects
+
+config/
+  ├── routes.rb        # Application routes
+  ├── database.yml     # Database configuration
+  ├── cable.yml        # Action Cable configuration
+  └── deploy.yml       # Kamal deployment config
+
+db/
+  ├── migrate/         # Database migrations
+  └── schema.rb        # Current database schema
+
+test/
+  ├── controllers/     # Controller tests
+  ├── models/          # Model tests
+  └── fixtures/        # Test data
+```
+
+## Areas for Contribution
+
+- Bug fixes
+- New features
+- Documentation improvements
+- Performance optimizations
+- Test coverage improvements
+- UI/UX enhancements
+- Security improvements
+
+## Getting Help
+
+- Open an issue for bugs or feature requests
+- Ask questions in issue discussions
+- Review existing issues before creating new ones
+
+## Commit Message Guidelines
+
+Use clear, descriptive commit messages:
+
+- Use present tense: "Add feature" not "Added feature"
+- Capitalize the first letter
+- No period at the end
+- Reference issues when applicable: "Fix #123"
+
+Examples:
+
+```
+Add user avatar upload functionality
+Fix message threading bug in channels
+Update README with deployment instructions
+```
+
+## License
+
+By contributing, you agree that your contributions will be licensed under the MIT License.
+
+Thank you for contributing to Chat App!

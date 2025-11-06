@@ -48,6 +48,8 @@
 .env.development.local
 .env.test.local
 .env.production.local
+# But allow .env.example to be committed (it's a template)
+!.env.example
 
 # Ignore node_modules
 /node_modules
@@ -140,3 +142,7 @@ yarn-error.log*
 
 /app/assets/builds/*
 !/app/assets/builds/.keep
+
+# Ignore key files for decrypting credentials and more.
+/config/*.key
+

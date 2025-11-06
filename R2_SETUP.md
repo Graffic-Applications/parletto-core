@@ -1,6 +1,8 @@
-# Cloudflare R2 Setup Guide
+# Cloudflare R2 Setup Guide (Optional)
 
-This application uses Cloudflare R2 for storing organization icons. R2 is an S3-compatible object storage service.
+**Note**: This setup is **optional**. The application will automatically fall back to local file storage if R2 is not configured.
+
+This guide explains how to configure Cloudflare R2 for storing organization icons and user photos. R2 is an S3-compatible object storage service that provides scalable file storage.
 
 ## Prerequisites
 
@@ -27,6 +29,7 @@ This application uses Cloudflare R2 for storing organization icons. R2 is an S3-
 ### 3. Get Your R2 Endpoint URL
 
 Your R2 endpoint URL will be in the format:
+
 ```
 https://<account-id>.r2.cloudflarestorage.com
 ```
@@ -41,15 +44,7 @@ Add your R2 credentials to Rails encrypted credentials:
 bin/rails credentials:edit
 ```
 
-Add the following structure:
-
-```yaml
-r2:
-  access_key_id: YOUR_ACCESS_KEY_ID_HERE
-  secret_access_key: YOUR_SECRET_ACCESS_KEY_HERE
-  bucket: your-bucket-name
-  endpoint: https://your-account-id.r2.cloudflarestorage.com
-```
+**Tip**: See `config/credentials.example.yml` for a template showing the structure.
 
 Save and close the editor. Rails will encrypt these credentials automatically.
 
@@ -96,7 +91,9 @@ The application is configured to use R2 in production and development (if creden
 ### Development vs Production
 
 - **Development**: Will use R2 if credentials are set, otherwise falls back to local storage
-- **Production**: Uses R2 by default (ensure credentials are set!)
+- **Production**: Uses R2 if credentials are set, otherwise falls back to local storage in `/rails/storage/`
+
+**Important**: Without R2, files are stored locally on the server. Ensure you have adequate disk space and backup your storage directory regularly.
 
 ## How It Works
 
@@ -109,4 +106,3 @@ The application is configured to use R2 in production and development (if creden
 7. Icons appear in the organization sidebar automatically
 
 All GET and PUT requests to R2 are handled through presigned URLs generated on the server for security.
-

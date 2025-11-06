@@ -1,149 +1,212 @@
 # Chat App
 
-A modern chat application built with Ruby on Rails 8.1, featuring real-time messaging, user management, and responsive design.
+A modern chat application built with Ruby on Rails 8.1, featuring real-time messaging, organization management, channels, and thread-based conversations.
 
 ## Features
 
-- **User Management**: Create and manage users with name and email validation
-- **Chat Rooms**: Create and join different chat rooms with message history
-- **Real-time Messaging**: Send and receive messages in chat rooms
+- **User Management**: Secure user accounts with authentication and profile management
+- **Organizations**: Create and manage multiple organizations with custom branding
+- **Channels**: Public and private channels within organizations for team communication
+- **Direct Messages**: One-on-one conversations between users
+- **Real-time Messaging**: Instant message delivery via Action Cable WebSockets
+- **Threaded Conversations**: Reply to messages and participate in threaded discussions
+- **Mentions**: @mention users in messages to notify them
+- **Reactions**: Add emoji reactions to messages
+- **File Attachments**: Upload and share files with rich text formatting
+- **Rich Text Editor**: Format messages with Trix editor
 - **Responsive Design**: Mobile-first design that works on all devices
-- **Modern UI**: Clean, professional interface with smooth animations
+- **Modern UI**: Clean, professional interface with Tailwind CSS
 
 ## Technology Stack
 
 - **Ruby**: 3.4.7
 - **Rails**: 8.1.0
-- **Database**: SQLite3 (development)
-- **Frontend**: HTML5, CSS3, JavaScript (ES6+)
-- **Styling**: Custom CSS with modern design patterns
+- **Database**: SQLite3 (development/test), production-ready with SQLite
+- **Real-time**: Action Cable with Redis (production) or async (development)
+- **Frontend**: HTML5, CSS3, JavaScript (ES6+), Stimulus
+- **Styling**: Tailwind CSS
+- **File Storage**: Cloudflare R2 (optional, falls back to local storage)
+- **Deployment**: Docker + Kamal
+- **Background Jobs**: Solid Queue
+- **Caching**: Solid Cache
+
+## Prerequisites
+
+Before you begin, ensure you have the following installed:
+
+- **Ruby**: 3.4.7 or higher (use [rbenv](https://github.com/rbenv/rbenv) or [rvm](https://rvm.io/))
+- **Rails**: 8.1.0 or higher
+- **SQLite3**: Database (usually comes with macOS/Linux)
+- **Node.js**: For JavaScript dependencies
+- **Git**: For version control
+- **Docker** (optional): For containerized deployment
+- **Redis** (optional): For production Action Cable (required for multi-server deployments)
 
 ## Getting Started
 
-### Prerequisites
+### Local Development
 
-- Ruby 3.4.7 or higher
-- Rails 8.1.0 or higher
-- SQLite3 database
-- Git
+1. **Clone the repository:**
 
-### Installation
-
-1. Clone the repository:
    ```bash
    git clone <repository-url>
-   cd chat_app
+   cd rails-start
    ```
 
-2. Install dependencies:
+2. **Install Ruby dependencies:**
+
    ```bash
    bundle install
    ```
 
-3. Set up the database:
+3. **Install JavaScript dependencies:**
+
    ```bash
-   rails db:migrate
+   npm install
    ```
 
-4. Seed the database with sample data:
+4. **Set up the database:**
+
    ```bash
-   rails db:seed
+   bin/rails db:create
+   bin/rails db:migrate
+   bin/rails db:seed
    ```
 
-5. Start the server:
+5. **Start the development server:**
+
    ```bash
-   rails server
+   bin/dev
    ```
 
-6. Open your browser and visit `http://localhost:3000`
+   Or start individually:
+
+   ```bash
+   # Terminal 1: Rails server
+   bin/rails server
+
+   # Terminal 2: Tailwind CSS watcher (if needed)
+   bin/rails tailwindcss:watch
+   ```
+
+6. **Visit the application:**
+   Open your browser and visit `http://localhost:3000`
+
+### Quick Setup Script
+
+You can also use the setup script for a complete setup:
+
+```bash
+bin/setup
+```
+
+This will install dependencies, prepare the database, and start the development server.
 
 ## Usage
 
-### Creating a User
-1. Click "New User" in the navigation
-2. Fill in your name and email
-3. Click "Create User"
+### Creating an Account
 
-### Creating a Chat Room
-1. Click "New Chat Room" in the navigation
-2. Enter a name for your chat room
-3. Click "Create Chat Room"
+1. Navigate to the sign-up page
+2. Fill in your name, email, and password
+3. Click "Create Account"
+
+### Creating an Organization
+
+1. After signing up, you'll be prompted to create or join an organization
+2. Enter a name for your organization
+3. Your organization will automatically have a "General" channel
+
+### Working with Channels
+
+- **Public Channels**: Visible to all organization members
+- **Direct Messages**: One-on-one conversations
 
 ### Sending Messages
-1. Click on a chat room to enter it
-2. Type your message in the text area
-3. Click "Send Message"
+
+1. Select a channel or start a direct message
+2. Type your message in the rich text editor
+3. Use @mentions to notify specific users
+4. Add emoji reactions to messages
+5. Reply to messages to create threads
+
+### Features
+
+- **Threads**: Click "Reply" on any message to start a thread
+- **Mentions**: Type `@username` to mention someone
+- **Reactions**: Click the reaction button on messages
+- **File Uploads**: Drag and drop files or use the attachment button
+- **Organization Settings**: Customize your organization with icons and descriptions
 
 ## Architecture
 
 ### Models
-- **User**: Manages user accounts with name and email
-- **ChatRoom**: Represents chat rooms with messages
-- **Message**: Stores chat messages with user and room associations
+
+- **User**: User accounts with authentication and profiles
+- **Organization**: Groups that contain channels and members
+- **OrganizationMembership**: Links users to organizations with roles (owner/member)
+- **Channel**: Communication channels within organizations (public, private, or DM)
+- **ChannelMembership**: Tracks user membership and unread counts in channels
+- **Message**: Chat messages with rich text content and threading support
+- **Mention**: Tracks @mentions in messages
+- **Reaction**: Emoji reactions on messages
+- **ThreadParticipation**: Tracks user participation in message threads
+- **OrganizationInvitation**: Invites users to join organizations
 
 ### Controllers
-- **ChatRoomsController**: Handles chat room CRUD operations
-- **MessagesController**: Manages message creation
-- **UsersController**: Handles user registration
 
-### Views
-- **Layouts**: Application-wide layout with navigation
-- **Chat Rooms**: Index, show, and new views
-- **Users**: Registration form
-- **Messages**: Embedded in chat room views
+- **SessionsController**: Handles user authentication
+- **UsersController**: User registration and management
+- **OrganizationsController**: Organization CRUD and switching
+- **ChannelsController**: Channel management and direct messages
+- **MessagesController**: Message creation, threading, reactions
+- **OrganizationSettingsController**: Organization configuration
+- **UserSettingsController**: User profile management
+- **MentionsController**: Mention tracking and notifications
 
-## Database Schema
+### Real-time Communication
 
-```ruby
-# Users
-create_table "users" do |t|
-  t.string "name", null: false
-  t.string "email", null: false
-  t.datetime "created_at", null: false
-  t.datetime "updated_at", null: false
-  t.index ["email"], name: "index_users_on_email", unique: true
-end
+The application uses **Action Cable** for WebSocket connections:
 
-# Chat Rooms
-create_table "chat_rooms" do |t|
-  t.string "name", null: false
-  t.datetime "created_at", null: false
-  t.datetime "updated_at", null: false
-end
+- **Development**: Uses async adapter (single-process)
+- **Production**: Requires Redis for multi-server deployments
+- **Alternative**: Can use Solid Cable (SQLite-based) for single-server deployments
 
-# Messages
-create_table "messages" do |t|
-  t.text "content", null: false
-  t.bigint "user_id", null: false
-  t.bigint "chat_room_id", null: false
-  t.datetime "created_at", null: false
-  t.datetime "updated_at", null: false
-  t.index ["chat_room_id"], name: "index_messages_on_chat_room_id"
-  t.index ["user_id"], name: "index_messages_on_user_id"
-end
+See `config/cable.yml` for configuration details.
+
+## Deployment
+
+For detailed deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
+### Quick Deploy with Docker
+
+```bash
+# Build the image
+docker build -t chat_app .
+
+# Run with environment variables
+docker run -d -p 80:80 \
+  -e RAILS_MASTER_KEY=$(cat config/master.key) \
+  -e REDIS_URL=redis://redis:6379/1 \
+  chat_app
 ```
 
-## Routes
+### Deployment Options
 
-```ruby
-Rails.application.routes.draw do
-  root "chat_rooms#index"
-  
-  resources :users, only: [:new, :create]
-  resources :chat_rooms do
-    resources :messages, only: [:create]
-  end
-end
-```
+- **Kamal (Docker)**: Primary deployment method (see `config/deploy.yml`)
+- **Docker Compose**: For local testing
+- **Platform-as-a-Service**: Heroku, Railway, Render
+- **Self-hosted VPS**: Manual server setup
 
 ## Development
 
 ### Running Tests
+
 ```bash
 rails test
 ```
 
 ### Database Operations
+
 ```bash
 # Reset database
 rails db:reset
@@ -156,20 +219,49 @@ rails db:seed
 ```
 
 ### Code Quality
-The project follows Rails conventions and best practices:
-- RESTful routing
-- MVC architecture
-- Active Record associations
-- Form helpers and validations
-- Responsive design patterns
+
+The project uses:
+
+- **RuboCop**: Ruby code style checker (`bin/rubocop`)
+- **Brakeman**: Security vulnerability scanner (`bin/brakeman`)
+- **Bundler Audit**: Dependency vulnerability scanner (`bin/bundler-audit`)
+
+Run all checks:
+
+```bash
+bin/ci
+```
+
+### Environment Configuration
+
+- **Development**: Uses local storage, async Action Cable, SQLite
+- **Production**: Configured for R2 storage, Redis Action Cable, SSL
+
+See `.env.example` for available environment variables.
+
+## Configuration
+
+### Required Configuration
+
+- **RAILS_MASTER_KEY**: Rails encrypted credentials master key
+- **Database**: SQLite (configured in `config/database.yml`)
+
+### Optional Configuration
+
+- **Cloudflare R2**: For file storage (see [R2_SETUP.md](R2_SETUP.md))
+  - Credentials template: `config/credentials.example.yml`
+- **Redis**: For Action Cable in production (see `config/cable.yml`)
+- **SMTP**: For email invitations (see `config/environments/production.rb`)
+  - Credentials template: `config/credentials.example.yml`
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on:
+
+- Development setup
+- Code style
+- Testing requirements
+- Pull request process
 
 ## License
 
@@ -178,5 +270,14 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Acknowledgments
 
 - Built with [Ruby on Rails](https://rubyonrails.org/)
-- Inspired by modern chat applications
-- Designed for learning Rails development
+- Styled with [Tailwind CSS](https://tailwindcss.com/)
+- Real-time features powered by [Action Cable](https://guides.rubyonrails.org/action_cable_overview.html)
+- Rich text editing with [Trix](https://trix-editor.org/)
+
+## Support
+
+For issues and questions:
+
+- Open an issue on GitHub
+- Check the [DEPLOYMENT.md](DEPLOYMENT.md) for deployment help
+- Review [R2_SETUP.md](R2_SETUP.md) for file storage configuration
