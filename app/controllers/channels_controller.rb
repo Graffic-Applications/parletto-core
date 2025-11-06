@@ -23,15 +23,7 @@ class ChannelsController < ApplicationController
     @last_read_at = membership.last_read_at
     @membership = membership
 
-    # Load only the most recent 20 top-level messages for performance
-    @messages = @channel.messages
-                         .where(thread_root_id: nil)
-                         .includes(user: { photo_attachment: :blob })
-                         .order(created_at: :desc, id: :desc)
-                         .limit(20)
-                         .reverse
-    @oldest_message_id = @messages.first&.id
-    @has_more_messages = @oldest_message_id.present? && @channel.messages.where(thread_root_id: nil).where("id < ?", @oldest_message_id).exists?
+    load_channel_messages(@channel)
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
@@ -80,15 +72,7 @@ class ChannelsController < ApplicationController
     @last_read_at = membership.last_read_at
     @membership = membership
 
-    # Load only the most recent 20 top-level messages for performance
-    @messages = @channel.messages
-                         .where(thread_root_id: nil)
-                         .includes(user: { photo_attachment: :blob })
-                         .order(created_at: :desc, id: :desc)
-                         .limit(20)
-                         .reverse
-    @oldest_message_id = @messages.first&.id
-    @has_more_messages = @oldest_message_id.present? && @channel.messages.where(thread_root_id: nil).where("id < ?", @oldest_message_id).exists?
+    load_channel_messages(@channel)
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
@@ -261,6 +245,18 @@ class ChannelsController < ApplicationController
   end
 
   private
+
+  def load_channel_messages(channel, limit: 20)
+    # Load only the most recent top-level messages for performance
+    @messages = channel.messages
+                       .where(thread_root_id: nil)
+                       .includes(user: { photo_attachment: :blob })
+                       .order(created_at: :desc, id: :desc)
+                       .limit(limit)
+                       .reverse
+    @oldest_message_id = @messages.first&.id
+    @has_more_messages = @oldest_message_id.present? && channel.messages.where(thread_root_id: nil).where("id < ?", @oldest_message_id).exists?
+  end
 
   def set_channel
     @channel = current_organization.channels.find(params[:id])
