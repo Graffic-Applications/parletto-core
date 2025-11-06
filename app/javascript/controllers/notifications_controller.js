@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import { createConsumer } from "actioncable";
-import { updateReactionsDisplay } from "utils/reaction_updater";
+import { getStrategyForType } from "utils/notifications/strategies";
 
 export default class extends Controller {
   static targets = ["unreadBadge"];
@@ -65,187 +65,27 @@ export default class extends Controller {
   }
 
   handleNotification(data) {
-    switch (data.type) {
-      case "new_message":
-        this.handleNewMessage(data);
-        break;
-      case "mention":
-        this.handleMention(data);
-        break;
-      case "own_message":
-        this.handleOwnMessage(data);
-        break;
-      case "thread_reply":
-        this.handleThreadReply(data);
-        break;
-      case "own_thread_reply":
-        this.handleThreadReply(data);
-        break;
-      case "thread_unread_counts":
-        this.handleThreadUnreadCounts(data);
-        break;
-      case "new_channel":
-        this.handleNewChannel(data);
-        break;
-      case "unread_counts":
-        this.handleUnreadCounts(data);
-        break;
-      case "reaction_update":
-        this.handleReactionUpdate(data);
-        break;
-      default:
-        console.error("Unknown notification type:", data.type);
-    }
-  }
+    const StrategyClass = getStrategyForType(data.type);
 
-  handleNewMessage(data) {
-    const currentChannelId = this.getCurrentChannelId();
-
-    if (
-      currentChannelId &&
-      currentChannelId.toString() === data.channel_id.toString()
-    ) {
-      this.displayMessageInCurrentChannel(data);
-    }
-  }
-
-  handleThreadReply(data) {
-    const currentChannelId = this.getCurrentChannelId();
-    if (
-      !currentChannelId ||
-      currentChannelId.toString() !== data.channel_id.toString()
-    )
+    if (!StrategyClass) {
+      console.error("Unknown notification type:", data.type);
       return;
-
-    // Update the thread count in the message if available
-    if (data.replies_count !== undefined && data.root_message_id) {
-      this.updateThreadCount(
-        data.root_message_id,
-        data.replies_count,
-        data.channel_id
-      );
     }
 
-    // If thread panel for this root is open, append the reply
-    const panel = document.querySelector(
-      '[data-thread-panel-target="replies"]'
-    );
-    if (panel) {
-      const temp = document.createElement("div");
-      temp.innerHTML = data.message_html;
-      const node = temp.firstElementChild;
-      if (node) panel.appendChild(node);
+    // Create strategy instance with controller context
+    const context = {
+      application: this.application,
+      subscription: this.subscription,
+      unreadCounts: this.unreadCounts,
+      updateThreadCount: this.updateThreadCount.bind(this),
+      markThreadAsRead: this.markThreadAsRead.bind(this),
+      updateUnreadBadge: this.updateUnreadBadge.bind(this),
+    };
 
-      // If thread panel is open, automatically mark it as read
-      const panelRoot = panel.closest('[data-thread-panel-root="true"]');
-      if (panelRoot) {
-        const rootMessageId = panelRoot.dataset.threadPanelRootMessageIdValue;
-        if (rootMessageId === data.root_message_id?.toString()) {
-          this.markThreadAsRead(data.channel_id, data.root_message_id);
-        }
-      }
-    }
+    const strategy = new StrategyClass(context);
+    strategy.handle(data);
   }
 
-  handleThreadUnreadCounts(data) {
-    // Check if thread panel is currently open for this root message
-    const panelRoot = document.querySelector('[data-thread-panel-root="true"]');
-    if (panelRoot) {
-      const openRootMessageId = panelRoot.dataset.threadPanelRootMessageIdValue;
-      if (openRootMessageId === data.root_message_id?.toString()) {
-        // Thread is currently open, don't show badge
-        const rootId = data.root_message_id;
-        const container = document.querySelector(
-          `[data-message-id='${rootId}']`
-        );
-        if (container) {
-          const threadLinkContainer = container.querySelector(".mt-2");
-          if (threadLinkContainer) {
-            const btn = threadLinkContainer.querySelector(
-              "button[data-controller*='thread-panel']"
-            );
-            if (btn) {
-              const badge = btn.querySelector("span.inline-flex.bg-teal-600");
-              if (badge) {
-                badge.classList.add("hidden");
-                badge.style.display = "none";
-              }
-            }
-          }
-        }
-        return;
-      }
-    }
-
-    // Thread is not open, update badge normally
-    const rootId = data.root_message_id;
-    const unread = data.unread_count || 0;
-    const container = document.querySelector(`[data-message-id='${rootId}']`);
-    if (!container) return;
-
-    // Find the "View thread" button specifically (not the hover menu button)
-    // Look for the button inside the div.mt-2 container that contains "View thread" text
-    const threadLinkContainer = container.querySelector(".mt-2");
-    if (!threadLinkContainer) return;
-
-    const btn = threadLinkContainer.querySelector(
-      "button[data-controller*='thread-panel']"
-    );
-    if (!btn) return;
-
-    // Find or create small badge span
-    let badge = btn.querySelector("span.inline-flex.bg-teal-600");
-
-    if (unread > 0) {
-      if (!badge) {
-        badge = document.createElement("span");
-        badge.className =
-          "ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-teal-600 text-white";
-        btn.appendChild(badge);
-      }
-      badge.textContent = unread.toString();
-      badge.classList.remove("hidden");
-      badge.style.display = "";
-    } else {
-      // Hide badge when unread is 0
-      if (badge) {
-        badge.classList.add("hidden");
-        badge.style.display = "none";
-      }
-    }
-  }
-
-  handleMention(data) {
-    const currentChannelId = this.getCurrentChannelId();
-
-    if (
-      currentChannelId &&
-      currentChannelId.toString() === data.channel_id.toString()
-    ) {
-      this.displayMessageInCurrentChannel(data);
-    } else {
-      // Show special mention notification
-      this.showMentionNotification(data);
-    }
-  }
-
-  handleOwnMessage(data) {
-    this.displayMessageInCurrentChannel(data);
-  }
-
-  handleNewChannel(data) {
-    // New channel created - could add to sidebar in the future
-  }
-
-  handleUnreadCounts(data) {
-    // Initialize unread counts from server
-    this.unreadCounts = data.counts || {};
-
-    // Update all badges
-    Object.entries(this.unreadCounts).forEach(([channelId, count]) => {
-      this.updateUnreadBadge(channelId, count);
-    });
-  }
 
   updateUnreadBadge(channelId, count) {
     const badge = this.unreadBadgeTargets.find(
@@ -266,201 +106,6 @@ export default class extends Controller {
     }
   }
 
-  getCurrentChannelId() {
-    // Try to find the current channel ID from the channel controller
-    const channelElement = document.querySelector(
-      '[data-controller*="channel"]'
-    );
-
-    if (channelElement) {
-      const channelController =
-        this.application.getControllerForElementAndIdentifier(
-          channelElement,
-          "channel"
-        );
-      if (channelController && channelController.channelIdValue) {
-        return channelController.channelIdValue;
-      }
-    }
-
-    // Fallback: try to extract from URL
-    const pathMatch = window.location.pathname.match(/\/channels\/(\d+)/);
-    const channelId = pathMatch ? parseInt(pathMatch[1]) : null;
-    return channelId;
-  }
-
-  displayMessageInCurrentChannel(data) {
-    // Find the message-list controller to display the message
-    const messageListElement = document.querySelector(
-      '[data-controller*="message-list"]'
-    );
-
-    const messageListController = messageListElement
-      ? this.application.getControllerForElementAndIdentifier(
-          messageListElement,
-          "message-list"
-        )
-      : null;
-
-    // Also find channel controller for backward compatibility methods
-    const channelElement = document.querySelector(
-      '[data-controller*="channel"]'
-    );
-
-    const channelController = channelElement
-      ? this.application.getControllerForElementAndIdentifier(
-          channelElement,
-          "channel"
-        )
-      : null;
-
-    if (messageListController) {
-      // Use the server-rendered HTML if available, otherwise fall back to client rendering
-      const messageHtml = data.message_html || this.renderMessage(data);
-
-      // Call the message-list controller's message handling methods
-      messageListController.removeNoMessagesPlaceholder();
-
-      // Find the messages container and add the new message
-      const messagesContainer =
-        messageListController.messagesTarget.querySelector(".space-y-4");
-
-      if (messagesContainer) {
-        // Create a temporary container to parse the HTML
-        const tempDiv = document.createElement("div");
-        tempDiv.innerHTML = messageHtml;
-
-        // Get the actual message element
-        const messageElement = tempDiv.firstElementChild;
-
-        if (messageElement) {
-          // Check if there's a demarcation line and add message after it
-          const demarcationLine = messagesContainer.querySelector(
-            '[data-demarcation="new-messages"]'
-          );
-
-          if (demarcationLine) {
-            // Add message after the demarcation line
-            demarcationLine.parentNode.insertBefore(
-              messageElement,
-              demarcationLine.nextSibling
-            );
-          } else {
-            // No demarcation line, add to end
-            messagesContainer.appendChild(messageElement);
-          }
-
-          // Mark channel as read since user is viewing it and saw the message
-          if (this.subscription && data.channel_id) {
-            this.subscription.perform("mark_as_read", {
-              channel_id: data.channel_id,
-            });
-          }
-
-          // Scroll to bottom after adding the message
-          if (channelController) {
-            setTimeout(() => {
-              channelController.scrollToBottom();
-            }, 100);
-          }
-        }
-      } else {
-        // Messages container not found - likely on a different page layout
-      }
-    } else {
-      // Message-list controller not found - likely on new_dm page or channel list
-      // This is expected and not an error
-    }
-  }
-
-  showMentionNotification(data) {
-    // Create a mention notification with special styling
-    const notification = document.createElement("div");
-    notification.className =
-      "bg-teal-50 border border-teal-200 rounded-lg shadow-lg p-4 mb-2 cursor-pointer hover:bg-teal-100 transition-colors";
-    notification.innerHTML = `
-      <div class="flex items-start gap-3">
-        <div class="flex-shrink-0">
-          <div class="w-8 h-8 bg-teal-600 text-white rounded-full flex items-center justify-center text-sm font-bold">
-            @
-          </div>
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-1">
-            <span class="text-sm font-medium text-teal-900">#${
-              data.channel_name
-            }</span>
-            <span class="text-xs text-teal-600">${new Date(
-              data.timestamp
-            ).toLocaleTimeString()}</span>
-            <span class="text-xs bg-teal-200 text-teal-800 px-2 py-1 rounded-full font-medium">
-              Mention
-            </span>
-          </div>
-          <p class="text-sm text-teal-700 mb-1">
-            <strong>${data.sender_name}</strong> mentioned you: ${
-      data.message_preview
-    }
-          </p>
-        </div>
-      </div>
-    `;
-
-    // Add click handler to navigate to channel
-    notification.addEventListener("click", () => {
-      window.location.href = `/channels/${data.channel_id}`;
-    });
-
-    // Add to notifications container (if it exists)
-    this.addToNotificationsContainer(notification);
-  }
-
-  addToNotificationsContainer(notification) {
-    // Try to find a notifications container, or create a simple toast
-    let container = document.querySelector(
-      '[data-notifications-target="container"]'
-    );
-
-    if (!container) {
-      // Create a simple toast container
-      container = document.createElement("div");
-      container.className = "fixed top-4 right-4 z-50 space-y-2";
-      container.setAttribute("data-notifications-target", "container");
-      document.body.appendChild(container);
-    }
-
-    container.appendChild(notification);
-
-    // Auto-remove after 5 seconds
-    setTimeout(() => {
-      if (notification.parentNode) {
-        notification.parentNode.removeChild(notification);
-      }
-    }, 5000);
-  }
-
-  renderMessage(data) {
-    // Create a simple message HTML structure
-    // This should match the format expected by the message partial
-    return `
-      <div class="flex items-start space-x-3 p-4 hover:bg-gray-50">
-        <div class="flex-shrink-0">
-          <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-            ${data.sender_name.charAt(0).toUpperCase()}
-          </div>
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center space-x-2">
-            <p class="text-sm font-medium text-gray-900">${data.sender_name}</p>
-            <p class="text-xs text-gray-500">${new Date(
-              data.timestamp
-            ).toLocaleTimeString()}</p>
-          </div>
-          <p class="text-sm text-gray-800 mt-1">${data.message_preview}</p>
-        </div>
-      </div>
-    `;
-  }
 
   async markThreadAsRead(channelId, rootMessageId) {
     try {
@@ -573,15 +218,4 @@ export default class extends Controller {
     }
   }
 
-  handleReactionUpdate(data) {
-    const currentChannelId = this.getCurrentChannelId();
-
-    // Only update if we're in the same channel
-    if (
-      currentChannelId &&
-      currentChannelId.toString() === data.channel_id.toString()
-    ) {
-      updateReactionsDisplay(data.message_id, data.reactions_html || "");
-    }
-  }
 }

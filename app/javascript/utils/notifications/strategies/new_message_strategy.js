@@ -1,0 +1,84 @@
+import { BaseNotificationStrategy } from "utils/notifications/strategies/base_strategy";
+import {
+  getMessageListController,
+  getChannelController,
+  parseHtmlElement,
+  appendMessageToContainer,
+} from "utils/notifications/dom_utils";
+
+/**
+ * Strategy for handling new_message notifications.
+ */
+export class NewMessageStrategy extends BaseNotificationStrategy {
+  handle(data) {
+    if (!this.shouldProcessForCurrentChannel(data)) {
+      return;
+    }
+
+    this.displayMessageInCurrentChannel(data);
+  }
+
+  displayMessageInCurrentChannel(data) {
+    const messageListController = getMessageListController(this.application);
+    const channelController = getChannelController(this.application);
+
+    if (!messageListController) {
+      // Message-list controller not found - likely on new_dm page or channel list
+      return;
+    }
+
+    // Use the server-rendered HTML if available, otherwise fall back to client rendering
+    const messageHtml = data.message_html || this.renderMessage(data);
+
+    // Call the message-list controller's message handling methods
+    messageListController.removeNoMessagesPlaceholder();
+
+    // Find the messages container and add the new message
+    const messagesContainer =
+      messageListController.messagesTarget.querySelector(".space-y-4");
+
+    if (messagesContainer) {
+      const messageElement = parseHtmlElement(messageHtml);
+
+      if (messageElement) {
+        appendMessageToContainer(messageElement, messagesContainer);
+
+        // Mark channel as read since user is viewing it and saw the message
+        if (this.subscription && data.channel_id) {
+          this.subscription.perform("mark_as_read", {
+            channel_id: data.channel_id,
+          });
+        }
+
+        // Scroll to bottom after adding the message
+        if (channelController) {
+          setTimeout(() => {
+            channelController.scrollToBottom();
+          }, 100);
+        }
+      }
+    }
+  }
+
+  renderMessage(data) {
+    // Create a simple message HTML structure
+    return `
+      <div class="flex items-start space-x-3 p-4 hover:bg-gray-50">
+        <div class="shrink-0">
+          <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+            ${data.sender_name.charAt(0).toUpperCase()}
+          </div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center space-x-2">
+            <p class="text-sm font-medium text-gray-900">${data.sender_name}</p>
+            <p class="text-xs text-gray-500">${new Date(
+              data.timestamp
+            ).toLocaleTimeString()}</p>
+          </div>
+          <p class="text-sm text-gray-800 mt-1">${data.message_preview}</p>
+        </div>
+      </div>
+    `;
+  }
+}
