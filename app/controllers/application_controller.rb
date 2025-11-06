@@ -113,21 +113,6 @@ class ApplicationController < ActionController::Base
 
   def load_organizations_for_sidebar
     @user_organizations = current_user.organizations.includes(:organization_memberships, icon_attachment: :blob).order(:name)
-    # Pre-generate icon URLs for organizations that have icons (batch optimized)
-    @organization_icon_urls = {}
-    # Filter organizations with attached icons first, then generate URLs
-    @user_organizations.select { |org| org.icon.attached? }.each do |org|
-      icon_url = PresignedUrlService.generate_for_organization_icon(organization: org)
-      @organization_icon_urls[org.id] = icon_url&.dig(:url) if icon_url
-    end
-
-    # Pre-generate current user photo URL for avatar in sidebar
-    if current_user.photo.attached?
-      photo_url = PresignedUrlService.generate_for_user_photo(user: current_user)
-      @current_user_photo_url = photo_url&.dig(:url)
-    else
-      @current_user_photo_url = nil
-    end
   end
 
   def onboarding_page?

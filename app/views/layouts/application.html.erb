@@ -55,7 +55,7 @@
             <div class="flex-1 overflow-y-auto py-2 space-y-2 overflow-hidden">
               <% if @user_organizations&.any? %>
                 <% @user_organizations.each do |organization| %>
-                  <% icon_url = @organization_icon_urls&.dig(organization.id) %>
+                  <% icon_url = organization_icon_url(organization) %>
                   <div class="group" data-controller="global-tooltip" data-global-tooltip-content-value="<%= organization.name %>" data-global-tooltip-position-value="right">
                     <button data-action="click->organizations#switchOrganizationFromSidebar mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" 
                             data-url="<%= switch_organization_path(organization) %>"
@@ -101,8 +101,8 @@
               <!-- User Avatar Link to Settings -->
               <div class="relative group" data-controller="global-tooltip" data-global-tooltip-content-value="<%= current_user.name %>" data-global-tooltip-position-value="right">
                 <%= link_to user_settings_path, class: "block w-12 h-12 mx-auto rounded-full flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-teal-600 hover:bg-teal-500 overflow-hidden", data: { action: "mouseenter->global-tooltip#show mouseleave->global-tooltip#hide", user_avatar: "true" } do %>
-                  <% if @current_user_photo_url.present? %>
-                    <img src="<%= @current_user_photo_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover" data-user-avatar-image="true">
+                  <% if (photo_url = user_photo_url_for(current_user)).present? %>
+                    <img src="<%= photo_url %>" alt="<%= current_user.name %>" class="w-full h-full object-cover" data-user-avatar-image="true">
                   <% else %>
                     <span data-user-avatar-initials="true"><%= current_user.name.first.upcase %></span>
                   <% end %>
