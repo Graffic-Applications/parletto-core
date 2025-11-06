@@ -238,7 +238,7 @@ class ChannelsController < ApplicationController
                         .update_all("unread_count = unread_count + 1")
 
         # Broadcast notification
-        broadcast_message_notification(message)
+        MessageNotificationService.broadcast(message: message, organization: current_organization)
       end
     end
 
@@ -279,58 +279,5 @@ class ChannelsController < ApplicationController
         created_at: channel.created_at.iso8601
       })
     end
-  end
-
-  def broadcast_message_notification(message)
-    current_organization.users.find_each do |user|
-      if user.id == message.user_id
-        NotificationsChannel.broadcast_to(user, {
-          type: "own_message",
-          channel_id: message.channel.id,
-          channel_name: message.channel.name,
-          message_preview: message.content.to_plain_text.truncate(50),
-          sender_name: message.user.name,
-          timestamp: message.created_at.iso8601,
-          message_html: render_message(message)
-        })
-      else
-        is_mentioned = message.mentions.exists?(user: user)
-
-        # Check if channel is muted for this user (mentions bypass mute)
-        membership = ChannelMembership.find_by(user: user, channel: message.channel)
-        is_muted = membership&.muted || false
-
-        # Skip notification if muted and not mentioned
-        next if is_muted && !is_mentioned
-
-        notification_type = is_mentioned ? "mention" : "new_message"
-
-        NotificationsChannel.broadcast_to(user, {
-          type: notification_type,
-          channel_id: message.channel.id,
-          channel_name: message.channel.name,
-          message_preview: message.content.to_plain_text.truncate(50),
-          sender_name: message.user.name,
-          timestamp: message.created_at.iso8601,
-          message_html: render_message(message),
-          is_mention: is_mentioned
-        })
-      end
-    end
-
-    # Send updated unread counts
-    current_organization.users.where.not(id: current_user.id).find_each do |user|
-      NotificationsChannel.broadcast_to(user, {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels
-      })
-    end
-  end
-
-  def render_message(message)
-    ApplicationController.render(
-      partial: "messages/message",
-      locals: { message: message }
-    )
   end
 end

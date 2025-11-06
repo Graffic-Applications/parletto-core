@@ -60,7 +60,7 @@ class MessagesController < ApplicationController
                         .update_all("unread_count = unread_count + 1")
 
       # Broadcast notification to organization members only
-      broadcast_notification_to_organization_members(@message)
+      MessageNotificationService.broadcast(message: @message, organization: current_organization)
 
       respond_to do |format|
         format.html { redirect_to @channel }
@@ -266,54 +266,6 @@ class MessagesController < ApplicationController
     )
   end
 
-  def broadcast_notification_to_organization_members(message)
-    # Get all organization members for broadcasting
-    current_organization.users.find_each do |user|
-      if user.id == message.user_id
-        # Send to sender with a different type to display in current room
-        NotificationsChannel.broadcast_to(user, {
-          type: "own_message",
-          channel_id: message.channel.id,
-          channel_name: message.channel.name,
-          message_preview: message.content.to_plain_text.truncate(50),
-          sender_name: message.user.name,
-          timestamp: message.created_at.iso8601,
-          message_html: render_message(message) # Include the full HTML for display
-        })
-      else
-        # Check if this user was mentioned by looking at the mentions directly
-        is_mentioned = message.mentions.exists?(user: user)
-
-        # Check if channel is muted for this user (mentions bypass mute)
-        membership = ChannelMembership.find_by(user: user, channel: message.channel)
-        is_muted = membership&.muted || false
-
-        # Skip notification if muted and not mentioned
-        next if is_muted && !is_mentioned
-
-        notification_type = is_mentioned ? "mention" : "new_message"
-
-        NotificationsChannel.broadcast_to(user, {
-          type: notification_type,
-          channel_id: message.channel.id,
-          channel_name: message.channel.name,
-          message_preview: message.content.to_plain_text.truncate(50),
-          sender_name: message.user.name,
-          timestamp: message.created_at.iso8601,
-          message_html: render_message(message), # Include the full HTML for display
-          is_mention: is_mentioned
-        })
-      end
-    end
-
-    # Send updated unread counts to all organization members who are not the sender
-    current_organization.users.where.not(id: current_user.id).find_each do |user|
-      NotificationsChannel.broadcast_to(user, {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels
-      })
-    end
-  end
 
   def broadcast_thread_reply(root_message, reply)
     root_id = root_message.id
