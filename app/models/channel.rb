@@ -17,4 +17,39 @@ class Channel < ApplicationRecord
 
   scope :direct_messages, -> { where(kind: kinds[:dm]) }
   scope :non_direct, -> { where.not(kind: kinds[:dm]) }
+
+  # Find a DM channel with exactly the given member IDs
+  scope :with_exact_members, ->(member_ids) {
+    joins(:channel_memberships)
+      .where(channel_memberships: { user_id: member_ids })
+      .group("channels.id")
+      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
+  }
+
+  # Find or create a direct message channel with given members
+  # @param member_ids [Array<Integer>] Array of user IDs
+  # @param organization [Organization] The organization to create the DM in
+  # @return [Channel] The found or newly created DM channel
+  def self.find_or_create_dm(member_ids, organization)
+    member_ids = Array(member_ids).map(&:to_i).uniq.sort
+
+    # Find existing DM with exactly these members
+    existing = organization.channels
+      .direct_messages
+      .with_exact_members(member_ids)
+      .first
+
+    return existing if existing
+
+    # Create new DM channel
+    channel = organization.channels.build(kind: :dm)
+    return nil unless channel.save
+
+    # Create memberships for all members
+    member_ids.each do |user_id|
+      ChannelMembership.create!(channel: channel, user_id: user_id)
+    end
+
+    channel
+  end
 end

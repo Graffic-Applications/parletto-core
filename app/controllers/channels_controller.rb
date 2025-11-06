@@ -121,14 +121,10 @@ class ChannelsController < ApplicationController
     # Only check for 1-on-1 DMs (exactly 2 members)
     return render json: { exists: false } if member_ids.size != 2
 
-    # Optimized query: find DM channels with exactly these 2 members
-    # Uses DISTINCT to ensure we count unique users, and requires both members to be present
+    # Find DM channels with exactly these members using model scope
     existing = current_organization.channels
       .direct_messages
-      .joins(:channel_memberships)
-      .where(channel_memberships: { user_id: member_ids })
-      .group("channels.id")
-      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
+      .with_exact_members(member_ids)
       .first
 
     if existing
@@ -171,31 +167,16 @@ class ChannelsController < ApplicationController
     end
 
     # Ensure all members belong to current organization
-    org_user_ids = current_organization.users.where(id: member_ids).pluck(:id)
-    if org_user_ids.sort != member_ids.sort
+    org_user_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
+    if org_user_ids != member_ids.sort
       return render_error(errors: "Invalid members", status: :unprocessable_entity)
     end
 
-    # Try to find an existing DM with exactly this membership set
-    # Optimized query: ensures both distinct user count and total membership count match
-    existing = current_organization.channels
-      .direct_messages
-      .joins(:channel_memberships)
-      .where(channel_memberships: { user_id: member_ids })
-      .group("channels.id")
-      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
-      .first
+    # Find or create DM channel using model method
+    channel = Channel.find_or_create_dm(member_ids, current_organization)
 
-    channel = existing
     unless channel
-      channel = current_organization.channels.build(kind: :dm)
-      if channel.save
-        member_ids.each do |uid|
-          ChannelMembership.create!(channel: channel, user_id: uid)
-        end
-      else
-        return render_error(errors: channel.errors.full_messages, status: :unprocessable_entity)
-      end
+      return render_error(errors: "Failed to create direct message channel", status: :unprocessable_entity)
     end
 
     # Ensure current user has membership
