@@ -226,7 +226,11 @@ class ChannelsController < ApplicationController
 
       if message.save
         # Parse and create mentions
-        create_mentions(message)
+        MentionParserService.parse_and_create(
+          message: message,
+          organization: current_organization,
+          sender_user: current_user
+        )
 
         # Increment unread count for other members
         ChannelMembership.where(channel: channel)
@@ -274,29 +278,6 @@ class ChannelsController < ApplicationController
         channel_name: channel.name,
         created_at: channel.created_at.iso8601
       })
-    end
-  end
-
-  def create_mentions(message)
-    # Extract mentions from ActionText HTML content
-    # Trix stores mentions as <span class="mention">@username</span>
-    html_content = message.content.to_s
-    doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-
-    # Find all spans with mention class
-    mention_spans = doc.css("span.mention")
-
-    mention_spans.each do |span|
-      # Extract text content and remove @ symbol
-      mention_text = span.text.strip.gsub(/^@/, "")
-      next if mention_text.blank?
-
-      # Find user by name in the current organization
-      user = current_organization.users.find_by(name: mention_text)
-      if user && user != current_user
-        # Create mention record in mentions table
-        message.mentions.find_or_create_by(user: user)
-      end
     end
   end
 

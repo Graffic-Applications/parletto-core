@@ -34,7 +34,6 @@ class MessagesController < ApplicationController
   end
 
   def create
-    Rails.logger.info "MessagesController#create called with params: #{params.inspect}"
     @message = Message.new(message_params)
     @message.user = current_user
     @channel = current_organization.channels.find(params[:channel_id])
@@ -49,7 +48,11 @@ class MessagesController < ApplicationController
 
     if @message.save
       # Parse and create mentions
-      create_mentions(@message)
+      MentionParserService.parse_and_create(
+        message: @message,
+        organization: current_organization,
+        sender_user: current_user
+      )
 
       # Atomically increment unread count for all memberships in this room except the sender
       ChannelMembership.where(channel: @channel)
@@ -58,8 +61,6 @@ class MessagesController < ApplicationController
 
       # Broadcast notification to organization members only
       broadcast_notification_to_organization_members(@message)
-
-      Rails.logger.info "MessagesController: Broadcast completed"
 
       respond_to do |format|
         format.html { redirect_to @channel }
@@ -107,7 +108,11 @@ class MessagesController < ApplicationController
 
     if @message.save
       # Mentions within thread reply
-      create_mentions(@message)
+      MentionParserService.parse_and_create(
+        message: @message,
+        organization: current_organization,
+        sender_user: current_user
+      )
 
       # Ensure participation for sender and root author
       ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
@@ -255,100 +260,17 @@ class MessagesController < ApplicationController
   end
 
   def render_message(message)
-    Rails.logger.info "Rendering message HTML for message #{message.id}"
-    html = ApplicationController.render(
+    ApplicationController.render(
       partial: "messages/message",
       locals: { message: message }
     )
-    Rails.logger.info "Rendered HTML length: #{html.length}"
-    html
-  end
-
-  def create_mentions(message)
-    # Extract mentions from ActionText HTML content
-    html_content = message.content.to_s
-    Rails.logger.info "=== CREATE_MENTIONS DEBUG ==="
-    Rails.logger.info "Message ID: #{message.id}"
-    Rails.logger.info "HTML Content: #{html_content.inspect}"
-
-    return if html_content.blank?
-
-    doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-
-    # Try multiple selectors - Trix might store mentions differently
-    mention_spans = doc.css("span.mention")
-    Rails.logger.info "Found #{mention_spans.count} mention spans with class 'mention'"
-
-    # Also check for spans with mention attribute (Trix custom attribute)
-    mention_attrs = doc.css('span[data-trix-attribute="mention"], span[mention]')
-    Rails.logger.info "Found #{mention_attrs.count} spans with mention attribute"
-
-    # Check for any span containing @
-    all_spans = doc.css("span")
-    Rails.logger.info "Total spans: #{all_spans.count}"
-    all_spans.each_with_index do |span, i|
-      if span.text.include?("@")
-        Rails.logger.info "Span #{i}: class=#{span['class']}, text=#{span.text.inspect}, attributes=#{span.attributes.keys}"
-      end
-    end
-
-    # Combine both approaches
-    all_mentions = mention_spans + mention_attrs
-
-    all_mentions.each do |span|
-      # Extract text content and remove @ symbol
-      mention_text = span.text.strip.gsub(/^@/, "")
-      Rails.logger.info "Processing mention text: #{mention_text.inspect}"
-      next if mention_text.blank?
-
-      # Find user by name in the current organization
-      user = current_organization.users.find_by(name: mention_text)
-      if user
-        Rails.logger.info "Found user: #{user.name} (ID: #{user.id})"
-        if user != current_user
-          # Create mention record in mentions table
-          mention = message.mentions.find_or_create_by(user: user)
-          Rails.logger.info "Created/found mention: #{mention.inspect}"
-        else
-          Rails.logger.info "Skipping self-mention"
-        end
-      else
-        Rails.logger.info "User not found for mention text: #{mention_text.inspect}"
-      end
-    end
-
-    # Fallback: if no mention spans found, try parsing plain text
-    # This handles cases where Trix might not persist the mention attribute
-    if all_mentions.empty?
-      Rails.logger.info "No mention spans found, falling back to plain text parsing"
-      content_text = message.content.to_plain_text
-      mention_pattern = /@([\w]+(?:\s+[\w]+)*)/
-      mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq
-
-      mentioned_usernames.each do |username|
-        username = username.strip
-        next if username.blank?
-
-        user = current_organization.users.find_by(name: username)
-        if user && user != current_user
-          mention = message.mentions.find_or_create_by(user: user)
-          Rails.logger.info "Created mention from plain text: #{mention.inspect}"
-        end
-      end
-    end
-
-    Rails.logger.info "=== END CREATE_MENTIONS DEBUG ==="
   end
 
   def broadcast_notification_to_organization_members(message)
-    Rails.logger.info "=== BROADCASTING MESSAGE TO ORGANIZATION MEMBERS ==="
-    Rails.logger.info "Message: #{message.content} from #{message.user.name}"
-
     # Get all organization members for broadcasting
     current_organization.users.find_each do |user|
       if user.id == message.user_id
         # Send to sender with a different type to display in current room
-        Rails.logger.info "Sending own_message to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: "own_message",
           channel_id: message.channel.id,
@@ -371,7 +293,6 @@ class MessagesController < ApplicationController
 
         notification_type = is_mentioned ? "mention" : "new_message"
 
-        Rails.logger.info "Sending #{notification_type} to user #{user.id}"
         NotificationsChannel.broadcast_to(user, {
           type: notification_type,
           channel_id: message.channel.id,
@@ -392,8 +313,6 @@ class MessagesController < ApplicationController
         counts: user.unread_counts_for_channels
       })
     end
-
-    Rails.logger.info "=== BROADCASTING COMPLETED ==="
   end
 
   def broadcast_thread_reply(root_message, reply)
