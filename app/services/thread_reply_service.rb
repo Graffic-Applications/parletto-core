@@ -60,7 +60,7 @@ class ThreadReplyService
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
       if tp.user_id == @message.user_id
-        NotificationsChannel.broadcast_to(tp.user, {
+        NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "own_thread_reply",
           channel_id: @message.channel.id,
           root_message_id: root_id,
@@ -80,7 +80,7 @@ class ThreadReplyService
         # Skip notification if muted and not mentioned
         next if is_muted && !is_mentioned
 
-        NotificationsChannel.broadcast_to(tp.user, {
+        NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_reply",
           channel_id: @message.channel.id,
           root_message_id: root_id,
@@ -92,7 +92,7 @@ class ThreadReplyService
         })
 
         # Send updated unread count for this thread
-        NotificationsChannel.broadcast_to(tp.user, {
+        NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_unread_counts",
           root_message_id: root_id,
           unread_count: tp.reload.unread_count

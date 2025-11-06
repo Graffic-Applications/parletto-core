@@ -31,7 +31,7 @@ class MessageNotificationService
   end
 
   def broadcast_own_message(user)
-    NotificationsChannel.broadcast_to(user, {
+    NotificationBroadcaster.deliver(user: user, payload: {
       type: "own_message",
       channel_id: message.channel.id,
       channel_name: message.channel.name,
@@ -46,7 +46,7 @@ class MessageNotificationService
     is_mentioned = message.mentions.exists?(user: user)
     notification_type = is_mentioned ? "mention" : "new_message"
 
-    NotificationsChannel.broadcast_to(user, {
+    NotificationBroadcaster.deliver(user: user, payload: {
       type: notification_type,
       channel_id: message.channel.id,
       channel_name: message.channel.name,
@@ -69,7 +69,7 @@ class MessageNotificationService
 
   def broadcast_unread_counts
     organization.users.where.not(id: sender.id).find_each do |user|
-      NotificationsChannel.broadcast_to(user, {
+      NotificationBroadcaster.deliver(user: user, payload: {
         type: "unread_counts",
         counts: user.unread_counts_for_channels
       })

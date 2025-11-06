@@ -253,7 +253,7 @@ class ChannelsController < ApplicationController
 
   def broadcast_new_channel_to_organization_members(channel)
     current_organization.users.find_each do |user|
-      NotificationsChannel.broadcast_to(user, {
+      NotificationBroadcaster.deliver(user: user, payload: {
         type: "new_channel",
         channel_id: channel.id,
         channel_name: channel.name,

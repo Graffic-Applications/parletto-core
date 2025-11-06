@@ -118,7 +118,7 @@ class MessagesController < ApplicationController
     participation.update!(unread_count: 0, last_read_at: Time.current)
 
     # Send updated thread unread count to the client so the badge disappears
-    NotificationsChannel.broadcast_to(current_user, {
+    NotificationBroadcaster.deliver(user: current_user, payload: {
       type: "thread_unread_counts",
       root_message_id: @root_message.id,
       unread_count: 0
@@ -253,7 +253,7 @@ class MessagesController < ApplicationController
 
     # Broadcast to all organization members
     current_organization.users.find_each do |user|
-      NotificationsChannel.broadcast_to(user, {
+      NotificationBroadcaster.deliver(user: user, payload: {
         type: "reaction_update",
         message_id: message.id,
         channel_id: message.channel.id,
