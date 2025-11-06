@@ -35,41 +35,27 @@ class MessagesController < ApplicationController
 
   def create
     @message = Message.new(message_params)
-    @message.user = current_user
     @channel = current_organization.channels.find(params[:channel_id])
-    @message.channel = @channel
 
-    # Verify user has access to this channel
-    unless current_user.channel_memberships.exists?(channel: @channel)
-      flash[:danger] = "You don't have access to this channel."
-      redirect_to channels_path
-      return
-    end
+    result = MessageCreationService.create(
+      message: @message,
+      user: current_user,
+      channel: @channel,
+      organization: current_organization
+    )
 
-    if @message.save
-      # Parse and create mentions
-      MentionParserService.parse_and_create(
-        message: @message,
-        organization: current_organization,
-        sender_user: current_user
-      )
-
-      # Atomically increment unread count for all memberships in this room except the sender
-      ChannelMembership.where(channel: @channel)
-                        .where.not(user: current_user)
-                        .update_all("unread_count = unread_count + 1")
-
-      # Broadcast notification to organization members only
-      MessageNotificationService.broadcast(message: @message, organization: current_organization)
-
+    if result.success
       respond_to do |format|
         format.html { redirect_to @channel }
         format.json { render json: { success: true, message: @message } }
       end
     else
       respond_to do |format|
-        format.html { redirect_to @channel, alert: "Message could not be created." }
-        format.json { render json: { success: false, errors: @message.errors.full_messages } }
+        format.html do
+          flash[:danger] = result.error || "Message could not be created."
+          redirect_to result.error ? channels_path : @channel
+        end
+        format.json { render json: { success: false, errors: result.errors || [ result.error ] } }
       end
     end
   end
@@ -96,33 +82,17 @@ class MessagesController < ApplicationController
   def replies
     @channel = current_organization.channels.find(params[:channel_id])
     @root_message = @channel.messages.find(params[:id])
-
     @message = Message.new(message_params)
-    @message.user = current_user
-    @message.channel = @channel
-    @message.thread_root = @root_message
 
-    unless current_user.channel_memberships.exists?(channel: @channel)
-      render json: { success: false, error: "No access" }, status: :forbidden and return
-    end
+    result = ThreadReplyService.create(
+      message: @message,
+      user: current_user,
+      channel: @channel,
+      root_message: @root_message,
+      organization: current_organization
+    )
 
-    if @message.save
-      # Mentions within thread reply
-      MentionParserService.parse_and_create(
-        message: @message,
-        organization: current_organization,
-        sender_user: current_user
-      )
-
-      # Ensure participation for sender and root author
-      ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
-      ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message)
-
-      # Increment unread for other participants
-      ThreadParticipation.where(root_message: @root_message).where.not(user: current_user).update_all("unread_count = unread_count + 1")
-
-      broadcast_thread_reply(@root_message, @message)
-
+    if result.success
       respond_to do |format|
         format.html { redirect_to channel_path(@channel) }
         format.json do
@@ -133,7 +103,10 @@ class MessagesController < ApplicationController
     else
       respond_to do |format|
         format.html { redirect_to channel_path(@channel), alert: "Reply could not be created." }
-        format.json { render json: { success: false, errors: @message.errors.full_messages } }
+        format.json do
+          status = result.error == "No access" ? :forbidden : :unprocessable_entity
+          render json: { success: false, errors: result.errors || [ result.error ] }, status: status
+        end
       end
     end
   end
@@ -267,57 +240,6 @@ class MessagesController < ApplicationController
   end
 
 
-  def broadcast_thread_reply(root_message, reply)
-    root_id = root_message.id
-    reply_html = render_message(reply)
-
-    # Reload root message to get updated replies_count from counter_cache
-    root_message.reload
-    updated_replies_count = root_message.replies_count
-
-    # Notify each participant; sender gets own type
-    ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
-      if tp.user_id == reply.user_id
-        NotificationsChannel.broadcast_to(tp.user, {
-          type: "own_thread_reply",
-          channel_id: reply.channel.id,
-          root_message_id: root_id,
-          message_preview: reply.content.to_plain_text.truncate(50),
-          sender_name: reply.user.name,
-          timestamp: reply.created_at.iso8601,
-          message_html: reply_html,
-          replies_count: updated_replies_count
-        })
-      else
-        # Check if user is mentioned in the reply (mentions bypass mute)
-        is_mentioned = reply.mentions.exists?(user: tp.user)
-
-        # Check if thread is muted for this user (mentions bypass mute)
-        is_muted = tp.muted || false
-
-        # Skip notification if muted and not mentioned
-        next if is_muted && !is_mentioned
-
-        NotificationsChannel.broadcast_to(tp.user, {
-          type: "thread_reply",
-          channel_id: reply.channel.id,
-          root_message_id: root_id,
-          message_preview: reply.content.to_plain_text.truncate(50),
-          sender_name: reply.user.name,
-          timestamp: reply.created_at.iso8601,
-          message_html: reply_html,
-          replies_count: updated_replies_count
-        })
-
-        # Send updated unread count for this thread
-        NotificationsChannel.broadcast_to(tp.user, {
-          type: "thread_unread_counts",
-          root_message_id: root_id,
-          unread_count: tp.reload.unread_count
-        })
-      end
-    end
-  end
 
   def broadcast_reaction_changes(message)
     # Reload message to get fresh reactions

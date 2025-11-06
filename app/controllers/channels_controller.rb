@@ -202,28 +202,13 @@ class ChannelsController < ApplicationController
 
     # Create first message if content is provided
     if params[:message] && params[:message][:content].present?
-      message = Message.new(
+      message = Message.new(content: params[:message][:content])
+      MessageCreationService.create(
+        message: message,
         user: current_user,
         channel: channel,
-        content: params[:message][:content]
+        organization: current_organization
       )
-
-      if message.save
-        # Parse and create mentions
-        MentionParserService.parse_and_create(
-          message: message,
-          organization: current_organization,
-          sender_user: current_user
-        )
-
-        # Increment unread count for other members
-        ChannelMembership.where(channel: channel)
-                        .where.not(user: current_user)
-                        .update_all("unread_count = unread_count + 1")
-
-        # Broadcast notification
-        MessageNotificationService.broadcast(message: message, organization: current_organization)
-      end
     end
 
     redirect_to channel_path(channel), notice: "Direct message started."
