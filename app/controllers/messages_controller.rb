@@ -34,23 +34,22 @@ class MessagesController < ApplicationController
   end
 
   def create
-    @message = Message.new(message_params)
     @channel = current_organization.channels.find(params[:channel_id])
 
-    result = MessageCreationService.create(
-      message: @message,
+    @message = MessageCreationService.create(
+      params: message_params,
       user: current_user,
       channel: @channel,
       organization: current_organization
     )
 
-    if result.success
+    if @message.persisted?
       respond_to do |format|
         format.html { redirect_to @channel }
         format.json { render json: { success: true, message: @message } }
       end
     else
-      errors = result.errors || [ result.error ].compact
+      errors = @message.errors.full_messages
       errors = [ "Message could not be created." ] if errors.empty?
       render_error(errors: errors)
     end
