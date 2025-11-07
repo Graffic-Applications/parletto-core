@@ -194,7 +194,7 @@
     </div>
 
     <!-- Modal Dialog for Creating New Channel -->
-    <div data-modal-target="modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center" data-action="click->modal#backdropClick">
+    <div data-modal-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->modal#backdropClick">
         <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
           <div class="flex justify-between items-center p-6 border-b border-gray-200">
             <h2 class="text-xl font-semibold text-gray-900">Create New Channel</h2>
@@ -242,7 +242,7 @@
     </div>
 
     <!-- Organizations Modal Dialog -->
-    <div data-organizations-target="modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center" data-action="click->organizations#backdropClick">
+    <div data-organizations-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->organizations#backdropClick">
       <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden">
         <div class="flex justify-between items-center p-6 border-b border-gray-200">
           <h2 class="text-xl font-semibold text-gray-900">My Organizations</h2>
@@ -257,7 +257,7 @@
     </div>
 
     <!-- Channel Search Modal -->
-    <div data-channel-search-target="modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center" data-action="click->channel-search#backdropClick keydown->channel-search#keydown" data-channel-search-search-url-value="<%= search_channels_path %>">
+    <div data-channel-search-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->channel-search#backdropClick keydown->channel-search#keydown" data-channel-search-search-url-value="<%= search_channels_path %>">
       <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
         <div class="flex justify-between items-center p-6 border-b border-gray-200">
           <h2 class="text-xl font-semibold text-gray-900">Search Channels</h2>
