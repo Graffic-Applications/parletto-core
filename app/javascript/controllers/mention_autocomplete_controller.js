@@ -21,10 +21,10 @@ export default class extends Controller {
     channelId: Number,
     membersUrl: String,
     plain: { type: Boolean, default: false },
+    channelCreation: { type: Boolean, default: false },
   };
 
   connect() {
-    console.log("Mention autocomplete controller connected");
     this.members = [];
     this.filteredMembers = [];
     this.selectedIndex = -1;
@@ -94,6 +94,11 @@ export default class extends Controller {
 
   updateFormAction() {
     if (this.hasFormTarget) {
+      // Skip form action updates for channel creation (form action is already set correctly)
+      if (this.channelCreationValue) {
+        return;
+      }
+
       // If viewing existing 1-on-1 DM, change form to submit to messages endpoint
       if (this.existingChannelId && this.currentMemberIds.length === 1) {
         // Change form action to messages endpoint
@@ -203,10 +208,8 @@ export default class extends Controller {
     // Wait for Trix editor to be fully loaded
     const checkEditor = () => {
       if (this.editorTarget && this.editorTarget.editor) {
-        console.log("Trix editor found, setting up event listeners");
         this.setupEventListeners();
       } else {
-        console.log("Trix editor not ready yet, retrying...");
         setTimeout(checkEditor, 100);
       }
     };
@@ -246,12 +249,9 @@ export default class extends Controller {
 
   async loadMembers() {
     try {
-      console.log("Loading members from:", this.membersUrlValue);
       const response = await fetch(this.membersUrlValue);
-      console.log("Members API response:", response.status);
       if (response.ok) {
         this.members = await response.json();
-        console.log("Loaded members:", this.members);
       } else {
         console.error("Failed to load members, status:", response.status);
       }
@@ -417,7 +417,6 @@ export default class extends Controller {
         toolbarRect = { top: rect.top, left: rect.left, width: rect.width };
       }
 
-      console.log("toolbarRect:", toolbarRect);
       // Position dropdown above the toolbar (bottom of dropdown aligned to top of toolbar)
       this.dropdownTarget.style.position = "absolute";
       this.dropdownTarget.style.bottom = `${
@@ -489,7 +488,6 @@ export default class extends Controller {
       this.selectedIndex < this.filteredMembers.length
     ) {
       const member = this.filteredMembers[this.selectedIndex];
-      console.log("Selecting member:", member.name);
       if (this.plainValue) {
         this.addRecipient(member);
       } else {
@@ -544,8 +542,6 @@ export default class extends Controller {
         // Move cursor to after the mention
         editor.editor.setSelectedRange([mentionEnd + 1, mentionEnd + 1]);
       }, 10);
-
-      console.log(`Inserted mention: @${username}`);
     }
 
     this.hideDropdown();
@@ -585,8 +581,12 @@ export default class extends Controller {
           (chip) => parseInt(chip.dataset.memberId)
         );
 
-        // Check for existing DM when back to 1 recipient
-        if (this.plainValue && this.currentMemberIds.length === 1) {
+        // Check for existing DM when back to 1 recipient (skip for channel creation)
+        if (
+          this.plainValue &&
+          !this.channelCreationValue &&
+          this.currentMemberIds.length === 1
+        ) {
           this.checkExistingDM();
         } else if (this.currentMemberIds.length === 0) {
           this.hideMessages();
@@ -626,8 +626,12 @@ export default class extends Controller {
       parseInt(chip.dataset.memberId)
     );
 
-    // Check for existing 1-on-1 DM when exactly one other recipient is selected
-    if (this.plainValue && this.currentMemberIds.length === 1) {
+    // Check for existing 1-on-1 DM when exactly one other recipient is selected (skip for channel creation)
+    if (
+      this.plainValue &&
+      !this.channelCreationValue &&
+      this.currentMemberIds.length === 1
+    ) {
       this.checkExistingDM();
     } else if (this.currentMemberIds.length > 1) {
       // More than one recipient - clear existing channel and show empty state

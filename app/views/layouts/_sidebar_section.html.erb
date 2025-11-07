@@ -13,9 +13,11 @@
 <div class="<%= show_top_border ? 'mt-4 pt-4 border-t border-gray-100' : '' %>">
   <div class="px-4 pb-2 flex items-center justify-between">
     <h4 class="text-xs font-semibold uppercase tracking-wider text-gray-500"><%= title %></h4>
+    <div class="flex items-center gap-1">
     <% if action_button.present? %>
       <%= action_button.html_safe %>
     <% end %>
+    </div>
   </div>
   <% if content_block.present? %>
     <%= content_block.html_safe %>

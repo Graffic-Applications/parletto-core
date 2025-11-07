@@ -5,7 +5,7 @@
      data-message-list-oldest-id-value="<%= @oldest_message_id %>"
      data-message-list-has-more-value="<%= @has_more_messages %>"
      data-mention-autocomplete-channel-id-value="<%= @channel.id %>"
-     data-mention-autocomplete-members-url-value="<%= members_channel_path(@channel) %>">
+     data-mention-autocomplete-members-url-value="<%= dm_members_path(format: :json) %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
       <% if @channel.dm? %>

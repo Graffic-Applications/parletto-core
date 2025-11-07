@@ -96,13 +96,20 @@ class MentionParserService
     users.reject { |user| user == sender_user } # Skip self-mentions
   end
 
-  # Step 3: Create Mention records for resolved users
+  # Step 3: Create Mention records for resolved users and auto-add to channel if not a member
   def create_mentions(users)
     mentions_created = []
 
     users.each do |user|
       mention = message.mentions.find_or_create_by(user: user)
       mentions_created << mention
+
+      # Auto-add mentioned user to channel if they're not already a member
+      channel = message.channel
+      unless channel.channel_memberships.exists?(user: user)
+        ChannelMembership.create!(channel: channel, user: user)
+        Rails.logger.debug "Auto-added user #{user.id} (#{user.name}) to channel #{channel.id} via mention"
+      end
 
       Rails.logger.debug "Created mention for user #{user.id} (#{user.name}) in message #{message.id}"
     end

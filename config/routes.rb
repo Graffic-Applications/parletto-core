@@ -60,6 +60,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # Channel search (must be before resources :channels to avoid route conflict)
+  get "channels/search", to: "channels#search", as: :search_channels
+
   resources :channels, except: [ :new ] do
     # Dedicated thread deep-link: /channels/:id/threads/:root_id
     get "threads/:root_id", to: "channels#thread", as: :thread
@@ -76,6 +79,7 @@ Rails.application.routes.draw do
     member do
       get :members
       patch :toggle_mute, as: :toggle_channel_mute
+      post :join
     end
   end
 

@@ -4,7 +4,7 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show, :members, :toggle_mute ]
+  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join ]
 
   def index
     @channels = current_organization.channels.non_direct.order(:name)
@@ -13,13 +13,9 @@ class ChannelsController < ApplicationController
   def show
     # Track last visited channel for settings back navigation
     session[:last_channel_id] = params[:id]
-    if @channel.dm?
-      membership = @channel.channel_memberships.find_by(user_id: current_user.id)
-      unless membership
-        redirect_to channels_path, alert: "You don't have access to this conversation." and return
-      end
-    else
-      membership = current_user.ensure_membership_in(@channel)
+    membership = @channel.channel_memberships.find_by(user_id: current_user.id)
+    unless membership
+      redirect_to channels_path, alert: "You don't have access to this channel." and return
     end
 
     @last_read_at = membership.last_read_at
@@ -62,13 +58,9 @@ class ChannelsController < ApplicationController
     end
     # Reuse show logic
     session[:last_channel_id] = params[:id]
-    if @channel.dm?
-      membership = @channel.channel_memberships.find_by(user_id: current_user.id)
-      unless membership
-        redirect_to channels_path, alert: "You don't have access to this conversation." and return
-      end
-    else
-      membership = current_user.ensure_membership_in(@channel)
+    membership = @channel.channel_memberships.find_by(user_id: current_user.id)
+    unless membership
+      redirect_to channels_path, alert: "You don't have access to this channel." and return
     end
 
     @last_read_at = membership.last_read_at
@@ -90,8 +82,23 @@ class ChannelsController < ApplicationController
     @channel = current_organization.channels.build(channel_params)
 
     if @channel.save
+      # Always add the creator
       current_user.ensure_membership_in(@channel)
-      broadcast_new_channel_to_organization_members(@channel)
+
+      # Add selected members if provided
+      if params[:member_ids].present?
+        member_ids = Array(params[:member_ids]).map(&:to_i).uniq
+        # Ensure all members belong to current organization
+        validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
+        validated_member_ids.each do |user_id|
+          # Skip creator as they're already added
+          next if user_id == current_user.id
+          ChannelMembership.find_or_create_by(channel: @channel, user_id: user_id)
+        end
+      end
+
+      # Only notify members of the channel (not all organization members)
+      broadcast_new_channel_to_members(@channel)
 
       respond_to do |format|
         format.html { redirect_to @channel, notice: "Channel was successfully created." }
@@ -212,6 +219,39 @@ class ChannelsController < ApplicationController
     end
   end
 
+  def search
+    query = params[:q].to_s.strip
+    # Find channels in the organization that the user is NOT a member of
+    available_channels = current_organization.channels
+      .non_direct
+      .where.not(id: current_user.channel_memberships.select(:channel_id))
+      .order(:name)
+
+    # Filter by search query if provided (case-insensitive for SQLite compatibility)
+    if query.present?
+      available_channels = available_channels.where("LOWER(name) LIKE ?", "%#{query.downcase}%")
+    end
+
+    channels_data = available_channels.limit(20).map do |channel|
+      {
+        id: channel.id,
+        name: channel.name,
+        member_count: channel.channel_memberships.count
+      }
+    end
+
+    render json: { channels: channels_data }
+  end
+
+  def join
+    unless @channel.channel_memberships.exists?(user: current_user)
+      ChannelMembership.create!(channel: @channel, user: current_user)
+      redirect_to @channel, notice: "You've joined ##{@channel.name}"
+    else
+      redirect_to @channel, alert: "You're already a member of this channel"
+    end
+  end
+
   private
 
   def load_channel_messages(channel, limit: ApplicationConstants::MESSAGE_PAGE_SIZE)
@@ -234,8 +274,8 @@ class ChannelsController < ApplicationController
     params.require(:channel).permit(:name, :kind)
   end
 
-  def broadcast_new_channel_to_organization_members(channel)
-    current_organization.users.find_each do |user|
+  def broadcast_new_channel_to_members(channel)
+    channel.users.find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "new_channel",
         channel_id: channel.id,

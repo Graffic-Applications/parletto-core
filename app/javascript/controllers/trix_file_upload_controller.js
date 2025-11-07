@@ -11,14 +11,12 @@ export default class extends Controller {
   static targets = ["editor", "toolbar"];
 
   connect() {
-    console.log("TrixFileUploadController connected");
     this.previousBlobIds = [];
     this.setupAttachButton();
     this.setupFileInput();
     this.setupProgressPopup();
     this.setupAttachmentDeletion();
     this.preventTrixDirectUploads();
-    console.log("TrixFileUploadController setup complete");
   }
 
   preventTrixDirectUploads() {
@@ -205,7 +203,6 @@ export default class extends Controller {
     fileInput.addEventListener(
       "trix-file-accept",
       (e) => {
-        console.log("Preventing trix-file-accept");
         e.preventDefault();
         e.stopPropagation();
         return false;
@@ -215,7 +212,6 @@ export default class extends Controller {
 
     this.fileInput = fileInput;
     document.body.appendChild(fileInput);
-    console.log("File input created and attached");
   }
 
   setupProgressPopup() {
