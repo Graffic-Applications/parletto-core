@@ -12,7 +12,13 @@
         <span class="text-teal-600 font-bold text-xl">@</span>
         <h2 class="text-lg font-bold text-teal-600">Direct message with <%= dm_header_display(@channel) %></h2>
       <% else %>
-        <span class="text-teal-600 font-bold text-xl">#</span>
+        <% if @channel.private_channel? %>
+          <span class="text-teal-600 inline-block leading-none" style="vertical-align: baseline;">
+            <%= lucide_icon('lock', size: 20) %>
+          </span>
+        <% else %>
+          <span class="text-teal-600 font-bold text-xl">#</span>
+        <% end %>
         <h2 class="text-lg font-bold text-teal-600"><%= @channel.name %></h2>
       <% end %>
     </div>
@@ -106,7 +112,7 @@
              data-trix-file-upload-upload-url-value="<%= organization_files_path(current_organization) %>"
              data-trix-file-upload-delete-url-value="<%= organization_file_path(current_organization, '__BLOB_ID__') %>">
           <%= form.rich_text_area :content, 
-                                  placeholder: @channel.dm? ? "Type a message…" : "Message ##{@channel.name}", 
+                                  placeholder: @channel.dm? ? "Type a message…" : (@channel.private_channel? ? "Message 🔒#{@channel.name}" : "Message ##{@channel.name}"), 
                                   class: "chat-trix-editor", 
                                   data: { 
                                     message_form_target: "content",

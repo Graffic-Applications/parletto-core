@@ -17,6 +17,8 @@ class Channel < ApplicationRecord
 
   scope :direct_messages, -> { where(kind: kinds[:dm]) }
   scope :non_direct, -> { where.not(kind: kinds[:dm]) }
+  scope :public_channels, -> { where(kind: kinds[:public_channel]) }
+  scope :private_channels, -> { where(kind: kinds[:private_channel]) }
 
   # Find a DM channel with exactly the given member IDs
   scope :with_exact_members, ->(member_ids) {

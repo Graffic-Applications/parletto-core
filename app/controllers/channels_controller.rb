@@ -7,7 +7,11 @@ class ChannelsController < ApplicationController
   before_action :set_channel, only: [ :show, :members, :toggle_mute, :join ]
 
   def index
-    @channels = current_organization.channels.non_direct.order(:name)
+    # Show public channels and private channels where user is a member
+    @channels = current_organization.channels
+      .non_direct
+      .where("kind = ? OR id IN (?)", Channel.kinds[:public_channel], current_user.channel_memberships.select(:channel_id))
+      .order(:name)
   end
 
   def show
@@ -80,6 +84,13 @@ class ChannelsController < ApplicationController
 
   def create
     @channel = current_organization.channels.build(channel_params)
+
+    # Set kind based on private checkbox
+    if params[:channel] && params[:channel][:private] == "1"
+      @channel.kind = :private_channel
+    else
+      @channel.kind = :public_channel
+    end
 
     if @channel.save
       # Always add the creator
@@ -222,8 +233,10 @@ class ChannelsController < ApplicationController
   def search
     query = params[:q].to_s.strip
     # Find channels in the organization that the user is NOT a member of
+    # Exclude private channels from search results
     available_channels = current_organization.channels
       .non_direct
+      .where.not(kind: Channel.kinds[:private_channel])
       .where.not(id: current_user.channel_memberships.select(:channel_id))
       .order(:name)
 
@@ -244,6 +257,11 @@ class ChannelsController < ApplicationController
   end
 
   def join
+    # Prevent joining private channels - they can only be joined by invitation
+    if @channel.private_channel?
+      redirect_to channels_path, alert: "You cannot join private channels. You must be invited." and return
+    end
+
     unless @channel.channel_memberships.exists?(user: current_user)
       ChannelMembership.create!(channel: @channel, user: current_user)
       redirect_to @channel, notice: "You've joined ##{@channel.name}"

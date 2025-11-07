@@ -31,6 +31,10 @@
                 <span class="text-teal-600 text-sm font-medium">
                   <% if channel.dm? %>
                     @<%= dm_display_name(channel) %>
+                  <% elsif channel.private_channel? %>
+                    <span class="inline-block leading-none" style="vertical-align: baseline;">
+                      <%= lucide_icon('lock', size: 14) %>
+                    </span><%= channel.name %>
                   <% else %>
                     #<%= channel.name %>
                   <% end %>
