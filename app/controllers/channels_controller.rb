@@ -139,8 +139,9 @@ class ChannelsController < ApplicationController
       member_ids << current_user.id
     end
 
-    # Only check for 1-on-1 DMs (exactly 2 members)
-    return render json: { exists: false } if member_ids.size != 2
+    # Check for DMs with exactly these members (works for both 1-on-1 and group DMs)
+    # Must have at least 2 members (current user + at least one other)
+    return render json: { exists: false } if member_ids.size < 2
 
     # Find DM channels with exactly these members using model scope
     existing = current_organization.channels
@@ -204,17 +205,27 @@ class ChannelsController < ApplicationController
     current_user.ensure_membership_in(channel)
 
     # Create first message if content is provided
+    message = nil
     if params[:message] && params[:message][:content].present?
-      message = Message.new(content: params[:message][:content])
-      MessageCreationService.create(
-        message: message,
+      message = MessageCreationService.create(
+        params: params[:message].permit(:content),
         user: current_user,
         channel: channel,
         organization: current_organization
       )
+
+      unless message.persisted?
+        return render_error(errors: message.errors.full_messages, status: :unprocessable_entity)
+      end
     end
 
-    redirect_to channel_path(channel), notice: "Direct message started."
+    # Broadcast new DM channel to all members
+    broadcast_new_channel_to_members(channel)
+
+    respond_to do |format|
+      format.html { redirect_to channel_path(channel), notice: "Direct message started." }
+      format.json { render json: { success: true, redirect_url: channel_path(channel), channel_id: channel.id } }
+    end
   end
 
   def toggle_mute
@@ -315,12 +326,25 @@ class ChannelsController < ApplicationController
 
   def broadcast_new_channel_to_members(channel)
     channel.users.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
+      payload = {
         type: "new_channel",
         channel_id: channel.id,
         channel_name: channel.name,
+        channel_kind: channel.kind,
         created_at: channel.created_at.iso8601
-      })
+      }
+
+      # For DMs, include display name computed for this user
+      if channel.dm?
+        other_users = channel.users.where.not(id: user.id)
+        if other_users.size == 1
+          payload[:dm_display_name] = other_users.first.name
+        else
+          payload[:dm_display_name] = other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
+        end
+      end
+
+      NotificationBroadcaster.deliver(user: user, payload: payload)
     end
   end
 end

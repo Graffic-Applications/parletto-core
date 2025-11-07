@@ -26,6 +26,10 @@ class Organization < ApplicationRecord
     organization_invitations.where(accepted_at: nil).where("expires_at > ?", Time.current)
   end
 
+  def expired_invitations
+    organization_invitations.where(accepted_at: nil).where("expires_at < ?", Time.current)
+  end
+
   private
 
   def generate_slug

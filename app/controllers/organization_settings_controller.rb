@@ -2,7 +2,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation ]
 
   def index
     redirect_to organization_organization_settings_details_path(@organization)
@@ -55,8 +55,9 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def members
-    @members = @organization.users.includes(:organization_memberships)
+    @members = @organization.users.includes(:organization_memberships, photo_attachment: :blob)
     @pending_invitations = @organization.pending_invitations.includes(:invited_by)
+    @expired_invitations = @organization.expired_invitations.includes(:invited_by)
   end
 
   def invite_member
@@ -94,6 +95,18 @@ class OrganizationSettingsController < ApplicationController
       flash[:notice] = "#{user.name}'s role has been updated to #{params[:role]}."
     else
       flash[:alert] = "Failed to update member role."
+    end
+
+    redirect_to organization_organization_settings_members_path(@organization)
+  end
+
+  def resend_invitation
+    invitation = @organization.organization_invitations.find(params[:invitation_id])
+
+    if invitation.resend!
+      flash[:notice] = "Invitation resent to #{invitation.email}!"
+    else
+      flash[:alert] = "Failed to resend invitation."
     end
 
     redirect_to organization_organization_settings_members_path(@organization)

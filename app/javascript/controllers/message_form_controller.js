@@ -65,9 +65,8 @@ export default class extends Controller {
 
   // Handle form submission with AJAX for better UX
   submitForm(event) {
-    event.preventDefault();
-
     const form = event.target;
+    event.preventDefault();
     let formData = new FormData(form);
 
     // Handle rich text content differently
@@ -110,8 +109,20 @@ export default class extends Controller {
         if (!data.success) {
           console.error("Failed to send message:", data.errors);
         } else {
-          // Scroll to bottom after successfully sending a message
-          this.scrollToBottom();
+          // If redirect_url is provided (e.g., for DM creation), redirect to that URL
+          if (data.redirect_url) {
+            window.location.href = data.redirect_url;
+          } else {
+            // If submitting to an existing channel (from new DM page), redirect to channel
+            const channelMatch = form.action.match(/\/channels\/(\d+)\/messages/);
+            if (channelMatch) {
+              const channelId = channelMatch[1];
+              window.location.href = `/channels/${channelId}`;
+            } else {
+              // Scroll to bottom after successfully sending a message
+              this.scrollToBottom();
+            }
+          }
         }
       })
       .catch((error) => {

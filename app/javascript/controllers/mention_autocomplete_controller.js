@@ -1,6 +1,4 @@
 import { Controller } from "@hotwired/stimulus";
-import { buildTrimmedSubmission } from "utils/message_submission";
-import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
   static targets = [
@@ -38,7 +36,6 @@ export default class extends Controller {
 
     if (this.plainValue) {
       this.setupPlainInputListeners();
-      this.setupFormSubmitHandler();
       // Set initial message form state
       setTimeout(() => this.updateMessageFormState(), 200);
     } else {
@@ -83,15 +80,6 @@ export default class extends Controller {
     }
   }
 
-  setupFormSubmitHandler() {
-    if (this.hasFormTarget) {
-      this.formTarget.addEventListener(
-        "submit",
-        this.handleFormSubmit.bind(this)
-      );
-    }
-  }
-
   updateFormAction() {
     if (this.hasFormTarget) {
       // Skip form action updates for channel creation (form action is already set correctly)
@@ -99,8 +87,8 @@ export default class extends Controller {
         return;
       }
 
-      // If viewing existing 1-on-1 DM, change form to submit to messages endpoint
-      if (this.existingChannelId && this.currentMemberIds.length === 1) {
+      // If viewing existing DM (1-on-1 or group), change form to submit to messages endpoint
+      if (this.existingChannelId) {
         // Change form action to messages endpoint
         const messagesUrl = `/channels/${this.existingChannelId}/messages`;
         this.formTarget.action = messagesUrl;
@@ -133,56 +121,6 @@ export default class extends Controller {
         }
       }
     }
-  }
-
-  async handleFormSubmit(event) {
-    // If we're submitting to existing channel, handle it manually
-    if (this.existingChannelId && this.currentMemberIds.length === 1) {
-      event.preventDefault();
-
-      // Get the Trix editor element
-      const trixEditor =
-        this.trixEditorTarget?.parentElement?.querySelector("trix-editor");
-
-      // Build properly formatted form data using the utility function
-      const { content, formData, isBlank } = buildTrimmedSubmission({
-        form: this.formTarget,
-        contentElement: trixEditor,
-      });
-
-      if (isBlank) {
-        return false;
-      }
-
-      try {
-        const response = await fetch(this.formTarget.action, {
-          method: "POST",
-          body: formData,
-          headers: {
-            "X-CSRF-Token": getCSRFToken(),
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-          credentials: "same-origin",
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-
-        if (data.success !== false) {
-          // Redirect to the channel page
-          window.location.href = `/channels/${this.existingChannelId}`;
-        }
-      } catch (error) {
-        console.error("Failed to send message:", error);
-        alert("Failed to send message. Please try again.");
-      }
-      return false;
-    }
-    // Otherwise, let the form submit normally to create_dm
   }
 
   async reloadExistingMessages() {
@@ -626,18 +564,14 @@ export default class extends Controller {
       parseInt(chip.dataset.memberId)
     );
 
-    // Check for existing 1-on-1 DM when exactly one other recipient is selected (skip for channel creation)
+    // Check for existing DM when recipients are selected (skip for channel creation)
+    // This works for both 1-on-1 DMs and group DMs
     if (
       this.plainValue &&
       !this.channelCreationValue &&
-      this.currentMemberIds.length === 1
+      this.currentMemberIds.length > 0
     ) {
       this.checkExistingDM();
-    } else if (this.currentMemberIds.length > 1) {
-      // More than one recipient - clear existing channel and show empty state
-      this.existingChannelId = null;
-      this.hideMessages();
-      this.updateFormAction();
     } else {
       this.updateFormAction();
     }
@@ -659,7 +593,8 @@ export default class extends Controller {
   }
 
   async checkExistingDM() {
-    if (this.currentMemberIds.length !== 1) return;
+    // Check for existing DMs with any number of recipients (1-on-1 or group)
+    if (this.currentMemberIds.length === 0) return;
 
     try {
       const params = new URLSearchParams();
@@ -677,6 +612,7 @@ export default class extends Controller {
       } else {
         this.existingChannelId = null;
         this.hideMessages();
+        this.updateFormAction();
       }
     } catch (error) {
       console.error("Failed to check existing DM:", error);

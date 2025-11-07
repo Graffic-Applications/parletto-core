@@ -21,11 +21,22 @@ class Channel < ApplicationRecord
   scope :private_channels, -> { where(kind: kinds[:private_channel]) }
 
   # Find a DM channel with exactly the given member IDs
+  # This ensures the channel has exactly these members and no others
   scope :with_exact_members, ->(member_ids) {
-    joins(:channel_memberships)
-      .where(channel_memberships: { user_id: member_ids })
+    member_ids = Array(member_ids).map(&:to_i).uniq.sort
+    
+    # Find channels where:
+    # 1. All specified members are in the channel
+    # 2. The channel has exactly the right number of total members (no extras)
+    # We do this by joining channel_memberships twice:
+    # - Once to filter for the members we want
+    # - Once to count ALL memberships in the channel
+    joins("INNER JOIN channel_memberships cm1 ON cm1.channel_id = channels.id")
+      .joins("INNER JOIN channel_memberships cm2 ON cm2.channel_id = channels.id")
+      .where("cm1.user_id IN (?)", member_ids)
       .group("channels.id")
-      .having("COUNT(DISTINCT channel_memberships.user_id) = ? AND COUNT(channel_memberships.id) = ?", member_ids.size, member_ids.size)
+      .having("COUNT(DISTINCT cm1.user_id) = ?", member_ids.size)
+      .having("COUNT(DISTINCT cm2.user_id) = ?", member_ids.size)
   }
 
   # Find or create a direct message channel with given members

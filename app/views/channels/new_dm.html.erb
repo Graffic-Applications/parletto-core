@@ -24,7 +24,12 @@
   </div>
 
   <div class="bg-white border-t border-gray-200 shrink-0" data-mention-autocomplete-target="messageForm">
-    <%= form_with url: create_dm_path, method: :post, local: false, class: "flex gap-3 items-end transition-transform duration-150 ease-out", data: { mention_autocomplete_target: "form" } do |f| %>
+    <%= form_with url: create_dm_path, method: :post, local: false, class: "flex gap-3 items-end transition-transform duration-150 ease-out", data: { 
+      controller: "message-form",
+      action: "submit->message-form#submitForm",
+      message_form_target: "form",
+      mention_autocomplete_target: "form"
+    } do |f| %>
       <div class="flex-1">
         <div class="relative" 
              data-controller="trix-icons trix-file-upload" 
@@ -36,6 +41,7 @@
                               class: "chat-trix-editor", 
                               disabled: true,
                               data: { 
+                                message_form_target: "content",
                                 trix_icons_target: "editor",
                                 trix_file_upload_target: "editor",
                                 mention_autocomplete_target: "trixEditor"
