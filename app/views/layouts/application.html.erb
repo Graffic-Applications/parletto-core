@@ -138,6 +138,7 @@
               <% channels_content = capture do %>
                 <% if @channels&.any? %>
                   <% @channels.each do |channel| %>
+                    <% unread_count = @channel_unread_counts[channel.id] || 0 %>
                     <%= link_to channel_path(channel), class: "flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative #{'bg-teal-50 text-teal-700 border-r-2 border-teal-500' if @channel == channel}" do %>
                       <% if channel.private_channel? %>
                         <span class="mr-2 w-4 h-4 leading-none  flex items-center justify-center <%= @channel == channel ? 'text-teal-700' : 'text-gray-400' %>" style="vertical-align: baseline;">
@@ -148,7 +149,11 @@
                       <% end %>
                       <span class="flex-1 text-sm font-medium <%= @channel == channel ? 'font-semibold' : '' %>"><%= channel.name %></span>
                       <!-- Unread count badge -->
-                      <span data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                      <% if unread_count > 0 %>
+                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
+                      <% else %>
+                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                      <% end %>
                     <% end %>
                   <% end %>
                 <% else %>
@@ -173,10 +178,15 @@
               <% direct_messages_content = capture do %>
                 <% if @recent_direct_messages&.any? %>
                   <% @recent_direct_messages.each do |dm_channel| %>
+                    <% unread_count = @channel_unread_counts[dm_channel.id] || 0 %>
                     <%= link_to channel_path(dm_channel), class: "flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative #{'bg-teal-50 text-teal-700 border-r-2 border-teal-500' if @channel == dm_channel}" do %>
                       <span class="mr-2 text-sm h-4 w-4 flex items-center justify-center <%= @channel == dm_channel ? 'text-teal-700 font-semibold' : 'text-gray-400' %>">@</span>
                       <span class="flex-1 text-sm font-medium <%= @channel == dm_channel ? 'font-semibold' : '' %>"><%= dm_display_name(dm_channel) %></span>
-                      <span data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                      <% if unread_count > 0 %>
+                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
+                      <% else %>
+                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                      <% end %>
                     <% end %>
                   <% end %>
                 <% else %>

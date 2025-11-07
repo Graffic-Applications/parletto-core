@@ -66,7 +66,7 @@
           
           <!-- Old messages -->
           <% old_messages.each do |message| %>
-            <%= render 'messages/message', message: message %>
+            <%= render 'messages/message', message: message, highlight_thread_root_id: defined?(@open_thread_root_id) ? @open_thread_root_id : nil %>
           <% end %>
           
           <!-- Demarcation line -->
@@ -80,12 +80,12 @@
           
           <!-- New messages -->
           <% new_messages.each do |message| %>
-            <%= render 'messages/message', message: message %>
+            <%= render 'messages/message', message: message, highlight_thread_root_id: defined?(@open_thread_root_id) ? @open_thread_root_id : nil %>
           <% end %>
         <% else %>
           <!-- All messages (no demarcation) -->
           <% @messages.each do |message| %>
-            <%= render 'messages/message', message: message %>
+            <%= render 'messages/message', message: message, highlight_thread_root_id: defined?(@open_thread_root_id) ? @open_thread_root_id : nil %>
           <% end %>
         <% end %>
       </div>

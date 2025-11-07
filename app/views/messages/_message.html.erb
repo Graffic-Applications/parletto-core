@@ -1,4 +1,9 @@
-<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if !local_assigns[:in_thread_panel] && message.thread_root_id.nil? %> picker-open:bg-gray-200" data-message-id="<%= message.id %>">
+<%
+  highlight_thread_root_id = local_assigns[:highlight_thread_root_id]
+  is_highlighted = highlight_thread_root_id.present? && message.id == highlight_thread_root_id.to_i
+  highlight_classes = is_highlighted ? 'bg-gray-200' : ''
+%>
+<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if !local_assigns[:in_thread_panel] && message.thread_root_id.nil? %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %>>
   <div class="flex-shrink-0">
     <% user_photo_url = user_photo_url_for(message.user) %>
     <div class="w-9 h-9 bg-teal-600 text-white rounded-full flex items-center justify-center font-bold text-sm overflow-hidden">

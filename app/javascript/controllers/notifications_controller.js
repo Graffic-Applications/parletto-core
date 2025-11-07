@@ -45,7 +45,6 @@ export default class extends Controller {
           this.isConnected = false;
         },
         received: (data) => {
-          console.log("=== RECEIVED NOTIFICATION ===", data);
           this.handleNotification(data);
         },
       }

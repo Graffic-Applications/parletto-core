@@ -43,6 +43,8 @@ export default class extends Controller {
       this.renderPanel(html);
       this.markRead();
       this.updateUrlToThread();
+      // Add highlight to the thread root message
+      this.addHighlight();
     } catch (e) {
       // no-op
     }
@@ -53,6 +55,9 @@ export default class extends Controller {
     const panelEl =
       this.panel || document.querySelector('[data-thread-panel-root="true"]');
     if (panelEl) {
+      // Remove highlight from the thread root message
+      this.removeHighlight();
+      
       // Reset main messages area right margin
       const messages = document.getElementById("messages");
       if (messages) messages.style.marginRight = "";
@@ -64,7 +69,17 @@ export default class extends Controller {
 
   renderPanel(html) {
     const existing = document.querySelector('[data-thread-panel-root="true"]');
-    if (existing) existing.remove();
+    if (existing) {
+      // Remove highlight from the previous thread root before removing panel
+      const previousController = this.application.getControllerForElementAndIdentifier(
+        existing,
+        "thread-panel"
+      );
+      if (previousController && previousController.hasRootMessageIdValue) {
+        previousController.removeHighlight();
+      }
+      existing.remove();
+    }
     const wrapper = document.createElement("div");
     wrapper.innerHTML = html;
     this.panel = wrapper.firstElementChild;
@@ -269,5 +284,27 @@ export default class extends Controller {
     // Try after mount and again soon to be safe
     requestAnimationFrame(tryFocus);
     setTimeout(tryFocus, 50);
+  }
+
+  addHighlight() {
+    if (!this.hasRootMessageIdValue) return;
+    const messageElement = document.querySelector(
+      `[data-message-id="${this.rootMessageIdValue}"]`
+    );
+    if (messageElement) {
+      messageElement.classList.add("bg-gray-200");
+      messageElement.setAttribute("data-thread-highlight", "true");
+    }
+  }
+
+  removeHighlight() {
+    if (!this.hasRootMessageIdValue) return;
+    const messageElement = document.querySelector(
+      `[data-message-id="${this.rootMessageIdValue}"]`
+    );
+    if (messageElement) {
+      messageElement.classList.remove("bg-gray-200");
+      messageElement.removeAttribute("data-thread-highlight");
+    }
   }
 }

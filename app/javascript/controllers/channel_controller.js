@@ -3,13 +3,13 @@ import { trimTrixHtml } from "utils/message_submission";
 
 /**
  * ChannelController - Lightweight coordinator for channel functionality
- * 
+ *
  * This controller coordinates between specialized controllers:
  * - MessageListController: Handles infinite scroll and message loading
  * - MessageFormController: Handles form submission and editor shortcuts
  * - AutoResizeController: Handles auto-resizing of text input
  * - ScrollManagerController: Handles scroll operations
- * 
+ *
  * This controller primarily handles:
  * - WebSocket notifications connection
  * - Marking channel as read
@@ -42,12 +42,16 @@ export default class extends Controller {
   }
 
   handleNotificationsConnected(event) {
-    console.log("Notifications WebSocket connected, marking channel as read");
     this.markChannelAsRead();
-    // Ensure we show the newest messages at the bottom on connect
-    setTimeout(() => {
-      this.scrollToBottom();
-    }, 150);
+    // Only scroll to bottom on initial connect, not on reconnects
+    // Check if we've already handled the initial scroll
+    if (!this.hasHandledInitialScroll) {
+      this.hasHandledInitialScroll = true;
+      // Ensure we show the newest messages at the bottom on connect
+      setTimeout(() => {
+        this.scrollToBottom();
+      }, 150);
+    }
   }
 
   markChannelAsRead() {
@@ -117,4 +121,3 @@ export default class extends Controller {
     }
   }
 }
-

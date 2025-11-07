@@ -11,10 +11,11 @@ export default class extends Controller {
   connect() {
     // Infinite scroll state
     this.isLoadingOlder = false;
+    this.initialScrollComplete = false;
 
-    // Attach scroll listener for upward infinite scrolling
     this.onScrollHandler = this.onScroll.bind(this);
     this.messagesTarget.addEventListener("scroll", this.onScrollHandler);
+    this.initialScrollComplete = true;
   }
 
   disconnect() {
@@ -24,7 +25,12 @@ export default class extends Controller {
   }
 
   onScroll() {
-    if (!this.hasMoreValue || this.isLoadingOlder) return;
+    if (
+      !this.hasMoreValue ||
+      this.isLoadingOlder ||
+      !this.initialScrollComplete
+    )
+      return;
     // If near the top, load older messages
     if (this.messagesTarget.scrollTop <= 80) {
       this.loadOlderMessages();
@@ -43,6 +49,7 @@ export default class extends Controller {
 
     const container = this.messagesTarget;
     const prevScrollHeight = container.scrollHeight;
+    const prevScrollTop = container.scrollTop;
 
     const url = `${this.messagesUrlValue}?before_id=${this.oldestIdValue}`;
     fetch(url, {
@@ -81,7 +88,8 @@ export default class extends Controller {
           // Maintain scroll position relative to content
           const newScrollHeight = container.scrollHeight;
           const delta = newScrollHeight - prevScrollHeight;
-          container.scrollTop = container.scrollTop + delta;
+          const newScrollTop = prevScrollTop + delta;
+          container.scrollTop = newScrollTop;
         } else {
           // No HTML means no more
           this.hasMoreValue = false;

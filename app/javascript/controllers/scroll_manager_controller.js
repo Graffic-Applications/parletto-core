@@ -4,19 +4,24 @@ export default class extends Controller {
   static targets = ["messages"];
 
   connect() {
-    // Handle initial scroll behavior
-    this.handleInitialScroll();
+    // Handle initial scroll behavior only once on page load
+    if (!this.hasHandledInitialScroll) {
+      this.hasHandledInitialScroll = true;
+      this.handleInitialScroll();
+    }
   }
 
   scrollToBottom() {
     if (!this.hasMessagesTarget) return;
-    this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
+    const container = this.messagesTarget;
+    // Use a very large value - browser will clamp it to the maximum
+    container.scrollTop = 999999;
   }
 
   handleInitialScroll() {
     if (!this.hasMessagesTarget) return;
 
-    // Wait for the DOM to be fully rendered
+    // Wait for DOM to be ready
     setTimeout(() => {
       const newMessagesDemarcation = this.messagesTarget.querySelector(
         '[data-demarcation="new-messages"]'
@@ -26,11 +31,13 @@ export default class extends Controller {
         // There are new messages - scroll to show the furthest back recent message
         this.scrollToShowNewMessages(newMessagesDemarcation);
       } else {
-        // No new messages - scroll to bottom
-        this.scrollToBottom();
-        // Re-assert after layout settles
-        requestAnimationFrame(() => this.scrollToBottom());
-        setTimeout(() => this.scrollToBottom(), 250);
+        // No highlighted message, scroll to bottom
+        requestAnimationFrame(() => {
+          this.scrollToBottom();
+          // Re-assert after layout settles
+          requestAnimationFrame(() => this.scrollToBottom());
+          setTimeout(() => this.scrollToBottom(), 250);
+        });
       }
     }, 100);
   }
