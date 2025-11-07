@@ -28,7 +28,7 @@
     <div class="message-prose">
       <%= highlight_mentions(message.content) %>
     </div>
-    <div class="mt-2 flex items-center gap-2 flex-wrap">
+    <div class="mt-2 flex items-center gap-2 flex-wrap" data-thread-link-container="true">
       <% if message.thread_root_id.nil? && !local_assigns[:hide_thread_link] && message.replies_count.to_i > 0 %>
         <button
           class="text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"

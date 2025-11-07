@@ -57,8 +57,13 @@ class ThreadReplyService
     @root_message.reload
     updated_replies_count = @root_message.replies_count
 
+    # Track which users we've already notified to avoid duplicates
+    notified_user_ids = []
+
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
+      notified_user_ids << tp.user_id
+
       if tp.user_id == @message.user_id
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "own_thread_reply",
@@ -68,6 +73,15 @@ class ThreadReplyService
           sender_name: @message.user.name,
           timestamp: @message.created_at.iso8601,
           message_html: reply_html,
+          replies_count: updated_replies_count
+        })
+
+        # Send updated unread count for this thread (sender's unread count is 0, but we need to update the badge)
+        NotificationBroadcaster.deliver(user: tp.user, payload: {
+          type: "thread_unread_counts",
+          root_message_id: root_id,
+          unread_count: tp.reload.unread_count,
+          channel_id: @message.channel.id,
           replies_count: updated_replies_count
         })
       else
@@ -95,9 +109,45 @@ class ThreadReplyService
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_unread_counts",
           root_message_id: root_id,
-          unread_count: tp.reload.unread_count
+          unread_count: tp.reload.unread_count,
+          channel_id: @message.channel.id,
+          replies_count: updated_replies_count
         })
+
+        # Increment channel unread count for users with notifications on (not muted)
+        unless is_muted
+          channel_membership = tp.user.channel_memberships.find_by(channel: @message.channel)
+          if channel_membership
+            channel_membership.increment!(:unread_count)
+            # Send updated channel unread counts
+            NotificationBroadcaster.deliver(user: tp.user, payload: {
+              type: "unread_counts",
+              counts: tp.user.unread_counts_for_channels
+            })
+          end
+        end
       end
+    end
+
+    # Notify all channel members about thread count updates so they see the "View Thread" link appear/update
+    # This ensures everyone viewing the channel sees the thread link appear when the first reply is made
+    # and sees it update when subsequent replies are made
+    @message.channel.channel_memberships.includes(:user).find_each do |membership|
+      # Skip if we already notified this user (they're a participant)
+      next if notified_user_ids.include?(membership.user_id)
+
+      # Notify all channel members about the thread count update
+      # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button
+      NotificationBroadcaster.deliver(user: membership.user, payload: {
+        type: "own_thread_reply",
+        channel_id: @message.channel.id,
+        root_message_id: root_id,
+        message_preview: @message.content.to_plain_text.truncate(50),
+        sender_name: @message.user.name,
+        timestamp: @message.created_at.iso8601,
+        message_html: reply_html,
+        replies_count: updated_replies_count
+      })
     end
   end
 

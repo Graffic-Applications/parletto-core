@@ -14,7 +14,9 @@ export function findThreadBadge(rootMessageId) {
   );
   if (!container) return null;
 
-  const threadLinkContainer = container.querySelector(".mt-2");
+  const threadLinkContainer = container.querySelector(
+    "[data-thread-link-container]"
+  );
   if (!threadLinkContainer) return null;
 
   const btn = threadLinkContainer.querySelector(
@@ -70,7 +72,9 @@ export function getThreadButton(rootMessageId) {
   );
   if (!container) return null;
 
-  const threadLinkContainer = container.querySelector(".mt-2");
+  const threadLinkContainer = container.querySelector(
+    "[data-thread-link-container]"
+  );
   if (!threadLinkContainer) return null;
 
   return threadLinkContainer.querySelector(

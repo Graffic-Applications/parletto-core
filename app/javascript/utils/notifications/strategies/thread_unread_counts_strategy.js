@@ -23,7 +23,7 @@ export class ThreadUnreadCountsStrategy extends BaseNotificationStrategy {
     }
 
     // Thread is not open, update badge normally
-    this.updateThreadBadge(rootId, unread);
+    this.updateThreadBadge(rootId, unread, data);
   }
 
   /**
@@ -42,9 +42,28 @@ export class ThreadUnreadCountsStrategy extends BaseNotificationStrategy {
    * Updates the thread badge with the unread count.
    * @param {string|number} rootId - The root message ID
    * @param {number} unread - The unread count
+   * @param {object} data - The full notification data (may include channel_id and replies_count)
    */
-  updateThreadBadge(rootId, unread) {
-    const button = getThreadButton(rootId);
+  updateThreadBadge(rootId, unread, data = {}) {
+    let button = getThreadButton(rootId);
+
+    // If button doesn't exist, try to create it using updateThreadCount
+    // This handles the case where thread_unread_counts arrives before thread_reply
+    if (
+      !button &&
+      this.context.updateThreadCount &&
+      data.channel_id &&
+      data.replies_count !== undefined
+    ) {
+      this.context.updateThreadCount(
+        rootId,
+        data.replies_count,
+        data.channel_id
+      );
+      // Try again to get the button after creating it
+      button = getThreadButton(rootId);
+    }
+
     if (!button) return;
 
     if (unread > 0) {

@@ -127,18 +127,23 @@ export default class extends Controller {
   }
 
   updateThreadCount(rootMessageId, repliesCount, channelId) {
-    // Find the message container
-    const container = document.querySelector(
-      `[data-message-id='${rootMessageId}']`
-    );
+    // Find the message container - try both string and number matching
+    const container =
+      document.querySelector(`[data-message-id='${rootMessageId}']`) ||
+      document.querySelector(`[data-message-id="${rootMessageId}"]`);
+
     if (!container) return;
 
     // Find or create the "View thread" container
-    let threadLinkContainer = container.querySelector(".mt-2");
+    let threadLinkContainer = container.querySelector(
+      "[data-thread-link-container]"
+    );
+
     if (!threadLinkContainer) {
       // Create the container if it doesn't exist
       threadLinkContainer = document.createElement("div");
-      threadLinkContainer.className = "mt-2 flex items-center gap-2";
+      threadLinkContainer.className = "mt-2 flex items-center gap-2 flex-wrap";
+      threadLinkContainer.setAttribute("data-thread-link-container", "true");
 
       // Find the message-prose div to insert after
       const messageProse = container.querySelector(".message-prose");
@@ -201,7 +206,14 @@ export default class extends Controller {
 
       btn.appendChild(icon);
       btn.appendChild(textSpan);
-      threadLinkContainer.appendChild(btn);
+
+      // Insert the button at the beginning of the container (before reactions)
+      const firstChild = threadLinkContainer.firstChild;
+      if (firstChild) {
+        threadLinkContainer.insertBefore(btn, firstChild);
+      } else {
+        threadLinkContainer.appendChild(btn);
+      }
     } else {
       // Update existing button text
       const spans = btn.querySelectorAll("span");
