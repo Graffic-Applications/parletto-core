@@ -80,6 +80,7 @@ Rails.application.routes.draw do
       get :members
       patch :toggle_mute, as: :toggle_channel_mute
       post :join
+      delete :leave
     end
   end
 

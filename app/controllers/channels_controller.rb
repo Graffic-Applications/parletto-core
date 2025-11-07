@@ -4,11 +4,12 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join ]
+  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join, :leave ]
 
   def index
     # Show public channels and private channels where user is a member
-    @channels = current_organization.channels
+    # Use @available_channels to avoid overwriting @channels used by sidebar
+    @available_channels = current_organization.channels
       .non_direct
       .where("kind = ? OR id IN (?)", Channel.kinds[:public_channel], current_user.channel_memberships.select(:channel_id))
       .order(:name)
@@ -267,6 +268,26 @@ class ChannelsController < ApplicationController
       redirect_to @channel, notice: "You've joined ##{@channel.name}"
     else
       redirect_to @channel, alert: "You're already a member of this channel"
+    end
+  end
+
+  def leave
+    membership = current_user.channel_memberships.find_by(channel: @channel)
+    unless membership
+      return render_error(errors: "Not a member of this channel", status: :forbidden)
+    end
+
+    channel_name = @channel.name
+    membership.destroy!
+
+    # Clear association cache to ensure fresh data on next request
+    current_user.channel_memberships.reset
+    # Also clear the instance variable to force reload
+    @current_user = nil
+
+    respond_to do |format|
+      format.json { render json: { success: true, message: "You've left ##{channel_name}" } }
+      format.html { redirect_to channels_path, notice: "You've left ##{channel_name}" }
     end
   end
 

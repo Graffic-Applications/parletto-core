@@ -97,21 +97,21 @@ class ApplicationController < ActionController::Base
 
   def load_channels_for_sidebar
     if current_organization
+      # Use subquery to ensure fresh data and avoid caching issues
+      member_channel_ids = current_user.channel_memberships.select(:channel_id)
       @channels = current_organization.channels
         .non_direct
-        .joins(:channel_memberships)
-        .where(channel_memberships: { user_id: current_user.id })
+        .where(id: member_channel_ids)
         .includes(:channel_memberships)
         .order(:name)
       @recent_direct_messages = Channel
         .direct_messages
         .for_organization(current_organization)
-        .joins(:channel_memberships)
-        .where(channel_memberships: { user_id: current_user.id })
+        .where(id: member_channel_ids)
         .includes(:channel_memberships)
         .order(last_message_at: :desc)
         .limit(5)
-      
+
       # Build a hash of channel_id => unread_count for efficient lookup in views
       # Collect channel IDs from both collections before querying
       channel_ids = @channels.map(&:id) + @recent_direct_messages.map(&:id)
