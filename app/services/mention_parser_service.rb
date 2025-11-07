@@ -111,6 +111,17 @@ class MentionParserService
         Rails.logger.debug "Auto-added user #{user.id} (#{user.name}) to channel #{channel.id} via mention"
       end
 
+      # Auto-create thread participation for mentioned users (notifications ON by default)
+      # For root messages, use the message itself as root_message
+      # For thread replies, use the thread_root
+      root_message = message.thread_root_id.nil? ? message : message.thread_root
+      if root_message
+        ThreadParticipation.find_or_create_by!(user: user, root_message: root_message) do |tp|
+          tp.muted = false
+        end
+        Rails.logger.debug "Auto-created thread participation for mentioned user #{user.id} (#{user.name}) in #{message.thread_root_id.nil? ? 'root' : 'thread'} message #{message.id}"
+      end
+
       Rails.logger.debug "Created mention for user #{user.id} (#{user.name}) in message #{message.id}"
     end
 

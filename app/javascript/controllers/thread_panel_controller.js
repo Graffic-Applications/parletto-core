@@ -141,6 +141,14 @@ export default class extends Controller {
           }
         }
 
+        // Update root message's context menu to show notifications are now ON
+        if (data.root_message_id && data.thread_participation) {
+          this.updateRootMessageContextMenu(
+            data.root_message_id,
+            data.thread_participation.muted
+          );
+        }
+
         this.markRead();
       } else {
         const errors =
@@ -305,6 +313,30 @@ export default class extends Controller {
     if (messageElement) {
       messageElement.classList.remove("bg-gray-200");
       messageElement.removeAttribute("data-thread-highlight");
+    }
+  }
+
+  updateRootMessageContextMenu(rootMessageId, isMuted) {
+    // Find the root message element in the main channel view
+    const rootMessageElement = document.querySelector(
+      `[data-message-id="${rootMessageId}"]`
+    );
+    if (!rootMessageElement) return;
+
+    // Find the mute controller button in the context menu
+    const muteButton = rootMessageElement.querySelector(
+      '[data-controller*="mute"]'
+    );
+    if (!muteButton) return;
+
+    // Get the mute controller instance
+    const muteController = this.application.getControllerForElementAndIdentifier(
+      muteButton,
+      "mute"
+    );
+    if (muteController) {
+      // Update the muted value, which will trigger icon visibility update
+      muteController.mutedValue = isMuted;
     }
   }
 }

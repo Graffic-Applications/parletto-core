@@ -47,7 +47,8 @@
 
     <%# Mute/unmute thread button (only show for root messages, not in thread panel) %>
     <% if message.thread_root_id.nil? && !local_assigns[:in_thread_panel] %>
-      <% is_muted = thread_participation&.muted || false %>
+      <%# If no thread_participation exists, notifications are OFF (muted=true) %>
+      <% is_muted = thread_participation.nil? ? true : thread_participation.muted %>
       <% mute_button_content = capture do %>
         <span data-mute-target="bellIcon" class="<%= 'hidden' if is_muted %>">
           <%= lucide_icon('bell', size: 16) %>

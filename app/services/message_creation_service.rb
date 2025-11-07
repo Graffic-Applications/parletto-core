@@ -11,6 +11,14 @@ class MessageCreationService
 
     if message.save
       MentionParserService.parse_and_create(message: message, organization: organization, sender_user: user)
+      
+      # Auto-create thread participation for root messages (sender gets notifications by default)
+      if message.thread_root_id.nil?
+        ThreadParticipation.find_or_create_by!(user: user, root_message: message) do |tp|
+          tp.muted = false
+        end
+      end
+      
       # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
       MessageNotificationService.broadcast(message: message, organization: organization)
       message

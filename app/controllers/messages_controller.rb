@@ -90,11 +90,23 @@ class MessagesController < ApplicationController
     )
 
     if result.success
+      # Get thread participation state for the current user to update UI
+      thread_participation = ThreadParticipation.find_by(user: current_user, root_message: @root_message)
+      is_muted = thread_participation.nil? ? true : thread_participation.muted
+      
       respond_to do |format|
         format.html { redirect_to channel_path(@channel) }
         format.json do
           html = ApplicationController.render(partial: "messages/message", locals: { message: @message })
-          render json: { success: true, message_id: @message.id, html: html }
+          render json: { 
+            success: true, 
+            message_id: @message.id, 
+            html: html,
+            root_message_id: @root_message.id,
+            thread_participation: {
+              muted: is_muted
+            }
+          }
         end
       end
     else
@@ -130,8 +142,16 @@ class MessagesController < ApplicationController
       @root_message = @root_message.thread_root_or_self
     end
 
-    participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
-    participation.update!(muted: !participation.muted)
+    # Check if participation already exists
+    participation = ThreadParticipation.find_by(user: current_user, root_message: @root_message)
+    
+    if participation
+      # Toggle existing participation
+      participation.update!(muted: !participation.muted)
+    else
+      # Create new participation with notifications ON (muted=false)
+      participation = ThreadParticipation.create!(user: current_user, root_message: @root_message, muted: false)
+    end
 
     respond_to do |format|
       format.json { render json: { success: true, muted: participation.muted } }

@@ -34,9 +34,18 @@ class ThreadReplyService
         sender_user: @user
       )
 
-      # Ensure participation for sender and root author
-      ThreadParticipation.find_or_create_by!(user: @user, root_message: @root_message)
-      ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message)
+      # Ensure participation for sender (notifications ON by default when replying)
+      # When replying, automatically subscribe (set muted=false) even if participation already exists
+      sender_participation = ThreadParticipation.find_or_create_by!(user: @user, root_message: @root_message) do |tp|
+        tp.muted = false
+      end
+      # Always ensure notifications are ON when replying (unmute if previously muted)
+      sender_participation.update!(muted: false) if sender_participation.muted
+      
+      # Ensure participation for root author (create if doesn't exist, but don't force unmute)
+      ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message) do |tp|
+        tp.muted = false
+      end
 
       # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
       broadcast_thread_reply
