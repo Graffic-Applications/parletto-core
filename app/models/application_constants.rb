@@ -5,8 +5,8 @@ module ApplicationConstants
   MESSAGE_PAGE_SIZE_WITH_EXTRA = 21 # For pagination detection (fetch one extra)
 
   # File uploads
-  MAX_FILE_SIZE_MB = 50
-  MAX_FILE_SIZE = 50.megabytes
+  MAX_FILE_SIZE_MB = 5
+  MAX_FILE_SIZE = 5.megabytes
 
   # Message content
   MAX_MESSAGE_LENGTH = 1000

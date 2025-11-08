@@ -10,513 +10,119 @@ export default class extends Controller {
 
   static targets = ["editor", "toolbar"];
 
+  // Map to store controller instances by element for document-level event handling
+  static controllerMap = new WeakMap();
+
+  // Class-level flag to ensure document listener is only added once
+  static actionTextPrevented = false;
+
   connect() {
-    this.previousBlobIds = [];
-    this.setupAttachButton();
-    this.setupFileInput();
+    // Store this controller instance in the map
+    this.constructor.controllerMap.set(this.element, this);
+
     this.setupProgressPopup();
-    this.setupAttachmentDeletion();
-    this.preventTrixDirectUploads();
+    this.setupAttachmentHandlers();
+    this.preventActionTextDirectUploads();
   }
 
-  preventTrixDirectUploads() {
-    // Prevent ActionText/Trix from using direct uploads globally
-    // This prevents CORS issues when uploading to R2
+  preventActionTextDirectUploads() {
+    // Prevent ActionText from using direct uploads for our controller instances
+    // ActionText tries to upload directly to R2 which causes CORS errors
+    // We handle uploads ourselves via our custom endpoint
+
+    // ActionText listens at the document level, so we need to intercept there too
+    // Use a class-level flag to ensure we only add the listener once
+    if (this.constructor.actionTextPrevented) return;
+    this.constructor.actionTextPrevented = true;
+
+    // Listen at document level in capture phase to intercept before ActionText
     document.addEventListener(
-      "trix-file-accept",
+      "trix-attachment-add",
       (e) => {
-        // Only prevent if this is our custom upload controller
-        if (e.target?.closest("[data-controller*='trix-file-upload']")) {
-          e.preventDefault();
-          e.stopPropagation();
-          return false;
-        }
-      },
-      true
-    );
-  }
+        // Check if this attachment is in one of our controllers
+        const editor = e.target;
+        if (!editor || editor.tagName !== "TRIX-EDITOR") return;
 
-  setupAttachButton() {
-    // Wait for toolbar to be ready
-    this.findToolbar().then((toolbar) => {
-      const attachButton = toolbar.querySelector(".trix-button--icon-attach");
-      if (attachButton) {
-        // Completely replace the button's behavior
-        // Remove all existing event listeners by cloning
-        const newButton = attachButton.cloneNode(true);
-        attachButton.parentNode.replaceChild(newButton, attachButton);
-
-        // Add our handler with highest priority (capture phase)
-        newButton.addEventListener(
-          "click",
-          (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            this.handleAttachClick();
-            return false;
-          },
-          true
+        const controllerElement = editor.closest(
+          "[data-controller*='trix-file-upload']"
         );
+        if (!controllerElement) return; // Not our controller, let ActionText handle it
 
-        // Prevent trix-action-invoke
-        newButton.addEventListener(
-          "trix-action-invoke",
-          (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-            this.handleAttachClick();
-            return false;
-          },
-          true
-        );
-
-        // Also prevent Trix from handling mousedown
-        newButton.addEventListener(
-          "mousedown",
-          (e) => {
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-          },
-          true
-        );
-      }
-
-      // Use MutationObserver to detect when Trix creates file inputs
-      this.setupFileInputInterceptor(toolbar);
-    });
-  }
-
-  setupFileInputInterceptor(toolbar) {
-    // Watch for file inputs that Trix might create
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach((node) => {
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            // Check if it's a file input
-            if (node.tagName === "INPUT" && node.type === "file") {
-              // Check if it's NOT our file input
-              if (!node.hasAttribute("data-trix-file-input")) {
-                // This is likely Trix's file input - intercept it
-                this.interceptTrixFileInput(node);
-              }
-            }
-            // Check children too
-            const fileInputs = node.querySelectorAll?.('input[type="file"]');
-            if (fileInputs) {
-              fileInputs.forEach((input) => {
-                if (!input.hasAttribute("data-trix-file-input")) {
-                  this.interceptTrixFileInput(input);
-                }
-              });
-            }
-          }
-        });
-      });
-    });
-
-    // Observe the toolbar and document body for new file inputs
-    observer.observe(toolbar, { childList: true, subtree: true });
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    // Also check for existing file inputs
-    document.querySelectorAll('input[type="file"]').forEach((input) => {
-      if (!input.hasAttribute("data-trix-file-input")) {
-        // Check if it's inside a trix-toolbar or trix-editor
-        if (input.closest("trix-toolbar") || input.closest("trix-editor")) {
-          this.interceptTrixFileInput(input);
-        }
-      }
-    });
-
-    this.fileInputObserver = observer;
-  }
-
-  interceptTrixFileInput(input) {
-    // Mark this input as intercepted to avoid double handling
-    if (input.hasAttribute("data-trix-file-intercepted")) {
-      return;
-    }
-    input.setAttribute("data-trix-file-intercepted", "true");
-
-    // Prevent Trix's file input from working - just block it
-    input.addEventListener(
-      "change",
-      (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        // Reset Trix's input
-        input.value = "";
-        return false;
-      },
-      true
-    );
-
-    // Prevent click events on Trix's input - just block it
-    // Our attach button handler already triggers our file input
-    input.addEventListener(
-      "click",
-      (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        return false;
-      },
-      true
-    );
-
-    // Also prevent mousedown
-    input.addEventListener(
-      "mousedown",
-      (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        return false;
-      },
-      true
-    );
-  }
-
-  setupFileInput() {
-    // Create hidden file input
-    const fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.style.display = "none";
-    fileInput.setAttribute("data-trix-file-input", "true"); // Mark it so we can identify it
-
-    // Use capture phase to intercept before Trix
-    fileInput.addEventListener(
-      "change",
-      (e) => {
-        console.log("File input change event fired");
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        this.handleFileSelect(e);
-      },
-      true
-    ); // Capture phase - fires before bubble phase
-
-    // Also prevent Trix from seeing this input
-    fileInput.addEventListener(
-      "trix-file-accept",
-      (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-      },
-      true
-    );
-
-    this.fileInput = fileInput;
-    document.body.appendChild(fileInput);
-  }
-
-  setupProgressPopup() {
-    // Create progress popup element
-    const popup = document.createElement("div");
-    popup.id = "trix-upload-progress";
-    popup.className =
-      "hidden absolute bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-[10000] min-w-[300px]";
-    popup.innerHTML = `
-      <div class="flex items-center gap-3 mb-3">
-        <div class="animate-spin rounded-full h-4 w-4 border-2 border-teal-600 border-t-transparent"></div>
-        <span class="text-sm font-medium text-gray-700">Processing...</span>
-      </div>
-      <div class="w-full bg-gray-200 rounded-full h-2">
-        <div class="bg-teal-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-      </div>
-    `;
-    this.progressPopup = popup;
-    document.body.appendChild(popup);
-  }
-
-  setupAttachmentDeletion() {
-    // Wait for editor to be ready
-    const setupListeners = () => {
-      const editor = this.getEditor();
-      if (!editor) {
-        setTimeout(setupListeners, 50);
-        return;
-      }
-
-      // Prevent Trix from handling file attachments via its default system
-      // This prevents it from trying to use direct uploads to R2
-      editor.addEventListener(
-        "trix-file-accept",
-        (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          return false;
-        },
-        true
-      );
-
-      // Listen for trix-change events to detect attachment removal
-      // BUT prevent it from running immediately after our insertions
-      let isInsertingAttachment = false;
-      this.isInsertingAttachment = () => isInsertingAttachment;
-      this.setInsertingAttachment = (value) => {
-        isInsertingAttachment = value;
-      };
-
-      editor.addEventListener("trix-change", (e) => {
-        // Skip handling if we're in the middle of inserting an attachment
-        if (isInsertingAttachment) {
-          return;
-        }
-        this.handleTrixChange(e);
-      });
-
-      // Also listen for Trix's attachment-remove event as a backup
-      editor.addEventListener("trix-attachment-remove", (e) => {
         const attachment = e.attachment;
-        if (attachment) {
-          // Try to extract blob ID from attachment attributes
-          const attData = attachment.getAttributes();
-          const blobId = attData["data-trix-blob-id"] || attData.sgid;
-          if (blobId) {
-            this.deleteAttachment(blobId);
-          }
-        }
-      });
-
-      // Handle attachment interactions
-      editor.addEventListener("click", (e) => {
-        // Find attachment figure
-        const attachment = e.target.closest("figure[data-trix-attachment]");
-        if (!attachment) return;
-
-        // Handle delete button click
-        if (
-          e.target.closest(".attachment-delete") ||
-          e.target.classList.contains("attachment-delete") ||
-          e.target.closest("button.attachment-delete")
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
+        // If this is a file attachment that needs uploading, handle it ourselves
+        // This prevents ActionText from trying to use direct uploads
+        if (attachment.file && !attachment.getAttributes().url) {
+          // Stop propagation to prevent ActionText from handling it
           e.stopImmediatePropagation();
-          this.deleteAttachmentChip(attachment);
-          return false;
-        }
 
-        // Handle attachment clicks to open files (but not if clicking the delete button)
-        // Try our custom data attribute first, then fall back to Trix's href
-        const attachmentData = attachment.getAttribute("data-file-attachment");
-        if (attachmentData) {
-          try {
-            const data = JSON.parse(attachmentData);
-            if (data.url) {
-              e.preventDefault();
-              window.open(data.url, "_blank");
-            }
-          } catch (err) {
-            console.error("Failed to parse attachment data:", err);
-          }
-        } else {
-          // Fallback to Trix's href
-          const link = attachment.querySelector("a[href]");
-          if (link && link.href) {
-            e.preventDefault();
-            window.open(link.href, "_blank");
+          // Find the controller instance from our map
+          const controller =
+            this.constructor.controllerMap.get(controllerElement);
+          if (controller) {
+            controller.uploadAttachment(attachment);
           }
         }
-      });
-
-      // Handle backspace/delete key to remove entire chip
-      editor.addEventListener("keydown", (e) => {
-        if (e.key === "Backspace" || e.key === "Delete") {
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-
-            // Check if cursor is inside a chip (shouldn't be editable, but check anyway)
-            const chip = this.findChipAtCursor(range, editor);
-            if (chip) {
-              e.preventDefault();
-              e.stopPropagation();
-              e.stopImmediatePropagation();
-              this.deleteAttachmentChip(chip);
-              return false;
-            }
-
-            if (range.collapsed) {
-              // For Backspace, find chip before cursor
-              if (e.key === "Backspace") {
-                const chipBefore = this.findChipBeforeCursor(range, editor);
-                if (chipBefore) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  e.stopImmediatePropagation();
-                  this.deleteAttachmentChip(chipBefore);
-                  return false;
-                }
-              }
-              // For Delete, find chip after cursor
-              if (e.key === "Delete") {
-                const chipAfter = this.findChipAfterCursor(range, editor);
-                if (chipAfter) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  e.stopImmediatePropagation();
-                  this.deleteAttachmentChip(chipAfter);
-                  return false;
-                }
-              }
-            } else {
-              // If text is selected, check if it includes an attachment
-              const chip =
-                range.commonAncestorContainer.closest?.(
-                  "figure[data-trix-attachment]"
-                ) ||
-                (range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE &&
-                  range.commonAncestorContainer.tagName === "FIGURE" &&
-                  range.commonAncestorContainer.hasAttribute(
-                    "data-trix-attachment"
-                  )) ||
-                range.startContainer.closest?.(
-                  "figure[data-trix-attachment]"
-                ) ||
-                range.endContainer.closest?.("figure[data-trix-attachment]");
-              if (chip) {
-                e.preventDefault();
-                e.stopPropagation();
-                e.stopImmediatePropagation();
-                this.deleteAttachmentChip(chip);
-                return false;
-              }
-            }
-          }
-        }
-
-        // Prevent editing inside chips
-        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0) {
-            const range = selection.getRangeAt(0);
-            const chip = this.findChipAtCursor(range, editor);
-            if (chip) {
-              e.preventDefault();
-              e.stopPropagation();
-              e.stopImmediatePropagation();
-              // Move cursor outside chip
-              const chipWrapper = chip.closest("[data-trix-cursor-target]");
-              if (chipWrapper) {
-                range.setStartAfter(chipWrapper);
-                range.collapse(true);
-                selection.removeAllRanges();
-                selection.addRange(range);
-              }
-              return false;
-            }
-          }
-        }
-      });
-
-      // Initialize previousBlobIds from current content
-      if (editor.innerHTML) {
-        this.previousBlobIds = this.extractBlobIds(editor.innerHTML);
-      }
-    };
-
-    // Try immediately, then retry if needed
-    setupListeners();
+      },
+      true // Capture phase - runs before ActionText's handlers
+    );
   }
 
-  async handleAttachClick() {
-    console.log("handleAttachClick called");
-    // Prevent any default behavior
-    if (this.fileInput) {
-      // Reset the input first to ensure clean state
-      this.fileInput.value = "";
-      // Use a small timeout to ensure Trix's handlers have been prevented
-      setTimeout(() => {
-        if (this.fileInput) {
-          this.fileInput.click();
-        }
-      }, 0);
-    }
-  }
-
-  async handleFileSelect(event) {
-    console.log("handleFileSelect called", event);
-
-    // Stop all event propagation immediately
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    event.preventDefault();
-
-    const file = event.target.files[0];
-    const input = event.target;
-
-    console.log("Selected file:", file?.name);
-
-    if (!file) {
-      // Reset input if no file selected
-      setTimeout(() => {
-        input.value = "";
-      }, 0);
+  setupAttachmentHandlers() {
+    const editor = this.getEditor();
+    if (!editor) {
+      // Retry if editor isn't ready yet
+      setTimeout(() => this.setupAttachmentHandlers(), 50);
       return;
     }
 
-    // Store file reference before resetting input
-    const fileToUpload = file;
+    // Note: trix-attachment-add is handled in preventActionTextDirectUploads
+    // to ensure we intercept before ActionText
 
-    // Immediately reset input to prevent reopening - do this synchronously
-    input.value = "";
+    // NOTE: We do NOT listen to trix-attachment-remove here because it fires
+    // when ActionText processes attachments during form submission, which would
+    // incorrectly delete files. We only delete files when the user explicitly
+    // removes an attachment via removeAttachment() method.
 
-    // Also create a new input to replace the old one (nuclear option)
-    const newInput = document.createElement("input");
-    newInput.type = "file";
-    newInput.style.display = "none";
-    newInput.setAttribute("data-trix-file-input", "true");
-    newInput.addEventListener(
-      "change",
-      (e) => {
-        console.log("File input change event fired (new)");
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        this.handleFileSelect(e);
-      },
-      true
-    );
-    newInput.addEventListener(
-      "trix-file-accept",
-      (e) => {
-        console.log("Preventing trix-file-accept (new)");
+    // Add delete buttons to attachments after they're inserted
+    editor.addEventListener("trix-change", () => {
+      this.addDeleteButtonsToAttachments();
+    });
+
+    // Handle click on attachments to open files
+    editor.addEventListener("click", (e) => {
+      const attachment = e.target.closest("figure[data-trix-attachment]");
+      if (!attachment) return;
+
+      // Handle delete button click
+      if (
+        e.target.closest(".attachment-delete") ||
+        e.target.classList.contains("attachment-delete")
+      ) {
         e.preventDefault();
         e.stopPropagation();
+        this.removeAttachment(attachment);
         return false;
-      },
-      true
-    );
+      }
 
-    // Replace old input with new one
-    if (this.fileInput.parentNode) {
-      this.fileInput.parentNode.replaceChild(newInput, this.fileInput);
-    }
-    this.fileInput = newInput;
-
-    try {
-      await this.uploadFile(fileToUpload);
-      console.log("Upload completed successfully");
-    } catch (error) {
-      console.error("Upload error:", error);
-      this.hideProgress();
-      alert(error.message || "Failed to upload file. Please try again.");
-    }
+      // Handle attachment clicks to open files
+      const link = attachment.querySelector("a[href]");
+      if (link && link.href) {
+        e.preventDefault();
+        window.open(link.href, "_blank");
+      }
+    });
   }
 
-  async uploadFile(file) {
-    // Show progress popup
+  async uploadAttachment(attachment) {
+    const file = attachment.file;
+    if (!file) return;
+
+    // Show progress
     this.showProgress(0);
 
     const formData = new FormData();
     formData.append("file", file);
 
-    // Create XMLHttpRequest for progress tracking
     const xhr = new XMLHttpRequest();
 
     return new Promise((resolve, reject) => {
@@ -532,31 +138,68 @@ export default class extends Controller {
           try {
             const response = JSON.parse(xhr.responseText);
             if (response.success) {
-              this.insertAttachment(
-                response.blob_id,
-                response.filename,
-                response.url,
-                response.content_type
+              // Update attachment with the uploaded file URL, blob ID, and sgid
+              // ActionText requires sgid (signed global ID) to properly reference the blob
+              const attributes = {
+                url: response.url,
+                href: response.url,
+                "data-trix-blob-id": response.blob_id,
+              };
+
+              // Add sgid if provided (required for ActionText)
+              if (response.sgid) {
+                attributes.sgid = response.sgid;
+              }
+
+              console.log(
+                "[TRIX_UPLOAD] Setting attachment attributes:",
+                attributes
               );
+              console.log("[TRIX_UPLOAD] Response from server:", response);
+
+              attachment.setAttributes(attributes);
+
+              // Log what was actually set
+              const setAttrs = attachment.getAttributes();
+              console.log(
+                "[TRIX_UPLOAD] Attachment attributes after setAttributes:",
+                setAttrs
+              );
+
+              // Set upload progress to 100%
+              if (attachment.setUploadProgress) {
+                attachment.setUploadProgress(100);
+              }
+
               this.hideProgress();
               resolve(response);
             } else {
+              attachment.remove();
+              this.hideProgress();
               reject(new Error(response.error || "Upload failed"));
             }
           } catch (e) {
+            attachment.remove();
+            this.hideProgress();
             reject(new Error("Failed to parse response"));
           }
         } else {
           try {
             const error = JSON.parse(xhr.responseText);
+            attachment.remove();
+            this.hideProgress();
             reject(new Error(error.error || "Upload failed"));
           } catch (e) {
+            attachment.remove();
+            this.hideProgress();
             reject(new Error(`Upload failed with status ${xhr.status}`));
           }
         }
       });
 
       xhr.addEventListener("error", () => {
+        attachment.remove();
+        this.hideProgress();
         reject(new Error("Network error during upload"));
       });
 
@@ -566,136 +209,14 @@ export default class extends Controller {
     });
   }
 
-  insertAttachment(blobId, filename, url, contentType) {
-    console.log("insertAttachment called", {
-      blobId,
-      filename,
-      url,
-      contentType,
-    });
+  addDeleteButtonsToAttachments() {
     const editor = this.getEditor();
-    if (!editor || !editor.editor) {
-      console.error("Editor not found or not initialized");
-      return;
-    }
+    if (!editor) return;
 
-    // Mark that we're inserting an attachment to prevent trix-change from removing it
-    if (this.setInsertingAttachment) {
-      this.setInsertingAttachment(true);
-    }
-
-    try {
-      // Create a Trix attachment object
-      // Trix attachments need to be created as attachment objects that Trix recognizes
-      const attachment = new Trix.Attachment({
-        contentType: contentType,
-        filename: filename,
-        filesize: 0, // We don't have this, but it's optional
-        url: url,
-        // Store our blob ID in data attributes
-        sgid: blobId, // We can use sgid to store our blob ID
-      });
-
-      // Set custom data attributes
-      attachment.setAttributes({
-        url: url,
-        href: url,
-        "data-trix-blob-id": blobId,
-        "data-file-attachment": JSON.stringify({
-          blob_id: blobId,
-          filename: filename,
-          url: url,
-          content_type: contentType,
-        }),
-      });
-
-      // Insert the attachment using Trix's API
-      editor.editor.insertAttachment(attachment);
-
-      console.log("Trix attachment inserted via insertAttachment API");
-
-      // After insertion, customize the rendering
-      setTimeout(() => {
-        // Find the inserted attachment element by blob ID
-        const allFigures = editor.querySelectorAll(
-          "figure[data-trix-attachment]"
-        );
-        let figure = null;
-
-        for (const fig of allFigures) {
-          const attData = fig.getAttribute("data-trix-attachment");
-          if (attData) {
-            try {
-              const parsed = JSON.parse(attData);
-              if (
-                parsed["data-trix-blob-id"] === blobId ||
-                parsed.sgid === blobId
-              ) {
-                figure = fig;
-                break;
-              }
-            } catch (e) {
-              // Try URL match as fallback
-              if (attData.includes(url.split("?")[0])) {
-                figure = fig;
-                break;
-              }
-            }
-          }
-        }
-
-        // Fallback to last figure if we can't find by ID
-        if (!figure && allFigures.length > 0) {
-          figure = allFigures[allFigures.length - 1];
-        }
-
-        if (figure) {
-          this.customizeTrixAttachment(figure, blobId, filename, url);
-        }
-
-        // Re-enable trix-change handling
-        if (this.setInsertingAttachment) {
-          this.setInsertingAttachment(false);
-        }
-      }, 100);
-
-      console.log("Attachment insertion process completed");
-    } catch (error) {
-      console.error("Error inserting attachment:", error);
-      if (this.setInsertingAttachment) {
-        this.setInsertingAttachment(false);
-      }
-      alert("Failed to insert attachment. Please try again.");
-    }
-  }
-
-  customizeTrixAttachment(attachmentElement, blobId, filename, url) {
-    // Trix creates its own structure with figure > a > figcaption
-    // We'll just add our data attributes and delete button, CSS handles the styling
-    const figure =
-      attachmentElement.closest("figure[data-trix-attachment]") ||
-      attachmentElement;
-
-    if (!figure) {
-      console.warn("Could not find figure element");
-      return;
-    }
-
-    // Store our blob ID for deletion tracking
-    figure.setAttribute("data-trix-blob-id", blobId);
-    figure.setAttribute(
-      "data-file-attachment",
-      JSON.stringify({
-        blob_id: blobId,
-        filename: filename,
-        url: url,
-      })
-    );
-
-    // Add our custom delete button
-    const figcaption = figure.querySelector("figcaption.attachment__caption");
-    if (figcaption) {
-      if (!figcaption.querySelector(".attachment-delete")) {
+    const attachments = editor.querySelectorAll("figure[data-trix-attachment]");
+    attachments.forEach((figure) => {
+      const figcaption = figure.querySelector("figcaption.attachment__caption");
+      if (figcaption && !figcaption.querySelector(".attachment-delete")) {
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.className = "attachment-delete";
@@ -710,236 +231,66 @@ export default class extends Controller {
         deleteButton.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          this.deleteAttachmentChip(figure);
+          this.removeAttachment(figure);
         });
 
         figcaption.appendChild(deleteButton);
       }
-    }
-
-    // Make it non-editable
-    this.configureAttachmentChip(figure, blobId);
-
-    console.log("Trix attachment customized");
-  }
-
-  configureAttachmentChip(figure, blobId) {
-    // Ensure figure is non-editable (Trix should handle this, but make sure)
-    figure.setAttribute("contenteditable", "false");
-
-    // Prevent text input inside attachment
-    const preventEdit = (e) => {
-      if (
-        e.target.closest("figure[data-trix-attachment]") &&
-        !e.target.closest(".attachment-delete")
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        return false;
-      }
-    };
-
-    // Add event listeners to prevent editing
-    figure.addEventListener("input", preventEdit, true);
-    figure.addEventListener("beforeinput", preventEdit, true);
-  }
-
-  handleTrixChange(event) {
-    // Get the editor content
-    const editor = this.getEditor();
-    if (!editor) return;
-
-    const currentBlobIds = this.extractBlobIds(editor.innerHTML);
-
-    // Skip if previousBlobIds hasn't been initialized yet
-    if (!this.previousBlobIds) {
-      this.previousBlobIds = currentBlobIds;
-      return;
-    }
-
-    // Find removed blob IDs
-    const removedBlobIds = this.previousBlobIds.filter(
-      (id) => !currentBlobIds.includes(id)
-    );
-
-    // Delete removed attachments
-    removedBlobIds.forEach((blobId) => {
-      this.deleteAttachment(blobId);
     });
-
-    // Update previous blob IDs
-    this.previousBlobIds = currentBlobIds;
   }
 
-  extractBlobIds(html) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, "text/html");
-    const blobIds = new Set();
+  removeAttachment(attachmentElement) {
+    const blobId = this.extractBlobIdFromElement(attachmentElement);
 
-    // First, look for elements with data-trix-blob-id attribute (our custom attribute)
-    const directBlobIds = doc.querySelectorAll("[data-trix-blob-id]");
-    directBlobIds.forEach((el) => {
-      const id = el.getAttribute("data-trix-blob-id");
-      if (id) blobIds.add(id);
-    });
-
-    // Also parse Trix's data-trix-attachment JSON to extract blob IDs
-    const trixAttachments = doc.querySelectorAll(
-      "figure[data-trix-attachment]"
-    );
-    trixAttachments.forEach((figure) => {
-      const attData = figure.getAttribute("data-trix-attachment");
-      if (attData) {
-        try {
-          const parsed = JSON.parse(attData);
-          // Check for our blob ID in various places
-          if (parsed["data-trix-blob-id"]) {
-            blobIds.add(String(parsed["data-trix-blob-id"]));
-          } else if (parsed.sgid) {
-            // We use sgid to store blob ID when creating attachments
-            blobIds.add(String(parsed.sgid));
-          }
-        } catch (e) {
-          // If JSON parsing fails, skip this attachment
-        }
-      }
-    });
-
-    return Array.from(blobIds).filter((id) => id); // Filter out null/undefined
-  }
-
-  findChipAtCursor(range, editor) {
-    // Check if cursor is inside an attachment
-    let node = range.startContainer;
-    let current = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-    while (current && current !== editor) {
-      if (
-        current.tagName === "FIGURE" &&
-        current.hasAttribute("data-trix-attachment")
-      ) {
-        return current;
-      }
-      current = current.parentElement;
-    }
-    return null;
-  }
-
-  findChipBeforeCursor(range, editor) {
-    // Walk backwards to find attachment figure
-    let node = range.startContainer;
-    let offset = range.startOffset;
-
-    if (node.nodeType === Node.TEXT_NODE && offset === 0) {
-      let prev = node.previousSibling;
-      while (prev) {
-        if (prev.nodeType === Node.ELEMENT_NODE) {
-          const figure =
-            prev.tagName === "FIGURE" &&
-            prev.hasAttribute("data-trix-attachment")
-              ? prev
-              : prev.querySelector("figure[data-trix-attachment]");
-          if (figure) return figure;
-        }
-        prev = prev.previousSibling;
-      }
-    }
-
-    let current = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-    while (current && current !== editor) {
-      let prev = current.previousSibling;
-      while (prev) {
-        if (prev.nodeType === Node.ELEMENT_NODE) {
-          const figure =
-            prev.tagName === "FIGURE" &&
-            prev.hasAttribute("data-trix-attachment")
-              ? prev
-              : prev.querySelector("figure[data-trix-attachment]");
-          if (figure) return figure;
-        }
-        prev = prev.previousSibling;
-      }
-      current = current.parentElement;
-    }
-
-    return null;
-  }
-
-  findChipAfterCursor(range, editor) {
-    // Walk forwards to find attachment figure
-    let node = range.startContainer;
-    let offset = range.startOffset;
-
-    if (
-      node.nodeType === Node.TEXT_NODE &&
-      offset === node.textContent.length
-    ) {
-      let next = node.nextSibling;
-      while (next) {
-        if (next.nodeType === Node.ELEMENT_NODE) {
-          const figure =
-            next.tagName === "FIGURE" &&
-            next.hasAttribute("data-trix-attachment")
-              ? next
-              : next.querySelector("figure[data-trix-attachment]");
-          if (figure) return figure;
-        }
-        next = next.nextSibling;
-      }
-    }
-
-    let current = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-    while (current && current !== editor) {
-      let next = current.nextSibling;
-      while (next) {
-        if (next.nodeType === Node.ELEMENT_NODE) {
-          const figure =
-            next.tagName === "FIGURE" &&
-            next.hasAttribute("data-trix-attachment")
-              ? next
-              : next.querySelector("figure[data-trix-attachment]");
-          if (figure) return figure;
-        }
-        next = next.nextSibling;
-      }
-      current = current.parentElement;
-    }
-
-    return null;
-  }
-
-  deleteAttachmentChip(chipElement) {
-    if (!chipElement) return;
-
-    // Extract blob ID before removing
-    const blobId = chipElement.getAttribute("data-trix-blob-id");
-
-    // Remove the figure
-    chipElement.remove();
+    // Remove the element - Trix will handle the rest via trix-change event
+    attachmentElement.remove();
 
     // Trigger Trix change to update content
     const editor = this.getEditor();
     if (editor && editor.editor) {
+      // Dispatch trix-change event so Trix knows the content changed
       setTimeout(() => {
         editor.dispatchEvent(new Event("trix-change", { bubbles: true }));
       }, 10);
     }
 
-    // Delete file from R2
+    // Delete file from server
     if (blobId) {
       this.deleteAttachment(blobId);
     }
+  }
 
-    // Update previousBlobIds
-    if (this.previousBlobIds) {
-      this.previousBlobIds = this.previousBlobIds.filter((id) => id !== blobId);
+  extractBlobId(attachment) {
+    if (!attachment) return null;
+    const attrs = attachment.getAttributes();
+    return attrs["data-trix-blob-id"] || attrs.sgid || null;
+  }
+
+  extractBlobIdFromElement(element) {
+    if (!element) return null;
+
+    // Try direct attribute first
+    const directId = element.getAttribute("data-trix-blob-id");
+    if (directId) return directId;
+
+    // Try parsing data-trix-attachment JSON
+    const attachmentData = element.getAttribute("data-trix-attachment");
+    if (attachmentData) {
+      try {
+        const parsed = JSON.parse(attachmentData);
+        return parsed["data-trix-blob-id"] || parsed.sgid || null;
+      } catch (e) {
+        // Ignore parse errors
+      }
     }
+
+    return null;
   }
 
   async deleteAttachment(blobId) {
     if (!blobId) return;
 
     try {
-      // Replace the placeholder in the URL template
       const url = this.deleteUrlValue.replace(/__BLOB_ID__/g, blobId);
       const response = await fetch(url, {
         method: "DELETE",
@@ -955,6 +306,24 @@ export default class extends Controller {
     } catch (error) {
       console.error("Error deleting attachment:", error);
     }
+  }
+
+  setupProgressPopup() {
+    const popup = document.createElement("div");
+    popup.id = "trix-upload-progress";
+    popup.className =
+      "hidden absolute bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-[10000] min-w-[300px]";
+    popup.innerHTML = `
+      <div class="flex items-center gap-3 mb-3">
+        <div class="animate-spin rounded-full h-4 w-4 border-2 border-teal-600 border-t-transparent"></div>
+        <span class="text-sm font-medium text-gray-700">Processing...</span>
+      </div>
+      <div class="w-full bg-gray-200 rounded-full h-2">
+        <div class="bg-teal-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+    `;
+    this.progressPopup = popup;
+    document.body.appendChild(popup);
   }
 
   showProgress(percent) {
@@ -1025,21 +394,12 @@ export default class extends Controller {
     return this.element.querySelector("trix-editor");
   }
 
-  escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
-  }
-
   disconnect() {
-    if (this.fileInput) {
-      this.fileInput.remove();
-    }
+    // Clean up controller from map
+    this.constructor.controllerMap.delete(this.element);
+
     if (this.progressPopup) {
       this.progressPopup.remove();
-    }
-    if (this.fileInputObserver) {
-      this.fileInputObserver.disconnect();
     }
   }
 }

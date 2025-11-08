@@ -20,7 +20,11 @@ class Message < ApplicationRecord
     return false if html.blank?
 
     # Check for Trix attachment figures - look for figure elements with data-trix-attachment attribute
-    html.include?("data-trix-attachment") || html.match?(/<figure[^>]*data-trix-attachment/i)
+    # Also check for ActionText attachment tags (ActionText converts Trix attachments to action-text-attachment tags)
+    html.include?("data-trix-attachment") || 
+      html.match?(/<figure[^>]*data-trix-attachment/i) ||
+      html.include?("action-text-attachment") ||
+      html.match?(/<action-text-attachment/i)
   end
 
   def get_html_content
@@ -28,22 +32,29 @@ class Message < ApplicationRecord
     # we can access it via content.to_s or content.body.body
     # Try the simplest approach first
 
+    Rails.logger.info "[MESSAGE_VALIDATION] get_html_content - content present?: #{content.present?}, content class: #{content.class}"
+
     return "" unless content
 
     # Method 1: Try to_s - this should work even if content.present? is false
     html = content.to_s.to_s rescue ""
+    Rails.logger.info "[MESSAGE_VALIDATION] Method 1 (to_s) - html present?: #{html.present?}, html length: #{html&.length || 0}"
     return html if html.present? && html.strip.length > 0
 
     # Method 2: If body exists, try to get the HTML from there
     begin
       if content.respond_to?(:body) && content.body
         if content.body.respond_to?(:body) && content.body.body.present?
-          return content.body.body.to_s
+          html = content.body.body.to_s
+          Rails.logger.info "[MESSAGE_VALIDATION] Method 2 (body.body) - html present?: #{html.present?}, html length: #{html&.length || 0}"
+          return html
         end
       end
-    rescue
+    rescue => e
+      Rails.logger.error "[MESSAGE_VALIDATION] Error in Method 2: #{e.message}"
     end
 
+    Rails.logger.warn "[MESSAGE_VALIDATION] get_html_content returning empty string"
     ""
   end
 
@@ -80,11 +91,24 @@ class Message < ApplicationRecord
 
   def content_presence_and_length
     html = get_html_content
+    Rails.logger.info "[MESSAGE_VALIDATION] content_presence_and_length - html present?: #{html.present?}, html length: #{html&.length || 0}"
+    Rails.logger.info "[MESSAGE_VALIDATION] html preview (first 500 chars): #{html&.first(500)}"
 
     return if validate_html_presence(html)
 
-    has_attachments = html.include?("data-trix-attachment")
+    # Check for both Trix attachments (data-trix-attachment) and ActionText attachments (action-text-attachment)
+    # ActionText converts Trix attachments to action-text-attachment tags when processing
+    has_attachments = html.include?("data-trix-attachment") || 
+                      html.include?("action-text-attachment") ||
+                      html.match?(/<figure[^>]*data-trix-attachment/i) ||
+                      html.match?(/<action-text-attachment/i)
+    Rails.logger.info "[MESSAGE_VALIDATION] has_attachments: #{has_attachments}"
+    Rails.logger.info "[MESSAGE_VALIDATION] html includes 'data-trix-attachment': #{html.include?('data-trix-attachment')}"
+    Rails.logger.info "[MESSAGE_VALIDATION] html includes 'action-text-attachment': #{html.include?('action-text-attachment')}"
+    Rails.logger.info "[MESSAGE_VALIDATION] html includes 'figure': #{html.include?('figure')}"
+    
     plain_text = extract_plain_text(html)
+    Rails.logger.info "[MESSAGE_VALIDATION] plain_text length: #{plain_text.length}, plain_text: #{plain_text.first(100)}"
 
     return if validate_content_not_blank(has_attachments, plain_text)
 

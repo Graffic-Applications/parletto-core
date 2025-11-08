@@ -54,14 +54,22 @@ class FilesController < ApplicationController
     # Generate presigned URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)
 
-    render json: {
+    # Generate sgid (signed global ID) for ActionText
+    sgid = blob.to_sgid.to_s
+
+    response_data = {
       success: true,
       blob_id: blob.id,
+      sgid: sgid,
       filename: blob.filename.to_s,
       url: url&.dig(:url),
       content_type: blob.content_type,
       byte_size: blob.byte_size
-    }, status: :created
+    }
+
+    Rails.logger.info "[FILES_CONTROLLER] File upload successful - blob_id: #{blob.id}, sgid: #{sgid}, filename: #{blob.filename.to_s}, content_type: #{blob.content_type}, url: #{url&.dig(:url)}"
+
+    render json: response_data, status: :created
   rescue StandardError => e
     Rails.logger.error "File upload failed: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")

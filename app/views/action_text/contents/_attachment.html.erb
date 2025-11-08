@@ -28,14 +28,31 @@
   # Extract extension
   extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
   extension ||= "file"
+  
+  # Check if this is an image
+  is_image = content_type.to_s.start_with?("image/")
 %>
-<figure class="attachment attachment--file attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
-  <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none">
-    <figcaption class="attachment__caption">
-      <span class="attachment__name"><%= filename %></span>
-      <% if filesize > 0 %>
-        <span class="attachment__size"><%= number_to_human_size(filesize) %></span>
-      <% end %>
-    </figcaption>
-  </a>
-</figure>
+<% if is_image %>
+  <figure class="attachment attachment--preview attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
+    <img src="<%= url %>" alt="<%= filename %>" class="attachment__preview-image" style="max-width: 100%; height: auto; border-radius: 0.5rem; display: block;">
+    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback">
+      <figcaption class="attachment__caption">
+        <span class="attachment__name"><%= filename %></span>
+        <% if filesize > 0 %>
+          <span class="attachment__size"><%= number_to_human_size(filesize) %></span>
+        <% end %>
+      </figcaption>
+    </a>
+  </figure>
+<% else %>
+  <figure class="attachment attachment--file attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
+    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none">
+      <figcaption class="attachment__caption">
+        <span class="attachment__name"><%= filename %></span>
+        <% if filesize > 0 %>
+          <span class="attachment__size"><%= number_to_human_size(filesize) %></span>
+        <% end %>
+      </figcaption>
+    </a>
+  </figure>
+<% end %>

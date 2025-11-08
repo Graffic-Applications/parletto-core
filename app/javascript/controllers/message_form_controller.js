@@ -80,9 +80,18 @@ export default class extends Controller {
     });
     formData = built;
     if (isBlank) {
-      console.log("[message-form] blocking submit due to isBlank");
+      console.log("[MESSAGE_FORM] blocking submit due to isBlank");
       return;
     }
+
+    // Log what we're about to send
+    const contentValue = formData.get("message[content]");
+    console.log("[MESSAGE_FORM] Submitting form to:", form.action);
+    console.log("[MESSAGE_FORM] Content value length:", contentValue?.length || 0);
+    console.log("[MESSAGE_FORM] Content value preview (first 500 chars):", contentValue?.substring(0, 500));
+    console.log("[MESSAGE_FORM] Content includes 'data-trix-attachment':", contentValue?.includes("data-trix-attachment") || false);
+    console.log("[MESSAGE_FORM] Content includes 'sgid':", contentValue?.includes("sgid") || false);
+    console.log("[MESSAGE_FORM] Content includes 'action-text-attachment':", contentValue?.includes("action-text-attachment") || false);
 
     // Remove the "No messages yet" placeholder if it exists (for first message)
     this.removeNoMessagesPlaceholder();
@@ -99,15 +108,25 @@ export default class extends Controller {
         "X-Requested-With": "XMLHttpRequest",
       },
     })
-      .then((response) => {
+      .then(async (response) => {
+        console.log("[MESSAGE_FORM] Response status:", response.status, response.statusText);
         if (!response.ok) {
+          const errorText = await response.text();
+          console.error("[MESSAGE_FORM] Error response body:", errorText);
+          try {
+            const errorJson = JSON.parse(errorText);
+            console.error("[MESSAGE_FORM] Error JSON:", errorJson);
+          } catch (e) {
+            console.error("[MESSAGE_FORM] Could not parse error as JSON");
+          }
           throw new Error(`HTTP error! status: ${response.status}`);
         }
         return response.json();
       })
       .then((data) => {
+        console.log("[MESSAGE_FORM] Response data:", data);
         if (!data.success) {
-          console.error("Failed to send message:", data.errors);
+          console.error("[MESSAGE_FORM] Failed to send message:", data.errors);
         } else {
           // If redirect_url is provided (e.g., for DM creation), redirect to that URL
           if (data.redirect_url) {
@@ -126,7 +145,8 @@ export default class extends Controller {
         }
       })
       .catch((error) => {
-        console.error("Error sending message:", error);
+        console.error("[MESSAGE_FORM] Error sending message:", error);
+        console.error("[MESSAGE_FORM] Error stack:", error.stack);
         // Show user-friendly error message
         alert("Failed to send message. Please try again.");
       });

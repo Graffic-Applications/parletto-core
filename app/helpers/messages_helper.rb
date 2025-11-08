@@ -26,6 +26,9 @@ module MessagesHelper
         extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
         extension ||= "file"
 
+        # Check if this is an image
+        is_image = content_type.to_s.start_with?("image/")
+
         # Create the rendered attachment HTML (matching the _attachment.html.erb partial)
         # Escape values for JSON and HTML
         escaped_filename = ERB::Util.html_escape(filename)
@@ -40,18 +43,33 @@ module MessagesHelper
           url: url
         }.to_json
 
-        size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
-
-        attachment_html = <<~HTML
-          <figure class="attachment attachment--file attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}">
-            <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none">
-              <figcaption class="attachment__caption">
-                <span class="attachment__name">#{escaped_filename}</span>
-                #{size_html}
-              </figcaption>
-            </a>
-          </figure>
-        HTML
+        # Render images as <img> tags, other files as badges
+        if is_image
+          size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
+          attachment_html = <<~HTML
+            <figure class="attachment attachment--preview attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}">
+              <img src="#{escaped_url}" alt="#{escaped_filename}" class="attachment__preview-image" style="max-width: 100%; height: auto; border-radius: 0.5rem; display: block;">
+              <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback">
+                <figcaption class="attachment__caption">
+                  <span class="attachment__name">#{escaped_filename}</span>
+                  #{size_html}
+                </figcaption>
+              </a>
+            </figure>
+          HTML
+        else
+          size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
+          attachment_html = <<~HTML
+            <figure class="attachment attachment--file attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}">
+              <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none">
+                <figcaption class="attachment__caption">
+                  <span class="attachment__name">#{escaped_filename}</span>
+                  #{size_html}
+                </figcaption>
+              </a>
+            </figure>
+          HTML
+        end
 
         # Replace the element with the rendered HTML
         element.replace(attachment_html)
