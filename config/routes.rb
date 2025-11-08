@@ -51,7 +51,11 @@ Rails.application.routes.draw do
     post "settings/icon", to: "organization_settings#upload_icon", as: "organization_settings_icon_upload"
 
     # File uploads
-    resources :files, only: [ :create, :destroy ]
+    resources :files, only: [ :create, :destroy ] do
+      collection do
+        get :download
+      end
+    end
   end
 
   # Invitation routes (public)

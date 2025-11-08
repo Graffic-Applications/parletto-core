@@ -1,12 +1,14 @@
 <div class="h-full flex flex-col bg-white" 
-     data-controller="channel message-list scroll-manager mention-autocomplete leave-channel" 
+     data-controller="channel message-list scroll-manager mention-autocomplete leave-channel attachment-link" 
      data-channel-channel-id-value="<%= @channel.id %>"
      data-message-list-messages-url-value="<%= channel_messages_path(@channel) %>"
      data-message-list-oldest-id-value="<%= @oldest_message_id %>"
      data-message-list-has-more-value="<%= @has_more_messages %>"
      data-mention-autocomplete-channel-id-value="<%= @channel.id %>"
      data-mention-autocomplete-members-url-value="<%= dm_members_path(format: :json) %>"
-     data-leave-channel-url-value="<%= leave_channel_path(@channel) %>">
+     data-leave-channel-url-value="<%= leave_channel_path(@channel) %>"
+     data-attachment-link-organization-id-value="<%= current_organization.id %>"
+     data-organization-id="<%= current_organization.id %>">
   <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
     <div class="flex items-center gap-2">
       <% if @channel.dm? %>

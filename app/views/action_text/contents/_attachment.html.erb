@@ -8,12 +8,14 @@
     filename = (node[:filename] || node[:name] || "File").to_s
     content_type = node[:'content-type'] || node[:content_type] || "application/octet-stream"
     filesize = (node[:filesize] || node[:size] || 0).to_i
+    sgid = node[:sgid] || node['sgid'] || nil
   else
     # Fallback: try attachment object methods
     url = attachment.respond_to?(:url) ? attachment.url : (attachment.respond_to?(:href) ? attachment.href : "#") rescue "#"
     filename = attachment.respond_to?(:filename) ? attachment.filename.to_s : "File" rescue "File"
     content_type = attachment.respond_to?(:content_type) ? attachment.content_type : (attachment.respond_to?(:"content-type") ? attachment.send(:"content-type") : "application/octet-stream") rescue "application/octet-stream"
     filesize = attachment.respond_to?(:filesize) ? attachment.filesize.to_i : 0 rescue 0
+    sgid = nil
     
     # Try to access attributes directly
     if attachment.respond_to?(:attributes)
@@ -21,7 +23,8 @@
       url ||= attrs[:url] || attrs['url'] || attrs[:href] || attrs['href'] || "#"
       filename = attrs[:filename] || attrs['filename'] || attrs[:name] || attrs['name'] || filename
       content_type ||= attrs[:'content-type'] || attrs['content-type'] || attrs[:content_type] || attrs['content_type'] || "application/octet-stream"
-      filesize = attrs[:filesize] || attrs['filesize'] || attrs[:size] || attrs[:size] || filesize
+      filesize = attrs[:filesize] || attrs['filesize'] || attrs[:size] || attrs['size'] || filesize
+      sgid = attrs[:sgid] || attrs['sgid'] || nil
     end
   end
   
@@ -33,9 +36,9 @@
   is_image = content_type.to_s.start_with?("image/")
 %>
 <% if is_image %>
-  <figure class="attachment attachment--preview attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
-    <img src="<%= url %>" alt="<%= filename %>" class="attachment__preview-image" style="max-width: 100%; height: auto; border-radius: 0.5rem; display: block;">
-    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback">
+  <figure class="attachment attachment--preview attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>"<% if sgid %> data-attachment-sgid="<%= ERB::Util.html_escape(sgid) %>"<% end %>>
+    <img src="<%= url %>" alt="<%= filename %>" class="attachment__preview-image attachment-link" style="max-width: 100%; height: auto; border-radius: 0.5rem; display: block; cursor: pointer;"<% if sgid %> data-sgid="<%= ERB::Util.html_escape(sgid) %>"<% end %>>
+    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback attachment-link"<% if sgid %> data-sgid="<%= ERB::Util.html_escape(sgid) %>"<% end %>>
       <figcaption class="attachment__caption">
         <span class="attachment__name"><%= filename %></span>
         <% if filesize > 0 %>
@@ -45,8 +48,8 @@
     </a>
   </figure>
 <% else %>
-  <figure class="attachment attachment--file attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>">
-    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none">
+  <figure class="attachment attachment--file attachment--<%= extension %>" data-trix-attachment='{"contentType":"<%= content_type %>","filename":"<%= filename %>","filesize":<%= filesize %>,"url":"<%= url %>"}' data-trix-content-type="<%= content_type %>"<% if sgid %> data-attachment-sgid="<%= ERB::Util.html_escape(sgid) %>"<% end %>>
+    <a href="<%= url %>" target="_blank" class="flex items-center gap-2 text-decoration-none attachment-link"<% if sgid %> data-sgid="<%= ERB::Util.html_escape(sgid) %>"<% end %>>
       <figcaption class="attachment__caption">
         <span class="attachment__name"><%= filename %></span>
         <% if filesize > 0 %>

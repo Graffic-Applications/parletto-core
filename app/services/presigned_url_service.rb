@@ -113,13 +113,14 @@ class PresignedUrlService
   #
   # @param blob [ActiveStorage::Blob] The blob to generate URL for
   # @param wait_for_upload [Boolean] Whether to wait for file to exist before generating URL
+  # @param use_cache [Boolean] Whether to use cache when generating URL (default: true)
   # @return [Hash] Hash with :url key, or nil if generation fails
-  def self.generate_for_blob(blob:, wait_for_upload: false)
+  def self.generate_for_blob(blob:, wait_for_upload: false, use_cache: true)
     return nil unless blob
 
     # Get the service from the blob's service_name
     blob_service = blob.service if blob.respond_to?(:service)
-    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service)
+    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service, use_cache: use_cache)
     { url: url } if url
   end
 end

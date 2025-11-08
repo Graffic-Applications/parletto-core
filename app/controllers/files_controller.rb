@@ -67,13 +67,61 @@ class FilesController < ApplicationController
       byte_size: blob.byte_size
     }
 
-    Rails.logger.info "[FILES_CONTROLLER] File upload successful - blob_id: #{blob.id}, sgid: #{sgid}, filename: #{blob.filename.to_s}, content_type: #{blob.content_type}, url: #{url&.dig(:url)}"
+    Rails.logger.info "[FILES_CONTROLLER] File upload successful - blob_id: #{blob.id}, sgid: #{sgid}, filename: #{blob.filename}, content_type: #{blob.content_type}, url: #{url&.dig(:url)}"
 
     render json: response_data, status: :created
   rescue StandardError => e
     Rails.logger.error "File upload failed: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")
     render_error(errors: "Failed to upload file: #{e.message}", status: :unprocessable_entity)
+  end
+
+  # GET /organizations/:organization_id/files/download
+  # Generates a fresh presigned URL for a file identified by SGID or blob key
+  def download
+    sgid = params[:sgid]
+    blob_key = params[:key]
+
+    unless sgid || blob_key
+      return render_error(errors: "SGID or key parameter is required", status: :unprocessable_entity)
+    end
+
+    begin
+      blob = if sgid
+        # Find blob from SGID (for new attachments)
+        GlobalID::Locator.locate_signed(sgid, for: "ActiveStorage::Blob")
+      else
+        # Find blob by key (for old attachments without SGID)
+        # Extract just the key part (e.g., "6/files/RWbpl0PO81rwpuGUctB1IX6KnXpY.pdf")
+        # Remove organization prefix if present in the key
+        clean_key = blob_key.sub(/^#{@organization.id}\/files\//, "#{@organization.id}/files/")
+        ActiveStorage::Blob.find_by(key: clean_key)
+      end
+
+      unless blob
+        return render_error(errors: "File not found", status: :not_found)
+      end
+
+      # Verify the blob belongs to this organization (check key prefix)
+      unless blob.key.start_with?("#{@organization.id}/files/")
+        return render_error(errors: "You don't have permission to access this file", status: :forbidden)
+      end
+
+      # Generate fresh presigned URL (don't use cache, generate new one)
+      url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: false, use_cache: false)
+
+      unless url&.dig(:url)
+        return render_error(errors: "Failed to generate download URL", status: :internal_server_error)
+      end
+
+      render json: { success: true, url: url[:url] }, status: :ok
+    rescue ActiveSupport::MessageVerifier::InvalidSignature
+      render_error(errors: "Invalid file identifier", status: :bad_request)
+    rescue StandardError => e
+      Rails.logger.error "File download URL generation failed: #{e.message}"
+      Rails.logger.error e.backtrace.join("\n")
+      render_error(errors: "Failed to generate download URL: #{e.message}", status: :unprocessable_entity)
+    end
   end
 
   # DELETE /organizations/:organization_id/files/:blob_id
