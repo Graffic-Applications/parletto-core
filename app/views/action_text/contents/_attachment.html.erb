@@ -28,6 +28,9 @@
     end
   end
   
+  # Refresh R2 URL if needed (presigned URLs expire, so we need fresh ones)
+  url = refresh_r2_url_if_needed(url: url, sgid: sgid) || url
+  
   # Extract extension
   extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
   extension ||= "file"
