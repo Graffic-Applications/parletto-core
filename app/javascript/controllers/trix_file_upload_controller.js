@@ -151,20 +151,7 @@ export default class extends Controller {
                 attributes.sgid = response.sgid;
               }
 
-              console.log(
-                "[TRIX_UPLOAD] Setting attachment attributes:",
-                attributes
-              );
-              console.log("[TRIX_UPLOAD] Response from server:", response);
-
               attachment.setAttributes(attributes);
-
-              // Log what was actually set
-              const setAttrs = attachment.getAttributes();
-              console.log(
-                "[TRIX_UPLOAD] Attachment attributes after setAttributes:",
-                setAttrs
-              );
 
               // Set upload progress to 100%
               if (attachment.setUploadProgress) {

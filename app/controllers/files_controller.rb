@@ -57,7 +57,7 @@ class FilesController < ApplicationController
     # Generate sgid (signed global ID) for ActionText
     sgid = blob.to_sgid.to_s
 
-    response_data = {
+    render json: {
       success: true,
       blob_id: blob.id,
       sgid: sgid,
@@ -65,11 +65,7 @@ class FilesController < ApplicationController
       url: url&.dig(:url),
       content_type: blob.content_type,
       byte_size: blob.byte_size
-    }
-
-    Rails.logger.info "[FILES_CONTROLLER] File upload successful - blob_id: #{blob.id}, sgid: #{sgid}, filename: #{blob.filename}, content_type: #{blob.content_type}, url: #{url&.dig(:url)}"
-
-    render json: response_data, status: :created
+    }, status: :created
   rescue StandardError => e
     Rails.logger.error "File upload failed: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")

@@ -68,21 +68,7 @@ export function buildTrimmedSubmission({ form, contentElement }) {
       rawHtmlFromHidden && rawHtmlFromHidden.length > 0
         ? rawHtmlFromHidden
         : rawHtmlFromEditor;
-    
-    console.log("[MESSAGE_SUBMISSION] rawHtmlFromHidden length:", rawHtmlFromHidden.length);
-    console.log("[MESSAGE_SUBMISSION] rawHtmlFromEditor length:", rawHtmlFromEditor.length);
-    console.log("[MESSAGE_SUBMISSION] rawHtml length:", rawHtml.length);
-    console.log("[MESSAGE_SUBMISSION] rawHtml preview (first 500 chars):", rawHtml.substring(0, 500));
-    console.log("[MESSAGE_SUBMISSION] rawHtml includes 'data-trix-attachment':", rawHtml.includes("data-trix-attachment"));
-    console.log("[MESSAGE_SUBMISSION] rawHtml includes 'sgid':", rawHtml.includes("sgid"));
-    console.log("[MESSAGE_SUBMISSION] rawHtml includes 'action-text-attachment':", rawHtml.includes("action-text-attachment"));
-    
     trimmedHtml = trimTrixHtml(rawHtml);
-    console.log("[MESSAGE_SUBMISSION] trimmedHtml length:", trimmedHtml.length);
-    console.log("[MESSAGE_SUBMISSION] trimmedHtml preview (first 500 chars):", trimmedHtml.substring(0, 500));
-    console.log("[MESSAGE_SUBMISSION] trimmedHtml includes 'data-trix-attachment':", trimmedHtml.includes("data-trix-attachment"));
-    console.log("[MESSAGE_SUBMISSION] trimmedHtml includes 'sgid':", trimmedHtml.includes("sgid"));
-    
     if (hiddenInput) hiddenInput.value = trimmedHtml;
     formData.set("message[content]", trimmedHtml);
     content = plainText;
@@ -113,24 +99,11 @@ export function buildTrimmedSubmission({ form, contentElement }) {
     hasAttachments =
       attachmentFigures.length > 0 ||
       trimmedHtml.includes("data-trix-attachment");
-    
-    console.log("[MESSAGE_SUBMISSION] attachmentFigures found:", attachmentFigures.length);
-    if (attachmentFigures.length > 0) {
-      attachmentFigures.forEach((fig, idx) => {
-        console.log(`[MESSAGE_SUBMISSION] attachment ${idx} HTML:`, fig.outerHTML.substring(0, 200));
-        console.log(`[MESSAGE_SUBMISSION] attachment ${idx} data-trix-attachment:`, fig.getAttribute("data-trix-attachment"));
-      });
-    }
   }
 
   // Content is blank only if there's no text AND no attachments
   const isBlank =
     (content || "").trim() === "" && htmlText === "" && !hasAttachments;
-
-  console.log("[MESSAGE_SUBMISSION] hasAttachments:", hasAttachments);
-  console.log("[MESSAGE_SUBMISSION] isBlank:", isBlank);
-  console.log("[MESSAGE_SUBMISSION] content length:", content.length);
-  console.log("[MESSAGE_SUBMISSION] htmlText length:", htmlText.length);
 
   return { content, formData, trimmedHtml, isBlank };
 }

@@ -24,7 +24,7 @@ class Channel < ApplicationRecord
   # This ensures the channel has exactly these members and no others
   scope :with_exact_members, ->(member_ids) {
     member_ids = Array(member_ids).map(&:to_i).uniq.sort
-    
+
     # Find channels where:
     # 1. All specified members are in the channel
     # 2. The channel has exactly the right number of total members (no extras)

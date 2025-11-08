@@ -38,11 +38,6 @@ class MessagesController < ApplicationController
   def create
     @channel = current_organization.channels.find(params[:channel_id])
 
-    Rails.logger.info "[MESSAGES_CONTROLLER] Creating message - channel_id: #{@channel.id}, user_id: #{current_user.id}"
-    Rails.logger.info "[MESSAGES_CONTROLLER] message_params: #{message_params.inspect}"
-    Rails.logger.info "[MESSAGES_CONTROLLER] message[content] length: #{message_params[:content]&.length || 0}"
-    Rails.logger.info "[MESSAGES_CONTROLLER] message[content] preview (first 500 chars): #{message_params[:content]&.first(500)}"
-
     @message = MessageCreationService.create(
       params: message_params,
       user: current_user,
@@ -51,7 +46,6 @@ class MessagesController < ApplicationController
     )
 
     if @message.persisted?
-      Rails.logger.info "[MESSAGES_CONTROLLER] Message created successfully - message_id: #{@message.id}"
       respond_to do |format|
         format.html { redirect_to @channel }
         format.json { render json: { success: true, message: @message } }
@@ -59,10 +53,6 @@ class MessagesController < ApplicationController
     else
       errors = @message.errors.full_messages
       errors = [ "Message could not be created." ] if errors.empty?
-      Rails.logger.error "[MESSAGES_CONTROLLER] Message creation failed - errors: #{errors.inspect}"
-      @message.errors.each do |error|
-        Rails.logger.error "[MESSAGES_CONTROLLER] Error - attribute: #{error.attribute}, type: #{error.type}, message: #{error.message}"
-      end
       render_error(errors: errors)
     end
   end
@@ -103,14 +93,14 @@ class MessagesController < ApplicationController
       # Get thread participation state for the current user to update UI
       thread_participation = ThreadParticipation.find_by(user: current_user, root_message: @root_message)
       is_muted = thread_participation.nil? ? true : thread_participation.muted
-      
+
       respond_to do |format|
         format.html { redirect_to channel_path(@channel) }
         format.json do
           html = ApplicationController.render(partial: "messages/message", locals: { message: @message })
-          render json: { 
-            success: true, 
-            message_id: @message.id, 
+          render json: {
+            success: true,
+            message_id: @message.id,
             html: html,
             root_message_id: @root_message.id,
             thread_participation: {
@@ -154,7 +144,7 @@ class MessagesController < ApplicationController
 
     # Check if participation already exists
     participation = ThreadParticipation.find_by(user: current_user, root_message: @root_message)
-    
+
     if participation
       # Toggle existing participation
       participation.update!(muted: !participation.muted)
