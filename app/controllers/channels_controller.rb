@@ -293,8 +293,6 @@ class ChannelsController < ApplicationController
 
     # Clear association cache to ensure fresh data on next request
     current_user.channel_memberships.reset
-    # Also clear the instance variable to force reload
-    @current_user = nil
 
     respond_to do |format|
       format.json { render json: { success: true, message: "You've left ##{channel_name}" } }

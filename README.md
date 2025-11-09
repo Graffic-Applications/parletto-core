@@ -1,4 +1,4 @@
-# Chat App
+# Parletto Core
 
 A modern chat application built with Ruby on Rails 8.1, featuring real-time messaging, organization management, channels, and thread-based conversations.
 

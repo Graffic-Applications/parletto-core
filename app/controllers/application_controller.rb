@@ -1,4 +1,5 @@
 class ApplicationController < ActionController::Base
+  include Authentication
   include ErrorHandler
 
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
@@ -19,26 +20,13 @@ class ApplicationController < ActionController::Base
   private
 
   def current_user
-    @current_user ||= User.find(session[:user_id]) if session[:user_id]
-  rescue ActiveRecord::RecordNotFound
-    session[:user_id] = nil
+    resume_session unless Current.session
+    Current.user
   end
 
   def logged_in?
-    !current_user.nil?
-  end
-
-  def log_in(user)
-    session[:user_id] = user.id
-    @current_user = user
-  end
-
-  def log_out
-    session.delete(:user_id)
-    session.delete(:current_organization_id)
-    @current_user = nil
-    @current_organization = nil
-    flash[:success] = "You have been logged out."
+    resume_session unless Current.session
+    Current.user.present?
   end
 
   def require_login

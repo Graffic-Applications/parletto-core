@@ -1,6 +1,6 @@
-# Contributing to Chat App
+# Contributing to Parletto Core
 
-Thank you for your interest in contributing to Chat App! This document provides guidelines and instructions for contributing.
+Thank you for your interest in contributing to Parletto Core! This document provides guidelines and instructions for contributing.
 
 ## Code of Conduct
 
@@ -221,4 +221,4 @@ Update README with deployment instructions
 
 By contributing, you agree that your contributions will be licensed under the MIT License.
 
-Thank you for contributing to Chat App!
+Thank you for contributing to Parletto Core!

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_10_31_191952) do
+ActiveRecord::Schema[8.1].define(version: 2025_11_08_020337) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -144,6 +144,15 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_31_191952) do
     t.index ["user_id"], name: "index_reactions_on_user_id"
   end
 
+  create_table "sessions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "ip_address"
+    t.datetime "updated_at", null: false
+    t.string "user_agent"
+    t.integer "user_id", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
   create_table "thread_participations", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
@@ -181,6 +190,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_10_31_191952) do
   add_foreign_key "organization_memberships", "users"
   add_foreign_key "reactions", "messages"
   add_foreign_key "reactions", "users"
+  add_foreign_key "sessions", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
 end

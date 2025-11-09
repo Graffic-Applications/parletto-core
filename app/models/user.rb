@@ -9,6 +9,7 @@ class User < ApplicationRecord
     has_one_attached :photo
   end
 
+  has_many :sessions, dependent: :destroy
   has_many :messages, dependent: :destroy
   has_many :channel_memberships, dependent: :destroy
   has_many :channels, through: :channel_memberships
@@ -22,6 +23,8 @@ class User < ApplicationRecord
   validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :password, presence: true, length: { minimum: 6 }, on: :create
   validates :password_confirmation, presence: true, on: :create
+
+  normalizes :email, with: ->(e) { e.strip.downcase }
 
   # Get unread counts for all channels this user is a member of
   def unread_counts_for_channels

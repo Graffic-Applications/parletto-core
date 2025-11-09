@@ -1,6 +1,6 @@
 # Deployment Requirements
 
-This document outlines the minimum requirements and recommendations for deploying Chat App.
+This document outlines the minimum requirements and recommendations for deploying Parletto Core.
 
 ## Server Specifications
 

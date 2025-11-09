@@ -75,7 +75,7 @@ if general_room && tech_room
   if alice && bob && charlie
     # Messages for General Discussion (using ActionText format)
     general_room.messages.create!([
-      { user: alice, content: "<div>Hello everyone! Welcome to our chat app!</div>" },
+      { user: alice, content: "<div>Hello everyone! Welcome to Parletto!</div>" },
       { user: bob, content: "<div>Hey Alice! This looks great!</div>" },
       { user: charlie, content: "<div>Thanks for setting this up!</div>" },
       { user: alice, content: "<div>You're welcome! Feel free to start chatting.</div>" }

@@ -1,4 +1,6 @@
 class UsersController < ApplicationController
+  allow_unauthenticated_access only: %i[ new create ]
+
   def new
     @user = User.new
     @invitation_token = params[:invitation_token]
@@ -9,21 +11,21 @@ class UsersController < ApplicationController
     @invitation_token = params[:invitation_token]
 
     if @user.save
-      log_in @user
+      start_new_session_for @user
 
       # Handle invitation acceptance if token is provided
       if @invitation_token.present?
         invitation = OrganizationInvitation.find_by(token: @invitation_token)
         if invitation && !invitation.accepted? && !invitation.expired?
           invitation.accept!(@user)
-          flash[:success] = "Welcome to Chat App, #{@user.name}! You've joined #{invitation.organization.name}."
+          flash[:success] = "Welcome to Parletto, #{@user.name}! You've joined #{invitation.organization.name}."
           redirect_to channels_path
         else
-          flash[:success] = "Welcome to Chat App, #{@user.name}!"
+          flash[:success] = "Welcome to Parletto, #{@user.name}!"
           redirect_to onboarding_organizations_path
         end
       else
-        flash[:success] = "Welcome to Chat App, #{@user.name}!"
+        flash[:success] = "Welcome to Parletto, #{@user.name}!"
         redirect_to onboarding_organizations_path
       end
     else

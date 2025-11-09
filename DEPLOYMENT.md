@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This guide covers deploying Chat App to production using various methods.
+This guide covers deploying Parletto Core to production using various methods.
 
 ## Table of Contents
 
