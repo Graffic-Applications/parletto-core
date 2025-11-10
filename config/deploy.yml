@@ -189,6 +189,7 @@ builder:
   # Build image via remote server (useful for faster amd64 builds on arm64 computers)
   # Example: Build on a remote Docker builder server
   # remote: ssh://docker@docker-builder-server
+  # Leave remote unset/undefined to use local Docker VMM (desktop-linux)
 
   # Pass arguments and secrets to the Docker build process
   # args:
