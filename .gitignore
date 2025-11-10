@@ -31,11 +31,6 @@
 !/tmp/storage/
 !/tmp/storage/.keep
 
-# Ignore generated schema files (but NOT db/schema.rb - that should be committed)
-/db/cache_schema.rb
-/db/queue_schema.rb
-/db/cable_schema.rb
-
 # Ignore master key for decrypting credentials and more.
 /config/master.key
 
@@ -98,15 +93,6 @@ Thumbs.db
 
 # Ignore Kamal deployment files
 .kamal/
-
-# Ignore Solid Cache files
-/db/cache_schema.rb
-
-# Ignore Solid Queue files
-/db/queue_schema.rb
-
-# Ignore Solid Cable files
-/db/cable_schema.rb
 
 # Ignore credentials
 /config/credentials/*.key
