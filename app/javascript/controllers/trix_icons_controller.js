@@ -30,6 +30,157 @@ export default class extends Controller {
   connect() {
     // Wait for Trix to initialize and find the toolbar
     this.findAndReplaceIcons();
+    // Set up paste event handling
+    this.setupPasteHandler();
+  }
+
+  setupPasteHandler() {
+    // Find the editor - either the target or any trix-editor in this element
+    let editor;
+    if (this.hasEditorTarget) {
+      editor = this.editorTarget;
+    } else {
+      editor = this.element.querySelector("trix-editor");
+    }
+
+    if (!editor) {
+      // Wait a bit for Trix to initialize
+      setTimeout(() => this.setupPasteHandler(), 100);
+      return;
+    }
+
+    // Wait for Trix to be fully initialized
+    if (!editor.editor) {
+      editor.addEventListener(
+        "trix-initialize",
+        () => {
+          this.attachPasteListener(editor);
+        },
+        { once: true }
+      );
+    } else {
+      this.attachPasteListener(editor);
+    }
+  }
+
+  attachPasteListener(editor) {
+    // Handle paste events (both keyboard and context menu)
+    // Use capture phase to intercept before Trix processes it
+    editor.addEventListener(
+      "paste",
+      (e) => {
+        this.handlePaste(e, editor);
+      },
+      true
+    ); // Use capture phase
+  }
+
+  handlePaste(e, editorElement) {
+    if (!editorElement || !editorElement.editor) return;
+
+    const editor = editorElement.editor;
+    const selection = editor.getSelectedRange();
+
+    // Check if there's selected text
+    if (selection[0] === selection[1]) {
+      // No selection, let Trix handle paste normally
+      return;
+    }
+
+    // Get the clipboard data
+    const clipboardData = e.clipboardData || window.clipboardData;
+    if (!clipboardData) {
+      // Fallback: try to get from the event
+      return;
+    }
+
+    // Get pasted text (should be a URL)
+    // Try text/plain first, then extract from HTML if available
+    let pastedText = clipboardData.getData("text/plain");
+    let pastedUrl = null;
+
+    // Check if HTML contains a link with an href
+    const htmlData = clipboardData.getData("text/html");
+    if (htmlData) {
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = htmlData;
+      const linkElement = tempDiv.querySelector("a[href]");
+      if (linkElement && linkElement.href) {
+        pastedUrl = linkElement.href;
+      }
+    }
+
+    // Use the URL from HTML link if available, otherwise use pasted text
+    if (pastedUrl) {
+      pastedText = pastedUrl;
+    } else if (!pastedText || !pastedText.trim()) {
+      // If no text/plain, try extracting text from HTML
+      if (htmlData) {
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = htmlData;
+        pastedText = tempDiv.textContent || tempDiv.innerText || "";
+      }
+    }
+
+    if (!pastedText || !pastedText.trim()) {
+      return;
+    }
+
+    const trimmedPasted = pastedText.trim();
+
+    // Check if it looks like a URL
+    // Accept if it starts with http:// or https://, or contains a dot with characters on both sides (likely a domain)
+    // or contains common URL patterns like /, ?, #, etc.
+    const hasProtocol =
+      trimmedPasted.startsWith("http://") ||
+      trimmedPasted.startsWith("https://") ||
+      trimmedPasted.startsWith("//");
+    const hasDomainLikePattern =
+      trimmedPasted.includes(".") &&
+      trimmedPasted.length > 3 &&
+      trimmedPasted.match(/[a-zA-Z0-9]+\.[a-zA-Z0-9]/); // Has chars before and after dot
+    const hasUrlPatterns =
+      trimmedPasted.includes("/") ||
+      trimmedPasted.includes("?") ||
+      trimmedPasted.includes("#");
+
+    const looksLikeUrl = hasProtocol || hasDomainLikePattern || hasUrlPatterns;
+
+    // If it doesn't look like a URL, let Trix handle it normally
+    if (!looksLikeUrl) {
+      return;
+    }
+
+    // Get the selected text
+    const document = editor.getDocument();
+    const selectedText = document
+      .toString()
+      .substring(selection[0], selection[1]);
+
+    if (!selectedText || !selectedText.trim()) {
+      return;
+    }
+
+    // Prevent default paste behavior
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Format the URL
+    let formattedUrl = trimmedPasted;
+    if (!formattedUrl.match(/^https?:\/\//)) {
+      formattedUrl = `https://${formattedUrl}`;
+    }
+
+    // Convert selected text to link
+    editor.setSelectedRange(selection);
+    editor.activateAttribute("href", formattedUrl);
+
+    // Position cursor after the link
+    const endPos = selection[1];
+    editor.setSelectedRange([endPos, endPos]);
+
+    // Focus the editor
+    editorElement.focus();
   }
 
   findAndReplaceIcons() {
@@ -122,6 +273,23 @@ export default class extends Controller {
         (attribute === "href" &&
           button.classList.contains("trix-button--icon-link"))
       ) {
+        // Store link info captured on mousedown (before click clears selection)
+        let preCapturedLinkInfo = null;
+
+        // Capture selection on mousedown BEFORE click clears it
+        button.addEventListener(
+          "mousedown",
+          (e) => {
+            // Get the editor element
+            const editorElement = this.hasEditorTarget
+              ? this.editorTarget
+              : this.element.querySelector("trix-editor");
+            // Capture link info while selection is still intact
+            preCapturedLinkInfo = this.captureLinkInfo(editorElement);
+          },
+          true
+        );
+
         // Remove default click handler
         button.addEventListener(
           "click",
@@ -129,7 +297,19 @@ export default class extends Controller {
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
-            this.showLinkPopover(button, toolbar);
+            // Get the editor element
+            const editorElement = this.hasEditorTarget
+              ? this.editorTarget
+              : this.element.querySelector("trix-editor");
+
+            // Use pre-captured info if available, otherwise try to capture now
+            let linkInfo = preCapturedLinkInfo;
+            if (!linkInfo || !linkInfo.href) {
+              linkInfo = this.captureLinkInfo(editorElement);
+            }
+            this.showLinkPopover(button, toolbar, linkInfo);
+            // Clear the pre-captured info after use
+            preCapturedLinkInfo = null;
             return false;
           },
           true
@@ -139,7 +319,13 @@ export default class extends Controller {
         button.addEventListener("trix-action-invoke", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          this.showLinkPopover(button, toolbar);
+          // Get the editor element
+          const editorElement = this.hasEditorTarget
+            ? this.editorTarget
+            : this.element.querySelector("trix-editor");
+          // Capture link info before showing popover
+          const linkInfo = this.captureLinkInfo(editorElement);
+          this.showLinkPopover(button, toolbar, linkInfo);
         });
       }
     });
@@ -172,7 +358,124 @@ export default class extends Controller {
     });
   }
 
-  showLinkPopover(button, toolbar) {
+  captureLinkInfo(editor) {
+    // Capture link information immediately, before selection might change
+    // This should be called right when the button is clicked
+    if (!editor || !editor.editor) {
+      return { href: null, selectedText: "" };
+    }
+
+    let href = null;
+    let selectedText = "";
+
+    // First, try to get link info from the DOM directly (most reliable)
+    try {
+      const windowSelection = window.getSelection();
+      if (windowSelection && windowSelection.rangeCount > 0) {
+        const range = windowSelection.getRangeAt(0);
+
+        // Helper function to walk up DOM tree and find link
+        const findLinkInNode = (startNode) => {
+          let node = startNode;
+          while (node && node !== editor && editor.contains(node)) {
+            if (node.nodeType === Node.ELEMENT_NODE && node.tagName === "A") {
+              return node;
+            }
+            node = node.parentNode;
+          }
+          return null;
+        };
+
+        // Check common ancestor, start container, and end container
+        const linkNode =
+          findLinkInNode(range.commonAncestorContainer) ||
+          findLinkInNode(range.startContainer) ||
+          findLinkInNode(range.endContainer);
+
+        if (linkNode) {
+          href = linkNode.getAttribute("href");
+          selectedText = linkNode.textContent || linkNode.innerText || "";
+        }
+      }
+    } catch (e) {
+      // Continue to fallback method
+    }
+
+    // Fallback: Get selected text and try to match with links in HTML
+    if (!href) {
+      const selection = editor.editor.getSelectedRange();
+      const document = editor.editor.getDocument();
+      try {
+        if (selection[0] !== selection[1]) {
+          // Has selection - get the selected text
+          selectedText = document
+            .toString()
+            .substring(selection[0], selection[1]);
+        }
+
+        // Try to extract href from the selection if it's already a link
+        // Get the HTML content and parse it to find links
+        // Use editor.innerHTML instead of toHTMLString() which doesn't exist
+        const htmlContent = editor.innerHTML;
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlContent, "text/html");
+        const links = doc.querySelectorAll("a[href]");
+
+        // Find which link contains our selected text
+        // We'll match by text content
+        const trimmedSelected = selectedText.trim();
+        for (const link of links) {
+          const linkText = (link.textContent || link.innerText || "").trim();
+
+          // Check if the selected text matches the link text
+          // Handle cases where selection might be partial or exact match
+          if (
+            linkText &&
+            trimmedSelected &&
+            (linkText === trimmedSelected ||
+              linkText.includes(trimmedSelected) ||
+              trimmedSelected.includes(linkText))
+          ) {
+            const linkHref = link.getAttribute("href");
+            if (linkHref) {
+              href = linkHref;
+              // Use the full link text if we didn't have selected text
+              if (!selectedText && linkText) {
+                selectedText = linkText;
+              }
+              break;
+            }
+          }
+        }
+
+        // If still no href and no selection, check cursor position
+        if (!href && selection[0] === selection[1]) {
+          // Find which link the cursor is in by counting text positions
+          let textPos = 0;
+          for (const link of links) {
+            const linkText = link.textContent || "";
+            const linkStart = textPos;
+            const linkEnd = textPos + linkText.length;
+
+            if (selection[0] >= linkStart && selection[0] <= linkEnd) {
+              href = link.getAttribute("href");
+              selectedText = linkText;
+              break;
+            }
+
+            // Move past this link's text
+            textPos = linkEnd;
+          }
+        }
+      } catch (e) {
+        // If we can't determine, href remains null
+      }
+    }
+
+    return { href, selectedText };
+  }
+
+  showLinkPopover(button, toolbar, linkInfo = null) {
     // Get the editor
     const editor = this.hasEditorTarget
       ? this.editorTarget
@@ -190,46 +493,78 @@ export default class extends Controller {
     const buttonRect = button.getBoundingClientRect();
     const toolbarRect = toolbar.getBoundingClientRect();
 
-    // Check if there's an existing link in the selection
-    const selection = editor.editor.getSelectedRange();
+    // Use pre-captured link info if provided, otherwise try to detect it now
     let href = null;
+    let selectedText = "";
 
-    // Simple approach: check if there's a selection and try to get attributes
-    if (selection[0] !== selection[1]) {
-      // There's a selection, check if it's a link
-      const document = editor.editor.getDocument();
-      try {
-        // Try to get the selected text and check if it has link attributes
-        const selectedText = document
-          .toString()
-          .substring(selection[0], selection[1]);
-        // For now, we'll assume no existing link and let the user enter a new one
-        href = null;
-      } catch (e) {
-        href = null;
-      }
+    if (linkInfo) {
+      href = linkInfo.href;
+      selectedText = linkInfo.selectedText;
+    } else {
+      // Fallback: try to capture it now (might not work if selection changed)
+      const info = this.captureLinkInfo(editor);
+      href = info.href;
+      selectedText = info.selectedText;
     }
 
     // Create popover
     const popover = document.createElement("div");
     popover.setAttribute("data-trix-link-popover", "true");
     popover.className =
-      "absolute bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-50 min-w-[300px]";
+      "absolute bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-50 min-w-[300px] flex flex-col";
     // Position above the toolbar
     popover.style.bottom = `${toolbar.offsetHeight + 8}px`;
     popover.style.left = `${button.offsetLeft}px`;
 
-    // Create input field
-    const input = document.createElement("input");
-    input.type = "url";
-    input.placeholder = "Enter a URL...";
-    input.value = href || "";
-    input.className =
+    // Create form container
+    const formContainer = document.createElement("div");
+    formContainer.className = "flex flex-col gap-3";
+
+    // Create text input field with label
+    const textLabel = document.createElement("label");
+    textLabel.textContent = "Link text";
+    textLabel.className = "text-sm font-medium text-gray-700";
+    textLabel.setAttribute("for", "trix-link-text");
+
+    const textInput = document.createElement("input");
+    textInput.type = "text";
+    textInput.id = "trix-link-text";
+    textInput.placeholder = "Link text";
+    textInput.value = selectedText;
+    textInput.className =
       "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent";
-    input.addEventListener("keydown", (e) => {
+    textInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        this.applyLink(editor.editor, input.value);
+        urlInput.focus();
+      }
+      if (e.key === "Escape") {
+        popover.remove();
+      }
+    });
+
+    // Create URL input field with label
+    const urlLabel = document.createElement("label");
+    urlLabel.textContent = "URL";
+    urlLabel.className = "text-sm font-medium text-gray-700";
+    urlLabel.setAttribute("for", "trix-link-url");
+
+    const urlInput = document.createElement("input");
+    urlInput.type = "url";
+    urlInput.id = "trix-link-url";
+    urlInput.placeholder = "Enter a URL...";
+    urlInput.value = href || "";
+    urlInput.className =
+      "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent";
+    urlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.applyLink(
+          editor.editor,
+          urlInput.value,
+          textInput.value,
+          selectedText
+        );
         popover.remove();
       }
       if (e.key === "Escape") {
@@ -243,11 +578,16 @@ export default class extends Controller {
 
     // Create Apply/Link button
     const linkButton = document.createElement("button");
-    linkButton.textContent = href ? "Update Link" : "Link";
+    linkButton.textContent = href ? "Update Link" : "Add Link";
     linkButton.className =
       "bg-teal-600 hover:bg-teal-700 text-white font-medium py-1.5 px-4 rounded-md transition-colors text-sm";
     linkButton.addEventListener("click", () => {
-      this.applyLink(editor.editor, input.value);
+      this.applyLink(
+        editor.editor,
+        urlInput.value,
+        textInput.value,
+        selectedText
+      );
       popover.remove();
     });
 
@@ -273,8 +613,14 @@ export default class extends Controller {
       popover.remove();
     });
 
+    // Assemble form container
+    formContainer.appendChild(textLabel);
+    formContainer.appendChild(textInput);
+    formContainer.appendChild(urlLabel);
+    formContainer.appendChild(urlInput);
+
     // Assemble popover
-    popover.appendChild(input);
+    popover.appendChild(formContainer);
     buttonContainer.appendChild(linkButton);
     buttonContainer.appendChild(cancelButton);
     popover.appendChild(buttonContainer);
@@ -282,8 +628,14 @@ export default class extends Controller {
     // Add to toolbar container
     toolbar.appendChild(popover);
 
-    // Focus input
-    setTimeout(() => input.focus(), 0);
+    // Focus text input if there's no selected text, otherwise focus URL input
+    setTimeout(() => {
+      if (selectedText) {
+        urlInput.focus();
+      } else {
+        textInput.focus();
+      }
+    }, 0);
 
     // Close popover when clicking outside
     const clickOutside = (e) => {
@@ -297,7 +649,7 @@ export default class extends Controller {
     }, 0);
   }
 
-  applyLink(editor, url) {
+  applyLink(editor, url, linkText, originalSelectedText) {
     if (!url.trim()) {
       editor.deactivateAttribute("href");
       return;
@@ -309,8 +661,108 @@ export default class extends Controller {
       formattedUrl = `https://${formattedUrl}`;
     }
 
-    editor.setSelectedRange(editor.getSelectedRange());
-    editor.activateAttribute("href", formattedUrl);
+    const selection = editor.getSelectedRange();
+    const hasSelection = selection[0] !== selection[1];
+    const trimmedLinkText = linkText ? linkText.trim() : "";
+    const hasLinkText = trimmedLinkText.length > 0;
+
+    // Get the editor DOM element for focusing
+    // The editor parameter is the Trix editor instance, we need the DOM element
+    let editorElement = null;
+    if (this.hasEditorTarget) {
+      editorElement = this.editorTarget;
+    } else {
+      editorElement = this.element.querySelector("trix-editor");
+    }
+
+    // Determine what text to use for the link
+    if (hasLinkText) {
+      // User provided link text
+      if (hasSelection && trimmedLinkText === originalSelectedText) {
+        // Link text matches selection, update the URL
+        // First deactivate any existing link to avoid issues when updating
+        editor.setSelectedRange(selection);
+        editor.deactivateAttribute("href");
+        // Now apply the new link attribute
+        editor.activateAttribute("href", formattedUrl);
+        // Position cursor after the link
+        const endPos = selection[1];
+        editor.setSelectedRange([endPos, endPos]);
+      } else if (hasSelection) {
+        // Link text is different from selection, replace selection with new text
+        // First, deactivate any existing link attribute to avoid duplication
+        editor.setSelectedRange(selection);
+        editor.deactivateAttribute("href");
+        // Now replace the selection with new link HTML
+        // Escape the URL and text to prevent XSS
+        const escapedUrl = this.escapeHtml(formattedUrl);
+        const escapedText = this.escapeHtml(trimmedLinkText);
+        const linkHTML = `<a href="${escapedUrl}">${escapedText}</a>`;
+        // Insert the link HTML - this will replace the selection
+        const cursorPosBefore = selection[0];
+        editor.insertHTML(linkHTML);
+        // Position cursor after the link
+        setTimeout(() => {
+          const endPos = cursorPosBefore + trimmedLinkText.length;
+          editor.setSelectedRange([endPos, endPos]);
+          if (editorElement) {
+            editorElement.focus();
+          }
+        }, 0);
+      } else {
+        // No selection - insert link HTML directly
+        // Escape the URL and text to prevent XSS
+        const escapedUrl = this.escapeHtml(formattedUrl);
+        const escapedText = this.escapeHtml(trimmedLinkText);
+        const linkHTML = `<a href="${escapedUrl}">${escapedText}</a>`;
+
+        // Insert the link HTML directly - Trix will parse and insert it properly
+        const cursorPosBefore = selection[0];
+        editor.insertHTML(linkHTML);
+
+        // Position cursor after the link
+        // After insertHTML, the cursor is at the start of the inserted content
+        // We need to move it to after the link text
+        setTimeout(() => {
+          // Calculate the end position: start position + length of link text
+          const endPos = cursorPosBefore + trimmedLinkText.length;
+          editor.setSelectedRange([endPos, endPos]);
+
+          // Focus the editor
+          if (editorElement) {
+            editorElement.focus();
+          }
+        }, 0);
+        return; // Early return since we handled focus in setTimeout
+      }
+    } else {
+      // No link text provided
+      if (hasSelection) {
+        // Use existing selection
+        editor.setSelectedRange(selection);
+        editor.activateAttribute("href", formattedUrl);
+        // Position cursor after the link
+        const endPos = selection[1];
+        editor.setSelectedRange([endPos, endPos]);
+      } else {
+        // No selection and no text - Trix will use the URL as the link text
+        // Just apply the href at the current cursor position
+        editor.setSelectedRange(selection);
+        editor.activateAttribute("href", formattedUrl);
+        // Cursor will be after the inserted URL link
+      }
+    }
+
+    // Focus the editor after applying the link
+    if (editorElement) {
+      editorElement.focus();
+    }
+  }
+
+  escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    return div.innerHTML;
   }
 
   removeUnwantedButtons(toolbar) {
