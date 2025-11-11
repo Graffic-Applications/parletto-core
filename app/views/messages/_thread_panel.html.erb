@@ -34,6 +34,8 @@
            data-trix-file-upload-organization-id-value="<%= channel.organization.id %>"
            data-trix-file-upload-upload-url-value="<%= organization_files_path(channel.organization) %>"
            data-trix-file-upload-delete-url-value="<%= organization_file_path(channel.organization, '__BLOB_ID__') %>"
+           data-trix-file-upload-max-file-size-value="<%= ApplicationConstants::MAX_FILE_SIZE %>"
+           data-trix-file-upload-max-file-size-m-b-value="<%= ApplicationConstants::MAX_FILE_SIZE_MB %>"
            data-mention-autocomplete-channel-id-value="<%= channel.id %>" 
            data-mention-autocomplete-members-url-value="<%= members_channel_path(channel) %>">
         <%= form.rich_text_area :content,

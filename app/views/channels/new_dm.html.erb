@@ -35,7 +35,9 @@
              data-controller="trix-icons trix-file-upload" 
              data-trix-file-upload-organization-id-value="<%= current_organization.id %>"
              data-trix-file-upload-upload-url-value="<%= organization_files_path(current_organization) %>"
-             data-trix-file-upload-delete-url-value="<%= organization_file_path(current_organization, '__BLOB_ID__') %>">
+             data-trix-file-upload-delete-url-value="<%= organization_file_path(current_organization, '__BLOB_ID__') %>"
+             data-trix-file-upload-max-file-size-value="<%= ApplicationConstants::MAX_FILE_SIZE %>"
+             data-trix-file-upload-max-file-size-m-b-value="<%= ApplicationConstants::MAX_FILE_SIZE_MB %>">
           <%= f.rich_text_area :content, 
                               placeholder: "Type a message…", 
                               class: "chat-trix-editor", 

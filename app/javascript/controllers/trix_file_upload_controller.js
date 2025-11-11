@@ -1,11 +1,14 @@
 import { Controller } from "@hotwired/stimulus";
 import { getCSRFToken } from "utils/csrf_token";
+import { showToast } from "utils/toast";
 
 export default class extends Controller {
   static values = {
     organizationId: String,
     uploadUrl: String,
     deleteUrl: String,
+    maxFileSize: { type: Number, default: 5 * 1024 * 1024 }, // 5MB in bytes
+    maxFileSizeMB: { type: Number, default: 5 }, // 5MB for display
   };
 
   static targets = ["editor", "toolbar"];
@@ -117,6 +120,22 @@ export default class extends Controller {
     const file = attachment.file;
     if (!file) return;
 
+    // Validate file size before upload
+    const maxSize = this.maxFileSizeValue;
+    if (file.size > maxSize) {
+      const maxSizeMB = this.maxFileSizeMBValue;
+      const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
+      const errorMessage = `File size (${fileSizeMB}MB) exceeds the maximum allowed size of ${maxSizeMB}MB`;
+
+      // Remove the attachment
+      attachment.remove();
+
+      // Show error toast
+      showToast(errorMessage, "error");
+
+      return Promise.reject(new Error(errorMessage));
+    }
+
     // Show progress
     this.showProgress(0);
 
@@ -161,33 +180,53 @@ export default class extends Controller {
               this.hideProgress();
               resolve(response);
             } else {
+              const errorMessage = response.errors
+                ? Array.isArray(response.errors)
+                  ? response.errors.join(", ")
+                  : response.errors
+                : response.error || "Upload failed";
+
               attachment.remove();
               this.hideProgress();
-              reject(new Error(response.error || "Upload failed"));
+              showToast(errorMessage, "error");
+              reject(new Error(errorMessage));
             }
           } catch (e) {
+            const errorMessage = "Failed to parse response";
             attachment.remove();
             this.hideProgress();
-            reject(new Error("Failed to parse response"));
+            showToast(errorMessage, "error");
+            reject(new Error(errorMessage));
           }
         } else {
           try {
             const error = JSON.parse(xhr.responseText);
+            const errorMessage = error.errors
+              ? Array.isArray(error.errors)
+                ? error.errors.join(", ")
+                : error.errors
+              : error.error || "Upload failed";
+
             attachment.remove();
             this.hideProgress();
-            reject(new Error(error.error || "Upload failed"));
+            showToast(errorMessage, "error");
+            reject(new Error(errorMessage));
           } catch (e) {
+            const errorMessage = `Upload failed with status ${xhr.status}`;
             attachment.remove();
             this.hideProgress();
-            reject(new Error(`Upload failed with status ${xhr.status}`));
+            showToast(errorMessage, "error");
+            reject(new Error(errorMessage));
           }
         }
       });
 
       xhr.addEventListener("error", () => {
+        const errorMessage = "Network error during upload";
         attachment.remove();
         this.hideProgress();
-        reject(new Error("Network error during upload"));
+        showToast(errorMessage, "error");
+        reject(new Error(errorMessage));
       });
 
       xhr.open("POST", this.uploadUrlValue);
