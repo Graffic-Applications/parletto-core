@@ -25,9 +25,9 @@ service: parletto_core
 
 # Name of the container image (use your-user/app-name on external registries).
 # Examples:
-#   - For Docker Hub: your-dockerhub-username/chat_app
-#   - For GitHub Container Registry: ghcr.io/your-username/chat_app
-#   - For local registry: localhost:5555/chat_app
+#   - For Docker Hub: your-dockerhub-username/parletto_core
+#   - For GitHub Container Registry: ghcr.io/your-username/parletto_core
+#   - For local registry: localhost:5555/parletto_core
 image: grafficmedia1/parletto_core
 
 # =============================================================================
@@ -107,7 +107,9 @@ registry:
 env:
   # Secret variables (loaded from .kamal/secrets)
   # Required variables:
-  #   - RAILS_MASTER_KEY: Rails encrypted credentials key (from config/master.key)
+  #   - RAILS_MASTER_KEY: Rails encrypted credentials key for PRODUCTION
+  #     Should point to config/credentials/production.key (not config/master.key)
+  #     See .kamal/secrets for configuration
   # Optional variables:
   #   - REDIS_URL: Redis connection URL for Action Cable
   #   - KAMAL_REGISTRY_PASSWORD: Registry authentication token
@@ -139,7 +141,7 @@ env:
     # ACTION_MAILER_HOST: chat.example.com
 
     # Match this to any external database server to configure Active Record correctly
-    # Use chat_app-db for a db accessory server on same machine via local kamal docker network.
+    # Use parletto_core-db for a db accessory server on same machine via local kamal docker network.
     # Only needed if using PostgreSQL/MySQL instead of SQLite
     # DB_HOST: 192.168.0.2
 
@@ -168,7 +170,7 @@ aliases:
 # IMPORTANT: Recommended to change this to a mounted volume path that is backed up off server.
 # For production, consider using a mounted external volume or NFS share.
 volumes:
-  - "chat_app_storage:/rails/storage"
+  - "parletto_core_storage:/rails/storage"
 
 # =============================================================================
 # ASSET BRIDGING

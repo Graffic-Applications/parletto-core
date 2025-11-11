@@ -8,9 +8,9 @@ This application supports **two methods** for storing configuration and secrets:
 
 ### Rails Encrypted Credentials (Recommended for Secrets)
 
-**What**: Encrypted YAML file managed by Rails (`config/credentials.yml.enc`)  
-**How**: Edit with `bin/rails credentials:edit`  
-**Security**: Encrypted, can be safely committed to git (only `config/master.key` is secret)  
+**What**: Encrypted YAML file managed by Rails (`config/credentials/[development || test || production].yml.enc`)  
+**How**: Edit with `bin/rails credentials:edit --environment [development || test || production]`  
+**Security**: Encrypted, can be safely committed to git (only the master keys are secret)  
 **Best For**: Secrets like API keys, passwords, tokens  
 **Currently Used For**: R2 storage credentials, SMTP settings
 
@@ -19,7 +19,7 @@ This application supports **two methods** for storing configuration and secrets:
 - ✅ Encrypted and safe to commit to repository
 - ✅ Version controlled (you can see changes in git)
 - ✅ Rails-native, integrated with Rails
-- ✅ Only one secret to manage (`config/master.key` in development, `RAILS_MASTER_KEY` in production)
+- ✅ Only one secret to manage (`config/credentials/development.key` in development, `config/credentials/production.key` in production)
 
 **Access in code**: `Rails.application.credentials.dig(:r2, :access_key_id)`
 
@@ -63,12 +63,13 @@ This application supports **two methods** for storing configuration and secrets:
 Rails needs the master key to decrypt credentials. Rails looks for it in this order:
 
 1. `RAILS_MASTER_KEY` environment variable (if set)
-2. `config/master.key` file (if exists)
-3. Error if neither exists
+2. `config/credentials/[development || test || production].key`
+3. `config/master.key` file
+4. Error if none exist
 
 ### Development (Local)
 
-**Recommended**: Use `config/master.key` file
+**Recommended**: Use `config/credentials/[development || test || production].key` file
 
 - ✅ Already in your repository (gitignored, keep it local)
 - ✅ No need to set environment variable
@@ -81,7 +82,7 @@ Rails needs the master key to decrypt credentials. Rails looks for it in this or
 
 **Recommended**: Use `RAILS_MASTER_KEY` environment variable
 
-- ✅ More secure - don't deploy the master.key file to servers
+- ✅ More secure - don't deploy the production.key file to servers
 - ✅ Standard practice for production deployments
 - ✅ Works with all deployment platforms (Heroku, Railway, Kamal, etc.)
 - ✅ Get the value: `cat config/master.key`

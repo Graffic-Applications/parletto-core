@@ -181,13 +181,13 @@ For detailed deployment instructions, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ```bash
 # Build the image
-docker build -t chat_app .
+docker build -t parletto_core .
 
 # Run with environment variables
 docker run -d -p 80:80 \
   -e RAILS_MASTER_KEY=$(cat config/master.key) \
   -e REDIS_URL=redis://redis:6379/1 \
-  chat_app
+  parletto_core
 ```
 
 ### Deployment Options

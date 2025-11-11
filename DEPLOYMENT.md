@@ -38,10 +38,10 @@ This guide covers deploying Parletto Core to production using various methods.
 
 ### Required Variables
 
-| Variable           | Description                     | Example                    |
-| ------------------ | ------------------------------- | -------------------------- |
-| `RAILS_MASTER_KEY` | Rails encrypted credentials key | (from `config/master.key`) |
-| `RAILS_ENV`        | Rails environment               | `production`               |
+| Variable           | Description                     | Example                                    |
+| ------------------ | ------------------------------- | ------------------------------------------ |
+| `RAILS_MASTER_KEY` | Rails encrypted credentials key | (from `config/credentials/production.key`) |
+| `RAILS_ENV`        | Rails environment               | `production`                               |
 
 ### Optional Variables
 
@@ -85,7 +85,7 @@ For production file storage, configure Cloudflare R2:
 2. Review `config/credentials.example.yml` for the structure template
 3. Add credentials via Rails encrypted credentials:
    ```bash
-   bin/rails credentials:edit
+   bin/rails credentials:edit --environment production
    ```
 4. Add (replace with your actual values):
    ```yaml
@@ -96,8 +96,6 @@ For production file storage, configure Cloudflare R2:
      endpoint: https://your-account-id.r2.cloudflarestorage.com
    ```
 
-**Fallback**: If R2 is not configured, files are stored locally in `/rails/storage/`.
-
 ### SMTP (Email)
 
 For organization invitations and notifications:
@@ -105,7 +103,7 @@ For organization invitations and notifications:
 1. Review `config/credentials.example.yml` for the structure template
 2. Add SMTP settings to Rails credentials:
    ```bash
-   bin/rails credentials:edit
+   bin/rails credentials:edit --environment production
    ```
 3. Add (replace with your actual values):
    ```yaml
@@ -142,26 +140,19 @@ Kamal is the recommended deployment method for self-hosted servers.
    ```
 
 2. **Server Setup**:
-   - Docker installed on server
    - SSH access configured
    - Docker registry access (Docker Hub, GitHub Container Registry, etc.)
 
 ### Configuration
 
-1. **Copy example configuration**:
-
-   ```bash
-   cp config/deploy.yml.example config/deploy.yml
-   ```
-
-2. **Edit `config/deploy.yml`**:
+1. **Edit `config/deploy.yml`**:
 
    - Set `servers` with your server IP
    - Configure `registry` (Docker Hub, GHCR, etc.)
    - Set `proxy.host` for your domain
    - Enable `proxy.ssl` for HTTPS
 
-3. **Set up secrets**:
+2. **Set up secrets**:
 
    ```bash
    mkdir -p .kamal
@@ -169,7 +160,7 @@ Kamal is the recommended deployment method for self-hosted servers.
    echo "REDIS_URL=redis://redis:6379/1" >> .kamal/secrets
    ```
 
-4. **Deploy**:
+3. **Deploy**:
    ```bash
    kamal setup
    kamal deploy
@@ -277,58 +268,6 @@ For local testing or simple deployments:
    ```bash
    docker-compose exec app bin/rails db:migrate
    ```
-
-## Platform-as-a-Service
-
-### Heroku
-
-1. **Install Heroku CLI**
-
-2. **Create app**:
-
-   ```bash
-   heroku create your-app-name
-   ```
-
-3. **Add Redis addon**:
-
-   ```bash
-   heroku addons:create heroku-redis:mini
-   ```
-
-4. **Set environment variables**:
-
-   ```bash
-   heroku config:set RAILS_MASTER_KEY=$(cat config/master.key)
-   ```
-
-5. **Deploy**:
-
-   ```bash
-   git push heroku main
-   ```
-
-6. **Run migrations**:
-   ```bash
-   heroku run rails db:migrate
-   ```
-
-**Note**: Heroku uses PostgreSQL by default. You may need to add the `sqlite3` buildpack or migrate to PostgreSQL.
-
-### Railway
-
-1. **Connect repository** to Railway
-2. **Set environment variables** in Railway dashboard
-3. **Add Redis service** if needed
-4. **Deploy automatically** on push
-
-### Render
-
-1. **Create Web Service** from repository
-2. **Set build command**: `bundle install && npm install && rails assets:precompile`
-3. **Set start command**: `./bin/thrust ./bin/rails server`
-4. **Add Redis service** if needed
-5. **Set environment variables**
 
 ## Manual Deployment
 
@@ -506,7 +445,7 @@ To migrate from SQLite to PostgreSQL:
    ```yaml
    production:
      adapter: postgresql
-     database: chat_app_production
+     database: parletto_core_production
      username: postgres
      password: <%= ENV['DATABASE_PASSWORD'] %>
      host: <%= ENV['DATABASE_HOST'] %>
