@@ -7,6 +7,15 @@ export function trimTrixHtml(html) {
   const wrapper = document.createElement("div");
   wrapper.innerHTML = html;
 
+  // Preserve content of <pre> and <code> blocks to prevent whitespace normalization
+  // Store original content with element references to ensure we can restore it
+  const codeBlockMap = new Map();
+  const preElements = wrapper.querySelectorAll("pre, code");
+  preElements.forEach((el) => {
+    // Store the original innerHTML to preserve all whitespace and newlines
+    codeBlockMap.set(el, el.innerHTML);
+  });
+
   // Drop Trix HTML comments (e.g., <!--block-->)
   const comments = [];
   const iterator = document.createNodeIterator(
@@ -43,6 +52,15 @@ export function trimTrixHtml(html) {
   };
 
   trimTrailingBreaks(wrapper.lastElementChild || wrapper);
+
+  // Restore original content of <pre> and <code> blocks to preserve newlines
+  codeBlockMap.forEach((originalContent, element) => {
+    // Only restore if the element still exists in the DOM
+    if (wrapper.contains(element)) {
+      element.innerHTML = originalContent;
+    }
+  });
+
   return wrapper.innerHTML.replace(/\s+$/g, "");
 }
 
