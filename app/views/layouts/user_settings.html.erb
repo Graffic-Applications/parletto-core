@@ -18,7 +18,7 @@
 
     <%# Includes Tailwind CSS %>
     <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
-    <%= stylesheet_link_tag "actiontext", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "actiontext", "data-turbo-track": "reload", preload: false %>
     <%= javascript_importmap_tags %>
   </head>
 
