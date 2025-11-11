@@ -1,6 +1,108 @@
-<p>
-  You can reset your password on
-  <%= link_to "this password reset page", edit_password_url(@user.password_reset_token) %>.
-
-  This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.
-</p>
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <style>
+      /* Email styles */
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        margin: 0;
+        padding: 0;
+        background-color: #ffffff;
+      }
+      .email-wrapper {
+        width: 100%;
+        background-color: #ffffff;
+      }
+      .email-container {
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .logo {
+        font-size: 24px;
+        font-weight: bold;
+        color: #0d9488;
+      }
+      .content {
+        max-width: 600px;
+        margin: 0 auto;
+        background: #f9fafb;
+        padding: 30px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+      .button {
+        display: inline-block;
+        background: #0d9488;
+        color: #ffffff !important;
+        padding: 12px 24px;
+        text-decoration: none;
+        border-radius: 6px;
+        font-weight: 500;
+        margin: 20px 0;
+      }
+      .button a {
+        color: #ffffff !important;
+        text-decoration: none;
+      }
+      .footer {
+        text-align: center;
+        font-size: 14px;
+        color: #6b7280;
+        margin-top: 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <table role="presentation" class="email-wrapper" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" class="email-container" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px;">
+            <tr>
+              <td>
+                <div class="header">
+                  <div class="logo">Parletto</div>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="content">
+                  <h1>Reset your password</h1>
+                  
+                  <p>Hello!</p>
+                  
+                  <p>You requested to reset your password for your Parletto account. Click the button below to create a new password:</p>
+                  
+                  <p style="text-align: center;">
+                    <a href="<%= edit_password_url(@user.password_reset_token) %>" class="button" style="display: inline-block; background: #0d9488; color: #ffffff !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; margin: 20px 0;">Reset Password</a>
+                  </p>
+                  
+                  <p>This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.</p>
+                  
+                  <p>If you didn't request a password reset, you can safely ignore this email. Your password will not be changed.</p>
+                  
+                  <p>Best regards,<br>The Parletto Team</p>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="footer">
+                  <p>If you didn't request this password reset, you can safely ignore this email.</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

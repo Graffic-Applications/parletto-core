@@ -41,6 +41,20 @@ Rails.application.configure do
   # Set localhost to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
 
+  # Configure SendGrid SMTP if credentials are present (optional for development).
+  # If not configured, emails won't be sent but the app will run normally.
+  if Rails.application.credentials.dig(:smtp, :user_name).present?
+    config.action_mailer.delivery_method = :smtp
+    config.action_mailer.smtp_settings = {
+      user_name: Rails.application.credentials.dig(:smtp, :user_name),
+      password: Rails.application.credentials.dig(:smtp, :password),
+      address: Rails.application.credentials.dig(:smtp, :address) || "smtp.sendgrid.net",
+      port: Rails.application.credentials.dig(:smtp, :port) || 587,
+      authentication: Rails.application.credentials.dig(:smtp, :authentication) || :plain,
+      enable_starttls_auto: true
+    }
+  end
+
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log
 
