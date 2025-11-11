@@ -13,3 +13,6 @@ pin "stimulus-use" # @0.52.3
 pin "trix" # @2.1.15
 pin "@rails/actiontext", to: "actiontext.esm.js"
 pin "emoji-mart", to: "https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js"
+pin "plyr" # @3.8.3
+pin "loadjs" # @4.3.0
+pin "rangetouch" # @2.0.1

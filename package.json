@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@tailwindcss/typography": "^0.5.19",
+    "plyr": "^3.8.3",
     "trix": "^2.1.15"
   }
 }

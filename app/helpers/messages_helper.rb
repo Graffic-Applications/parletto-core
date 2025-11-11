@@ -30,8 +30,20 @@ module MessagesHelper
         extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
         extension ||= "file"
 
-        # Check if this is an image
+        # Check if this is an image, video, or audio
         is_image = content_type.to_s.start_with?("image/")
+        is_video = content_type.to_s.start_with?("video/")
+        is_audio = content_type.to_s.start_with?("audio/")
+        
+        # Web-native video formats that browsers can play
+        # MP4 (H.264), WebM, and OGG are widely supported
+        web_video_types = ["video/mp4", "video/webm", "video/ogg"]
+        is_web_video = is_video && web_video_types.include?(content_type.to_s.downcase)
+        
+        # Web-native audio formats that browsers can play
+        # MP3, OGG, WAV, and AAC are widely supported
+        web_audio_types = ["audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/wave", "audio/aac", "audio/webm"]
+        is_web_audio = is_audio && web_audio_types.include?(content_type.to_s.downcase)
 
         # Create the rendered attachment HTML (matching the _attachment.html.erb partial)
         # Escape values for JSON and HTML
@@ -52,7 +64,7 @@ module MessagesHelper
         sgid_attr = escaped_sgid ? " data-attachment-sgid=\"#{escaped_sgid}\"" : ""
         link_sgid_attr = escaped_sgid ? " data-sgid=\"#{escaped_sgid}\"" : ""
 
-        # Render images as <img> tags, other files as badges
+        # Render images, videos, audio, or other files
         if is_image
           size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
           attachment_html = <<~HTML
@@ -64,6 +76,40 @@ module MessagesHelper
                   #{size_html}
                 </figcaption>
               </a>
+            </figure>
+          HTML
+        elsif is_web_video
+          size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
+          attachment_html = <<~HTML
+            <figure class="attachment attachment--preview attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}"#{sgid_attr}>
+              <video class="plyr-video" controls crossorigin="anonymous" preload="metadata" style="max-width: 100%; border-radius: 0.5rem;">
+                <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
+                <div class="p-4 text-center text-gray-600">
+                  <p class="mb-2">Your browser doesn't support this video format.</p>
+                  <a href="#{escaped_url}" target="_blank" class="text-teal-600 hover:text-teal-700 underline"#{link_sgid_attr}>Download video</a>
+                </div>
+              </video>
+              <figcaption class="attachment__caption mt-2">
+                <span class="attachment__name">#{escaped_filename}</span>
+                #{size_html}
+              </figcaption>
+            </figure>
+          HTML
+        elsif is_web_audio
+          size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
+          attachment_html = <<~HTML
+            <figure class="attachment attachment--preview attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}"#{sgid_attr}>
+              <audio class="plyr-audio" controls crossorigin="anonymous" preload="metadata" style="width: 100%;">
+                <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
+                <div class="p-4 text-center text-gray-600">
+                  <p class="mb-2">Your browser doesn't support this audio format.</p>
+                  <a href="#{escaped_url}" target="_blank" class="text-teal-600 hover:text-teal-700 underline"#{link_sgid_attr}>Download audio</a>
+                </div>
+              </audio>
+              <figcaption class="attachment__caption mt-2">
+                <span class="attachment__name">#{escaped_filename}</span>
+                #{size_html}
+              </figcaption>
             </figure>
           HTML
         else
