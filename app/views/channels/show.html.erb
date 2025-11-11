@@ -74,8 +74,8 @@
     <% if @messages.any? %>
       <div>
         <% if @show_new_messages_demarcation %>
-          <% old_messages = @messages.select { |m| m.created_at <= @last_read_at } %>
-          <% new_messages = @messages.select { |m| m.created_at > @last_read_at } %>
+          <% old_messages = @messages.select { |m| m.created_at <= @last_read_at || m.user_id == current_user.id } %>
+          <% new_messages = @messages.select { |m| m.created_at > @last_read_at && m.user_id != current_user.id } %>
           
           <!-- Old messages -->
           <% old_messages.each do |message| %>

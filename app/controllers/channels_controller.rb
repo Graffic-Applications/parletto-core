@@ -30,7 +30,10 @@ class ChannelsController < ApplicationController
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
-                                     @channel.messages.where(thread_root_id: nil).where("created_at > ?", @last_read_at).exists?
+                                     @channel.messages.where(thread_root_id: nil)
+                                       .where("created_at > ?", @last_read_at)
+                                       .where.not(user_id: current_user.id)
+                                       .exists?
 
     # Optional deep-link to a thread in this channel
     if params[:thread].present?
@@ -75,7 +78,10 @@ class ChannelsController < ApplicationController
     @message = Message.new
 
     @show_new_messages_demarcation = @last_read_at.present? &&
-                                     @channel.messages.where(thread_root_id: nil).where("created_at > ?", @last_read_at).exists?
+                                     @channel.messages.where(thread_root_id: nil)
+                                       .where("created_at > ?", @last_read_at)
+                                       .where.not(user_id: current_user.id)
+                                       .exists?
 
     candidate = @channel.messages.find_by(id: params[:root_id])
     @open_thread_root_id = candidate&.thread_root_id.nil? ? candidate&.id : candidate&.thread_root_id
@@ -163,7 +169,7 @@ class ChannelsController < ApplicationController
 
       oldest_message_id = messages.first&.id
       has_more_messages = oldest_message_id.present? && existing.messages.where(thread_root_id: nil).where("id < ?", oldest_message_id).exists?
-      show_new_messages_demarcation = last_read_at.present? && existing.messages.where(thread_root_id: nil).where("created_at > ?", last_read_at).exists?
+      show_new_messages_demarcation = last_read_at.present? && existing.messages.where(thread_root_id: nil).where("created_at > ?", last_read_at).where.not(user_id: current_user.id).exists?
 
       messages_html = messages.map { |m| ApplicationController.render(partial: "messages/message", locals: { message: m }) }.join
 
