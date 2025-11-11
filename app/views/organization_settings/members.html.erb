@@ -37,16 +37,9 @@
       <div class="divide-y divide-gray-200">
         <% @members.each do |member| %>
           <% member_membership = member.organization_membership_for(@organization) %>
-          <% member_photo_url = user_photo_url_for(member) %>
           <div class="px-6 py-4 flex items-center justify-between">
             <div class="flex items-center">
-              <div class="w-10 h-10 bg-teal-500 rounded-full flex items-center justify-center text-white font-medium overflow-hidden">
-                <% if member_photo_url.present? %>
-                  <img src="<%= member_photo_url %>" alt="<%= member.name %>" class="w-full h-full object-cover">
-                <% else %>
-                  <%= member.name.first.upcase %>
-                <% end %>
-              </div>
+              <%= render 'shared/user_avatar', user: member, size: "w-10 h-10", bg_color: "bg-teal-500", font_weight: "font-medium" %>
               <div class="ml-4">
                 <div class="flex items-center">
                   <h4 class="text-sm font-medium text-gray-900"><%= member.name %></h4>

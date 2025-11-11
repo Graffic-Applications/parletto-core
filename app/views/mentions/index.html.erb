@@ -18,14 +18,7 @@
           <%= link_to channel_path(channel, thread: root_message_id), 
               class: "flex gap-3 p-4 hover:bg-gray-100 transition-colors border-b border-gray-200" do %>
             <div class="flex-shrink-0">
-              <% user_photo_url = user_photo_url_for(message.user) %>
-              <div class="w-10 h-10 bg-teal-600 text-white rounded-full flex items-center justify-center font-bold text-sm overflow-hidden">
-                <% if user_photo_url.present? %>
-                  <img src="<%= user_photo_url %>" alt="<%= message.user.name %>" class="w-full h-full object-cover">
-                <% else %>
-                  <%= message.user.name.first.upcase %>
-                <% end %>
-              </div>
+              <%= render 'shared/user_avatar', user: message.user, size: "w-10 h-10" %>
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2 mb-1">

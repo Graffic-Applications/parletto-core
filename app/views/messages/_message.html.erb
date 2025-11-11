@@ -5,14 +5,7 @@
 %>
 <div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if !local_assigns[:in_thread_panel] && message.thread_root_id.nil? %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %>>
   <div class="flex-shrink-0">
-    <% user_photo_url = user_photo_url_for(message.user) %>
-    <div class="w-9 h-9 bg-teal-600 text-white rounded-full flex items-center justify-center font-bold text-sm overflow-hidden">
-      <% if user_photo_url.present? %>
-        <img src="<%= user_photo_url %>" alt="<%= message.user.name %>" class="w-full h-full object-cover">
-      <% else %>
-        <%= message.user.name.first.upcase %>
-      <% end %>
-    </div>
+    <%= render 'shared/user_avatar', user: message.user, size: "w-9 h-9" %>
   </div>
   <div class="flex-1 min-w-0 ">
     <div class="flex items-center gap-2 mb-1">

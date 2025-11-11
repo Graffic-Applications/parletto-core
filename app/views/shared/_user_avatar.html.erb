@@ -1,0 +1,42 @@
+<%#
+  Renders a user avatar with popover functionality
+  
+  Required locals:
+    - user: User object
+  
+  Optional locals:
+    - size: Size class (default: "w-9 h-9")
+    - bg_color: Background color class (default: "bg-teal-600")
+    - text_size: Text size class (default: "text-sm")
+    - font_weight: Font weight class (default: "font-bold")
+    - position: Popover position (default: "right")
+    - additional_classes: Additional CSS classes
+-%>
+<%
+  user_photo_url = user_photo_url_for(user)
+  size = local_assigns[:size] || "w-9 h-9"
+  bg_color = local_assigns[:bg_color] || "bg-teal-600"
+  text_size = local_assigns[:text_size] || "text-sm"
+  font_weight = local_assigns[:font_weight] || "font-bold"
+  position = local_assigns[:position] || "right"
+  additional_classes = local_assigns[:additional_classes] || ""
+  
+  base_classes = "#{size} #{bg_color} text-white rounded-full flex items-center justify-center #{font_weight} #{text_size} overflow-hidden cursor-pointer"
+  classes = additional_classes.present? ? "#{base_classes} #{additional_classes}" : base_classes
+%>
+<div 
+  class="<%= classes %>"
+  data-controller="user-popover"
+  data-user-popover-user-name-value="<%= h(user.name) %>"
+  data-user-popover-user-photo-url-value="<%= h(user_photo_url || '') %>"
+  data-user-popover-user-description-value="<%= h(user.description || '') %>"
+  data-user-popover-position-value="<%= position %>"
+  data-action="mouseenter->user-popover#show mouseleave->user-popover#hideDelayed"
+  style="pointer-events: auto;">
+  <% if user_photo_url.present? %>
+    <img src="<%= user_photo_url %>" alt="<%= user.name %>" class="w-full h-full object-cover" style="pointer-events: none;">
+  <% else %>
+    <span style="pointer-events: none;"><%= user.name.first.upcase %></span>
+  <% end %>
+</div>
+
