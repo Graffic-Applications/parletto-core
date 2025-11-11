@@ -90,11 +90,34 @@ class OrganizationSettingsController < ApplicationController
   def update_member_role
     user = User.find(params[:user_id])
     membership = user.organization_membership_for(@organization)
+    new_role = params[:role]
 
-    if membership && membership.update(role: params[:role])
-      flash[:notice] = "#{user.name}'s role has been updated to #{params[:role]}."
+    # Validate role parameter
+    unless %w[owner member].include?(new_role)
+      flash[:alert] = "Invalid role specified."
+      redirect_to organization_organization_settings_members_path(@organization)
+      return
+    end
+
+    # Ensure membership exists and belongs to this organization
+    unless membership
+      flash[:alert] = "Member not found in this organization."
+      redirect_to organization_organization_settings_members_path(@organization)
+      return
+    end
+
+    # Prevent downgrading the last owner
+    if membership.owner? && new_role == "member" && @organization.owners.count <= 1
+      flash[:alert] = "Cannot remove the last owner from the organization."
+      redirect_to organization_organization_settings_members_path(@organization)
+      return
+    end
+
+    if membership.update(role: new_role)
+      role_display = new_role == "owner" ? "admin" : "member"
+      flash[:notice] = "#{user.name} has been upgraded to #{role_display}."
     else
-      flash[:alert] = "Failed to update member role."
+      flash[:alert] = "Failed to update member role: #{membership.errors.full_messages.join(', ')}"
     end
 
     redirect_to organization_organization_settings_members_path(@organization)

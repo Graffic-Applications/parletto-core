@@ -62,11 +62,11 @@
             <div class="flex items-center space-x-3">
               <!-- Role Badge -->
               <span class="px-3 py-1 text-xs font-medium rounded-full <%= member_membership.owner? ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' %>">
-                <%= member_membership.role.capitalize %>
+                <%= member_membership.owner? ? 'Admin' : 'Member' %>
               </span>
               
-              <!-- Actions Dropdown -->
-              <% unless member == current_user %>
+              <!-- Actions Dropdown - Only show to owners (admins) -->
+              <% if current_user.owner_of?(@organization) && member != current_user %>
                 <div class="relative" data-controller="dropdown">
                   <button type="button" data-action="dropdown#toggle click@window->dropdown#hide" class="text-gray-400 hover:text-gray-600 transition-colors">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -81,14 +81,14 @@
                         <input type="hidden" name="_method" value="patch">
                         <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
                         <input type="hidden" name="role" value="member">
-                        <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors">Make Member</button>
+                        <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors">Downgrade to Member</button>
                       </form>
                     <% else %>
                       <form action="<%= organization_organization_settings_update_member_role_path(@organization, member.id) %>" method="post" class="block">
                         <input type="hidden" name="_method" value="patch">
                         <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
                         <input type="hidden" name="role" value="owner">
-                        <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors">Make Owner</button>
+                        <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors">Upgrade to Admin</button>
                       </form>
                     <% end %>
                     
