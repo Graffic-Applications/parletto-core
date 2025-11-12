@@ -47,6 +47,7 @@ Rails.application.routes.draw do
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
     patch "settings/members/:user_id", to: "organization_settings#update_member_role", as: "organization_settings_update_member_role"
     post "settings/members/invitations/:invitation_id/resend", to: "organization_settings#resend_invitation", as: "organization_settings_resend_invitation"
+    delete "settings/members/invitations/:invitation_id", to: "organization_settings#rescind_invitation", as: "organization_settings_rescind_invitation"
 
     # Icon upload
     post "settings/icon", to: "organization_settings#upload_icon", as: "organization_settings_icon_upload"

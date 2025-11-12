@@ -2,7 +2,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation ]
 
   def index
     redirect_to organization_organization_settings_details_path(@organization)
@@ -130,6 +130,21 @@ class OrganizationSettingsController < ApplicationController
       flash[:notice] = "Invitation resent to #{invitation.email}!"
     else
       flash[:alert] = "Failed to resend invitation."
+    end
+
+    redirect_to organization_organization_settings_members_path(@organization)
+  end
+
+  def rescind_invitation
+    invitation = @organization.organization_invitations.find(params[:invitation_id])
+    email = invitation.email
+
+    if invitation.accepted?
+      flash[:alert] = "Cannot rescind an invitation that has already been accepted."
+    elsif invitation.destroy
+      flash[:notice] = "Invitation to #{email} has been rescinded."
+    else
+      flash[:alert] = "Failed to rescind invitation."
     end
 
     redirect_to organization_organization_settings_members_path(@organization)

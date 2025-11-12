@@ -127,6 +127,9 @@
               <div class="flex items-center space-x-3">
                 <span class="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
                 <span class="text-xs text-gray-400">Expires <%= local_time_format(invitation.expires_at, "%b %d") %></span>
+                <%= form_with url: organization_organization_settings_rescind_invitation_path(@organization, invitation.id), method: :delete, local: true, class: "inline", data: { confirm: "Are you sure you want to rescind this invitation?" } do |form| %>
+                  <%= form.submit "Rescind", class: "bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-medium py-1.5 px-4 rounded-md transition-colors" %>
+                <% end %>
               </div>
             </div>
           <% end %>
