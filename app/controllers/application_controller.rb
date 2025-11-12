@@ -72,7 +72,7 @@ class ApplicationController < ActionController::Base
   def require_organization_membership
     unless current_organization && current_user.member_of?(current_organization)
       flash[:danger] = "You don't have access to this organization."
-      redirect_to organizations_path
+      redirect_to root_path
     end
   end
 

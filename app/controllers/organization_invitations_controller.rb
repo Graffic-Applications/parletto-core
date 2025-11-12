@@ -46,7 +46,7 @@ class OrganizationInvitationsController < ApplicationController
         redirect_to channels_path
       else
         flash[:danger] = "Unable to join organization. You may already be a member."
-        redirect_to organizations_path
+        redirect_to root_path
       end
     else
       # User needs to sign up or log in

@@ -51,7 +51,7 @@
         
         <div class="flex gap-3">
           <% if @organizations.any? %>
-            <%= link_to "Back", organizations_path, class: "flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors text-center" %>
+            <button type="button" onclick="history.back()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors text-center">Back</button>
             <%= form.submit "Create Organization", class: "flex-1 bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors" %>
           <% else %>
             <%= form.submit "Create Organization", class: "w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors" %>

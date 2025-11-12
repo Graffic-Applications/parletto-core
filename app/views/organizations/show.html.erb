@@ -83,7 +83,6 @@
     
     <div class="mt-8 pt-6 border-t border-gray-200">
       <div class="flex gap-3">
-        <%= link_to "Back to Organizations", organizations_path, class: "bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors" %>
         <% if current_organization != @organization %>
           <%= link_to "Switch to This Organization", switch_organization_path(@organization), method: :patch, class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors" %>
         <% end %>

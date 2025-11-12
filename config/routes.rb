@@ -32,7 +32,7 @@ Rails.application.routes.draw do
   end
 
   # Organization routes
-  resources :organizations, only: [ :index, :new, :create, :show ] do
+  resources :organizations, only: [ :new, :create, :show ] do
     member do
       patch :switch
     end

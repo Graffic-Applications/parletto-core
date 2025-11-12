@@ -3,21 +3,6 @@ class OrganizationsController < ApplicationController
   before_action :set_organization, only: [ :show, :switch ]
   before_action :require_organization_membership, only: [ :show ]
 
-  def index
-    @organizations = current_user.organizations.includes(:organization_memberships)
-
-    # If user has no organizations, redirect to onboarding create
-    if @organizations.empty?
-      redirect_to onboarding_organizations_create_path
-      return
-    end
-
-    respond_to do |format|
-      format.html { render layout: false }
-      format.json { render json: @organizations }
-    end
-  end
-
   def new
     @organization = Organization.new
 
