@@ -40,7 +40,7 @@ end
 
 # Create sample channels (associated with organization)
 channels = [
-  { name: "General Discussion" },
+  { name: "General" },
   { name: "Tech Talk" },
   { name: "Random Chat" },
   { name: "Help & Support" }
