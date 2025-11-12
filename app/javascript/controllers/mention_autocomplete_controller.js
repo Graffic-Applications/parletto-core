@@ -23,6 +23,11 @@ export default class extends Controller {
   };
 
   connect() {
+    // Don't initialize if membersUrl is not set (e.g., on login page)
+    if (!this.hasMembersUrlValue || !this.membersUrlValue) {
+      return;
+    }
+
     this.members = [];
     this.filteredMembers = [];
     this.selectedIndex = -1;

@@ -2,7 +2,7 @@ class OrganizationInvitationMailer < ApplicationMailer
   def invitation_email(invitation)
     @invitation = invitation
     @organization = invitation.organization
-    @invitation_url = invitation_url(invitation.token)
+    @login_url = login_url
 
     mail(
       to: @invitation.email,

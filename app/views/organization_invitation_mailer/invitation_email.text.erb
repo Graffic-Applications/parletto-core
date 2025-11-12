@@ -4,7 +4,7 @@ Hello!
 
 <%= @invitation.invited_by.name %> has invited you to join <%= @organization.name %> on Parletto. This will give you access to the organization's chat rooms and allow you to collaborate with your team.
 
-To accept this invitation, visit: <%= @invitation_url %>
+To accept this invitation, visit: <%= @login_url %>
 
 This invitation will expire on <%= @invitation.expires_at.strftime("%B %d, %Y at %I:%M %p") %>.
 

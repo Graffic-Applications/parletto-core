@@ -84,12 +84,12 @@
                   <p>To accept this invitation, click the button below:</p>
                   
                   <p style="text-align: center;">
-                    <a href="<%= @invitation_url %>" class="button" style="display: inline-block; background: #0d9488; color: #ffffff !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; margin: 20px 0;">Join Organization</a>
+                    <a href="<%= @login_url %>" class="button" style="display: inline-block; background: #0d9488; color: #ffffff !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; margin: 20px 0;">Login to Accept</a>
                   </p>
                   
                   <p>This invitation will expire on <%= @invitation.expires_at.strftime("%B %d, %Y at %I:%M %p") %>.</p>
                   
-                  <p>If you don't have an account yet, you'll be able to create one when you click the link above.</p>
+                  <p>If you don't have an account yet, you'll be able to create one after logging in.</p>
                   
                   <p>Best regards,<br>The Parletto Team</p>
                 </div>

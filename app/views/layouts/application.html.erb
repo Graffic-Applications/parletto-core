@@ -211,20 +211,21 @@
     </div>
 
     <!-- Modal Dialog for Creating New Channel -->
-    <div data-modal-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->modal#backdropClick">
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-          <div class="flex justify-between items-center p-6 border-b border-gray-200">
-            <h2 class="text-xl font-semibold text-gray-900">Create New Channel</h2>
-            <button class="text-gray-400 hover:text-gray-600 text-2xl font-bold" data-action="click->modal#close">&times;</button>
-          </div>
-          <div
-          class="p-6"
-          data-controller="mention-autocomplete"
-          data-mention-autocomplete-plain-value="true"
-          data-mention-autocomplete-members-url-value="<%= dm_members_path(format: :json) %>"
-          data-mention-autocomplete-channel-creation-value="true"
-          data-mention-autocomplete-channel-creation-value="true"
-          >
+    <% if logged_in? %>
+      <div data-modal-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->modal#backdropClick">
+          <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div class="flex justify-between items-center p-6 border-b border-gray-200">
+              <h2 class="text-xl font-semibold text-gray-900">Create New Channel</h2>
+              <button class="text-gray-400 hover:text-gray-600 text-2xl font-bold" data-action="click->modal#close">&times;</button>
+            </div>
+            <div
+            class="p-6"
+            data-controller="mention-autocomplete"
+            data-mention-autocomplete-plain-value="true"
+            data-mention-autocomplete-members-url-value="<%= dm_members_path(format: :json) %>"
+            data-mention-autocomplete-channel-creation-value="true"
+            data-mention-autocomplete-channel-creation-value="true"
+            >
             <%= form_with model: Channel.new, url: channels_path, local: false, class: "space-y-4", data: { modal_target: "form", action: "submit->modal#submit", mention_autocomplete_target: "form" } do |form| %>
               <div data-modal-target="errorMessages" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                 <h3 class="font-semibold mb-2">Please fix the following errors:</h3>
@@ -258,10 +259,10 @@
                 <button type="button" class="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors" data-action="click->modal#close">Cancel</button>
               </div>
             <% end %>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+      <% end %>
 
     <!-- Organizations Modal Dialog -->
     <div data-organizations-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->organizations#backdropClick">

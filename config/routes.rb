@@ -59,13 +59,6 @@ Rails.application.routes.draw do
     end
   end
 
-  # Invitation routes (public)
-  resources :invitations, only: [ :show ], param: :token do
-    member do
-      patch :accept
-    end
-  end
-
   # Channel search (must be before resources :channels to avoid route conflict)
   get "channels/search", to: "channels#search", as: :search_channels
 

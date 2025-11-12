@@ -35,6 +35,21 @@ module Authentication
     end
 
     def after_authentication_url
+      # Check if user has pending invitations - redirect to onboarding if so
+      if Current.user
+        pending_invitations = Organization.joins(:organization_invitations)
+                                        .where(organization_invitations: {
+                                          email: Current.user.email,
+                                          accepted_at: nil
+                                        })
+                                        .where("organization_invitations.expires_at > ?", Time.current)
+                                        .exists?
+
+        if pending_invitations
+          return onboarding_organizations_path
+        end
+      end
+
       session.delete(:return_to_after_authenticating) || root_url
     end
 
