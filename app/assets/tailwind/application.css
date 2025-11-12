@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
-button {
+button,
+input[type="submit"] {
   @apply cursor-pointer;
 }
