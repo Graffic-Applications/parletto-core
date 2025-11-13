@@ -2,7 +2,10 @@
  * Base strategy class for notification handlers.
  * All notification strategies should extend this class.
  */
-import { getCurrentChannelId } from "utils/notifications/dom_utils";
+import {
+  getCurrentChannelId,
+  isThreadPanelOpen,
+} from "utils/notifications/dom_utils";
 
 export class BaseNotificationStrategy {
   /**
@@ -34,5 +37,39 @@ export class BaseNotificationStrategy {
       currentChannelId &&
       currentChannelId.toString() === data.channel_id.toString()
     );
+  }
+
+  /**
+   * Checks if the user is currently viewing the channel/thread.
+   * @param {object} data - The notification data
+   * @param {number|null} rootMessageId - Optional root message ID for thread notifications
+   * @returns {boolean} True if user is viewing the channel/thread
+   */
+  isViewingChannelOrThread(data, rootMessageId = null) {
+    // Check if viewing the channel
+    if (this.shouldProcessForCurrentChannel(data)) {
+      // If it's a thread notification, also check if thread panel is open
+      if (rootMessageId) {
+        return isThreadPanelOpen(rootMessageId);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Checks if the page is currently in focus.
+   * @returns {boolean} True if page is visible/focused
+   */
+  isPageInFocus() {
+    return document.visibilityState === "visible";
+  }
+
+  /**
+   * Checks if browser notifications are enabled (permission granted).
+   * @returns {boolean} True if notifications are enabled
+   */
+  areBrowserNotificationsEnabled() {
+    return "Notification" in window && Notification.permission === "granted";
   }
 }

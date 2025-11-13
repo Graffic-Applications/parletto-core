@@ -9,6 +9,10 @@ class UserSettingsController < ApplicationController
     end
   end
 
+  def notifications
+    # Render notifications settings page
+  end
+
   def update
     if current_user.update(user_params)
       flash[:notice] = "Profile updated successfully."

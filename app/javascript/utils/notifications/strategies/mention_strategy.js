@@ -4,6 +4,7 @@ import {
   ensureNotificationContainer,
   autoRemoveNotification,
 } from "utils/notifications/dom_utils";
+import { BrowserNotifications } from "utils/browser_notifications";
 
 /**
  * Strategy for handling mention notifications.
@@ -15,6 +16,9 @@ export class MentionStrategy extends BaseNotificationStrategy {
   }
 
   handle(data) {
+    // Show browser notification for mentions (always show, even if muted)
+    this.showBrowserNotificationIfNeeded(data);
+
     if (this.shouldProcessForCurrentChannel(data)) {
       // Display in current channel if user is viewing it
       this.newMessageStrategy.displayMessageInCurrentChannel(data);
@@ -22,6 +26,35 @@ export class MentionStrategy extends BaseNotificationStrategy {
       // Show special mention notification
       this.showMentionNotification(data);
     }
+  }
+
+  showBrowserNotificationIfNeeded(data) {
+    // Check if browser notifications are enabled
+    if (!this.areBrowserNotificationsEnabled()) {
+      return;
+    }
+
+    // Don't show notification if user is viewing the channel
+    if (this.isViewingChannelOrThread(data)) {
+      return;
+    }
+
+    // Don't show notification if page is in focus
+    if (this.isPageInFocus()) {
+      return;
+    }
+
+    // Always show browser notification for mentions (even if muted)
+    const title = `${data.sender_name} mentioned you in ${data.channel_name}`;
+    const body = data.message_preview;
+
+    BrowserNotifications.showNotification(title, {
+      body: body,
+      tag: `mention-${data.channel_id}`, // Replace notifications for same channel
+      data: {
+        channelId: data.channel_id,
+      },
+    });
   }
 
   showMentionNotification(data) {

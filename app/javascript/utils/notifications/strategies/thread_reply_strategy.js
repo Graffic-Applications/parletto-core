@@ -2,13 +2,20 @@ import { BaseNotificationStrategy } from "utils/notifications/strategies/base_st
 import {
   getCurrentChannelId,
   parseHtmlElement,
+  isThreadPanelOpen,
 } from "utils/notifications/dom_utils";
+import { BrowserNotifications } from "utils/browser_notifications";
 
 /**
  * Strategy for handling thread_reply and own_thread_reply notifications.
  */
 export class ThreadReplyStrategy extends BaseNotificationStrategy {
   handle(data) {
+    // Show browser notification if conditions are met (only for thread_reply, not own_thread_reply)
+    if (data.type === "thread_reply") {
+      this.showBrowserNotificationIfNeeded(data);
+    }
+
     const currentChannelId = getCurrentChannelId(this.application);
     if (
       !currentChannelId ||
@@ -45,5 +52,36 @@ export class ThreadReplyStrategy extends BaseNotificationStrategy {
         }
       }
     }
+  }
+
+  showBrowserNotificationIfNeeded(data) {
+    // Check if browser notifications are enabled
+    if (!this.areBrowserNotificationsEnabled()) {
+      return;
+    }
+
+    // Don't show notification if user is viewing the thread
+    if (this.isViewingChannelOrThread(data, data.root_message_id)) {
+      return;
+    }
+
+    // Don't show notification if page is in focus
+    if (this.isPageInFocus()) {
+      return;
+    }
+
+    // Show browser notification for thread replies
+    // Backend already filters out muted threads (unless mentioned), so if we receive this, user should be notified
+    const title = `New comment on thread in ${data.channel_name || "Channel"}`;
+    const body = `${data.sender_name}: ${data.message_preview}`;
+
+    BrowserNotifications.showNotification(title, {
+      body: body,
+      tag: `thread-${data.root_message_id}`, // Replace notifications for same thread
+      data: {
+        channelId: data.channel_id,
+        rootMessageId: data.root_message_id,
+      },
+    });
   }
 }

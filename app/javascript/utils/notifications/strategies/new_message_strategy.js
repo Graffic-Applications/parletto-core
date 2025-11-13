@@ -5,17 +5,68 @@ import {
   parseHtmlElement,
   appendMessageToContainer,
 } from "utils/notifications/dom_utils";
+import { BrowserNotifications } from "utils/browser_notifications";
 
 /**
  * Strategy for handling new_message notifications.
  */
 export class NewMessageStrategy extends BaseNotificationStrategy {
   handle(data) {
-    if (!this.shouldProcessForCurrentChannel(data)) {
+    // Show browser notification if conditions are met
+    this.showBrowserNotificationIfNeeded(data);
+
+    // Display in current channel if user is viewing it
+    if (this.shouldProcessForCurrentChannel(data)) {
+      this.displayMessageInCurrentChannel(data);
+    }
+  }
+
+  showBrowserNotificationIfNeeded(data) {
+    // Check if browser notifications are enabled
+    if (!this.areBrowserNotificationsEnabled()) {
       return;
     }
 
-    this.displayMessageInCurrentChannel(data);
+    // Don't show notification if user is viewing the channel
+    if (this.isViewingChannelOrThread(data)) {
+      return;
+    }
+
+    // Don't show notification if page is in focus
+    if (this.isPageInFocus()) {
+      return;
+    }
+
+    // Check if this is a DM (channel_kind === "dm" or 2)
+    const isDM = data.channel_kind === "dm" || data.channel_kind === 2;
+
+    // Show notification for:
+    // - DMs (always show)
+    // - Regular channel messages (user is following the channel, not muted)
+    // Note: Mentions are handled by MentionStrategy
+    if (isDM) {
+      // Always show for DMs
+      this.showNotification(data, isDM);
+    } else {
+      // For regular channels, show notification (user is already a member if they receive this)
+      // Muted channels are filtered out on the backend, so we can show the notification
+      this.showNotification(data, false);
+    }
+  }
+
+  showNotification(data, isDM) {
+    const title = isDM
+      ? data.sender_name
+      : `New message in ${data.channel_name}`;
+    const body = `${data.sender_name}: ${data.message_preview}`;
+
+    BrowserNotifications.showNotification(title, {
+      body: body,
+      tag: `channel-${data.channel_id}`, // Replace notifications for same channel
+      data: {
+        channelId: data.channel_id,
+      },
+    });
   }
 
   displayMessageInCurrentChannel(data) {

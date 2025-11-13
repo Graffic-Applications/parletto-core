@@ -41,7 +41,7 @@ class ThreadReplyService
       end
       # Always ensure notifications are ON when replying (unmute if previously muted)
       sender_participation.update!(muted: false) if sender_participation.muted
-      
+
       # Ensure participation for root author (create if doesn't exist, but don't force unmute)
       ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message) do |tp|
         tp.muted = false
@@ -106,6 +106,7 @@ class ThreadReplyService
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_reply",
           channel_id: @message.channel.id,
+          channel_name: @message.channel.name,
           root_message_id: root_id,
           message_preview: @message.content.to_plain_text.truncate(50),
           sender_name: @message.user.name,
