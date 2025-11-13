@@ -24,6 +24,22 @@ export default class extends Controller {
       this._onEditorKeydown = (e) => {
         // Submit on Enter (without Shift)
         if (e.key === "Enter" && !e.shiftKey) {
+          // Don't submit if mention autocomplete dropdown is open
+          // Check both the dropdown visibility and the editor's active marker
+          const mentionDropdown = document.querySelector(
+            '[data-mention-autocomplete-target="dropdown"]'
+          );
+          const isAutocompleteActive = this.contentTarget.hasAttribute(
+            "data-autocomplete-active"
+          );
+          if (
+            (mentionDropdown &&
+              !mentionDropdown.classList.contains("hidden")) ||
+            isAutocompleteActive
+          ) {
+            return; // Let mention autocomplete handle the Enter key
+          }
+
           e.preventDefault();
           // Dispatch submit on the form; Stimulus will handle via submit->message-form#submitForm
           const event = new Event("submit", {

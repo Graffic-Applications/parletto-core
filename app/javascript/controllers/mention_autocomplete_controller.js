@@ -59,7 +59,8 @@ export default class extends Controller {
       );
       this.editorTarget.removeEventListener(
         "keydown",
-        this.handleKeydown.bind(this)
+        this.handleKeydown.bind(this),
+        { capture: true }
       );
       this.editorTarget.removeEventListener("blur", this.handleBlur.bind(this));
     }
@@ -165,9 +166,11 @@ export default class extends Controller {
       "trix-change",
       this.handleEditorChange.bind(this)
     );
+    // Use capture phase so this listener fires before others (like message form controller)
     this.editorTarget.addEventListener(
       "keydown",
-      this.handleKeydown.bind(this)
+      this.handleKeydown.bind(this),
+      { capture: true }
     );
     this.editorTarget.addEventListener("blur", this.handleBlur.bind(this));
   }
@@ -289,24 +292,30 @@ export default class extends Controller {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
+        event.stopPropagation();
         this.navigateDown();
         break;
       case "ArrowUp":
         event.preventDefault();
+        event.stopPropagation();
         this.navigateUp();
         break;
       case "Enter":
         event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
         this.selectMember();
         break;
       case "Escape":
         event.preventDefault();
+        event.stopPropagation();
         this.hideDropdown();
         break;
       case "Tab":
         // Allow tab to select the current member
         if (this.selectedIndex >= 0) {
           event.preventDefault();
+          event.stopPropagation();
           this.selectMember();
         }
         break;
@@ -324,6 +333,10 @@ export default class extends Controller {
     if (!this.isOpen) {
       this.isOpen = true;
       this.dropdownTarget.classList.remove("hidden");
+      // Mark the editor as having an active autocomplete
+      if (this.editorTarget) {
+        this.editorTarget.setAttribute("data-autocomplete-active", "true");
+      }
       this.positionDropdown();
     }
   }
@@ -332,6 +345,10 @@ export default class extends Controller {
     this.isOpen = false;
     this.selectedIndex = -1;
     this.dropdownTarget.classList.add("hidden");
+    // Remove the active marker
+    if (this.editorTarget) {
+      this.editorTarget.removeAttribute("data-autocomplete-active");
+    }
   }
 
   positionDropdown() {
