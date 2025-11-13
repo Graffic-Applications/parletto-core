@@ -142,6 +142,29 @@ export default class extends Controller {
           }
         }
 
+        // Add the reply message to the thread panel
+        const messageElement = temp.firstElementChild;
+        let messageAdded = false;
+        if (messageElement && this.hasRepliesTarget) {
+          // Check if message already exists (might have been added via WebSocket)
+          const messageId = messageElement.getAttribute("data-message-id");
+          if (messageId) {
+            const existingMessage = this.repliesTarget.querySelector(
+              `[data-message-id="${messageId}"]`
+            );
+            if (existingMessage) {
+              // Message already exists, skip adding it but still scroll
+              messageAdded = true;
+            }
+          }
+          if (!messageAdded) {
+            this.repliesTarget.appendChild(messageElement);
+            messageAdded = true;
+          }
+          // Scroll to bottom after adding the reply (or if it already existed)
+          this.scrollThreadToBottom();
+        }
+
         // Update root message's context menu to show notifications are now ON
         if (data.root_message_id && data.thread_participation) {
           this.updateRootMessageContextMenu(
@@ -355,5 +378,19 @@ export default class extends Controller {
       // Update the muted value, which will trigger icon visibility update
       muteController.mutedValue = isMuted;
     }
+  }
+
+  scrollThreadToBottom() {
+    if (!this.hasRepliesTarget) return;
+    const container = this.repliesTarget;
+    // Use requestAnimationFrame to ensure DOM is updated before scrolling
+    requestAnimationFrame(() => {
+      // Use scrollHeight to ensure we scroll to the actual bottom
+      container.scrollTop = container.scrollHeight;
+      // Re-assert after layout settles (in case content is still loading)
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
+    });
   }
 }

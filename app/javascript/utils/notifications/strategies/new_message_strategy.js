@@ -104,25 +104,59 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
     // Call the message-list controller's message handling methods
     messageListController.removeNoMessagesPlaceholder();
 
-    // Find the messages container and add the new message
-    const messagesContainer =
-      messageListController.messagesTarget.querySelector(".space-y-4");
+    // Find the messages container - use the same logic as message_form_controller
+    const messagesTarget = messageListController.messagesTarget;
+    // Try to find container by looking for message elements or demarcation line
+    let messagesContainer = messagesTarget.querySelector(
+      '[data-demarcation="new-messages"]'
+    )?.parentElement;
 
-    if (messagesContainer) {
-      appendMessageToContainer(messageElement, messagesContainer);
+    // If no demarcation line, find the div that contains message elements
+    if (!messagesContainer) {
+      const firstMessage = messagesTarget.querySelector("[data-message-id]");
+      messagesContainer = firstMessage ? firstMessage.parentElement : null;
+    }
 
-      // Mark channel as read since user is viewing it and saw the message
-      if (this.subscription && data.channel_id) {
-        this.subscription.perform("mark_as_read", {
-          channel_id: data.channel_id,
-        });
-      }
+    // If still no container, find any div inside messagesTarget (messages wrapper)
+    if (!messagesContainer) {
+      messagesContainer = messagesTarget.querySelector("div");
+    }
 
-      // Scroll to bottom after adding the message
-      if (channelController) {
-        setTimeout(() => {
-          channelController.scrollToBottom();
-        }, 100);
+    // Final fallback: use the messagesTarget directly
+    if (!messagesContainer) {
+      messagesContainer = messagesTarget;
+    }
+
+    appendMessageToContainer(messageElement, messagesContainer);
+
+    // Mark channel as read since user is viewing it and saw the message
+    if (this.subscription && data.channel_id) {
+      this.subscription.perform("mark_as_read", {
+        channel_id: data.channel_id,
+      });
+    }
+
+    // Scroll to bottom after adding the message
+    if (channelController) {
+      setTimeout(() => {
+        channelController.scrollToBottom();
+      }, 100);
+    } else {
+      // Fallback: find scroll-manager directly
+      const scrollManagerElement = document.querySelector(
+        '[data-controller*="scroll-manager"]'
+      );
+      if (scrollManagerElement) {
+        const scrollManagerController =
+          this.application.getControllerForElementAndIdentifier(
+            scrollManagerElement,
+            "scroll-manager"
+          );
+        if (scrollManagerController) {
+          setTimeout(() => {
+            scrollManagerController.scrollToBottom();
+          }, 100);
+        }
       }
     }
   }

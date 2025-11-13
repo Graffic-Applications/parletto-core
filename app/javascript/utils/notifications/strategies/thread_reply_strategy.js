@@ -40,7 +40,21 @@ export class ThreadReplyStrategy extends BaseNotificationStrategy {
     if (panel) {
       const messageElement = parseHtmlElement(data.message_html);
       if (messageElement) {
+        // Check if message already exists (might have been added via AJAX)
+        const messageId = messageElement.getAttribute("data-message-id");
+        if (messageId) {
+          const existingMessage = panel.querySelector(
+            `[data-message-id="${messageId}"]`
+          );
+          if (existingMessage) {
+            // Message already exists, skip adding it
+            this.scrollThreadPanelToBottom(panel);
+            return;
+          }
+        }
         panel.appendChild(messageElement);
+        // Scroll to bottom after adding the reply
+        this.scrollThreadPanelToBottom(panel);
       }
 
       // If thread panel is open, automatically mark it as read
@@ -82,6 +96,19 @@ export class ThreadReplyStrategy extends BaseNotificationStrategy {
         channelId: data.channel_id,
         rootMessageId: data.root_message_id,
       },
+    });
+  }
+
+  scrollThreadPanelToBottom(panel) {
+    if (!panel) return;
+    // Use requestAnimationFrame to ensure DOM is updated before scrolling
+    requestAnimationFrame(() => {
+      // Use scrollHeight to ensure we scroll to the actual bottom
+      panel.scrollTop = panel.scrollHeight;
+      // Re-assert after layout settles (in case content is still loading)
+      requestAnimationFrame(() => {
+        panel.scrollTop = panel.scrollHeight;
+      });
     });
   }
 }

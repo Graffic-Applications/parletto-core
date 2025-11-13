@@ -14,8 +14,15 @@ export default class extends Controller {
   scrollToBottom() {
     if (!this.hasMessagesTarget) return;
     const container = this.messagesTarget;
-    // Use a very large value - browser will clamp it to the maximum
-    container.scrollTop = 999999;
+    // Use requestAnimationFrame to ensure DOM is updated before scrolling
+    requestAnimationFrame(() => {
+      // Use scrollHeight to ensure we scroll to the actual bottom
+      container.scrollTop = container.scrollHeight;
+      // Re-assert after layout settles (in case content is still loading)
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
+    });
   }
 
   handleInitialScroll() {
