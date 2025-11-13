@@ -45,10 +45,10 @@
   </head>
 
   <body
-    data-controller="modal notifications organizations toast channel-search"
+    data-controller="modal notifications organizations toast channel-search image-dialog"
     data-modal-url-value="<%= channels_path %>"
     data-notifications-user-id-value="<%= current_user&.id %>" 
-    data-action="keydown@window->modal#keydown"
+    data-action="keydown@window->modal#keydown keydown@window->image-dialog#keydown"
     class="h-screen overflow-hidden bg-white" 
     data-toast-notice-value="<%= notice %>"
     data-toast-alert-value="<%= alert %>">
@@ -303,6 +303,42 @@
           <div data-channel-search-target="empty" class="hidden text-center text-gray-500 py-4">
             No channels found. Try a different search term.
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image Dialog -->
+    <div data-image-dialog-target="modal" class="hidden fixed inset-0 z-[70] bg-black/80 items-center justify-center" data-action="click->image-dialog#backdropClick">
+      <!-- Action buttons - always visible in top right -->
+      <div class="fixed top-4 right-4 z-20 flex items-center gap-3" data-action="click->image-dialog#stopPropagation">
+        <!-- Download button -->
+        <a 
+          data-image-dialog-target="downloadLink"
+          href="#"
+          class="text-white hover:text-gray-300 transition-colors flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-sm cursor-pointer"
+          aria-label="Download image"
+          data-action="click->image-dialog#download">
+          <%= lucide_icon('download', size: 20) %>
+        </a>
+        
+        <!-- Close button -->
+        <button 
+          class="text-white hover:text-gray-300 transition-colors flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-sm"
+          data-action="click->image-dialog#close"
+          aria-label="Close">
+          <%= lucide_icon('x', size: 20) %>
+        </button>
+      </div>
+      
+      <!-- Image container -->
+      <div class="relative max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4">
+        <div class="relative bg-white rounded-lg shadow-2xl overflow-hidden max-w-full max-h-[90vh] flex items-center justify-center p-4">
+          <img 
+            data-image-dialog-target="image" 
+            src="" 
+            alt="" 
+            class="max-w-full max-h-[85vh] object-contain rounded"
+            style="display: block;">
         </div>
       </div>
     </div>

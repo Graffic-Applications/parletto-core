@@ -85,9 +85,11 @@ trix-toolbar .trix-button::before {
 /* Trix Editor Styles */
 trix-editor {
   min-height: 8rem;
-  max-height: 16rem;
+  max-height: 32rem;
   padding: 0.5rem;
   border: 2px solid transparent;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 trix-editor:focus {
@@ -198,11 +200,11 @@ trix-editor a:hover {
 
 /* Trix attachment chip styles - override Trix's default attachment styles */
 /* Target Trix's actual classes: figure.attachment.attachment--file */
-trix-editor figure.attachment,
+/* Note: Image previews (.attachment--preview) are handled separately below */
+/* Only apply to non-preview attachments (files, PDFs, etc.) */
 trix-editor figure.attachment.attachment--file,
 trix-editor figure.attachment.attachment--pdf,
-trix-editor figure.attachment.attachment--preview,
-trix-editor figure.attachment[data-trix-attachment] {
+trix-editor figure.attachment[data-trix-attachment]:not(.attachment--preview) {
   display: inline-flex !important;
   align-items: center !important;
   gap: 0.5rem !important;
@@ -218,17 +220,39 @@ trix-editor figure.attachment[data-trix-attachment] {
   width: auto !important;
 }
 
-/* Hide img tags in Trix editor - show as badge instead */
-trix-editor figure.attachment.attachment--preview .attachment__preview-image {
+/* Show image preview in Trix editor */
+trix-editor figure.attachment.attachment--preview img {
+  display: block !important;
+  max-width: 200px !important;
+  height: auto !important;
+  border-radius: 0.5rem;
+}
+
+/* Hide figcaption (filename and icon) for image previews in editor */
+trix-editor
+  figure.attachment.attachment--preview
+  figcaption.attachment__caption {
   display: none !important;
 }
 
-/* Show fallback badge in Trix editor for image attachments */
-trix-editor figure.attachment.attachment--preview .attachment__fallback {
-  display: flex !important;
+/* Limit image width in Trix editor */
+trix-editor img {
+  max-width: 200px !important;
+  height: auto !important;
 }
 
-trix-editor figure.attachment > a {
+/* Limit figure width in Trix editor to prevent layout breaking */
+trix-editor figure.attachment.attachment--preview {
+  max-width: 200px !important;
+  display: block !important;
+  margin: 0.5rem 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+/* Style links in attachment chips (but not image previews) */
+trix-editor figure.attachment:not(.attachment--preview) > a {
   display: flex !important;
   align-items: center !important;
   gap: 0.5rem !important;
@@ -241,13 +265,16 @@ trix-editor figure.attachment > a {
   background: transparent !important;
 }
 
-trix-editor figure.attachment > a:hover {
+trix-editor figure.attachment:not(.attachment--preview) > a:hover {
   text-decoration: none !important;
   color: #111827 !important;
   background: transparent !important;
 }
 
-trix-editor figure.attachment figcaption.attachment__caption {
+/* Style figcaption for file attachments (but not image previews) */
+trix-editor
+  figure.attachment:not(.attachment--preview)
+  figcaption.attachment__caption {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -258,8 +285,10 @@ trix-editor figure.attachment figcaption.attachment__caption {
   background: transparent !important;
 }
 
-/* Add file icon at the start using ::before */
-trix-editor figure.attachment figcaption.attachment__caption::before {
+/* Add file icon at the start using ::before (but not for image previews) */
+trix-editor
+  figure.attachment:not(.attachment--preview)
+  figcaption.attachment__caption::before {
   content: "";
   flex-shrink: 0;
   width: 16px;

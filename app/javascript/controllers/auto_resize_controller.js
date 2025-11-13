@@ -18,6 +18,48 @@ export default class extends Controller {
         this.resize.bind(this)
       );
 
+      // Listen for attachment events to recalculate height when images are added
+      this.contentTarget.addEventListener("trix-attachment-add", () => {
+        // Resize immediately, then again after images load
+        this.resize();
+
+        // Wait a bit for DOM to update, then check for images
+        setTimeout(() => {
+          const images = this.contentTarget.querySelectorAll("img");
+          if (images.length > 0) {
+            let loadedCount = 0;
+            const totalImages = images.length;
+            let allLoaded = false;
+
+            const checkAndResize = () => {
+              if (allLoaded) return;
+              loadedCount++;
+              if (loadedCount === totalImages) {
+                allLoaded = true;
+                // Resize after images are loaded
+                setTimeout(() => this.resize(), 50);
+              }
+            };
+
+            images.forEach((img) => {
+              if (img.complete && img.naturalHeight > 0) {
+                checkAndResize();
+              } else {
+                img.addEventListener("load", checkAndResize, { once: true });
+                img.addEventListener("error", checkAndResize, { once: true });
+              }
+            });
+
+            // Fallback resize after delays to catch any missed images
+            setTimeout(() => this.resize(), 300);
+            setTimeout(() => this.resize(), 800);
+          } else {
+            // No images, but resize anyway in case content changed
+            setTimeout(() => this.resize(), 100);
+          }
+        }, 50);
+      });
+
       // Initial resize
       setTimeout(() => this.resize(), 100);
     } else {
@@ -45,7 +87,7 @@ export default class extends Controller {
     // Calculate the new height based on content
     const scrollHeight = element.scrollHeight;
     const minHeight = 40; // min-h-10 equivalent (2.5rem = 40px)
-    const maxHeight = 128; // max-h-32 equivalent (8rem = 128px)
+    const maxHeight = 512; // max-h-32 equivalent (32rem = 512px)
 
     // Set the height, constrained by min and max
     const newHeight = Math.max(minHeight, Math.min(scrollHeight, maxHeight));
