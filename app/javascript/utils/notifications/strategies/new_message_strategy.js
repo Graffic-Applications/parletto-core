@@ -30,6 +30,26 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
     // Use the server-rendered HTML if available, otherwise fall back to client rendering
     const messageHtml = data.message_html || this.renderMessage(data);
 
+    // Parse the HTML to extract the message ID
+    const messageElement = parseHtmlElement(messageHtml);
+    if (!messageElement) {
+      return;
+    }
+
+    // Check if message already exists in the DOM to prevent duplicates
+    // This can happen when own_message notification arrives after AJAX response
+    const messageId = messageElement.getAttribute("data-message-id");
+    if (messageId) {
+      const existingMessage =
+        messageListController.messagesTarget.querySelector(
+          `[data-message-id="${messageId}"]`
+        );
+      if (existingMessage) {
+        // Message already exists, skip adding it
+        return;
+      }
+    }
+
     // Call the message-list controller's message handling methods
     messageListController.removeNoMessagesPlaceholder();
 
@@ -38,24 +58,20 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
       messageListController.messagesTarget.querySelector(".space-y-4");
 
     if (messagesContainer) {
-      const messageElement = parseHtmlElement(messageHtml);
+      appendMessageToContainer(messageElement, messagesContainer);
 
-      if (messageElement) {
-        appendMessageToContainer(messageElement, messagesContainer);
+      // Mark channel as read since user is viewing it and saw the message
+      if (this.subscription && data.channel_id) {
+        this.subscription.perform("mark_as_read", {
+          channel_id: data.channel_id,
+        });
+      }
 
-        // Mark channel as read since user is viewing it and saw the message
-        if (this.subscription && data.channel_id) {
-          this.subscription.perform("mark_as_read", {
-            channel_id: data.channel_id,
-          });
-        }
-
-        // Scroll to bottom after adding the message
-        if (channelController) {
-          setTimeout(() => {
-            channelController.scrollToBottom();
-          }, 100);
-        }
+      // Scroll to bottom after adding the message
+      if (channelController) {
+        setTimeout(() => {
+          channelController.scrollToBottom();
+        }, 100);
       }
     }
   }

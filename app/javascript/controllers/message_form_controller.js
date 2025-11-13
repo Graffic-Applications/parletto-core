@@ -242,6 +242,19 @@ export default class extends Controller {
     const messageElement = parseHtmlElement(messageHtml);
 
     if (messageElement) {
+      const messageId = messageElement.getAttribute("data-message-id");
+
+      // Check if message already exists before adding
+      if (messageId) {
+        const existingMessage = messagesTarget.querySelector(
+          `[data-message-id="${messageId}"]`
+        );
+        if (existingMessage) {
+          // Message already exists, skip adding it
+          return;
+        }
+      }
+
       appendMessageToContainer(messageElement, messagesContainer);
 
       // Scroll to bottom after adding the message
