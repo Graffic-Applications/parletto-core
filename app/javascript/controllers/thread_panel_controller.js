@@ -2,6 +2,10 @@ import { Controller } from "@hotwired/stimulus";
 import { getCSRFToken } from "utils/csrf_token";
 import { buildTrimmedSubmission, trimTrixHtml } from "utils/message_submission";
 
+const DEFAULT_WIDTH = 480;
+const MAX_WIDTH = 1124;
+const MIN_WIDTH = 320;
+
 // Controls the right-side thread panel: open, close, submit replies, and mark read
 export default class extends Controller {
   static values = {
@@ -85,8 +89,11 @@ export default class extends Controller {
     wrapper.innerHTML = html;
     this.panel = wrapper.firstElementChild;
     document.body.appendChild(this.panel);
-    // Initialize resizer and layout adjustments
-    this.initializeResizablePanel();
+    // Initialize resizer and layout adjustments after DOM is ready
+    // Use requestAnimationFrame to ensure panel is fully rendered
+    requestAnimationFrame(() => {
+      this.initializeResizablePanel();
+    });
     // Focus reply editor after panel mounts
     this.focusEditorSoon();
     // Setup editor shortcuts like Shift+Enter submit
@@ -267,33 +274,50 @@ export default class extends Controller {
       this.panel || document.querySelector('[data-thread-panel-root="true"]');
     if (!panel) return;
 
-    // Default width
-    let width = panel.offsetWidth || 384; // ~max-w-md default
-    this.applyLayoutWidth(width);
+    // Always start with a standard default width (384px = w-96)
+    // Don't rely on offsetWidth as it may reflect content width
+    // Store width as instance property so it persists
+    if (!this.panelWidth) {
+      this.panelWidth = DEFAULT_WIDTH;
+    }
+    this.applyLayoutWidth(this.panelWidth);
 
     // Setup drag handle
     const handle = panel.querySelector("[data-thread-panel-resizer]");
     if (!handle) return;
 
+    // Ensure handle is interactive
+    handle.style.pointerEvents = "auto";
+    handle.style.userSelect = "none";
+
     let startX = 0;
-    let startWidth = width;
+    let startWidth = this.panelWidth;
 
     const onMouseMove = (e) => {
+      e.preventDefault();
       const delta = startX - e.clientX;
-      const newWidth = Math.max(320, Math.min(720, startWidth + delta));
-      width = newWidth;
-      this.applyLayoutWidth(width);
+      const newWidth = Math.max(
+        MIN_WIDTH,
+        Math.min(MAX_WIDTH, startWidth + delta)
+      );
+      this.panelWidth = newWidth;
+      this.applyLayoutWidth(this.panelWidth);
     };
 
     const onMouseUp = () => {
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
     };
 
     handle.addEventListener("mousedown", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       startX = e.clientX;
-      startWidth = width;
+      startWidth = this.panelWidth;
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
       document.addEventListener("mousemove", onMouseMove);
       document.addEventListener("mouseup", onMouseUp);
     });
@@ -302,7 +326,18 @@ export default class extends Controller {
   applyLayoutWidth(widthPx) {
     const panel =
       this.panel || document.querySelector('[data-thread-panel-root="true"]');
-    if (panel) panel.style.width = `${widthPx}px`;
+    if (panel) {
+      // Set width to control current size (explicit width prevents content expansion)
+      panel.style.width = `${widthPx}px`;
+      // Set maxWidth to maximum resizable width to allow resizer to expand
+      panel.style.maxWidth = `${MAX_WIDTH}px`;
+      // Set minWidth to minimum resizable width to allow resizer to shrink
+      panel.style.minWidth = `${MIN_WIDTH}px`;
+      // Ensure content doesn't overflow horizontally
+      panel.style.overflowX = "hidden";
+      // Ensure box-sizing so width includes padding/borders
+      panel.style.boxSizing = "border-box";
+    }
     const messages = document.getElementById("messages");
     if (messages) messages.style.marginRight = `${widthPx}px`;
   }
