@@ -127,7 +127,12 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
       messagesContainer = messagesTarget;
     }
 
-    appendMessageToContainer(messageElement, messagesContainer);
+    // Pass timestamp to ensure correct chronological ordering
+    appendMessageToContainer(
+      messageElement,
+      messagesContainer,
+      data.timestamp
+    );
 
     // Mark channel as read since user is viewing it and saw the message
     if (this.subscription && data.channel_id) {

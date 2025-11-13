@@ -152,25 +152,89 @@ export function getChannelController(application) {
 }
 
 /**
- * Appends a message element to the messages container.
- * @param {HTMLElement} messageElement - The message element to append
- * @param {HTMLElement} messagesContainer - The container to append to
+ * Gets the timestamp for a message element.
+ * Tries data-timestamp attribute first, then falls back to message ID.
+ * @param {HTMLElement} messageElement - The message element
+ * @returns {number} Timestamp (ISO string or message ID as fallback)
  */
-export function appendMessageToContainer(messageElement, messagesContainer) {
-  // Check if there's a demarcation line and add message after it
+function getMessageTimestamp(messageElement) {
+  // Try to get timestamp from data attribute
+  const timestamp = messageElement.getAttribute("data-timestamp");
+  if (timestamp) {
+    return new Date(timestamp).getTime();
+  }
+
+  // Fallback: use message ID as proxy for ordering
+  // (newer messages generally have higher IDs)
+  const messageId = messageElement.getAttribute("data-message-id");
+  return messageId ? parseInt(messageId, 10) : 0;
+}
+
+/**
+ * Inserts a message element into the messages container in chronological order.
+ * @param {HTMLElement} messageElement - The message element to insert
+ * @param {HTMLElement} messagesContainer - The container to insert into
+ * @param {string|Date|null} timestamp - Optional timestamp for the new message (ISO string or Date)
+ */
+export function appendMessageToContainer(
+  messageElement,
+  messagesContainer,
+  timestamp = null
+) {
+  // Store timestamp as data attribute for future comparisons
+  if (timestamp) {
+    const timestampValue =
+      timestamp instanceof Date ? timestamp.toISOString() : timestamp;
+    messageElement.setAttribute("data-timestamp", timestampValue);
+  }
+
+  // Check if there's a demarcation line
   const demarcationLine = messagesContainer.querySelector(
     '[data-demarcation="new-messages"]'
   );
 
+  let insertionContainer = messagesContainer;
+  let insertionPoint = null;
+
   if (demarcationLine) {
-    // Add message after the demarcation line
-    demarcationLine.parentNode.insertBefore(
-      messageElement,
-      demarcationLine.nextSibling
+    // If there's a demarcation line, we need to insert in the "new messages" section
+    // Find the container after the demarcation line
+    const newMessagesContainer = demarcationLine.nextElementSibling;
+    if (newMessagesContainer) {
+      insertionContainer = newMessagesContainer;
+    } else {
+      // No container after demarcation, insert right after it
+      insertionPoint = demarcationLine.nextSibling;
+      insertionContainer = demarcationLine.parentNode;
+    }
+  }
+
+  // If we have a timestamp, try to find the correct insertion position
+  if (timestamp && insertionPoint === null) {
+    const newMessageTime = new Date(timestamp).getTime();
+    const existingMessages = Array.from(
+      insertionContainer.querySelectorAll("[data-message-id]")
     );
+
+    // Find the first message that is newer than this one
+    for (let i = 0; i < existingMessages.length; i++) {
+      const existingMessage = existingMessages[i];
+      const existingTime = getMessageTimestamp(existingMessage);
+
+      // If this message is older than the new message, insert before it
+      if (existingTime > newMessageTime) {
+        insertionPoint = existingMessage;
+        break;
+      }
+    }
+  }
+
+  // Insert at the correct position
+  if (insertionPoint) {
+    insertionContainer.insertBefore(messageElement, insertionPoint);
   } else {
-    // No demarcation line, add to end
-    messagesContainer.appendChild(messageElement);
+    // No specific position found, append to end
+    insertionContainer.appendChild(messageElement);
   }
 }
 
