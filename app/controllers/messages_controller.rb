@@ -48,7 +48,13 @@ class MessagesController < ApplicationController
     if @message.persisted?
       respond_to do |format|
         format.html { redirect_to @channel }
-        format.json { render json: { success: true, message: @message } }
+        format.json do
+          html = ApplicationController.render(
+            partial: "messages/message",
+            locals: { message: @message }
+          )
+          render json: { success: true, message: @message, html: html }
+        end
       end
     else
       errors = @message.errors.full_messages

@@ -1,6 +1,12 @@
 import { Controller } from "@hotwired/stimulus";
 import { buildTrimmedSubmission } from "utils/message_submission";
 import { getCSRFToken } from "utils/csrf_token";
+import {
+  getMessageListController,
+  getChannelController,
+  parseHtmlElement,
+  appendMessageToContainer,
+} from "utils/notifications/dom_utils";
 
 export default class extends Controller {
   static targets = ["form", "content"];
@@ -16,8 +22,8 @@ export default class extends Controller {
     // Bind once and keep reference for cleanup if needed later
     if (!this._onEditorKeydown) {
       this._onEditorKeydown = (e) => {
-        // Submit on Shift+Enter
-        if (e.key === "Enter" && e.shiftKey) {
+        // Submit on Enter (without Shift)
+        if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           // Dispatch submit on the form; Stimulus will handle via submit->message-form#submitForm
           const event = new Event("submit", {
@@ -26,6 +32,7 @@ export default class extends Controller {
           });
           this.formTarget.dispatchEvent(event);
         }
+        // Shift+Enter allows newline (default behavior, no preventDefault)
       };
     }
 
@@ -86,6 +93,18 @@ export default class extends Controller {
     // Remove the "No messages yet" placeholder if it exists (for first message)
     this.removeNoMessagesPlaceholder();
 
+    // Store content before clearing in case we need to restore on error
+    let storedContent = "";
+    if (this.contentTarget.tagName === "TRIX-EDITOR") {
+      // For Trix, prefer the hidden input value (what gets submitted)
+      const hiddenInput = form.querySelector('input[name="message[content]"]');
+      storedContent = hiddenInput
+        ? hiddenInput.value || ""
+        : this.contentTarget.innerHTML || "";
+    } else {
+      storedContent = this.contentTarget.value || "";
+    }
+
     // Clear the form immediately for better UX
     this.clearForm();
 
@@ -107,21 +126,37 @@ export default class extends Controller {
       .then((data) => {
         if (!data.success) {
           console.error("Failed to send message:", data.errors);
+          // Restore form content on error
+          if (this.contentTarget.tagName === "TRIX-EDITOR") {
+            this.contentTarget.editor.loadHTML(storedContent);
+          } else {
+            this.contentTarget.value = storedContent;
+          }
         } else {
           // If redirect_url is provided (e.g., for DM creation), redirect to that URL
           if (data.redirect_url) {
             window.location.href = data.redirect_url;
           } else {
-            // If submitting to an existing channel (from new DM page), redirect to channel
-            const channelMatch = form.action.match(
-              /\/channels\/(\d+)\/messages/
-            );
-            if (channelMatch) {
-              const channelId = channelMatch[1];
-              window.location.href = `/channels/${channelId}`;
+            // Add message to DOM if HTML is provided (no page refresh)
+            if (data.html) {
+              this.addMessageToDOM(data.html);
             } else {
-              // Scroll to bottom after successfully sending a message
-              this.scrollToBottom();
+              // Fallback: if no HTML, wait for websocket message
+              // Check if we're on a channel page (not new DM page)
+              const channelMatch = form.action.match(
+                /\/channels\/(\d+)\/messages/
+              );
+              if (channelMatch) {
+                // On channel page, wait for websocket message or scroll
+                this.scrollToBottom();
+              } else {
+                // On new DM page, need to redirect since we don't have HTML
+                // This should not happen if controller returns HTML, but fallback just in case
+                console.warn(
+                  "No HTML returned and not on channel page, message will appear via websocket"
+                );
+                this.scrollToBottom();
+              }
             }
           }
         }
@@ -165,6 +200,57 @@ export default class extends Controller {
         setTimeout(() => {
           scrollManagerController.scrollToBottom();
         }, 100);
+      }
+    }
+  }
+
+  addMessageToDOM(messageHtml) {
+    const messageListController = getMessageListController(this.application);
+    const channelController = getChannelController(this.application);
+
+    if (!messageListController) {
+      // Message-list controller not found - likely on new_dm page
+      return;
+    }
+
+    // Remove the "No messages yet" placeholder if it exists
+    messageListController.removeNoMessagesPlaceholder();
+
+    // Find the messages container - look for div containing messages or demarcation line
+    const messagesTarget = messageListController.messagesTarget;
+    // Try to find container by looking for message elements or demarcation line
+    let messagesContainer = messagesTarget.querySelector(
+      '[data-demarcation="new-messages"]'
+    )?.parentElement;
+
+    // If no demarcation line, find the div that contains message elements
+    if (!messagesContainer) {
+      const firstMessage = messagesTarget.querySelector("[data-message-id]");
+      messagesContainer = firstMessage ? firstMessage.parentElement : null;
+    }
+
+    // If still no container, find any div inside messagesTarget (messages wrapper)
+    if (!messagesContainer) {
+      messagesContainer = messagesTarget.querySelector("div");
+    }
+
+    // Final fallback: use the messagesTarget directly
+    if (!messagesContainer) {
+      messagesContainer = messagesTarget;
+    }
+
+    const messageElement = parseHtmlElement(messageHtml);
+
+    if (messageElement) {
+      appendMessageToContainer(messageElement, messagesContainer);
+
+      // Scroll to bottom after adding the message
+      if (channelController) {
+        setTimeout(() => {
+          channelController.scrollToBottom();
+        }, 100);
+      } else {
+        this.scrollToBottom();
       }
     }
   }

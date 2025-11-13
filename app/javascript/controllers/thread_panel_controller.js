@@ -57,7 +57,7 @@ export default class extends Controller {
     if (panelEl) {
       // Remove highlight from the thread root message
       this.removeHighlight();
-      
+
       // Reset main messages area right margin
       const messages = document.getElementById("messages");
       if (messages) messages.style.marginRight = "";
@@ -71,10 +71,11 @@ export default class extends Controller {
     const existing = document.querySelector('[data-thread-panel-root="true"]');
     if (existing) {
       // Remove highlight from the previous thread root before removing panel
-      const previousController = this.application.getControllerForElementAndIdentifier(
-        existing,
-        "thread-panel"
-      );
+      const previousController =
+        this.application.getControllerForElementAndIdentifier(
+          existing,
+          "thread-panel"
+        );
       if (previousController && previousController.hasRootMessageIdValue) {
         previousController.removeHighlight();
       }
@@ -203,7 +204,8 @@ export default class extends Controller {
 
     if (!this._onThreadEditorKeydown) {
       this._onThreadEditorKeydown = (e) => {
-        if (e.key === "Enter" && e.shiftKey) {
+        // Submit on Enter (without Shift)
+        if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           const form = panelRoot.querySelector("form");
           if (form) {
@@ -214,6 +216,7 @@ export default class extends Controller {
             form.dispatchEvent(evt);
           }
         }
+        // Shift+Enter allows newline (default behavior, no preventDefault)
       };
     }
 
@@ -330,10 +333,8 @@ export default class extends Controller {
     if (!muteButton) return;
 
     // Get the mute controller instance
-    const muteController = this.application.getControllerForElementAndIdentifier(
-      muteButton,
-      "mute"
-    );
+    const muteController =
+      this.application.getControllerForElementAndIdentifier(muteButton, "mute");
     if (muteController) {
       // Update the muted value, which will trigger icon visibility update
       muteController.mutedValue = isMuted;

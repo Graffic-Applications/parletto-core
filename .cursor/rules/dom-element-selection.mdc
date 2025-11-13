@@ -1,0 +1,75 @@
+---
+description: Never use Tailwind CSS class names to select DOM elements
+alwaysApply: true
+---
+
+# DOM Element Selection Rule
+
+**CRITICAL RULE: NEVER use Tailwind CSS class names to select DOM elements.**
+
+Tailwind classes are styling utilities and should NEVER be used as selectors because:
+- Multiple elements can have the same classes
+- Classes can change during refactoring
+- There is NO GUARANTEE you will select the correct element
+- Classes are for styling, not for JavaScript logic
+
+## ✅ CORRECT Approaches:
+
+1. **Use data attributes** (preferred):
+   ```javascript
+   element.querySelector('[data-message-id="123"]')
+   element.querySelector('[data-controller="message-form"]')
+   element.querySelector('[data-target="messages"]')
+   ```
+
+2. **Use semantic HTML elements with IDs**:
+   ```javascript
+   document.getElementById('messages')
+   element.querySelector('#message-123')
+   ```
+
+3. **Use Stimulus targets** (for Stimulus controllers):
+   ```javascript
+   this.messagesTarget
+   this.contentTarget
+   ```
+
+4. **Use semantic HTML structure**:
+   ```javascript
+   form.querySelector('input[name="message[content]"]')
+   element.querySelector('trix-editor')
+   ```
+
+## ❌ NEVER Do This:
+
+```javascript
+// ❌ BAD - Using Tailwind classes
+element.querySelector('.space-y-4')
+element.querySelector('.flex-1')
+element.querySelector('.bg-teal-600')
+element.querySelector('.text-center.py-12')
+element.querySelector('span.inline-flex.bg-teal-600')
+
+// ❌ BAD - Even with multiple classes
+element.querySelector('.flex.items-center.gap-2')
+```
+
+## When You Need to Find Elements:
+
+- Add `data-*` attributes to elements you need to select
+- Use Stimulus targets when working within Stimulus controllers
+- Use semantic HTML structure (tag names, attributes, IDs)
+- Use ARIA attributes when appropriate (`role`, `aria-label`, etc.)
+
+## Examples from This Codebase:
+
+✅ Good:
+- `element.querySelector('[data-message-id="${id}"]')`
+- `form.querySelector('input[name="message[content]"]')`
+- `element.querySelector('trix-editor')`
+- `this.messagesTarget` (Stimulus target)
+
+❌ Bad (existing violations that should be fixed):
+- `querySelector('.space-y-4')`
+- `querySelector('.text-center.py-12')`
+- `querySelector('span.inline-flex.bg-teal-600')`
