@@ -1,14 +1,20 @@
-{
+<%
+  base = request.base_url
+  icon_192_path = asset_path('android-chrome-192x192.png')
+  icon_512_path = asset_path('android-chrome-512x512.png')
+  icon_192 = icon_192_path.start_with?('http') ? icon_192_path : "#{base}#{icon_192_path}"
+  icon_512 = icon_512_path.start_with?('http') ? icon_512_path : "#{base}#{icon_512_path}"
+%>{
   "name": "Parletto",
   "short_name": "Parletto",
   "icons": [
     {
-      "src": "<%= asset_path('android-chrome-192x192.png') %>",
+      "src": "<%= icon_192 %>",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "<%= asset_path('android-chrome-512x512.png') %>",
+      "src": "<%= icon_512 %>",
       "sizes": "512x512",
       "type": "image/png"
     }

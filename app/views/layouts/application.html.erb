@@ -29,6 +29,19 @@
     <%= javascript_importmap_tags %>
     
     <script>
+      // Suppress errors from browser extensions (e.g., React DevTools, Redux DevTools)
+      // These extensions inject scripts that may cause webpack publicPath errors
+      window.addEventListener('error', function(event) {
+        if (event.filename && (
+          event.filename.includes('inject.bundle.js') ||
+          event.filename.includes('extension://') ||
+          event.message && event.message.includes('Automatic publicPath is not supported')
+        )) {
+          event.preventDefault();
+          return false;
+        }
+      }, true);
+
       // Detect browser timezone and set cookie for Rails
       (function() {
         try {
