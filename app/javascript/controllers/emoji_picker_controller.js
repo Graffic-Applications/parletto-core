@@ -186,12 +186,20 @@ export default class extends Controller {
         this.adjustPosition();
         this.keepContextMenuVisible(true);
         this.setupPickerEventBlocking();
+        // Small delay to ensure picker is visible before focusing
+        setTimeout(() => {
+          this.focusSearchField();
+        }, 10);
       });
     } else {
       this.pickerContainerTarget.classList.remove("hidden");
       this.adjustPosition();
       this.keepContextMenuVisible(true);
       this.setupPickerEventBlocking();
+      // Small delay to ensure picker is visible before focusing
+      setTimeout(() => {
+        this.focusSearchField();
+      }, 10);
     }
   }
 
@@ -455,5 +463,120 @@ export default class extends Controller {
     });
 
     this.pickerEventHandlers = null;
+  }
+
+  focusSearchField() {
+    if (!this.pickerContainerTarget) return;
+
+    // Function to find and focus the search input
+    const findAndFocusInput = () => {
+      // First, try to find input in the picker container
+      const selectors = [
+        'input[type="search"]',
+        'input[placeholder*="Search"]',
+        'input[placeholder*="search"]',
+        'input[aria-label*="Search"]',
+        'input[aria-label*="search"]',
+        'input[data-testid*="search"]',
+        'input[data-testid*="Search"]',
+      ];
+
+      let searchInput = null;
+      for (const selector of selectors) {
+        searchInput = this.pickerContainerTarget.querySelector(selector);
+        if (searchInput) break;
+      }
+
+      // If no specific search input found, try finding any input in the picker
+      // (emoji-mart usually has the search input as the first input)
+      if (!searchInput) {
+        const allInputs = this.pickerContainerTarget.querySelectorAll("input");
+        if (allInputs.length > 0) {
+          searchInput = allInputs[0];
+        }
+      }
+
+      // Also check if the picker instance has a reference to the input
+      if (!searchInput && this.picker) {
+        // Try accessing picker's internal structure
+        if (this.picker.shadowRoot) {
+          // If it's a web component with shadow DOM
+          for (const selector of selectors) {
+            searchInput = this.picker.shadowRoot.querySelector(selector);
+            if (searchInput) break;
+          }
+        }
+        // Try accessing picker.element if it exists
+        if (!searchInput && this.picker.element) {
+          for (const selector of selectors) {
+            searchInput = this.picker.element.querySelector(selector);
+            if (searchInput) break;
+          }
+        }
+      }
+
+      if (searchInput) {
+        // Check if input is actually focusable (not disabled, not hidden, etc.)
+        const isFocusable =
+          !searchInput.disabled &&
+          !searchInput.hidden &&
+          searchInput.offsetParent !== null &&
+          searchInput.tabIndex !== -1;
+
+        if (!isFocusable && searchInput.tabIndex === -1) {
+          // If tabIndex is -1, temporarily set it to 0 to make it focusable
+          searchInput.tabIndex = 0;
+        }
+
+        // Try to focus the input
+        try {
+          searchInput.focus();
+          // Use requestAnimationFrame to ensure focus happens after any pending renders
+          requestAnimationFrame(() => {
+            if (document.activeElement !== searchInput) {
+              searchInput.focus();
+            }
+          });
+          // Verify it actually got focus
+          if (document.activeElement === searchInput) {
+            return true;
+          }
+        } catch (e) {
+          console.warn("Could not focus emoji picker search input:", e);
+        }
+      }
+      return false;
+    };
+
+    // Try immediately
+    if (findAndFocusInput()) return;
+
+    // Use MutationObserver to wait for the input to appear
+    const observer = new MutationObserver((mutations, obs) => {
+      if (findAndFocusInput()) {
+        obs.disconnect();
+      }
+    });
+
+    // Start observing
+    observer.observe(this.pickerContainerTarget, {
+      childList: true,
+      subtree: true,
+    });
+
+    // Also try with increasing delays as fallback
+    const attempts = [100, 200, 300, 500];
+    attempts.forEach((delay) => {
+      setTimeout(() => {
+        if (findAndFocusInput()) {
+          observer.disconnect();
+        }
+      }, delay);
+    });
+
+    // Clean up observer after a reasonable time
+    setTimeout(() => {
+      observer.disconnect();
+    }, 1000);
   }
 }
