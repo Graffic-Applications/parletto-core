@@ -4,13 +4,18 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join, :leave ]
+  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join, :leave, :archive, :destroy ]
+  before_action :check_channel_not_deleted, only: [ :show, :members, :toggle_mute, :join, :leave ]
+  before_action :check_can_archive, only: [ :archive ]
+  before_action :check_can_delete, only: [ :destroy ]
 
   def index
     # Show public channels and private channels where user is a member
     # Use @available_channels to avoid overwriting @channels used by sidebar
+    # Exclude deleted channels
     @available_channels = current_organization.channels
       .non_direct
+      .not_deleted
       .where("kind = ? OR id IN (?)", Channel.kinds[:public_channel], current_user.channel_memberships.select(:channel_id))
       .order(:name)
   end
@@ -18,6 +23,12 @@ class ChannelsController < ApplicationController
   def show
     # Track last visited channel for settings back navigation
     session[:last_channel_id] = params[:id]
+
+    # Check if channel is deleted
+    if @channel.deleted?
+      redirect_to channels_path, alert: "This channel has been deleted." and return
+    end
+
     membership = @channel.channel_memberships.find_by(user_id: current_user.id)
     unless membership
       redirect_to channels_path, alert: "You don't have access to this channel." and return
@@ -91,6 +102,7 @@ class ChannelsController < ApplicationController
 
   def create
     @channel = current_organization.channels.build(channel_params)
+    @channel.created_by = current_user
 
     # Set kind based on private checkbox
     if params[:channel] && params[:channel][:private] == "1"
@@ -251,9 +263,11 @@ class ChannelsController < ApplicationController
   def search
     query = params[:q].to_s.strip
     # Find channels in the organization that the user is NOT a member of
-    # Exclude private channels from search results
+    # Exclude private channels and deleted channels from search results
+    # Include archived channels (they are still searchable)
     available_channels = current_organization.channels
       .non_direct
+      .not_deleted
       .where.not(kind: Channel.kinds[:private_channel])
       .where.not(id: current_user.channel_memberships.select(:channel_id))
       .order(:name)
@@ -306,6 +320,32 @@ class ChannelsController < ApplicationController
     end
   end
 
+  def archive
+    if @channel.general?
+      return render_error(errors: "The General channel cannot be archived", status: :forbidden)
+    end
+
+    @channel.update!(archived_at: Time.current)
+
+    respond_to do |format|
+      format.json { render json: { success: true, message: "Channel archived successfully" } }
+      format.html { redirect_to channels_path, notice: "Channel archived successfully" }
+    end
+  end
+
+  def destroy
+    if @channel.general?
+      return render_error(errors: "The General channel cannot be deleted", status: :forbidden)
+    end
+
+    @channel.update!(deleted_at: Time.current)
+
+    respond_to do |format|
+      format.json { render json: { success: true, message: "Channel deleted successfully" } }
+      format.html { redirect_to channels_path, notice: "Channel deleted successfully" }
+    end
+  end
+
   private
 
   def load_channel_messages(channel, limit: ApplicationConstants::MESSAGE_PAGE_SIZE)
@@ -322,6 +362,33 @@ class ChannelsController < ApplicationController
 
   def set_channel
     @channel = current_organization.channels.find(params[:id])
+  end
+
+  def check_channel_not_deleted
+    if @channel.deleted?
+      respond_to do |format|
+        format.json { render_error(errors: "This channel has been deleted", status: :gone) }
+        format.html { redirect_to channels_path, alert: "This channel has been deleted" }
+      end
+    end
+  end
+
+  def check_can_archive
+    unless @channel.can_be_archived_by?(current_user)
+      respond_to do |format|
+        format.json { render_error(errors: "You don't have permission to archive this channel", status: :forbidden) }
+        format.html { redirect_to @channel, alert: "You don't have permission to archive this channel" }
+      end
+    end
+  end
+
+  def check_can_delete
+    unless @channel.can_be_deleted_by?(current_user)
+      respond_to do |format|
+        format.json { render_error(errors: "You don't have permission to delete this channel", status: :forbidden) }
+        format.html { redirect_to @channel, alert: "You don't have permission to delete this channel" }
+      end
+    end
   end
 
   def channel_params

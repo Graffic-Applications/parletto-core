@@ -89,12 +89,14 @@ class ApplicationController < ActionController::Base
       member_channel_ids = current_user.channel_memberships.select(:channel_id)
       @channels = current_organization.channels
         .non_direct
+        .active
         .where(id: member_channel_ids)
         .includes(:channel_memberships)
         .order(:name)
       @recent_direct_messages = Channel
         .direct_messages
         .for_organization(current_organization)
+        .active
         .where(id: member_channel_ids)
         .includes(:channel_memberships)
         .order(last_message_at: :desc)

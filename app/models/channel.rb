@@ -1,5 +1,6 @@
 class Channel < ApplicationRecord
   belongs_to :organization
+  belongs_to :created_by, class_name: "User", optional: true
   has_many :messages, dependent: :destroy
   has_many :channel_memberships, dependent: :destroy
   has_many :users, through: :channel_memberships
@@ -13,12 +14,20 @@ class Channel < ApplicationRecord
     joins(:organization)
       .joins("JOIN organization_memberships ON organization_memberships.organization_id = organizations.id")
       .where(organization_memberships: { user: user })
+      .not_deleted
   }
 
   scope :direct_messages, -> { where(kind: kinds[:dm]) }
   scope :non_direct, -> { where.not(kind: kinds[:dm]) }
   scope :public_channels, -> { where(kind: kinds[:public_channel]) }
   scope :private_channels, -> { where(kind: kinds[:private_channel]) }
+
+  # Archive and delete scopes
+  scope :archived, -> { where.not(archived_at: nil) }
+  scope :not_archived, -> { where(archived_at: nil) }
+  scope :deleted, -> { where.not(deleted_at: nil) }
+  scope :not_deleted, -> { where(deleted_at: nil) }
+  scope :active, -> { not_archived.not_deleted }
 
   # Find a DM channel with exactly the given member IDs
   # This ensures the channel has exactly these members and no others
@@ -64,5 +73,39 @@ class Channel < ApplicationRecord
     end
 
     channel
+  end
+
+  # Check if this is the General channel
+  def general?
+    name == "General"
+  end
+
+  # Check if user can archive this channel
+  # Only organization owners/admins or channel creator can archive
+  # General channel cannot be archived
+  def can_be_archived_by?(user)
+    return false unless user
+    return false if general? # General channel cannot be archived
+
+    user.owner_of?(organization) || created_by_id == user.id
+  end
+
+  # Check if user can delete this channel
+  # Same as archive, but General channel cannot be deleted
+  def can_be_deleted_by?(user)
+    return false unless user
+    return false if general? # General channel cannot be deleted
+
+    user.owner_of?(organization) || created_by_id == user.id
+  end
+
+  # Check if channel is archived
+  def archived?
+    archived_at.present?
+  end
+
+  # Check if channel is deleted
+  def deleted?
+    deleted_at.present?
   end
 end

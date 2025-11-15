@@ -8,7 +8,7 @@ export default class extends Controller {
     muted: Boolean,
   };
 
-  static targets = ["bellIcon", "bellOffIcon"];
+  static targets = ["bellIcon", "bellOffIcon", "label"];
 
   connect() {
     this.updateIconVisibility();
@@ -56,6 +56,19 @@ export default class extends Controller {
     }
     if (this.hasBellOffIconTarget) {
       this.bellOffIconTarget.classList.toggle("hidden", !isMuted);
+    }
+
+    // Update label text if present
+    if (this.hasLabelTarget) {
+      const isChannel = this.urlValue.includes("/toggle_mute");
+      const labelText = isChannel
+        ? isMuted
+          ? "Channel Notifications Off"
+          : "Channel Notifications On"
+        : isMuted
+        ? "Thread Notifications Off"
+        : "Thread Notifications On";
+      this.labelTarget.textContent = labelText;
     }
   }
 

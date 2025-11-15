@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_11_08_020337) do
+ActiveRecord::Schema[8.1].define(version: 2025_11_15_191653) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -65,12 +65,18 @@ ActiveRecord::Schema[8.1].define(version: 2025_11_08_020337) do
   end
 
   create_table "channels", force: :cascade do |t|
+    t.datetime "archived_at"
     t.datetime "created_at", null: false
+    t.integer "created_by_id"
+    t.datetime "deleted_at"
     t.integer "kind", default: 0, null: false
     t.datetime "last_message_at"
     t.string "name"
     t.integer "organization_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["archived_at"], name: "index_channels_on_archived_at"
+    t.index ["created_by_id"], name: "index_channels_on_created_by_id"
+    t.index ["deleted_at"], name: "index_channels_on_deleted_at"
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
@@ -180,6 +186,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_11_08_020337) do
   add_foreign_key "channel_memberships", "channels"
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
+  add_foreign_key "channels", "users", column: "created_by_id"
   add_foreign_key "mentions", "messages"
   add_foreign_key "mentions", "users"
   add_foreign_key "messages", "channels"
