@@ -4,3 +4,80 @@ button,
 input[type="submit"] {
   @apply cursor-pointer;
 }
+
+/* Mention styling */
+.mention {
+  @apply bg-teal-600 text-white px-1.5 py-0.5 rounded font-medium text-sm;
+}
+
+/* Mention styling in Trix editor */
+trix-editor .mention {
+  @apply bg-teal-600 text-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
+}
+
+/* Disable hover effects on messages when emoji picker is open, except for the message with the picker */
+/* Force override hover states - even if hover triggers, remove the background */
+#messages.picker-active [data-message-id]:not(.picker-open):hover,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open):hover,
+[data-message-id].picker-blocked:hover {
+  @apply bg-transparent!;
+}
+
+/* Disable group-hover effects */
+#messages.picker-active
+  [data-message-id]:not(.picker-open)
+  .group-hover\:opacity-100,
+#messages.picker-active
+  [data-message-id]:not(.picker-open).group:hover
+  .group-hover\:opacity-100,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open)
+  .group-hover\:opacity-100,
+[data-controller*="thread-panel"].picker-active
+  [data-message-id]:not(.picker-open).group:hover
+  .group-hover\:opacity-100,
+[data-message-id].picker-blocked .group-hover\:opacity-100,
+[data-message-id].picker-blocked.group:hover .group-hover\:opacity-100,
+[data-message-id].picker-blocked [class*="group-hover"] {
+  @apply opacity-0!;
+}
+
+/* Ensure context menu areas in blocked messages don't trigger hover on parent */
+[data-message-id].picker-blocked [class*="group-hover"] {
+  @apply pointer-events-none!;
+}
+
+/* Re-enable pointer events for interactive elements within blocked messages */
+[data-message-id].picker-blocked button,
+[data-message-id].picker-blocked a,
+[data-message-id].picker-blocked [data-controller],
+[data-message-id].picker-blocked [data-action] {
+  @apply pointer-events-auto!;
+}
+
+/* Dialog styling for Stimulus Dialog component */
+/* Prevent scrolling while dialog is open */
+body:has(dialog[open]) {
+  @apply overflow-hidden;
+}
+
+/* Base dialog styles - only positioning/display when open */
+dialog[open] {
+  @apply w-full! h-full! fixed! inset-0! z-60! bg-transparent! backdrop-blur-sm! flex! items-center! justify-center! m-0! p-0! border-none!;
+}
+
+/* Default backdrop opacity */
+dialog[open]::backdrop {
+  @apply bg-black/50;
+}
+
+/* Bottom-positioned dialogs (like notifications) - don't center */
+dialog[open].bottom-positioned {
+  @apply items-end! justify-end! w-auto! max-w-md! z-50! shadow-none!;
+  inset: auto auto 1rem 1rem;
+}
+
+dialog[open].bottom-positioned::backdrop {
+  @apply bg-transparent;
+}

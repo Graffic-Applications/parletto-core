@@ -1,7 +1,7 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 
-export default class extends Controller {
-  static targets = ["modal", "image", "downloadLink"];
+export default class extends Dialog {
+  static targets = ["dialog", "image", "downloadLink"];
 
   connect() {
     // Add click handlers to all images with attachment__preview-image class
@@ -95,9 +95,7 @@ export default class extends Controller {
     this.imageTarget.alt = imageFilename;
     this.currentImageUrl = imageUrl;
 
-    this.modalTarget.classList.remove("hidden");
-    this.modalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
+    super.open();
   }
 
   download(event) {
@@ -112,26 +110,9 @@ export default class extends Controller {
     window.open(this.currentImageUrl, "_blank");
   }
 
-  close() {
-    this.modalTarget.classList.add("hidden");
-    this.modalTarget.classList.remove("flex");
-    document.body.style.overflow = "auto";
-  }
-
-  backdropClick(event) {
-    if (event.target === this.modalTarget) {
-      this.close();
-    }
-  }
-
-  keydown(event) {
-    if (
-      event.key === "Escape" &&
-      !this.modalTarget.classList.contains("hidden")
-    ) {
-      this.close();
-    }
-  }
+  // close() is handled by the parent Dialog class
+  // backdropClose() is handled by the parent Dialog class
+  // keydown is handled by the parent Dialog class
 
   stopPropagation(event) {
     event.stopPropagation();

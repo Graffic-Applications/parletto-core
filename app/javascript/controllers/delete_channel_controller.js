@@ -1,10 +1,11 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 import { getCSRFToken } from "utils/csrf_token";
 
-export default class extends Controller {
+export default class extends Dialog {
   static targets = [
-    "choiceModal",
-    "deleteModal",
+    "dialog",
+    "choiceDialog",
+    "deleteDialog",
     "deleteButton",
     "nameInput",
     "archiveButton",
@@ -17,32 +18,32 @@ export default class extends Controller {
 
   openModal(event) {
     if (event) event.preventDefault();
-    this.choiceModalTarget.classList.remove("hidden");
-    this.choiceModalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
+    if (this.hasChoiceDialogTarget) {
+      this.choiceDialogTarget.showModal();
+    }
   }
 
   closeChoiceModal(event) {
     if (event) event.preventDefault();
-    this.choiceModalTarget.classList.add("hidden");
-    this.choiceModalTarget.classList.remove("flex");
-    document.body.style.overflow = "auto";
+    if (this.hasChoiceDialogTarget) {
+      this.choiceDialogTarget.close();
+    }
   }
 
   openDeleteModal(event) {
     if (event) event.preventDefault();
     // Close choice modal and open delete modal
     this.closeChoiceModal();
-    this.deleteModalTarget.classList.remove("hidden");
-    this.deleteModalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
-    // Reset the name input
-    if (this.hasNameInputTarget) {
-      this.nameInputTarget.value = "";
-      this.nameInputTarget.focus();
-    }
-    if (this.hasDeleteButtonTarget) {
-      this.deleteButtonTarget.disabled = true;
+    if (this.hasDeleteDialogTarget) {
+      this.deleteDialogTarget.showModal();
+      // Reset the name input
+      if (this.hasNameInputTarget) {
+        this.nameInputTarget.value = "";
+        this.nameInputTarget.focus();
+      }
+      if (this.hasDeleteButtonTarget) {
+        this.deleteButtonTarget.disabled = true;
+      }
     }
   }
 
@@ -50,33 +51,33 @@ export default class extends Controller {
     if (event) event.preventDefault();
     // Close delete modal and open choice modal
     this.closeDeleteModal();
-    this.choiceModalTarget.classList.remove("hidden");
-    this.choiceModalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
+    if (this.hasChoiceDialogTarget) {
+      this.choiceDialogTarget.showModal();
+    }
   }
 
   closeDeleteModal(event) {
     if (event) event.preventDefault();
-    this.deleteModalTarget.classList.add("hidden");
-    this.deleteModalTarget.classList.remove("flex");
-    document.body.style.overflow = "auto";
-    // Reset the name input
-    if (this.hasNameInputTarget) {
-      this.nameInputTarget.value = "";
-    }
-    if (this.hasDeleteButtonTarget) {
-      this.deleteButtonTarget.disabled = true;
+    if (this.hasDeleteDialogTarget) {
+      this.deleteDialogTarget.close();
+      // Reset the name input
+      if (this.hasNameInputTarget) {
+        this.nameInputTarget.value = "";
+      }
+      if (this.hasDeleteButtonTarget) {
+        this.deleteButtonTarget.disabled = true;
+      }
     }
   }
 
   backdropClickChoice(event) {
-    if (event.target === this.choiceModalTarget) {
+    if (event.target === this.choiceDialogTarget) {
       this.closeChoiceModal();
     }
   }
 
   backdropClickDelete(event) {
-    if (event.target === this.deleteModalTarget) {
+    if (event.target === this.deleteDialogTarget) {
       this.closeDeleteModal();
     }
   }
@@ -84,7 +85,8 @@ export default class extends Controller {
   keydownChoice(event) {
     if (
       event.key === "Escape" &&
-      !this.choiceModalTarget.classList.contains("hidden")
+      this.hasChoiceDialogTarget &&
+      this.choiceDialogTarget.open
     ) {
       this.closeChoiceModal();
     }
@@ -93,7 +95,8 @@ export default class extends Controller {
   keydownDelete(event) {
     if (
       event.key === "Escape" &&
-      !this.deleteModalTarget.classList.contains("hidden")
+      this.hasDeleteDialogTarget &&
+      this.deleteDialogTarget.open
     ) {
       this.closeDeleteModal();
     }

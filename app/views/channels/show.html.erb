@@ -188,7 +188,7 @@
   </div>
 
   <!-- Leave Channel Confirmation Modal -->
-  <div data-leave-channel-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->leave-channel#backdropClick keydown@window->leave-channel#keydown">
+  <dialog data-leave-channel-target="dialog" data-action="click->leave-channel#backdropClose">
     <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
       <div class="p-6">
         <h2 class="text-xl font-semibold text-gray-900 mb-4">Leave Channel</h2>
@@ -215,12 +215,12 @@
             Leave Channel
           </button>
         </div>
+        </div>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <!-- Delete/Archive Channel Choice Modal -->
-  <div data-delete-channel-target="choiceModal" class="hidden fixed inset-0 z-60 bg-black/50 items-center justify-center" data-action="click->delete-channel#backdropClickChoice keydown@window->delete-channel#keydownChoice">
+  <dialog data-delete-channel-target="choiceDialog" data-action="click->delete-channel#backdropClickChoice">
     <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 relative">
       <button
         type="button"
@@ -278,12 +278,12 @@
             </div>
           </button>
         </div>
+        </div>
       </div>
-    </div>
-  </div>
+  </dialog>
 
   <!-- Delete Channel Confirmation Modal (Second Step) -->
-  <div data-delete-channel-target="deleteModal" class="hidden fixed inset-0 z-60 bg-black/50 items-center justify-center" data-action="click->delete-channel#backdropClickDelete keydown@window->delete-channel#keydownDelete">
+  <dialog data-delete-channel-target="deleteDialog" data-action="click->delete-channel#backdropClickDelete">
     <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 relative">
       <button
         type="button"
@@ -339,7 +339,6 @@
           </button>
         </div>
       </div>
-    </div>
-  </div>
+  </dialog>
 </div>
 

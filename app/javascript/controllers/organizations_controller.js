@@ -1,8 +1,8 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 import { getCSRFToken } from "utils/csrf_token";
 
-export default class extends Controller {
-  static targets = ["modal", "content"];
+export default class extends Dialog {
+  static targets = ["dialog", "content"];
 
   async open() {
     try {
@@ -16,8 +16,7 @@ export default class extends Controller {
       if (response.ok) {
         const html = await response.text();
         this.contentTarget.innerHTML = html;
-        this.modalTarget.classList.remove("hidden");
-        this.modalTarget.classList.add("flex");
+        super.open();
       } else {
         console.error("Failed to load organizations");
       }
@@ -26,16 +25,8 @@ export default class extends Controller {
     }
   }
 
-  close() {
-    this.modalTarget.classList.add("hidden");
-    this.modalTarget.classList.remove("flex");
-  }
-
-  backdropClick(event) {
-    if (event.target === this.modalTarget) {
-      this.close();
-    }
-  }
+  // close() is handled by the parent Dialog class
+  // backdropClose() is handled by the parent Dialog class
 
   // Handle organization switching from within the modal
   async switchOrganization(event) {

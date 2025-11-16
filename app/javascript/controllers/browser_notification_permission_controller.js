@@ -1,4 +1,4 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 import { BrowserNotifications } from "utils/browser_notifications";
 
 /**
@@ -8,10 +8,11 @@ import { BrowserNotifications } from "utils/browser_notifications";
  * - Remind me later: Dismiss for 24 hours
  * - Never ask again: Permanently dismiss
  */
-export default class extends Controller {
-  static targets = ["modal"];
+export default class extends Dialog {
+  static targets = ["dialog"];
 
   connect() {
+    super.connect();
     this.checkAndShowModal();
   }
 
@@ -57,15 +58,11 @@ export default class extends Controller {
   }
 
   showModal() {
-    if (this.hasModalTarget) {
-      this.modalTarget.classList.remove("hidden");
-    }
+    super.open();
   }
 
   hideModal() {
-    if (this.hasModalTarget) {
-      this.modalTarget.classList.add("hidden");
-    }
+    super.close();
   }
 
   async enable() {

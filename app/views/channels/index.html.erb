@@ -1,8 +1,8 @@
 <!-- Browser Notification Permission Toast -->
-<div
+<dialog
   data-controller="browser-notification-permission"
-  data-browser-notification-permission-target="modal"
-  class="hidden fixed bottom-4 right-4 z-50 max-w-md w-full"
+  data-browser-notification-permission-target="dialog"
+  class="bottom-positioned max-w-md w-full"
 >
   <div class="bg-white rounded-lg shadow-xl border border-gray-200 p-5">
     <div class="flex items-start gap-4">
@@ -52,7 +52,7 @@
       </button>
     </div>
   </div>
-</div>
+</dialog>
 
 <div class="flex-1 flex items-center justify-center p-8">
   <div class="text-center max-w-lg">

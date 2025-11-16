@@ -1,8 +1,8 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 import { getCSRFToken } from "utils/csrf_token";
 
-export default class extends Controller {
-  static targets = ["modal", "searchInput", "results", "loading", "empty"];
+export default class extends Dialog {
+  static targets = ["dialog", "searchInput", "results", "loading", "empty"];
   static values = { searchUrl: String };
 
   connect() {
@@ -11,9 +11,7 @@ export default class extends Controller {
   }
 
   open() {
-    this.modalTarget.classList.remove("hidden");
-    this.modalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
+    super.open();
     // Focus search input when modal opens
     setTimeout(() => {
       if (this.hasSearchInputTarget) {
@@ -25,9 +23,7 @@ export default class extends Controller {
   }
 
   close() {
-    this.modalTarget.classList.add("hidden");
-    this.modalTarget.classList.remove("flex");
-    document.body.style.overflow = "auto";
+    super.close();
     // Clear search input
     if (this.hasSearchInputTarget) {
       this.searchInputTarget.value = "";
@@ -35,22 +31,8 @@ export default class extends Controller {
     this.clearResults();
   }
 
-  // Close modal when clicking outside
-  backdropClick(event) {
-    if (event.target === this.modalTarget) {
-      this.close();
-    }
-  }
-
-  // Close modal with Escape key
-  keydown(event) {
-    if (
-      event.key === "Escape" &&
-      !this.modalTarget.classList.contains("hidden")
-    ) {
-      this.close();
-    }
-  }
+  // backdropClose is handled by the parent Dialog class
+  // keydown is handled by the parent Dialog class
 
   search() {
     // Debounce search requests by 50ms

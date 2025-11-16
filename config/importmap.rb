@@ -16,3 +16,4 @@ pin "emoji-mart", to: "https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/brows
 pin "plyr" # @3.8.3
 pin "loadjs" # @4.3.0
 pin "rangetouch" # @2.0.1
+pin "@stimulus-components/dialog", to: "@stimulus-components--dialog.js" # @1.0.1

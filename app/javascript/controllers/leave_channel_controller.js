@@ -1,29 +1,21 @@
-import { Controller } from "@hotwired/stimulus";
+import Dialog from "@stimulus-components/dialog";
 import { getCSRFToken } from "utils/csrf_token";
 
-export default class extends Controller {
-  static targets = ["modal", "confirmButton"];
+export default class extends Dialog {
+  static targets = ["dialog", "confirmButton"];
   static values = { url: String };
 
   openModal(event) {
     if (event) event.preventDefault();
-    this.modalTarget.classList.remove("hidden");
-    this.modalTarget.classList.add("flex");
-    document.body.style.overflow = "hidden";
+    super.open();
   }
 
   closeModal(event) {
     if (event) event.preventDefault();
-    this.modalTarget.classList.add("hidden");
-    this.modalTarget.classList.remove("flex");
-    document.body.style.overflow = "auto";
+    super.close();
   }
 
-  backdropClick(event) {
-    if (event.target === this.modalTarget) {
-      this.closeModal();
-    }
-  }
+  // backdropClose is handled by the parent Dialog class
 
   async confirmLeave(event) {
     if (event) event.preventDefault();
@@ -62,14 +54,6 @@ export default class extends Controller {
     }
   }
 
-  // Close modal with Escape key
-  keydown(event) {
-    if (
-      event.key === "Escape" &&
-      !this.modalTarget.classList.contains("hidden")
-    ) {
-      this.closeModal();
-    }
-  }
+  // keydown is handled by the parent Dialog class
 }
 

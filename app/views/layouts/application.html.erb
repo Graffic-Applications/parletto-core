@@ -51,7 +51,7 @@
     data-controller="modal notifications organizations toast channel-search image-dialog"
     data-modal-url-value="<%= channels_path %>"
     data-notifications-user-id-value="<%= current_user&.id %>" 
-    data-action="keydown@window->modal#keydown keydown@window->image-dialog#keydown"
+    data-action=""
     class="h-screen overflow-hidden bg-white" 
     data-toast-notice-value="<%= notice %>"
     data-toast-alert-value="<%= alert %>">
@@ -61,7 +61,7 @@
       <div class="flex flex-1 overflow-hidden">
         <% if logged_in? && !onboarding_page? %>
           <!-- Organizations Sidebar -->
-          <aside class="w-16 bg-gray-50 text-gray-700 flex flex-col flex-shrink-0 border-r border-gray-200 relative overflow-visible">
+          <aside class="w-16 bg-gray-50 text-gray-700 flex flex-col shrink-0 border-r border-gray-200 relative overflow-visible">
             
             <div class="flex-1 overflow-y-auto py-2 space-y-2 overflow-hidden">
               <% if @user_organizations&.any? %>
@@ -123,7 +123,7 @@
           </aside>
           
           <!-- Channels Sidebar -->
-          <aside class="w-64 bg-white text-gray-700 flex flex-col flex-shrink-0 border-r border-gray-200">
+          <aside class="w-64 bg-white text-gray-700 flex flex-col shrink-0 border-r border-gray-200">
             <div class="flex-1 overflow-y-auto py-4">
               <!-- Activity section -->
               <% activity_content = capture do %>
@@ -154,9 +154,9 @@
                       <span class="flex-1 text-sm font-medium <%= @channel == channel ? 'font-semibold' : '' %>"><%= channel.name %></span>
                       <!-- Unread count badge -->
                       <% if unread_count > 0 %>
-                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
+                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="bg-teal-500! text-white! text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
                       <% else %>
-                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                        <span id="badge-channel-<%= channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= channel.id %>" class="bg-teal-500! text-white! text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
                       <% end %>
                     <% end %>
                   <% end %>
@@ -187,9 +187,9 @@
                       <span class="mr-2 text-sm h-4 w-4 flex items-center justify-center <%= @channel == dm_channel ? 'text-teal-700 font-semibold' : 'text-gray-400' %>">@</span>
                       <span class="flex-1 text-sm font-medium <%= @channel == dm_channel ? 'font-semibold' : '' %>"><%= dm_display_name(dm_channel) %></span>
                       <% if unread_count > 0 %>
-                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
+                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="bg-teal-500! text-white! text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2" style="background-color: #14b8a6 !important; color: white !important;"><%= unread_count > 99 ? "99+" : unread_count %></span>
                       <% else %>
-                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="!bg-teal-500 !text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
+                        <span id="badge-channel-<%= dm_channel.id %>" data-turbo-permanent data-notifications-target="unreadBadge" data-channel-id="<%= dm_channel.id %>" class="bg-teal-500! text-white! text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden" style="background-color: #14b8a6 !important; color: white !important;">0</span>
                       <% end %>
                     <% end %>
                   <% end %>
@@ -215,7 +215,7 @@
 
     <!-- Modal Dialog for Creating New Channel -->
     <% if logged_in? %>
-      <div data-modal-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->modal#backdropClick">
+      <dialog data-modal-target="dialog" data-action="click->modal#backdropClose">
           <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 class="text-xl font-semibold text-gray-900">Create New Channel</h2>
@@ -251,7 +251,7 @@
                   <div
                     class="flex flex-wrap gap-2 items-center" data-mention-autocomplete-target="chips"></div>
                   <input type="text" placeholder="Type a name…" class="flex-1 min-w-[120px] border-0 focus:outline-none p-0" data-mention-autocomplete-target="input" />
-                  <div class="hidden fixed z-[9999] bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48" data-mention-autocomplete-target="dropdown">
+                  <div class="hidden fixed z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48" data-mention-autocomplete-target="dropdown">
                     <div data-mention-autocomplete-target="list"></div>
                   </div>
                 </div>
@@ -264,11 +264,11 @@
             <% end %>
             </div>
           </div>
-        </div>
+      </dialog>
       <% end %>
 
     <!-- Organizations Modal Dialog -->
-    <div data-organizations-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->organizations#backdropClick">
+    <dialog data-organizations-target="dialog" data-action="click->organizations#backdropClose">
       <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden">
         <div class="flex justify-between items-center p-6 border-b border-gray-200">
           <h2 class="text-xl font-semibold text-gray-900">My Organizations</h2>
@@ -280,10 +280,10 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Channel Search Modal -->
-    <div data-channel-search-target="modal" class="hidden fixed inset-0 z-[60] bg-black/50 items-center justify-center" data-action="click->channel-search#backdropClick keydown->channel-search#keydown" data-channel-search-search-url-value="<%= search_channels_path %>">
+    <dialog data-channel-search-target="dialog" data-action="click->channel-search#backdropClose" data-channel-search-search-url-value="<%= search_channels_path %>">
       <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
         <div class="flex justify-between items-center p-6 border-b border-gray-200">
           <h2 class="text-xl font-semibold text-gray-900">Search Channels</h2>
@@ -308,10 +308,10 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Image Dialog -->
-    <div data-image-dialog-target="modal" class="hidden fixed inset-0 z-[70] bg-black/80 items-center justify-center" data-action="click->image-dialog#backdropClick">
+    <dialog data-image-dialog-target="dialog" data-action="click->image-dialog#backdropClose">
       <!-- Action buttons - always visible in top right -->
       <div class="fixed top-4 right-4 z-20 flex items-center gap-3" data-action="click->image-dialog#stopPropagation">
         <!-- Download button -->
@@ -334,8 +334,8 @@
       </div>
       
       <!-- Image container -->
-      <div class="relative max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4">
-        <div class="relative bg-white rounded-lg shadow-2xl overflow-hidden max-w-full max-h-[90vh] flex items-center justify-center p-4">
+      <div class="w-full h-full flex items-center justify-center p-4">
+        <div class="relative bg-white rounded-lg shadow-2xl overflow-hidden max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4">
           <img 
             data-image-dialog-target="image" 
             src="" 
@@ -344,6 +344,6 @@
             style="display: block;">
         </div>
       </div>
-    </div>
+    </dialog>
   </body>
 </html>
