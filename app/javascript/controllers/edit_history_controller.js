@@ -26,7 +26,7 @@ export default class extends Controller {
     const content = document.createElement("div");
     content.dataset.editHistoryTarget = "content";
     content.className =
-      "p-0 bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4 max-h-[80vh] overflow-hidden";
+      "p-0 bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto";
 
     dialog.appendChild(content);
     document.body.appendChild(dialog);
