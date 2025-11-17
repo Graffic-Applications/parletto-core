@@ -1,0 +1,65 @@
+<%# Edit history display %>
+<%# locals: message, edits %>
+<div class="p-4">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="text-lg font-semibold text-gray-900">Edit History</h3>
+    <button type="button" 
+            class="text-gray-400 hover:text-gray-600"
+            data-action="click->edit-history#close">
+      <%= lucide_icon('x', size: 20) %>
+    </button>
+  </div>
+  
+  <div class="space-y-4">
+    <%# Current version (most recent) %>
+    <div class="border-l-2 border-teal-600 pl-4 py-2">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-xs font-medium text-teal-600">Current Version</span>
+        <span class="text-xs text-gray-500">
+          <%= local_time_format(message.updated_at) %>
+        </span>
+      </div>
+      <div class="message-prose text-sm">
+        <%= highlight_mentions(message.content) %>
+      </div>
+    </div>
+    
+    <%# Previous versions (from edit history, ordered newest to oldest) %>
+    <%# edits are ordered by edited_at: :desc, so first is most recent edit, last is oldest edit %>
+    <% if edits.any? %>
+      <% edits.each_with_index do |edit, index| %>
+        <div class="border-l-2 border-gray-300 pl-4 py-2">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-medium text-gray-600">
+              <% if index == edits.length - 1 %>
+                Original Version
+              <% else %>
+                Previous Version
+              <% end %>
+            </span>
+            <span class="text-xs text-gray-500">
+              <%= local_time_format(edit.edited_at) %>
+            </span>
+          </div>
+          <div class="message-prose text-sm <%= index == edits.length - 1 ? 'text-gray-600' : 'text-gray-700' %>">
+            <%= highlight_mentions(edit.content) %>
+          </div>
+        </div>
+      <% end %>
+    <% else %>
+      <%# No edits yet - show current as original %>
+      <div class="border-l-2 border-gray-200 pl-4 py-2">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-xs font-medium text-gray-500">Original</span>
+          <span class="text-xs text-gray-500">
+            <%= local_time_format(message.created_at) %>
+          </span>
+        </div>
+        <div class="message-prose text-sm text-gray-600">
+          <%= highlight_mentions(message.content) %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+

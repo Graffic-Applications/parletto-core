@@ -65,6 +65,32 @@
             data_mute_url_value: toggle_thread_mute_channel_message_path(message.channel, message),
             data_mute_muted_value: is_muted %>
     <% end %>
+
+    <%# Edit message button (only show for message owner) %>
+    <% if defined?(current_user) && current_user && message.user_id == current_user.id %>
+      <button
+        class="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+        data-controller="message-edit global-tooltip"
+        data-action="click->message-edit#startEdit mouseenter->global-tooltip#show mouseleave->global-tooltip#hide"
+        data-message-edit-message-id-value="<%= message.id %>"
+        data-message-edit-channel-id-value="<%= message.channel_id %>"
+        data-message-edit-can-edit-value="true"
+        data-global-tooltip-content-value="Edit message"
+        data-global-tooltip-position-value="top">
+        <%= lucide_icon('pencil', size: 16) %>
+      </button>
+    <% end %>
+
+    <%# View edit history button (show for everyone if message has been edited) %>
+    <% if message.edited? %>
+      <%= render 'messages/context_menu_button',
+            content: lucide_icon('history', size: 16),
+            controller: 'edit-history',
+            action: 'click->edit-history#show',
+            tooltip: 'View edit history',
+            data_edit_history_message_id_value: message.id,
+            data_edit_history_channel_id_value: message.channel_id %>
+    <% end %>
   </span>
 </span>
 

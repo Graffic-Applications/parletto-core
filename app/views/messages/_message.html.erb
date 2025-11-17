@@ -3,7 +3,7 @@
   is_highlighted = highlight_thread_root_id.present? && message.id == highlight_thread_root_id.to_i
   highlight_classes = is_highlighted ? 'bg-gray-200' : ''
 %>
-<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if local_assigns[:in_thread_panel] || (!local_assigns[:in_thread_panel] && message.thread_root_id.nil?) %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %>>
+<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if local_assigns[:in_thread_panel] || (!local_assigns[:in_thread_panel] && message.thread_root_id.nil?) %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %> data-controller="message-edit" data-message-edit-message-id-value="<%= message.id %>" data-message-edit-channel-id-value="<%= message.channel_id %>" data-message-edit-can-edit-value="<%= defined?(current_user) && current_user && message.user_id == current_user.id %>">
   <div class="flex-shrink-0">
     <%= render 'shared/user_avatar', user: message.user, size: "w-9 h-9" %>
   </div>
@@ -12,14 +12,19 @@
       <strong class="text-gray-900 text-sm font-semibold"><%= message.user.name %></strong>
       <span class="text-gray-500 text-xs relative inline-flex items-center">
         <%= local_time_format(message.created_at) %>
+        <% if message.edited? %>
+          <span class="ml-1 text-gray-400" title="Edited <%= local_time_format(message.edited_at) %>">(edited)</span>
+        <% end %>
         <% if (message.thread_root_id.nil? && !local_assigns[:in_thread_panel]) || local_assigns[:in_thread_panel] %>
           <% thread_participation = local_assigns[:in_thread_panel] ? nil : thread_participation(message) %>
           <%= render 'messages/context_menu', message: message, thread_participation: thread_participation, in_thread_panel: local_assigns[:in_thread_panel] || false %>
         <% end %>
       </span>
     </div>
-    <div class="message-prose">
-      <%= highlight_mentions(message.content) %>
+    <div data-message-edit-target="contentContainer">
+      <div class="message-prose" data-message-edit-target="displayContent">
+        <%= highlight_mentions(message.content) %>
+      </div>
     </div>
     <div class="mt-2 flex items-center gap-2 flex-wrap" data-thread-link-container="true">
       <% if message.thread_root_id.nil? && !local_assigns[:hide_thread_link] && message.replies_count.to_i > 0 %>

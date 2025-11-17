@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_11_15_191653) do
+ActiveRecord::Schema[8.1].define(version: 2025_11_16_005154) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -92,14 +92,25 @@ ActiveRecord::Schema[8.1].define(version: 2025_11_15_191653) do
     t.index ["user_id"], name: "index_mentions_on_user_id"
   end
 
+  create_table "message_edits", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "edited_at", null: false
+    t.integer "message_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id", "edited_at"], name: "index_message_edits_on_message_id_and_edited_at"
+    t.index ["message_id"], name: "index_message_edits_on_message_id"
+  end
+
   create_table "messages", force: :cascade do |t|
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
+    t.datetime "edited_at"
     t.integer "replies_count", default: 0, null: false
     t.bigint "thread_root_id"
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
     t.index ["channel_id"], name: "index_messages_on_channel_id"
+    t.index ["edited_at"], name: "index_messages_on_edited_at"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
   end
@@ -189,6 +200,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_11_15_191653) do
   add_foreign_key "channels", "users", column: "created_by_id"
   add_foreign_key "mentions", "messages"
   add_foreign_key "mentions", "users"
+  add_foreign_key "message_edits", "messages"
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"

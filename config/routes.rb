@@ -75,6 +75,9 @@ Rails.application.routes.draw do
         patch "thread/mute", to: "messages#toggle_thread_mute", as: :toggle_thread_mute
         post :reactions
         delete "reactions/:emoji", to: "messages#destroy_reaction", as: :reaction, constraints: { emoji: /[^\/]+/ }
+        patch :update
+        get :edit_history
+        get :edit_form
       end
     end
     member do

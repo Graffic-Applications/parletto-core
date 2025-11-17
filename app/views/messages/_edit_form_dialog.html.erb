@@ -1,0 +1,17 @@
+<%# Edit form dialog wrapper %>
+<%# locals: message %>
+<div class="p-6">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-xl font-semibold text-gray-900">Edit Message</h2>
+    <button type="button" 
+            class="text-gray-400 hover:text-gray-600"
+            data-action="click->message-edit#close">
+      <%= lucide_icon('x', size: 20) %>
+    </button>
+  </div>
+  
+  <%= render 'messages/edit_form', message: message %>
+</div>
+
+
+

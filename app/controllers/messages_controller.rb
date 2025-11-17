@@ -243,6 +243,94 @@ class MessagesController < ApplicationController
     end
   end
 
+  def update
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
+    end
+
+    result = MessageEditService.update(
+      message: @message,
+      params: message_params,
+      user: current_user,
+      organization: current_organization
+    )
+
+    if result.success
+      respond_to do |format|
+        format.html { redirect_to @channel }
+        format.json do
+          html = ApplicationController.render(
+            partial: "messages/message",
+            locals: { message: @message }
+          )
+          render json: { success: true, message: @message, html: html }
+        end
+      end
+    else
+      errors = result.errors || [ result.error ].compact
+      errors = [ "Message could not be updated." ] if errors.empty?
+      status = result.error == "You can only edit your own messages." ? :forbidden : :unprocessable_entity
+      render_error(errors: errors, status: status)
+    end
+  end
+
+  def edit_form
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
+    end
+
+    # Verify user owns the message
+    unless @message.user_id == current_user.id
+      return render_error(errors: "You can only edit your own messages.", status: :forbidden)
+    end
+
+    respond_to do |format|
+      format.html do
+        render partial: "messages/edit_form_dialog", locals: { message: @message }
+      end
+      format.json do
+        html = ApplicationController.render(
+          partial: "messages/edit_form_dialog",
+          locals: { message: @message }
+        )
+        render json: { success: true, html: html }
+      end
+    end
+  end
+
+  def edit_history
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
+    end
+
+    @edits = @message.message_edits.ordered
+
+    respond_to do |format|
+      format.html do
+        render partial: "messages/edit_history", locals: { message: @message, edits: @edits }
+      end
+      format.json do
+        html = ApplicationController.render(
+          partial: "messages/edit_history",
+          locals: { message: @message, edits: @edits }
+        )
+        render json: { success: true, html: html }
+      end
+    end
+  end
+
   private
 
   def message_params

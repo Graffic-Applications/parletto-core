@@ -12,6 +12,7 @@ class Message < ApplicationRecord
   has_many :replies, class_name: "Message", foreign_key: :thread_root_id, dependent: :destroy
   has_many :thread_participations, foreign_key: :root_message_id, dependent: :destroy
   has_many :reactions, dependent: :destroy
+  has_many :message_edits, dependent: :destroy
 
   validate :content_presence_and_length
 
@@ -79,6 +80,14 @@ class Message < ApplicationRecord
         users: reaction_records.map(&:user)
       }
     end
+  end
+
+  def edited?
+    edited_at.present?
+  end
+
+  def edit_count
+    message_edits.count
   end
 
   private
