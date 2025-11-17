@@ -60,22 +60,23 @@
       <div class="flex flex-1 overflow-hidden">
         <% if logged_in? && !onboarding_page? %>
           <!-- Organizations Sidebar -->
-          <aside class="w-16 bg-gray-50 text-gray-700 flex flex-col shrink-0 border-r border-gray-200 relative overflow-visible">
+          <aside class="w-16 bg-gray-50 text-gray-700 flex flex-col shrink-0 border-r border-gray-200 relative overflow-hidden">
             
-            <div class="flex-1 overflow-y-auto py-2 space-y-2 overflow-hidden">
+            <div class="flex-1 overflow-y-auto py-2 space-y-2 overflow-x-hidden">
               <% if @user_organizations&.any? %>
                 <% @user_organizations.each do |organization| %>
                   <% icon_url = organization_icon_url(organization) %>
-                  <div class="group" data-controller="global-tooltip" data-global-tooltip-content-value="<%= organization.name %>" data-global-tooltip-position-value="right">
+                  <div class="group relative flex justify-center" data-controller="global-tooltip" data-global-tooltip-content-value="<%= organization.name %>" data-global-tooltip-position-value="right">
                     <button data-action="click->organizations#switchOrganizationFromSidebar mouseenter->global-tooltip#show mouseleave->global-tooltip#hide" 
                             data-url="<%= switch_organization_path(organization) %>"
-                            class="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 cursor-pointer overflow-hidden <%= 'bg-teal-600 ring-2 ring-teal-300' if current_organization == organization %> <%= 'bg-gray-400 hover:bg-gray-500' if current_organization != organization %>">
+                            class="w-12 h-12 rounded-lg flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 cursor-pointer overflow-hidden relative <%= 'bg-teal-600 ring-2 ring-teal-300' if current_organization == organization %> <%= 'bg-gray-400 hover:bg-gray-500' if current_organization != organization %>">
                       <% if icon_url %>
                         <img src="<%= icon_url %>" alt="<%= organization.name %>" class="w-full h-full object-cover">
                       <% else %>
                         <%= organization.name.first.upcase %>
                       <% end %>
                     </button>
+                    <span id="badge-organization-<%= organization.id %>" data-turbo-permanent data-notifications-target="organizationBadge" data-organization-id="<%= organization.id %>" class="hidden absolute bg-teal-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center z-10 pointer-events-none -top-1 right-0">0</span>
                   </div>
                 <% end %>
               <% end %>

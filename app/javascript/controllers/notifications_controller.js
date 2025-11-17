@@ -4,7 +4,7 @@ import { getStrategyForType } from "utils/notifications/strategies";
 import { getCSRFToken } from "utils/csrf_token";
 
 export default class extends Controller {
-  static targets = ["unreadBadge"];
+  static targets = ["unreadBadge", "organizationBadge"];
   static values = { userId: Number };
 
   connect() {
@@ -52,6 +52,7 @@ export default class extends Controller {
 
     // Initialize unread counts state
     this.unreadCounts = {};
+    this.organizationCounts = {};
     this.isConnected = false;
   }
 
@@ -77,9 +78,11 @@ export default class extends Controller {
       application: this.application,
       subscription: this.subscription,
       unreadCounts: this.unreadCounts,
+      organizationCounts: this.organizationCounts,
       updateThreadCount: this.updateThreadCount.bind(this),
       markThreadAsRead: this.markThreadAsRead.bind(this),
       updateUnreadBadge: this.updateUnreadBadge.bind(this),
+      updateOrganizationBadges: this.updateOrganizationBadges.bind(this),
     };
 
     const strategy = new StrategyClass(context);
@@ -102,6 +105,39 @@ export default class extends Controller {
         // Set inline style to ensure badge is hidden
         badge.style.display = "none";
       }
+    }
+  }
+
+  updateOrganizationBadges(organizationCounts) {
+    // Update organizationCounts state
+    this.organizationCounts = organizationCounts || {};
+
+    // Update all organization badges
+    this.organizationBadgeTargets.forEach((badge) => {
+      const organizationId = badge.dataset.organizationId;
+      if (!organizationId) return;
+
+      const count = this.organizationCounts[organizationId] || 0;
+
+      if (count > 0) {
+        badge.textContent = count > 99 ? "99+" : count.toString();
+        badge.classList.remove("hidden");
+        badge.style.display = "";
+      } else {
+        badge.classList.add("hidden");
+        badge.style.display = "none";
+      }
+    });
+  }
+
+  recalculateOrganizationCount(organizationId) {
+    // Recalculate organization count from current unreadCounts
+    // This requires knowing which channels belong to which organization
+    // For now, we'll rely on the backend to send organization_counts
+    // This method can be extended later if we add channel-to-organization mapping
+    if (this.context && this.context.updateOrganizationBadges) {
+      // If we have organization_counts in context, use those
+      this.updateOrganizationBadges(this.organizationCounts);
     }
   }
 

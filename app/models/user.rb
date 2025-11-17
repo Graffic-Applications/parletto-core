@@ -33,6 +33,16 @@ class User < ApplicationRecord
     end
   end
 
+  # Get unread counts grouped by organization
+  def unread_counts_for_organizations
+    channel_memberships
+      .includes(channel: :organization)
+      .each_with_object({}) do |membership, org_counts|
+        org_id = membership.channel.organization_id
+        org_counts[org_id] = (org_counts[org_id] || 0) + membership.unread_count
+      end
+  end
+
   # Ensure user is a member of a channel
   def ensure_membership_in(channel)
     channel_memberships.find_or_create_by(channel: channel)

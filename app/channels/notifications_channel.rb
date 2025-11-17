@@ -29,19 +29,23 @@ class NotificationsChannel < ApplicationCable::Channel
 
   def send_initial_unread_counts
     unread_counts = current_user.unread_counts_for_channels
+    organization_counts = current_user.unread_counts_for_organizations
 
     transmit({
       type: "unread_counts",
-      counts: unread_counts
+      counts: unread_counts,
+      organization_counts: organization_counts
     })
   end
 
   def send_updated_unread_counts
     unread_counts = current_user.unread_counts_for_channels
+    organization_counts = current_user.unread_counts_for_organizations
 
     transmit({
       type: "unread_counts",
-      counts: unread_counts
+      counts: unread_counts,
+      organization_counts: organization_counts
     })
   end
 

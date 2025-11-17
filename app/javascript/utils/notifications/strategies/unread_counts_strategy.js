@@ -8,9 +8,15 @@ export class UnreadCountsStrategy extends BaseNotificationStrategy {
     // Initialize unread counts from server
     this.context.unreadCounts = data.counts || {};
 
-    // Update all badges
+    // Update all channel badges
     Object.entries(this.context.unreadCounts).forEach(([channelId, count]) => {
       this.context.updateUnreadBadge(channelId, count);
     });
+
+    // Update organization counts and badges
+    if (data.organization_counts) {
+      this.context.organizationCounts = data.organization_counts;
+      this.context.updateOrganizationBadges(data.organization_counts);
+    }
   }
 }

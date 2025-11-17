@@ -76,6 +76,7 @@ class ThreadReplyService
       if tp.user_id == @message.user_id
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "own_thread_reply",
+          organization_id: @organization.id,
           channel_id: @message.channel.id,
           root_message_id: root_id,
           message_preview: @message.content.to_plain_text.truncate(50),
@@ -105,6 +106,7 @@ class ThreadReplyService
 
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_reply",
+          organization_id: @organization.id,
           channel_id: @message.channel.id,
           channel_name: @message.channel.name,
           root_message_id: root_id,
@@ -132,7 +134,8 @@ class ThreadReplyService
             # Send updated channel unread counts
             NotificationBroadcaster.deliver(user: tp.user, payload: {
               type: "unread_counts",
-              counts: tp.user.unread_counts_for_channels
+              counts: tp.user.unread_counts_for_channels,
+              organization_counts: tp.user.unread_counts_for_organizations
             })
           end
         end
@@ -150,6 +153,7 @@ class ThreadReplyService
       # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button
       NotificationBroadcaster.deliver(user: membership.user, payload: {
         type: "own_thread_reply",
+        organization_id: @organization.id,
         channel_id: @message.channel.id,
         root_message_id: root_id,
         message_preview: @message.content.to_plain_text.truncate(50),
