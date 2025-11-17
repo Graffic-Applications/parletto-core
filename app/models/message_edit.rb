@@ -6,5 +6,3 @@ class MessageEdit < ApplicationRecord
 
   scope :ordered, -> { order(edited_at: :desc) }
 end
-
-
