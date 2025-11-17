@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { getCSRFToken } from "utils/csrf_token";
 import { buildTrimmedSubmission, trimTrixHtml } from "utils/message_submission";
+import { handleShiftEnterInList } from "utils/trix_list_handler";
 
 const DEFAULT_WIDTH = 480;
 const MAX_WIDTH = 1124;
@@ -110,7 +111,6 @@ export default class extends Controller {
       contentElement: editor,
     });
     if (isBlank) {
-      console.log("[thread-panel] blocking submit due to isBlank");
       return;
     }
 
@@ -262,7 +262,17 @@ export default class extends Controller {
             form.dispatchEvent(evt);
           }
         }
-        // Shift+Enter allows newline (default behavior, no preventDefault)
+        // Shift+Enter: create new list item if in a list, otherwise allow newline
+        else if (e.key === "Enter" && e.shiftKey) {
+          const editor = editorEl.editor;
+          if (editor) {
+            const handled = handleShiftEnterInList(editor);
+            if (handled) {
+              e.preventDefault();
+            }
+            // If not handled (not in a list), allow default behavior (newline)
+          }
+        }
       };
     }
 

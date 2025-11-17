@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import { buildTrimmedSubmission } from "utils/message_submission";
 import { getCSRFToken } from "utils/csrf_token";
+import { handleShiftEnterInList } from "utils/trix_list_handler";
 import {
   getMessageListController,
   getChannelController,
@@ -13,6 +14,49 @@ export default class extends Controller {
 
   connect() {
     this.setupEditorShortcuts();
+    this.checkArchivedStatus();
+  }
+
+  checkArchivedStatus() {
+    if (!this.hasContentTarget) return;
+
+    // Check if channel is archived from data attribute
+    const isArchived = this.contentTarget.dataset.channelArchived === "true";
+    if (isArchived) {
+      this.disableEditor();
+    }
+  }
+
+  disableEditor() {
+    if (!this.hasContentTarget) return;
+
+    // Disable the textarea
+    const textarea = this.contentTarget;
+    if (textarea.tagName === "TEXTAREA") {
+      textarea.setAttribute("disabled", "disabled");
+    }
+
+    // Disable Trix editor
+    const trixEditor = textarea.parentElement?.querySelector("trix-editor");
+    if (trixEditor) {
+      trixEditor.setAttribute("contenteditable", "false");
+      trixEditor.classList.add("opacity-50", "cursor-not-allowed");
+      trixEditor.classList.remove("cursor-text");
+    }
+
+    // Disable submit button
+    const submitButton = this.formTarget?.querySelector(
+      'button[type="submit"]'
+    );
+    if (submitButton) {
+      submitButton.setAttribute("disabled", "disabled");
+      submitButton.classList.remove(
+        "bg-teal-600",
+        "hover:bg-teal-700",
+        "cursor-pointer"
+      );
+      submitButton.classList.add("bg-gray-400", "cursor-not-allowed");
+    }
   }
 
   setupEditorShortcuts() {
@@ -24,6 +68,11 @@ export default class extends Controller {
       this._onEditorKeydown = (e) => {
         // Submit on Enter (without Shift)
         if (e.key === "Enter" && !e.shiftKey) {
+          // Don't submit if channel is archived
+          if (this.contentTarget.dataset.channelArchived === "true") {
+            return;
+          }
+
           // Don't submit if mention autocomplete dropdown is open
           // Check both the dropdown visibility and the editor's active marker
           const mentionDropdown = document.querySelector(
@@ -48,7 +97,17 @@ export default class extends Controller {
           });
           this.formTarget.dispatchEvent(event);
         }
-        // Shift+Enter allows newline (default behavior, no preventDefault)
+        // Shift+Enter: create new list item if in a list, otherwise allow newline
+        else if (e.key === "Enter" && e.shiftKey) {
+          const editor = this.contentTarget.editor;
+          if (editor) {
+            const handled = handleShiftEnterInList(editor);
+            if (handled) {
+              e.preventDefault();
+            }
+            // If not handled (not in a list), allow default behavior (newline)
+          }
+        }
       };
     }
 
@@ -88,6 +147,14 @@ export default class extends Controller {
 
   // Handle form submission with AJAX for better UX
   submitForm(event) {
+    // Prevent submission if channel is archived
+    if (
+      this.hasContentTarget &&
+      this.contentTarget.dataset.channelArchived === "true"
+    ) {
+      event.preventDefault();
+      return;
+    }
     const form = event.target;
     event.preventDefault();
     let formData = new FormData(form);
