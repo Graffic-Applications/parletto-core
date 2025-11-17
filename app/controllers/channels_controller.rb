@@ -4,7 +4,7 @@ class ChannelsController < ApplicationController
   before_action :require_login
   before_action :require_organization
   before_action :require_organization_membership
-  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join, :leave, :archive, :destroy ]
+  before_action :set_channel, only: [ :show, :members, :toggle_mute, :join, :leave, :archive, :unarchive, :destroy, :update ]
   before_action :check_channel_not_deleted, only: [ :show, :members, :toggle_mute, :join, :leave ]
   before_action :check_can_archive, only: [ :archive ]
   before_action :check_can_delete, only: [ :destroy ]
@@ -132,7 +132,13 @@ class ChannelsController < ApplicationController
 
       respond_to do |format|
         format.html { redirect_to @channel, notice: "Channel was successfully created." }
-        format.json { render json: { success: true, channel: @channel, redirect_url: channel_path(@channel) } }
+        format.json { 
+          render json: { 
+            success: true, 
+            channel: { id: @channel.id, name: @channel.name },
+            redirect_url: channel_path(@channel) 
+          } 
+        }
       end
     else
       respond_to do |format|
@@ -140,6 +146,10 @@ class ChannelsController < ApplicationController
         format.json { render_error(errors: @channel.errors.full_messages) }
       end
     end
+  end
+
+  def new
+    # Renders the channel creation/search interface
   end
 
   def new_dm
@@ -262,26 +272,43 @@ class ChannelsController < ApplicationController
 
   def search
     query = params[:q].to_s.strip
-    # Find channels in the organization that the user is NOT a member of
+    # Find all channels in the organization (both member and non-member)
     # Exclude private channels and deleted channels from search results
     # Include archived channels (they are still searchable)
-    available_channels = current_organization.channels
+    all_channels = current_organization.channels
       .non_direct
       .not_deleted
       .where.not(kind: Channel.kinds[:private_channel])
-      .where.not(id: current_user.channel_memberships.select(:channel_id))
-      .order(:name)
 
-    # Filter by search query if provided (case-insensitive for SQLite compatibility)
-    if query.present?
-      available_channels = available_channels.where("LOWER(name) LIKE ?", "%#{query.downcase}%")
+    # Get user's channel membership IDs for quick lookup
+    user_member_channel_ids = current_user.channel_memberships.pluck(:channel_id).to_set
+
+    # Score and filter channels based on query
+    channels_with_scores = all_channels.map do |channel|
+      is_member = user_member_channel_ids.include?(channel.id)
+      score = query.present? ? calculate_channel_score(channel.name, query) : 50
+      { channel: channel, score: score, is_member: is_member }
     end
 
-    channels_data = available_channels.limit(20).map do |channel|
+    # Filter by query if provided
+    if query.present?
+      channels_with_scores = channels_with_scores.select { |item| item[:score] > 0 }
+    end
+
+    # Sort by score descending, then alphabetically
+    channels_with_scores.sort_by! { |item| [-item[:score], item[:channel].name.downcase] }
+
+    # Limit results
+    channels_with_scores = channels_with_scores.first(20)
+
+    channels_data = channels_with_scores.map do |item|
       {
-        id: channel.id,
-        name: channel.name,
-        member_count: channel.channel_memberships.count
+        id: item[:channel].id,
+        name: item[:channel].name,
+        member_count: item[:channel].channel_memberships.count,
+        is_member: item[:is_member],
+        archived: item[:channel].archived?,
+        archived_at: item[:channel].archived_at&.iso8601
       }
     end
 
@@ -291,14 +318,24 @@ class ChannelsController < ApplicationController
   def join
     # Prevent joining private channels - they can only be joined by invitation
     if @channel.private_channel?
-      redirect_to channels_path, alert: "You cannot join private channels. You must be invited." and return
+      respond_to do |format|
+        format.html { redirect_to channels_path, alert: "You cannot join private channels. You must be invited." }
+        format.json { render_error(errors: "You cannot join private channels. You must be invited.", status: :forbidden) }
+      end
+      return
     end
 
     unless @channel.channel_memberships.exists?(user: current_user)
       ChannelMembership.create!(channel: @channel, user: current_user)
-      redirect_to @channel, notice: "You've joined ##{@channel.name}"
+      respond_to do |format|
+        format.html { redirect_to @channel, notice: "You've joined ##{@channel.name}" }
+        format.json { render json: { success: true, redirect_url: channel_path(@channel) } }
+      end
     else
-      redirect_to @channel, alert: "You're already a member of this channel"
+      respond_to do |format|
+        format.html { redirect_to @channel, alert: "You're already a member of this channel" }
+        format.json { render json: { success: true, redirect_url: channel_path(@channel), message: "You're already a member of this channel" } }
+      end
     end
   end
 
@@ -330,6 +367,48 @@ class ChannelsController < ApplicationController
     respond_to do |format|
       format.json { render json: { success: true, message: "Channel archived successfully" } }
       format.html { redirect_to channels_path, notice: "Channel archived successfully" }
+    end
+  end
+
+  def unarchive
+    unless @channel.archived?
+      return render_error(errors: "Channel is not archived", status: :unprocessable_entity)
+    end
+
+    @channel.update!(archived_at: nil)
+
+    respond_to do |format|
+      format.json { render json: { success: true, message: "Channel unarchived successfully" } }
+      format.html { redirect_to @channel, notice: "Channel unarchived successfully" }
+    end
+  end
+
+  def update
+    # Only allow adding members for now
+    unless params[:member_ids].present?
+      return render_error(errors: "No members to add", status: :unprocessable_entity)
+    end
+
+    # Ensure user is a member of the channel
+    unless @channel.channel_memberships.exists?(user: current_user)
+      return render_error(errors: "You must be a member of this channel to add members", status: :forbidden)
+    end
+
+    member_ids = Array(params[:member_ids]).map(&:to_i).uniq
+    # Ensure all members belong to current organization
+    validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
+    
+    added_count = 0
+    validated_member_ids.each do |user_id|
+      # Skip if already a member
+      next if @channel.channel_memberships.exists?(user_id: user_id)
+      ChannelMembership.create!(channel: @channel, user_id: user_id)
+      added_count += 1
+    end
+
+    respond_to do |format|
+      format.json { render json: { success: true, added_count: added_count } }
+      format.html { redirect_to @channel, notice: "Added #{added_count} member(s) to the channel" }
     end
   end
 
@@ -417,5 +496,46 @@ class ChannelsController < ApplicationController
 
       NotificationBroadcaster.deliver(user: user, payload: payload)
     end
+  end
+
+  def calculate_channel_score(channel_name, query)
+    channel_lower = channel_name.downcase
+    query_lower = query.downcase
+
+    # Exact match (case-insensitive)
+    return 100 if channel_lower == query_lower
+
+    # Starts with query
+    return 80 if channel_lower.start_with?(query_lower)
+
+    # Contains query
+    return 60 if channel_lower.include?(query_lower)
+
+    # Fuzzy match using simple substring similarity
+    # Check if all query characters appear in order in channel name
+    query_chars = query_lower.chars
+    channel_chars = channel_lower.chars
+    query_idx = 0
+
+    channel_chars.each do |char|
+      if query_idx < query_chars.length && char == query_chars[query_idx]
+        query_idx += 1
+      end
+    end
+
+    # If all query characters found in order, give a score based on how close they are
+    if query_idx == query_chars.length
+      # Calculate a score based on how spread out the matches are
+      # More compact matches score higher
+      first_match = channel_lower.index(query_chars.first)
+      last_match = channel_lower.rindex(query_chars.last)
+      spread = last_match - first_match
+      max_spread = channel_lower.length - query_lower.length
+      compactness = max_spread > 0 ? (1.0 - (spread.to_f / max_spread)) : 1.0
+      return (40 + (compactness * 20)).to_i
+    end
+
+    # No match
+    0
   end
 end

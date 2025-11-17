@@ -64,7 +64,7 @@ Rails.application.routes.draw do
   # Channel search (must be before resources :channels to avoid route conflict)
   get "channels/search", to: "channels#search", as: :search_channels
 
-  resources :channels, except: [ :new ] do
+  resources :channels do
     # Dedicated thread deep-link: /channels/:id/threads/:root_id
     get "threads/:root_id", to: "channels#thread", as: :thread
     resources :messages, only: [ :create, :index ] do
@@ -86,6 +86,7 @@ Rails.application.routes.draw do
       post :join
       delete :leave, as: :leave_channel
       patch :archive, as: :archive_channel
+      patch :unarchive, as: :unarchive_channel
       delete :destroy
     end
   end

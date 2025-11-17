@@ -102,14 +102,21 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
     }
 
     // Call the message-list controller's message handling methods
+    // This will remove the "No messages yet" placeholder and create a container if needed
     messageListController.removeNoMessagesPlaceholder();
 
     // Find the messages container - use the same logic as message_form_controller
     const messagesTarget = messageListController.messagesTarget;
-    // Try to find container by looking for message elements or demarcation line
-    let messagesContainer = messagesTarget.querySelector(
-      '[data-demarcation="new-messages"]'
-    )?.parentElement;
+    
+    // First, try to find the container that removeNoMessagesPlaceholder creates (space-y-4)
+    let messagesContainer = messagesTarget.querySelector(".space-y-4");
+    
+    // If no space-y-4 container, try to find container by looking for message elements or demarcation line
+    if (!messagesContainer) {
+      messagesContainer = messagesTarget.querySelector(
+        '[data-demarcation="new-messages"]'
+      )?.parentElement;
+    }
 
     // If no demarcation line, find the div that contains message elements
     if (!messagesContainer) {

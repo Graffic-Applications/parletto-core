@@ -10,6 +10,17 @@ export default class extends Dialog {
     "nameInput",
     "archiveButton",
   ];
+
+  // Override forceClose to handle the case where dialog target doesn't exist
+  // We use choiceDialog and deleteDialog instead
+  forceClose() {
+    if (this.hasChoiceDialogTarget && this.choiceDialogTarget.open) {
+      this.choiceDialogTarget.close();
+    }
+    if (this.hasDeleteDialogTarget && this.deleteDialogTarget.open) {
+      this.deleteDialogTarget.close();
+    }
+  }
   static values = {
     url: String,
     archiveUrl: String,
@@ -109,6 +120,23 @@ export default class extends Dialog {
 
     if (this.hasDeleteButtonTarget) {
       this.deleteButtonTarget.disabled = !matches;
+    }
+  }
+
+  handleEnterKey(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      // Check if name matches before submitting
+      const inputValue = event.target.value.trim();
+      const channelName = this.nameValue;
+
+      if (
+        inputValue === channelName &&
+        this.hasDeleteButtonTarget &&
+        !this.deleteButtonTarget.disabled
+      ) {
+        this.confirmDelete(event);
+      }
     }
   }
 

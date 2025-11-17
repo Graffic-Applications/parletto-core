@@ -82,7 +82,7 @@
       <div>
         <h3 class="text-xl font-semibold text-gray-900 mb-4">Get Started</h3>
         <p class="text-gray-600 mb-6">Create your first channel to start chatting with your team.</p>
-        <button data-action="click->modal#open" class="bg-teal-600 hover:bg-teal-700 text-white font-medium py-3 px-6 rounded-lg transition-colors">Create Channel</button>
+        <%= link_to "Create Channel", new_channel_path, class: "bg-teal-600 hover:bg-teal-700 text-white font-medium py-3 px-6 rounded-lg transition-colors" %>
       </div>
     <% end %>
   </div>

@@ -12,7 +12,22 @@
      data-delete-channel-name-value="<%= @channel.name %>"
      data-attachment-link-organization-id-value="<%= current_organization.id %>"
      data-organization-id="<%= current_organization.id %>">
-  <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
+  <% if @channel.archived? %>
+    <div class="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="text-yellow-600">
+          <%= lucide_icon('archive', size: 16) %>
+        </span>
+        <span class="text-sm text-yellow-800">
+          This channel was archived on <%= @channel.archived_at.strftime("%B %d, %Y at %I:%M %p") %>
+        </span>
+      </div>
+      <%= button_to unarchive_channel_channel_path(@channel), method: :patch, class: "text-sm text-yellow-700 hover:text-yellow-900 font-medium underline", data: { turbo: false } do %>
+        Undo
+      <% end %>
+    </div>
+  <% end %>
+  <div class="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
     <div class="flex items-center gap-2">
       <% if @channel.dm? %>
         <span class="text-teal-600 font-bold text-xl">@</span>
@@ -161,12 +176,14 @@
           <%= form.rich_text_area :content, 
                                   placeholder: @channel.dm? ? "Type a message…" : (@channel.private_channel? ? "Message 🔒#{@channel.name}" : "Message ##{@channel.name}"), 
                                   class: "chat-trix-editor", 
+                                  disabled: @channel.archived?,
                                   data: { 
                                     message_form_target: "content",
                                     auto_resize_target: "content",
                                     trix_icons_target: "editor",
                                     trix_file_upload_target: "editor",
-                                    mention_autocomplete_target: "editor"
+                                    mention_autocomplete_target: "editor",
+                                    channel_archived: @channel.archived?
                                   } %>
           
           <!-- Mention autocomplete dropdown -->
@@ -316,7 +333,7 @@
             type="text"
             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
             data-delete-channel-target="nameInput"
-            data-action="input->delete-channel#checkNameMatch"
+            data-action="input->delete-channel#checkNameMatch keydown->delete-channel#handleEnterKey"
             placeholder="<%= @channel.name %>"
             autocomplete="off">
         </div>
