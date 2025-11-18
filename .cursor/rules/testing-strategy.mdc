@@ -1,0 +1,20 @@
+---
+description: Do not create service tests - use integration tests instead
+alwaysApply: true
+---
+
+# Testing Strategy Rule
+
+**CRITICAL: DO NOT create service tests (`test/services/`). Use integration tests (`test/integration/`) instead.**
+
+## Do
+
+- Test via controller routes using `ActionDispatch::IntegrationTest`
+- Make full HTTP requests
+- Cover success and error scenarios
+
+## Exceptions (OK to test)
+
+- Model tests (`test/models/`) - validations and associations
+- Mailer tests (`test/mailers/`) - email rendering
+- System tests (`test/system/`) - browser interactions

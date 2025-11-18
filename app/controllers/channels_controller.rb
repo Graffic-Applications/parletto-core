@@ -132,12 +132,12 @@ class ChannelsController < ApplicationController
 
       respond_to do |format|
         format.html { redirect_to @channel, notice: "Channel was successfully created." }
-        format.json { 
-          render json: { 
-            success: true, 
+        format.json {
+          render json: {
+            success: true,
             channel: { id: @channel.id, name: @channel.name },
-            redirect_url: channel_path(@channel) 
-          } 
+            redirect_url: channel_path(@channel)
+          }
         }
       end
     else
@@ -296,7 +296,7 @@ class ChannelsController < ApplicationController
     end
 
     # Sort by score descending, then alphabetically
-    channels_with_scores.sort_by! { |item| [-item[:score], item[:channel].name.downcase] }
+    channels_with_scores.sort_by! { |item| [ -item[:score], item[:channel].name.downcase ] }
 
     # Limit results
     channels_with_scores = channels_with_scores.first(20)
@@ -397,7 +397,7 @@ class ChannelsController < ApplicationController
     member_ids = Array(params[:member_ids]).map(&:to_i).uniq
     # Ensure all members belong to current organization
     validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-    
+
     added_count = 0
     validated_member_ids.each do |user_id|
       # Skip if already a member
@@ -440,7 +440,7 @@ class ChannelsController < ApplicationController
   end
 
   def set_channel
-    @channel = current_organization.channels.find(params[:id])
+    @channel = current_organization.channels.find_by!(id: params[:id])
   end
 
   def check_channel_not_deleted

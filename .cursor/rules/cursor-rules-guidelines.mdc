@@ -1,0 +1,42 @@
+---
+description: Keep cursor rules brief - tokens matter
+alwaysApply: true
+---
+
+# Cursor Rules Guidelines
+
+**CRITICAL: Keep rules INCREDIBLY BRIEF. Tokens are everything.**
+
+## Format
+
+- `.mdc` files in `.cursor/rules/`
+- Frontmatter: `description` (5-10 words), `alwaysApply: true`
+- Target: <200 tokens, max 500 tokens
+
+## Structure
+
+```markdown
+---
+description: Brief summary
+alwaysApply: true
+---
+
+# Title
+
+**CRITICAL: One sentence**
+
+## Do
+
+- Bullet
+
+## Don't
+
+- Bullet
+```
+
+## Rules
+
+- Be concise - no fluff
+- Examples only if critical
+- Focus on what NOT to do
+- Split if >500 tokens

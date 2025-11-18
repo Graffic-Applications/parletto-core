@@ -1,0 +1,322 @@
+require "test_helper"
+
+class ChannelTest < ActiveSupport::TestCase
+  def setup
+    @created_objects = []
+    @user = create_user("test1-channel-test@example.com", "Test User One")
+    @user2 = create_user("test2-channel-test@example.com", "Test User Two")
+    @organization = create_organization("Test Organization")
+  end
+
+  # Validations
+  test "should be valid with valid attributes" do
+    channel = Channel.new(name: "Test Channel", organization: @organization)
+    assert channel.valid?
+  end
+
+  test "should require name for non-DM channels" do
+    channel = Channel.new(organization: @organization, kind: :public_channel)
+    assert_not channel.valid?
+    assert_includes channel.errors[:name], "can't be blank"
+  end
+
+  test "should not require name for DM channels" do
+    channel = Channel.new(organization: @organization, kind: :dm)
+    assert channel.valid?
+  end
+
+  test "should require name to be at least 2 characters" do
+    channel = Channel.new(name: "A", organization: @organization)
+    assert_not channel.valid?
+    assert_includes channel.errors[:name], "is too short (minimum is 2 characters)"
+  end
+
+  test "should require name to be at most 100 characters" do
+    channel = Channel.new(name: "A" * 101, organization: @organization)
+    assert_not channel.valid?
+    assert_includes channel.errors[:name], "is too long (maximum is 100 characters)"
+  end
+
+  # Associations
+  test "should belong to organization" do
+    assert_respond_to Channel.new, :organization
+  end
+
+  test "should belong to created_by" do
+    assert_respond_to Channel.new, :created_by
+  end
+
+  test "should have many messages" do
+    assert_respond_to Channel.new, :messages
+  end
+
+  test "should have many channel_memberships" do
+    assert_respond_to Channel.new, :channel_memberships
+  end
+
+  test "should have many users through channel_memberships" do
+    assert_respond_to Channel.new, :users
+  end
+
+  # Enums
+  test "should have kind enum" do
+    channel = Channel.create!(name: "Test", organization: @organization, kind: :public_channel)
+    @created_objects << channel
+    assert channel.public_channel?
+
+    channel.update!(kind: :private_channel)
+    assert channel.private_channel?
+
+    channel.update!(kind: :dm)
+    assert channel.dm?
+  end
+
+  # Scopes
+  test "for_organization scope should filter by organization" do
+    org2 = create_organization("Test Organization Two")
+    channel1 = Channel.create!(name: "Channel 1", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Channel 2", organization: org2, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    org_channels = Channel.for_organization(@organization)
+    assert_includes org_channels, channel1
+    assert_not_includes org_channels, channel2
+  end
+
+  test "direct_messages scope should return only DM channels" do
+    channel1 = Channel.create!(name: "Public", organization: @organization, kind: :public_channel, created_by: @user)
+    channel2 = Channel.create!(organization: @organization, kind: :dm, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    dms = Channel.direct_messages
+    assert_not_includes dms, channel1
+    assert_includes dms, channel2
+  end
+
+  test "non_direct scope should exclude DM channels" do
+    channel1 = Channel.create!(name: "Public", organization: @organization, kind: :public_channel, created_by: @user)
+    channel2 = Channel.create!(organization: @organization, kind: :dm, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    non_dms = Channel.non_direct
+    assert_includes non_dms, channel1
+    assert_not_includes non_dms, channel2
+  end
+
+  test "public_channels scope should return only public channels" do
+    channel1 = Channel.create!(name: "Public", organization: @organization, kind: :public_channel, created_by: @user)
+    channel2 = Channel.create!(name: "Private", organization: @organization, kind: :private_channel, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    public_chans = Channel.public_channels
+    assert_includes public_chans, channel1
+    assert_not_includes public_chans, channel2
+  end
+
+  test "private_channels scope should return only private channels" do
+    channel1 = Channel.create!(name: "Public", organization: @organization, kind: :public_channel, created_by: @user)
+    channel2 = Channel.create!(name: "Private", organization: @organization, kind: :private_channel, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    private_chans = Channel.private_channels
+    assert_not_includes private_chans, channel1
+    assert_includes private_chans, channel2
+  end
+
+  test "archived scope should return only archived channels" do
+    channel1 = Channel.create!(name: "Active", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Archived", organization: @organization, archived_at: Time.current, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    archived = Channel.archived
+    assert_not_includes archived, channel1
+    assert_includes archived, channel2
+  end
+
+  test "not_archived scope should exclude archived channels" do
+    channel1 = Channel.create!(name: "Active", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Archived", organization: @organization, archived_at: Time.current, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    not_archived = Channel.not_archived
+    assert_includes not_archived, channel1
+    assert_not_includes not_archived, channel2
+  end
+
+  test "deleted scope should return only deleted channels" do
+    channel1 = Channel.create!(name: "Active", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Deleted", organization: @organization, deleted_at: Time.current, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    deleted = Channel.deleted
+    assert_not_includes deleted, channel1
+    assert_includes deleted, channel2
+  end
+
+  test "not_deleted scope should exclude deleted channels" do
+    channel1 = Channel.create!(name: "Active", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Deleted", organization: @organization, deleted_at: Time.current, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    not_deleted = Channel.not_deleted
+    assert_includes not_deleted, channel1
+    assert_not_includes not_deleted, channel2
+  end
+
+  test "active scope should return non-archived, non-deleted channels" do
+    channel1 = Channel.create!(name: "Active", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Archived", organization: @organization, archived_at: Time.current, created_by: @user)
+    channel3 = Channel.create!(name: "Deleted", organization: @organization, deleted_at: Time.current, created_by: @user)
+    @created_objects << channel1 << channel2 << channel3
+
+    active = Channel.active
+    assert_includes active, channel1
+    assert_not_includes active, channel2
+    assert_not_includes active, channel3
+  end
+
+  test "accessible_by_user scope should return channels in user's organizations" do
+    org2 = create_organization("Test Organization Two")
+    channel1 = Channel.create!(name: "Channel 1", organization: @organization, created_by: @user)
+    channel2 = Channel.create!(name: "Channel 2", organization: org2, created_by: @user)
+    @created_objects << channel1 << channel2
+
+    accessible = Channel.accessible_by_user(@user)
+    assert_includes accessible, channel1
+    assert_includes accessible, channel2
+  end
+
+  test "with_exact_members scope should find DM with exact members" do
+    dm1 = Channel.create!(organization: @organization, kind: :dm, created_by: @user)
+    membership1 = ChannelMembership.create!(channel: dm1, user: @user)
+    membership2 = ChannelMembership.create!(channel: dm1, user: @user2)
+    @created_objects << dm1 << membership1 << membership2
+
+    dm2 = Channel.create!(organization: @organization, kind: :dm, created_by: @user)
+    membership3 = ChannelMembership.create!(channel: dm2, user: @user)
+    @created_objects << dm2 << membership3
+
+    found = Channel.with_exact_members([ @user.id, @user2.id ])
+    assert_includes found, dm1
+    assert_not_includes found, dm2
+  end
+
+  # Methods
+  test "find_or_create_dm should find existing DM with exact members" do
+    existing_dm = Channel.create!(organization: @organization, kind: :dm, created_by: @user)
+    membership1 = ChannelMembership.create!(channel: existing_dm, user: @user)
+    membership2 = ChannelMembership.create!(channel: existing_dm, user: @user2)
+    @created_objects << existing_dm << membership1 << membership2
+
+    found = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+    assert_equal existing_dm.id, found.id
+    assert_equal 1, Channel.where(organization: @organization, kind: :dm).count
+  end
+
+  test "find_or_create_dm should create new DM if not found" do
+    assert_difference "Channel.where(organization: @organization, kind: :dm).count", 1 do
+      dm = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+      @created_objects << dm
+      # Track memberships created by find_or_create_dm
+      dm.channel_memberships.each { |m| @created_objects << m }
+      assert_not_nil dm
+      assert dm.dm?
+    end
+  end
+
+  test "find_or_create_dm should create memberships for all members" do
+    dm = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+    @created_objects << dm
+    dm.channel_memberships.each { |m| @created_objects << m }
+    assert dm.channel_memberships.exists?(user: @user)
+    assert dm.channel_memberships.exists?(user: @user2)
+  end
+
+  test "find_or_create_dm should handle duplicate member IDs" do
+    dm = Channel.find_or_create_dm([ @user.id, @user.id, @user2.id ], @organization)
+    @created_objects << dm
+    dm.channel_memberships.each { |m| @created_objects << m }
+    assert_equal 2, dm.channel_memberships.count
+  end
+
+  test "general? should return true for General channel" do
+    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert channel.general?
+  end
+
+  test "general? should return false for other channels" do
+    channel = Channel.create!(name: "Other", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert_not channel.general?
+  end
+
+  test "can_be_archived_by? should return false for General channel" do
+    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert_not channel.can_be_archived_by?(@user)
+  end
+
+  test "can_be_archived_by? should return true for organization owner" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user2)
+    @created_objects << channel
+    assert channel.can_be_archived_by?(@user)
+  end
+
+  test "can_be_archived_by? should return true for channel creator" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert channel.can_be_archived_by?(@user)
+  end
+
+  test "can_be_archived_by? should return false for regular member" do
+    org2 = create_organization("Test Organization Two")
+    org_membership = OrganizationMembership.create!(user: @user2, organization: org2, role: "member")
+    @created_objects << org_membership
+    channel = Channel.create!(name: "Test", organization: org2, created_by: @user)
+    @created_objects << channel
+    assert_not channel.can_be_archived_by?(@user2)
+  end
+
+  test "can_be_deleted_by? should return false for General channel" do
+    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert_not channel.can_be_deleted_by?(@user)
+  end
+
+  test "can_be_deleted_by? should return true for organization owner" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user2)
+    @created_objects << channel
+    assert channel.can_be_deleted_by?(@user)
+  end
+
+  test "can_be_deleted_by? should return true for channel creator" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert channel.can_be_deleted_by?(@user)
+  end
+
+  test "archived? should return true if archived_at is present" do
+    channel = Channel.create!(name: "Test", organization: @organization, archived_at: Time.current, created_by: @user)
+    @created_objects << channel
+    assert channel.archived?
+  end
+
+  test "archived? should return false if archived_at is nil" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert_not channel.archived?
+  end
+
+  test "deleted? should return true if deleted_at is present" do
+    channel = Channel.create!(name: "Test", organization: @organization, deleted_at: Time.current, created_by: @user)
+    @created_objects << channel
+    assert channel.deleted?
+  end
+
+  test "deleted? should return false if deleted_at is nil" do
+    channel = Channel.create!(name: "Test", organization: @organization, created_by: @user)
+    @created_objects << channel
+    assert_not channel.deleted?
+  end
+end

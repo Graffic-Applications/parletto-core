@@ -23,7 +23,7 @@ module ErrorHandler
       end
       format.html do
         flash[:danger] = error_array.first || "An error occurred"
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end
@@ -38,12 +38,17 @@ module ErrorHandler
         }, status: status
       end
       format.html do
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end
 
   private
+
+  # Override this method in controllers to customize the fallback location
+  def error_fallback_location
+    root_path
+  end
 
   def handle_record_not_found(exception)
     Rails.logger.error "Record not found: #{exception.message}"
@@ -57,7 +62,7 @@ module ErrorHandler
       end
       format.html do
         flash[:danger] = "The requested resource was not found."
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end
@@ -75,7 +80,7 @@ module ErrorHandler
       end
       format.html do
         flash[:danger] = errors.join(", ")
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end
@@ -92,7 +97,7 @@ module ErrorHandler
       end
       format.html do
         flash[:danger] = "Missing required information."
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end
@@ -113,7 +118,7 @@ module ErrorHandler
       end
       format.html do
         flash[:danger] = "An unexpected error occurred. Please try again later."
-        redirect_back(fallback_location: root_path)
+        redirect_back(fallback_location: error_fallback_location)
       end
     end
   end

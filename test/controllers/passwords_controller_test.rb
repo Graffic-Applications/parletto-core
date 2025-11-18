@@ -9,12 +9,12 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create" do
-    post passwords_path, params: { email_address: @user.email_address }
+    post passwords_path, params: { email_address: @user.email }
     assert_enqueued_email_with PasswordsMailer, :reset, args: [ @user ]
     assert_redirected_to new_session_path
 
     follow_redirect!
-    assert_notice "reset instructions sent"
+    assert_notice "Password reset instructions sent"
   end
 
   test "create for an unknown user redirects but sends no mail" do
@@ -23,11 +23,12 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
 
     follow_redirect!
-    assert_notice "reset instructions sent"
+    assert_notice "Password reset instructions sent"
   end
 
   test "edit" do
-    get edit_password_path(@user.password_reset_token)
+    token = @user.password_reset_token
+    get edit_password_path(token)
     assert_response :success
   end
 
@@ -36,17 +37,18 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_password_path
 
     follow_redirect!
-    assert_notice "reset link is invalid"
+    assert_alert "Password reset link is invalid or has expired."
   end
 
   test "update" do
+    token = @user.password_reset_token
     assert_changes -> { @user.reload.password_digest } do
-      put password_path(@user.password_reset_token), params: { password: "new", password_confirmation: "new" }
+      put password_path(token), params: { password: "new", password_confirmation: "new" }
       assert_redirected_to new_session_path
     end
 
     follow_redirect!
-    assert_notice "Password has been reset"
+    assert_notice "Password has been reset."
   end
 
   test "update with non matching passwords" do
@@ -57,11 +59,15 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     end
 
     follow_redirect!
-    assert_notice "Passwords did not match"
+    assert_alert "Passwords did not match."
   end
 
   private
     def assert_notice(text)
-      assert_select "div", /#{text}/
+      assert_select "body[data-toast-notice-value*='#{text}']", minimum: 1
+    end
+
+    def assert_alert(text)
+      assert_select "body[data-toast-alert-value*='#{text}']", minimum: 1
     end
 end

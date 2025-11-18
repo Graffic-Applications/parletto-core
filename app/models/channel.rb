@@ -13,7 +13,7 @@ class Channel < ApplicationRecord
   scope :accessible_by_user, ->(user) {
     joins(:organization)
       .joins("JOIN organization_memberships ON organization_memberships.organization_id = organizations.id")
-      .where(organization_memberships: { user: user })
+      .where(organization_memberships: { user_id: user.id })
       .not_deleted
   }
 

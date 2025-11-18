@@ -36,7 +36,10 @@ class MessagesController < ApplicationController
   end
 
   def create
-    @channel = current_organization.channels.find(params[:channel_id])
+    @channel = current_organization.channels.find_by(id: params[:channel_id])
+    unless @channel
+      return render_error(errors: "Channel not found", status: :not_found)
+    end
 
     @message = MessageCreationService.create(
       params: message_params,
@@ -59,7 +62,8 @@ class MessagesController < ApplicationController
     else
       errors = @message.errors.full_messages
       errors = [ "Message could not be created." ] if errors.empty?
-      render_error(errors: errors)
+      status = errors.any? { |e| e.include?("access") } ? :forbidden : :unprocessable_entity
+      render_error(errors: errors, status: status)
     end
   end
 

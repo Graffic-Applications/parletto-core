@@ -14,3 +14,45 @@ module ActiveSupport
     # Add more helper methods to be used by all tests here...
   end
 end
+
+def create_user(email, name)
+  user = User.create!(
+    email: email,
+    name: name,
+    password: "password123",
+    password_confirmation: "password123"
+  )
+  @created_objects << user
+  user
+end
+
+def create_organization(name)
+  org = Organization.create!(name: name)
+  @created_objects << org
+  membership = OrganizationMembership.create!(user: @user, organization: org, role: "owner")
+  @created_objects << membership
+  # Organization automatically creates a General channel, track it
+  general_channel = org.channels.find_by(name: "General")
+  @created_objects << general_channel if general_channel
+  org
+end
+
+def create_channel(name)
+  channel = Channel.create!(name: name, organization: @organization, created_by: @user)
+  @created_objects << channel
+  channel
+end
+
+class ActiveSupport::TestCase
+  def log_in_as(user)
+    post session_path, params: { session: { email: user.email, password: "password123" } }
+
+    follow_redirect! if response.redirect?
+
+    # Automatically set the first organization in session if user has one
+    # This mimics what set_current_organization does
+    if user.organizations.any?
+      session[:current_organization_id] = user.organizations.first.id
+    end
+  end
+end
