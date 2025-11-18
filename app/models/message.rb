@@ -59,12 +59,17 @@ class Message < ApplicationRecord
   end
 
   scope :recent, -> { order(created_at: :desc) }
+  scope :not_deleted, -> { where(deleted_at: nil) }
 
   after_create_commit :update_channel_last_message_at
   # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
 
   def root?
     thread_root_id.nil?
+  end
+
+  def deleted?
+    deleted_at.present?
   end
 
   def thread_root_or_self
