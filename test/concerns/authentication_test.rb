@@ -7,21 +7,6 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     @organization = create_organization("Test Organization")
   end
 
-  def teardown
-    # Clean up in reverse order of dependencies
-    @created_objects.reverse.each do |obj|
-      next unless obj
-      begin
-        if obj.persisted?
-          obj.reload
-          obj.destroy
-        end
-      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
-        # Object already destroyed or has dependent records - ignore
-      end
-    end
-  end
-
   test "should require authentication for protected routes" do
     get channels_path
     assert_redirected_to new_session_path

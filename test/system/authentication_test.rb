@@ -6,21 +6,6 @@ class AuthenticationTest < ApplicationSystemTestCase
     @user = create_user("test1-authentication@example.com", "Test User One")
   end
 
-  def teardown
-    # Clean up in reverse order of dependencies
-    @created_objects.reverse.each do |obj|
-      next unless obj
-      begin
-        if obj.persisted?
-          obj.reload
-          obj.destroy
-        end
-      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
-        # Object already destroyed or has dependent records - ignore
-      end
-    end
-  end
-
   test "user can register" do
     visit new_user_path
 

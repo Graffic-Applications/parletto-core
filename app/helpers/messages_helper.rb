@@ -34,15 +34,15 @@ module MessagesHelper
         is_image = content_type.to_s.start_with?("image/")
         is_video = content_type.to_s.start_with?("video/")
         is_audio = content_type.to_s.start_with?("audio/")
-        
+
         # Web-native video formats that browsers can play
         # MP4 (H.264), WebM, and OGG are widely supported
-        web_video_types = ["video/mp4", "video/webm", "video/ogg"]
+        web_video_types = [ "video/mp4", "video/webm", "video/ogg" ]
         is_web_video = is_video && web_video_types.include?(content_type.to_s.downcase)
-        
+
         # Web-native audio formats that browsers can play
         # MP3, OGG, WAV, and AAC are widely supported
-        web_audio_types = ["audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/wave", "audio/aac", "audio/webm"]
+        web_audio_types = [ "audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/wave", "audio/aac", "audio/webm" ]
         is_web_audio = is_audio && web_audio_types.include?(content_type.to_s.downcase)
 
         # Create the rendered attachment HTML (matching the _attachment.html.erb partial)

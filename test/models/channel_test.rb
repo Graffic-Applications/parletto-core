@@ -8,21 +8,6 @@ class ChannelTest < ActiveSupport::TestCase
     @organization = create_organization("Test Organization")
   end
 
-  def teardown
-    # Clean up in reverse order of dependencies
-    @created_objects.reverse.each do |obj|
-      next unless obj
-      begin
-        if obj.persisted?
-          obj.reload
-          obj.destroy
-        end
-      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
-        # Object already destroyed or has dependent records - ignore
-      end
-    end
-  end
-
   # Validations
   test "should be valid with valid attributes" do
     channel = Channel.new(name: "Test Channel", organization: @organization)

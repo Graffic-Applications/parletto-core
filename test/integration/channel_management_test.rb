@@ -11,22 +11,6 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
     log_in_as(@user)
   end
 
-  def teardown
-    # Clean up in reverse order of dependencies
-    # This ensures children are destroyed before parents
-    @created_objects.reverse.each do |obj|
-      next unless obj
-      begin
-        if obj.persisted?
-          obj.reload
-          obj.destroy
-        end
-      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
-        # Object already destroyed or has dependent records - ignore
-      end
-    end
-  end
-
   test "user creates channel and adds members" do
     assert_difference "Channel.count", 1 do
       post channels_path, params: {

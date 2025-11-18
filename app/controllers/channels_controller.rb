@@ -441,7 +441,6 @@ class ChannelsController < ApplicationController
 
   def set_channel
     @channel = current_organization.channels.find_by!(id: params[:id])
-    Rails.logger.info "Channel: #{@channel.inspect}"
   end
 
   def check_channel_not_deleted
