@@ -30,6 +30,8 @@
   data-user-popover-user-name-value="<%= h(user.name) %>"
   data-user-popover-user-photo-url-value="<%= h(user_photo_url || '') %>"
   data-user-popover-user-description-value="<%= h(user.description || '') %>"
+  data-user-popover-user-id-value="<%= user.id %>"
+  data-user-popover-current-user-id-value="<%= current_user&.id %>"
   data-user-popover-position-value="<%= position %>"
   data-action="mouseenter->user-popover#show mouseleave->user-popover#hideDelayed"
   style="pointer-events: auto;">

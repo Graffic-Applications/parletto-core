@@ -5,6 +5,8 @@ export default class extends Controller {
     userName: String,
     userPhotoUrl: String,
     userDescription: String,
+    userId: Number,
+    currentUserId: Number,
     position: { type: String, default: "right" },
   };
 
@@ -91,17 +93,41 @@ export default class extends Controller {
       this.escapeHtml(this.userDescriptionValue) || "No description"
     }</p>`;
 
+    // Only show Message button if userId is different from currentUserId
+    const showMessageButton =
+      this.userIdValue &&
+      this.currentUserIdValue &&
+      this.userIdValue !== this.currentUserIdValue;
+
     this.popover.innerHTML = `
       <div class="flex flex-row gap-4 p-4 min-w-[200px] max-w-[280px]">
         ${photoHtml}
-        <div>
-        <h3 class="text-base font-semibold text-gray-900">${this.escapeHtml(
-          this.userNameValue
-        )}</h3>
-        ${descriptionHtml}
+        <div class="flex-1">
+          <h3 class="text-base font-semibold text-gray-900">${this.escapeHtml(
+            this.userNameValue
+          )}</h3>
+          ${descriptionHtml}
+          ${
+            showMessageButton
+              ? `<button 
+                type="button" 
+                class="mt-3 w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium py-2 px-4 rounded-md transition-colors"
+              >
+                Message
+              </button>`
+              : ""
+          }
         </div>
       </div>
     `;
+
+    // Attach event listener to message button if it exists
+    if (showMessageButton) {
+      const messageButton = this.popover.querySelector("button");
+      if (messageButton) {
+        messageButton.addEventListener("click", (e) => this.openDM(e));
+      }
+    }
 
     this.popover.style.cssText = `
       position: fixed;
@@ -215,5 +241,75 @@ export default class extends Controller {
     const div = document.createElement("div");
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  async openDM(event) {
+    if (!this.userIdValue) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    // Cancel any pending hide timeout
+    this.cancelHide();
+
+    // Disable button during request
+    const button = event.target;
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Opening...";
+
+    try {
+      // First check if a DM already exists
+      const checkParams = new URLSearchParams([
+        ["member_ids[]", this.userIdValue],
+      ]);
+      const checkResponse = await fetch(`/dms/check_existing?${checkParams}`, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        credentials: "same-origin",
+      });
+
+      const checkData = await checkResponse.json();
+
+      if (checkData.exists && checkData.channel_id) {
+        // Navigate to existing DM
+        window.location.href = `/channels/${checkData.channel_id}`;
+      } else {
+        // Create new DM
+        const createResponse = await fetch("/dms", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRF-Token": document
+              .querySelector('meta[name="csrf-token"]')
+              ?.getAttribute("content"),
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            member_ids: [this.userIdValue],
+          }),
+        });
+
+        const createData = await createResponse.json();
+
+        if (createData.success && createData.redirect_url) {
+          window.location.href = createData.redirect_url;
+        } else {
+          throw new Error("Failed to create DM");
+        }
+      }
+    } catch (error) {
+      console.error("Error opening DM:", error);
+      button.disabled = false;
+      button.textContent = originalText;
+      alert("Failed to open direct message. Please try again.");
+    }
   }
 }
