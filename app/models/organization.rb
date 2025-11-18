@@ -34,6 +34,7 @@ class Organization < ApplicationRecord
 
   def generate_slug
     return if slug.present?
+    return unless name.present?
 
     base_slug = name.downcase.gsub(/[^a-z0-9\s]/, "").gsub(/\s+/, "-")
     self.slug = base_slug

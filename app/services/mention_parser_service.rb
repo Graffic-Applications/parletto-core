@@ -44,8 +44,6 @@ class MentionParserService
       case parser
       when :html
         usernames.concat(parse_html_mentions)
-      when :plain_text
-        usernames.concat(parse_plain_text_mentions)
       else
         Rails.logger.warn "Unknown parser strategy: #{parser}"
       end
@@ -54,39 +52,27 @@ class MentionParserService
     usernames.uniq
   end
 
-  # HTML parsing strategy: Extract mentions from HTML span elements
+  # HTML parsing strategy: Extract @mentions from span tags
   def parse_html_mentions
-    html_content = message.content.to_s
-    return [] if html_content.blank?
+    content_html = message.content.to_s
+    return [] if content_html.blank?
 
-    doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
-    usernames = []
+    # Extract text content from span tags that contain @mentions
+    # This handles multiple mentions correctly by finding all span tags
+    mentioned_usernames = []
 
-    # Try multiple selectors for Trix mentions
-    # TODO: check which of these is right and delete the others
-    mention_spans = doc.css("span.mention")
-    mention_attrs = doc.css('span[data-trix-attribute="mention"], span[mention]')
-    all_mentions = mention_spans + mention_attrs
-
-    all_mentions.each do |span|
-      username = normalize_username(span.text)
-      usernames << username if username.present?
+    # Use Nokogiri to parse HTML and find all span tags
+    doc = Nokogiri::HTML::DocumentFragment.parse(content_html)
+    doc.css("span").each do |span|
+      text = span.text.strip
+      # Check if the span contains a mention (starts with @)
+      if text.start_with?("@")
+        username = normalize_username(text)
+        mentioned_usernames << username if username.present?
+      end
     end
 
-    Rails.logger.debug "HTML parsing found #{usernames.size} mentions in message #{message.id}"
-    usernames
-  end
-
-  # Plain text parsing strategy: Extract @mentions from plain text
-  # TODO: check if this is still needed and remove if not
-  def parse_plain_text_mentions
-    content_text = message.content.to_plain_text
-    return [] if content_text.blank?
-
-    mention_pattern = /@([\w]+(?:\s+[\w]+)*)/
-    mentioned_usernames = content_text.scan(mention_pattern).flatten.uniq.map(&:strip).reject(&:blank?)
-
-    Rails.logger.debug "Plain text parsing found #{mentioned_usernames.size} mentions in message #{message.id}"
+    Rails.logger.debug "HTML parsing found #{mentioned_usernames.size} mentions in message #{message.id}"
     mentioned_usernames
   end
 

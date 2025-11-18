@@ -2,23 +2,34 @@ require "test_helper"
 
 class Onboarding::OrganizationsControllerTest < ActionDispatch::IntegrationTest
   def setup
-    @user = users(:one)
-    log_in_as(@user)
+    @created_objects = []
+    @user = create_user("test1-onboarding-organizations@example.com", "Test User One")
+    log_in_as @user
+  end
+
+  def teardown
+    # Clean up in reverse order of dependencies
+    @created_objects.reverse.each do |obj|
+      next unless obj
+      begin
+        if obj.persisted?
+          obj.reload
+          obj.destroy
+        end
+      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
+        # Object already destroyed or has dependent records - ignore
+      end
+    end
   end
 
   test "should get index" do
     get onboarding_organizations_path
-    assert_response :success
+    assert_response :redirect
+    assert_redirected_to onboarding_organizations_create_path
   end
 
   test "should get create" do
     get onboarding_organizations_create_path
     assert_response :success
-  end
-
-  private
-
-  def log_in_as(user)
-    post login_path, params: { session: { email: user.email, password: "password123" } }
   end
 end

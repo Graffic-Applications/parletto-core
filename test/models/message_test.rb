@@ -1,7 +1,245 @@
 require "test_helper"
 
 class MessageTest < ActiveSupport::TestCase
-  # test "the truth" do
-  #   assert true
-  # end
+  def setup
+    @created_objects = []
+    @user = create_user("test1-message-test@example.com", "Test User One")
+    @organization = create_organization("Test Organization")
+    @channel = create_channel("Test Channel")
+  end
+
+  def teardown
+    # Clean up in reverse order of dependencies
+    @created_objects.reverse.each do |obj|
+      next unless obj
+      begin
+        if obj.persisted?
+          obj.reload
+          obj.destroy
+        end
+      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
+        # Object already destroyed or has dependent records - ignore
+      end
+    end
+  end
+
+  # Validations
+  test "should be valid with valid content" do
+    message = Message.new(
+      user: @user,
+      channel: @channel,
+      content: "<div>Test message</div>"
+    )
+    assert message.valid?
+  end
+
+  test "should require content" do
+    message = Message.new(user: @user, channel: @channel, content: "")
+    assert_not message.valid?
+    assert_includes message.errors[:content], "can't be blank"
+  end
+
+  test "should require content with whitespace only" do
+    message = Message.new(user: @user, channel: @channel, content: "<div>   </div>")
+    assert_not message.valid?
+    assert_includes message.errors[:content], "can't be blank"
+  end
+
+  test "should validate content length" do
+    long_content = "<div>#{'a' * 1001}</div>"
+    message = Message.new(user: @user, channel: @channel, content: long_content)
+    assert_not message.valid?
+    assert_includes message.errors[:content], "is too long (maximum is 1000 characters)"
+  end
+
+  test "should accept content at max length" do
+    max_content = "<div>#{'a' * 1000}</div>"
+    message = Message.new(user: @user, channel: @channel, content: max_content)
+    assert message.valid?
+  end
+
+  # Associations
+  test "should belong to user" do
+    assert_respond_to Message.new, :user
+  end
+
+  test "should belong to channel" do
+    assert_respond_to Message.new, :channel
+  end
+
+  test "should belong to thread_root" do
+    assert_respond_to Message.new, :thread_root
+  end
+
+  test "should have many mentions" do
+    assert_respond_to Message.new, :mentions
+  end
+
+  test "should have many mentioned_users through mentions" do
+    assert_respond_to Message.new, :mentioned_users
+  end
+
+  test "should have many replies" do
+    assert_respond_to Message.new, :replies
+  end
+
+  test "should have many thread_participations" do
+    assert_respond_to Message.new, :thread_participations
+  end
+
+  test "should have many reactions" do
+    assert_respond_to Message.new, :reactions
+  end
+
+  test "should have many message_edits" do
+    assert_respond_to Message.new, :message_edits
+  end
+
+  # Methods
+  test "has_attachments? should return false for plain text" do
+    message = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Plain text message</div>"
+    )
+    @created_objects << message
+    assert_not message.has_attachments?
+  end
+
+  test "get_html_content should return HTML content" do
+    html = "<div>Test content</div>"
+    message = Message.create!(user: @user, channel: @channel, content: html)
+    @created_objects << message
+    assert_includes message.get_html_content, "Test content"
+  end
+
+  test "get_html_content should return empty string if no content" do
+    message = Message.new(user: @user, channel: @channel)
+    assert_equal "", message.get_html_content
+  end
+
+  test "plain_text_length should return length of plain text" do
+    message = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Hello World</div>"
+    )
+    @created_objects << message
+    assert message.plain_text_length > 0
+  end
+
+  test "plain_text_length should return 0 if no content" do
+    message = Message.new(user: @user, channel: @channel)
+    assert_equal 0, message.plain_text_length
+  end
+
+  test "root? should return true for root messages" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    @created_objects << message
+    assert message.root?
+  end
+
+  test "root? should return false for thread replies" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    @created_objects << root
+    reply = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Reply</div>",
+      thread_root: root
+    )
+    @created_objects << reply
+    assert_not reply.root?
+  end
+
+  test "thread_root_or_self should return self for root messages" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    @created_objects << message
+    assert_equal message, message.thread_root_or_self
+  end
+
+  test "thread_root_or_self should return thread_root for replies" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    @created_objects << root
+    reply = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Reply</div>",
+      thread_root: root
+    )
+    @created_objects << reply
+    assert_equal root, reply.thread_root_or_self
+  end
+
+  test "reactions_grouped_by_emoji should group reactions by emoji" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Test</div>")
+    @created_objects << message
+    user2 = create_user("test2-message-test@example.com", "Test User Two")
+
+    reaction1 = Reaction.create!(message: message, user: @user, emoji: "👍")
+    reaction2 = Reaction.create!(message: message, user: user2, emoji: "👍")
+    reaction3 = Reaction.create!(message: message, user: @user, emoji: "❤️")
+    @created_objects << reaction1 << reaction2 << reaction3
+
+    grouped = message.reactions_grouped_by_emoji
+    assert_equal 2, grouped.length
+
+    thumbs_up = grouped.find { |g| g[:emoji] == "👍" }
+    assert_equal 2, thumbs_up[:count]
+    assert_equal 2, thumbs_up[:users].length
+
+    heart = grouped.find { |g| g[:emoji] == "❤️" }
+    assert_equal 1, heart[:count]
+  end
+
+  test "edited? should return false for new messages" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Test</div>")
+    @created_objects << message
+    assert_not message.edited?
+  end
+
+  test "edited? should return true if edited_at is present" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Test</div>")
+    @created_objects << message
+    message.update_column(:edited_at, Time.current)
+    assert message.edited?
+  end
+
+  test "edit_count should return number of message_edits" do
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Test</div>")
+    @created_objects << message
+    assert_equal 0, message.edit_count
+
+    edit = MessageEdit.create!(message: message, content: "<div>Edited</div>", edited_at: Time.current)
+    @created_objects << edit
+    assert_equal 1, message.edit_count
+  end
+
+  # Callbacks
+  test "should update channel last_message_at after creation" do
+    channel = Channel.create!(name: "Test Channel", organization: @organization)
+    @created_objects << channel
+    old_time = channel.last_message_at || Time.at(0)
+
+    travel 1.second do
+      message = Message.create!(user: @user, channel: channel, content: "<div>Test</div>")
+      @created_objects << message
+    end
+
+    channel.reload
+    assert channel.last_message_at > old_time
+  end
+
+  # Scopes
+  test "recent scope should order by created_at desc" do
+    msg1 = Message.create!(user: @user, channel: @channel, content: "<div>First</div>")
+    @created_objects << msg1
+    travel 1.second do
+      msg2 = Message.create!(user: @user, channel: @channel, content: "<div>Second</div>")
+      @created_objects << msg2
+      recent = Message.recent.limit(2)
+      assert_equal msg2.id, recent.first.id
+      assert_equal msg1.id, recent.second.id
+    end
+  end
 end

@@ -1,7 +1,229 @@
 require "test_helper"
 
 class UserTest < ActiveSupport::TestCase
-  # test "the truth" do
-  #   assert true
-  # end
+  def setup
+    @created_objects = []
+    @user = create_user("test1-user@example.com", "Test User One")
+    @organization = create_organization("Test Organization")
+  end
+
+  def teardown
+    # Clean up in reverse order of dependencies
+    @created_objects.reverse.each do |obj|
+      next unless obj
+      begin
+        if obj.persisted?
+          obj.reload
+          obj.destroy
+        end
+      rescue ActiveRecord::RecordNotFound, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey
+        # Object already destroyed or has dependent records - ignore
+      end
+    end
+  end
+
+  # Validations
+  test "should be valid with valid attributes" do
+    user = User.new(
+      name: "John Doe",
+      email: "john@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    assert user.valid?
+  end
+
+  test "should require name" do
+    user = User.new(email: "test@example.com", password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:name], "can't be blank"
+  end
+
+  test "should require name to be at least 2 characters" do
+    user = User.new(name: "A", email: "test@example.com", password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:name], "is too short (minimum is 2 characters)"
+  end
+
+  test "should require name to be at most 50 characters" do
+    user = User.new(name: "A" * 51, email: "test@example.com", password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:name], "is too long (maximum is 50 characters)"
+  end
+
+  test "should require email" do
+    user = User.new(name: "John Doe", password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:email], "can't be blank"
+  end
+
+  test "should require unique email" do
+    # @user already exists with test1@example.com
+    user = User.new(name: "Another User", email: @user.email, password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:email], "has already been taken"
+  end
+
+  test "should require valid email format" do
+    user = User.new(name: "John Doe", email: "invalid-email", password: "password123", password_confirmation: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:email], "is invalid"
+  end
+
+  test "should normalize email to lowercase and strip whitespace" do
+    user = User.create!(
+      name: "Test User",
+      email: "  TEST@EXAMPLE.COM  ",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    @created_objects << user
+    assert_equal "test@example.com", user.email
+  end
+
+  test "should require password on create" do
+    user = User.new(name: "John Doe", email: "test@example.com")
+    assert_not user.valid?
+    assert_includes user.errors[:password], "can't be blank"
+  end
+
+  test "should require password to be at least 6 characters" do
+    user = User.new(name: "John Doe", email: "test@example.com", password: "short", password_confirmation: "short")
+    assert_not user.valid?
+    assert_includes user.errors[:password], "is too short (minimum is 6 characters)"
+  end
+
+  test "should require password confirmation on create" do
+    user = User.new(name: "John Doe", email: "test@example.com", password: "password123")
+    assert_not user.valid?
+    assert_includes user.errors[:password_confirmation], "can't be blank"
+  end
+
+  # Associations
+  test "should have many sessions" do
+    assert_respond_to @user, :sessions
+  end
+
+  test "should have many messages" do
+    assert_respond_to @user, :messages
+  end
+
+  test "should have many channel_memberships" do
+    assert_respond_to @user, :channel_memberships
+  end
+
+  test "should have many channels through channel_memberships" do
+    assert_respond_to @user, :channels
+  end
+
+  test "should have many organization_memberships" do
+    assert_respond_to @user, :organization_memberships
+  end
+
+  test "should have many organizations through organization_memberships" do
+    assert_respond_to @user, :organizations
+  end
+
+  test "should have many sent_invitations" do
+    assert_respond_to @user, :sent_invitations
+  end
+
+  test "should have many mentions" do
+    assert_respond_to @user, :mentions
+  end
+
+  test "should have many messages_mentioned_in through mentions" do
+    assert_respond_to @user, :messages_mentioned_in
+  end
+
+  # Methods
+  test "unread_counts_for_channels should return hash of channel_id to unread_count" do
+    channel = create_channel("Test Channel")
+    membership = ChannelMembership.create!(user: @user, channel: channel, unread_count: 5)
+    @created_objects << membership
+
+    counts = @user.unread_counts_for_channels
+    assert_equal Hash, counts.class
+    assert_equal 5, counts[channel.id]
+  end
+
+  test "unread_counts_for_channels should include all channels user is member of" do
+    channel1 = create_channel("Channel One")
+    channel2 = create_channel("Channel Two")
+    membership1 = ChannelMembership.create!(user: @user, channel: channel1, unread_count: 2)
+    membership2 = ChannelMembership.create!(user: @user, channel: channel2, unread_count: 3)
+    @created_objects << membership1 << membership2
+
+    counts = @user.unread_counts_for_channels
+    assert counts.key?(channel1.id), "Should include channel1"
+    assert counts.key?(channel2.id), "Should include channel2"
+  end
+
+  test "unread_counts_for_organizations should return hash of org_id to total unread_count" do
+    org2 = create_organization("Test Organization Two")
+
+    channel1 = create_channel("Channel 1")
+    channel2 = Channel.create!(name: "Channel 2", organization: org2, created_by: @user)
+    @created_objects << channel2
+    membership1 = ChannelMembership.create!(user: @user, channel: channel1, unread_count: 2)
+    membership2 = ChannelMembership.create!(user: @user, channel: channel2, unread_count: 3)
+    @created_objects << membership1 << membership2
+
+    counts = @user.unread_counts_for_organizations
+    assert_equal 2, counts[@organization.id]
+    assert_equal 3, counts[org2.id]
+  end
+
+  test "ensure_membership_in should create membership if it doesn't exist" do
+    channel = create_channel("New Channel")
+    assert_difference "@user.channel_memberships.count", 1 do
+      membership = @user.ensure_membership_in(channel)
+      @created_objects << membership
+    end
+  end
+
+  test "ensure_membership_in should return existing membership if it exists" do
+    channel = create_channel("Test Channel")
+    existing = ChannelMembership.create!(user: @user, channel: channel, unread_count: 0)
+    @created_objects << existing
+    membership = @user.ensure_membership_in(channel)
+    assert_equal existing.id, membership.id
+  end
+
+  test "organization_membership_for should return membership for given organization" do
+    membership = @user.organization_membership_for(@organization)
+    assert_not_nil membership
+    assert_equal @organization, membership.organization
+  end
+
+  test "owner_of? should return true if user is owner of organization" do
+    assert @user.owner_of?(@organization)
+  end
+
+  test "member_of? should return true if user has membership" do
+    assert @user.member_of?(@organization)
+  end
+
+  # Password security
+  test "should authenticate with correct password" do
+    user = User.create!(
+      name: "Test User",
+      email: "auth@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    @created_objects << user
+    assert user.authenticate("password123")
+  end
+
+  test "should not authenticate with incorrect password" do
+    user = User.create!(
+      name: "Test User",
+      email: "auth2@example.com",
+      password: "password123",
+      password_confirmation: "password123"
+    )
+    @created_objects << user
+    assert_not user.authenticate("wrongpassword")
+  end
 end
