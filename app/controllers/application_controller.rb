@@ -125,7 +125,7 @@ class ApplicationController < ActionController::Base
   end
 
   def set_time_zone
-    timezone = cookies[:user_timezone] if respond_to?(:cookies) && cookies
+    timezone = cookies[:user_timezone] || cookies["user_timezone"]
     if timezone.present?
       begin
         Time.zone = timezone

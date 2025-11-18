@@ -193,6 +193,8 @@ class ChannelsController < ApplicationController
       has_more_messages = oldest_message_id.present? && existing.messages.where(thread_root_id: nil).where("id < ?", oldest_message_id).exists?
       show_new_messages_demarcation = last_read_at.present? && existing.messages.where(thread_root_id: nil).where("created_at > ?", last_read_at).where.not(user_id: current_user.id).exists?
 
+      # Ensure timezone is set for rendering
+      set_time_zone_for_render
       messages_html = messages.map { |m| ApplicationController.render(partial: "messages/message", locals: { message: m }) }.join
 
       render json: {
@@ -426,6 +428,22 @@ class ChannelsController < ApplicationController
   end
 
   private
+
+  def set_time_zone_for_render
+    # Set timezone for ApplicationController.render calls
+    # This ensures partials render with the correct timezone
+    timezone = cookies[:user_timezone] || cookies["user_timezone"]
+    if timezone.present?
+      begin
+        Time.zone = timezone
+      rescue ArgumentError => e
+        Rails.logger.warn("Invalid timezone '#{timezone}': #{e.message}. Falling back to UTC.")
+        Time.zone = "UTC"
+      end
+    else
+      Time.zone = "UTC"
+    end
+  end
 
   def load_channel_messages(channel, limit: ApplicationConstants::MESSAGE_PAGE_SIZE)
     # Load only the most recent top-level messages for performance

@@ -29,6 +29,8 @@ class MessagesController < ApplicationController
     # Reverse for chronological display (oldest at top)
     @messages = page.reverse
 
+    # Ensure timezone is set for rendering
+    set_time_zone_for_render
     html = @messages.map { |m| ApplicationController.render(partial: "messages/message", locals: { message: m }) }.join
     oldest_id = @messages.first&.id
 
@@ -52,6 +54,8 @@ class MessagesController < ApplicationController
       respond_to do |format|
         format.html { redirect_to @channel }
         format.json do
+          # Ensure timezone is set for rendering
+          set_time_zone_for_render
           html = ApplicationController.render(
             partial: "messages/message",
             locals: { message: @message }
@@ -80,6 +84,7 @@ class MessagesController < ApplicationController
         render partial: "messages/thread_panel", locals: { channel: @channel, root_message: @root_message, replies: @replies }
       end
       format.json do
+        set_time_zone_for_render
         html = ApplicationController.render(partial: "messages/thread_panel", locals: { channel: @channel, root_message: @root_message, replies: @replies })
         render json: { success: true, html: html }
       end
@@ -107,6 +112,7 @@ class MessagesController < ApplicationController
       respond_to do |format|
         format.html { redirect_to channel_path(@channel) }
         format.json do
+          set_time_zone_for_render
           html = ApplicationController.render(partial: "messages/message", locals: { message: @message })
           render json: {
             success: true,
@@ -199,6 +205,7 @@ class MessagesController < ApplicationController
 
     respond_to do |format|
       format.json do
+        set_time_zone_for_render
         reactions_html = ApplicationController.render(
           partial: "messages/reactions",
           locals: { message: @message, current_user: current_user }
@@ -231,6 +238,7 @@ class MessagesController < ApplicationController
 
       respond_to do |format|
         format.json do
+          set_time_zone_for_render
           reactions_html = ApplicationController.render(
             partial: "messages/reactions",
             locals: { message: @message, current_user: current_user }
@@ -267,6 +275,7 @@ class MessagesController < ApplicationController
       respond_to do |format|
         format.html { redirect_to @channel }
         format.json do
+          set_time_zone_for_render
           html = ApplicationController.render(
             partial: "messages/message",
             locals: { message: @message }
@@ -301,6 +310,7 @@ class MessagesController < ApplicationController
         render partial: "messages/edit_form_dialog", locals: { message: @message }
       end
       format.json do
+        set_time_zone_for_render
         html = ApplicationController.render(
           partial: "messages/edit_form_dialog",
           locals: { message: @message }
@@ -326,6 +336,7 @@ class MessagesController < ApplicationController
         render partial: "messages/edit_history", locals: { message: @message, edits: @edits }
       end
       format.json do
+        set_time_zone_for_render
         html = ApplicationController.render(
           partial: "messages/edit_history",
           locals: { message: @message, edits: @edits }
@@ -413,7 +424,24 @@ class MessagesController < ApplicationController
     params.require(:message).permit(:content)
   end
 
+  def set_time_zone_for_render
+    # Set timezone for ApplicationController.render calls
+    # This ensures partials render with the correct timezone
+    timezone = cookies[:user_timezone] || cookies["user_timezone"]
+    if timezone.present?
+      begin
+        Time.zone = timezone
+      rescue ArgumentError => e
+        Rails.logger.warn("Invalid timezone '#{timezone}': #{e.message}. Falling back to UTC.")
+        Time.zone = "UTC"
+      end
+    else
+      Time.zone = "UTC"
+    end
+  end
+
   def render_message(message)
+    set_time_zone_for_render
     ApplicationController.render(
       partial: "messages/message",
       locals: { message: message }
@@ -426,6 +454,8 @@ class MessagesController < ApplicationController
     # Reload message to get fresh reactions
     message.reload
 
+    # Ensure timezone is set for rendering
+    set_time_zone_for_render
     # Render reactions HTML
     reactions_html = ApplicationController.render(
       partial: "messages/reactions",

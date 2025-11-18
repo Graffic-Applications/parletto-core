@@ -88,6 +88,8 @@ class MessageEditService
   end
 
   def broadcast_edit_update
+    # Ensure timezone is set for rendering
+    ensure_timezone_set
     # Render updated message HTML
     message_html = ApplicationController.render(
       partial: "messages/message",
@@ -103,6 +105,12 @@ class MessageEditService
         message_html: message_html
       })
     end
+  end
+
+  def ensure_timezone_set
+    # If Time.zone is not set (e.g., in background jobs), default to UTC
+    # In normal request flow, Time.zone is set by ApplicationController#set_time_zone
+    Time.zone ||= "UTC"
   end
 
   class Result

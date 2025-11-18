@@ -6,6 +6,7 @@ import {
   appendMessageToContainer,
 } from "utils/notifications/dom_utils";
 import { BrowserNotifications } from "utils/browser_notifications";
+import { formatTimeForNotification } from "utils/time_format";
 
 /**
  * Strategy for handling new_message notifications.
@@ -185,9 +186,9 @@ export class NewMessageStrategy extends BaseNotificationStrategy {
         <div class="flex-1 min-w-0">
           <div class="flex items-center space-x-2">
             <p class="text-sm font-medium text-gray-900">${data.sender_name}</p>
-            <p class="text-xs text-gray-500">${new Date(
+            <p class="text-xs text-gray-500">${formatTimeForNotification(
               data.timestamp
-            ).toLocaleTimeString()}</p>
+            )}</p>
           </div>
           <p class="text-sm text-gray-800 mt-1">${data.message_preview}</p>
         </div>
