@@ -5,6 +5,7 @@ import {
   autoRemoveNotification,
 } from "utils/notifications/dom_utils";
 import { BrowserNotifications } from "utils/browser_notifications";
+import { formatTimeForNotification } from "utils/time_format";
 
 /**
  * Strategy for handling mention notifications.
@@ -73,9 +74,9 @@ export class MentionStrategy extends BaseNotificationStrategy {
             <span class="text-sm font-medium text-teal-900">#${
               data.channel_name
             }</span>
-            <span class="text-xs text-teal-600">${new Date(
+            <span class="text-xs text-teal-600">${formatTimeForNotification(
               data.timestamp
-            ).toLocaleTimeString()}</span>
+            )}</span>
             <span class="text-xs bg-teal-200 text-teal-800 px-2 py-1 rounded-full font-medium">
               Mention
             </span>

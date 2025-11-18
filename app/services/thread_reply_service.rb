@@ -166,10 +166,18 @@ class ThreadReplyService
   end
 
   def render_message(message)
+    # Time.zone should already be set by the controller's before_action
+    ensure_timezone_set
     ApplicationController.render(
       partial: "messages/message",
       locals: { message: message }
     )
+  end
+
+  def ensure_timezone_set
+    # If Time.zone is not set (e.g., in background jobs), default to UTC
+    # In normal request flow, Time.zone is set by ApplicationController#set_time_zone
+    Time.zone ||= "UTC"
   end
 
   # Simple result object for service responses

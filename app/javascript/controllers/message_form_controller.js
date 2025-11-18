@@ -194,6 +194,7 @@ export default class extends Controller {
     fetch(form.action, {
       method: "POST",
       body: formData,
+      credentials: "same-origin", // Ensure cookies are sent
       headers: {
         "X-CSRF-Token": getCSRFToken(),
         Accept: "application/json",

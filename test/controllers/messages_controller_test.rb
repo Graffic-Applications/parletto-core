@@ -77,6 +77,85 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_not_nil json["html"]
   end
 
+  test "should render message with timezone from cookie" do
+    # Set timezone cookie to America/Denver (UTC-7)
+    cookies["user_timezone"] = "America/Denver"
+
+    # Create a message at a specific UTC time
+    # 3:00 PM UTC = 8:00 AM Denver time
+    travel_to Time.utc(2025, 11, 18, 15, 0, 0) do
+      post channel_messages_url(@channel), params: { message: { content: "<div>Test message</div>" }, format: :json }
+    end
+
+    message = Message.last
+    @created_objects << message if message
+
+    assert_response :success
+    json = JSON.parse(response.body)
+    html = json["html"]
+
+    # The HTML should contain the time in Denver timezone (8:00 AM), not UTC (3:00 PM)
+    assert_match(/8:00 AM/, html)
+    assert_no_match(/3:00 PM/, html)
+  end
+
+  test "should use UTC when no timezone cookie is set" do
+    # Don't set timezone cookie - should default to UTC
+    cookies.delete("user_timezone")
+
+    # Create a message at a specific UTC time
+    travel_to Time.utc(2025, 11, 18, 15, 0, 0) do
+      post channel_messages_url(@channel), params: { message: { content: "<div>Test message</div>" }, format: :json }
+    end
+
+    message = Message.last
+    @created_objects << message if message
+
+    assert_response :success
+    json = JSON.parse(response.body)
+    html = json["html"]
+
+    # Should show UTC time (3:00 PM)
+    assert_match(/3:00 PM/, html)
+  end
+
+  test "should handle different timezones correctly" do
+    # Test with Pacific Time (UTC-8)
+    cookies["user_timezone"] = "America/Los_Angeles"
+
+    # 4:00 PM UTC = 8:00 AM Pacific
+    travel_to Time.utc(2025, 11, 18, 16, 0, 0) do
+      post channel_messages_url(@channel), params: { message: { content: "<div>Test message</div>" }, format: :json }
+    end
+
+    message = Message.last
+    @created_objects << message if message
+
+    assert_response :success
+    json = JSON.parse(response.body)
+    html = json["html"]
+
+    # Should show Pacific time (8:00 AM)
+    assert_match(/8:00 AM/, html)
+    assert_no_match(/4:00 PM/, html)
+  end
+
+  test "should handle invalid timezone gracefully" do
+    # Set an invalid timezone
+    cookies["user_timezone"] = "Invalid/Timezone"
+
+    # Should still work, defaulting to UTC
+    post channel_messages_url(@channel), params: { message: { content: "<div>Test message</div>" }, format: :json }
+
+    message = Message.last
+    @created_objects << message if message
+
+    assert_response :success
+    json = JSON.parse(response.body)
+    assert json["success"]
+    assert_not_nil json["html"]
+  end
+
   test "should not create message without channel access" do
     other_channel = Channel.create!(name: "Other Channel", organization: @organization)
     @created_objects << other_channel
