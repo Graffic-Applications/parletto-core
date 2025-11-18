@@ -368,4 +368,78 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert json["success"]
     assert_not_nil json["html"]
   end
+
+  test "should show deleted message content for organization owner" do
+    message = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Test message</div>"
+    )
+    @created_objects << message
+    # Delete the message
+    message.update_column(:deleted_at, Time.current)
+
+    get channel_message_url(@channel, message), params: { format: :json }
+    assert_response :success
+
+    json = JSON.parse(response.body)
+    assert json["success"]
+    assert_not_nil json["message"]
+    assert_equal message.id, json["message"]["id"]
+    assert_not_nil json["message"]["content"]
+    assert_equal @user.name, json["message"]["user"]["name"]
+  end
+
+  test "should not show deleted message content for non-owner" do
+    # Create a member user (not owner)
+    member_user = create_user("member-messages@example.com", "Member User")
+    @created_objects << member_user
+    membership = OrganizationMembership.create!(user: member_user, organization: @organization, role: "member")
+    @created_objects << membership
+    channel_membership = ChannelMembership.create!(user: member_user, channel: @channel, unread_count: 0)
+    @created_objects << channel_membership
+
+    message = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<div>Test message</div>"
+    )
+    @created_objects << message
+    # Delete the message
+    message.update_column(:deleted_at, Time.current)
+
+    # Log in as member user
+    log_in_as member_user
+
+    get channel_message_url(@channel, message), params: { format: :json }
+    assert_response :forbidden
+
+    json = JSON.parse(response.body)
+    assert_includes json["errors"].to_s, "Only organization owners"
+  end
+
+  test "should show deleted message with media attachments" do
+    # Create a message with ActionText attachment tag (simulated)
+    # The helper method processes action-text-attachment tags
+    message = Message.create!(
+      user: @user,
+      channel: @channel,
+      content: "<action-text-attachment sgid=\"test\" url=\"https://example.com/file.jpg\" content-type=\"image/jpeg\" filename=\"test.jpg\"></action-text-attachment>"
+    )
+    @created_objects << message
+    # Delete the message
+    message.update_column(:deleted_at, Time.current)
+
+    get channel_message_url(@channel, message), params: { format: :json }
+    assert_response :success
+
+    json = JSON.parse(response.body)
+    assert json["success"]
+    assert_not_nil json["message"]
+    assert_not_nil json["message"]["content"]
+    # Content should be processed HTML (not raw ActionText)
+    assert json["message"]["content"].is_a?(String)
+    # The helper should process the attachment tag
+    assert_includes json["message"]["content"], "test.jpg"
+  end
 end

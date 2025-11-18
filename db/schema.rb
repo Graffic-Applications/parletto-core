@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_11_16_005154) do
+ActiveRecord::Schema[8.1].define(version: 2025_11_18_200217) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -104,12 +104,14 @@ ActiveRecord::Schema[8.1].define(version: 2025_11_16_005154) do
   create_table "messages", force: :cascade do |t|
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
+    t.datetime "deleted_at"
     t.datetime "edited_at"
     t.integer "replies_count", default: 0, null: false
     t.bigint "thread_root_id"
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
     t.index ["channel_id"], name: "index_messages_on_channel_id"
+    t.index ["deleted_at"], name: "index_messages_on_deleted_at"
     t.index ["edited_at"], name: "index_messages_on_edited_at"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"

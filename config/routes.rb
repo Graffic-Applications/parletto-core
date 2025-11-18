@@ -78,6 +78,8 @@ Rails.application.routes.draw do
         patch :update
         get :edit_history
         get :edit_form
+        get :show
+        delete :destroy
       end
     end
     member do

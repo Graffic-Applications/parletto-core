@@ -10,6 +10,7 @@ import { UnreadCountsStrategy } from "utils/notifications/strategies/unread_coun
 import { ReactionUpdateStrategy } from "utils/notifications/strategies/reaction_update_strategy";
 import { NewChannelStrategy } from "utils/notifications/strategies/new_channel_strategy";
 import { MessageEditStrategy } from "utils/notifications/strategies/message_edit_strategy";
+import { MessageDeleteStrategy } from "utils/notifications/strategies/message_delete_strategy";
 
 /**
  * Strategy registry mapping notification types to their handler classes.
@@ -25,6 +26,7 @@ export const STRATEGY_REGISTRY = {
   reaction_update: ReactionUpdateStrategy,
   new_channel: NewChannelStrategy,
   message_edit: MessageEditStrategy,
+  message_delete: MessageDeleteStrategy,
 };
 
 /**

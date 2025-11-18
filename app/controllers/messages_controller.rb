@@ -335,6 +335,78 @@ class MessagesController < ApplicationController
     end
   end
 
+  def show
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
+    end
+
+    # Only allow organization owners to view deleted message content
+    unless current_user.owner_of?(current_organization)
+      return render_error(errors: "Only organization owners can view deleted message content.", status: :forbidden)
+    end
+
+    respond_to do |format|
+      format.json do
+        # Render the message content HTML with mentions highlighted using the helper
+        # Pass current_organization explicitly since ApplicationController.helpers doesn't have access to session
+        content_html = ApplicationController.helpers.highlight_mentions(@message.content, organization: current_organization)
+
+        render json: {
+          success: true,
+          message: {
+            id: @message.id,
+            content: content_html,
+            user: {
+              name: @message.user.name
+            },
+            created_at: @message.created_at.iso8601
+          }
+        }
+      end
+    end
+  end
+
+  def destroy
+    @channel = current_organization.channels.find(params[:channel_id])
+    @message = @channel.messages.find(params[:id])
+
+    # Verify user has access to this channel
+    unless current_user.channel_memberships.exists?(channel: @channel)
+      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
+    end
+
+    result = MessageDeletionService.delete(
+      message: @message,
+      user: current_user,
+      organization: current_organization
+    )
+
+    if result.success
+      # Reload message to get updated deleted_at
+      @message.reload
+
+      respond_to do |format|
+        format.html { redirect_to @channel }
+        format.json do
+          html = ApplicationController.render(
+            partial: "messages/message",
+            locals: { message: @message, current_user: current_user }
+          )
+          render json: { success: true, message: @message, html: html }
+        end
+      end
+    else
+      errors = result.errors || [ result.error ].compact
+      errors = [ "Message could not be deleted." ] if errors.empty?
+      status = result.error == "You can only delete your own messages." ? :forbidden : :unprocessable_entity
+      render_error(errors: errors, status: status)
+    end
+  end
+
   private
 
   def message_params

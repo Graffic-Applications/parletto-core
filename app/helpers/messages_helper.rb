@@ -1,10 +1,13 @@
 module MessagesHelper
-  def highlight_mentions(content)
+  def highlight_mentions(content, organization: nil)
     # First, render the ActionText content properly so attachments are processed
     # ActionText needs to be rendered through the view system to process <action-text-attachment> tags
 
     # Get the raw HTML which may contain unprocessed <action-text-attachment> tags
     html_content = content.to_s
+
+    # Use provided organization or fall back to current_organization if available
+    org = organization || (respond_to?(:current_organization) ? current_organization : nil)
 
     # Process <action-text-attachment> tags manually if they exist
     # ActionText stores these as custom elements that need to be converted to rendered partials
@@ -24,7 +27,7 @@ module MessagesHelper
         sgid = element[:sgid] || element["sgid"] || nil
 
         # Refresh R2 URL if needed (presigned URLs expire, so we need fresh ones)
-        url = refresh_r2_url_if_needed(url: url, sgid: sgid) || url
+        url = refresh_r2_url_if_needed(url: url, sgid: sgid, organization: org) || url
 
         # Extract extension
         extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
@@ -208,7 +211,7 @@ module MessagesHelper
 
   # Refresh R2 presigned URL if the current URL is an R2 URL
   # This ensures expired presigned URLs are replaced with fresh ones
-  def refresh_r2_url_if_needed(url:, sgid:)
+  def refresh_r2_url_if_needed(url:, sgid:, organization: nil)
     return nil unless url.present?
     return nil unless url.include?("r2.cloudflarestorage.com") || url.include?("cloudflarestorage.com")
 
@@ -225,8 +228,10 @@ module MessagesHelper
 
     # If no blob from SGID, try to extract blob key from URL
     # R2 URLs typically have the blob key in the path
-    if blob.nil? && current_organization
-      blob_key = extract_blob_key_from_r2_url(url, current_organization.id)
+    # Use provided organization or fall back to current_organization if available
+    org = organization || (respond_to?(:current_organization) ? current_organization : nil)
+    if blob.nil? && org
+      blob_key = extract_blob_key_from_r2_url(url, org.id)
       if blob_key
         blob = ActiveStorage::Blob.find_by(key: blob_key)
       end

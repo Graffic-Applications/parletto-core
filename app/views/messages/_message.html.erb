@@ -2,8 +2,11 @@
   highlight_thread_root_id = local_assigns[:highlight_thread_root_id]
   is_highlighted = highlight_thread_root_id.present? && message.id == highlight_thread_root_id.to_i
   highlight_classes = is_highlighted ? 'bg-gray-200' : ''
+  is_deleted = message.deleted?
+  current_user_obj = local_assigns[:current_user] || (defined?(current_user) ? current_user : nil)
+  is_admin = current_user_obj && message.channel.organization && current_user_obj.owner_of?(message.channel.organization)
 %>
-<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if local_assigns[:in_thread_panel] || (!local_assigns[:in_thread_panel] && message.thread_root_id.nil?) %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %> data-controller="message-edit" data-message-edit-message-id-value="<%= message.id %>" data-message-edit-channel-id-value="<%= message.channel_id %>" data-message-edit-can-edit-value="<%= defined?(current_user) && current_user && message.user_id == current_user.id %>">
+<div class="flex gap-3 p-4 <%= 'group relative' if message.thread_root_id.nil? || local_assigns[:in_thread_panel] %> <%= 'hover:bg-gray-200' if local_assigns[:in_thread_panel] || (!local_assigns[:in_thread_panel] && message.thread_root_id.nil?) %> picker-open:bg-gray-200 <%= highlight_classes %>" data-message-id="<%= message.id %>" <%= 'data-thread-highlight="true"' if is_highlighted %> <%= 'data-deleted="true"' if is_deleted %> data-controller="message-edit" data-message-edit-message-id-value="<%= message.id %>" data-message-edit-channel-id-value="<%= message.channel_id %>" data-message-edit-can-edit-value="<%= current_user_obj && message.user_id == current_user_obj.id %>">
   <div class="flex-shrink-0">
     <%= render 'shared/user_avatar', user: message.user, size: "w-9 h-9" %>
   </div>
@@ -22,9 +25,27 @@
       </span>
     </div>
     <div data-message-edit-target="contentContainer">
-      <div class="message-prose" data-message-edit-target="displayContent">
-        <%= highlight_mentions(message.content) %>
-      </div>
+      <% if is_deleted %>
+        <%# Show deleted chip for everyone, but make it clickable for admins %>
+        <% if is_admin %>
+          <button
+            class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded hover:bg-gray-200 cursor-pointer transition-colors"
+            data-controller="deleted-message-viewer"
+            data-action="click->deleted-message-viewer#show"
+            data-deleted-message-viewer-message-id-value="<%= message.id %>"
+            data-deleted-message-viewer-channel-id-value="<%= message.channel_id %>">
+            This message was deleted
+          </button>
+        <% else %>
+          <div class="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded">
+            This message was deleted
+          </div>
+        <% end %>
+      <% else %>
+        <div class="message-prose" data-message-edit-target="displayContent">
+          <%= highlight_mentions(message.content) %>
+        </div>
+      <% end %>
     </div>
     <div class="mt-2 flex items-center gap-2 flex-wrap" data-thread-link-container="true">
       <% if message.thread_root_id.nil? && !local_assigns[:hide_thread_link] && message.replies_count.to_i > 0 %>
