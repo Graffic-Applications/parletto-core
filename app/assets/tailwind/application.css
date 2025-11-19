@@ -64,7 +64,7 @@ body:has(dialog[open]) {
 
 /* Base dialog styles - only positioning/display when open */
 dialog[open] {
-  @apply w-full! h-full! fixed! inset-0! z-60! bg-transparent! backdrop-blur-sm! flex! items-center! justify-center! m-0! p-0! border-none!;
+  @apply w-screen! h-screen! fixed! z-60! bg-transparent! backdrop-blur-sm! flex! items-center! justify-center! m-0! p-0! border-none! min-w-screen! min-h-screen!;
 }
 
 /* Default backdrop opacity */
