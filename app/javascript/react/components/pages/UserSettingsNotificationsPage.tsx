@@ -1,0 +1,210 @@
+import React, { useState, useEffect, useMemo } from "react";
+import { getHelpLinks } from "../../lib/utils/browser_detection";
+
+export const UserSettingsNotificationsPage: React.FC = () => {
+  const [notificationStatus, setNotificationStatus] =
+    useState<string>("Checking...");
+  const [statusMessage, setStatusMessage] = useState<string>("");
+  const [showRequestButton, setShowRequestButton] = useState(false);
+  const [showHelpLinks, setShowHelpLinks] = useState(false);
+
+  useEffect(() => {
+    checkNotificationPermission();
+  }, []);
+
+  const checkNotificationPermission = () => {
+    if (!("Notification" in window)) {
+      setNotificationStatus("Not Supported");
+      setStatusMessage("Your browser does not support notifications.");
+      setShowHelpLinks(true);
+      return;
+    }
+
+    const permission = Notification.permission;
+
+    if (permission === "granted") {
+      setNotificationStatus("Enabled");
+      setStatusMessage("");
+      setShowRequestButton(false);
+      setShowHelpLinks(false);
+    } else if (permission === "denied") {
+      setNotificationStatus("Disabled");
+      setStatusMessage(
+        "Browser notifications are blocked. Please enable them in your browser settings."
+      );
+      setShowRequestButton(false);
+      setShowHelpLinks(true);
+    } else {
+      setNotificationStatus("Not Enabled");
+      setStatusMessage(
+        "Click the button below to enable browser notifications."
+      );
+      setShowRequestButton(true);
+      setShowHelpLinks(false);
+    }
+  };
+
+  const requestPermission = async () => {
+    if (!("Notification" in window)) {
+      alert("Your browser does not support notifications.");
+      return;
+    }
+
+    try {
+      const permission = await Notification.requestPermission();
+
+      if (permission === "granted") {
+        setNotificationStatus("Enabled");
+        setStatusMessage("");
+        setShowRequestButton(false);
+        setShowHelpLinks(false);
+      } else {
+        setNotificationStatus("Disabled");
+        setStatusMessage(
+          "Permission denied. Please enable notifications in your browser settings."
+        );
+        setShowRequestButton(false);
+        setShowHelpLinks(true);
+      }
+    } catch (error) {
+      console.error("Error requesting notification permission:", error);
+      setStatusMessage("Failed to request notification permission.");
+    }
+  };
+
+  const helpLinks = useMemo(() => getHelpLinks(), []);
+
+  return (
+    <div className="p-6">
+      <div className="max-w-4xl">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-gray-900">Notifications</h2>
+          <p className="text-gray-600 mt-2">
+            Manage your notification preferences.
+          </p>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-lg p-6">
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+              Browser Notifications
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Get notified when you receive new messages, mentions, or direct
+              messages, even when you're not actively viewing the app.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="text-sm font-medium text-gray-700">
+                    Status:
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                      notificationStatus === "Enabled"
+                        ? "bg-green-100 text-green-800"
+                        : notificationStatus === "Disabled" ||
+                          notificationStatus === "Not Supported"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-gray-100 text-gray-800"
+                    }`}
+                  >
+                    {notificationStatus}
+                  </span>
+                </div>
+                {statusMessage && (
+                  <p className="text-sm text-gray-600">{statusMessage}</p>
+                )}
+                {notificationStatus === "Enabled" && (
+                  <p className="text-sm text-teal-600">
+                    Browser notifications are enabled. You'll receive
+                    notifications for new messages, mentions, and direct
+                    messages.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {showRequestButton && (
+              <div>
+                <button
+                  onClick={requestPermission}
+                  className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                >
+                  Enable Browser Notifications
+                </button>
+              </div>
+            )}
+
+            {showHelpLinks && (
+              <div className="mt-4 pt-4 border-t border-gray-200">
+                <p className="text-sm font-medium text-gray-700 mb-3">
+                  Need help enabling notifications?
+                </p>
+                <div className="space-y-2">
+                  {helpLinks.browserHelpUrl && (
+                    <div className="flex items-center gap-2">
+                      <svg
+                        className="w-4 h-4 text-gray-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                        ></path>
+                      </svg>
+                      <span className="text-sm text-gray-600">Browser:</span>
+                      <a
+                        href={helpLinks.browserHelpUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-teal-600 hover:text-teal-700 hover:underline"
+                      >
+                        Enable notifications in {helpLinks.browserName}
+                      </a>
+                    </div>
+                  )}
+                  {helpLinks.osHelpUrl && (
+                    <div className="flex items-center gap-2">
+                      <svg
+                        className="w-4 h-4 text-gray-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                        ></path>
+                      </svg>
+                      <span className="text-sm text-gray-600">
+                        Operating System:
+                      </span>
+                      <a
+                        href={helpLinks.osHelpUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-teal-600 hover:text-teal-700 hover:underline"
+                      >
+                        Enable notifications in {helpLinks.osName}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

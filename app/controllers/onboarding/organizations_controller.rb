@@ -3,31 +3,57 @@ class Onboarding::OrganizationsController < ApplicationController
 
   def index
     @organizations = current_user.organizations.includes(:organization_memberships)
+    user_organization_ids = @organizations.pluck(:id)
+
     @invited_organizations = Organization.joins(:organization_invitations)
                                        .where(organization_invitations: {
                                          email: current_user.email,
                                          accepted_at: nil
                                        })
                                        .where("organization_invitations.expires_at > ?", Time.current)
-                                       .includes(:organization_invitations)
+                                       .includes(:organization_invitations, :organization_memberships)
 
     # If user has no organizations and no invitations, redirect to create page
     if @organizations.empty? && @invited_organizations.empty?
-      redirect_to onboarding_organizations_create_path
-      nil
+      respond_to do |format|
+        format.html { redirect_to onboarding_organizations_create_path }
+        format.json { render json: { success: true, redirect_url: onboarding_organizations_create_path } }
+      end
+    else
+      respond_to do |format|
+        format.html { render html: "", layout: "react" }
+        format.json do
+          render json: {
+            success: true,
+            organizations: @organizations.map { |o| invited_organization_json(o, user_organization_ids) },
+            invited_organizations: @invited_organizations.map { |o| invited_organization_json(o, user_organization_ids) }
+          }
+        end
+      end
     end
   end
 
   def create
     @organization = Organization.new
     @organizations = current_user.organizations.includes(:organization_memberships)
+    user_organization_ids = @organizations.pluck(:id)
+
     @invited_organizations = Organization.joins(:organization_invitations)
                                        .where(organization_invitations: {
                                          email: current_user.email,
                                          accepted_at: nil
                                        })
                                        .where("organization_invitations.expires_at > ?", Time.current)
-                                       .includes(:organization_invitations)
+                                       .includes(:organization_invitations, :organization_memberships)
+
+    respond_to do |format|
+      format.html { render html: "", layout: "react" }
+      format.json do
+        render json: {
+          organizations: @invited_organizations.map { |o| invited_organization_json(o, user_organization_ids) }
+        }
+      end
+    end
   end
 
   def accept_invitation
@@ -43,15 +69,30 @@ class Onboarding::OrganizationsController < ApplicationController
         session[:current_organization_id] = invitation.organization.id
         @current_organization = invitation.organization
 
-        flash[:success] = "Welcome to #{invitation.organization.name}!"
-        redirect_to channels_path
+        respond_to do |format|
+          format.html do
+            flash[:success] = "Welcome to #{invitation.organization.name}!"
+            redirect_to channels_path
+          end
+          format.json { render json: { success: true, organization: invitation.organization, redirect_url: channels_path, message: "Welcome to #{invitation.organization.name}!" } }
+        end
       else
-        flash[:danger] = "Unable to join organization. You may already be a member."
-        redirect_to onboarding_organizations_path
+        respond_to do |format|
+          format.html do
+            flash[:danger] = "Unable to join organization. You may already be a member."
+            redirect_to onboarding_organizations_path
+          end
+          format.json { render json: { success: false, errors: [ "Unable to join organization. You may already be a member." ] }, status: :unprocessable_entity }
+        end
       end
     else
-      flash[:danger] = "Invalid or expired invitation."
-      redirect_to onboarding_organizations_path
+      respond_to do |format|
+        format.html do
+          flash[:danger] = "Invalid or expired invitation."
+          redirect_to onboarding_organizations_path
+        end
+        format.json { render json: { success: false, errors: [ "Invalid or expired invitation." ] }, status: :unprocessable_entity }
+      end
     end
   end
 
@@ -67,10 +108,31 @@ class Onboarding::OrganizationsController < ApplicationController
       session[:current_organization_id] = @organization.id
       @current_organization = @organization
 
-      flash[:success] = "Welcome to #{@organization.name}! You're all set up."
-      redirect_to channels_path
+      respond_to do |format|
+        format.html do
+          flash[:success] = "Welcome to #{@organization.name}! You're all set up."
+          redirect_to channels_path
+        end
+        format.json do
+          render json: {
+            success: true,
+            organization: {
+              id: @organization.id,
+              name: @organization.name,
+              icon_url: @organization.icon.attached? ? PresignedUrlService.generate_for_organization_icon(organization: @organization)&.dig(:url) : nil,
+              created_at: @organization.created_at.iso8601,
+              updated_at: @organization.updated_at.iso8601
+            },
+            redirect_url: channels_path,
+            message: "Welcome to #{@organization.name}! You're all set up."
+          }
+        end
+      end
     else
-      render :create
+      respond_to do |format|
+        format.html { render html: "", layout: "react" }
+        format.json { render json: { success: false, errors: @organization.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
   end
 
@@ -78,5 +140,16 @@ class Onboarding::OrganizationsController < ApplicationController
 
   def organization_params
     params.require(:organization).permit(:name)
+  end
+
+  def invited_organization_json(organization, user_organization_ids = [])
+    {
+      id: organization.id,
+      name: organization.name,
+      member_count: organization.organization_memberships.count,
+      is_member: user_organization_ids.include?(organization.id),
+      created_at: organization.created_at.iso8601,
+      updated_at: organization.updated_at.iso8601
+    }
   end
 end

@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* Sonner toast customization - override toast colors */
+[data-sonner-toast][data-type="success"] {
+  background-color: #0d9488 !important; /* teal-600 */
+  color: #ffffff !important; /* white */
+  border-color: #0d9488 !important; /* teal-600 */
+}
+
+[data-sonner-toast][data-type="error"] {
+  background-color: #dc2626 !important; /* red-600 */
+  color: #ffffff !important; /* white */
+  border-color: #dc2626 !important; /* red-600 */
+}
+
+[data-sonner-toast][data-type="info"] {
+  background-color: #6b7280 !important; /* gray-500 */
+  color: #ffffff !important; /* white */
+  border-color: #6b7280 !important; /* gray-500 */
+}
+
 button,
 input[type="submit"] {
   @apply cursor-pointer;
@@ -13,6 +32,109 @@ input[type="submit"] {
 /* Mention styling in Trix editor */
 trix-editor .mention {
   @apply bg-teal-600 text-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
+}
+
+/* Style mention attachments (Trix attachments with mention content type) */
+/* Use more specific selectors to override actiontext.css rules */
+trix-editor figure.attachment[data-trix-content-type="text/x-mention"],
+trix-editor figure[data-trix-content-type="text/x-mention"],
+figure.attachment[data-trix-content-type="text/x-mention"],
+figure[data-trix-content-type="text/x-mention"] {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  vertical-align: baseline !important;
+  align-items: unset !important;
+  gap: 0 !important;
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  user-select: auto !important;
+  position: static !important;
+  max-width: none !important;
+  width: auto !important;
+}
+
+/* Remove ::before pseudo-element from mention attachments */
+trix-editor figure.attachment[data-trix-content-type="text/x-mention"]::before,
+trix-editor figure[data-trix-content-type="text/x-mention"]::before,
+figure.attachment[data-trix-content-type="text/x-mention"]::before,
+figure[data-trix-content-type="text/x-mention"]::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Hide figcaption in mention attachments - completely remove it */
+trix-editor
+  figure.attachment[data-trix-content-type="text/x-mention"]
+  figcaption,
+trix-editor figure[data-trix-content-type="text/x-mention"] figcaption,
+figure.attachment[data-trix-content-type="text/x-mention"] figcaption,
+figure[data-trix-content-type="text/x-mention"] figcaption,
+figure.attachment[data-trix-content-type="text/x-mention"] .attachment__caption,
+figure[data-trix-content-type="text/x-mention"] .attachment__caption {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  height: 0 !important;
+  width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  position: absolute !important;
+  clip: rect(0, 0, 0, 0) !important;
+}
+
+/* Hide the attachment toolbar for mentions */
+trix-editor
+  figure.attachment[data-trix-content-type="text/x-mention"]
+  .attachment__toolbar,
+trix-editor
+  figure[data-trix-content-type="text/x-mention"]
+  .attachment__toolbar,
+figure.attachment[data-trix-content-type="text/x-mention"] .attachment__toolbar,
+figure[data-trix-content-type="text/x-mention"] .attachment__toolbar {
+  display: none !important;
+}
+
+/* Make the mention span inside the figure display inline */
+trix-editor figure.attachment[data-trix-content-type="text/x-mention"] .mention,
+trix-editor figure[data-trix-content-type="text/x-mention"] .mention,
+figure.attachment[data-trix-content-type="text/x-mention"] .mention,
+figure[data-trix-content-type="text/x-mention"] .mention {
+  display: inline !important;
+}
+
+/* Style mention attachments in rendered messages (outside editor) */
+[data-message-id] figure[data-trix-content-type="text/x-mention"],
+.message-content figure[data-trix-content-type="text/x-mention"] {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  vertical-align: baseline !important;
+}
+
+[data-message-id] figure[data-trix-content-type="text/x-mention"]::before,
+.message-content figure[data-trix-content-type="text/x-mention"]::before {
+  display: none !important;
+  content: none !important;
+}
+
+[data-message-id] figure[data-trix-content-type="text/x-mention"] figcaption,
+.message-content figure[data-trix-content-type="text/x-mention"] figcaption {
+  display: none !important;
+}
+
+[data-message-id]
+  figure[data-trix-content-type="text/x-mention"]
+  .attachment__toolbar,
+.message-content
+  figure[data-trix-content-type="text/x-mention"]
+  .attachment__toolbar {
+  display: none !important;
 }
 
 /* Disable hover effects on messages when emoji picker is open, except for the message with the picker */

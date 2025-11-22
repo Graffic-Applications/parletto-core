@@ -9,12 +9,22 @@ class OrganizationInvitationsController < ApplicationController
 
     if @invitation.save
       OrganizationInvitationMailer.invitation_email(@invitation).deliver_now
-      flash[:success] = "Invitation sent to #{@invitation.email}"
+      respond_to do |format|
+        format.html do
+          flash[:success] = "Invitation sent to #{@invitation.email}"
+          redirect_to organization_path(@organization)
+        end
+        format.json { render json: { success: true, invitation: @invitation, message: "Invitation sent to #{@invitation.email}" } }
+      end
     else
-      flash[:danger] = @invitation.errors.full_messages.join(", ")
+      respond_to do |format|
+        format.html do
+          flash[:danger] = @invitation.errors.full_messages.join(", ")
+          redirect_to organization_path(@organization)
+        end
+        format.json { render json: { success: false, errors: @invitation.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
-
-    redirect_to organization_path(@organization)
   end
 
   private

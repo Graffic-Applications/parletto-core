@@ -52,23 +52,37 @@ class MentionParserService
     usernames.uniq
   end
 
-  # HTML parsing strategy: Extract @mentions from span tags
+  # HTML parsing strategy: Extract @mentions from action-text-attachment elements
   def parse_html_mentions
     content_html = message.content.to_s
     return [] if content_html.blank?
 
-    # Extract text content from span tags that contain @mentions
-    # This handles multiple mentions correctly by finding all span tags
     mentioned_usernames = []
 
-    # Use Nokogiri to parse HTML and find all span tags
+    # Use Nokogiri to parse HTML and find all action-text-attachment elements
     doc = Nokogiri::HTML::DocumentFragment.parse(content_html)
-    doc.css("span").each do |span|
-      text = span.text.strip
-      # Check if the span contains a mention (starts with @)
-      if text.start_with?("@")
-        username = normalize_username(text)
-        mentioned_usernames << username if username.present?
+    doc.css("action-text-attachment").each do |element|
+      # Check if this is a mention attachment by looking at content-type
+      content_type = element[:'content-type'] || element[:content_type]
+      next unless content_type.to_s == "text/x-mention"
+
+      # Extract the content attribute (which contains HTML-encoded content)
+      encoded_content = element[:content] || element["content"]
+      next if encoded_content.blank?
+
+      # Decode HTML entities (e.g., &quot; -> ")
+      require "cgi"
+      decoded_content = CGI.unescapeHTML(encoded_content)
+
+      # Parse the decoded content to extract the username from the span
+      # Format: <span class="mention">@Hello 2</span>
+      mention_doc = Nokogiri::HTML::DocumentFragment.parse(decoded_content)
+      mention_doc.css("span.mention").each do |mention_span|
+        text = mention_span.text.strip
+        if text.start_with?("@")
+          username = normalize_username(text)
+          mentioned_usernames << username if username.present?
+        end
       end
     end
 

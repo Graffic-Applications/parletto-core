@@ -46,10 +46,6 @@ describe("NewMessageStrategy - Expected Correct Behavior", () => {
     );
 
     document.body.appendChild(messagesTarget);
-    document.querySelector('[data-controller="message-list"]')?.remove();
-    const messageListElement = document.createElement("div");
-    messageListElement.setAttribute("data-controller", "message-list");
-    document.body.appendChild(messageListElement);
 
     document.querySelector('[data-controller="channel"]')?.remove();
     const channelElement = document.createElement("div");

@@ -31,8 +31,13 @@ class ApplicationController < ActionController::Base
 
   def require_login
     unless logged_in?
-      flash[:danger] = "Please log in to access this page."
-      redirect_to login_path
+      respond_to do |format|
+        format.html do
+          flash[:danger] = "Please log in to access this page."
+          redirect_to login_path
+        end
+        format.json { render json: { success: false, errors: ["Please log in to access this page."] }, status: :unauthorized }
+      end
     end
   end
 
@@ -64,22 +69,37 @@ class ApplicationController < ActionController::Base
 
   def require_organization
     unless current_organization
-      flash[:info] = "Please set up your organization to continue."
-      redirect_to onboarding_organizations_path
+      respond_to do |format|
+        format.html do
+          flash[:info] = "Please set up your organization to continue."
+          redirect_to onboarding_organizations_path
+        end
+        format.json { render json: { success: false, errors: ["Please set up your organization to continue."] }, status: :unprocessable_entity }
+      end
     end
   end
 
   def require_organization_membership
     unless current_organization && current_user.member_of?(current_organization)
-      flash[:danger] = "You don't have access to this organization."
-      redirect_to root_path
+      respond_to do |format|
+        format.html do
+          flash[:danger] = "You don't have access to this organization."
+          redirect_to root_path
+        end
+        format.json { render json: { success: false, errors: ["You don't have access to this organization."] }, status: :forbidden }
+      end
     end
   end
 
   def require_organization_owner
     unless current_organization && current_user.owner_of?(current_organization)
-      flash[:danger] = "Only organization owners can perform this action."
-      redirect_to organization_path(current_organization)
+      respond_to do |format|
+        format.html do
+          flash[:danger] = "Only organization owners can perform this action."
+          redirect_to organization_path(current_organization)
+        end
+        format.json { render json: { success: false, errors: ["Only organization owners can perform this action."] }, status: :forbidden }
+      end
     end
   end
 

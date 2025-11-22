@@ -1,4 +1,6 @@
 class MessageNotificationService
+  include MessagesHelper
+
   def self.broadcast(message:, organization:)
     new(message: message, organization: organization).broadcast
   end
@@ -46,7 +48,8 @@ class MessageNotificationService
       message_preview: message.content.to_plain_text.truncate(50),
       sender_name: sender.name,
       timestamp: message.created_at.iso8601,
-      message_html: render_message
+      message_html: render_message,
+      message: message_json
     })
   end
 
@@ -64,7 +67,8 @@ class MessageNotificationService
       sender_name: sender.name,
       timestamp: message.created_at.iso8601,
       message_html: render_message,
-      is_mention: is_mentioned
+      is_mention: is_mentioned,
+      message: message_json
     })
   end
 
@@ -88,18 +92,34 @@ class MessageNotificationService
   end
 
   def render_message
-    # Time.zone should already be set by the controller's before_action
-    # but ensure it's set in case this is called from a background job
-    ensure_timezone_set
-    ApplicationController.render(
-      partial: "messages/message",
-      locals: { message: message }
-    )
+    # NOTE: Since we're using React for message rendering, we don't need server-rendered HTML
+    # The JavaScript notification strategies will handle rendering via React components
+    # Return empty string as fallback for backward compatibility
+    ""
   end
 
   def ensure_timezone_set
     # If Time.zone is not set (e.g., in background jobs), default to UTC
     # In normal request flow, Time.zone is set by ApplicationController#set_time_zone
     Time.zone ||= "UTC"
+  end
+
+  def message_json
+    {
+      id: message.id,
+      content: highlight_mentions(message.get_html_content, organization: organization),
+      user_id: message.user_id,
+      channel_id: message.channel_id,
+      thread_root_id: message.thread_root_id,
+      created_at: message.created_at.iso8601,
+      updated_at: message.updated_at.iso8601,
+      edited: message.edited?,
+      user: {
+        id: message.user.id,
+        name: message.user.name,
+        email: message.user.email
+      },
+      reply_count: message.replies_count || 0
+    }
   end
 end

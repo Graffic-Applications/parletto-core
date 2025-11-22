@@ -1,0 +1,315 @@
+import React, { useRef, useEffect, useState } from 'react';
+import { Message } from '../../types';
+import { messagesService } from '../../lib/services/messages';
+import { useAuth } from '../../contexts/AuthContext';
+import { SmilePlus, MessageSquareReply, BellOff, Bell, Pencil, Trash2, Clock } from 'lucide-react';
+import { DeleteMessageDialog } from '../modals/DeleteMessageDialog';
+import { EditHistoryDialog } from '../modals/EditHistoryDialog';
+import EmojiPicker, { EmojiClickData } from 'emoji-picker-react';
+
+interface MessageContextMenuProps {
+  message: Message;
+  currentUserId?: number;
+  inThreadPanel?: boolean;
+  threadParticipationMuted?: boolean;
+  onReactionUpdate?: () => void;
+  onEdit?: (messageId: number) => void;
+  onDelete?: (messageId: number) => void;
+  onViewThread?: (messageId: number) => void;
+  onThreadMuteChange?: (muted: boolean) => void;
+}
+
+const QUICK_REACTIONS = ['👍', '❤️', '😂'];
+
+export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
+  message,
+  currentUserId,
+  inThreadPanel = false,
+  threadParticipationMuted,
+  onReactionUpdate,
+  onEdit,
+  onDelete,
+  onViewThread,
+  onThreadMuteChange,
+}) => {
+  const { user: currentUser } = useAuth();
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const pickerContainerRef = useRef<HTMLDivElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(threadParticipationMuted ?? true);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+
+  const canEdit = currentUserId === message.user_id;
+  const isRootMessage = message.thread_root_id === null;
+
+  // Check if user has reacted with a specific emoji
+  const userHasReacted = (emoji: string): boolean => {
+    if (!currentUserId || !message.reactions) return false;
+    const reaction = message.reactions.find((r) => r.emoji === emoji);
+    return reaction?.users.some((u) => u.id === currentUserId) ?? false;
+  };
+
+  // Toggle reaction
+  const handleToggleReaction = async (emoji: string) => {
+    if (!currentUserId) return;
+
+    try {
+      const hasReacted = userHasReacted(emoji);
+      if (hasReacted) {
+        await messagesService.removeReaction(message.channel_id, message.id, emoji);
+      } else {
+        await messagesService.addReaction(message.channel_id, message.id, emoji);
+      }
+      onReactionUpdate?.();
+    } catch (error) {
+      console.error('Failed to toggle reaction:', error);
+    }
+  };
+
+  // Toggle thread mute
+  const handleToggleThreadMute = async () => {
+    if (!isRootMessage || inThreadPanel) return;
+
+    // Optimistically update the state immediately
+    const newMutedState = !isMuted;
+    setIsMuted(newMutedState);
+    onThreadMuteChange?.(newMutedState);
+
+    try {
+      const response = await messagesService.toggleThreadMute(message.channel_id, message.id);
+      // Sync with server response in case it differs
+      setIsMuted(response.muted);
+      onThreadMuteChange?.(response.muted);
+    } catch (error) {
+      console.error('Failed to toggle thread mute:', error);
+      // Revert on error
+      setIsMuted(!newMutedState);
+      onThreadMuteChange?.(!newMutedState);
+    }
+  };
+
+  // Open thread panel
+  const handleOpenThread = () => {
+    if (inThreadPanel) return;
+    onViewThread?.(message.id);
+  };
+
+  // Sync isMuted state with prop changes
+  useEffect(() => {
+    if (threadParticipationMuted !== undefined) {
+      setIsMuted(threadParticipationMuted);
+    }
+  }, [threadParticipationMuted]);
+
+  // Handle emoji picker toggle
+  const handleToggleEmojiPicker = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPickerOpen(!pickerOpen);
+  };
+
+  // Handle emoji selection
+  const handleEmojiClick = async (emojiData: EmojiClickData) => {
+    const emoji = emojiData.emoji;
+    setPickerOpen(false);
+    await handleToggleReaction(emoji);
+  };
+
+  // Close emoji picker when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        pickerContainerRef.current &&
+        !pickerContainerRef.current.contains(event.target as Node) &&
+        emojiPickerRef.current &&
+        !emojiPickerRef.current.contains(event.target as Node)
+      ) {
+        setPickerOpen(false);
+      }
+    };
+
+    if (pickerOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [pickerOpen]);
+
+  // Handle edit history
+  const handleEditHistory = () => {
+    setShowEditHistoryDialog(true);
+  };
+
+  // Handle delete confirmation
+  const handleDeleteConfirm = async () => {
+    if (!onDelete) return;
+    
+    setIsDeleting(true);
+    try {
+      const result = onDelete(message.id);
+      // Handle both sync and async callbacks
+      if (result instanceof Promise) {
+        await result;
+      }
+      setShowDeleteDialog(false);
+    } catch (error) {
+      console.error('Failed to delete message:', error);
+      // Keep dialog open on error so user can try again
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <span className="ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none opacity-0 group-hover:opacity-100 group-[.picker-open]:opacity-100 transition-opacity duration-150 z-50">
+      <span className="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto">
+        {/* Quick reaction buttons */}
+        {QUICK_REACTIONS.map((emoji) => {
+          const hasReacted = userHasReacted(emoji);
+          return (
+            <button
+              key={emoji}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleToggleReaction(emoji);
+              }}
+              className={`inline-flex items-center justify-center rounded py-1 px-1.5 text-sm hover:bg-gray-100 cursor-pointer ${
+                hasReacted ? 'bg-teal-50' : 'text-gray-500'
+              }`}
+              title={hasReacted ? 'Remove reaction' : 'Add reaction'}
+            >
+              {emoji}
+            </button>
+          );
+        })}
+
+        {/* Add reaction button (with emoji picker wrapper) */}
+        <div ref={emojiPickerRef} className="inline-flex relative">
+          <button
+            onClick={handleToggleEmojiPicker}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            title="Add reaction"
+          >
+            <SmilePlus className="w-4 h-4" />
+          </button>
+          {pickerOpen && (
+            <div
+              ref={pickerContainerRef}
+              className="absolute top-full right-0 mt-2 z-[9999] pointer-events-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <EmojiPicker
+                onEmojiClick={handleEmojiClick}
+                autoFocusSearch={false}
+                skinTonesDisabled
+                previewConfig={{ showPreview: false }}
+                width={350}
+                height={400}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Reply in thread button (only show when not in thread panel) */}
+        {!inThreadPanel && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleOpenThread();
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            title="Reply in thread"
+          >
+            <MessageSquareReply className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Mute/unmute thread button (only show for root messages, not in thread panel) */}
+        {isRootMessage && !inThreadPanel && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleToggleThreadMute();
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            title={isMuted ? 'Thread Notifications Off' : 'Thread Notifications On'}
+          >
+            {isMuted ? (
+              <BellOff className="w-4 h-4" />
+            ) : (
+              <Bell className="w-4 h-4" />
+            )}
+          </button>
+        )}
+
+        {/* Edit message button (only show for message owner) */}
+        {canEdit && !message.deleted && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onEdit?.(message.id);
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            title="Edit message"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Delete message button (only show for message owner, not if already deleted) */}
+        {canEdit && !message.deleted && (
+          <>
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowDeleteDialog(true);
+              }}
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+              title="Delete message"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+            <DeleteMessageDialog
+              isOpen={showDeleteDialog}
+              onClose={() => setShowDeleteDialog(false)}
+              onConfirm={handleDeleteConfirm}
+              isDeleting={isDeleting}
+            />
+          </>
+        )}
+
+        {/* View edit history button (show for everyone if message has been edited) */}
+        {message.edited && (
+          <>
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleEditHistory();
+              }}
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+              title="View edit history"
+            >
+              <Clock className="w-4 h-4" />
+            </button>
+            <EditHistoryDialog
+              isOpen={showEditHistoryDialog}
+              onClose={() => setShowEditHistoryDialog(false)}
+              messageId={message.id}
+              channelId={message.channel_id}
+            />
+          </>
+        )}
+      </span>
+    </span>
+  );
+};
+

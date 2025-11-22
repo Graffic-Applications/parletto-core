@@ -1,9 +1,5 @@
 // Import and register all your controllers from the importmap via controllers/**/*_controller
 import { application } from "controllers/application";
 import { eagerLoadControllersFrom } from "@hotwired/stimulus-loading";
-import Dropdown from "@stimulus-components/dropdown";
-import Dialog from "@stimulus-components/dialog";
 
-application.register("dropdown", Dropdown);
-application.register("dialog", Dialog);
 eagerLoadControllersFrom("controllers", application);

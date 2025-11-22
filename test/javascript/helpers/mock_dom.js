@@ -54,7 +54,7 @@ export function createMockMessagesContainer(messages = []) {
  */
 export function createMockMessagesTarget(messagesContainer, hasDemarcation = false) {
   const target = document.createElement('div');
-  target.setAttribute('data-message-list-target', 'messages');
+  target.id = 'messages'; // React MessageList uses #messages element
   
   if (hasDemarcation) {
     const wrapper = document.createElement('div');
@@ -84,9 +84,10 @@ export function createMockMessagesTarget(messagesContainer, hasDemarcation = fal
 }
 
 /**
- * Creates a mock message list controller
+ * Creates a mock message list controller (deprecated - React handles this now)
  * @param {HTMLElement} messagesTarget - The messages target element
  * @returns {object} A mock message list controller
+ * @deprecated React MessageList component handles its own state
  */
 export function createMockMessageListController(messagesTarget) {
   return {
@@ -113,17 +114,12 @@ export function createMockChannelController() {
  * @returns {object} A mock Stimulus application
  */
 export function createMockApplication(messageListController, channelController) {
-  const messageListElement = document.createElement('div');
-  messageListElement.setAttribute('data-controller', 'message-list');
-  
   const channelElement = document.createElement('div');
   channelElement.setAttribute('data-controller', 'channel');
   
   return {
     getControllerForElementAndIdentifier: jest.fn((element, identifier) => {
-      if (identifier === 'message-list') {
-        return messageListController;
-      }
+      // message-list controller is deprecated - React handles this now
       if (identifier === 'channel') {
         return channelController;
       }

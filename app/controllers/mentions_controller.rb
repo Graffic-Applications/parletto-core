@@ -12,5 +12,6 @@ class MentionsController < ApplicationController
       .where(channels: { organization_id: current_organization.id })
       .includes(message: [ :user, :channel ])
       .order(created_at: :desc)
+    render html: "", layout: "react"
   end
 end

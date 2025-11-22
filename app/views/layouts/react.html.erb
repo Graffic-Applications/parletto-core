@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || "Parletto" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Parletto">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= action_cable_meta_tag %>
+
+    <%= yield :head %>
+
+    <%# Favicons %>
+    <%= tag.link rel: "icon", href: asset_path("favicon.ico"), type: "image/x-icon" %>
+    <%= tag.link rel: "icon", href: asset_path("favicon-16x16.png"), type: "image/png", sizes: "16x16" %>
+    <%= tag.link rel: "icon", href: asset_path("favicon-32x32.png"), type: "image/png", sizes: "32x32" %>
+    <%= tag.link rel: "apple-touch-icon", href: asset_path("apple-touch-icon.png"), sizes: "180x180" %>
+    <%= tag.link rel: "manifest", href: "/site.webmanifest", type: "application/manifest+json" %>
+
+    <%# Includes Tailwind CSS %>
+    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "actiontext", "data-turbo-track": "reload", preload: false %>
+    <%= stylesheet_link_tag "https://cdn.jsdelivr.net/npm/plyr@3.8.3/dist/plyr.css", "data-turbo-track": "reload" %>
+    
+    <%# Vite React app %>
+    <%= vite_client_tag %>
+    <%= vite_react_refresh_tag %>
+    <%= vite_javascript_tag 'react.tsx' %>
+    
+    <script>
+      // Detect browser timezone and set cookie for Rails
+      (function() {
+        try {
+          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (timezone) {
+            // Set cookie with 1 year expiration
+            const expires = new Date();
+            expires.setFullYear(expires.getFullYear() + 1);
+            document.cookie = "user_timezone=" + encodeURIComponent(timezone) + "; expires=" + expires.toUTCString() + "; path=/; SameSite=Lax";
+          }
+        } catch (e) {
+          // Fallback to UTC if timezone detection fails
+          console.warn("Could not detect timezone:", e);
+        }
+      })();
+    </script>
+  </head>
+
+  <body class="h-screen overflow-hidden bg-white">
+    <div id="react-root"></div>
+  </body>
+</html>
+

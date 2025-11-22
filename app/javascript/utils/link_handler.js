@@ -250,9 +250,8 @@ export class LinkHandler extends TrixEditorBase {
     const popover = document.createElement("div");
     popover.setAttribute("data-trix-link-popover", "true");
     popover.className =
-      "absolute bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-50 min-w-[300px] flex flex-col";
-    popover.style.bottom = `${toolbar.offsetHeight + 8}px`;
-    popover.style.left = `${button.offsetLeft}px`;
+      "fixed bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-50 min-w-[300px] flex flex-col";
+    // Position will be set after appending to body
 
     const formContainer = document.createElement("div");
     formContainer.className = "flex flex-col gap-3";
@@ -354,7 +353,41 @@ export class LinkHandler extends TrixEditorBase {
     buttonContainer.appendChild(cancelButton);
     popover.appendChild(buttonContainer);
 
-    toolbar.appendChild(popover);
+    // Append to body to avoid clipping from overflow containers
+    document.body.appendChild(popover);
+
+    // Position the popover using fixed positioning relative to viewport
+    requestAnimationFrame(() => {
+      const popoverRect = popover.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
+      const margin = 8;
+
+      // Position above the button by default
+      let top = buttonRect.top - popoverRect.height - 8;
+      let left = buttonRect.left;
+
+      // Ensure popover stays within viewport
+      if (left + popoverRect.width > viewportWidth - margin) {
+        left = viewportWidth - popoverRect.width - margin;
+      } else if (left < margin) {
+        left = margin;
+      }
+
+      // If popover would go above viewport, position below button instead
+      if (top < margin) {
+        top = buttonRect.bottom + 8;
+        // If still doesn't fit, position at top of viewport
+        if (top + popoverRect.height > viewportHeight - margin) {
+          top = margin;
+        }
+      } else if (top + popoverRect.height > viewportHeight - margin) {
+        top = viewportHeight - popoverRect.height - margin;
+      }
+
+      popover.style.top = `${top}px`;
+      popover.style.left = `${left}px`;
+    });
 
     setTimeout(() => {
       if (selectedText) {

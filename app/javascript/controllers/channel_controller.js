@@ -105,19 +105,8 @@ export default class extends Controller {
 
   // Backward compatibility methods for notifications_controller
   removeNoMessagesPlaceholder() {
-    // Find the message-list controller to remove placeholder
-    const messageListElement = document.querySelector(
-      '[data-controller*="message-list"]'
-    );
-    if (messageListElement) {
-      const messageListController =
-        this.application.getControllerForElementAndIdentifier(
-          messageListElement,
-          "message-list"
-        );
-      if (messageListController) {
-        messageListController.removeNoMessagesPlaceholder();
-      }
-    }
+    // React MessageList component handles its own placeholder removal
+    // This method is kept for backward compatibility but does nothing
+    // since the React component manages its own state
   }
 }

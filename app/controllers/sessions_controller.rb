@@ -3,20 +3,36 @@ class SessionsController < ApplicationController
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_path, alert: "Try again later." }
 
   def new
+    render html: "", layout: "react"
   end
 
   def create
+    # Clear any existing session before attempting authentication
+    if Current.session
+      Current.session = nil
+      cookies.delete(:session_id)
+    end
+
     login_params = params.require(:session).permit(:email, :password)
     if user = User.authenticate_by(login_params)
       start_new_session_for user
-      redirect_to after_authentication_url
+      respond_to do |format|
+        format.html { redirect_to after_authentication_url }
+        format.json { render json: { success: true, redirect_url: after_authentication_url } }
+      end
     else
-      redirect_to new_session_path, alert: "Try another email address or password."
+      respond_to do |format|
+        format.html { redirect_to new_session_path, alert: "Try another email address or password." }
+        format.json { render json: { success: false, errors: [ "Try another email address or password." ] }, status: :unauthorized }
+      end
     end
   end
 
   def destroy
     terminate_session
-    redirect_to new_session_path, status: :see_other
+    respond_to do |format|
+      format.html { redirect_to new_session_path, status: :see_other }
+      format.json { render json: { success: true, redirect_url: new_session_path } }
+    end
   end
 end

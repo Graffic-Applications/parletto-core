@@ -1,4 +1,6 @@
 module MessagesHelper
+  include ActionView::Helpers::NumberHelper
+
   def highlight_mentions(content, organization: nil)
     # First, render the ActionText content properly so attachments are processed
     # ActionText needs to be rendered through the view system to process <action-text-attachment> tags
@@ -25,6 +27,14 @@ module MessagesHelper
         content_type = element[:'content-type'] || element[:content_type] || "application/octet-stream"
         filesize = (element[:filesize] || element[:size] || 0).to_i
         sgid = element[:sgid] || element["sgid"] || nil
+        mention_content = element[:content] || element["content"]
+
+        # Check if this is a mention attachment
+        if content_type.to_s == "text/x-mention" && mention_content.present?
+          # Replace the element with the mention content directly
+          element.replace(mention_content)
+          next
+        end
 
         # Refresh R2 URL if needed (presigned URLs expire, so we need fresh ones)
         url = refresh_r2_url_if_needed(url: url, sgid: sgid, organization: org) || url
@@ -181,15 +191,42 @@ module MessagesHelper
 
     html_content = doc.to_html
 
-    # Pattern to match @mentions - capture everything after @ until whitespace or end of string
-    # This will match @John, @JohnDoe, @Matt Reeves, etc.
+    # Re-parse to process mentions (we need a fresh doc after the br removal)
+    doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
+
+    # Pattern to match @mentions - capture everything after @ until < or > (to avoid matching inside HTML tags)
     mention_pattern = /@([^<>]+)/
 
-    # Replace @mentions with highlighted spans using inline styles
-    html_content.gsub(mention_pattern) do |match|
-      username = $1
-      "<span class=\"mention\" style=\"background-color: #0d9488; color: white; padding: 2px 6px; border-radius: 4px; font-weight: 500; font-size: 0.875rem; display: inline-block;\">@#{username}</span>"
-    end.html_safe
+    # Find all text nodes and process mentions that aren't already inside mention spans
+    # We need to collect nodes first because modifying during traversal can cause issues
+    text_nodes_to_process = []
+    doc.traverse do |node|
+      next unless node.text?
+      next if node.ancestors.any? { |ancestor| ancestor.element? && ancestor["class"]&.include?("mention") }
+      text_nodes_to_process << node if node.content.match?(mention_pattern)
+    end
+
+    # Process each text node
+    text_nodes_to_process.each do |node|
+      # Replace @mentions in this text node
+      new_content = node.content.gsub(mention_pattern) do |match|
+        username = $1
+        "<span class=\"mention\">@#{username}</span>"
+      end
+
+      # If content changed, replace the text node with the new HTML
+      if new_content != node.content
+        # Parse the new content and replace the text node
+        fragment = Nokogiri::HTML::DocumentFragment.parse(new_content)
+        # Replace the text node with all children from the fragment
+        fragment.children.reverse.each do |child|
+          node.add_next_sibling(child)
+        end
+        node.remove
+      end
+    end
+
+    doc.to_html.html_safe
   end
 
   def reactions_for_message(message)

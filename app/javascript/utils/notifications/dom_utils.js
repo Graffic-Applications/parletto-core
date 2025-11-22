@@ -19,9 +19,9 @@ export function findThreadBadge(rootMessageId) {
   );
   if (!threadLinkContainer) return null;
 
-  const btn = threadLinkContainer.querySelector(
-    "button[data-controller*='thread-panel']"
-  );
+  // React Message component uses onClick handler, not Stimulus controller
+  // Look for any button in the thread link container (React Message creates the button)
+  const btn = threadLinkContainer.querySelector("button");
   if (!btn) return null;
 
   return btn.querySelector("span.inline-flex.bg-teal-600");
@@ -77,9 +77,9 @@ export function getThreadButton(rootMessageId) {
   );
   if (!threadLinkContainer) return null;
 
-  return threadLinkContainer.querySelector(
-    "button[data-controller*='thread-panel']"
-  );
+  // React Message component uses onClick handler, not Stimulus controller
+  // Look for any button in the thread link container (React Message creates the button)
+  return threadLinkContainer.querySelector("button");
 }
 
 /**
@@ -117,23 +117,6 @@ export function getCurrentChannelId(application) {
   // Fallback: try to extract from URL
   const pathMatch = window.location.pathname.match(/\/channels\/(\d+)/);
   return pathMatch ? parseInt(pathMatch[1]) : null;
-}
-
-/**
- * Finds the message list controller element.
- * @param {object} application - The Stimulus application instance
- * @returns {object|null} The message list controller or null if not found
- */
-export function getMessageListController(application) {
-  const messageListElement = document.querySelector(
-    '[data-controller*="message-list"]'
-  );
-  if (!messageListElement) return null;
-
-  return application.getControllerForElementAndIdentifier(
-    messageListElement,
-    "message-list"
-  );
 }
 
 /**

@@ -204,7 +204,10 @@ trix-editor a:hover {
 /* Only apply to non-preview attachments (files, PDFs, etc.) */
 trix-editor figure.attachment.attachment--file,
 trix-editor figure.attachment.attachment--pdf,
-trix-editor figure.attachment[data-trix-attachment]:not(.attachment--preview) {
+trix-editor
+  figure.attachment[data-trix-attachment]:not(.attachment--preview):not(
+    [data-trix-content-type="text/x-mention"]
+  ) {
   display: inline-flex !important;
   align-items: center !important;
   gap: 0.5rem !important;

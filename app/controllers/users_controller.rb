@@ -4,6 +4,7 @@ class UsersController < ApplicationController
   def new
     @user = User.new
     @invitation_token = params[:invitation_token]
+    render html: "", layout: "react"
   end
 
   def create
@@ -14,22 +15,37 @@ class UsersController < ApplicationController
       start_new_session_for @user
 
       # Handle invitation acceptance if token is provided
-      if @invitation_token.present?
+      redirect_url = if @invitation_token.present?
         invitation = OrganizationInvitation.find_by(token: @invitation_token)
         if invitation && !invitation.accepted? && !invitation.expired?
           invitation.accept!(@user)
-          flash[:success] = "Welcome to Parletto, #{@user.name}! You've joined #{invitation.organization.name}."
-          redirect_to channels_path
+          channels_path
         else
-          flash[:success] = "Welcome to Parletto, #{@user.name}!"
-          redirect_to onboarding_organizations_path
+          onboarding_organizations_path
         end
       else
-        flash[:success] = "Welcome to Parletto, #{@user.name}!"
-        redirect_to onboarding_organizations_path
+        onboarding_organizations_path
+      end
+
+      respond_to do |format|
+        format.html do
+          flash[:success] = "Welcome to Parletto, #{@user.name}!"
+          redirect_to redirect_url
+        end
+        format.json do
+          render json: {
+            success: true,
+            user: @user,
+            redirect_url: redirect_url,
+            message: "Welcome to Parletto, #{@user.name}!"
+          }
+        end
       end
     else
-      render :new
+      respond_to do |format|
+        format.html { render :new, layout: "react" }
+        format.json { render json: { success: false, errors: @user.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
   end
 

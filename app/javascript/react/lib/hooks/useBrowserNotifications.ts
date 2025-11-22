@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { BrowserNotifications } from "../utils/browserNotifications";
+import { NotificationData } from "./useNotificationsChannel";
+import { useThreadPanel } from "../../contexts/ThreadPanelContext";
+
+/**
+ * Hook to handle browser notifications for WebSocket notifications.
+ * Shows notifications when:
+ * - User is not viewing the channel/thread
+ * - Page is not in focus
+ * - Browser notifications are enabled
+ */
+export const useBrowserNotifications = () => {
+  const location = useLocation();
+  const currentChannelIdRef = useRef<number | null>(null);
+  const { openThreadId, channelId: contextChannelId } = useThreadPanel();
+
+  // Update current channel ID from URL
+  useEffect(() => {
+    const match = location.pathname.match(/\/channels\/(\d+)/);
+    currentChannelIdRef.current = match ? parseInt(match[1], 10) : null;
+  }, [location.pathname]);
+
+  // Check if user is viewing the channel/thread
+  const isViewingChannelOrThread = useCallback(
+    (data: NotificationData, rootMessageId?: number): boolean => {
+      if (!data.channel_id) return false;
+
+      const isViewingChannel =
+        currentChannelIdRef.current?.toString() === data.channel_id.toString();
+
+      if (!isViewingChannel) return false;
+
+      // Check if viewing a thread via URL
+      const threadMatch = location.pathname.match(
+        /\/channels\/\d+\/threads\/(\d+)/
+      );
+      const urlThreadId = threadMatch ? parseInt(threadMatch[1], 10) : null;
+
+      // If it's a thread notification, also check if thread panel is open or URL matches
+      if (rootMessageId) {
+        // Check if thread is open via context (portal) or URL
+        const isThreadOpen =
+          (openThreadId === rootMessageId &&
+            contextChannelId?.toString() === data.channel_id.toString()) ||
+          urlThreadId === rootMessageId;
+        return isThreadOpen;
+      }
+
+      return true;
+    },
+    [openThreadId, contextChannelId, location.pathname]
+  );
+
+  // Check if page is in focus
+  const isPageInFocus = useCallback((): boolean => {
+    return document.visibilityState === "visible";
+  }, []);
+
+  // Check if browser notifications are enabled
+  const areBrowserNotificationsEnabled = useCallback((): boolean => {
+    return "Notification" in window && Notification.permission === "granted";
+  }, []);
+
+  // Show browser notification for new message
+  const showNewMessageNotification = useCallback(
+    (data: NotificationData) => {
+      if (!areBrowserNotificationsEnabled()) return;
+      if (isViewingChannelOrThread(data)) return;
+      if (isPageInFocus()) return;
+
+      const isDM = data.channel_kind === "dm" || data.channel_kind === 2;
+      const title = isDM
+        ? data.sender_name || "New message"
+        : `New message in ${data.channel_name || "Channel"}`;
+      const body = `${data.sender_name || "Someone"}: ${
+        data.message_preview || ""
+      }`;
+
+      BrowserNotifications.showNotification(title, {
+        body: body,
+        tag: `channel-${data.channel_id}`, // Replace notifications for same channel
+        data: {
+          channelId: data.channel_id,
+        },
+      });
+    },
+    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+  );
+
+  // Show browser notification for mention
+  const showMentionNotification = useCallback(
+    (data: NotificationData) => {
+      if (!areBrowserNotificationsEnabled()) return;
+      if (isViewingChannelOrThread(data)) return;
+      if (isPageInFocus()) return;
+
+      // Always show browser notification for mentions (even if muted)
+      const title = `${data.sender_name || "Someone"} mentioned you in ${
+        data.channel_name || "Channel"
+      }`;
+      const body = data.message_preview || "";
+
+      BrowserNotifications.showNotification(title, {
+        body: body,
+        tag: `mention-${data.channel_id}`, // Replace notifications for same channel
+        data: {
+          channelId: data.channel_id,
+        },
+      });
+    },
+    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+  );
+
+  // Show browser notification for thread reply
+  const showThreadReplyNotification = useCallback(
+    (data: NotificationData) => {
+      if (!areBrowserNotificationsEnabled()) return;
+      if (isViewingChannelOrThread(data, data.root_message_id)) return;
+      if (isPageInFocus()) return;
+
+      const title = `New comment on thread in ${
+        data.channel_name || "Channel"
+      }`;
+      const body = `${data.sender_name || "Someone"}: ${
+        data.message_preview || ""
+      }`;
+
+      BrowserNotifications.showNotification(title, {
+        body: body,
+        tag: `thread-${data.root_message_id}`, // Replace notifications for same thread
+        data: {
+          channelId: data.channel_id,
+          rootMessageId: data.root_message_id,
+        },
+      });
+    },
+    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+  );
+
+  // Handle browser notifications based on notification type
+  const handleBrowserNotification = useCallback(
+    (data: NotificationData) => {
+      if (data.type === "mention") {
+        showMentionNotification(data);
+      } else if (data.type === "thread_reply") {
+        showThreadReplyNotification(data);
+      } else if (data.type === "new_message" || data.type === "own_message") {
+        showNewMessageNotification(data);
+      }
+      // Note: message_edit, message_delete, reaction_update don't show browser notifications
+    },
+    [
+      showMentionNotification,
+      showThreadReplyNotification,
+      showNewMessageNotification,
+    ]
+  );
+
+  return {
+    handleBrowserNotification,
+  };
+};

@@ -85,3 +85,5 @@ group :test do
 end
 
 gem "lucide-rails", "~> 0.7.1"
+
+gem "vite_rails", "~> 3.0"

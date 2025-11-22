@@ -1,0 +1,310 @@
+module Api
+  module V1
+    class OrganizationsController < BaseController
+      before_action :require_login
+      before_action :set_organization, only: [:show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role]
+
+      def index
+        organizations = current_user.organizations.order(:name)
+        render json: { organizations: organizations.map { |o| organization_json(o) } }
+      end
+
+      def show
+        render json: { organization: organization_json(@organization) }
+      end
+
+      def create
+        organization = current_user.organizations.build(organization_params)
+        
+        if organization.save
+          # Make user owner
+          OrganizationMembership.create!(
+            organization: organization,
+            user: current_user,
+            role: :owner
+          )
+          
+          # Set as current organization
+          session[:current_organization_id] = organization.id
+          session.delete(:last_channel_id) # Clear last channel when creating new organization
+          
+          render json: { success: true, organization: organization_json(organization) }
+        else
+          render json: { errors: organization.errors.full_messages }, status: :unprocessable_entity
+        end
+      end
+
+      def switch
+        unless current_user.member_of?(@organization)
+          return render json: { error: "Not a member" }, status: :forbidden
+        end
+
+        session[:current_organization_id] = @organization.id
+        render json: { success: true, organization: organization_json(@organization) }
+      end
+
+      def upload_icon
+        if params[:icon].present?
+          @organization.icon.attach(params[:icon])
+          if @organization.icon.attached?
+            url = PresignedUrlService.generate_for_organization_icon(organization: @organization)&.dig(:url)
+            render json: { success: true, icon_url: url }
+          else
+            render json: { errors: ["Failed to upload icon"] }, status: :unprocessable_entity
+          end
+        else
+          render json: { errors: ["No icon provided"] }, status: :unprocessable_entity
+        end
+      end
+
+      def members
+        # Check membership directly - reload to avoid caching issues
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        # Check if user is an owner
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can view members" }, status: :forbidden
+        end
+
+        members = @organization.users.includes(:organization_memberships, photo_attachment: :blob)
+        pending_invitations = @organization.pending_invitations.includes(:invited_by)
+        expired_invitations = @organization.expired_invitations.includes(:invited_by)
+
+        render json: {
+          members: members.map { |m| member_json(m, @organization) },
+          pending_invitations: pending_invitations.map { |i| invitation_json(i) },
+          expired_invitations: expired_invitations.map { |i| invitation_json(i) }
+        }
+      end
+
+      def invite_member
+        # Check membership and ownership
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can invite members" }, status: :forbidden
+        end
+
+        invitation = @organization.organization_invitations.build(invitation_params)
+        invitation.invited_by = current_user
+
+        if invitation.save
+          OrganizationInvitationMailer.invitation_email(invitation).deliver_now
+          render json: {
+            success: true,
+            message: "Invitation sent to #{invitation.email}!",
+            invitation: invitation_json(invitation)
+          }
+        else
+          render json: {
+            errors: invitation.errors.full_messages
+          }, status: :unprocessable_entity
+        end
+      end
+
+      def rescind_invitation
+        # Check membership and ownership
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can rescind invitations" }, status: :forbidden
+        end
+
+        invitation = @organization.organization_invitations.find(params[:invitation_id])
+        email = invitation.email
+
+        if invitation.accepted?
+          return render json: {
+            errors: ["Cannot rescind an invitation that has already been accepted."]
+          }, status: :unprocessable_entity
+        end
+
+        if invitation.destroy
+          render json: {
+            success: true,
+            message: "Invitation to #{email} has been rescinded."
+          }
+        else
+          render json: {
+            errors: ["Failed to rescind invitation."]
+          }, status: :unprocessable_entity
+        end
+      end
+
+      def resend_invitation
+        # Check membership and ownership
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can resend invitations" }, status: :forbidden
+        end
+
+        invitation = @organization.organization_invitations.find(params[:invitation_id])
+
+        if invitation.resend!
+          render json: {
+            success: true,
+            message: "Invitation resent to #{invitation.email}!"
+          }
+        else
+          render json: {
+            errors: ["Failed to resend invitation."]
+          }, status: :unprocessable_entity
+        end
+      end
+
+      def remove_member
+        # Check membership and ownership
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can remove members" }, status: :forbidden
+        end
+
+        user = User.find(params[:user_id])
+        user_membership = user.organization_membership_for(@organization)
+
+        unless user_membership
+          return render json: {
+            errors: ["Member not found in this organization."]
+          }, status: :not_found
+        end
+
+        if user_membership.destroy
+          render json: {
+            success: true,
+            message: "#{user.name} has been removed from the organization."
+          }
+        else
+          render json: {
+            errors: ["Failed to remove member."]
+          }, status: :unprocessable_entity
+        end
+      end
+
+      def update_member_role
+        # Check membership and ownership
+        membership = current_user.organization_memberships.find_by(organization: @organization)
+        
+        unless membership
+          return render json: { error: "Not a member of this organization" }, status: :forbidden
+        end
+
+        unless membership.role == "owner"
+          return render json: { error: "Only organization owners can update member roles" }, status: :forbidden
+        end
+
+        user = User.find(params[:user_id])
+        user_membership = user.organization_membership_for(@organization)
+        new_role = params[:role]
+
+        # Validate role parameter
+        unless %w[owner member].include?(new_role)
+          return render json: {
+            errors: ["Invalid role specified."]
+          }, status: :unprocessable_entity
+        end
+
+        # Ensure membership exists and belongs to this organization
+        unless user_membership
+          return render json: {
+            errors: ["Member not found in this organization."]
+          }, status: :not_found
+        end
+
+        # Prevent downgrading the last owner
+        if user_membership.owner? && new_role == "member" && @organization.owners.count <= 1
+          return render json: {
+            errors: ["Cannot remove the last owner from the organization."]
+          }, status: :unprocessable_entity
+        end
+
+        if user_membership.update(role: new_role)
+          role_display = new_role == "owner" ? "admin" : "member"
+          render json: {
+            success: true,
+            message: "#{user.name} has been upgraded to #{role_display}."
+          }
+        else
+          render json: {
+            errors: user_membership.errors.full_messages
+          }, status: :unprocessable_entity
+        end
+      end
+
+      private
+
+      def set_organization
+        @organization = Organization.find(params[:id])
+      end
+
+      def organization_params
+        params.require(:organization).permit(:name)
+      end
+
+      def invitation_params
+        params.require(:organization_invitation).permit(:email)
+      end
+
+      def organization_json(organization)
+        membership = current_user.organization_membership_for(organization)
+        {
+          id: organization.id,
+          name: organization.name,
+          description: organization.description,
+          icon_url: organization.icon.attached? ? PresignedUrlService.generate_for_organization_icon(organization: organization)&.dig(:url) : nil,
+          user_role: membership&.role,
+          created_at: organization.created_at.iso8601,
+          updated_at: organization.updated_at.iso8601
+        }
+      end
+
+      def member_json(user, organization)
+        membership = user.organization_membership_for(organization)
+        photo_url = if user.photo.attached?
+          PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url)
+        end
+
+        {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          photo_url: photo_url,
+          role: membership&.role || 'member',
+          joined_at: membership&.created_at&.iso8601
+        }
+      end
+
+      def invitation_json(invitation)
+        {
+          id: invitation.id,
+          email: invitation.email,
+          invited_by_name: invitation.invited_by.name,
+          created_at: invitation.created_at.iso8601,
+          expires_at: invitation.expires_at.iso8601
+        }
+      end
+    end
+  end
+end
+

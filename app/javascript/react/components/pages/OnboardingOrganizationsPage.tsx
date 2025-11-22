@@ -1,0 +1,157 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { organizationsService, Organization } from '../../lib/services/organizations';
+import api from '../../lib/api';
+
+interface InvitedOrganization extends Organization {
+  invitation_id?: number;
+}
+
+export const OnboardingOrganizationsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [invitedOrganizations, setInvitedOrganizations] = useState<InvitedOrganization[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        // Fetch user's organizations
+        const orgsResponse = await organizationsService.list();
+        setOrganizations(orgsResponse.organizations);
+
+        // Fetch invited organizations - we'll need to make a direct API call
+        // since there's no service method for this yet
+        const invitationsResponse = await api.get<{ organizations: InvitedOrganization[] }>('/onboarding/organizations');
+        setInvitedOrganizations(invitationsResponse.organizations || []);
+
+        // If no organizations and no invitations, redirect to create
+        if (orgsResponse.organizations.length === 0 && (invitationsResponse.organizations || []).length === 0) {
+          navigate('/onboarding/organizations/create');
+        }
+      } catch (error) {
+        console.error('Failed to fetch organizations:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [navigate]);
+
+  const handleAcceptInvitation = async (organizationId: number) => {
+    try {
+      const formData = new FormData();
+      const response = await fetch(`/onboarding/organizations/${organizationId}/accept_invitation`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+        headers: {
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+        },
+        redirect: 'manual',
+      });
+
+      if (response.status === 302 || response.status === 303) {
+        const location = response.headers.get('Location') || '';
+        const locationPath = location.startsWith('http') 
+          ? new URL(location).pathname 
+          : location;
+        navigate(locationPath || '/');
+      } else if (response.ok) {
+        navigate('/');
+      }
+    } catch (error) {
+      console.error('Failed to accept invitation:', error);
+    }
+  };
+
+  const handleGoToOrganization = () => {
+    navigate('/');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-600">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gray-900">Welcome to Parletto!</h1>
+          <p className="mt-2 text-sm text-gray-600">Choose an organization to join</p>
+        </div>
+      </div>
+
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
+          <div className="space-y-6">
+            {/* Organizations You're Invited To */}
+            {invitedOrganizations.length > 0 && (
+              <div>
+                <h2 className="text-lg font-medium text-gray-900 mb-4">Organizations You're Invited To</h2>
+                <div className="space-y-3">
+                  {invitedOrganizations.map((organization) => (
+                    <div key={organization.id} className="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg">
+                      <div>
+                        <div className="font-medium text-gray-900">{organization.name}</div>
+                        <div className="text-sm text-gray-500">{organization.member_count || 0} member{(organization.member_count || 0) !== 1 ? 's' : ''}</div>
+                      </div>
+                      <button
+                        onClick={() => handleAcceptInvitation(organization.id)}
+                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+                      >
+                        Accept Invitation
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Organizations You're Already A Member Of */}
+            {organizations.length > 0 && (
+              <div>
+                <h2 className="text-lg font-medium text-gray-900 mb-4">Your Organizations</h2>
+                <div className="space-y-3">
+                  {organizations.map((organization) => (
+                    <div key={organization.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <div>
+                        <div className="font-medium text-gray-900">{organization.name}</div>
+                        <div className="text-sm text-gray-500">{organization.member_count || 0} member{(organization.member_count || 0) !== 1 ? 's' : ''}</div>
+                      </div>
+                      <button
+                        onClick={handleGoToOrganization}
+                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+                      >
+                        Go to Organization
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Create New Organization Option */}
+            <div className="border-t border-gray-200 pt-6">
+              <div className="text-center">
+                <p className="text-sm text-gray-600 mb-4">Don't see your organization?</p>
+                <Link
+                  to="/onboarding/organizations/create"
+                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors inline-block"
+                >
+                  Create New Organization
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+

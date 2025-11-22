@@ -27,19 +27,27 @@ class User < ApplicationRecord
   normalizes :email, with: ->(e) { e.strip.downcase }
 
   # Get unread counts for all channels this user is a member of
+  # Excludes muted channels (muted channels don't show badges)
   def unread_counts_for_channels
     channel_memberships.includes(:channel).each_with_object({}) do |membership, counts|
-      counts[membership.channel.id] = membership.unread_count
+      # Only include non-muted channels in the counts
+      unless membership.muted
+        counts[membership.channel.id] = membership.unread_count
+      end
     end
   end
 
   # Get unread counts grouped by organization
+  # Excludes muted channels (muted channels don't contribute to organization badges)
   def unread_counts_for_organizations
     channel_memberships
       .includes(channel: :organization)
       .each_with_object({}) do |membership, org_counts|
-        org_id = membership.channel.organization_id
-        org_counts[org_id] = (org_counts[org_id] || 0) + membership.unread_count
+        # Only include non-muted channels in the organization counts
+        unless membership.muted
+          org_id = membership.channel.organization_id
+          org_counts[org_id] = (org_counts[org_id] || 0) + membership.unread_count
+        end
       end
   end
 

@@ -64,7 +64,40 @@ class ThreadReplyService
 
     # Reload root message to get updated replies_count from counter_cache
     @root_message.reload
-    updated_replies_count = @root_message.replies_count
+
+    # Debug logging to understand the count discrepancy
+    counter_cache_count = @root_message.replies_count
+    all_replies_count = @root_message.replies.count
+    not_deleted_replies_count = @root_message.replies.not_deleted.count
+    all_replies_ids = @root_message.replies.pluck(:id)
+    root_message_id = @root_message.id
+    new_reply_id = @message.id
+
+    # Check if root message is somehow included in replies
+    root_included = all_replies_ids.include?(root_message_id)
+
+    # Also check the SQL query being generated
+    replies_sql = @root_message.replies.to_sql
+
+    Rails.logger.info "[ThreadReplyService] Reply count calculation for root_message_id=#{root_id}, new_reply_id=#{new_reply_id}:"
+    Rails.logger.info "  - counter_cache (replies_count column): #{counter_cache_count}"
+    Rails.logger.info "  - all_replies.count: #{all_replies_count}"
+    Rails.logger.info "  - not_deleted_replies.count: #{not_deleted_replies_count}"
+    Rails.logger.info "  - root_message.id: #{root_message_id}"
+    Rails.logger.info "  - new_reply.id: #{new_reply_id}"
+    Rails.logger.info "  - new_reply.thread_root_id: #{@message.thread_root_id}"
+    Rails.logger.info "  - all_reply_ids: #{all_replies_ids.inspect}"
+    Rails.logger.info "  - root_message included in replies? #{root_included}"
+    Rails.logger.info "  - replies SQL: #{replies_sql}"
+
+    # Use the actual count from the database to ensure accuracy
+    # The counter_cache should be accurate, but we'll verify by counting non-deleted replies
+    actual_replies_count = not_deleted_replies_count
+    # Use the counter_cache value, but if there's a discrepancy, use the actual count
+    # This handles edge cases where counter_cache might be slightly out of sync
+    updated_replies_count = actual_replies_count
+
+    Rails.logger.info "  - final updated_replies_count being sent: #{updated_replies_count}"
 
     # Track which users we've already notified to avoid duplicates
     notified_user_ids = []
@@ -86,14 +119,8 @@ class ThreadReplyService
           replies_count: updated_replies_count
         })
 
-        # Send updated unread count for this thread (sender's unread count is 0, but we need to update the badge)
-        NotificationBroadcaster.deliver(user: tp.user, payload: {
-          type: "thread_unread_counts",
-          root_message_id: root_id,
-          unread_count: tp.reload.unread_count,
-          channel_id: @message.channel.id,
-          replies_count: updated_replies_count
-        })
+        # Don't send thread_unread_counts for sender (their unread count is always 0)
+        # The badge should not appear for the sender
       else
         # Check if user is mentioned in the reply (mentions bypass mute)
         is_mentioned = @message.mentions.exists?(user: tp.user)
@@ -149,6 +176,34 @@ class ThreadReplyService
       # Skip if we already notified this user (they're a participant)
       next if notified_user_ids.include?(membership.user_id)
 
+      # Create ThreadParticipation for non-participants so they can see unread badges
+      # The unread count callback already ran, but it only increments for existing participants
+      # So for new participations, we need to manually set the unread count
+      participation = ThreadParticipation.find_by(
+        user: membership.user,
+        root_message: @root_message
+      )
+
+      if participation.nil?
+        # New participation: create it with unread count set appropriately
+        participation = ThreadParticipation.create!(
+          user: membership.user,
+          root_message: @root_message,
+          unread_count: membership.user_id == @message.user_id ? 0 : 1,
+          muted: false
+        )
+      else
+        # Participation already existed, so the callback should have incremented it
+        # Reload to get the latest count
+        participation.reload
+        # If for some reason the callback didn't increment it (shouldn't happen, but be safe),
+        # increment it now (unless user is the sender)
+        if membership.user_id != @message.user_id && participation.unread_count == 0
+          participation.increment!(:unread_count)
+          participation.reload
+        end
+      end
+
       # Notify all channel members about the thread count update
       # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button
       NotificationBroadcaster.deliver(user: membership.user, payload: {
@@ -162,16 +217,26 @@ class ThreadReplyService
         message_html: reply_html,
         replies_count: updated_replies_count
       })
+
+      # Send thread_unread_counts notification so the unread badge appears
+      # Only send if unread_count > 0 and thread is not muted (don't show badge for sender, when count is 0, or when muted)
+      if participation.unread_count > 0 && !participation.muted
+        NotificationBroadcaster.deliver(user: membership.user, payload: {
+          type: "thread_unread_counts",
+          root_message_id: root_id,
+          unread_count: participation.unread_count,
+          channel_id: @message.channel.id,
+          replies_count: updated_replies_count
+        })
+      end
     end
   end
 
   def render_message(message)
-    # Time.zone should already be set by the controller's before_action
-    ensure_timezone_set
-    ApplicationController.render(
-      partial: "messages/message",
-      locals: { message: message }
-    )
+    # NOTE: Since we're using React for message rendering, we don't need server-rendered HTML
+    # The JavaScript notification strategies will handle rendering via React components
+    # Return empty string as fallback for backward compatibility
+    ""
   end
 
   def ensure_timezone_set

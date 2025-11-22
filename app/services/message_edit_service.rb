@@ -88,29 +88,15 @@ class MessageEditService
   end
 
   def broadcast_edit_update
-    # Ensure timezone is set for rendering
-    ensure_timezone_set
-    # Render updated message HTML
-    message_html = ApplicationController.render(
-      partial: "messages/message",
-      locals: { message: @message }
-    )
-
     # Broadcast to all organization members
+    # Frontend will reload the message from the API, so we only need to send IDs
     @organization.users.find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "message_edit",
         message_id: @message.id,
-        channel_id: @message.channel.id,
-        message_html: message_html
+        channel_id: @message.channel.id
       })
     end
-  end
-
-  def ensure_timezone_set
-    # If Time.zone is not set (e.g., in background jobs), default to UTC
-    # In normal request flow, Time.zone is set by ApplicationController#set_time_zone
-    Time.zone ||= "UTC"
   end
 
   class Result

@@ -1,0 +1,300 @@
+import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
+import { useAuth } from "../../contexts/AuthContext";
+import { usersService } from "../../lib/services/users";
+
+export const UserSettingsForm: React.FC = () => {
+  const { user, refreshUser } = useAuth();
+  const [name, setName] = useState(user?.name || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [description, setDescription] = useState(user?.description || "");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(
+    user?.photo_url || null
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name || "");
+      setEmail(user.email || "");
+      setDescription(user.description || "");
+      setPhotoUrl(user.photo_url || null);
+    }
+  }, [user]);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file
+    if (!file.type.startsWith("image/")) {
+      setErrors({ photo: "Please select an image file." });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErrors({ photo: "File size must be less than 5MB." });
+      return;
+    }
+
+    // Show preview
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPhotoUrl(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+
+    // Hide error
+    setErrors((prev) => {
+      const { photo, ...rest } = prev;
+      return rest;
+    });
+
+    // Show progress
+    setUploading(true);
+    setUploadProgress(0);
+
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+
+      // Simulate progress
+      setUploadProgress(50);
+
+      const response = await usersService.uploadPhoto(file);
+
+      setUploadProgress(100);
+      setPhotoUrl(response.photo_url);
+
+      // Refresh user to get updated photo - this will automatically update all React components
+      await refreshUser();
+
+      // Hide progress after a delay
+      setTimeout(() => {
+        setUploading(false);
+        setUploadProgress(0);
+      }, 1000);
+    } catch (error: any) {
+      console.error("Upload error:", error);
+      setErrors({
+        photo: error.message || "Failed to upload photo. Please try again.",
+      });
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    setSubmitting(true);
+
+    try {
+      await usersService.update({
+        name: name.trim(),
+        email: email.trim(),
+        description: description.trim() || undefined,
+      });
+      toast.success("Profile updated successfully");
+      await refreshUser();
+    } catch (err: any) {
+      if (err.data?.errors) {
+        const errorObj: Record<string, string> = {};
+        let generalError: string | null = null;
+        if (Array.isArray(err.data.errors)) {
+          err.data.errors.forEach((error: string) => {
+            // Try to extract field name from error message
+            if (error.includes("name")) errorObj.name = error;
+            else if (error.includes("email")) errorObj.email = error;
+            else if (error.includes("description"))
+              errorObj.description = error;
+            else {
+              generalError = error;
+              errorObj.general = error;
+            }
+          });
+        }
+        setErrors(errorObj);
+        if (generalError) {
+          toast.error(generalError);
+        }
+      } else {
+        const errorMessage = err.message || "Failed to update settings";
+        setErrors({ general: errorMessage });
+        toast.error(errorMessage);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="p-6">
+      <div className="max-w-4xl">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-gray-900">About Me</h2>
+          <p className="text-gray-600 mt-2">
+            Manage your profile information and account settings.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-6">
+            {/* Profile Photo */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Profile Photo
+              </label>
+              <div className="flex items-center space-x-6">
+                <div className="flex-shrink-0">
+                  <div className="w-24 h-24 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-gray-200">
+                    {photoUrl ? (
+                      <img
+                        src={photoUrl}
+                        alt="Profile photo"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-3xl font-semibold text-gray-400">
+                        {user?.name?.charAt(0).toUpperCase() || "U"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-1">
+                  <label htmlFor="photo-upload" className="block">
+                    <input
+                      type="file"
+                      id="photo-upload"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                    <span className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-md transition-colors cursor-pointer">
+                      <svg
+                        className="w-5 h-5 mr-2"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                        ></path>
+                      </svg>
+                      Upload Photo
+                    </span>
+                  </label>
+                  <p className="text-xs text-gray-500 mt-2">
+                    Recommended size: 512x512 pixels. Maximum file size: 5MB.
+                  </p>
+                  {uploading && (
+                    <div className="mt-3">
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className="bg-teal-600 h-2 rounded-full transition-all duration-300"
+                          style={{ width: `${uploadProgress}%` }}
+                        ></div>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">Uploading...</p>
+                    </div>
+                  )}
+                  {errors.photo && (
+                    <div className="mt-2 text-sm text-red-600">
+                      {errors.photo}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Display Name */}
+            <div>
+              <label
+                htmlFor="user_name"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Display Name
+              </label>
+              <input
+                type="text"
+                id="user_name"
+                name="user[name]"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                placeholder="Enter your name"
+              />
+              {errors.name && (
+                <p className="mt-2 text-sm text-red-600">{errors.name}</p>
+              )}
+            </div>
+
+            {/* Email */}
+            <div>
+              <label
+                htmlFor="user_email"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Email
+              </label>
+              <input
+                type="email"
+                id="user_email"
+                name="user[email]"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                placeholder="Enter your email"
+              />
+              {errors.email && (
+                <p className="mt-2 text-sm text-red-600">{errors.email}</p>
+              )}
+            </div>
+
+            {/* Description */}
+            <div>
+              <label
+                htmlFor="user_description"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Description
+              </label>
+              <textarea
+                id="user_description"
+                name="user[description]"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                placeholder="Tell others about yourself (optional)"
+              />
+              {errors.description && (
+                <p className="mt-2 text-sm text-red-600">
+                  {errors.description}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center justify-end pt-6 border-t border-gray-200">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {submitting ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

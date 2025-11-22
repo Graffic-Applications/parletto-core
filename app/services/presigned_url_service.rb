@@ -18,8 +18,8 @@ class PresignedUrlService
     elsif resource.respond_to?(:client)
                   resource.client
     else
-                  # Create a new client with service configuration
-                  Aws::S3::Client.new(
+      # Create a new client with service configuration
+      Aws::S3::Client.new(
                     access_key_id: service.public_send(:access_key_id),
                     secret_access_key: service.public_send(:secret_access_key),
                     region: service.public_send(:region),

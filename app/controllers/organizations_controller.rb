@@ -7,7 +7,7 @@ class OrganizationsController < ApplicationController
     @organization = Organization.new
 
     respond_to do |format|
-      format.html { render layout: false }
+      format.html { head :not_acceptable } # HTML rendering handled by React
       format.json { render json: @organization }
     end
   end
@@ -30,7 +30,7 @@ class OrganizationsController < ApplicationController
       end
     else
       respond_to do |format|
-        format.html { render :new, layout: false }
+        format.html { head :unprocessable_entity } # HTML rendering handled by React
         format.json { render_error(errors: @organization.errors.full_messages) }
       end
     end
@@ -38,7 +38,10 @@ class OrganizationsController < ApplicationController
 
   def show
     # Redirect to the new organization settings
-    redirect_to organization_organization_settings_path(@organization)
+    respond_to do |format|
+      format.html { redirect_to organization_organization_settings_path(@organization) }
+      format.json { render json: { success: true, redirect_url: organization_organization_settings_path(@organization) } }
+    end
   end
 
   def switch

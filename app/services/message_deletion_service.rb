@@ -29,18 +29,13 @@ class MessageDeletionService
   private
 
   def broadcast_deletion
-    # Render updated message HTML for each user (admin vs regular user)
+    # Broadcast deletion notification to all organization users
+    # Frontend will reload the message from API to get updated deleted state
     @organization.users.find_each do |user|
-      message_html = ApplicationController.render(
-        partial: "messages/message",
-        locals: { message: @message, current_user: user }
-      )
-
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "message_delete",
         message_id: @message.id,
-        channel_id: @message.channel.id,
-        message_html: message_html
+        channel_id: @message.channel.id
       })
     end
   end

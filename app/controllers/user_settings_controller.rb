@@ -1,5 +1,4 @@
 class UserSettingsController < ApplicationController
-  layout "user_settings"
   before_action :require_login
 
   def index
@@ -7,23 +6,35 @@ class UserSettingsController < ApplicationController
     @photo_url = if current_user.photo.attached?
       PresignedUrlService.generate_for_user_photo(user: current_user)
     end
+    render html: "", layout: "react"
   end
 
   def notifications
     # Render notifications settings page
+    render html: "", layout: "react"
   end
 
   def update
     if current_user.update(user_params)
-      flash[:notice] = "Profile updated successfully."
-      redirect_to user_settings_path
+      respond_to do |format|
+        format.html do
+          flash[:notice] = "Profile updated successfully."
+          redirect_to user_settings_path
+        end
+        format.json { render json: { success: true, user: current_user, message: "Profile updated successfully." } }
+      end
     else
       # Reload photo URL for the view
       @photo_url = if current_user.photo.attached?
         PresignedUrlService.generate_for_user_photo(user: current_user)
       end
-      flash.now[:alert] = current_user.errors.full_messages.join(", ")
-      render :index, status: :unprocessable_entity
+      respond_to do |format|
+        format.html do
+          flash.now[:alert] = current_user.errors.full_messages.join(", ")
+          render :index, status: :unprocessable_entity, layout: "react"
+        end
+        format.json { render json: { success: false, errors: current_user.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
   end
 

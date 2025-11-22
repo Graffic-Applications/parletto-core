@@ -1,5 +1,6 @@
 class ChannelsController < ApplicationController
   include ApplicationConstants
+  include MessagesHelper
 
   before_action :require_login
   before_action :require_organization
@@ -18,6 +19,9 @@ class ChannelsController < ApplicationController
       .not_deleted
       .where("kind = ? OR id IN (?)", Channel.kinds[:public_channel], current_user.channel_memberships.select(:channel_id))
       .order(:name)
+
+    # Use React layout for SPA
+    render html: "", layout: "react"
   end
 
   def show
@@ -26,12 +30,20 @@ class ChannelsController < ApplicationController
 
     # Check if channel is deleted
     if @channel.deleted?
-      redirect_to channels_path, alert: "This channel has been deleted." and return
+      respond_to do |format|
+        format.html { redirect_to channels_path, alert: "This channel has been deleted." }
+        format.json { render json: { success: false, errors: [ "This channel has been deleted." ] }, status: :gone }
+      end
+      return
     end
 
     membership = @channel.channel_memberships.find_by(user_id: current_user.id)
     unless membership
-      redirect_to channels_path, alert: "You don't have access to this channel." and return
+      respond_to do |format|
+        format.html { redirect_to channels_path, alert: "You don't have access to this channel." }
+        format.json { render json: { success: false, errors: [ "You don't have access to this channel." ] }, status: :forbidden }
+      end
+      return
     end
 
     @last_read_at = membership.last_read_at
@@ -51,6 +63,9 @@ class ChannelsController < ApplicationController
       candidate = @channel.messages.find_by(id: params[:thread])
       @open_thread_root_id = candidate&.thread_root_id.nil? ? candidate&.id : candidate&.thread_root_id
     end
+
+    # Use React layout for SPA
+    render html: "", layout: "react"
   end
 
   def members
@@ -79,7 +94,11 @@ class ChannelsController < ApplicationController
     session[:last_channel_id] = params[:id]
     membership = @channel.channel_memberships.find_by(user_id: current_user.id)
     unless membership
-      redirect_to channels_path, alert: "You don't have access to this channel." and return
+      respond_to do |format|
+        format.html { redirect_to channels_path, alert: "You don't have access to this channel." }
+        format.json { render json: { success: false, errors: [ "You don't have access to this channel." ] }, status: :forbidden }
+      end
+      return
     end
 
     @last_read_at = membership.last_read_at
@@ -97,7 +116,7 @@ class ChannelsController < ApplicationController
     candidate = @channel.messages.find_by(id: params[:root_id])
     @open_thread_root_id = candidate&.thread_root_id.nil? ? candidate&.id : candidate&.thread_root_id
 
-    render :show
+    render html: "", layout: "react"
   end
 
   def create
@@ -150,19 +169,39 @@ class ChannelsController < ApplicationController
 
   def new
     # Renders the channel creation/search interface
+    render html: "", layout: "react"
   end
 
   def new_dm
     # Renders a composer page to pick recipients and start a DM
+    render html: "", layout: "react"
   end
 
   def dm_members
-    members = current_organization.users.where.not(id: current_user.id).select(:id, :name, :email).order(:name)
+    # Explicitly query users who have an organization_membership for the current organization
+    # This ensures we only get users from the current organization, not other organizations
+    # The join + where clause ensures we only get users from this specific organization
+    members = User.joins(:organization_memberships)
+                  .where(organization_memberships: { organization_id: current_organization.id })
+                  .where.not(id: current_user.id)
+                  .select(:id, :name, :email)
+                  .distinct
+                  .order(:name)
     render json: members
   end
 
   def check_existing_dm
-    member_ids = Array(params[:member_ids]).map(&:to_i).uniq
+    # Handle member_ids which can come as an array or hash-like params (from member_ids[0]=1&member_ids[1]=2)
+    member_ids_param = params[:member_ids]
+    if member_ids_param.respond_to?(:values)
+      # ActionController::Parameters hash-like object
+      member_ids = member_ids_param.values.map(&:to_i).uniq
+    elsif member_ids_param.is_a?(Array)
+      member_ids = member_ids_param.map(&:to_i).uniq
+    else
+      member_ids = [ member_ids_param.to_i ].uniq.reject(&:zero?)
+    end
+
     unless member_ids.include?(current_user.id)
       member_ids << current_user.id
     end
@@ -193,14 +232,13 @@ class ChannelsController < ApplicationController
       has_more_messages = oldest_message_id.present? && existing.messages.where(thread_root_id: nil).where("id < ?", oldest_message_id).exists?
       show_new_messages_demarcation = last_read_at.present? && existing.messages.where(thread_root_id: nil).where("created_at > ?", last_read_at).where.not(user_id: current_user.id).exists?
 
-      # Ensure timezone is set for rendering
-      set_time_zone_for_render
-      messages_html = messages.map { |m| ApplicationController.render(partial: "messages/message", locals: { message: m }) }.join
+      # NOTE: Returns JSON with message data instead of HTML for React migration
+      messages_data = messages.map { |m| message_json_for_channel(m) }
 
       render json: {
         exists: true,
         channel_id: existing.id,
-        messages_html: messages_html,
+        messages: messages_data,
         oldest_message_id: oldest_message_id,
         has_more_messages: has_more_messages,
         show_new_messages_demarcation: show_new_messages_demarcation,
@@ -401,11 +439,39 @@ class ChannelsController < ApplicationController
     validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
 
     added_count = 0
+    newly_added_user_ids = []
     validated_member_ids.each do |user_id|
       # Skip if already a member
       next if @channel.channel_memberships.exists?(user_id: user_id)
       ChannelMembership.create!(channel: @channel, user_id: user_id)
+      newly_added_user_ids << user_id
       added_count += 1
+    end
+
+    # Broadcast new_channel notification to newly added members so they see it in their sidebar
+    if newly_added_user_ids.any?
+      newly_added_user_ids.each do |user_id|
+        user = User.find(user_id)
+        payload = {
+          type: "new_channel",
+          channel_id: @channel.id,
+          channel_name: @channel.name,
+          channel_kind: @channel.kind,
+          created_at: @channel.created_at.iso8601
+        }
+
+        # For DMs, include display name computed for this user
+        if @channel.dm?
+          other_users = @channel.users.where.not(id: user.id)
+          if other_users.size == 1
+            payload[:dm_display_name] = other_users.first.name
+          else
+            payload[:dm_display_name] = other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
+          end
+        end
+
+        NotificationBroadcaster.deliver(user: user, payload: payload)
+      end
     end
 
     respond_to do |format|
@@ -514,6 +580,34 @@ class ChannelsController < ApplicationController
 
       NotificationBroadcaster.deliver(user: user, payload: payload)
     end
+  end
+
+  def message_json_for_channel(message)
+    {
+      id: message.id,
+      content: highlight_mentions(message.get_html_content, organization: current_organization),
+      user_id: message.user_id,
+      channel_id: message.channel_id,
+      thread_root_id: message.thread_root_id,
+      created_at: message.created_at.iso8601,
+      updated_at: message.updated_at.iso8601,
+      edited: message.edited?,
+      deleted: message.deleted?,
+      deleted_at: message.deleted_at&.iso8601,
+      user: {
+        id: message.user.id,
+        name: message.user.name,
+        email: message.user.email,
+        photo_url: message.user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: message.user)&.dig(:url) : nil
+      },
+      reply_count: message.replies_count || 0,
+      reactions: message.reactions_grouped_by_emoji.map do |reaction_data|
+        {
+          emoji: reaction_data[:emoji],
+          users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
+        }
+      end
+    }
   end
 
   def calculate_channel_score(channel_name, query)

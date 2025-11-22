@@ -3,7 +3,6 @@ import { buildTrimmedSubmission } from "utils/message_submission";
 import { getCSRFToken } from "utils/csrf_token";
 import { handleShiftEnterInList } from "utils/trix_list_handler";
 import {
-  getMessageListController,
   getChannelController,
   parseHtmlElement,
   appendMessageToContainer,
@@ -253,20 +252,9 @@ export default class extends Controller {
   }
 
   removeNoMessagesPlaceholder() {
-    // Find the message-list controller to remove placeholder
-    const messageListElement = document.querySelector(
-      '[data-controller*="message-list"]'
-    );
-    if (messageListElement) {
-      const messageListController =
-        this.application.getControllerForElementAndIdentifier(
-          messageListElement,
-          "message-list"
-        );
-      if (messageListController) {
-        messageListController.removeNoMessagesPlaceholder();
-      }
-    }
+    // React MessageList component handles its own placeholder removal
+    // This method is kept for backward compatibility but does nothing
+    // since the React component manages its own state
   }
 
   scrollToBottom() {
@@ -289,36 +277,19 @@ export default class extends Controller {
   }
 
   addMessageToDOM(messageHtml) {
-    const messageListController = getMessageListController(this.application);
     const channelController = getChannelController(this.application);
 
-    if (!messageListController) {
-      // Message-list controller not found - likely on new_dm page
+    // Find the messages container - React MessageList uses #messages element
+    const messagesTarget = document.getElementById("messages");
+    if (!messagesTarget) {
+      // Messages container not found - likely on new_dm page or React hasn't rendered yet
       return;
     }
-
-    // Remove the "No messages yet" placeholder if it exists
-    messageListController.removeNoMessagesPlaceholder();
-
-    // Find the messages container - look for div containing messages or demarcation line
-    const messagesTarget = messageListController.messagesTarget;
-    // Try to find container by looking for message elements or demarcation line
-    let messagesContainer = messagesTarget.querySelector(
-      '[data-demarcation="new-messages"]'
-    )?.parentElement;
-
-    // If no demarcation line, find the div that contains message elements
-    if (!messagesContainer) {
-      const firstMessage = messagesTarget.querySelector("[data-message-id]");
-      messagesContainer = firstMessage ? firstMessage.parentElement : null;
-    }
-
-    // If still no container, find any div inside messagesTarget (messages wrapper)
-    if (!messagesContainer) {
-      messagesContainer = messagesTarget.querySelector("div");
-    }
-
-    // Final fallback: use the messagesTarget directly
+    // React MessageList renders messages directly in a div inside #messages
+    // Find the container div that holds the messages
+    let messagesContainer = messagesTarget.querySelector("div");
+    
+    // If no container div, use messagesTarget directly
     if (!messagesContainer) {
       messagesContainer = messagesTarget;
     }

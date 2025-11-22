@@ -22,34 +22,6 @@ module ApplicationHelper
     other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
   end
 
-  def dm_header_display(channel)
-    other_users = channel.users.where.not(id: current_user.id).order(:name).to_a
-
-    case other_users.size
-    when 1
-      other_users.first.name
-    when 2
-      "#{other_users.first.name} AND #{other_users.second.name}"
-    else
-      first_two = other_users.first(2)
-      remaining_count = other_users.size - 2
-      remaining_users = other_users.drop(2)
-      remaining_names = remaining_users.map(&:name).join(", ")
-
-      "#{first_two.first.name}, #{first_two.second.name}, and ".html_safe +
-      content_tag(:span,
-                   "(#{remaining_count} more people)",
-                   class: "underline cursor-help",
-                   data: {
-                     controller: "global-tooltip",
-                     global_tooltip_content_value: remaining_names,
-                     global_tooltip_position_value: "bottom",
-                     action: "mouseenter->global-tooltip#show mouseleave->global-tooltip#hide"
-                   }
-                  )
-    end
-  end
-
   def local_time_format(time, format = nil)
     return "" if time.nil?
 

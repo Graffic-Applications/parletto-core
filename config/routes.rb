@@ -43,6 +43,7 @@ Rails.application.routes.draw do
     get "settings", to: "organization_settings#index", as: "organization_settings"
     get "settings/details", to: "organization_settings#server_settings", as: "organization_settings_details"
     patch "settings/details", to: "organization_settings#update_server_settings"
+    delete "settings/details", to: "organization_settings#destroy", as: "organization_settings_destroy"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
@@ -67,17 +68,15 @@ Rails.application.routes.draw do
   resources :channels do
     # Dedicated thread deep-link: /channels/:id/threads/:root_id
     get "threads/:root_id", to: "channels#thread", as: :thread
-    resources :messages, only: [ :create, :index ] do
+    resources :messages, only: [ :index ] do
+      # NOTE: index kept for mention_autocomplete_controller.js (Phase 5.1 - not yet migrated)
+      # create, thread, replies, edit_form, edit_history removed - use API endpoints instead
       member do
-        get :thread
-        post :replies
         post :mark_read
         patch "thread/mute", to: "messages#toggle_thread_mute", as: :toggle_thread_mute
         post :reactions
         delete "reactions/:emoji", to: "messages#destroy_reaction", as: :reaction, constraints: { emoji: /[^\/]+/ }
         patch :update
-        get :edit_history
-        get :edit_form
         get :show
         delete :destroy
       end
@@ -101,6 +100,60 @@ Rails.application.routes.draw do
 
   # Mentions
   get "mentions", to: "mentions#index", as: :mentions
+
+  # API routes
+  namespace :api do
+    namespace :v1 do
+      get "users/current", to: "users#current"
+      patch "users/current", to: "users#update"
+      post "users/current/photo", to: "users#upload_photo"
+
+      resources :organizations, only: [ :index, :show, :create ] do
+        member do
+          patch :switch
+          post :icon, to: "organizations#upload_icon"
+          get :members, to: "organizations#members"
+          post :invite_member, to: "organizations#invite_member"
+          delete "invitations/:invitation_id", to: "organizations#rescind_invitation", as: "rescind_invitation"
+          post "invitations/:invitation_id/resend", to: "organizations#resend_invitation", as: "resend_invitation"
+          delete "members/:user_id", to: "organizations#remove_member", as: "remove_member"
+          patch "members/:user_id", to: "organizations#update_member_role", as: "update_member_role"
+        end
+        resources :files, only: [ :create, :destroy ] do
+          collection do
+            get :download
+          end
+        end
+      end
+
+      resources :channels, only: [ :index, :show, :create, :update, :destroy ] do
+        collection do
+          get :direct_messages
+        end
+        member do
+          patch :archive
+          patch :unarchive
+          post :join
+          delete :leave
+          patch :toggle_mute
+          get :members
+        end
+        resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
+          member do
+            get :thread
+            post :replies
+            post :mark_read
+            patch "thread/mute", to: "messages#toggle_thread_mute"
+            post :reactions
+            delete "reactions/:emoji", to: "messages#destroy_reaction", constraints: { emoji: /[^\/]+/ }
+            get :edit_history
+          end
+        end
+      end
+
+      get "mentions", to: "mentions#index"
+    end
+  end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.

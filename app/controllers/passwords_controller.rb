@@ -4,6 +4,7 @@ class PasswordsController < ApplicationController
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_password_path, alert: "Try again later." }
 
   def new
+    render html: "", layout: "react"
   end
 
   def create
@@ -11,18 +12,28 @@ class PasswordsController < ApplicationController
       PasswordsMailer.reset(user).deliver_later
     end
 
-    redirect_to new_session_path, notice: "Password reset instructions sent (if user with that email address exists)."
+    respond_to do |format|
+      format.html { redirect_to new_session_path, notice: "Password reset instructions sent (if user with that email address exists)." }
+      format.json { render json: { success: true, message: "Password reset instructions sent (if user with that email address exists).", redirect_url: new_session_path } }
+    end
   end
 
   def edit
+    render html: "", layout: "react"
   end
 
   def update
     if @user.update(params.permit(:password, :password_confirmation))
       @user.sessions.destroy_all
-      redirect_to new_session_path, notice: "Password has been reset."
+      respond_to do |format|
+        format.html { redirect_to new_session_path, notice: "Password has been reset." }
+        format.json { render json: { success: true, message: "Password has been reset.", redirect_url: new_session_path } }
+      end
     else
-      redirect_to edit_password_path(params[:token]), alert: "Passwords did not match."
+      respond_to do |format|
+        format.html { redirect_to edit_password_path(params[:token]), alert: "Passwords did not match." }
+        format.json { render json: { success: false, errors: @user.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
   end
 
@@ -30,6 +41,9 @@ class PasswordsController < ApplicationController
     def set_user_by_token
       @user = User.find_by_password_reset_token!(params[:token])
     rescue ActiveSupport::MessageVerifier::InvalidSignature
-      redirect_to new_password_path, alert: "Password reset link is invalid or has expired."
+      respond_to do |format|
+        format.html { redirect_to new_password_path, alert: "Password reset link is invalid or has expired." }
+        format.json { render json: { success: false, errors: [ "Password reset link is invalid or has expired." ] }, status: :unprocessable_entity }
+      end
     end
 end
