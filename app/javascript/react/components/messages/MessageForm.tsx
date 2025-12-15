@@ -1,43 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
+import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
-
-// Declare Stimulus global type
-declare global {
-  interface Window {
-    Stimulus?: {
-      load?: (element?: Element) => void;
-      start?: () => void;
-    };
-  }
-}
-
-// Declare trix-editor as a valid JSX element
-declare module "react" {
-  namespace JSX {
-    interface IntrinsicElements {
-      "trix-editor": React.DetailedHTMLProps<
-        React.HTMLAttributes<HTMLElement> & {
-          input?: string;
-          placeholder?: string;
-        },
-        HTMLElement
-      >;
-    }
-  }
-}
-
-// Declare Trix editor element type
-interface TrixEditorElement extends HTMLElement {
-  editor?: {
-    getDocument: () => any;
-    getSelectedRange: () => [number, number];
-    setSelectedRange: (range: [number, number]) => void;
-    insertString: (string: string) => void;
-    insertAttachment: (attachment: any) => void;
-    loadHTML: (html: string) => void;
-  };
-}
 
 interface MessageFormProps {
   channelId: number;
@@ -54,51 +17,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const trixEditorRef = useRef<HTMLElement>(null);
 
-  // Ensure Stimulus controllers connect to React-rendered elements
-  // Stimulus should auto-connect, but we need to wait for Trix to fully initialize
-  useEffect(() => {
-    if (!containerRef.current) return;
-
-    // Wait for Trix editor and toolbar to be ready
-    const ensureControllersConnected = () => {
-      const trixEditor = containerRef.current?.querySelector(
-        "trix-editor"
-      ) as TrixEditorElement | null;
-      if (!trixEditor) return;
-
-      // Check if Trix is initialized and toolbar exists
-      const checkReady = () => {
-        const toolbar = trixEditor.previousElementSibling;
-        const isReady =
-          trixEditor.editor && toolbar && toolbar.tagName === "TRIX-TOOLBAR";
-
-        if (isReady) {
-          // Stimulus should auto-connect to elements with data-controller attributes
-          // No manual intervention needed
-        } else {
-          setTimeout(checkReady, 50);
-        }
-      };
-
-      if (trixEditor.editor) {
-        checkReady();
-      } else {
-        trixEditor.addEventListener(
-          "trix-initialize",
-          () => {
-            setTimeout(checkReady, 100);
-          },
-          { once: true }
-        );
-      }
-    };
-
-    // Start checking after React has rendered
-    const timeoutId = setTimeout(ensureControllersConnected, 100);
-    return () => clearTimeout(timeoutId);
-  }, []);
+  // Setup Trix editor
+  const { editorRef: trixEditorRef } = useTrixEditor({
+    containerRef,
+    enabled: !channelArchived,
+  });
 
   useEffect(() => {
     // Set up message sent callback after form submission
@@ -142,15 +66,6 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     enabled: !channelArchived,
   });
 
-  // Set trix editor ref when it's available
-  useEffect(() => {
-    if (containerRef.current) {
-      const trixEditor = containerRef.current.querySelector("trix-editor");
-      if (trixEditor) {
-        trixEditorRef.current = trixEditor as HTMLElement;
-      }
-    }
-  }, []);
 
   return (
     <div

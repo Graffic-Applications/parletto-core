@@ -1,0 +1,154 @@
+import { useEffect, useRef, useCallback } from "react";
+import type { TrixEditorElement } from "../types/trix";
+
+export interface UseTrixEditorOptions {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  enabled?: boolean;
+  onReady?: (editor: TrixEditorElement) => void;
+  initialContent?: string;
+  autoFocus?: boolean;
+}
+
+export interface UseTrixEditorReturn {
+  editorRef: React.RefObject<HTMLElement | null>;
+  getEditor: () => TrixEditorElement | null;
+  clearEditor: () => void;
+  focusEditor: () => void;
+  loadContent: (content: string) => void;
+}
+
+export const useTrixEditor = (
+  options: UseTrixEditorOptions
+): UseTrixEditorReturn => {
+  const {
+    containerRef,
+    enabled = true,
+    onReady,
+    initialContent,
+    autoFocus,
+  } = options;
+  const editorRef = useRef<HTMLElement>(null);
+
+  const getEditor = useCallback((): TrixEditorElement | null => {
+    if (!containerRef.current) return null;
+    const editor = containerRef.current.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    return editor;
+  }, [containerRef]);
+
+  const clearEditor = useCallback(() => {
+    const editor = getEditor();
+    if (editor?.editor) {
+      editor.editor.loadHTML("");
+    }
+  }, [getEditor]);
+
+  const focusEditor = useCallback(() => {
+    const editor = getEditor();
+    if (editor?.editor) {
+      requestAnimationFrame(() => {
+        try {
+          editor.focus();
+          const doc = editor.editor?.getDocument();
+          editor.editor?.setSelectedRange([
+            doc?.getLength() ?? 0,
+            doc?.getLength() ?? 0,
+          ]);
+        } catch (_) {
+          // Ignore focus errors
+        }
+      });
+    }
+  }, [getEditor]);
+
+  const loadContent = useCallback(
+    (content: string) => {
+      const editor = getEditor();
+      if (editor?.editor) {
+        try {
+          editor.editor.loadHTML(content);
+          if (autoFocus) {
+            setTimeout(() => focusEditor(), 50);
+          }
+        } catch (error) {
+          console.error("Error loading content into Trix:", error);
+        }
+      }
+    },
+    [getEditor, autoFocus, focusEditor]
+  );
+
+  // Ensure Stimulus controllers connect to React-rendered elements
+  useEffect(() => {
+    if (!enabled || !containerRef.current) return;
+
+    const ensureControllersConnected = () => {
+      const trixEditor = getEditor();
+      if (!trixEditor) return;
+
+      const checkReady = () => {
+        const toolbar = trixEditor.previousElementSibling;
+        const isReady =
+          trixEditor.editor && toolbar && toolbar.tagName === "TRIX-TOOLBAR";
+
+        if (isReady) {
+          // Update editor ref
+          editorRef.current = trixEditor;
+          // Load initial content if provided
+          if (initialContent) {
+            loadContent(initialContent);
+          } else if (autoFocus) {
+            focusEditor();
+          }
+          // Call onReady callback
+          onReady?.(trixEditor);
+        } else {
+          setTimeout(checkReady, 50);
+        }
+      };
+
+      if (trixEditor.editor) {
+        checkReady();
+      } else {
+        trixEditor.addEventListener(
+          "trix-initialize",
+          () => {
+            setTimeout(checkReady, 100);
+          },
+          { once: true }
+        );
+      }
+    };
+
+    const timeoutId = setTimeout(ensureControllersConnected, 100);
+    return () => clearTimeout(timeoutId);
+  }, [
+    enabled,
+    containerRef,
+    getEditor,
+    initialContent,
+    autoFocus,
+    onReady,
+    loadContent,
+    focusEditor,
+  ]);
+
+  // Set editor ref when it's available
+  useEffect(() => {
+    if (containerRef.current) {
+      const trixEditor = containerRef.current.querySelector("trix-editor");
+      if (trixEditor) {
+        editorRef.current = trixEditor as HTMLElement;
+      }
+    }
+  }, [containerRef]);
+
+  return {
+    editorRef,
+    getEditor,
+    clearEditor,
+    focusEditor,
+    loadContent,
+  };
+};

@@ -9,7 +9,7 @@ import {
   NotificationData,
 } from "../../contexts/NotificationsContext";
 import { X, MessageSquareMore } from "lucide-react";
-import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
+import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
 // @ts-ignore - JavaScript module
 import { buildTrimmedSubmission } from "../../../utils/message_submission";
@@ -43,7 +43,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const editorContainerRef = useRef<HTMLDivElement>(null);
-  const trixEditorRef = useRef<HTMLElement>(null);
   const [replies, setReplies] = useState<Message[]>(initialReplies);
   const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
@@ -249,37 +248,23 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, []); // Only run once on mount
 
+  // Setup Trix editor with auto-focus
+  const { editorRef: trixEditorRef, focusEditor } = useTrixEditor({
+    containerRef: editorContainerRef,
+    autoFocus: true,
+  });
+
   // Focus editor after mount
   useEffect(() => {
-    const tryFocus = () => {
-      const editorEl = editorContainerRef.current?.querySelector(
-        "trix-editor"
-      ) as any;
-      if (editorEl && editorEl.editor) {
-        requestAnimationFrame(() => {
-          try {
-            editorEl.focus();
-            const doc = editorEl.editor.getDocument();
-            editorEl.editor.setSelectedRange([
-              doc.getLength(),
-              doc.getLength(),
-            ]);
-          } catch (_) {
-            // Ignore focus errors
-          }
-        });
-      }
-    };
-
-    requestAnimationFrame(tryFocus);
-    setTimeout(tryFocus, 50);
-  }, []);
+    requestAnimationFrame(() => {
+      focusEditor();
+    });
+    setTimeout(() => focusEditor(), 50);
+  }, [focusEditor]);
 
   // Setup editor shortcuts (Enter to submit, Shift+Enter for newline)
   useEffect(() => {
-    const editorEl = editorContainerRef.current?.querySelector(
-      "trix-editor"
-    ) as any;
+    const editorEl = trixEditorRef.current;
     if (!editorEl) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -313,45 +298,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     return () => {
       editorEl.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
-
-  // Ensure Stimulus controllers connect to React-rendered elements
-  useEffect(() => {
-    if (!editorContainerRef.current) return;
-
-    const ensureControllersConnected = () => {
-      const trixEditor =
-        editorContainerRef.current?.querySelector("trix-editor");
-      if (!trixEditor) return;
-
-      const checkReady = () => {
-        const toolbar = trixEditor.previousElementSibling;
-        const isReady =
-          (trixEditor as any).editor &&
-          toolbar &&
-          toolbar.tagName === "TRIX-TOOLBAR";
-
-        if (!isReady) {
-          setTimeout(checkReady, 50);
-        }
-      };
-
-      if ((trixEditor as any).editor) {
-        checkReady();
-      } else {
-        trixEditor.addEventListener(
-          "trix-initialize",
-          () => {
-            setTimeout(checkReady, 100);
-          },
-          { once: true }
-        );
-      }
-    };
-
-    const timeoutId = setTimeout(ensureControllersConnected, 100);
-    return () => clearTimeout(timeoutId);
-  }, []);
+  }, [trixEditorRef]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -444,17 +391,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     editorRef: trixEditorRef,
     enabled: true,
   });
-
-  // Set trix editor ref when it's available
-  useEffect(() => {
-    if (editorContainerRef.current) {
-      const trixEditor =
-        editorContainerRef.current.querySelector("trix-editor");
-      if (trixEditor) {
-        trixEditorRef.current = trixEditor as HTMLElement;
-      }
-    }
-  }, []);
 
   return (
     <div

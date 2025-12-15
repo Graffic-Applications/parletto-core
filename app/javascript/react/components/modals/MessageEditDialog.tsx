@@ -1,18 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { Dialog } from "./Dialog";
 import { Message } from "../../types";
-import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
+import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
-
-// Declare Stimulus global type
-declare global {
-  interface Window {
-    Stimulus?: {
-      load?: (element?: Element) => void;
-      start?: () => void;
-    };
-  }
-}
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -32,68 +22,16 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   onSave,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLInputElement>(null);
-  const trixEditorRef = useRef<HTMLElement>(null);
 
-  // Ensure Stimulus controllers connect to React-rendered elements
-  useEffect(() => {
-    if (!containerRef.current || !isOpen || !message) return;
-
-    // Wait for Trix editor and toolbar to be ready
-    const ensureControllersConnected = () => {
-      const trixEditor = containerRef.current?.querySelector("trix-editor");
-      if (!trixEditor) return;
-
-      // Check if Trix is initialized and toolbar exists
-      const checkReady = () => {
-        const toolbar = trixEditor.previousElementSibling;
-        const isReady =
-          trixEditor.editor && toolbar && toolbar.tagName === "TRIX-TOOLBAR";
-
-        if (isReady) {
-          // Load the message content into Trix editor
-          if (message.content) {
-            try {
-              // Use loadHTML to set the content
-              (trixEditor as any).editor.loadHTML(message.content);
-              // Focus and place caret at end
-              setTimeout(() => {
-                try {
-                  trixEditor.focus();
-                  const doc = (trixEditor as any).editor.getDocument();
-                  (trixEditor as any).editor.setSelectedRange([
-                    doc.getLength(),
-                    doc.getLength(),
-                  ]);
-                } catch (_) {}
-              }, 50);
-            } catch (error) {
-              console.error("Error loading content into Trix:", error);
-            }
-          }
-        } else {
-          setTimeout(checkReady, 50);
-        }
-      };
-
-      if ((trixEditor as any).editor) {
-        checkReady();
-      } else {
-        trixEditor.addEventListener(
-          "trix-initialize",
-          () => {
-            setTimeout(checkReady, 100);
-          },
-          { once: true }
-        );
-      }
-    };
-
-    // Start checking after React has rendered
-    const timeoutId = setTimeout(ensureControllersConnected, 100);
-    return () => clearTimeout(timeoutId);
-  }, [isOpen, message]);
+  // Setup Trix editor with initial content
+  const { editorRef: trixEditorRef } = useTrixEditor({
+    containerRef,
+    enabled: isOpen && !!message,
+    initialContent: message?.content,
+    autoFocus: true,
+  });
 
   // Handle form submission
   useEffect(() => {
@@ -159,16 +97,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
     editorRef: trixEditorRef,
     enabled: isOpen,
   });
-
-  // Set trix editor ref when it's available
-  useEffect(() => {
-    if (containerRef.current && isOpen) {
-      const trixEditor = containerRef.current.querySelector("trix-editor");
-      if (trixEditor) {
-        trixEditorRef.current = trixEditor as HTMLElement;
-      }
-    }
-  }, [isOpen]);
 
   return (
     <Dialog

@@ -17,11 +17,10 @@ import {
   useNotificationSubscription,
   NotificationData,
 } from "../../contexts/NotificationsContext";
-import { useBrowserNotifications } from "../../lib/hooks";
+import { useBrowserNotifications, useOrganizationRole } from "../../lib/hooks";
 import { MessageEditDialog } from "../modals/MessageEditDialog";
 import { ImageDialog } from "../modals/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 
@@ -62,7 +61,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       rootMargin: "80px",
     });
     const { currentOrganization } = useOrganization();
-    const [isOrganizationOwner, setIsOrganizationOwner] = useState(false);
+    const { data: userRole } = useOrganizationRole();
+    const isOrganizationOwner = userRole === "owner";
     const { user: currentUser } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead } = useNotifications();
@@ -336,28 +336,6 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setOldestId(undefined);
       loadMessages();
     }, [channelId]);
-
-    // Check if user is organization owner
-    useEffect(() => {
-      const checkOwnership = async () => {
-        if (!currentOrganization) {
-          setIsOrganizationOwner(false);
-          return;
-        }
-
-        try {
-          const response = await organizationsService.show(
-            currentOrganization.id
-          );
-          setIsOrganizationOwner(response.organization.user_role === "owner");
-        } catch (error) {
-          console.error("Failed to check ownership:", error);
-          setIsOrganizationOwner(false);
-        }
-      };
-
-      checkOwnership();
-    }, [currentOrganization]);
 
     useEffect(() => {
       if (inView && hasMore && !loadingOlder && oldestId) {

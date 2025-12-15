@@ -3,6 +3,12 @@ export type { UseActionCableOptions } from "./useActionCable";
 export { useBrowserNotifications } from "./useBrowserNotifications";
 export { useChannels, useDirectMessages } from "./useChannels";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
+export { useOrganizationRole } from "./useOrganizationRole";
+export { useTrixEditor } from "./useTrixEditor";
+export type {
+  UseTrixEditorOptions,
+  UseTrixEditorReturn,
+} from "./useTrixEditor";
 
 // Re-export notification types from context for backwards compatibility
 export type {

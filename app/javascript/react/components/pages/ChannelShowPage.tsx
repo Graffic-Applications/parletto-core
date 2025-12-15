@@ -3,13 +3,12 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { channelsService } from "../../lib/services/channels";
-import { organizationsService } from "../../lib/services/organizations";
 import { Header } from "../layout/Header";
 import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { useAuth } from "../../contexts/AuthContext";
-import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
+import { useOrganizationRole } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../modals/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../modals/DeleteChannelConfirmDialog";
 
@@ -17,13 +16,12 @@ export const ChannelShowPage: React.FC = () => {
   const { id, rootId } = useParams<{ id: string; rootId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { currentOrganization } = useOrganization();
   const { markAsRead } = useNotifications();
   const queryClient = useQueryClient();
+  const { data: userRole } = useOrganizationRole();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
   const messageListRef = useRef<MessageListHandle | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
 
@@ -36,31 +34,10 @@ export const ChannelShowPage: React.FC = () => {
   const channel = channelData?.channel;
   const isMuted = channel?.membership?.muted ?? false;
 
-  // Check if user is organization owner
-  useEffect(() => {
-    const checkOwnership = async () => {
-      if (!currentOrganization) {
-        setIsOwner(false);
-        return;
-      }
-
-      try {
-        const response = await organizationsService.show(
-          currentOrganization.id
-        );
-        setIsOwner(response.organization.user_role === "owner");
-      } catch (error) {
-        console.error("Failed to check ownership:", error);
-        setIsOwner(false);
-      }
-    };
-
-    checkOwnership();
-  }, [currentOrganization]);
-
   // Determine if user can delete channel
   // User can delete if they're an owner and channel is not "General"
   // Note: We could also check if user is the creator, but created_by_id is not in the API response
+  const isOwner = userRole === "owner";
   const canDelete = channel ? channel.name !== "General" && isOwner : false;
 
   const unarchiveMutation = useMutation({
