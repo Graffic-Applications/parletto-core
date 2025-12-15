@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import {
-  organizationsService,
-  OrganizationMember,
-  OrganizationInvitation,
-} from '../../lib/services/organizations';
+import { OrganizationMember, OrganizationInvitation } from '../../types';
+import { organizationsService } from '../../lib/services/organizations';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import { Dialog } from '../modals/Dialog';

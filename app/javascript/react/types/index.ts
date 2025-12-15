@@ -1,3 +1,7 @@
+// =============================================================================
+// Core Entity Types
+// =============================================================================
+
 export interface User {
   id: number;
   name: string;
@@ -11,7 +15,10 @@ export interface User {
 export interface Organization {
   id: number;
   name: string;
+  description?: string;
   icon_url?: string;
+  member_count?: number;
+  user_role?: "owner" | "member";
   created_at: string;
   updated_at: string;
 }
@@ -52,4 +59,63 @@ export interface Message {
   edited?: boolean;
   deleted?: boolean;
   deleted_at?: string;
+}
+
+// =============================================================================
+// Channel-related Types
+// =============================================================================
+
+export interface ChannelMembership {
+  id: number;
+  channel_id: number;
+  user_id: number;
+  muted: boolean;
+  last_read_at?: string;
+}
+
+export interface ChannelWithMembership extends Channel {
+  membership?: ChannelMembership;
+  last_read_at?: string;
+  unread_count?: number;
+}
+
+// =============================================================================
+// Organization-related Types
+// =============================================================================
+
+export interface OrganizationMembership {
+  id: number;
+  organization_id: number;
+  user_id: number;
+  role: "owner" | "member";
+  created_at: string;
+}
+
+export interface OrganizationMember {
+  id: number;
+  name: string;
+  email: string;
+  photo_url?: string;
+  role: "owner" | "member";
+  joined_at: string;
+}
+
+export interface OrganizationInvitation {
+  id: number;
+  email: string;
+  invited_by_name: string;
+  created_at: string;
+  expires_at: string;
+}
+
+// =============================================================================
+// API Response Types
+// =============================================================================
+
+export interface MessagesResponse {
+  success: true;
+  html?: string;
+  messages?: Message[];
+  has_more: boolean;
+  oldest_id?: number;
 }

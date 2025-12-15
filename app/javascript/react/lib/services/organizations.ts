@@ -1,40 +1,9 @@
 import api from "../api";
-
-export interface Organization {
-  id: number;
-  name: string;
-  description?: string;
-  icon_url?: string;
-  member_count?: number;
-  user_role?: "owner" | "member";
-  created_at: string;
-  updated_at: string;
-}
-
-export interface OrganizationMembership {
-  id: number;
-  organization_id: number;
-  user_id: number;
-  role: "owner" | "member";
-  created_at: string;
-}
-
-export interface OrganizationMember {
-  id: number;
-  name: string;
-  email: string;
-  photo_url?: string;
-  role: "owner" | "member";
-  joined_at: string;
-}
-
-export interface OrganizationInvitation {
-  id: number;
-  email: string;
-  invited_by_name: string;
-  created_at: string;
-  expires_at: string;
-}
+import {
+  Organization,
+  OrganizationMember,
+  OrganizationInvitation,
+} from "../../types";
 
 export const organizationsService = {
   list: () =>

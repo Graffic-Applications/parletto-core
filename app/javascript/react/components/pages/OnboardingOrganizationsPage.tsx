@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { organizationsService, Organization } from '../../lib/services/organizations';
+import { Organization } from '../../types';
+import { organizationsService } from '../../lib/services/organizations';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import api from '../../lib/api';
 

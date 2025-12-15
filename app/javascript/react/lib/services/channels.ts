@@ -1,37 +1,11 @@
 import api from "../api";
-
-export interface Channel {
-  id: number;
-  name: string;
-  kind: "public_channel" | "private_channel" | "direct_message";
-  organization_id: number;
-  archived: boolean;
-  archived_at?: string;
-  deleted: boolean;
-  deleted_at?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ChannelMembership {
-  id: number;
-  channel_id: number;
-  user_id: number;
-  muted: boolean;
-  last_read_at?: string;
-}
-
-export interface ChannelWithMembership extends Channel {
-  membership?: ChannelMembership;
-  last_read_at?: string;
-  unread_count?: number;
-}
+import { Channel, ChannelWithMembership, Message } from "../../types";
 
 export const channelsService = {
   list: () => api.get<{ channels: Channel[] }>("/api/v1/channels"),
 
   show: (id: number) =>
-    api.get<{ channel: ChannelWithMembership; messages: any[] }>(
+    api.get<{ channel: ChannelWithMembership; messages: Message[] }>(
       `/api/v1/channels/${id}`
     ),
 
@@ -91,7 +65,7 @@ export const channelsService = {
     return api.get<{
       exists: boolean;
       channel_id?: number;
-      messages?: any[];
+      messages?: Message[];
       oldest_message_id?: number;
       has_more_messages?: boolean;
       show_new_messages_demarcation?: boolean;

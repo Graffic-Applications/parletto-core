@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { messagesService, Message } from "../../lib/services/messages";
+import { Message } from "../../types";
+import { messagesService } from "../../lib/services/messages";
 import { channelsService } from "../../lib/services/channels";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";

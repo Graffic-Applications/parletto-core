@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  organizationsService,
-  Organization,
-} from "../../lib/services/organizations";
+import { Organization } from "../../types";
+import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { DeleteOrganizationConfirmDialog } from "../modals/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";

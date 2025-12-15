@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { channelsService } from "../services/channels";
-import { Channel } from "../types";
+import { Channel } from "../../types";
 
 export const useChannels = () => {
   return useQuery<Channel[]>({
