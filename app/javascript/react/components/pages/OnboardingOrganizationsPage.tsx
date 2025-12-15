@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { organizationsService, Organization } from '../../lib/services/organizations';
+import { useOrganization } from '../../contexts/OrganizationContext';
 import api from '../../lib/api';
 
 interface InvitedOrganization extends Organization {
@@ -9,6 +10,7 @@ interface InvitedOrganization extends Organization {
 
 export const OnboardingOrganizationsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { refreshOrganizations } = useOrganization();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [invitedOrganizations, setInvitedOrganizations] = useState<InvitedOrganization[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,11 +24,14 @@ export const OnboardingOrganizationsPage: React.FC = () => {
 
         // Fetch invited organizations - we'll need to make a direct API call
         // since there's no service method for this yet
-        const invitationsResponse = await api.get<{ organizations: InvitedOrganization[] }>('/onboarding/organizations');
-        setInvitedOrganizations(invitationsResponse.organizations || []);
+        const invitationsResponse = await api.get<{ 
+          organizations: InvitedOrganization[];
+          invited_organizations: InvitedOrganization[];
+        }>('/onboarding/organizations');
+        setInvitedOrganizations(invitationsResponse.invited_organizations || []);
 
         // If no organizations and no invitations, redirect to create
-        if (orgsResponse.organizations.length === 0 && (invitationsResponse.organizations || []).length === 0) {
+        if (orgsResponse.organizations.length === 0 && (invitationsResponse.invited_organizations || []).length === 0) {
           navigate('/onboarding/organizations/create');
         }
       } catch (error) {
@@ -47,19 +52,41 @@ export const OnboardingOrganizationsPage: React.FC = () => {
         body: formData,
         credentials: 'same-origin',
         headers: {
+          Accept: 'application/json',
           'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
         },
         redirect: 'manual',
       });
 
-      if (response.status === 302 || response.status === 303) {
+      if (response.ok) {
+        // Parse JSON response to get organization data
+        const data = await response.json().catch(() => null);
+        
+        if (data?.success && data?.organization) {
+          // Set sessionStorage with the new organization ID
+          sessionStorage.setItem('current_organization_id', String(data.organization.id));
+          
+          // Refresh organizations list to include the new organization
+          await refreshOrganizations();
+          
+          // Navigate to the redirect URL or default to root
+          const redirectPath = data.redirect_url || '/';
+          navigate(redirectPath);
+        } else {
+          // If no JSON data, refresh and navigate anyway
+          await refreshOrganizations();
+          navigate('/');
+        }
+      } else if (response.status === 302 || response.status === 303) {
+        // Handle redirect response
         const location = response.headers.get('Location') || '';
         const locationPath = location.startsWith('http') 
           ? new URL(location).pathname 
           : location;
+        
+        // Refresh organizations before navigating
+        await refreshOrganizations();
         navigate(locationPath || '/');
-      } else if (response.ok) {
-        navigate('/');
       }
     } catch (error) {
       console.error('Failed to accept invitation:', error);

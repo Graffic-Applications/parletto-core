@@ -14,7 +14,8 @@ interface InvitedOrganization extends Organization {
 
 export const OnboardingCreateOrganizationPage: React.FC = () => {
   const navigate = useNavigate();
-  const { switchOrganization, refreshOrganizations, setCurrentOrganization } = useOrganization();
+  const { switchOrganization, refreshOrganizations, setCurrentOrganization } =
+    useOrganization();
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -34,7 +35,9 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
           organizations: InvitedOrganization[];
           invited_organizations: InvitedOrganization[];
         }>("/onboarding/organizations");
-        setInvitedOrganizations(invitationsResponse.invited_organizations || []);
+        setInvitedOrganizations(
+          invitationsResponse.invited_organizations || []
+        );
       } catch (error) {
         console.error("Failed to fetch organizations:", error);
       } finally {
@@ -65,17 +68,45 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
         }
       );
 
-      if (response.status === 302 || response.status === 303) {
+      if (response.ok) {
+        // Parse JSON response to get organization data
+        const data = await response.json().catch(() => null);
+
+        if (data?.success && data?.organization) {
+          setCurrentOrganization(data.organization);
+          // Refresh organizations list to include the new organization
+          await refreshOrganizations();
+
+          // Navigate to the redirect URL or default to root
+          const redirectPath = data.redirect_url || "/";
+          navigate(redirectPath);
+        } else {
+          // If no JSON data, refresh and navigate anyway
+          await refreshOrganizations();
+          navigate("/");
+        }
+      } else if (response.status === 302 || response.status === 303) {
+        // Handle redirect response
         const location = response.headers.get("Location") || "";
         const locationPath = location.startsWith("http")
           ? new URL(location).pathname
           : location;
+
+        // Refresh organizations before navigating
+        await refreshOrganizations();
         navigate(locationPath || "/");
-      } else if (response.ok) {
-        navigate("/");
+      } else {
+        // Handle error response
+        const data = await response.json().catch(() => null);
+        if (data?.errors) {
+          setErrors(Array.isArray(data.errors) ? data.errors : [data.errors]);
+        } else {
+          setErrors(["Failed to accept invitation. Please try again."]);
+        }
       }
     } catch (error) {
       console.error("Failed to accept invitation:", error);
+      setErrors(["Failed to accept invitation. Please try again."]);
     }
   };
 
@@ -127,7 +158,10 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
         const data = await response.json().catch(() => null);
         if (data?.success && data?.organization) {
           // Set sessionStorage first so refreshOrganizations can use it
-          sessionStorage.setItem("current_organization_id", String(data.organization.id));
+          sessionStorage.setItem(
+            "current_organization_id",
+            String(data.organization.id)
+          );
           // Refresh organizations to get the updated list (will sync with sessionStorage)
           await refreshOrganizations();
           // Navigate to root
