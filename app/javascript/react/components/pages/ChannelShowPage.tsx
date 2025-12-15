@@ -9,7 +9,7 @@ import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { useNotificationsChannel } from "../../lib/hooks";
+import { useNotifications } from "../../contexts/NotificationsContext";
 import { DeleteChannelChoiceDialog } from "../modals/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../modals/DeleteChannelConfirmDialog";
 
@@ -18,7 +18,7 @@ export const ChannelShowPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
-  const { markAsRead } = useNotificationsChannel();
+  const { markAsRead } = useNotifications();
   const queryClient = useQueryClient();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;

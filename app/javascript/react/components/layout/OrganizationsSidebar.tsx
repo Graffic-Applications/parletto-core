@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrganization } from '../../contexts/OrganizationContext';
-import { useNotificationsChannel } from '../../lib/hooks';
+import { useNotifications } from '../../contexts/NotificationsContext';
 import { organizationsService } from '../../lib/services/organizations';
 
 export const OrganizationsSidebar: React.FC = () => {
   const { user } = useAuth();
   const { currentOrganization, organizations, switchOrganization } = useOrganization();
-  const { organizationCounts } = useNotificationsChannel();
+  const { organizationCounts } = useNotifications();
   const [isOwner, setIsOwner] = useState(false);
 
   useEffect(() => {

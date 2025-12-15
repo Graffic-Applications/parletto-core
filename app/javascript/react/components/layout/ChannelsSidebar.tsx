@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useChannels, useDirectMessages } from '../../lib/hooks/useChannels';
-import { useNotificationsChannel } from '../../lib/hooks';
+import { useNotifications } from '../../contexts/NotificationsContext';
 import { Channel } from '../../types';
 
 const ChannelItem: React.FC<{
@@ -44,7 +44,7 @@ export const ChannelsSidebar: React.FC = () => {
   const location = useLocation();
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } = useDirectMessages();
-  const { unreadCounts } = useNotificationsChannel();
+  const { unreadCounts } = useNotifications();
 
   const currentChannelId = location.pathname.match(/\/channels\/(\d+)/)?.[1];
 

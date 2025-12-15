@@ -1,0 +1,236 @@
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  ReactNode,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Subscription } from "@rails/actioncable";
+import { getConsumer } from "../lib/actioncable";
+
+// Types
+export interface UnreadCounts {
+  [channelId: string]: number;
+}
+
+export interface OrganizationCounts {
+  [organizationId: string]: number;
+}
+
+export interface MessageNotification {
+  id: number;
+  content: string;
+  user_id: number;
+  channel_id: number;
+  thread_root_id?: number;
+  created_at: string;
+  updated_at: string;
+  edited?: boolean;
+  user?: {
+    id: number;
+    name: string;
+    email: string;
+  };
+  reply_count?: number;
+}
+
+export interface NotificationData {
+  type: string;
+  channel_id?: number;
+  channel_name?: string;
+  channel_kind?: string;
+  message_preview?: string;
+  sender_name?: string;
+  timestamp?: string;
+  counts?: UnreadCounts;
+  organization_counts?: OrganizationCounts;
+  message?: MessageNotification;
+  message_id?: number;
+  root_message_id?: number;
+  replies_count?: number;
+  unread_count?: number;
+  reactions?: Array<{
+    emoji: string;
+    users: Array<{ id: number; name: string }>;
+  }>;
+  [key: string]: unknown;
+}
+
+export type NotificationHandler = (data: NotificationData) => void;
+
+interface NotificationsContextType {
+  isConnected: boolean;
+  unreadCounts: UnreadCounts;
+  organizationCounts: OrganizationCounts;
+  markAsRead: (channelId: number) => void;
+  subscribe: (handler: NotificationHandler) => () => void;
+}
+
+const NotificationsContext = createContext<
+  NotificationsContextType | undefined
+>(undefined);
+
+export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
+  children,
+}) => {
+  const queryClient = useQueryClient();
+  const [isConnected, setIsConnected] = useState(false);
+  const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
+  const [organizationCounts, setOrganizationCounts] =
+    useState<OrganizationCounts>({});
+
+  // Store subscribers in a ref to avoid re-renders when subscribers change
+  const subscribersRef = useRef<Set<NotificationHandler>>(new Set());
+  const subscriptionRef = useRef<Subscription | null>(null);
+
+  // Subscribe to notifications - returns unsubscribe function
+  const subscribe = useCallback((handler: NotificationHandler) => {
+    subscribersRef.current.add(handler);
+    return () => {
+      subscribersRef.current.delete(handler);
+    };
+  }, []);
+
+  // Notify all subscribers
+  const notifySubscribers = useCallback((data: NotificationData) => {
+    subscribersRef.current.forEach((handler) => {
+      try {
+        handler(data);
+      } catch (error) {
+        console.error("Error in notification handler:", error);
+      }
+    });
+  }, []);
+
+  // Handle received notifications
+  const handleReceived = useCallback(
+    (data: NotificationData) => {
+      if (data.type === "unread_counts") {
+        if (data.counts) {
+          setUnreadCounts(data.counts);
+        }
+        if (data.organization_counts) {
+          setOrganizationCounts(data.organization_counts);
+        }
+      } else if (data.type === "new_channel") {
+        // Invalidate channels and directMessages queries to refresh the sidebar
+        if (data.channel_kind === "dm") {
+          queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+        } else {
+          queryClient.invalidateQueries({ queryKey: ["channels"] });
+        }
+        // Also notify subscribers
+        notifySubscribers(data);
+      } else if (
+        data.type === "own_message" ||
+        data.type === "new_message" ||
+        data.type === "mention" ||
+        data.type === "reaction_update" ||
+        data.type === "message_edit" ||
+        data.type === "message_delete" ||
+        data.type === "own_thread_reply" ||
+        data.type === "thread_reply" ||
+        data.type === "thread_unread_counts"
+      ) {
+        // Forward to all subscribers
+        notifySubscribers(data);
+      } else {
+        // Handle other notification types
+        console.log("Received notification:", data);
+      }
+    },
+    [queryClient, notifySubscribers]
+  );
+
+  // Mark channel as read
+  const markAsRead = useCallback((channelId: number) => {
+    if (subscriptionRef.current) {
+      subscriptionRef.current.perform("mark_as_read", {
+        channel_id: channelId,
+      });
+    }
+  }, []);
+
+  // Set up single WebSocket subscription
+  useEffect(() => {
+    const consumer = getConsumer();
+
+    const subscription = consumer.subscriptions.create(
+      { channel: "NotificationsChannel" },
+      {
+        connected: () => {
+          console.log("WebSocket connected to NotificationsChannel");
+          setIsConnected(true);
+          // Dispatch event for backward compatibility during migration
+          document.dispatchEvent(
+            new CustomEvent("notifications:connected", {
+              detail: { subscription },
+            })
+          );
+        },
+        disconnected: () => {
+          console.log("WebSocket disconnected from NotificationsChannel");
+          setIsConnected(false);
+        },
+        rejected: () => {
+          console.log("WebSocket connection rejected for NotificationsChannel");
+        },
+        received: (data: unknown) => {
+          handleReceived(data as NotificationData);
+        },
+      }
+    );
+
+    subscriptionRef.current = subscription;
+
+    return () => {
+      if (subscription) {
+        subscription.unsubscribe();
+      }
+    };
+  }, [handleReceived]);
+
+  return (
+    <NotificationsContext.Provider
+      value={{
+        isConnected,
+        unreadCounts,
+        organizationCounts,
+        markAsRead,
+        subscribe,
+      }}
+    >
+      {children}
+    </NotificationsContext.Provider>
+  );
+};
+
+// Hook to access notification context
+export const useNotifications = (): NotificationsContextType => {
+  const context = useContext(NotificationsContext);
+  if (context === undefined) {
+    throw new Error(
+      "useNotifications must be used within a NotificationsProvider"
+    );
+  }
+  return context;
+};
+
+// Hook to subscribe to notifications with automatic cleanup
+export const useNotificationSubscription = (
+  handler: NotificationHandler
+): void => {
+  const { subscribe } = useNotifications();
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+
+  useEffect(() => {
+    const stableHandler = (data: NotificationData) => {
+      handlerRef.current(data);
+    };
+    return subscribe(stableHandler);
+  }, [subscribe]);
+};

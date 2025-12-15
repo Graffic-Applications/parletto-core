@@ -4,7 +4,10 @@ import { messagesService } from "../../lib/services/messages";
 import { Message as MessageComponent } from "./Message";
 import { ImageDialog } from "../modals/ImageDialog";
 import { MessageEditDialog } from "../modals/MessageEditDialog";
-import { NotificationData } from "../../lib/hooks";
+import {
+  useNotificationSubscription,
+  NotificationData,
+} from "../../contexts/NotificationsContext";
 import { X, MessageSquareMore } from "lucide-react";
 import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
 import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
@@ -39,15 +42,30 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const trixEditorRef = useRef<HTMLElement>(null);
   const [replies, setReplies] = useState<Message[]>(initialReplies);
   const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
-  const [isResizing, setIsResizing] = useState(false);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
+
+  const scrollToBottom = useCallback(() => {
+    if (repliesContainerRef.current) {
+      requestAnimationFrame(() => {
+        if (repliesContainerRef.current) {
+          repliesContainerRef.current.scrollTop =
+            repliesContainerRef.current.scrollHeight;
+          requestAnimationFrame(() => {
+            if (repliesContainerRef.current) {
+              repliesContainerRef.current.scrollTop =
+                repliesContainerRef.current.scrollHeight;
+            }
+          });
+        }
+      });
+    }
+  }, []);
 
   // Mark thread as read when panel opens
   useEffect(() => {
@@ -117,9 +135,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, []);
 
-  // Handle WebSocket notifications for new replies via window global
-  useEffect(() => {
-    const handleNotification = (data: NotificationData) => {
+  // Handle WebSocket notifications for thread replies via context subscription
+  const handleNotification = useCallback(
+    (data: NotificationData) => {
       if (
         data.type === "new_message" &&
         data.channel_id === channelId &&
@@ -156,15 +174,12 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           });
         });
       }
-    };
+    },
+    [channelId, rootMessage.id, scrollToBottom]
+  );
 
-    // Store the handler so parent can call it
-    (window as any).__threadPanelNotificationHandler = handleNotification;
-
-    return () => {
-      delete (window as any).__threadPanelNotificationHandler;
-    };
-  }, [channelId, rootMessage.id]);
+  // Subscribe to notifications via context
+  useNotificationSubscription(handleNotification);
 
   // Update panel width styles when panelWidth changes
   useEffect(() => {
@@ -204,7 +219,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
 
     const onMouseUp = () => {
-      setIsResizing(false);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
       document.body.style.cursor = "";
@@ -214,7 +228,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     const onMouseDown = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      setIsResizing(true);
       startX = e.clientX;
       // Get current width from the panel element to ensure we have the latest value
       startWidth = panelRef.current ? panelRef.current.offsetWidth : panelWidth;
@@ -340,23 +353,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     return () => clearTimeout(timeoutId);
   }, []);
 
-  const scrollToBottom = () => {
-    if (repliesContainerRef.current) {
-      requestAnimationFrame(() => {
-        if (repliesContainerRef.current) {
-          repliesContainerRef.current.scrollTop =
-            repliesContainerRef.current.scrollHeight;
-          requestAnimationFrame(() => {
-            if (repliesContainerRef.current) {
-              repliesContainerRef.current.scrollTop =
-                repliesContainerRef.current.scrollHeight;
-            }
-          });
-        }
-      });
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
@@ -366,7 +362,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
     // Trix automatically syncs to the hidden input, but buildTrimmedSubmission
     // will handle getting the content from either the hidden input or editor HTML
-    const { content, formData, trimmedHtml, isBlank } = buildTrimmedSubmission({
+    const { trimmedHtml, isBlank } = buildTrimmedSubmission({
       form,
       contentElement: editor,
     });
@@ -505,9 +501,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
             inThreadPanel={true}
             onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
             onEdit={(messageId) => {
-              const messageToEdit = rootMessage.id === messageId 
-                ? rootMessage 
-                : replies.find((m) => m.id === messageId);
+              const messageToEdit =
+                rootMessage.id === messageId
+                  ? rootMessage
+                  : replies.find((m) => m.id === messageId);
               if (messageToEdit) {
                 setEditingMessage(messageToEdit);
               }

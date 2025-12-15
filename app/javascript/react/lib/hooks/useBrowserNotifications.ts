@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { BrowserNotifications } from "../utils/browserNotifications";
-import { NotificationData } from "./useNotificationsChannel";
+import { NotificationData } from "../../contexts/NotificationsContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 
 /**
@@ -70,7 +70,7 @@ export const useBrowserNotifications = () => {
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
 
-      const isDM = data.channel_kind === "dm" || data.channel_kind === 2;
+      const isDM = data.channel_kind === "dm";
       const title = isDM
         ? data.sender_name || "New message"
         : `New message in ${data.channel_name || "Channel"}`;

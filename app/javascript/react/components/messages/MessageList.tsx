@@ -6,24 +6,23 @@ import {
   forwardRef,
   useImperativeHandle,
 } from "react";
-import { createRoot, Root } from "react-dom/client";
+import { createPortal } from "react-dom";
 import { useInView } from "react-intersection-observer";
 import { Message } from "./Message";
 import { ThreadPanel } from "./ThreadPanel";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageType } from "../../types";
 import {
-  useNotificationsChannel,
+  useNotifications,
+  useNotificationSubscription,
   NotificationData,
-  useBrowserNotifications,
-} from "../../lib/hooks";
+} from "../../contexts/NotificationsContext";
+import { useBrowserNotifications } from "../../lib/hooks";
 import { MessageEditDialog } from "../modals/MessageEditDialog";
 import { ImageDialog } from "../modals/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
-import { AuthProvider } from "../../contexts/AuthContext";
-import { OrganizationProvider } from "../../contexts/OrganizationContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 
 interface MessageListProps {
@@ -36,8 +35,13 @@ export interface MessageListHandle {
   openThread: (messageId: number) => void;
 }
 
+interface ThreadPanelState {
+  rootMessage: MessageType;
+  replies: MessageType[];
+}
+
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
-  ({ channelId, currentUserId, onMessageClick }, ref) => {
+  ({ channelId, currentUserId }, ref) => {
     const [messages, setMessages] = useState<MessageType[]>([]);
     const [hasMore, setHasMore] = useState(true);
     const [oldestId, setOldestId] = useState<number | undefined>();
@@ -49,6 +53,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
       null
     );
+    const [threadPanelState, setThreadPanelState] =
+      useState<ThreadPanelState | null>(null);
+
     const containerRef = useRef<HTMLDivElement>(null);
     const { ref: topSentinelRef, inView } = useInView({
       threshold: 0,
@@ -58,31 +65,22 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [isOrganizationOwner, setIsOrganizationOwner] = useState(false);
     const { user: currentUser } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
+    const { markAsRead } = useNotifications();
 
-    const markAsReadRef = useRef<((channelId: number) => void) | null>(null);
-    const threadPanelRootRef = useRef<Root | null>(null);
-    const threadPanelContainerRef = useRef<HTMLDivElement | null>(null);
-
-    const scrollToBottom = () => {
+    const scrollToBottom = useCallback(() => {
       if (containerRef.current) {
         containerRef.current.scrollTop = containerRef.current.scrollHeight;
       }
-    };
+    }, []);
 
     // Handle browser notifications
     const { handleBrowserNotification } = useBrowserNotifications();
 
-    const handleMessageNotification = useCallback(
+    // Subscribe to notifications via context
+    const handleNotification = useCallback(
       (data: NotificationData) => {
         // Show browser notifications for relevant types
         handleBrowserNotification(data);
-
-        // Forward notifications to thread panel if it exists
-        const threadPanelHandler = (window as any)
-          .__threadPanelNotificationHandler;
-        if (threadPanelHandler) {
-          threadPanelHandler(data);
-        }
 
         // Handle message edit updates
         if (
@@ -240,24 +238,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           setTimeout(scrollToBottom, 100);
 
           // Mark channel as read when receiving messages while viewing it
-          // This prevents unread badges from appearing when actively viewing the channel
-          // For own_message, this keeps the last_read_at timestamp current
-          // For new_message/mention, this prevents the unread count from incrementing
-          if (markAsReadRef.current) {
-            markAsReadRef.current(channelId);
-          }
+          markAsRead(channelId);
         }
       },
-      [channelId, handleBrowserNotification]
+      [channelId, handleBrowserNotification, scrollToBottom, markAsRead]
     );
 
-    const { markAsRead } = useNotificationsChannel(
-      currentUserId,
-      handleMessageNotification
-    );
-
-    // Store markAsRead in ref so it can be accessed in the callback
-    markAsReadRef.current = markAsRead;
+    // Subscribe to notifications
+    useNotificationSubscription(handleNotification);
 
     // Expose openThread method via ref
     useImperativeHandle(ref, () => ({
@@ -269,89 +257,50 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       try {
         const response = await messagesService.thread(channelId, messageId);
         if (response.success && response.root_message && response.replies) {
-          // Remove existing thread panel if any
-          if (threadPanelContainerRef.current) {
-            threadPanelContainerRef.current.remove();
-            threadPanelContainerRef.current = null;
-            threadPanelRootRef.current = null;
-          }
-
           // Update context state
           openThread(channelId, response.root_message.id);
 
-          // Create container for thread panel
-          const container = document.createElement("div");
-          container.setAttribute("data-thread-panel-root", "true");
-          document.body.appendChild(container);
-          threadPanelContainerRef.current = container;
-
-          // Create React root and render ThreadPanel
-          const root = createRoot(container);
-          threadPanelRootRef.current = root;
-
-          root.render(
-            <AuthProvider>
-              <OrganizationProvider>
-                <ThreadPanel
-                  channelId={channelId}
-                  rootMessage={response.root_message}
-                  replies={response.replies}
-                  currentUserId={currentUserId}
-                  currentUserPhotoUrl={currentUser?.photo_url}
-                  organizationId={currentOrganization?.id || 0}
-                  onClose={() => {
-                    // Update context state
-                    closeThread();
-
-                    // Reset margin immediately before removing the panel
-                    const messages = document.getElementById("messages");
-                    if (messages) {
-                      messages.style.marginRight = "";
-                      messages.style.transition = "";
-                    }
-
-                    // Remove highlight from root message
-                    const rootMessageElement = document.querySelector(
-                      `[data-message-id="${response.root_message.id}"]`
-                    );
-                    if (rootMessageElement) {
-                      rootMessageElement.classList.remove("bg-gray-200");
-                      rootMessageElement.removeAttribute(
-                        "data-thread-highlight"
-                      );
-                    }
-
-                    // Clean up and remove panel
-                    if (threadPanelContainerRef.current) {
-                      threadPanelContainerRef.current.remove();
-                      threadPanelContainerRef.current = null;
-                      threadPanelRootRef.current = null;
-                    }
-                  }}
-                  onReplyAdded={(message) => {
-                    // Don't update reply count here - let the WebSocket notification handle it
-                    // This prevents double-counting when the sender adds a reply
-                    // The WebSocket notification will update the count for all users consistently
-                  }}
-                />
-              </OrganizationProvider>
-            </AuthProvider>
-          );
+          // Set thread panel state to trigger portal render
+          setThreadPanelState({
+            rootMessage: response.root_message,
+            replies: response.replies,
+          });
         }
       } catch (error) {
         console.error("Failed to open thread:", error);
       }
     };
 
+    // Handle closing thread panel
+    const handleCloseThread = useCallback(() => {
+      if (!threadPanelState) return;
+
+      // Update context state
+      closeThread();
+
+      // Reset margin immediately before removing the panel
+      const messagesEl = document.getElementById("messages");
+      if (messagesEl) {
+        messagesEl.style.marginRight = "";
+        messagesEl.style.transition = "";
+      }
+
+      // Remove highlight from root message
+      const rootMessageElement = document.querySelector(
+        `[data-message-id="${threadPanelState.rootMessage.id}"]`
+      );
+      if (rootMessageElement) {
+        rootMessageElement.classList.remove("bg-gray-200");
+        rootMessageElement.removeAttribute("data-thread-highlight");
+      }
+
+      // Clear thread panel state
+      setThreadPanelState(null);
+    }, [threadPanelState, closeThread]);
+
     // Cleanup thread panel on unmount
     useEffect(() => {
       return () => {
-        if (threadPanelContainerRef.current) {
-          threadPanelContainerRef.current.remove();
-          threadPanelContainerRef.current = null;
-          threadPanelRootRef.current = null;
-        }
-        // Update context state on unmount
         closeThread();
       };
     }, [closeThread]);
@@ -422,7 +371,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       if (messages.length > 0 && !loading) {
         setTimeout(scrollToBottom, 100);
       }
-    }, [messages.length, loading]);
+    }, [messages.length, loading, scrollToBottom]);
 
     if (loading) {
       return (
@@ -445,119 +394,140 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }
 
     return (
-      <div
-        ref={containerRef}
-        className="flex-1 overflow-y-auto bg-gray-50"
-        id="messages"
-      >
-        {loadingOlder && (
-          <div
-            ref={topSentinelRef}
-            className="py-2 text-center text-xs text-gray-500"
-          >
-            Loading older messages...
-          </div>
-        )}
-        <div>
-          {messages.map((message) => (
-            <Message
-              key={message.id}
-              message={message}
-              currentUserId={currentUserId}
-              isOrganizationOwner={isOrganizationOwner}
-              onViewThread={handleViewThread}
-              onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
-              onEdit={(messageId) => {
-                const messageToEdit = messages.find((m) => m.id === messageId);
-                if (messageToEdit) {
-                  setEditingMessage(messageToEdit);
-                }
-              }}
-              onDelete={async (messageId) => {
-                try {
-                  const message = messages.find((m) => m.id === messageId);
-                  if (!message) return;
-                  const response = await messagesService.delete(
-                    message.channel_id,
-                    messageId
+      <>
+        <div
+          ref={containerRef}
+          className="flex-1 overflow-y-auto bg-gray-50"
+          id="messages"
+        >
+          {loadingOlder && (
+            <div
+              ref={topSentinelRef}
+              className="py-2 text-center text-xs text-gray-500"
+            >
+              Loading older messages...
+            </div>
+          )}
+          <div>
+            {messages.map((message) => (
+              <Message
+                key={message.id}
+                message={message}
+                currentUserId={currentUserId}
+                isOrganizationOwner={isOrganizationOwner}
+                onViewThread={handleViewThread}
+                onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
+                onEdit={(messageId) => {
+                  const messageToEdit = messages.find(
+                    (m) => m.id === messageId
                   );
-                  // Update the message state instead of removing it
-                  // The message will be updated via WebSocket notification
-                  // But we can optimistically update it here
-                  setMessages((prev) => {
-                    return prev.map((m) => {
-                      if (m.id === messageId) {
-                        return {
-                          ...m,
-                          deleted: true,
-                          deleted_at: new Date().toISOString(),
-                        };
-                      }
-                      return m;
-                    });
-                  });
-                } catch (error) {
-                  console.error("Failed to delete message:", error);
-                  alert("Failed to delete message. Please try again.");
-                }
-              }}
-              onReact={async (messageId, emoji) => {
-                try {
-                  const message = messages.find((m) => m.id === messageId);
-                  if (!message) return;
-
-                  const hasReacted = message.reactions?.some(
-                    (r) =>
-                      r.emoji === emoji &&
-                      r.users.some((u) => u.id === currentUserId)
-                  );
-
-                  if (hasReacted) {
-                    await messagesService.removeReaction(
-                      message.channel_id,
-                      messageId,
-                      emoji
-                    );
-                  } else {
-                    await messagesService.addReaction(
-                      message.channel_id,
-                      messageId,
-                      emoji
-                    );
+                  if (messageToEdit) {
+                    setEditingMessage(messageToEdit);
                   }
-                  // The websocket will update the UI automatically
-                } catch (error) {
-                  console.error("Failed to toggle reaction:", error);
-                }
+                }}
+                onDelete={async (messageId) => {
+                  try {
+                    const message = messages.find((m) => m.id === messageId);
+                    if (!message) return;
+                    await messagesService.delete(message.channel_id, messageId);
+                    // Update the message state instead of removing it
+                    // The message will be updated via WebSocket notification
+                    // But we can optimistically update it here
+                    setMessages((prev) => {
+                      return prev.map((m) => {
+                        if (m.id === messageId) {
+                          return {
+                            ...m,
+                            deleted: true,
+                            deleted_at: new Date().toISOString(),
+                          };
+                        }
+                        return m;
+                      });
+                    });
+                  } catch (error) {
+                    console.error("Failed to delete message:", error);
+                    alert("Failed to delete message. Please try again.");
+                  }
+                }}
+                onReact={async (messageId, emoji) => {
+                  try {
+                    const message = messages.find((m) => m.id === messageId);
+                    if (!message) return;
+
+                    const hasReacted = message.reactions?.some(
+                      (r) =>
+                        r.emoji === emoji &&
+                        r.users.some((u) => u.id === currentUserId)
+                    );
+
+                    if (hasReacted) {
+                      await messagesService.removeReaction(
+                        message.channel_id,
+                        messageId,
+                        emoji
+                      );
+                    } else {
+                      await messagesService.addReaction(
+                        message.channel_id,
+                        messageId,
+                        emoji
+                      );
+                    }
+                    // The websocket will update the UI automatically
+                  } catch (error) {
+                    console.error("Failed to toggle reaction:", error);
+                  }
+                }}
+              />
+            ))}
+          </div>
+          {editingMessage && currentOrganization && (
+            <MessageEditDialog
+              message={editingMessage}
+              channelId={channelId}
+              organizationId={currentOrganization.id}
+              isOpen={!!editingMessage}
+              onClose={() => setEditingMessage(null)}
+              onSave={(updatedMessage) => {
+                setMessages((prev) => {
+                  return prev.map((message) => {
+                    if (message.id === updatedMessage.id) {
+                      return updatedMessage;
+                    }
+                    return message;
+                  });
+                });
+                setEditingMessage(null);
               }}
             />
-          ))}
-        </div>
-        {editingMessage && currentOrganization && (
-          <MessageEditDialog
-            message={editingMessage}
-            channelId={channelId}
-            organizationId={currentOrganization.id}
-            isOpen={!!editingMessage}
-            onClose={() => setEditingMessage(null)}
-            onSave={(updatedMessage) => {
-              setMessages((prev) => {
-                return prev.map((message) => {
-                  if (message.id === updatedMessage.id) {
-                    return updatedMessage;
-                  }
-                  return message;
-                });
-              });
-              setEditingMessage(null);
-            }}
+          )}
+          <ImageDialog
+            imageUrl={selectedImageUrl}
+            onClose={() => setSelectedImageUrl(null)}
           />
-        )}
-        <ImageDialog
-          imageUrl={selectedImageUrl}
-          onClose={() => setSelectedImageUrl(null)}
-        />
-      </div>
+        </div>
+
+        {/* Thread panel - rendered via portal to document.body */}
+        {threadPanelState &&
+          createPortal(
+            <ThreadPanel
+              channelId={channelId}
+              rootMessage={threadPanelState.rootMessage}
+              replies={threadPanelState.replies}
+              currentUserId={currentUserId}
+              currentUserPhotoUrl={currentUser?.photo_url}
+              organizationId={currentOrganization?.id || 0}
+              onClose={handleCloseThread}
+              onReplyAdded={() => {
+                // Don't update reply count here - let the WebSocket notification handle it
+                // This prevents double-counting when the sender adds a reply
+                // The WebSocket notification will update the count for all users consistently
+              }}
+            />,
+            document.body
+          )}
+      </>
     );
   }
 );

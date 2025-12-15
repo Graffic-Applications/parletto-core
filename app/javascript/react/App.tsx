@@ -11,6 +11,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
+import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { OrganizationOwnerRoute } from "./components/OrganizationOwnerRoute";
 import { Layout } from "./components/layout/Layout";
@@ -56,9 +57,10 @@ const App = () => {
       <BrowserRouter>
         <AuthProvider>
           <OrganizationProvider>
-            <ThreadPanelProvider>
-              <Toaster position="bottom-right" />
-            <Routes>
+            <NotificationsProvider>
+              <ThreadPanelProvider>
+                <Toaster position="bottom-right" />
+              <Routes>
               {/* Public routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/users/new" element={<SignUpPage />} />
@@ -193,8 +195,9 @@ const App = () => {
                 }
               />
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            </ThreadPanelProvider>
+              </Routes>
+              </ThreadPanelProvider>
+            </NotificationsProvider>
           </OrganizationProvider>
         </AuthProvider>
       </BrowserRouter>
