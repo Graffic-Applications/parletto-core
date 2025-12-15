@@ -32,8 +32,9 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
 
         const invitationsResponse = await api.get<{
           organizations: InvitedOrganization[];
+          invited_organizations: InvitedOrganization[];
         }>("/onboarding/organizations");
-        setInvitedOrganizations(invitationsResponse.organizations || []);
+        setInvitedOrganizations(invitationsResponse.invited_organizations || []);
       } catch (error) {
         console.error("Failed to fetch organizations:", error);
       } finally {
