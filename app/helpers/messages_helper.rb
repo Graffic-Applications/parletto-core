@@ -194,8 +194,8 @@ module MessagesHelper
     # Re-parse to process mentions (we need a fresh doc after the br removal)
     doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
 
-    # Pattern to match @mentions - capture everything after @ until < or > (to avoid matching inside HTML tags)
-    mention_pattern = /@([^<>]+)/
+    # Pattern to match @mentions - capture everything after @ until whitespace, < or > (to avoid matching inside HTML tags and multi-word matches)
+    mention_pattern = /@([^\s<>]+)/
 
     # Find all text nodes and process mentions that aren't already inside mention spans
     # We need to collect nodes first because modifying during traversal can cause issues

@@ -50,7 +50,7 @@ class Onboarding::OrganizationsController < ApplicationController
       format.html { render html: "", layout: "react" }
       format.json do
         render json: {
-          organizations: @invited_organizations.map { |o| invited_organization_json(o, user_organization_ids) }
+          invited_organizations: @invited_organizations.map { |o| invited_organization_json(o, user_organization_ids) }
         }
       end
     end
