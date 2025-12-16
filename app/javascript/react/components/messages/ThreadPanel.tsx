@@ -13,6 +13,7 @@ import {
   useMentionAutocomplete,
   useTrixEditor,
   useMessages,
+  useNotificationHandlers,
 } from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
 // @ts-ignore - JavaScript module
@@ -149,9 +150,19 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, []);
 
+  // Use shared notification handler for reaction updates
+  const { handleReactionUpdate } = useNotificationHandlers({
+    channelId,
+    setMessages: setReplies,
+  });
+
   // Handle WebSocket notifications for thread replies via context subscription
   const handleNotification = useCallback(
     (data: NotificationData) => {
+      // Handle reaction updates (for replies and root message)
+      handleReactionUpdate(data);
+
+      // Handle new thread replies (specific to ThreadPanel)
       if (
         data.type === "new_message" &&
         data.channel_id === channelId &&
@@ -170,26 +181,15 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         setTimeout(() => {
           scrollToBottom();
         }, 100);
-      } else if (
-        data.type === "reaction_update" &&
-        data.channel_id === channelId &&
-        data.message_id
-      ) {
-        // Update reactions for root message or any reply
-        setReplies((prev) => {
-          return prev.map((message) => {
-            if (message.id === data.message_id) {
-              return {
-                ...message,
-                reactions: (data.reactions as Message["reactions"]) || [],
-              };
-            }
-            return message;
-          });
-        });
       }
     },
-    [channelId, rootMessage.id, scrollToBottom]
+    [
+      channelId,
+      rootMessage.id,
+      scrollToBottom,
+      handleReactionUpdate,
+      setReplies,
+    ]
   );
 
   // Subscribe to notifications via context

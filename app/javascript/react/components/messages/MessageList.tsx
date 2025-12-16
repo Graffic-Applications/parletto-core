@@ -21,6 +21,7 @@ import {
   useBrowserNotifications,
   useOrganizationRole,
   useMessages,
+  useNotificationHandlers,
 } from "../../lib/hooks";
 import { MessageEditDialog } from "../modals/MessageEditDialog";
 import { ImageDialog } from "../modals/ImageDialog";
@@ -89,148 +90,21 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Handle browser notifications
     const { handleBrowserNotification } = useBrowserNotifications();
 
+    // Use shared notification handlers for common notification types
+    const { handleNotification: handleCommonNotifications } =
+      useNotificationHandlers({
+        channelId,
+        setMessages,
+      });
+
     // Subscribe to notifications via context
     const handleNotification = useCallback(
       (data: NotificationData) => {
         // Show browser notifications for relevant types
         handleBrowserNotification(data);
 
-        // Handle message edit updates
-        if (
-          data.type === "message_edit" &&
-          data.channel_id === channelId &&
-          data.message_id
-        ) {
-          // Reload the message to get updated content
-          messagesService
-            .index(channelId)
-            .then((response) => {
-              if (response.messages) {
-                const updatedMessage = response.messages.find(
-                  (m) => m.id === data.message_id
-                );
-                if (updatedMessage) {
-                  setMessages((prev) => {
-                    return prev.map((message) => {
-                      if (message.id === data.message_id) {
-                        return updatedMessage;
-                      }
-                      return message;
-                    });
-                  });
-                }
-              }
-            })
-            .catch((error) => {
-              console.error("Failed to reload message after edit:", error);
-            });
-          return;
-        }
-
-        // Handle thread reply notifications (update reply count on root message)
-        if (
-          (data.type === "own_thread_reply" || data.type === "thread_reply") &&
-          data.channel_id === channelId &&
-          data.root_message_id &&
-          data.replies_count !== undefined
-        ) {
-          setMessages((prev) => {
-            return prev.map((message) => {
-              if (message.id === data.root_message_id) {
-                // Update reply count for this root message
-                return {
-                  ...message,
-                  reply_count: data.replies_count as number,
-                };
-              }
-              return message;
-            });
-          });
-          return;
-        }
-
-        // Handle thread unread counts notifications (update unread badge on root message)
-        if (
-          data.type === "thread_unread_counts" &&
-          data.channel_id === channelId &&
-          data.root_message_id !== undefined &&
-          data.unread_count !== undefined
-        ) {
-          setMessages((prev) => {
-            return prev.map((message) => {
-              if (message.id === data.root_message_id) {
-                // Update thread unread count for this root message
-                // Set to undefined if 0 to ensure badge doesn't show
-                return {
-                  ...message,
-                  thread_unread_count:
-                    (data.unread_count as number) > 0
-                      ? (data.unread_count as number)
-                      : undefined,
-                  // Also update reply_count if provided (in case it arrives before thread_reply)
-                  ...(data.replies_count !== undefined && {
-                    reply_count: data.replies_count as number,
-                  }),
-                };
-              }
-              return message;
-            });
-          });
-          return;
-        }
-
-        // Handle reaction updates
-        if (
-          data.type === "reaction_update" &&
-          data.channel_id === channelId &&
-          data.message_id
-        ) {
-          setMessages((prev) => {
-            return prev.map((message) => {
-              if (message.id === data.message_id) {
-                // Update reactions for this message
-                return {
-                  ...message,
-                  reactions: (data.reactions as MessageType["reactions"]) || [],
-                };
-              }
-              return message;
-            });
-          });
-          return;
-        }
-
-        // Handle message delete updates
-        if (
-          data.type === "message_delete" &&
-          data.channel_id === channelId &&
-          data.message_id
-        ) {
-          // Reload the message to get updated deleted state
-          messagesService
-            .index(channelId)
-            .then((response) => {
-              if (response.messages) {
-                const updatedMessage = response.messages.find(
-                  (m) => m.id === data.message_id
-                );
-                if (updatedMessage) {
-                  setMessages((prev) => {
-                    return prev.map((message) => {
-                      if (message.id === data.message_id) {
-                        return updatedMessage;
-                      }
-                      return message;
-                    });
-                  });
-                }
-              }
-            })
-            .catch((error) => {
-              console.error("Failed to reload message after delete:", error);
-            });
-          return;
-        }
+        // Handle common notification types (edit, delete, reactions, thread replies)
+        handleCommonNotifications(data);
 
         // Only handle messages for the current channel and root messages (not thread replies)
         if (
@@ -254,7 +128,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           markAsRead(channelId);
         }
       },
-      [channelId, handleBrowserNotification, scrollToBottom, markAsRead]
+      [
+        channelId,
+        handleBrowserNotification,
+        handleCommonNotifications,
+        scrollToBottom,
+        markAsRead,
+        setMessages,
+      ]
     );
 
     // Subscribe to notifications

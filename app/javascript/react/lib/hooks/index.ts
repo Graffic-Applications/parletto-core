@@ -11,6 +11,7 @@ export type {
   UseTrixEditorReturn,
 } from "./useTrixEditor";
 export { useMessages } from "./useMessages";
+export { useNotificationHandlers } from "./useNotificationHandlers";
 
 // Re-export notification types from context for backwards compatibility
 export type {
