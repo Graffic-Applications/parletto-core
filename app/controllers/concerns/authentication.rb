@@ -26,14 +26,30 @@ module Authentication
     end
 
     def find_session_by_cookie
-      Session.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
+      return nil unless cookies.signed[:session_id]
+
+      session = Session.find_by(id: cookies.signed[:session_id])
+      return nil unless session
+
+      # Check if session is expired
+      if session.expired?
+        # Clean up expired session
+        session.destroy
+        cookies.signed.delete(:session_id)
+        return nil
+      end
+
+      # Update last seen timestamp (throttled to avoid excessive writes)
+      session.touch_last_seen!
+
+      session
     end
 
     def request_authentication
       session[:return_to_after_authenticating] = request.url
       respond_to do |format|
         format.html { redirect_to new_session_path }
-        format.json { render json: { success: false, errors: ["Please log in to access this page."] }, status: :unauthorized }
+        format.json { render json: { success: false, errors: [ "Please log in to access this page." ] }, status: :unauthorized }
       end
     end
 
@@ -57,7 +73,11 @@ module Authentication
     end
 
     def start_new_session_for(user)
-      user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
+      user.sessions.create!(
+        user_agent: request.user_agent,
+        ip_address: request.remote_ip,
+        last_seen_at: Time.current
+      ).tap do |session|
         Current.session = session
         cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
       end
