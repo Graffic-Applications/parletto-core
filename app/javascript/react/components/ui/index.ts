@@ -8,3 +8,5 @@ export { LoadingSpinner } from "./LoadingSpinner";
 export type { LoadingSpinnerProps } from "./LoadingSpinner";
 export { ErrorMessage } from "./ErrorMessage";
 export type { ErrorMessageProps } from "./ErrorMessage";
+export { ConfirmDialog } from "./ConfirmDialog";
+export type { ConfirmDialogProps } from "./ConfirmDialog";
