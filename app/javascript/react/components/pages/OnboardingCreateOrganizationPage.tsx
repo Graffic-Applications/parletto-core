@@ -37,11 +37,6 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
     handleError: handleAcceptError,
   } = useFormErrors("Failed to accept invitation. Please try again.");
 
-  const getCSRFToken = (): string => {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token?.getAttribute("content") || "";
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -71,33 +66,33 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
 
     try {
       const formData = new FormData();
-      const response = await fetch(
+      const { response, data, redirectUrl } = await api.postFormWithRedirect(
         `/onboarding/organizations/${organizationId}/accept_invitation`,
+        formData,
         {
-          method: "POST",
-          body: formData,
-          credentials: "same-origin",
           headers: {
             Accept: "application/json",
-            "X-CSRF-Token": getCSRFToken(),
           },
-          redirect: "manual",
         }
       );
 
       if (response.ok) {
-        const data = await response.json().catch(() => null);
-        if (data?.success && data?.organization) {
-          setCurrentOrganization(data.organization);
+        if (
+          data &&
+          typeof data === "object" &&
+          "success" in data &&
+          "organization" in data
+        ) {
+          const dataObj = data as { success?: boolean; organization?: unknown };
+          if (dataObj.success && dataObj.organization) {
+            setCurrentOrganization(dataObj.organization as Organization);
+          }
         }
         await refreshOrganizations();
-        const redirectPath = data?.redirect_url || "/";
+        const redirectPath = redirectUrl || "/";
         navigate(redirectPath);
       } else if (response.status === 302 || response.status === 303) {
-        const location = response.headers.get("Location") || "";
-        const locationPath = location.startsWith("http")
-          ? new URL(location).pathname
-          : location;
+        const locationPath = redirectUrl || "";
         await refreshOrganizations();
         navigate(locationPath || "/");
       } else {
@@ -129,31 +124,37 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
       const formData = new FormData();
       formData.append("organization[name]", name.trim());
 
-      const response = await fetch("/onboarding/organizations/create", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-        headers: {
-          Accept: "application/json",
-          "X-CSRF-Token": getCSRFToken(),
-        },
-        redirect: "manual",
-      });
+      const { response, data, redirectUrl } = await api.postFormWithRedirect(
+        "/onboarding/organizations/create",
+        formData,
+        {
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
 
       if (response.status === 302 || response.status === 303) {
-        const location = response.headers.get("Location") || "";
-        const locationPath = location.startsWith("http")
-          ? new URL(location).pathname
-          : location;
+        const locationPath = redirectUrl || "";
         await refreshOrganizations();
         navigate(locationPath || "/");
       } else if (response.ok) {
-        const data = await response.json().catch(() => null);
-        if (data?.success && data?.organization) {
-          sessionStorage.setItem(
-            "current_organization_id",
-            String(data.organization.id)
-          );
+        if (
+          data &&
+          typeof data === "object" &&
+          "success" in data &&
+          "organization" in data
+        ) {
+          const dataObj = data as {
+            success?: boolean;
+            organization?: { id?: number };
+          };
+          if (dataObj.success && dataObj.organization?.id) {
+            sessionStorage.setItem(
+              "current_organization_id",
+              String(dataObj.organization.id)
+            );
+          }
         }
         await refreshOrganizations();
         navigate("/");

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFormErrors } from "../../lib/hooks";
+import api from "../../lib/api";
 
 export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
@@ -14,11 +15,6 @@ export const SignUpPage: React.FC = () => {
   const { errors, setErrors, submitting, setSubmitting, handleError } =
     useFormErrors("Failed to create account. Please try again.");
   const invitationToken = searchParams.get("invitation_token");
-
-  const getCSRFToken = (): string => {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token?.getAttribute("content") || "";
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,21 +31,13 @@ export const SignUpPage: React.FC = () => {
         formData.append("invitation_token", invitationToken);
       }
 
-      const response = await fetch("/users", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-        headers: {
-          "X-CSRF-Token": getCSRFToken(),
-        },
-        redirect: "manual",
-      });
+      const { response, redirectUrl } = await api.postFormWithRedirect(
+        "/users",
+        formData
+      );
 
       if (response.status === 302 || response.status === 303) {
-        const location = response.headers.get("Location") || "";
-        const locationPath = location.startsWith("http")
-          ? new URL(location).pathname
-          : location;
+        const locationPath = redirectUrl || "";
         await refreshUser();
         navigate(locationPath || "/");
       } else if (response.ok) {

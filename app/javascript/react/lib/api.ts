@@ -4,25 +4,37 @@
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
+  returnRawResponse?: boolean;
+}
+
+export interface FormSubmitResponse {
+  response: Response;
+  data?: unknown;
+  redirectUrl?: string;
 }
 
 class ApiClient {
-  private baseUrl: string = '';
+  private baseUrl: string = "";
 
   constructor() {
     // Get base URL from meta tag or default to current origin
     const baseUrlMeta = document.querySelector('meta[name="base-url"]');
-    this.baseUrl = baseUrlMeta?.getAttribute('content') || '';
+    this.baseUrl = baseUrlMeta?.getAttribute("content") || "";
   }
 
   private getCSRFToken(): string {
     const token = document.querySelector('meta[name="csrf-token"]');
-    return token?.getAttribute('content') || '';
+    return token?.getAttribute("content") || "";
   }
 
-  private buildUrl(endpoint: string, params?: Record<string, string | number | boolean>): string {
-    let url = endpoint.startsWith('http') ? endpoint : `${this.baseUrl}${endpoint}`;
-    
+  private buildUrl(
+    endpoint: string,
+    params?: Record<string, string | number | boolean>
+  ): string {
+    let url = endpoint.startsWith("http")
+      ? endpoint
+      : `${this.baseUrl}${endpoint}`;
+
     if (params) {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {
@@ -30,44 +42,48 @@ class ApiClient {
       });
       const queryString = searchParams.toString();
       if (queryString) {
-        url += (url.includes('?') ? '&' : '?') + queryString;
+        url += (url.includes("?") ? "&" : "?") + queryString;
       }
     }
-    
+
     return url;
   }
 
-  async request<T>(
-    endpoint: string,
-    options: RequestOptions = {}
-  ): Promise<T> {
-    const { params, ...fetchOptions } = options;
-    
+  async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const { params, returnRawResponse, ...fetchOptions } = options;
+
     const url = this.buildUrl(endpoint, params);
-    
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'X-CSRF-Token': this.getCSRFToken(),
-      'X-Requested-With': 'XMLHttpRequest',
-      ...fetchOptions.headers,
+
+    const baseHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-CSRF-Token": this.getCSRFToken(),
+      "X-Requested-With": "XMLHttpRequest",
+      ...(fetchOptions.headers as Record<string, string>),
     };
 
     // Remove Content-Type for FormData
     if (fetchOptions.body instanceof FormData) {
-      delete headers['Content-Type'];
+      delete baseHeaders["Content-Type"];
     }
+
+    const headers: HeadersInit = baseHeaders;
 
     try {
       const response = await fetch(url, {
         ...fetchOptions,
         headers,
-        credentials: 'same-origin',
+        credentials: "same-origin",
       });
 
+      // If returnRawResponse is true, return the Response object directly
+      if (returnRawResponse) {
+        return response as unknown as T;
+      }
+
       // Handle non-JSON responses
-      const contentType = response.headers.get('content-type');
-      if (!contentType?.includes('application/json')) {
+      const contentType = response.headers.get("content-type");
+      if (!contentType?.includes("application/json")) {
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
@@ -78,7 +94,7 @@ class ApiClient {
 
       if (!response.ok) {
         throw new ApiError(
-          data.errors || data.error || 'An error occurred',
+          data.errors || data.error || "An error occurred",
           response.status,
           data
         );
@@ -89,32 +105,40 @@ class ApiClient {
       if (error instanceof ApiError) {
         throw error;
       }
-      
+
       // Network or other errors
       throw new ApiError(
-        error instanceof Error ? error.message : 'Network error',
+        error instanceof Error ? error.message : "Network error",
         0,
         null
       );
     }
   }
 
-  get<T>(endpoint: string, params?: Record<string, string | number | boolean>, options?: RequestInit): Promise<T> {
-    return this.request<T>(endpoint, { ...options, method: 'GET', params });
+  get<T>(
+    endpoint: string,
+    params?: Record<string, string | number | boolean>,
+    options?: RequestInit
+  ): Promise<T> {
+    return this.request<T>(endpoint, { ...options, method: "GET", params });
   }
 
   post<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
-      method: 'POST',
+      method: "POST",
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
   }
 
-  patch<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
+  patch<T>(
+    endpoint: string,
+    body?: unknown,
+    options?: RequestInit
+  ): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
-      method: 'PATCH',
+      method: "PATCH",
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
   }
@@ -122,29 +146,80 @@ class ApiClient {
   put<T>(endpoint: string, body?: unknown, options?: RequestInit): Promise<T> {
     return this.request<T>(endpoint, {
       ...options,
-      method: 'PUT',
+      method: "PUT",
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
   }
 
   delete<T>(endpoint: string, options?: RequestInit): Promise<T> {
-    return this.request<T>(endpoint, { ...options, method: 'DELETE' });
+    return this.request<T>(endpoint, { ...options, method: "DELETE" });
+  }
+
+  /**
+   * Submit a form with redirect handling for Rails session management.
+   * Returns the raw Response object so the caller can handle redirects manually.
+   */
+  async postFormWithRedirect(
+    endpoint: string,
+    formData: FormData,
+    options?: RequestInit
+  ): Promise<FormSubmitResponse> {
+    const response = await this.request<Response>(endpoint, {
+      ...options,
+      method: "POST",
+      body: formData,
+      redirect: "manual",
+      returnRawResponse: true,
+    });
+
+    const contentType = response.headers.get("content-type");
+    const isJson = contentType?.includes("application/json");
+
+    let data: unknown = undefined;
+    let redirectUrl: string | undefined = undefined;
+
+    // Parse JSON if available
+    if (isJson && response.ok) {
+      try {
+        data = await response.json();
+        if (data && typeof data === "object" && "redirect_url" in data) {
+          const dataObj = data as { redirect_url?: string };
+          if (dataObj.redirect_url) {
+            redirectUrl = dataObj.redirect_url.startsWith("http")
+              ? new URL(dataObj.redirect_url).pathname
+              : dataObj.redirect_url;
+          }
+        }
+      } catch {
+        // If JSON parsing fails, ignore
+      }
+    }
+
+    // Extract redirect URL from Location header for 302/303
+    if (response.status === 302 || response.status === 303) {
+      const location = response.headers.get("Location") || "";
+      redirectUrl = location.startsWith("http")
+        ? new URL(location).pathname
+        : location;
+    }
+
+    return {
+      response,
+      data,
+      redirectUrl,
+    };
   }
 }
 
 export class ApiError extends Error {
   public errors?: string | string[];
-  
-  constructor(
-    message: string,
-    public status: number,
-    public data: unknown
-  ) {
+
+  constructor(message: string, public status: number, public data: unknown) {
     super(message);
-    this.name = 'ApiError';
-    
+    this.name = "ApiError";
+
     // Extract errors from data if available
-    if (data && typeof data === 'object') {
+    if (data && typeof data === "object") {
       const dataObj = data as Record<string, unknown>;
       if (dataObj.errors) {
         this.errors = dataObj.errors as string | string[];
@@ -157,4 +232,3 @@ export class ApiError extends Error {
 
 export const api = new ApiClient();
 export default api;
-

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFormErrors } from "../../lib/hooks";
+import api from "../../lib/api";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -10,11 +11,6 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const { errors, setErrors, submitting, setSubmitting, handleError } =
     useFormErrors("Try another email address or password.");
-
-  const getCSRFToken = (): string => {
-    const token = document.querySelector('meta[name="csrf-token"]');
-    return token?.getAttribute("content") || "";
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,25 +22,18 @@ export const LoginPage: React.FC = () => {
       formData.append("session[email]", email.trim());
       formData.append("session[password]", password);
 
-      const response = await fetch("/login", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-        headers: {
-          "X-CSRF-Token": getCSRFToken(),
-          Accept: "application/json",
-        },
-        redirect: "manual",
-      });
-
-      const contentType = response.headers.get("content-type");
-      const isJson = contentType?.includes("application/json");
+      const { response, redirectUrl } = await api.postFormWithRedirect(
+        "/login",
+        formData,
+        {
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
 
       if (response.status === 302 || response.status === 303) {
-        const location = response.headers.get("Location") || "";
-        const locationPath = location.startsWith("http")
-          ? new URL(location).pathname
-          : location;
+        const locationPath = redirectUrl || "";
 
         if (
           locationPath.includes("/login") ||
@@ -57,18 +46,10 @@ export const LoginPage: React.FC = () => {
           navigate(locationPath || "/");
         }
       } else if (response.ok) {
-        let redirectUrl = "/";
-        if (isJson) {
-          const data = await response.json();
-          if (data.redirect_url) {
-            redirectUrl = data.redirect_url.startsWith("http")
-              ? new URL(data.redirect_url).pathname
-              : data.redirect_url;
-          }
-        }
+        const finalRedirectUrl = redirectUrl || "/";
         await new Promise((resolve) => setTimeout(resolve, 0));
         await refreshUser();
-        navigate(redirectUrl);
+        navigate(finalRedirectUrl);
       } else {
         await handleError(response);
       }
