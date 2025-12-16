@@ -60,6 +60,15 @@ Rails.application.routes.draw do
         get :download
       end
     end
+
+    # Organization-scoped React routes (for client-side routing)
+    # These routes render the React app and let React Router handle the routing
+    get "", to: "channels#index", as: "organization_root"
+    get "channels/:id", to: "channels#show", as: "organization_channel"
+    get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
+    get "channels/new", to: "channels#index", as: "organization_new_channel"
+    get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
+    get "mentions", to: "mentions#index", as: "organization_mentions"
   end
 
   # Channel search (must be before resources :channels to avoid route conflict)

@@ -10,6 +10,7 @@ import React, {
 import { useQueryClient } from "@tanstack/react-query";
 import { Subscription } from "@rails/actioncable";
 import { getConsumer } from "../lib/actioncable";
+import { useOrganization } from "./OrganizationContext";
 
 // Types
 export interface UnreadCounts {
@@ -77,6 +78,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const queryClient = useQueryClient();
+  const { currentOrganization } = useOrganization();
   const [isConnected, setIsConnected] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
   const [organizationCounts, setOrganizationCounts] =
@@ -118,9 +120,13 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
       } else if (data.type === "new_channel") {
         // Invalidate channels and directMessages queries to refresh the sidebar
         if (data.channel_kind === "dm") {
-          queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+          queryClient.invalidateQueries({
+            queryKey: ["directMessages", currentOrganization?.id],
+          });
         } else {
-          queryClient.invalidateQueries({ queryKey: ["channels"] });
+          queryClient.invalidateQueries({
+            queryKey: ["channels", currentOrganization?.id],
+          });
         }
         // Also notify subscribers
         notifySubscribers(data);

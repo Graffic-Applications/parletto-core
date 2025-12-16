@@ -36,7 +36,7 @@ class ApplicationController < ActionController::Base
           flash[:danger] = "Please log in to access this page."
           redirect_to login_path
         end
-        format.json { render json: { success: false, errors: ["Please log in to access this page."] }, status: :unauthorized }
+        format.json { render json: { success: false, errors: [ "Please log in to access this page." ] }, status: :unauthorized }
       end
     end
   end
@@ -49,6 +49,22 @@ class ApplicationController < ActionController::Base
 
   def set_current_organization
     return unless logged_in?
+
+    # Check if organization_id is in URL params (for organization-scoped routes)
+    if params[:organization_id].present?
+      org_id = params[:organization_id].to_i
+      begin
+        org = Organization.find(org_id)
+        # Validate user has access to this organization
+        if current_user.member_of?(org)
+          session[:current_organization_id] = org_id
+          @current_organization = org
+          return
+        end
+      rescue ActiveRecord::RecordNotFound
+        # Organization doesn't exist, continue with normal flow
+      end
+    end
 
     # If no current organization is set, try to set one
     if session[:current_organization_id].nil?
@@ -74,7 +90,7 @@ class ApplicationController < ActionController::Base
           flash[:info] = "Please set up your organization to continue."
           redirect_to onboarding_organizations_path
         end
-        format.json { render json: { success: false, errors: ["Please set up your organization to continue."] }, status: :unprocessable_entity }
+        format.json { render json: { success: false, errors: [ "Please set up your organization to continue." ] }, status: :unprocessable_entity }
       end
     end
   end
@@ -86,7 +102,7 @@ class ApplicationController < ActionController::Base
           flash[:danger] = "You don't have access to this organization."
           redirect_to root_path
         end
-        format.json { render json: { success: false, errors: ["You don't have access to this organization."] }, status: :forbidden }
+        format.json { render json: { success: false, errors: [ "You don't have access to this organization." ] }, status: :forbidden }
       end
     end
   end
@@ -98,7 +114,7 @@ class ApplicationController < ActionController::Base
           flash[:danger] = "Only organization owners can perform this action."
           redirect_to organization_path(current_organization)
         end
-        format.json { render json: { success: false, errors: ["Only organization owners can perform this action."] }, status: :forbidden }
+        format.json { render json: { success: false, errors: [ "Only organization owners can perform this action." ] }, status: :forbidden }
       end
     end
   end

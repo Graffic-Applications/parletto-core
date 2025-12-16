@@ -14,6 +14,7 @@ import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { OrganizationOwnerRoute } from "./components/OrganizationOwnerRoute";
+import { OrganizationRouteGuard } from "./components/OrganizationRouteGuard";
 import { Layout } from "./components/layout/Layout";
 import { OrganizationSettingsLayout } from "./components/layout/OrganizationSettingsLayout";
 import { LoginPage } from "./components/pages/LoginPage";
@@ -60,142 +61,239 @@ const App = () => {
             <NotificationsProvider>
               <ThreadPanelProvider>
                 <Toaster position="bottom-right" />
-              <Routes>
-              {/* Public routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/users/new" element={<SignUpPage />} />
-              <Route path="/passwords/new" element={<ForgotPasswordPage />} />
-              <Route path="/passwords/:token" element={<ResetPasswordPage />} />
+                <Routes>
+                  {/* Public routes */}
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/users/new" element={<SignUpPage />} />
+                  <Route
+                    path="/passwords/new"
+                    element={<ForgotPasswordPage />}
+                  />
+                  <Route
+                    path="/passwords/:token"
+                    element={<ResetPasswordPage />}
+                  />
 
-              {/* Protected routes */}
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <ChannelsIndexPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/channels/:id"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <ChannelShowPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/channels/:id/threads/:rootId"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <ChannelShowPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/channels/new"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <ChannelNewPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dms/new"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <NewDMPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/mentions"
-                element={
-                  <ProtectedRoute>
-                    <Layout>
-                      <MentionsPage />
-                    </Layout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/user/settings"
-                element={
-                  <ProtectedRoute>
-                    <UserSettingsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/user/settings/notifications"
-                element={
-                  <ProtectedRoute>
-                    <UserSettingsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/onboarding/organizations"
-                element={
-                  <ProtectedRoute>
-                    <OnboardingOrganizationsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/onboarding/organizations/create"
-                element={
-                  <ProtectedRoute>
-                    <OnboardingCreateOrganizationPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/organizations/:organizationId/settings"
-                element={
-                  <ProtectedRoute>
-                    <OrganizationOwnerRoute>
-                      <OrganizationSettingsRedirect />
-                    </OrganizationOwnerRoute>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/organizations/:organizationId/settings/details"
-                element={
-                  <ProtectedRoute>
-                    <OrganizationOwnerRoute>
-                      <OrganizationSettingsLayout>
-                        <OrganizationSettingsDetailsPage />
-                      </OrganizationSettingsLayout>
-                    </OrganizationOwnerRoute>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/organizations/:organizationId/settings/members"
-                element={
-                  <ProtectedRoute>
-                    <OrganizationOwnerRoute>
-                      <OrganizationSettingsLayout>
-                        <OrganizationSettingsMembersPage />
-                      </OrganizationSettingsLayout>
-                    </OrganizationOwnerRoute>
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                  {/* Protected routes - organization scoped */}
+                  <Route
+                    path="/organizations/:organizationId"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelsIndexPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/channels/:id"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelShowPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/channels/:id/threads/:rootId"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelShowPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/channels/new"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelNewPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/dms/new"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <NewDMPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/mentions"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <MentionsPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  {/* Legacy routes - OrganizationRouteGuard will handle redirects */}
+                  <Route
+                    path="/"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelsIndexPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/channels/:id"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelShowPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/channels/:id/threads/:rootId"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelShowPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/channels/new"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <ChannelNewPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/dms/new"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <NewDMPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/mentions"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <Layout>
+                            <MentionsPage />
+                          </Layout>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/user/settings"
+                    element={
+                      <ProtectedRoute>
+                        <UserSettingsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/user/settings/notifications"
+                    element={
+                      <ProtectedRoute>
+                        <UserSettingsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/onboarding/organizations"
+                    element={
+                      <ProtectedRoute>
+                        <OnboardingOrganizationsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/onboarding/organizations/create"
+                    element={
+                      <ProtectedRoute>
+                        <OnboardingCreateOrganizationPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/settings"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <OrganizationOwnerRoute>
+                            <OrganizationSettingsRedirect />
+                          </OrganizationOwnerRoute>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/settings/details"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <OrganizationOwnerRoute>
+                            <OrganizationSettingsLayout>
+                              <OrganizationSettingsDetailsPage />
+                            </OrganizationSettingsLayout>
+                          </OrganizationOwnerRoute>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/organizations/:organizationId/settings/members"
+                    element={
+                      <ProtectedRoute>
+                        <OrganizationRouteGuard>
+                          <OrganizationOwnerRoute>
+                            <OrganizationSettingsLayout>
+                              <OrganizationSettingsMembersPage />
+                            </OrganizationSettingsLayout>
+                          </OrganizationOwnerRoute>
+                        </OrganizationRouteGuard>
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
               </ThreadPanelProvider>
             </NotificationsProvider>
           </OrganizationProvider>

@@ -90,12 +90,25 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
           }
         }
         await refreshOrganizations();
-        const redirectPath = redirectUrl || "/";
-        navigate(redirectPath);
+        // After accepting invitation, navigate to the organization
+        const orgResponse = await organizationsService.list();
+        if (orgResponse.organizations.length > 0) {
+          const orgId = orgResponse.organizations[0].id;
+          navigate(`/organizations/${orgId}`);
+        } else {
+          navigate("/");
+        }
       } else if (response.status === 302 || response.status === 303) {
         const locationPath = redirectUrl || "";
         await refreshOrganizations();
-        navigate(locationPath || "/");
+        // Try to get organization ID and navigate to organization-scoped URL
+        const orgResponse = await organizationsService.list();
+        if (orgResponse.organizations.length > 0) {
+          const orgId = orgResponse.organizations[0].id;
+          navigate(`/organizations/${orgId}`);
+        } else {
+          navigate(locationPath || "/");
+        }
       } else {
         await handleAcceptError(response);
       }
@@ -110,7 +123,8 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
   const handleSwitchToOrganization = async (organizationId: number) => {
     try {
       await switchOrganization(organizationId);
-      // switchOrganization already handles navigation via window.location.href
+      // Navigate to organization-scoped URL
+      navigate(`/organizations/${organizationId}`);
     } catch (error) {
       console.error("Failed to switch organization:", error);
     }
@@ -138,7 +152,14 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
       if (response.status === 302 || response.status === 303) {
         const locationPath = redirectUrl || "";
         await refreshOrganizations();
-        navigate(locationPath || "/");
+        // After creating organization, navigate to organization-scoped URL
+        const orgResponse = await organizationsService.list();
+        if (orgResponse.organizations.length > 0) {
+          const orgId = orgResponse.organizations[0].id;
+          navigate(`/organizations/${orgId}`);
+        } else {
+          navigate(locationPath || "/");
+        }
       } else if (response.ok) {
         if (
           data &&
@@ -151,14 +172,19 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
             organization?: { id?: number };
           };
           if (dataObj.success && dataObj.organization?.id) {
-            sessionStorage.setItem(
-              "current_organization_id",
-              String(dataObj.organization.id)
-            );
+            // Navigate to the newly created organization
+            navigate(`/organizations/${dataObj.organization.id}`);
           }
         }
         await refreshOrganizations();
-        navigate("/");
+        // Navigate to the newly created organization
+        const orgResponse = await organizationsService.list();
+        if (orgResponse.organizations.length > 0) {
+          const orgId = orgResponse.organizations[0].id;
+          navigate(`/organizations/${orgId}`);
+        } else {
+          navigate("/");
+        }
       } else {
         await handleCreateError(response);
       }

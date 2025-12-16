@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { mentionsService, Mention } from "../../lib/services/mentions";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
 
 export const MentionsPage: React.FC = () => {
+  const { organizationId } = useParams<{ organizationId: string }>();
   const { currentOrganization } = useOrganization();
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +76,11 @@ export const MentionsPage: React.FC = () => {
               return (
                 <Link
                   key={mention.id}
-                  to={`/channels/${channel.id}/threads/${rootMessageId}`}
+                  to={
+                    organizationId
+                      ? `/organizations/${organizationId}/channels/${channel.id}/threads/${rootMessageId}`
+                      : `/channels/${channel.id}/threads/${rootMessageId}`
+                  }
                   className="flex gap-3 p-4 hover:bg-gray-100 transition-colors border-b border-gray-200"
                 >
                   <div className="flex-shrink-0">

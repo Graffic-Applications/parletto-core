@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { channelsService } from '../../lib/services/channels';
-import api from '../../lib/api';
-import { Dialog } from '../modals/Dialog';
+import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { channelsService } from "../../lib/services/channels";
+import api from "../../lib/api";
+import { Dialog } from "../modals/Dialog";
+import { useOrganization } from "../../contexts/OrganizationContext";
 
 interface SearchChannel {
   id: number;
@@ -22,7 +23,8 @@ interface Member {
 export const ChannelNewForm: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState('');
+  const { currentOrganization } = useOrganization();
+  const [searchQuery, setSearchQuery] = useState("");
   const [channels, setChannels] = useState<SearchChannel[]>([]);
   const [loading, setLoading] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -30,7 +32,7 @@ export const ChannelNewForm: React.FC = () => {
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
-  const [memberSearchQuery, setMemberSearchQuery] = useState('');
+  const [memberSearchQuery, setMemberSearchQuery] = useState("");
   const [addingMembers, setAddingMembers] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -71,14 +73,14 @@ export const ChannelNewForm: React.FC = () => {
         memberInputRef.current &&
         !memberInputRef.current.contains(event.target as Node)
       ) {
-        setMemberSearchQuery('');
+        setMemberSearchQuery("");
       }
     };
 
     if (showAddMembersDialog) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener("mousedown", handleClickOutside);
       return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener("mousedown", handleClickOutside);
       };
     }
   }, [showAddMembersDialog]);
@@ -95,13 +97,16 @@ export const ChannelNewForm: React.FC = () => {
     setShowEmpty(false);
 
     try {
-      const response = await api.get<{ channels: SearchChannel[] }>('/channels/search', {
-        q: query,
-      });
+      const response = await api.get<{ channels: SearchChannel[] }>(
+        "/channels/search",
+        {
+          q: query,
+        }
+      );
       setChannels(response.channels || []);
-      setShowEmpty(query === '' && response.channels.length === 0);
+      setShowEmpty(query === "" && response.channels.length === 0);
     } catch (error) {
-      console.error('Error searching channels:', error);
+      console.error("Error searching channels:", error);
       setChannels([]);
       setShowEmpty(true);
     } finally {
@@ -111,10 +116,10 @@ export const ChannelNewForm: React.FC = () => {
 
   const fetchMembers = async () => {
     try {
-      const response = await api.get<Member[]>('/dms/members');
+      const response = await api.get<Member[]>("/dms/members");
       setMembers(response);
     } catch (error) {
-      console.error('Failed to fetch members:', error);
+      console.error("Failed to fetch members:", error);
     }
   };
 
@@ -127,30 +132,30 @@ export const ChannelNewForm: React.FC = () => {
   const handleCreateChannel = async (channelName: string) => {
     try {
       const formData = new FormData();
-      formData.append('channel[name]', channelName);
-      formData.append('channel[kind]', 'public_channel');
+      formData.append("channel[name]", channelName);
+      formData.append("channel[kind]", "public_channel");
 
       const response = await api.post<{
         success: boolean;
         channel: { id: number; name: string };
         redirect_url?: string;
         errors?: string[];
-      }>('/channels', formData);
+      }>("/channels", formData);
 
       if (response.success && response.channel) {
         setCreatedChannelId(response.channel.id);
         setShowAddMembersDialog(true);
       } else {
         throw new Error(
-          (response.errors || ['Failed to create channel']).join(', ')
+          (response.errors || ["Failed to create channel"]).join(", ")
         );
       }
     } catch (error: any) {
-      console.error('Error creating channel:', error);
+      console.error("Error creating channel:", error);
       const errorMessage =
-        error.errors?.join(', ') ||
+        error.errors?.join(", ") ||
         error.message ||
-        'An error occurred while creating the channel. Please try again.';
+        "An error occurred while creating the channel. Please try again.";
       alert(errorMessage);
     }
   };
@@ -167,10 +172,12 @@ export const ChannelNewForm: React.FC = () => {
     try {
       const response = await channelsService.join(channelId);
       // Invalidate channels query to refresh sidebar
-      queryClient.invalidateQueries({ queryKey: ['channels'] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
       // Invalidate the specific channel query to ensure fresh data
-      queryClient.invalidateQueries({ queryKey: ['channel', channelId] });
-      
+      queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
+
       // Prefetch the channel data to ensure it's available before navigating
       // This prevents race conditions where the membership might not be immediately visible
       let prefetchSuccess = false;
@@ -178,7 +185,7 @@ export const ChannelNewForm: React.FC = () => {
       for (let attempt = 0; attempt < maxRetries; attempt++) {
         try {
           await queryClient.prefetchQuery({
-            queryKey: ['channel', channelId],
+            queryKey: ["channel", channelId],
             queryFn: () => channelsService.show(channelId),
           });
           prefetchSuccess = true;
@@ -186,24 +193,35 @@ export const ChannelNewForm: React.FC = () => {
         } catch (prefetchError) {
           if (attempt < maxRetries - 1) {
             // Wait a bit before retrying (membership might need a moment to be visible)
-            await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+            await new Promise((resolve) =>
+              setTimeout(resolve, 100 * (attempt + 1))
+            );
           } else {
-            console.error('Failed to prefetch channel after joining:', prefetchError);
-            throw new Error('Failed to load channel after joining. Please try refreshing the page.');
+            console.error(
+              "Failed to prefetch channel after joining:",
+              prefetchError
+            );
+            throw new Error(
+              "Failed to load channel after joining. Please try refreshing the page."
+            );
           }
         }
       }
-      
+
       if (!prefetchSuccess) {
-        throw new Error('Failed to load channel after joining. Please try refreshing the page.');
+        throw new Error(
+          "Failed to load channel after joining. Please try refreshing the page."
+        );
       }
-      
+
       // Navigate to the channel to load it in the main content area
       // Use the channelId directly instead of redirect_url to ensure we go to the React route
       navigate(`/channels/${channelId}`);
     } catch (error: any) {
-      console.error('Error joining channel:', error);
-      const errorMessage = error.message || 'An error occurred while joining the channel. Please try again.';
+      console.error("Error joining channel:", error);
+      const errorMessage =
+        error.message ||
+        "An error occurred while joining the channel. Please try again.";
       alert(errorMessage);
     }
   };
@@ -222,7 +240,7 @@ export const ChannelNewForm: React.FC = () => {
         return [...prev, member];
       }
     });
-    setMemberSearchQuery('');
+    setMemberSearchQuery("");
   };
 
   const removeMember = (memberId: number) => {
@@ -237,7 +255,7 @@ export const ChannelNewForm: React.FC = () => {
 
     try {
       const memberIds = selectedMembers.map((m) => m.id);
-      
+
       if (memberIds.length === 0) {
         // No members selected, just close and navigate
         setShowAddMembersDialog(false);
@@ -247,16 +265,18 @@ export const ChannelNewForm: React.FC = () => {
 
       const formData = new FormData();
       memberIds.forEach((id) => {
-        formData.append('member_ids[]', String(id));
+        formData.append("member_ids[]", String(id));
       });
 
       await api.patch(`/channels/${createdChannelId}`, formData);
       setShowAddMembersDialog(false);
       navigate(`/channels/${createdChannelId}`);
     } catch (error: any) {
-      console.error('Error adding members:', error);
-      const errorMessages =
-        error.errors || [error.message || 'An error occurred while adding members. Please try again.'];
+      console.error("Error adding members:", error);
+      const errorMessages = error.errors || [
+        error.message ||
+          "An error occurred while adding members. Please try again.",
+      ];
       setErrors(Array.isArray(errorMessages) ? errorMessages : [errorMessages]);
     } finally {
       setAddingMembers(false);
@@ -334,10 +354,13 @@ export const ChannelNewForm: React.FC = () => {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-teal-600 font-bold text-sm">#</span>
-                  <span className="text-gray-900 font-medium">{channel.name}</span>
+                  <span className="text-gray-900 font-medium">
+                    {channel.name}
+                  </span>
                 </div>
                 <div className="text-xs text-gray-500 mt-1">
-                  {channel.member_count || 0} member{channel.member_count !== 1 ? 's' : ''}
+                  {channel.member_count || 0} member
+                  {channel.member_count !== 1 ? "s" : ""}
                 </div>
               </div>
               {channel.is_member ? (
@@ -362,10 +385,12 @@ export const ChannelNewForm: React.FC = () => {
           <div className="text-center text-gray-500 py-4">Searching…</div>
         )}
 
-        {showEmpty && !loading && searchQuery.trim() === '' && (
+        {showEmpty && !loading && searchQuery.trim() === "" && (
           <div className="text-center text-gray-500 py-4">
             <p className="text-lg mb-2">No channels found</p>
-            <p className="text-sm">Try a different search term or create a new channel.</p>
+            <p className="text-sm">
+              Try a different search term or create a new channel.
+            </p>
           </div>
         )}
       </div>
@@ -380,7 +405,9 @@ export const ChannelNewForm: React.FC = () => {
         <div>
           {errors.length > 0 && (
             <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-              <h3 className="font-semibold mb-2">Please fix the following errors:</h3>
+              <h3 className="font-semibold mb-2">
+                Please fix the following errors:
+              </h3>
               <ul className="list-disc list-inside">
                 {errors.map((error, index) => (
                   <li key={index}>{error}</li>
@@ -437,8 +464,12 @@ export const ChannelNewForm: React.FC = () => {
                         {member.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{member.name}</div>
-                        <div className="text-xs text-gray-500">{member.email}</div>
+                        <div className="text-sm font-medium text-gray-900">
+                          {member.name}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {member.email}
+                        </div>
                       </div>
                     </button>
                   ))}
@@ -454,7 +485,7 @@ export const ChannelNewForm: React.FC = () => {
               disabled={addingMembers}
               className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
             >
-              {addingMembers ? 'Adding...' : 'Add People'}
+              {addingMembers ? "Adding..." : "Add People"}
             </button>
             <button
               type="button"

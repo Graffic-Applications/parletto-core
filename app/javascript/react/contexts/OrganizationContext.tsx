@@ -5,8 +5,10 @@ import React, {
   useEffect,
   ReactNode,
 } from "react";
+import { useLocation } from "react-router-dom";
 import { Organization } from "../types";
 import { organizationsService } from "../lib/services/organizations";
+import { useAuth } from "./AuthContext";
 
 interface OrganizationContextType {
   currentOrganization: Organization | null;
@@ -24,51 +26,26 @@ const OrganizationContext = createContext<OrganizationContextType | undefined>(
 export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const [currentOrganization, setCurrentOrganization] =
-    useState<Organization | null>(null);
+  const location = useLocation();
+  const { user } = useAuth();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Extract organizationId from URL path
+  const organizationIdMatch = location.pathname.match(/\/organizations\/(\d+)/);
+  const organizationId = organizationIdMatch ? organizationIdMatch[1] : null;
+
+  // Derive currentOrganization from URL param and organizations list
+  // Only set it if organizations are loaded (not loading) and we have a matching org
+  const currentOrganization =
+    !loading && organizationId
+      ? organizations.find((o) => o.id === Number(organizationId)) || null
+      : null;
 
   const refreshOrganizations = async () => {
     try {
       const response = await organizationsService.list();
       setOrganizations(response.organizations);
-
-      // Always sync current organization from session or use newest/first org
-      if (response.organizations.length > 0) {
-        // Try to get from session storage
-        const sessionOrgId = sessionStorage.getItem("current_organization_id");
-        let org = sessionOrgId
-          ? response.organizations.find((o) => o.id === Number(sessionOrgId))
-          : null;
-        
-        // If no sessionStorage org found, use the most recently created (newest)
-        // This handles the case where backend set session but frontend doesn't know the ID
-        if (!org) {
-          org = response.organizations.sort((a, b) => 
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          )[0];
-        }
-        
-        if (org) {
-          // Always update if we found an org (either from session or newest one)
-          // This ensures we're in sync with the backend session
-          setCurrentOrganization(org);
-          sessionStorage.setItem("current_organization_id", String(org.id));
-        } else if (currentOrganization) {
-          // If session org not found but we have a current org, check if it still exists
-          const currentOrgExists = response.organizations.find((o) => o.id === currentOrganization.id);
-          if (!currentOrgExists) {
-            // Current org no longer exists, use first available
-            setCurrentOrganization(response.organizations[0]);
-            sessionStorage.setItem("current_organization_id", String(response.organizations[0].id));
-          }
-        }
-      } else {
-        // No organizations available
-        setCurrentOrganization(null);
-        sessionStorage.removeItem("current_organization_id");
-      }
     } catch (error) {
       console.error("Failed to fetch organizations:", error);
     } finally {
@@ -79,21 +56,47 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
   const switchOrganization = async (orgId: number) => {
     try {
       await organizationsService.switch(orgId);
-      const org = organizations.find((o) => o.id === orgId);
-      if (org) {
-        setCurrentOrganization(org);
-        sessionStorage.setItem("current_organization_id", String(orgId));
-        // Reload page to get fresh data
-        window.location.href = "/";
-      }
+      // Navigation will be handled by the component calling this (e.g., OrganizationsSidebar)
+      // which will update the URL, causing the context to update automatically
     } catch (error) {
       console.error("Failed to switch organization:", error);
+      throw error;
     }
   };
 
+  const setCurrentOrganization = (_org: Organization | null) => {
+    // This is kept for backward compatibility but doesn't do anything
+    // since currentOrganization is now derived from URL params
+    console.warn(
+      "setCurrentOrganization is deprecated. Use URL-based routing instead."
+    );
+  };
+
+  // Load organizations when user is available
   useEffect(() => {
-    refreshOrganizations();
-  }, []);
+    if (user) {
+      refreshOrganizations();
+    } else {
+      // Clear organizations when user logs out
+      setOrganizations([]);
+      setLoading(false);
+    }
+  }, [user]);
+
+  // When organizationId in URL changes but organization isn't found, refresh once
+  // This handles the case where user navigates to a new organization URL
+  useEffect(() => {
+    if (organizationId && !loading && organizations.length > 0 && user) {
+      // Check if the organization exists in our list
+      const orgExists = organizations.some(
+        (o) => o.id === Number(organizationId)
+      );
+      // If it doesn't exist, refresh the list once (might be a new organization or stale cache)
+      if (!orgExists) {
+        refreshOrganizations();
+      }
+    }
+  }, [organizationId, user]);
 
   return (
     <OrganizationContext.Provider

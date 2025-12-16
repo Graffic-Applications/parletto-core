@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { Channel } from "../../types";
@@ -9,11 +9,12 @@ const ChannelItem: React.FC<{
   channel: Channel;
   isActive: boolean;
   unreadCount: number;
+  organizationId: string;
   icon?: React.ReactNode;
-}> = ({ channel, isActive, unreadCount, icon }) => {
+}> = ({ channel, isActive, unreadCount, organizationId, icon }) => {
   return (
     <Link
-      to={`/channels/${channel.id}`}
+      to={`/organizations/${organizationId}/channels/${channel.id}`}
       className={`flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative ${
         isActive ? "bg-teal-50 text-teal-700 border-r-2 border-teal-500" : ""
       }`}
@@ -47,12 +48,16 @@ const ChannelItem: React.FC<{
 
 export const ChannelsSidebar: React.FC = () => {
   const location = useLocation();
+  const { organizationId } = useParams<{ organizationId: string }>();
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
   const { unreadCounts } = useNotifications();
 
-  const currentChannelId = location.pathname.match(/\/channels\/(\d+)/)?.[1];
+  // Match both legacy and new URL patterns
+  const currentChannelId =
+    location.pathname.match(/\/channels\/(\d+)/)?.[1] ||
+    location.pathname.match(/\/organizations\/\d+\/channels\/(\d+)/)?.[2];
 
   return (
     <aside className="w-64 bg-white text-gray-700 flex flex-col shrink-0 border-r border-gray-200">
@@ -63,9 +68,13 @@ export const ChannelsSidebar: React.FC = () => {
             Activity
           </div>
           <Link
-            to="/mentions"
+            to={
+              organizationId
+                ? `/organizations/${organizationId}/mentions`
+                : "/mentions"
+            }
             className={`flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative ${
-              location.pathname === "/mentions"
+              location.pathname.includes("/mentions")
                 ? "bg-teal-50 text-teal-700 border-r-2 border-teal-500"
                 : ""
             }`}
@@ -96,7 +105,11 @@ export const ChannelsSidebar: React.FC = () => {
               Channels
             </div>
             <Link
-              to="/channels/new"
+              to={
+                organizationId
+                  ? `/organizations/${organizationId}/channels/new`
+                  : "/channels/new"
+              }
               className="text-gray-400 hover:text-teal-600 hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
               title="Search or create channel"
             >
@@ -149,6 +162,7 @@ export const ChannelsSidebar: React.FC = () => {
                   channel={channel}
                   isActive={isActive}
                   unreadCount={unreadCount}
+                  organizationId={organizationId || ""}
                   icon={icon}
                 />
               );
@@ -157,7 +171,11 @@ export const ChannelsSidebar: React.FC = () => {
             <div className="px-4 py-2 text-center text-gray-500">
               <p className="text-sm mb-2">No channels yet</p>
               <Link
-                to="/channels/new"
+                to={
+                  organizationId
+                    ? `/organizations/${organizationId}/channels/new`
+                    : "/channels/new"
+                }
                 className="text-teal-600 hover:text-teal-700 text-sm font-medium underline"
               >
                 Create one
@@ -173,7 +191,11 @@ export const ChannelsSidebar: React.FC = () => {
               Direct messages
             </div>
             <Link
-              to="/dms/new"
+              to={
+                organizationId
+                  ? `/organizations/${organizationId}/dms/new`
+                  : "/dms/new"
+              }
               className="text-gray-400 hover:text-teal-600 px-2 py-1 rounded cursor-pointer"
               title="New direct message"
             >
@@ -193,6 +215,7 @@ export const ChannelsSidebar: React.FC = () => {
                   channel={channel}
                   isActive={isActive}
                   unreadCount={unreadCount}
+                  organizationId={organizationId || ""}
                   icon={
                     <span
                       className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${

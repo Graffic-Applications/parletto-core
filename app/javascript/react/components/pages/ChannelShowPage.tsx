@@ -8,18 +8,24 @@ import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
-import { useOrganizationRole } from "../../lib/hooks";
+import { useOrganization } from "../../contexts/OrganizationContext";
+import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../modals/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../modals/DeleteChannelConfirmDialog";
 import { LoadingSpinner } from "../ui";
 
 export const ChannelShowPage: React.FC = () => {
-  const { id, rootId } = useParams<{ id: string; rootId?: string }>();
+  const { id, rootId, organizationId } = useParams<{
+    id: string;
+    rootId?: string;
+    organizationId?: string;
+  }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { markAsRead } = useNotifications();
   const queryClient = useQueryClient();
   const { data: userRole } = useOrganizationRole();
+  const { currentOrganization } = useOrganization();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
   const messageListRef = useRef<MessageListHandle | null>(null);
@@ -35,6 +41,47 @@ export const ChannelShowPage: React.FC = () => {
   const channel = channelData?.channel;
   const isMuted = channel?.membership?.muted ?? false;
 
+  // Get channels list to find General channel
+  const { data: channels = [] } = useChannels();
+
+  // Check if channel belongs to current organization when organization changes
+  useEffect(() => {
+    // Only check if we have both channel data and organization ID
+    if (
+      !isLoading &&
+      channel &&
+      organizationId &&
+      channel.organization_id !== Number(organizationId)
+    ) {
+      // Channel doesn't belong to current organization, redirect to General channel
+      const generalChannel = channels.find(
+        (c) =>
+          c.name === "General" && c.organization_id === Number(organizationId)
+      );
+
+      if (generalChannel) {
+        navigate(
+          `/organizations/${organizationId}/channels/${generalChannel.id}`,
+          {
+            replace: true,
+          }
+        );
+      } else if (channels.length > 0) {
+        // If General not found but we have channels, use first channel
+        const firstChannel = channels[0];
+        navigate(
+          `/organizations/${organizationId}/channels/${firstChannel.id}`,
+          {
+            replace: true,
+          }
+        );
+      } else {
+        // Fallback to organization index if no channels found yet
+        navigate(`/organizations/${organizationId}`, { replace: true });
+      }
+    }
+  }, [channel, organizationId, channels, navigate, isLoading]);
+
   // Determine if user can delete channel
   // User can delete if they're an owner and channel is not "General"
   // Note: We could also check if user is the creator, but created_by_id is not in the API response
@@ -45,7 +92,12 @@ export const ChannelShowPage: React.FC = () => {
     mutationFn: () => channelsService.unarchive(channelId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["directMessages", currentOrganization?.id],
+      });
       toast.success("Channel unarchived successfully");
     },
     onError: (error: any) => {
@@ -58,7 +110,9 @@ export const ChannelShowPage: React.FC = () => {
     mutationFn: () => channelsService.toggleMute(channelId),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
       toast.success(data.muted ? "Channel muted" : "Channel unmuted");
     },
     onError: (error: any) => {
@@ -70,9 +124,14 @@ export const ChannelShowPage: React.FC = () => {
   const leaveMutation = useMutation({
     mutationFn: () => channelsService.leave(channelId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["directMessages", currentOrganization?.id],
+      });
       toast.success("You have left the channel");
-      navigate("/");
+      navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
     onError: (error: any) => {
       const errorMessage = error.message || "Failed to leave channel";
@@ -84,10 +143,15 @@ export const ChannelShowPage: React.FC = () => {
     mutationFn: () => channelsService.archive(channelId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["directMessages", currentOrganization?.id],
+      });
       toast.success("Channel archived successfully");
       setShowChoiceDialog(false);
-      navigate("/");
+      navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
     onError: (error: any) => {
       const errorMessage = error.message || "Failed to archive channel";
@@ -98,10 +162,15 @@ export const ChannelShowPage: React.FC = () => {
   const deleteMutation = useMutation({
     mutationFn: () => channelsService.delete(channelId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["directMessages", currentOrganization?.id],
+      });
       toast.success("Channel deleted successfully");
       setShowDeleteConfirmDialog(false);
-      navigate("/");
+      navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
     onError: (error: any) => {
       const errorMessage = error.message || "Failed to delete channel";
