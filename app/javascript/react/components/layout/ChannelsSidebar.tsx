@@ -1,8 +1,9 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useChannels, useDirectMessages } from '../../lib/hooks/useChannels';
-import { useNotifications } from '../../contexts/NotificationsContext';
-import { Channel } from '../../types';
+import React from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
+import { useNotifications } from "../../contexts/NotificationsContext";
+import { Channel } from "../../types";
+import { LoadingSpinner } from "../ui";
 
 const ChannelItem: React.FC<{
   channel: Channel;
@@ -14,24 +15,28 @@ const ChannelItem: React.FC<{
     <Link
       to={`/channels/${channel.id}`}
       className={`flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative ${
-        isActive ? 'bg-teal-50 text-teal-700 border-r-2 border-teal-500' : ''
+        isActive ? "bg-teal-50 text-teal-700 border-r-2 border-teal-500" : ""
       }`}
     >
       {icon}
-      <span className={`flex-1 text-sm font-medium ${isActive ? 'font-semibold' : ''}`}>
+      <span
+        className={`flex-1 text-sm font-medium ${
+          isActive ? "font-semibold" : ""
+        }`}
+      >
         {channel.name}
       </span>
       {unreadCount > 0 ? (
         <span
           className="bg-teal-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2"
-          style={{ backgroundColor: '#14b8a6', color: 'white' }}
+          style={{ backgroundColor: "#14b8a6", color: "white" }}
         >
-          {unreadCount > 99 ? '99+' : unreadCount}
+          {unreadCount > 99 ? "99+" : unreadCount}
         </span>
       ) : (
         <span
           className="bg-teal-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 hidden"
-          style={{ backgroundColor: '#14b8a6', color: 'white' }}
+          style={{ backgroundColor: "#14b8a6", color: "white" }}
         >
           0
         </span>
@@ -43,7 +48,8 @@ const ChannelItem: React.FC<{
 export const ChannelsSidebar: React.FC = () => {
   const location = useLocation();
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
-  const { data: directMessages = [], isLoading: dmsLoading } = useDirectMessages();
+  const { data: directMessages = [], isLoading: dmsLoading } =
+    useDirectMessages();
   const { unreadCounts } = useNotifications();
 
   const currentChannelId = location.pathname.match(/\/channels\/(\d+)/)?.[1];
@@ -59,21 +65,23 @@ export const ChannelsSidebar: React.FC = () => {
           <Link
             to="/mentions"
             className={`flex items-center px-4 py-2 text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors relative ${
-              location.pathname === '/mentions'
-                ? 'bg-teal-50 text-teal-700 border-r-2 border-teal-500'
-                : ''
+              location.pathname === "/mentions"
+                ? "bg-teal-50 text-teal-700 border-r-2 border-teal-500"
+                : ""
             }`}
           >
             <span
               className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
-                location.pathname === '/mentions' ? 'text-teal-700 font-semibold' : 'text-gray-400'
+                location.pathname === "/mentions"
+                  ? "text-teal-700 font-semibold"
+                  : "text-gray-400"
               }`}
             >
               @
             </span>
             <span
               className={`flex-1 text-sm font-medium ${
-                location.pathname === '/mentions' ? 'font-semibold' : ''
+                location.pathname === "/mentions" ? "font-semibold" : ""
               }`}
             >
               Your Mentions
@@ -92,7 +100,12 @@ export const ChannelsSidebar: React.FC = () => {
               className="text-gray-400 hover:text-teal-600 hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
               title="Search or create channel"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -103,25 +116,27 @@ export const ChannelsSidebar: React.FC = () => {
             </Link>
           </div>
           {channelsLoading ? (
-            <div className="px-4 py-2 text-gray-500 text-sm">Loading...</div>
+            <div className="px-4 py-2">
+              <LoadingSpinner text="Loading..." size="sm" />
+            </div>
           ) : channels.length > 0 ? (
             channels.map((channel) => {
               const isActive = currentChannelId === String(channel.id);
               const unreadCount = unreadCounts[channel.id] || 0;
               const icon =
-                channel.kind === 'private_channel' ? (
+                channel.kind === "private_channel" ? (
                   <span
                     className={`mr-2 w-4 h-4 leading-none flex items-center justify-center ${
-                      isActive ? 'text-teal-700' : 'text-gray-400'
+                      isActive ? "text-teal-700" : "text-gray-400"
                     }`}
-                    style={{ verticalAlign: 'baseline' }}
+                    style={{ verticalAlign: "baseline" }}
                   >
                     🔒
                   </span>
                 ) : (
                   <span
                     className={`font-bold mr-2 text-sm w-4 h-4 flex items-center justify-center ${
-                      isActive ? 'text-teal-700 font-semibold' : 'text-gray-400'
+                      isActive ? "text-teal-700 font-semibold" : "text-gray-400"
                     }`}
                   >
                     #
@@ -141,7 +156,10 @@ export const ChannelsSidebar: React.FC = () => {
           ) : (
             <div className="px-4 py-2 text-center text-gray-500">
               <p className="text-sm mb-2">No channels yet</p>
-              <Link to="/channels/new" className="text-teal-600 hover:text-teal-700 text-sm font-medium underline">
+              <Link
+                to="/channels/new"
+                className="text-teal-600 hover:text-teal-700 text-sm font-medium underline"
+              >
                 Create one
               </Link>
             </div>
@@ -178,7 +196,9 @@ export const ChannelsSidebar: React.FC = () => {
                   icon={
                     <span
                       className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
-                        isActive ? 'text-teal-700 font-semibold' : 'text-gray-400'
+                        isActive
+                          ? "text-teal-700 font-semibold"
+                          : "text-gray-400"
                       }`}
                     >
                       @
@@ -195,4 +215,3 @@ export const ChannelsSidebar: React.FC = () => {
     </aside>
   );
 };
-

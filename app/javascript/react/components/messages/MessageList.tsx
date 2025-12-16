@@ -27,6 +27,7 @@ import { ImageDialog } from "../modals/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
+import { LoadingSpinner } from "../ui";
 
 interface MessageListProps {
   channelId: number;
@@ -365,8 +366,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     if (loading) {
       return (
-        <div className="flex-1 overflow-y-auto bg-gray-50 flex items-center justify-center">
-          <div className="text-gray-500">Loading messages...</div>
+        <div className="flex-1 overflow-y-auto bg-gray-50">
+          <LoadingSpinner text="Loading messages..." fullScreen />
         </div>
       );
     }

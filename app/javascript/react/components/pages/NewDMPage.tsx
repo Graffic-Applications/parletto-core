@@ -11,6 +11,7 @@ import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import api from "../../lib/api";
+import { LoadingSpinner } from "../ui";
 
 interface Member {
   id: number;
@@ -142,9 +143,7 @@ export const NewDMPage: React.FC = () => {
   if (loading) {
     return (
       <div className="h-full flex flex-col bg-white">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-600">Loading...</div>
-        </div>
+        <LoadingSpinner text="Loading..." fullScreen />
       </div>
     );
   }

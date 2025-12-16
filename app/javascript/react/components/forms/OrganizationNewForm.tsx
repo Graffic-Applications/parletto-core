@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { organizationsService } from "../../lib/services/organizations";
+import { ErrorMessage } from "../ui";
 
 interface OrganizationNewFormProps {
   onSuccess?: () => void;
@@ -69,19 +70,7 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {errors.length > 0 && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            <h3 className="font-semibold mb-2">
-              {errors.length} error{errors.length !== 1 ? "s" : ""} prohibited
-              this organization from being saved:
-            </h3>
-            <ul className="list-disc list-inside">
-              {errors.map((error, index) => (
-                <li key={index}>{error}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <ErrorMessage errors={errors} showCount />
 
         <div>
           <label
@@ -127,5 +116,3 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
     </div>
   );
 };
-
-

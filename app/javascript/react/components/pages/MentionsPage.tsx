@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { mentionsService, Mention } from '../../lib/services/mentions';
-import { useOrganization } from '../../contexts/OrganizationContext';
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { mentionsService, Mention } from "../../lib/services/mentions";
+import { useOrganization } from "../../contexts/OrganizationContext";
+import { LoadingSpinner } from "../ui";
 
 export const MentionsPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -14,7 +15,7 @@ export const MentionsPage: React.FC = () => {
         const response = await mentionsService.list();
         setMentions(response.mentions || []);
       } catch (error) {
-        console.error('Failed to fetch mentions:', error);
+        console.error("Failed to fetch mentions:", error);
       } finally {
         setLoading(false);
       }
@@ -29,9 +30,9 @@ export const MentionsPage: React.FC = () => {
   };
 
   const getChannelDisplayName = (channel: { name: string; kind?: string }) => {
-    if (channel.kind === 'dm') {
+    if (channel.kind === "dm") {
       return `@${channel.name}`;
-    } else if (channel.kind === 'private_channel') {
+    } else if (channel.kind === "private_channel") {
       return `🔒${channel.name}`;
     } else {
       return `#${channel.name}`;
@@ -43,11 +44,11 @@ export const MentionsPage: React.FC = () => {
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="p-6 border-b border-gray-200 bg-white">
           <h1 className="text-2xl font-bold text-gray-900">Your Mentions</h1>
-          <p className="text-sm text-gray-600 mt-1">Messages where you've been mentioned</p>
+          <p className="text-sm text-gray-600 mt-1">
+            Messages where you've been mentioned
+          </p>
         </div>
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-600">Loading...</div>
-        </div>
+        <LoadingSpinner text="Loading..." fullScreen />
       </div>
     );
   }
@@ -56,7 +57,9 @@ export const MentionsPage: React.FC = () => {
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="p-6 border-b border-gray-200 bg-white">
         <h1 className="text-2xl font-bold text-gray-900">Your Mentions</h1>
-        <p className="text-sm text-gray-600 mt-1">Messages where you've been mentioned</p>
+        <p className="text-sm text-gray-600 mt-1">
+          Messages where you've been mentioned
+        </p>
       </div>
 
       <div className="flex-1 overflow-y-auto bg-gray-50">
@@ -82,7 +85,9 @@ export const MentionsPage: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <strong className="text-gray-900 text-sm font-semibold">{message.user.name}</strong>
+                      <strong className="text-gray-900 text-sm font-semibold">
+                        {message.user.name}
+                      </strong>
                       <span className="text-gray-500 text-xs">in</span>
                       <span className="text-teal-600 text-sm font-medium">
                         {getChannelDisplayName(channel)}
@@ -92,7 +97,10 @@ export const MentionsPage: React.FC = () => {
                         {formatTime(message.created_at)}
                       </span>
                     </div>
-                    <div className="text-gray-800 text-sm line-clamp-2" dangerouslySetInnerHTML={{ __html: message.content }} />
+                    <div
+                      className="text-gray-800 text-sm line-clamp-2"
+                      dangerouslySetInnerHTML={{ __html: message.content }}
+                    />
                   </div>
                 </Link>
               );
@@ -102,8 +110,12 @@ export const MentionsPage: React.FC = () => {
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="text-center max-w-lg">
               <div className="text-6xl mb-4">💭</div>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">No mentions yet</h2>
-              <p className="text-gray-600">You'll see messages here when someone mentions you.</p>
+              <h2 className="text-xl font-bold text-gray-900 mb-2">
+                No mentions yet
+              </h2>
+              <p className="text-gray-600">
+                You'll see messages here when someone mentions you.
+              </p>
             </div>
           </div>
         )}
@@ -111,4 +123,3 @@ export const MentionsPage: React.FC = () => {
     </div>
   );
 };
-

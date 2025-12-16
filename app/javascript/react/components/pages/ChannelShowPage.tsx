@@ -11,6 +11,7 @@ import { useNotifications } from "../../contexts/NotificationsContext";
 import { useOrganizationRole } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../modals/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../modals/DeleteChannelConfirmDialog";
+import { LoadingSpinner } from "../ui";
 
 export const ChannelShowPage: React.FC = () => {
   const { id, rootId } = useParams<{ id: string; rootId?: string }>();
@@ -122,11 +123,7 @@ export const ChannelShowPage: React.FC = () => {
   }, [threadRootId]);
 
   if (isLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-gray-600">Loading channel...</div>
-      </div>
-    );
+    return <LoadingSpinner text="Loading channel..." fullScreen />;
   }
 
   if (!channel) {

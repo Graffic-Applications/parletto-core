@@ -6,6 +6,7 @@ import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { DeleteOrganizationConfirmDialog } from "../modals/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
+import { FormField, Button, ErrorMessage } from "../ui";
 
 export const OrganizationSettingsDetailsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -249,37 +250,20 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
 
             <div className="flex-1">
               <form onSubmit={handleSubmit} className="space-y-6">
-                {errors.length > 0 && (
-                  <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-                    <ul className="list-disc list-inside">
-                      {errors.map((error, index) => (
-                        <li key={index}>{error}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <ErrorMessage errors={errors} />
 
-                <div>
-                  <label
-                    htmlFor="name"
-                    className="block text-sm font-medium text-gray-700 mb-2"
-                  >
-                    Organization Name
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="organization[name]"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    placeholder="Enter organization name"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    This will be displayed throughout the application.
-                  </p>
-                </div>
+                <FormField
+                  label="Organization Name"
+                  labelHtmlFor="name"
+                  type="text"
+                  id="name"
+                  name="organization[name]"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  placeholder="Enter organization name"
+                  description="This will be displayed throughout the application."
+                />
 
                 <div>
                   <label
@@ -303,13 +287,9 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                 </div>
 
                 <div className="flex justify-end pt-4 border-t border-gray-200">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
+                  <Button type="submit" disabled={submitting}>
                     {submitting ? "Saving..." : "Save Changes"}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
@@ -326,12 +306,13 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                 Once you delete an organization, there is no going back. Please
                 be certain.
               </p>
-              <button
+              <Button
                 onClick={() => setIsDeleteDialogOpen(true)}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
+                variant="danger"
+                size="sm"
               >
                 Delete Organization
-              </button>
+              </Button>
             </div>
           </div>
         )}

@@ -3,6 +3,7 @@ import { Dialog } from "./Dialog";
 import { Message } from "../../types";
 import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
+import { Button } from "../ui";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -152,19 +153,12 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
           </div>
 
           <div className="flex gap-2 justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded"
-            >
+            <Button type="button" onClick={onClose} variant="ghost" size="sm">
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-1.5 text-sm bg-teal-600 text-white hover:bg-teal-700 rounded"
-            >
+            </Button>
+            <Button type="submit" size="sm">
               Save
-            </button>
+            </Button>
           </div>
         </form>
       </div>
