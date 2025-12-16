@@ -35,6 +35,109 @@ module Api
         }
       end
 
+      def search
+        query = params[:q].to_s.strip
+        all_channels = current_organization.channels
+          .non_direct
+          .not_deleted
+          .where.not(kind: Channel.kinds[:private_channel])
+
+        user_member_channel_ids = current_user.channel_memberships.pluck(:channel_id).to_set
+
+        channels_with_scores = all_channels.map do |channel|
+          is_member = user_member_channel_ids.include?(channel.id)
+          score = query.present? ? calculate_channel_score(channel.name, query) : 50
+          { channel: channel, score: score, is_member: is_member }
+        end
+
+        channels_with_scores = channels_with_scores.select { |item| item[:score] > 0 } if query.present?
+        channels_with_scores.sort_by! { |item| [ -item[:score], item[:channel].name.downcase ] }
+        channels_with_scores = channels_with_scores.first(20)
+
+        render json: {
+          channels: channels_with_scores.map do |item|
+            {
+              id: item[:channel].id,
+              name: item[:channel].name,
+              member_count: item[:channel].channel_memberships.count,
+              is_member: item[:is_member],
+              archived: item[:channel].archived?,
+              archived_at: item[:channel].archived_at&.iso8601
+            }
+          end
+        }
+      end
+
+      def dm_members
+        members = User.joins(:organization_memberships)
+                      .where(organization_memberships: { organization_id: current_organization.id })
+                      .where.not(id: current_user.id)
+                      .select(:id, :name, :email)
+                      .distinct
+                      .order(:name)
+        render json: members
+      end
+
+      def check_existing_dm
+        member_ids = normalize_member_ids(params[:member_ids])
+        member_ids << current_user.id unless member_ids.include?(current_user.id)
+
+        return render json: { exists: false } if member_ids.size < 2
+
+        existing = current_organization.channels
+          .direct_messages
+          .with_exact_members(member_ids)
+          .first
+
+        if existing
+          membership = current_user.ensure_membership_in(existing)
+          messages = load_dm_messages(existing)
+
+          render json: {
+            exists: true,
+            channel_id: existing.id,
+            messages: messages.map { |m| MessagePresenter.present(m, organization: current_organization) },
+            oldest_message_id: messages.first&.id,
+            has_more_messages: has_more_messages?(existing, messages.first&.id),
+            last_read_at: membership.last_read_at&.iso8601
+          }
+        else
+          render json: { exists: false }
+        end
+      end
+
+      def create_dm
+        member_ids = normalize_member_ids(params[:member_ids])
+        member_ids << current_user.id unless member_ids.include?(current_user.id)
+
+        validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
+        if validated_member_ids != member_ids.sort
+          return render json: { errors: [ "Invalid members" ] }, status: :unprocessable_entity
+        end
+
+        channel = Channel.find_or_create_dm(member_ids, current_organization)
+        unless channel
+          return render json: { errors: [ "Failed to create direct message" ] }, status: :unprocessable_entity
+        end
+
+        current_user.ensure_membership_in(channel)
+
+        if params[:message]&.dig(:content).present?
+          message = MessageCreationService.create(
+            params: params[:message].permit(:content),
+            user: current_user,
+            channel: channel,
+            organization: current_organization
+          )
+          unless message.persisted?
+            return render json: { errors: message.errors.full_messages }, status: :unprocessable_entity
+          end
+        end
+
+        broadcast_new_dm_to_members(channel)
+        render json: { success: true, channel_id: channel.id, redirect_url: channel_path(channel) }
+      end
+
       def show
         membership = @channel.channel_memberships.find_by(user_id: current_user.id)
         unless membership
@@ -84,11 +187,20 @@ module Api
       end
 
       def update
-        if @channel.update(channel_params)
-          render json: { success: true, channel: channel_json(@channel) }
-        else
-          render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
+        # Handle member additions if provided
+        if params[:member_ids].present?
+          member_ids = Array(params[:member_ids]).map(&:to_i).uniq
+          validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
+          validated_member_ids.each do |user_id|
+            ChannelMembership.find_or_create_by(channel: @channel, user_id: user_id)
+          end
         end
+
+        if channel_params.present? && !@channel.update(channel_params)
+          return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
+        end
+
+        render json: { success: true, channel: channel_json(@channel) }
       end
 
       def destroy
@@ -224,6 +336,77 @@ module Api
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
         @messages = base_scope.reverse
+      end
+
+      def calculate_channel_score(channel_name, query)
+        channel_lower = channel_name.downcase
+        query_lower = query.downcase
+
+        return 100 if channel_lower == query_lower
+        return 80 if channel_lower.start_with?(query_lower)
+        return 60 if channel_lower.include?(query_lower)
+
+        query_chars = query_lower.chars
+        channel_chars = channel_lower.chars
+        query_idx = 0
+        channel_chars.each { |c| query_idx += 1 if query_idx < query_chars.length && c == query_chars[query_idx] }
+
+        if query_idx == query_chars.length
+          first_match = channel_lower.index(query_chars.first)
+          last_match = channel_lower.rindex(query_chars.last)
+          spread = last_match - first_match
+          max_spread = channel_lower.length - query_lower.length
+          compactness = max_spread > 0 ? (1.0 - (spread.to_f / max_spread)) : 1.0
+          return (40 + (compactness * 20)).to_i
+        end
+
+        0
+      end
+
+      def normalize_member_ids(param)
+        if param.respond_to?(:values)
+          param.values.map(&:to_i).uniq
+        elsif param.is_a?(Array)
+          param.map(&:to_i).uniq
+        else
+          [ param.to_i ].uniq.reject(&:zero?)
+        end
+      end
+
+      def load_dm_messages(channel)
+        channel.messages
+          .where(thread_root_id: nil)
+          .includes(user: { photo_attachment: :blob })
+          .order(created_at: :desc, id: :desc)
+          .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
+          .reverse
+      end
+
+      def has_more_messages?(channel, oldest_id)
+        oldest_id.present? && channel.messages.where(thread_root_id: nil).where("id < ?", oldest_id).exists?
+      end
+
+      def broadcast_new_dm_to_members(channel)
+        channel.users.find_each do |user|
+          payload = {
+            type: "new_channel",
+            channel_id: channel.id,
+            channel_name: channel.name,
+            channel_kind: channel.kind,
+            created_at: channel.created_at.iso8601
+          }
+
+          if channel.dm?
+            other_users = channel.users.where.not(id: user.id)
+            payload[:dm_display_name] = if other_users.size == 1
+              other_users.first.name
+            else
+              other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
+            end
+          end
+
+          NotificationBroadcaster.deliver(user: user, payload: payload)
+        end
       end
     end
   end

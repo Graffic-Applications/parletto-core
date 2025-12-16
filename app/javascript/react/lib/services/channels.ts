@@ -15,7 +15,7 @@ export const channelsService = {
       data
     ),
 
-  update: (id: number, data: { name?: string }) =>
+  update: (id: number, data: { name?: string; member_ids?: number[] }) =>
     api.patch<{ success: true; channel: Channel }>(
       `/api/v1/channels/${id}`,
       data
@@ -70,13 +70,18 @@ export const channelsService = {
       has_more_messages?: boolean;
       show_new_messages_demarcation?: boolean;
       last_read_at?: string;
-    }>("/dms/check_existing", params);
+    }>("/api/v1/channels/check_existing_dm", params);
   },
 
   createDM: (data: { member_ids: number[]; message?: { content: string } }) =>
     api.post<{ success: true; redirect_url: string; channel_id: number }>(
-      "/dms",
+      "/api/v1/channels/create_dm",
       data
+    ),
+
+  dmMembers: () =>
+    api.get<Array<{ id: number; name: string; email: string }>>(
+      "/api/v1/channels/dm_members"
     ),
 
   directMessages: () =>

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { channelsService } from "../../lib/services/channels";
-import api from "../../lib/api";
 import { Dialog } from "../modals/Dialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 
@@ -97,13 +96,8 @@ export const ChannelNewForm: React.FC = () => {
     setShowEmpty(false);
 
     try {
-      const response = await api.get<{ channels: SearchChannel[] }>(
-        "/channels/search",
-        {
-          q: query,
-        }
-      );
-      setChannels(response.channels || []);
+      const response = await channelsService.search(query);
+      setChannels((response.channels || []) as SearchChannel[]);
       setShowEmpty(query === "" && response.channels.length === 0);
     } catch (error) {
       console.error("Error searching channels:", error);
@@ -116,7 +110,7 @@ export const ChannelNewForm: React.FC = () => {
 
   const fetchMembers = async () => {
     try {
-      const response = await api.get<Member[]>("/dms/members");
+      const response = await channelsService.dmMembers();
       setMembers(response);
     } catch (error) {
       console.error("Failed to fetch members:", error);
@@ -131,24 +125,16 @@ export const ChannelNewForm: React.FC = () => {
 
   const handleCreateChannel = async (channelName: string) => {
     try {
-      const formData = new FormData();
-      formData.append("channel[name]", channelName);
-      formData.append("channel[kind]", "public_channel");
-
-      const response = await api.post<{
-        success: boolean;
-        channel: { id: number; name: string };
-        redirect_url?: string;
-        errors?: string[];
-      }>("/channels", formData);
+      const response = await channelsService.create({
+        name: channelName,
+        kind: "public_channel",
+      });
 
       if (response.success && response.channel) {
         setCreatedChannelId(response.channel.id);
         setShowAddMembersDialog(true);
       } else {
-        throw new Error(
-          (response.errors || ["Failed to create channel"]).join(", ")
-        );
+        throw new Error("Failed to create channel");
       }
     } catch (error: any) {
       console.error("Error creating channel:", error);
@@ -263,12 +249,8 @@ export const ChannelNewForm: React.FC = () => {
         return;
       }
 
-      const formData = new FormData();
-      memberIds.forEach((id) => {
-        formData.append("member_ids[]", String(id));
-      });
-
-      await api.patch(`/channels/${createdChannelId}`, formData);
+      // Use channelsService to update channel with new members
+      await channelsService.update(createdChannelId, { member_ids: memberIds });
       setShowAddMembersDialog(false);
       navigate(`/channels/${createdChannelId}`);
     } catch (error: any) {

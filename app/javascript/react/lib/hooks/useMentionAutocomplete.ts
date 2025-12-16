@@ -52,7 +52,12 @@ export const useMentionAutocomplete = (
 
     const loadMembers = async () => {
       try {
-        const response = await fetch(membersUrl);
+        const response = await fetch(membersUrl, {
+          headers: {
+            Accept: "application/json",
+          },
+          credentials: "same-origin",
+        });
         if (response.ok) {
           const data = await response.json();
           setMembers(data);

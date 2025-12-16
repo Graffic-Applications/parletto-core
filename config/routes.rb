@@ -1,7 +1,6 @@
 Rails.application.routes.draw do
   resource :session
   resources :passwords, param: :token
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Mount Action Cable
   mount ActionCable.server => "/cable"
@@ -61,48 +60,30 @@ Rails.application.routes.draw do
       end
     end
 
-    # Organization-scoped React routes (for client-side routing)
-    # These routes render the React app and let React Router handle the routing
+    # Organization-scoped React routes (renders React app, React Router handles routing)
     get "", to: "channels#index", as: "organization_root"
+    get "channels/new", to: "channels#index", as: "organization_new_channel"
     get "channels/:id", to: "channels#show", as: "organization_channel"
     get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
-    get "channels/new", to: "channels#index", as: "organization_new_channel"
     get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
     get "mentions", to: "mentions#index", as: "organization_mentions"
   end
 
-  # Channel search (must be before resources :channels to avoid route conflict)
-  get "channels/search", to: "channels#search", as: :search_channels
+  # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
+  get "channels", to: "channels#index"
+  get "channels/:id", to: "channels#show", as: "channel"
+  get "channels/:id/threads/:root_id", to: "channels#thread", as: "thread_channel"
+  get "dms/new", to: "channels#new_dm", as: :new_dm
+  get "mentions", to: "mentions#index", as: :mentions
 
-  resources :channels do
-    # Dedicated thread deep-link: /channels/:id/threads/:root_id
-    get "threads/:root_id", to: "channels#thread", as: :thread
-    # Legacy message routes - most actions moved to /api/v1/channels/:channel_id/messages
-    # Only show remains for admin viewing of deleted messages
+  # Admin endpoint for viewing deleted message content
+  resources :channels, only: [] do
     resources :messages, only: [] do
       member do
         get :show
       end
     end
-    member do
-      get :members
-      patch :toggle_mute, as: :toggle_channel_mute
-      post :join
-      delete :leave, as: :leave_channel
-      patch :archive, as: :archive_channel
-      patch :unarchive, as: :unarchive_channel
-      delete :destroy
-    end
   end
-
-  # Direct messages creation
-  get "dms/new", to: "channels#new_dm", as: :new_dm
-  get "dms/members", to: "channels#dm_members", as: :dm_members
-  get "dms/check_existing", to: "channels#check_existing_dm", as: :check_existing_dm
-  post "dms", to: "channels#create_dm", as: :create_dm
-
-  # Mentions
-  get "mentions", to: "mentions#index", as: :mentions
 
   # API routes
   namespace :api do
@@ -132,6 +113,10 @@ Rails.application.routes.draw do
       resources :channels, only: [ :index, :show, :create, :update, :destroy ] do
         collection do
           get :direct_messages
+          get :search
+          get :dm_members
+          get :check_existing_dm
+          post :create_dm
         end
         member do
           patch :archive
@@ -158,7 +143,6 @@ Rails.application.routes.draw do
     end
   end
 
-  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
-  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  # Health check
   get "up" => "rails/health#show", as: :rails_health_check
 end

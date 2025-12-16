@@ -10,7 +10,6 @@ import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDrop
 import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import api from "../../lib/api";
 import { LoadingSpinner } from "../ui";
 
 interface Member {
@@ -41,7 +40,7 @@ export const NewDMPage: React.FC = () => {
   useEffect(() => {
     const fetchMembers = async () => {
       try {
-        const response = await api.get<Member[]>("/dms/members");
+        const response = await channelsService.dmMembers();
         setMembers(response);
       } catch (error) {
         console.error("Failed to fetch members:", error);
@@ -300,7 +299,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Setup mention autocomplete
-  const membersUrl = "/dms/members";
+  const membersUrl = "/api/v1/channels/dm_members";
   const mentionAutocomplete = useMentionAutocomplete({
     membersUrl,
     editorRef: trixEditorRef,

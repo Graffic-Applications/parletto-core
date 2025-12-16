@@ -395,7 +395,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
-  const membersUrl = `/channels/${channelId}/members`;
+  const membersUrl = `/api/v1/channels/${channelId}/members`;
   const formAction = `/api/v1/channels/${channelId}/messages/${rootMessage.id}/replies`;
   const maxFileSize = 5 * 1024 * 1024; // 5MB
   const maxFileSizeMB = 5;
