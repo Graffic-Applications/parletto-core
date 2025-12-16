@@ -24,7 +24,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     @created_objects << root
 
     assert_difference "Message.count", 1 do
-      post replies_channel_message_path(@channel, root), params: {
+      post replies_api_v1_channel_message_path(@channel, root), params: {
         message: { content: "<div>Reply</div>" },
         format: :json
       }
@@ -45,7 +45,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << root
 
-    post replies_channel_message_path(@channel, root), params: {
+    post replies_api_v1_channel_message_path(@channel, root), params: {
       message: { content: "<div>Hello <span>@Test User Two</span></div>" },
       format: :json
     }
@@ -69,17 +69,14 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     @created_objects << root
     participation = ThreadParticipation.create!(user: @user, root_message: root, muted: false)
     @created_objects << participation
-    Rails.logger.info "Participation: #{participation.inspect}"
 
-    patch toggle_thread_mute_channel_message_path(@channel, root), params: { format: :json }
+    patch thread_mute_api_v1_channel_message_path(@channel, root), params: { format: :json }
     participation = ThreadParticipation.find(participation.id)
-    Rails.logger.info "Participation after mute: #{participation.inspect}"
 
     assert participation.muted
 
-    patch toggle_thread_mute_channel_message_path(@channel, root), params: { format: :json }
+    patch thread_mute_api_v1_channel_message_path(@channel, root), params: { format: :json }
     participation = ThreadParticipation.find(participation.id)
-    Rails.logger.info "Participation after unmute: #{participation.inspect}"
 
     assert_not participation.muted
   end
@@ -94,7 +91,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     participation = ThreadParticipation.create!(user: @user, root_message: root, unread_count: 5)
     @created_objects << participation
 
-    post mark_read_channel_message_path(@channel, root), params: { format: :json }
+    post mark_read_api_v1_channel_message_path(@channel, root), params: { format: :json }
 
     participation.reload
     assert_equal 0, participation.unread_count
@@ -111,7 +108,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     participation = ThreadParticipation.create!(user: @user, root_message: root, muted: true)
     @created_objects << participation
 
-    post replies_channel_message_path(@channel, root), params: {
+    post replies_api_v1_channel_message_path(@channel, root), params: {
       message: { content: "<div>Reply</div>" },
       format: :json
     }
@@ -130,7 +127,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << root
 
-    post replies_channel_message_path(@channel, root), params: {
+    post replies_api_v1_channel_message_path(@channel, root), params: {
       message: { content: "<div>Reply</div>" },
       format: :json
     }
@@ -153,7 +150,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << root
 
-    post replies_channel_message_path(other_channel, root), params: {
+    post replies_api_v1_channel_message_path(other_channel, root), params: {
       message: { content: "<div>Reply</div>" },
       format: :json
     }
@@ -169,7 +166,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << root
 
-    post replies_channel_message_path(@channel, root), params: {
+    post replies_api_v1_channel_message_path(@channel, root), params: {
       message: { content: "" },
       format: :json
     }
@@ -185,7 +182,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << root
 
-    post replies_channel_message_path(@channel, root), params: {
+    post replies_api_v1_channel_message_path(@channel, root), params: {
       message: { content: "<div>Reply</div>" },
       format: :json
     }

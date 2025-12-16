@@ -77,16 +77,11 @@ Rails.application.routes.draw do
   resources :channels do
     # Dedicated thread deep-link: /channels/:id/threads/:root_id
     get "threads/:root_id", to: "channels#thread", as: :thread
-    resources :messages, only: [ :index ] do
-      # NOTE: index kept for mention_autocomplete_controller.js (Phase 5.1 - not yet migrated)
-      # Most message actions removed - use /api/v1/channels/:channel_id/messages endpoints instead
+    # Legacy message routes - most actions moved to /api/v1/channels/:channel_id/messages
+    # Only show remains for admin viewing of deleted messages
+    resources :messages, only: [] do
       member do
-        post :mark_read
-        patch "thread/mute", to: "messages#toggle_thread_mute", as: :toggle_thread_mute
-        # reactions routes removed - use API endpoints instead
-        patch :update
         get :show
-        delete :destroy
       end
     end
     member do
