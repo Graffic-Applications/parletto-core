@@ -17,7 +17,11 @@ import {
   useNotificationSubscription,
   NotificationData,
 } from "../../contexts/NotificationsContext";
-import { useBrowserNotifications, useOrganizationRole } from "../../lib/hooks";
+import {
+  useBrowserNotifications,
+  useOrganizationRole,
+  useMessages,
+} from "../../lib/hooks";
 import { MessageEditDialog } from "../modals/MessageEditDialog";
 import { ImageDialog } from "../modals/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -41,14 +45,22 @@ interface ThreadPanelState {
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
   ({ channelId, currentUserId }, ref) => {
-    const [messages, setMessages] = useState<MessageType[]>([]);
+    const {
+      messages,
+      setMessages,
+      editingMessage,
+      setEditingMessage,
+      deleteMessage,
+      toggleReaction,
+    } = useMessages({
+      channelId,
+      currentUserId,
+      onDeleteMode: "mark-deleted",
+    });
     const [hasMore, setHasMore] = useState(true);
     const [oldestId, setOldestId] = useState<number | undefined>();
     const [loading, setLoading] = useState(true);
     const [loadingOlder, setLoadingOlder] = useState(false);
-    const [editingMessage, setEditingMessage] = useState<MessageType | null>(
-      null
-    );
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
       null
     );
@@ -405,54 +417,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                 }}
                 onDelete={async (messageId) => {
                   try {
-                    const message = messages.find((m) => m.id === messageId);
-                    if (!message) return;
-                    await messagesService.delete(message.channel_id, messageId);
-                    // Update the message state instead of removing it
-                    // The message will be updated via WebSocket notification
-                    // But we can optimistically update it here
-                    setMessages((prev) => {
-                      return prev.map((m) => {
-                        if (m.id === messageId) {
-                          return {
-                            ...m,
-                            deleted: true,
-                            deleted_at: new Date().toISOString(),
-                          };
-                        }
-                        return m;
-                      });
-                    });
+                    await deleteMessage(messageId);
                   } catch (error) {
-                    console.error("Failed to delete message:", error);
                     alert("Failed to delete message. Please try again.");
                   }
                 }}
                 onReact={async (messageId, emoji) => {
                   try {
-                    const message = messages.find((m) => m.id === messageId);
-                    if (!message) return;
-
-                    const hasReacted = message.reactions?.some(
-                      (r) =>
-                        r.emoji === emoji &&
-                        r.users.some((u) => u.id === currentUserId)
-                    );
-
-                    if (hasReacted) {
-                      await messagesService.removeReaction(
-                        message.channel_id,
-                        messageId,
-                        emoji
-                      );
-                    } else {
-                      await messagesService.addReaction(
-                        message.channel_id,
-                        messageId,
-                        emoji
-                      );
-                    }
-                    // The websocket will update the UI automatically
+                    await toggleReaction(messageId, emoji);
                   } catch (error) {
                     console.error("Failed to toggle reaction:", error);
                   }

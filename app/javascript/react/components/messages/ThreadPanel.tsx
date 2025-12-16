@@ -9,7 +9,11 @@ import {
   NotificationData,
 } from "../../contexts/NotificationsContext";
 import { X, MessageSquareMore } from "lucide-react";
-import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
+import {
+  useMentionAutocomplete,
+  useTrixEditor,
+  useMessages,
+} from "../../lib/hooks";
 import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
 // @ts-ignore - JavaScript module
 import { buildTrimmedSubmission } from "../../../utils/message_submission";
@@ -43,10 +47,21 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const editorContainerRef = useRef<HTMLDivElement>(null);
-  const [replies, setReplies] = useState<Message[]>(initialReplies);
+  const {
+    messages: replies,
+    setMessages: setReplies,
+    editingMessage,
+    setEditingMessage,
+    deleteMessage: deleteReply,
+    updateMessage,
+  } = useMessages({
+    initialMessages: initialReplies,
+    channelId,
+    currentUserId,
+    onDeleteMode: "remove",
+  });
   const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -447,9 +462,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
             }}
             onDelete={async (messageId) => {
               try {
-                await messagesService.delete(channelId, messageId);
-                // Update replies state - remove deleted message
-                setReplies((prev) => prev.filter((m) => m.id !== messageId));
+                // Only delete if it's a reply, not the root message
+                if (messageId !== rootMessage.id) {
+                  await deleteReply(messageId);
+                } else {
+                  // For root message, use messagesService directly
+                  await messagesService.delete(channelId, messageId);
+                }
               } catch (error) {
                 console.error("Failed to delete message:", error);
               }
@@ -473,9 +492,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
             }}
             onDelete={async (messageId) => {
               try {
-                await messagesService.delete(channelId, messageId);
-                // Update replies state - remove deleted message
-                setReplies((prev) => prev.filter((m) => m.id !== messageId));
+                // Only delete if it's a reply, not the root message
+                if (messageId !== rootMessage.id) {
+                  await deleteReply(messageId);
+                } else {
+                  // For root message, use messagesService directly
+                  await messagesService.delete(channelId, messageId);
+                }
               } catch (error) {
                 console.error("Failed to delete message:", error);
               }
@@ -566,14 +589,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           onSave={(updatedMessage) => {
             // Update the message in replies if it's a reply, otherwise it's the root message
             if (updatedMessage.thread_root_id === rootMessage.id) {
-              setReplies((prev) => {
-                return prev.map((message) => {
-                  if (message.id === updatedMessage.id) {
-                    return updatedMessage;
-                  }
-                  return message;
-                });
-              });
+              updateMessage(updatedMessage.id, updatedMessage);
             }
             setEditingMessage(null);
           }}
