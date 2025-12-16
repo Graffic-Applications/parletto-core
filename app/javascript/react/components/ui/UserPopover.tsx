@@ -1,0 +1,212 @@
+import React, { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useOrganization } from "../../contexts/OrganizationContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { User } from "../../types";
+import { Button } from "./Button";
+import { channelsService } from "../../lib/services/channels";
+
+interface UserPopoverProps {
+  user: User;
+  children: React.ReactNode;
+}
+
+export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
+  const [isVisible, setIsVisible] = useState(false);
+  const [isCreatingDM, setIsCreatingDM] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const { currentOrganization } = useOrganization();
+  const { user: currentUser } = useAuth();
+
+  // Don't show popover for current user
+  const isCurrentUser = currentUser?.id === user.id;
+
+  useEffect(() => {
+    if (!isVisible) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        popoverRef.current &&
+        triggerRef.current &&
+        !popoverRef.current.contains(e.target as Node) &&
+        !triggerRef.current.contains(e.target as Node)
+      ) {
+        setIsVisible(false);
+      }
+    };
+
+    // Small delay to allow mouse to move from trigger to popover
+    const timeoutId = setTimeout(() => {
+      document.addEventListener("mousedown", handleClickOutside);
+    }, 100);
+
+    return () => {
+      clearTimeout(timeoutId);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isVisible]);
+
+  const handleMouseEnter = () => {
+    if (!isCurrentUser) {
+      setIsVisible(true);
+    }
+  };
+
+  const handleMouseLeave = (e: React.MouseEvent) => {
+    // Check if mouse is moving to popover
+    const relatedTarget = e.relatedTarget as Node;
+    if (
+      popoverRef.current &&
+      relatedTarget &&
+      popoverRef.current.contains(relatedTarget)
+    ) {
+      return; // Mouse is moving to popover, keep it visible
+    }
+    // Small delay to allow mouse to move from trigger to popover
+    setTimeout(() => {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.matches(":hover") &&
+        triggerRef.current &&
+        !triggerRef.current.matches(":hover")
+      ) {
+        setIsVisible(false);
+      }
+    }, 100);
+  };
+
+  const handleSendDM = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!currentUser || !currentOrganization || isCurrentUser) return;
+
+    setIsCreatingDM(true);
+    try {
+      // Check if DM channel already exists
+      const memberIds = [currentUser.id, user.id];
+      const checkResponse = await channelsService.checkExistingDM(memberIds);
+
+      if (checkResponse.exists && checkResponse.channel_id) {
+        // Navigate to existing DM channel
+        navigate(
+          `/organizations/${currentOrganization.id}/channels/${checkResponse.channel_id}`
+        );
+      } else {
+        // Navigate to new DM page with user pre-selected
+        navigate(`/organizations/${currentOrganization.id}/dms/new`, {
+          state: { selectedUserId: user.id },
+        });
+      }
+    } catch (error) {
+      console.error("Failed to open DM:", error);
+      // Fallback: navigate to new DM page
+      navigate(`/organizations/${currentOrganization.id}/dms/new`, {
+        state: { selectedUserId: user.id },
+      });
+    } finally {
+      setIsCreatingDM(false);
+      setIsVisible(false);
+    }
+  };
+
+  // Calculate popover position
+  useEffect(() => {
+    if (!isVisible || !popoverRef.current || !triggerRef.current) return;
+
+    // Use requestAnimationFrame to ensure popover is rendered before calculating position
+    requestAnimationFrame(() => {
+      if (!popoverRef.current || !triggerRef.current) return;
+
+      const triggerRect = triggerRef.current.getBoundingClientRect();
+      const popover = popoverRef.current;
+      const popoverRect = popover.getBoundingClientRect();
+
+      // Position popover directly to the right of the trigger, aligned to top
+      const top = triggerRect.top;
+      const left = triggerRect.right + 12; // 12px gap
+
+      // Adjust if popover would go off screen
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      let finalLeft = left;
+      let finalTop = top;
+
+      // If popover would go off right edge, show on left side instead
+      if (left + popoverRect.width > viewportWidth) {
+        finalLeft = triggerRect.left - popoverRect.width - 12;
+      }
+
+      // If popover would go off bottom, align to bottom of trigger
+      if (top + popoverRect.height > viewportHeight) {
+        finalTop = Math.max(8, viewportHeight - popoverRect.height - 8);
+      }
+
+      // If popover would go off top, align to top of viewport
+      if (top < 0) {
+        finalTop = 8;
+      }
+
+      popover.style.position = "fixed";
+      popover.style.top = `${finalTop}px`;
+      popover.style.left = `${finalLeft}px`;
+    });
+  }, [isVisible]);
+
+  if (isCurrentUser) {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="relative inline-block" ref={triggerRef}>
+      <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+        {children}
+      </div>
+      {isVisible && (
+        <div
+          ref={popoverRef}
+          className="bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-[9999] min-w-[240px] max-w-[320px]"
+          onMouseEnter={() => setIsVisible(true)}
+          onMouseLeave={() => setIsVisible(false)}
+          style={{ position: "fixed" }}
+        >
+          <div className="flex items-start gap-3 mb-3">
+            <div className="w-12 h-12 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm shrink-0 overflow-hidden">
+              {user.photo_url ? (
+                <img
+                  src={user.photo_url}
+                  alt={user.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-gray-900 text-sm truncate">
+                {user.name}
+              </div>
+              {user.description && (
+                <div className="text-gray-600 text-xs mt-1 line-clamp-2">
+                  {user.description}
+                </div>
+              )}
+            </div>
+          </div>
+          <Button
+            onClick={handleSendDM}
+            disabled={isCreatingDM}
+            size="sm"
+            variant="outline"
+            className="w-full"
+          >
+            {isCreatingDM ? "Opening..." : "Send direct message"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

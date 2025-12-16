@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
@@ -21,6 +21,7 @@ interface Member {
 
 export const NewDMPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
@@ -51,6 +52,20 @@ export const NewDMPage: React.FC = () => {
 
     fetchMembers();
   }, []);
+
+  // Pre-select user from navigation state if provided
+  useEffect(() => {
+    const state = location.state as { selectedUserId?: number } | null;
+    if (state?.selectedUserId && members.length > 0) {
+      const userToSelect = members.find((m) => m.id === state.selectedUserId);
+      if (
+        userToSelect &&
+        !selectedMembers.some((m) => m.id === userToSelect.id)
+      ) {
+        setSelectedMembers([userToSelect]);
+      }
+    }
+  }, [location.state, members, selectedMembers]);
 
   // Check for existing DM when members are selected
   useEffect(() => {
