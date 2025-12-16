@@ -347,35 +347,7 @@ module Api
       end
 
       def message_json(message)
-        {
-          id: message.id,
-          content: highlight_mentions(message.get_html_content, organization: current_organization),
-          user_id: message.user_id,
-          channel_id: message.channel_id,
-          thread_root_id: message.thread_root_id,
-          created_at: message.created_at.iso8601,
-          updated_at: message.updated_at.iso8601,
-          edited: message.edited?,
-          deleted: message.deleted?,
-          deleted_at: message.deleted_at&.iso8601,
-          user: {
-            id: message.user.id,
-            name: message.user.name,
-            email: message.user.email,
-            photo_url: message.user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: message.user)&.dig(:url) : nil
-          },
-          reply_count: message.replies_count || 0,
-          reactions: reactions_json(message)
-        }
-      end
-
-      def reactions_json(message)
-        message.reactions_grouped_by_emoji.map do |reaction_data|
-          {
-            emoji: reaction_data[:emoji],
-            users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
-          }
-        end
+        MessagePresenter.present(message, organization: current_organization)
       end
 
       def broadcast_reaction_changes(message)
@@ -383,29 +355,20 @@ module Api
         message.reload
 
         # Broadcast to all organization members
+        reactions = message.reactions_grouped_by_emoji.map do |reaction_data|
+          {
+            emoji: reaction_data[:emoji],
+            users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
+          }
+        end
+
         current_organization.users.find_each do |user|
           NotificationBroadcaster.deliver(user: user, payload: {
             type: "reaction_update",
             message_id: message.id,
             channel_id: message.channel.id,
-            reactions: reactions_json(message)
+            reactions: reactions
           })
-        end
-      end
-
-      def set_time_zone_for_render
-        # Set timezone for ApplicationController.render calls
-        # This ensures partials render with the correct timezone
-        timezone = cookies[:user_timezone] || cookies["user_timezone"]
-        if timezone.present?
-          begin
-            Time.zone = timezone
-          rescue ArgumentError => e
-            Rails.logger.warn("Invalid timezone '#{timezone}': #{e.message}. Falling back to UTC.")
-            Time.zone = "UTC"
-          end
-        else
-          Time.zone = "UTC"
         end
       end
     end

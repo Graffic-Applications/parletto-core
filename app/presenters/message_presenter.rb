@@ -1,0 +1,93 @@
+# Presenter for serializing Message objects to JSON.
+# Consolidates duplicated message_json methods across controllers.
+#
+# Usage:
+#   MessagePresenter.new(message, organization: org).to_h
+#   MessagePresenter.new(message, organization: org, include_reactions: false).to_h
+#
+class MessagePresenter
+  include MessagesHelper
+
+  attr_reader :message, :organization, :options
+
+  # @param message [Message] The message to present
+  # @param organization [Organization] The organization context (for mention highlighting)
+  # @param options [Hash] Optional flags to control output
+  # @option options [Boolean] :include_deleted (true) Include deleted/deleted_at fields
+  # @option options [Boolean] :include_reactions (true) Include reactions data
+  # @option options [Boolean] :include_photo_url (true) Include user photo URL
+  def initialize(message, organization:, **options)
+    @message = message
+    @organization = organization
+    @options = {
+      include_deleted: true,
+      include_reactions: true,
+      include_photo_url: true
+    }.merge(options)
+  end
+
+  def to_h
+    result = base_attributes
+    result.merge!(deleted_attributes) if options[:include_deleted]
+    result[:user] = user_attributes
+    result[:reactions] = reactions_attributes if options[:include_reactions]
+    result
+  end
+
+  # Convenience class method for simple cases
+  def self.present(message, organization:, **options)
+    new(message, organization: organization, **options).to_h
+  end
+
+  # Present a collection of messages
+  def self.present_collection(messages, organization:, **options)
+    messages.map { |m| present(m, organization: organization, **options) }
+  end
+
+  private
+
+  def base_attributes
+    {
+      id: message.id,
+      content: highlight_mentions(message.get_html_content, organization: organization),
+      user_id: message.user_id,
+      channel_id: message.channel_id,
+      thread_root_id: message.thread_root_id,
+      created_at: message.created_at.iso8601,
+      updated_at: message.updated_at.iso8601,
+      edited: message.edited?,
+      reply_count: message.replies_count || 0
+    }
+  end
+
+  def deleted_attributes
+    {
+      deleted: message.deleted?,
+      deleted_at: message.deleted_at&.iso8601
+    }
+  end
+
+  def user_attributes
+    attrs = {
+      id: message.user.id,
+      name: message.user.name,
+      email: message.user.email
+    }
+
+    if options[:include_photo_url]
+      attrs[:photo_url] = message.user.photo.attached? ?
+        PresignedUrlService.generate_for_user_photo(user: message.user)&.dig(:url) : nil
+    end
+
+    attrs
+  end
+
+  def reactions_attributes
+    message.reactions_grouped_by_emoji.map do |reaction_data|
+      {
+        emoji: reaction_data[:emoji],
+        users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
+      }
+    end
+  end
+end

@@ -212,22 +212,8 @@ module Api
       end
 
       def message_json(message)
-        {
-          id: message.id,
-          content: highlight_mentions(message.get_html_content, organization: current_organization),
-          user_id: message.user_id,
-          channel_id: message.channel_id,
-          thread_root_id: message.thread_root_id,
-          created_at: message.created_at.iso8601,
-          updated_at: message.updated_at.iso8601,
-          edited: message.edited?,
-          user: {
-            id: message.user.id,
-            name: message.user.name,
-            email: message.user.email,
-            photo_url: message.user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: message.user)&.dig(:url) : nil
-          }
-        }
+        MessagePresenter.present(message, organization: current_organization,
+          include_deleted: false, include_reactions: false)
       end
 
       def load_channel_messages(channel)

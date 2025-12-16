@@ -105,21 +105,7 @@ class MessageNotificationService
   end
 
   def message_json
-    {
-      id: message.id,
-      content: highlight_mentions(message.get_html_content, organization: organization),
-      user_id: message.user_id,
-      channel_id: message.channel_id,
-      thread_root_id: message.thread_root_id,
-      created_at: message.created_at.iso8601,
-      updated_at: message.updated_at.iso8601,
-      edited: message.edited?,
-      user: {
-        id: message.user.id,
-        name: message.user.name,
-        email: message.user.email
-      },
-      reply_count: message.replies_count || 0
-    }
+    MessagePresenter.present(message, organization: organization,
+      include_deleted: false, include_reactions: false, include_photo_url: false)
   end
 end
