@@ -29,7 +29,7 @@
     <%= vite_react_refresh_tag %>
     <%= vite_javascript_tag 'react.tsx' %>
     
-    <script>
+    <%= javascript_tag nonce: true do %>
       // Detect browser timezone and set cookie for Rails
       (function() {
         try {
@@ -45,7 +45,7 @@
           console.warn("Could not detect timezone:", e);
         }
       })();
-    </script>
+    <% end %>
   </head>
 
   <body class="h-screen overflow-hidden bg-white">
