@@ -4,6 +4,7 @@ import { Organization } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import api from "../../lib/api";
+import { useFormErrors } from "../../lib/hooks";
 
 interface InvitedOrganization extends Organization {
   invitation_id?: number;
@@ -15,13 +16,31 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
   const { switchOrganization, refreshOrganizations, setCurrentOrganization } =
     useOrganization();
   const [name, setName] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [invitedOrganizations, setInvitedOrganizations] = useState<
     InvitedOrganization[]
   >([]);
   const [loading, setLoading] = useState(true);
+
+  const {
+    errors: createErrors,
+    setErrors: setCreateErrors,
+    submitting: submittingCreate,
+    setSubmitting: setSubmittingCreate,
+    handleError: handleCreateError,
+  } = useFormErrors("Failed to create organization. Please try again.");
+
+  const {
+    submitting: acceptingInvitation,
+    setSubmitting: setAcceptingInvitation,
+    setErrors: setAcceptErrors,
+    handleError: handleAcceptError,
+  } = useFormErrors("Failed to accept invitation. Please try again.");
+
+  const getCSRFToken = (): string => {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    return token?.getAttribute("content") || "";
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -47,6 +66,9 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
   }, []);
 
   const handleAcceptInvitation = async (organizationId: number) => {
+    setAcceptErrors([]);
+    setAcceptingInvitation(true);
+
     try {
       const formData = new FormData();
       const response = await fetch(
@@ -57,54 +79,35 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
           credentials: "same-origin",
           headers: {
             Accept: "application/json",
-            "X-CSRF-Token":
-              document
-                .querySelector('meta[name="csrf-token"]')
-                ?.getAttribute("content") || "",
+            "X-CSRF-Token": getCSRFToken(),
           },
           redirect: "manual",
         }
       );
 
       if (response.ok) {
-        // Parse JSON response to get organization data
         const data = await response.json().catch(() => null);
-
         if (data?.success && data?.organization) {
           setCurrentOrganization(data.organization);
-          // Refresh organizations list to include the new organization
-          await refreshOrganizations();
-
-          // Navigate to the redirect URL or default to root
-          const redirectPath = data.redirect_url || "/";
-          navigate(redirectPath);
-        } else {
-          // If no JSON data, refresh and navigate anyway
-          await refreshOrganizations();
-          navigate("/");
         }
+        await refreshOrganizations();
+        const redirectPath = data?.redirect_url || "/";
+        navigate(redirectPath);
       } else if (response.status === 302 || response.status === 303) {
-        // Handle redirect response
         const location = response.headers.get("Location") || "";
         const locationPath = location.startsWith("http")
           ? new URL(location).pathname
           : location;
-
-        // Refresh organizations before navigating
         await refreshOrganizations();
         navigate(locationPath || "/");
       } else {
-        // Handle error response
-        const data = await response.json().catch(() => null);
-        if (data?.errors) {
-          setErrors(Array.isArray(data.errors) ? data.errors : [data.errors]);
-        } else {
-          setErrors(["Failed to accept invitation. Please try again."]);
-        }
+        await handleAcceptError(response);
       }
     } catch (error) {
       console.error("Failed to accept invitation:", error);
-      setErrors(["Failed to accept invitation. Please try again."]);
+      setAcceptErrors(["Failed to accept invitation. Please try again."]);
+    } finally {
+      setAcceptingInvitation(false);
     }
   };
 
@@ -119,8 +122,8 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrors([]);
-    setSubmitting(true);
+    setCreateErrors([]);
+    setSubmittingCreate(true);
 
     try {
       const formData = new FormData();
@@ -132,10 +135,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
         credentials: "same-origin",
         headers: {
           Accept: "application/json",
-          "X-CSRF-Token":
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || "",
+          "X-CSRF-Token": getCSRFToken(),
         },
         redirect: "manual",
       });
@@ -145,44 +145,29 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
         const locationPath = location.startsWith("http")
           ? new URL(location).pathname
           : location;
-        // Refresh organizations to get the updated list (including the new one)
         await refreshOrganizations();
-        // The refreshOrganizations function will sync with sessionStorage
-        // If sessionStorage was set, it will use that org; otherwise it uses the first one
-        // Since backend set session[:current_organization_id], the newest org should be first
-        // or we can find it by checking which org was just created
         navigate(locationPath || "/");
       } else if (response.ok) {
         const data = await response.json().catch(() => null);
         if (data?.success && data?.organization) {
-          // Set sessionStorage first so refreshOrganizations can use it
           sessionStorage.setItem(
             "current_organization_id",
             String(data.organization.id)
           );
-          // Refresh organizations to get the updated list (will sync with sessionStorage)
-          await refreshOrganizations();
-          // Navigate to root
-          navigate("/");
-        } else {
-          // If no JSON data, just refresh and navigate
-          await refreshOrganizations();
-          navigate("/");
         }
+        await refreshOrganizations();
+        navigate("/");
       } else {
-        const data = await response.json().catch(() => null);
-        if (data?.errors) {
-          setErrors(Array.isArray(data.errors) ? data.errors : [data.errors]);
-        } else {
-          setErrors(["Failed to create organization. Please try again."]);
-        }
+        await handleCreateError(response);
       }
-    } catch (err: any) {
-      setErrors([
-        err.message || "Failed to create organization. Please try again.",
-      ]);
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "Failed to create organization. Please try again.";
+      setCreateErrors([errorMessage]);
     } finally {
-      setSubmitting(false);
+      setSubmittingCreate(false);
     }
   };
 
@@ -280,9 +265,12 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                       </div>
                       <button
                         onClick={() => handleAcceptInvitation(organization.id)}
-                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+                        disabled={acceptingInvitation}
+                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Accept Invitation
+                        {acceptingInvitation
+                          ? "Accepting..."
+                          : "Accept Invitation"}
                       </button>
                     </div>
                   );
@@ -297,14 +285,15 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {errors.length > 0 && (
+            {createErrors.length > 0 && (
               <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                 <h3 className="font-semibold mb-2">
-                  {errors.length} error{errors.length !== 1 ? "s" : ""}{" "}
-                  prohibited this organization from being saved:
+                  {createErrors.length} error
+                  {createErrors.length !== 1 ? "s" : ""} prohibited this
+                  organization from being saved:
                 </h3>
                 <ul className="list-disc list-inside">
-                  {errors.map((error, index) => (
+                  {createErrors.map((error, index) => (
                     <li key={index}>{error}</li>
                   ))}
                 </ul>
@@ -345,19 +334,19 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submittingCreate}
                     className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {submitting ? "Creating..." : "Create Organization"}
+                    {submittingCreate ? "Creating..." : "Create Organization"}
                   </button>
                 </>
               ) : (
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submittingCreate}
                   className="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {submitting ? "Creating..." : "Create Organization"}
+                  {submittingCreate ? "Creating..." : "Create Organization"}
                 </button>
               )}
             </div>

@@ -1,18 +1,24 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { useFormErrors } from "../../lib/hooks";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { errors, setErrors, submitting, setSubmitting, handleError } =
+    useFormErrors("Try another email address or password.");
+
+  const getCSRFToken = (): string => {
+    const token = document.querySelector('meta[name="csrf-token"]');
+    return token?.getAttribute("content") || "";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setErrors([]);
     setSubmitting(true);
 
     try {
@@ -25,21 +31,16 @@ export const LoginPage: React.FC = () => {
         body: formData,
         credentials: "same-origin",
         headers: {
-          "X-CSRF-Token":
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || "",
+          "X-CSRF-Token": getCSRFToken(),
           Accept: "application/json",
         },
-        redirect: "manual", // Don't follow redirects automatically
+        redirect: "manual",
       });
 
-      // Read the response to ensure cookies are set
       const contentType = response.headers.get("content-type");
       const isJson = contentType?.includes("application/json");
 
       if (response.status === 302 || response.status === 303) {
-        // Check if redirect is back to login (failure) or elsewhere (success)
         const location = response.headers.get("Location") || "";
         const locationPath = location.startsWith("http")
           ? new URL(location).pathname
@@ -49,18 +50,15 @@ export const LoginPage: React.FC = () => {
           locationPath.includes("/login") ||
           locationPath.includes("new_session")
         ) {
-          setError("Try another email address or password.");
+          setErrors(["Try another email address or password."]);
         } else {
-          // Success - wait a tick to ensure cookie is set, then refresh user
           await new Promise((resolve) => setTimeout(resolve, 0));
           await refreshUser();
-          // Navigate to the redirect location or root
           navigate(locationPath || "/");
         }
       } else if (response.ok) {
         let redirectUrl = "/";
         if (isJson) {
-          // JSON response - read it to get redirect URL and ensure response is fully processed
           const data = await response.json();
           if (data.redirect_url) {
             redirectUrl = data.redirect_url.startsWith("http")
@@ -68,24 +66,18 @@ export const LoginPage: React.FC = () => {
               : data.redirect_url;
           }
         }
-        // Wait a tick to ensure cookie is set before making API calls
         await new Promise((resolve) => setTimeout(resolve, 0));
         await refreshUser();
         navigate(redirectUrl);
       } else {
-        if (isJson) {
-          const data = await response.json().catch(() => null);
-          if (data?.errors) {
-            setError(Array.isArray(data.errors) ? data.errors[0] : data.errors);
-          } else {
-            setError("Try another email address or password.");
-          }
-        } else {
-          setError("Try another email address or password.");
-        }
+        await handleError(response);
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to login. Please try again.");
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "Failed to login. Please try again.";
+      setErrors([errorMessage]);
     } finally {
       setSubmitting(false);
     }
@@ -148,9 +140,9 @@ export const LoginPage: React.FC = () => {
                 </Link>
               </div>
 
-              {error && (
+              {errors.length > 0 && (
                 <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm">
-                  {error}
+                  {errors[0]}
                 </div>
               )}
 

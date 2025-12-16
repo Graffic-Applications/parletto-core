@@ -2,6 +2,7 @@ export { useActionCable } from "./useActionCable";
 export type { UseActionCableOptions } from "./useActionCable";
 export { useBrowserNotifications } from "./useBrowserNotifications";
 export { useChannels, useDirectMessages } from "./useChannels";
+export { useFormErrors } from "./useFormErrors";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
 export { useOrganizationRole } from "./useOrganizationRole";
 export { useTrixEditor } from "./useTrixEditor";
