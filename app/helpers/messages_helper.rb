@@ -233,9 +233,6 @@ module MessagesHelper
     message.reactions_grouped_by_emoji
   end
 
-  def render_reactions(message)
-    render partial: "messages/reactions", locals: { message: message }
-  end
 
   def user_reacted?(message, user, emoji)
     message.reactions.exists?(user: user, emoji: emoji)

@@ -79,12 +79,11 @@ Rails.application.routes.draw do
     get "threads/:root_id", to: "channels#thread", as: :thread
     resources :messages, only: [ :index ] do
       # NOTE: index kept for mention_autocomplete_controller.js (Phase 5.1 - not yet migrated)
-      # create, thread, replies, edit_form, edit_history removed - use API endpoints instead
+      # Most message actions removed - use /api/v1/channels/:channel_id/messages endpoints instead
       member do
         post :mark_read
         patch "thread/mute", to: "messages#toggle_thread_mute", as: :toggle_thread_mute
-        post :reactions
-        delete "reactions/:emoji", to: "messages#destroy_reaction", as: :reaction, constraints: { emoji: /[^\/]+/ }
+        # reactions routes removed - use API endpoints instead
         patch :update
         get :show
         delete :destroy

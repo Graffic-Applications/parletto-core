@@ -29,27 +29,22 @@ class MessagesController < ApplicationController
     oldest_id = @messages.first&.id
 
     # Return JSON with message data (no HTML rendering)
-    render json: { 
-      success: true, 
+    render json: {
+      success: true,
       messages: @messages.map { |m| message_json(m) },
-      has_more: has_more, 
-      oldest_id: oldest_id 
+      has_more: has_more,
+      oldest_id: oldest_id
     }
   end
-
-  # REMOVED: create action - Use /api/v1/channels/:channel_id/messages instead
-  # REMOVED: thread action - Use /api/v1/channels/:channel_id/messages/:id/thread instead
-  # REMOVED: thread action - Use /api/v1/channels/:channel_id/messages/:id/thread instead
-  # REMOVED: replies action - Use /api/v1/channels/:channel_id/messages/:id/replies instead
 
   def mark_read
     @channel = current_organization.channels.find(params[:channel_id])
     @root_message = @channel.messages.find(params[:id])
     participation = ThreadParticipation.find_or_create_by!(user: current_user, root_message: @root_message)
-    
+
     # Get the previous unread count before updating it
     previous_unread_count = participation.unread_count
-    
+
     # Update thread participation
     participation.update!(unread_count: 0, last_read_at: Time.current)
 
@@ -58,7 +53,7 @@ class MessagesController < ApplicationController
     if previous_unread_count > 0
       channel_membership = current_user.channel_memberships.find_by(channel: @channel)
       if channel_membership
-        new_channel_unread_count = [channel_membership.unread_count - previous_unread_count, 0].max
+        new_channel_unread_count = [ channel_membership.unread_count - previous_unread_count, 0 ].max
         channel_membership.update!(unread_count: new_channel_unread_count)
       end
     end
@@ -103,86 +98,6 @@ class MessagesController < ApplicationController
 
     # NOTE: This action is deprecated. Use /api/v1/channels/:channel_id/messages/:id/thread/mute instead.
     render json: { success: true, muted: participation.muted }
-  end
-
-  def reactions
-    @channel = current_organization.channels.find(params[:channel_id])
-    @message = @channel.messages.find(params[:id])
-
-    # Verify user has access to this channel
-    unless current_user.channel_memberships.exists?(channel: @channel)
-      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
-    end
-
-    emoji = params[:emoji]
-    if emoji.blank?
-      return render_error(errors: "Emoji is required", status: :unprocessable_entity)
-    end
-
-    # Toggle reaction: create if doesn't exist, delete if exists
-    reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
-
-    if reaction
-      reaction.destroy
-      action = "removed"
-    else
-      reaction = @message.reactions.create!(user: current_user, emoji: emoji)
-      action = "added"
-    end
-
-    # Broadcast reaction changes
-    broadcast_reaction_changes(@message)
-
-    respond_to do |format|
-      format.json do
-        set_time_zone_for_render
-        reactions_html = ApplicationController.render(
-          partial: "messages/reactions",
-          locals: { message: @message, current_user: current_user }
-        )
-        render json: {
-          success: true,
-          action: action,
-          reactions_html: reactions_html,
-          message_id: @message.id
-        }
-      end
-    end
-  end
-
-  def destroy_reaction
-    @channel = current_organization.channels.find(params[:channel_id])
-    @message = @channel.messages.find(params[:id])
-
-    # Verify user has access to this channel
-    unless current_user.channel_memberships.exists?(channel: @channel)
-      return render_error(errors: "You don't have access to this channel.", status: :forbidden)
-    end
-
-    emoji = params[:emoji]
-    reaction = @message.reactions.find_by(user: current_user, emoji: emoji)
-
-    if reaction
-      reaction.destroy
-      broadcast_reaction_changes(@message)
-
-      respond_to do |format|
-        format.json do
-          set_time_zone_for_render
-          reactions_html = ApplicationController.render(
-            partial: "messages/reactions",
-            locals: { message: @message, current_user: current_user }
-          )
-          render json: {
-            success: true,
-            reactions_html: reactions_html,
-            message_id: @message.id
-          }
-        end
-      end
-    else
-      render_error(errors: "Reaction not found", status: :not_found)
-    end
   end
 
   def update
@@ -314,55 +229,6 @@ class MessagesController < ApplicationController
         emoji: reaction_data[:emoji],
         users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
       }
-    end
-  end
-
-  def set_time_zone_for_render
-    # Set timezone for ApplicationController.render calls
-    # This ensures partials render with the correct timezone
-    timezone = cookies[:user_timezone] || cookies["user_timezone"]
-    if timezone.present?
-      begin
-        Time.zone = timezone
-      rescue ArgumentError => e
-        Rails.logger.warn("Invalid timezone '#{timezone}': #{e.message}. Falling back to UTC.")
-        Time.zone = "UTC"
-      end
-    else
-      Time.zone = "UTC"
-    end
-  end
-
-  def render_message(message)
-    set_time_zone_for_render
-    ApplicationController.render(
-      partial: "messages/message",
-      locals: { message: message }
-    )
-  end
-
-
-
-  def broadcast_reaction_changes(message)
-    # Reload message to get fresh reactions
-    message.reload
-
-    # Ensure timezone is set for rendering
-    set_time_zone_for_render
-    # Render reactions HTML
-    reactions_html = ApplicationController.render(
-      partial: "messages/reactions",
-      locals: { message: message }
-    )
-
-    # Broadcast to all organization members
-    current_organization.users.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "reaction_update",
-        message_id: message.id,
-        channel_id: message.channel.id,
-        reactions_html: reactions_html
-      })
     end
   end
 end
