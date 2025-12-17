@@ -42,9 +42,10 @@ class AuthenticationTest < ApplicationSystemTestCase
   test "user can reset password" do
     visit new_password_path
 
-    fill_in "Email", with: @user.email
-    click_button "Send reset instructions"
+    fill_in "Email Address", with: @user.email
+    click_button "Email reset instructions"
 
-    assert_text "If your email address exists"
+    assert_text "Password reset instructions sent"
+    assert_no_text "Failed to send reset instructions. Please try again."
   end
 end

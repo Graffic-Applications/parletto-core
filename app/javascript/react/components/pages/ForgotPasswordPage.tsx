@@ -27,16 +27,11 @@ export const ForgotPasswordPage: React.FC = () => {
             document
               .querySelector('meta[name="csrf-token"]')
               ?.getAttribute("content") || "",
+          Accept: "application/json",
         },
-        redirect: "manual",
       });
 
-      if (response.status === 302 || response.status === 303) {
-        setSuccess(true);
-        setTimeout(() => {
-          navigate("/login");
-        }, 2000);
-      } else if (response.ok) {
+      if (response.ok) {
         setSuccess(true);
         setTimeout(() => {
           navigate("/login");
