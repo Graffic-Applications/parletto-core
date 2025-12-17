@@ -33,9 +33,6 @@ export const ForgotPasswordPage: React.FC = () => {
 
       if (response.ok) {
         setSuccess(true);
-        setTimeout(() => {
-          navigate("/login");
-        }, 2000);
       } else {
         setError("Failed to send reset instructions. Please try again.");
       }

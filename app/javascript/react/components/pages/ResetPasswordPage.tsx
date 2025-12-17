@@ -30,22 +30,35 @@ export const ResetPasswordPage: React.FC = () => {
               .querySelector('meta[name="csrf-token"]')
               ?.getAttribute("content") || "",
         },
-        redirect: "manual",
       });
 
-      if (response.status === 302 || response.status === 303) {
-        const location = response.headers.get("Location") || "";
-        const locationPath = location.startsWith("http")
-          ? new URL(location).pathname
-          : location;
-        navigate(locationPath || "/login");
-      } else if (response.ok) {
-        navigate("/login");
+      if (response.ok) {
+        try {
+          const data = (await response.json()) as {
+            redirect_url?: string;
+            redirectUrl?: string;
+          };
+          const redirectUrl =
+            data?.redirect_url || data?.redirectUrl || "/login";
+          navigate(redirectUrl);
+        } catch {
+          navigate("/login");
+        }
       } else {
-        const data = await response.text();
-        if (data.includes("did not match")) {
-          setError("Passwords did not match.");
-        } else {
+        try {
+          const data = (await response.json()) as {
+            errors?: string[];
+            message?: string;
+          };
+
+          if (Array.isArray(data?.errors) && data.errors.length > 0) {
+            setError(data.errors.join(", "));
+          } else if (data?.message) {
+            setError(data.message);
+          } else {
+            setError("Failed to reset password. Please try again.");
+          }
+        } catch {
           setError("Failed to reset password. Please try again.");
         }
       }
