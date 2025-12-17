@@ -29,6 +29,7 @@ export const ResetPasswordPage: React.FC = () => {
             document
               .querySelector('meta[name="csrf-token"]')
               ?.getAttribute("content") || "",
+          Accept: "application/json",
         },
       });
 
