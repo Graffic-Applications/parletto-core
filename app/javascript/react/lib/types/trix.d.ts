@@ -36,6 +36,7 @@ export interface TrixEditor {
   insertString(value: string): void;
   insertAttachment(attachment: any): void;
   insertHTML?(html: string): void;
+  insertLineBreak(): void;
   loadHTML(html: string): void;
   attributeIsActive?(attribute: string): boolean;
   activateAttribute?(attribute: string, value?: any): void;

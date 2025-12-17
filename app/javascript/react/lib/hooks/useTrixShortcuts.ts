@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 import type { TrixEditorElement } from "../types/trix";
-import { handleShiftEnterInList } from "utils/trix_list_handler";
+import { handleShiftEnterInList } from "../utils/trixListHandler";
 
 export interface UseTrixShortcutsOptions {
   editorRef: RefObject<TrixEditorElement | null>;

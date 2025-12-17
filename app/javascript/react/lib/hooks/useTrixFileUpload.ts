@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
-import { getCSRFToken } from "utils/csrf_token";
-import { showToast } from "utils/toast";
+import { toast } from "sonner";
+import { getCSRFToken } from "../utils/csrf";
 import type { TrixEditorElement } from "../types/trix";
 
 export interface UseTrixFileUploadOptions {
@@ -154,7 +154,7 @@ export function useTrixFileUpload(
         const errorMessage = `File size (${fileSizeMB}MB) exceeds the maximum allowed size of ${maxFileSizeMB}MB`;
 
         attachment.remove();
-        showToast(errorMessage, "error");
+        toast.error(errorMessage);
         return Promise.reject(new Error(errorMessage));
       }
 
@@ -205,14 +205,14 @@ export function useTrixFileUpload(
 
                 attachment.remove();
                 hideProgress();
-                showToast(errorMessage, "error");
+                toast.error(errorMessage);
                 reject(new Error(errorMessage));
               }
             } catch (error) {
               const errorMessage = "Failed to parse response";
               attachment.remove();
               hideProgress();
-              showToast(errorMessage, "error");
+              toast.error(errorMessage);
               reject(error instanceof Error ? error : new Error(errorMessage));
             }
           } else {
@@ -226,13 +226,13 @@ export function useTrixFileUpload(
 
               attachment.remove();
               hideProgress();
-              showToast(errorMessage, "error");
+              toast.error(errorMessage);
               reject(new Error(errorMessage));
             } catch (e) {
               const errorMessage = `Upload failed with status ${xhr.status}`;
               attachment.remove();
               hideProgress();
-              showToast(errorMessage, "error");
+              toast.error(errorMessage);
               reject(new Error(errorMessage));
             }
           }
@@ -242,7 +242,7 @@ export function useTrixFileUpload(
           const errorMessage = "Network error during upload";
           attachment.remove();
           hideProgress();
-          showToast(errorMessage, "error");
+          toast.error(errorMessage);
           reject(new Error(errorMessage));
         });
 

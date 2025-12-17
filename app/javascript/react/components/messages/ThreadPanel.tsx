@@ -12,7 +12,7 @@ import { X, MessageSquareMore } from "lucide-react";
 import { useMessages, useNotificationHandlers } from "../../lib/hooks";
 import { TrixEditor } from "../editor";
 // @ts-ignore - JavaScript module
-import { buildTrimmedSubmission } from "../../../utils/message_submission";
+import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
 
 const DEFAULT_WIDTH = 480;
 const MAX_WIDTH = 1124;

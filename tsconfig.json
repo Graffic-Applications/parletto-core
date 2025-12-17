@@ -23,7 +23,8 @@
     /* Path aliases */
     "baseUrl": ".",
     "paths": {
-      "@/*": ["app/javascript/react/*"]
+      "@/*": ["app/javascript/react/*"],
+      "utils/*": ["app/javascript/utils/*"]
     }
   },
   "include": ["app/javascript/react/**/*", "app/javascript/entrypoints/**/*"],

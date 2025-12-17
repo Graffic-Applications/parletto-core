@@ -4,6 +4,7 @@ import {
   useTrixAutoResize,
   useTrixEditor,
   useTrixFileUpload,
+  useTrixShortcuts,
   useTrixToolbar,
 } from "../../lib/hooks";
 import type { TrixEditorElement } from "../../lib/types/trix";
@@ -44,6 +45,10 @@ interface TrixEditorProps {
    */
   trixEditorDataAttributes?: Record<string, string>;
   className?: string;
+  /**
+   * Callback when Enter key is pressed (without Shift) to submit the form.
+   */
+  onSubmit?: () => void;
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -63,6 +68,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   showSendButton = true,
   trixEditorDataAttributes,
   className,
+  onSubmit,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -109,6 +115,14 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       (channelId ? `/api/v1/channels/${channelId}/members` : ""),
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     enabled: !disabled && !!(mentionMembersUrl || channelId),
+  });
+
+  // Keyboard shortcuts (Enter to submit, Shift+Enter for list items)
+  useTrixShortcuts({
+    editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
+    onSubmit,
+    isAutocompleteOpen: mentionAutocomplete.isOpen,
+    disabled,
   });
 
   return (

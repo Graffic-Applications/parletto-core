@@ -33,9 +33,9 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       e.preventDefault();
       e.stopPropagation();
 
-      // Use the same trimming logic as message-form controller
+      // Use the same trimming logic as MessageForm
       const { buildTrimmedSubmission } = await import(
-        "../../../utils/message_submission"
+        "../../lib/utils/messageSubmission"
       );
       const trixEditor = containerRef.current?.querySelector("trix-editor");
       const { content, formData, isBlank } = buildTrimmedSubmission({

@@ -1,5 +1,8 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useRef } from "react";
 import { TrixEditor } from "../editor";
+import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
+import { getCSRFToken } from "../../lib/utils/csrf";
+import type { TrixEditorElement } from "../../lib/types/trix";
 
 interface MessageFormProps {
   channelId: number;
@@ -17,37 +20,96 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    // Set up message sent callback after form submission
-    if (formRef.current && onMessageSent) {
-      const handleMessageSent = () => {
-        // The message-form controller handles the submission
-        // We can listen for custom events or use a MutationObserver
-        // For now, we'll rely on the controller's success handling
-        onMessageSent();
-      };
+  const clearEditor = useCallback(() => {
+    const editor = formRef.current?.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    if (editor?.editor) {
+      editor.editor.loadHTML("");
+    }
+  }, []);
 
-      // Listen for form submission success
-      const form = formRef.current;
-      const observer = new MutationObserver(() => {
-        // Check if form was cleared (indicates successful submission)
-        const editor = form.querySelector("trix-editor");
-        if (editor && editor.innerHTML.trim() === "") {
-          handleMessageSent();
-        }
+  const restoreEditor = useCallback((content: string) => {
+    const editor = formRef.current?.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    if (editor?.editor) {
+      editor.editor.loadHTML(content);
+    }
+  }, []);
+
+  const submitForm = useCallback(async () => {
+    if (channelArchived || !formRef.current) return;
+
+    const form = formRef.current;
+    const editor = form.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    if (!editor) return;
+
+    // Build trimmed submission data
+    const { formData, isBlank } = buildTrimmedSubmission({
+      form,
+      contentElement: editor,
+    });
+
+    if (isBlank) return;
+
+    // Store content before clearing in case we need to restore on error
+    const hiddenInput = form.querySelector(
+      'input[name="message[content]"]'
+    ) as HTMLInputElement | null;
+    const storedContent = hiddenInput?.value || editor.innerHTML || "";
+
+    // Clear the form immediately for better UX
+    clearEditor();
+
+    try {
+      const response = await fetch(`/api/v1/channels/${channelId}/messages`, {
+        method: "POST",
+        body: formData,
+        credentials: "same-origin",
+        headers: {
+          "X-CSRF-Token": getCSRFToken(),
+          Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
       });
 
-      if (form) {
-        observer.observe(form, { childList: true, subtree: true });
-        return () => observer.disconnect();
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
+
+      const data = await response.json();
+
+      if (!data.success) {
+        console.error("Failed to send message:", data.errors);
+        restoreEditor(storedContent);
+      } else {
+        if (data.redirect_url) {
+          window.location.href = data.redirect_url;
+        } else {
+          onMessageSent?.();
+        }
+      }
+    } catch (error) {
+      console.error("Error sending message:", error);
+      restoreEditor(storedContent);
+      alert("Failed to send message. Please try again.");
     }
-  }, [onMessageSent]);
+  }, [channelId, channelArchived, clearEditor, restoreEditor, onMessageSent]);
+
+  const handleSubmit = useCallback(
+    (event: React.FormEvent) => {
+      event.preventDefault();
+      submitForm();
+    },
+    [submitForm]
+  );
 
   // Construct URLs
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
-  const formAction = `/api/v1/channels/${channelId}/messages`;
   const maxFileSize = 5 * 1024 * 1024; // 5MB in bytes
   const maxFileSizeMB = 5;
 
@@ -58,14 +120,8 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     >
       <form
         ref={formRef}
-        action={formAction}
-        method="post"
-        data-local="false"
-        data-turbo="false"
+        onSubmit={handleSubmit}
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
-        data-controller="message-form"
-        data-action="submit->message-form#submitForm"
-        data-message-form-target="form"
       >
         <div className="flex-1">
           <TrixEditor
@@ -80,10 +136,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             maxFileSizeBytes={maxFileSize}
             maxFileSizeMB={maxFileSizeMB}
             showSendButton
-            trixEditorDataAttributes={{
-              "data-message-form-target": "content",
-              "data-channel-archived": channelArchived ? "true" : "false",
-            }}
+            onSubmit={submitForm}
             className="chat-trix-editor"
           />
         </div>
