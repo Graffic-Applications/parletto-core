@@ -12,9 +12,9 @@ module Api
             filename: params[:file].original_filename,
             content_type: params[:file].content_type
           )
-          
+
           url = PresignedUrlService.generate_for_file(blob: blob)&.dig(:url)
-          
+
           render json: {
             success: true,
             file: {
@@ -28,7 +28,7 @@ module Api
             url: url
           }
         else
-          render json: { errors: ["No file provided"] }, status: :unprocessable_entity
+          render json: { errors: [ "No file provided" ] }, status: :unprocessable_entity
         end
       end
 
@@ -52,4 +52,3 @@ module Api
     end
   end
 end
-

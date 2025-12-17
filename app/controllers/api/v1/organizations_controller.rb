@@ -2,7 +2,7 @@ module Api
   module V1
     class OrganizationsController < BaseController
       before_action :require_login
-      before_action :set_organization, only: [:show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role]
+      before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role ]
 
       def index
         organizations = current_user.organizations.order(:name)
@@ -15,7 +15,7 @@ module Api
 
       def create
         organization = current_user.organizations.build(organization_params)
-        
+
         if organization.save
           # Make user owner
           OrganizationMembership.create!(
@@ -23,11 +23,11 @@ module Api
             user: current_user,
             role: :owner
           )
-          
+
           # Set as current organization
           session[:current_organization_id] = organization.id
           session.delete(:last_channel_id) # Clear last channel when creating new organization
-          
+
           render json: { success: true, organization: organization_json(organization) }
         else
           render json: { errors: organization.errors.full_messages }, status: :unprocessable_entity
@@ -50,17 +50,17 @@ module Api
             url = PresignedUrlService.generate_for_organization_icon(organization: @organization)&.dig(:url)
             render json: { success: true, icon_url: url }
           else
-            render json: { errors: ["Failed to upload icon"] }, status: :unprocessable_entity
+            render json: { errors: [ "Failed to upload icon" ] }, status: :unprocessable_entity
           end
         else
-          render json: { errors: ["No icon provided"] }, status: :unprocessable_entity
+          render json: { errors: [ "No icon provided" ] }, status: :unprocessable_entity
         end
       end
 
       def members
         # Check membership directly - reload to avoid caching issues
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -84,7 +84,7 @@ module Api
       def invite_member
         # Check membership and ownership
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -113,7 +113,7 @@ module Api
       def rescind_invitation
         # Check membership and ownership
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -127,7 +127,7 @@ module Api
 
         if invitation.accepted?
           return render json: {
-            errors: ["Cannot rescind an invitation that has already been accepted."]
+            errors: [ "Cannot rescind an invitation that has already been accepted." ]
           }, status: :unprocessable_entity
         end
 
@@ -138,7 +138,7 @@ module Api
           }
         else
           render json: {
-            errors: ["Failed to rescind invitation."]
+            errors: [ "Failed to rescind invitation." ]
           }, status: :unprocessable_entity
         end
       end
@@ -146,7 +146,7 @@ module Api
       def resend_invitation
         # Check membership and ownership
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -164,7 +164,7 @@ module Api
           }
         else
           render json: {
-            errors: ["Failed to resend invitation."]
+            errors: [ "Failed to resend invitation." ]
           }, status: :unprocessable_entity
         end
       end
@@ -172,7 +172,7 @@ module Api
       def remove_member
         # Check membership and ownership
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -186,7 +186,7 @@ module Api
 
         unless user_membership
           return render json: {
-            errors: ["Member not found in this organization."]
+            errors: [ "Member not found in this organization." ]
           }, status: :not_found
         end
 
@@ -197,7 +197,7 @@ module Api
           }
         else
           render json: {
-            errors: ["Failed to remove member."]
+            errors: [ "Failed to remove member." ]
           }, status: :unprocessable_entity
         end
       end
@@ -205,7 +205,7 @@ module Api
       def update_member_role
         # Check membership and ownership
         membership = current_user.organization_memberships.find_by(organization: @organization)
-        
+
         unless membership
           return render json: { error: "Not a member of this organization" }, status: :forbidden
         end
@@ -221,21 +221,21 @@ module Api
         # Validate role parameter
         unless %w[owner member].include?(new_role)
           return render json: {
-            errors: ["Invalid role specified."]
+            errors: [ "Invalid role specified." ]
           }, status: :unprocessable_entity
         end
 
         # Ensure membership exists and belongs to this organization
         unless user_membership
           return render json: {
-            errors: ["Member not found in this organization."]
+            errors: [ "Member not found in this organization." ]
           }, status: :not_found
         end
 
         # Prevent downgrading the last owner
         if user_membership.owner? && new_role == "member" && @organization.owners.count <= 1
           return render json: {
-            errors: ["Cannot remove the last owner from the organization."]
+            errors: [ "Cannot remove the last owner from the organization." ]
           }, status: :unprocessable_entity
         end
 
@@ -290,7 +290,7 @@ module Api
           name: user.name,
           email: user.email,
           photo_url: photo_url,
-          role: membership&.role || 'member',
+          role: membership&.role || "member",
           joined_at: membership&.created_at&.iso8601
         }
       end
@@ -307,4 +307,3 @@ module Api
     end
   end
 end
-

@@ -12,7 +12,7 @@ module UnreadTracker
     # Increment unread count for channel memberships except the sender
     # Skip muted memberships unless the user is mentioned (mentions bypass mute)
     mentioned_user_ids = mentions.pluck(:user_id).to_set
-    
+
     ChannelMembership.where(channel: channel)
                      .where.not(user: user)
                      .find_each do |membership|
@@ -27,7 +27,7 @@ module UnreadTracker
     # Increment unread count for thread participants except the sender
     # Skip muted participations unless the user is mentioned (mentions bypass mute)
     mentioned_user_ids = mentions.pluck(:user_id).to_set
-    
+
     ThreadParticipation.where(root_message: thread_root)
                        .where.not(user: user)
                        .find_each do |participation|

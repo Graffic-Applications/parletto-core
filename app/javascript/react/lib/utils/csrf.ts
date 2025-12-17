@@ -6,3 +6,4 @@ export function getCSRFToken(): string {
   const token = document.querySelector('meta[name="csrf-token"]');
   return token?.getAttribute("content") || "";
 }
+

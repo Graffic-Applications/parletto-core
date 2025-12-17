@@ -8,10 +8,10 @@ module Api
 
       def index
         mentions = current_user.mentions
-          .includes(message: [:channel, :user])
+          .includes(message: [ :channel, :user ])
           .order(created_at: :desc)
           .limit(50)
-        
+
         render json: {
           mentions: mentions.map { |m| mention_json(m) }
         }
@@ -44,4 +44,3 @@ module Api
     end
   end
 end
-
