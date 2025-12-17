@@ -14,7 +14,7 @@ class ErrorHandlerTest < ActionDispatch::IntegrationTest
   end
 
   test "should handle record invalid for JSON requests" do
-    post channel_messages_path(@channel), params: {
+    post api_v1_channel_messages_path(@channel), params: {
       message: { content: "" },
       format: :json
     }
@@ -29,7 +29,7 @@ class ErrorHandlerTest < ActionDispatch::IntegrationTest
     # Test through a controller action that uses render_error
     other_channel = Channel.create!(name: "Other", organization: @organization, created_by: @user)
     @created_objects << other_channel
-    post channel_messages_path(other_channel), params: {
+    post api_v1_channel_messages_path(other_channel), params: {
       message: { content: "<div>Test</div>" },
       format: :json
     }
@@ -49,7 +49,7 @@ class ErrorHandlerTest < ActionDispatch::IntegrationTest
     )
     @created_objects << message
 
-    post mark_read_channel_message_path(@channel, message), params: { format: :json }
+    post mark_read_api_v1_channel_message_path(@channel, message), params: { format: :json }
     assert_response :success
 
     json = JSON.parse(response.body)

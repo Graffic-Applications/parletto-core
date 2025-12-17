@@ -116,6 +116,7 @@ class ApplicationController < ActionController::Base
         end
         format.json { render json: { success: false, errors: [ "Only organization owners can perform this action." ] }, status: :forbidden }
       end
+      nil
     end
   end
 

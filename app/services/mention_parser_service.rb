@@ -86,8 +86,19 @@ class MentionParserService
       end
     end
 
-    Rails.logger.debug "HTML parsing found #{mentioned_usernames.size} mentions in message #{message.id}"
-    mentioned_usernames
+    # Additionally support simple @username spans in the rendered HTML
+    # e.g. <span>@Test User Two</span>
+    doc.css("span").each do |span|
+      text = span.text.to_s.strip
+      next unless text.start_with?("@")
+
+      username = normalize_username(text)
+      mentioned_usernames << username if username.present?
+    end
+
+    mentioned_usernames.uniq.tap do |usernames|
+      Rails.logger.debug "HTML parsing found #{usernames.size} mentions in message #{message.id}"
+    end
   end
 
   # Step 2: Resolve usernames to User objects

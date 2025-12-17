@@ -48,7 +48,10 @@
     <% end %>
   </head>
 
-  <body class="h-screen overflow-hidden bg-white">
+  <body
+    class="h-screen overflow-hidden bg-white"
+    data-toast-notice-value="<%= flash[:notice] %>"
+    data-toast-alert-value="<%= flash[:alert] || flash[:danger] %>">
     <div id="react-root"></div>
   </body>
 </html>

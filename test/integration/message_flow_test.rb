@@ -20,10 +20,13 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_difference "Message.count", 1 do
-      post channel_messages_path(@channel), params: { message: { content: "<div>Hello world</div>" } }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello world</div>" },
+        format: :json
+      }
     end
 
-    assert_redirected_to channel_path(@channel)
+    assert_response :success
     message = Message.where(user: @user, channel: @channel).order(created_at: :desc).first
     @created_objects << message if message
     assert message
@@ -39,7 +42,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << message
 
     assert_difference "Reaction.count", 1 do
-      post reactions_channel_message_path(@channel, message), params: {
+      post reactions_api_v1_channel_message_path(@channel, message), params: {
         emoji: "👍",
         format: :json
       }
@@ -59,7 +62,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << message
 
-    patch channel_message_path(@channel, message), params: {
+    patch api_v1_channel_message_path(@channel, message), params: {
       message: { content: "<div>Edited</div>" },
       format: :json
     }
@@ -79,7 +82,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << root
 
     assert_difference "Message.count", 1 do
-      post replies_channel_message_path(@channel, root), params: {
+      post replies_api_v1_channel_message_path(@channel, root), params: {
         message: { content: "<div>Reply</div>" },
         format: :json
       }
@@ -93,8 +96,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
 
   test "user mentions another user in message" do
     assert_difference "Mention.count", 1 do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Test User Two</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Test User Two</span></div>" },
+        format: :json
       }
     end
 
@@ -113,7 +117,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     )
     @created_objects << message
 
-    patch channel_message_path(@channel, message), params: {
+    patch api_v1_channel_message_path(@channel, message), params: {
       message: { content: "<div>Edited</div>" },
       format: :json
     }
@@ -132,7 +136,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << message
 
     assert_difference "MessageEdit.count", 1 do
-      patch channel_message_path(@channel, message), params: {
+      patch api_v1_channel_message_path(@channel, message), params: {
         message: { content: "<div>Edited message</div>" },
         format: :json
       }
@@ -154,7 +158,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << message
 
     assert_no_difference "MessageEdit.count" do
-      patch channel_message_path(@channel, message), params: {
+      patch api_v1_channel_message_path(@channel, message), params: {
         message: { content: "<div>Original message</div>" },
         format: :json
       }
@@ -172,7 +176,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << message
 
     assert_difference "Mention.count", 1 do
-      patch channel_message_path(@channel, message), params: {
+      patch api_v1_channel_message_path(@channel, message), params: {
         message: { content: "<div>Edited with <span>@Test User Two</span></div>" },
         format: :json
       }
@@ -189,7 +193,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     other_channel = Channel.create!(name: "Other Channel", organization: @organization)
     @created_objects << other_channel
 
-    post channel_messages_path(other_channel), params: {
+    post api_v1_channel_messages_path(other_channel), params: {
       message: { content: "<div>Test message</div>" },
       format: :json
     }
@@ -198,7 +202,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "message creation with empty content fails validation" do
-    post channel_messages_path(@channel), params: {
+    post api_v1_channel_messages_path(@channel), params: {
       message: { content: "" },
       format: :json
     }
@@ -208,8 +212,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
 
   test "message creation auto-creates thread participation" do
     assert_difference "ThreadParticipation.count", 1 do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Test message</div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Test message</div>" },
+        format: :json
       }
     end
 
@@ -230,8 +235,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << membership
 
     assert_difference "other_channel.channel_memberships.count", 1 do
-      post channel_messages_path(other_channel), params: {
-        message: { content: "<div>Hello <span>@Test User Two</span></div>" }
+      post api_v1_channel_messages_path(other_channel), params: {
+        message: { content: "<div>Hello <span>@Test User Two</span></div>" },
+        format: :json
       }
     end
 
@@ -246,8 +252,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
 
   test "mention does not duplicate channel membership" do
     assert_no_difference "@channel.channel_memberships.count" do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Test User Two</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Test User Two</span></div>" },
+        format: :json
       }
     end
 
@@ -258,8 +265,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
   end
 
   test "mention auto-creates thread participation for mentioned user" do
-    post channel_messages_path(@channel), params: {
-      message: { content: "<div>Hello <span>@Test User Two</span></div>" }
+    post api_v1_channel_messages_path(@channel), params: {
+      message: { content: "<div>Hello <span>@Test User Two</span></div>" },
+      format: :json
     }
 
     message = Message.last
@@ -278,8 +286,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << org_membership
 
     assert_difference "Mention.count", 2 do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Test User Two</span> and <span>@Test User Three</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Test User Two</span> and <span>@Test User Three</span></div>" },
+        format: :json
       }
     end
 
@@ -293,8 +302,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
 
   test "self-mention is skipped" do
     assert_no_difference "Mention.count" do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Test User One</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Test User One</span></div>" },
+        format: :json
       }
     end
 
@@ -309,8 +319,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     @created_objects << org_membership
 
     assert_no_difference "Mention.count" do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Other Org User</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Other Org User</span></div>" },
+        format: :json
       }
     end
 
@@ -320,8 +331,9 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
 
   test "mention normalizes username by removing @ prefix" do
     assert_difference "Mention.count", 1 do
-      post channel_messages_path(@channel), params: {
-        message: { content: "<div>Hello <span>@Test User Two</span></div>" }
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: "<div>Hello <span>@Test User Two</span></div>" },
+        format: :json
       }
     end
 

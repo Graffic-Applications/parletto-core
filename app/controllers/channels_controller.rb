@@ -31,5 +31,12 @@ class ChannelsController < ApplicationController
 
   def set_channel
     @channel = current_organization.channels.find(params[:id])
+
+    # Redirect back to the channels index if the channel is deleted
+    # or the current user is not a member. The React app relies on
+    # the API for data access; this keeps the HTML shell safe.
+    if @channel.deleted? || !current_user.channel_memberships.exists?(channel: @channel)
+      redirect_to channels_path and return
+    end
   end
 end

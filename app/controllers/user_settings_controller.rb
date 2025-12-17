@@ -31,7 +31,9 @@ class UserSettingsController < ApplicationController
       respond_to do |format|
         format.html do
           flash.now[:alert] = current_user.errors.full_messages.join(", ")
-          render :index, status: :unprocessable_entity, layout: "react"
+          # Render the React shell with an unprocessable_entity status.
+          # The React app will display validation errors from flash.
+          render html: "", status: :unprocessable_entity, layout: "react"
         end
         format.json { render json: { success: false, errors: current_user.errors.full_messages }, status: :unprocessable_entity }
       end

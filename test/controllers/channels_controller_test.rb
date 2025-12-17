@@ -46,17 +46,27 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
 
   test "should create public channel" do
     assert_difference("Channel.count") do
-      post channels_url, params: { channel: { name: "Test Channel" } }
+      post api_v1_channels_path, params: {
+        channel: { name: "Test Channel" },
+        format: :json
+      }
     end
     channel = Channel.last
     @created_objects << channel
-    assert_redirected_to channel_url(channel)
+    assert_response :success
+    json = JSON.parse(response.body)
+    assert json["success"]
+    assert_equal channel.id, json.dig("channel", "id")
+    assert_equal channel_path(channel), json["redirect_url"]
     assert channel.public_channel?
   end
 
   test "should create private channel" do
     assert_difference("Channel.count") do
-      post channels_url, params: { channel: { name: "Private Channel", private: "1" } }
+      post api_v1_channels_path, params: {
+        channel: { name: "Private Channel", private: "1" },
+        format: :json
+      }
     end
     channel = Channel.last
     @created_objects << channel
@@ -64,16 +74,20 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should add creator to channel" do
-    post channels_url, params: { channel: { name: "Test Channel" } }
+    post api_v1_channels_path, params: {
+      channel: { name: "Test Channel" },
+      format: :json
+    }
     channel = Channel.last
     @created_objects << channel
     assert channel.channel_memberships.exists?(user: @user)
   end
 
   test "should add selected members to channel" do
-    post channels_url, params: {
+    post api_v1_channels_path, params: {
       channel: { name: "Test Channel" },
-      member_ids: [ @user2.id ]
+      member_ids: [ @user2.id ],
+      format: :json
     }
     channel = Channel.last
     @created_objects << channel
@@ -86,7 +100,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     membership2 = ChannelMembership.create!(user: @user2, channel: channel, unread_count: 0)
     @created_objects << membership1 << membership2
 
-    get members_channel_url(channel), params: { format: :json }
+    get members_api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     json = JSON.parse(response.body)
@@ -99,17 +113,21 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     @created_objects << channel
 
     assert_difference "channel.channel_memberships.count", 1 do
-      post join_channel_url(channel)
+      post join_api_v1_channel_path(channel), params: { format: :json }
     end
-    assert_redirected_to channel
+    assert_response :success
+    json = JSON.parse(response.body)
+    assert json["success"]
   end
 
   test "should not join private channel" do
     channel = Channel.create!(name: "Private Channel", organization: @organization, kind: :private_channel)
     @created_objects << channel
 
-    post join_channel_url(channel)
-    assert_redirected_to channels_path
+    assert_no_difference "channel.channel_memberships.count" do
+      post join_api_v1_channel_path(channel), params: { format: :json }
+    end
+    assert_response :forbidden
   end
 
   test "should leave channel" do
@@ -118,9 +136,9 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     @created_objects << membership
 
     assert_difference "channel.channel_memberships.count", -1 do
-      delete leave_channel_channel_url(channel)
+      delete leave_api_v1_channel_path(channel), params: { format: :json }
     end
-    assert_redirected_to channels_path
+    assert_response :success
   end
 
   test "should toggle mute" do
@@ -128,7 +146,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     membership = ChannelMembership.create!(user: @user, channel: channel, unread_count: 0, muted: false)
     @created_objects << membership
 
-    patch toggle_channel_mute_channel_url(channel), params: { format: :json }
+    patch toggle_mute_api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     membership.reload
@@ -139,7 +157,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     channel = Channel.create!(name: "Test Channel", organization: @organization, created_by: @user)
     @created_objects << channel
 
-    patch archive_channel_channel_url(channel), params: { format: :json }
+    patch archive_api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     channel.reload
@@ -149,7 +167,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
   test "should not archive General channel" do
     general = @organization.channels.find_by(name: "General")
 
-    patch archive_channel_channel_url(general), params: { format: :json }
+    patch archive_api_v1_channel_path(general), params: { format: :json }
     assert_response :forbidden
   end
 
@@ -157,7 +175,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     channel = Channel.create!(name: "Test Channel", organization: @organization, created_by: @user, archived_at: Time.current)
     @created_objects << channel
 
-    patch unarchive_channel_channel_url(channel), params: { format: :json }
+    patch unarchive_api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     channel.reload
@@ -169,7 +187,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     membership = ChannelMembership.create!(user: @user, channel: channel, unread_count: 0)
     @created_objects << membership
 
-    patch channel_url(channel), params: {
+    patch api_v1_channel_path(channel), params: {
       member_ids: [ @user2.id ],
       format: :json
     }
@@ -182,7 +200,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     channel = Channel.create!(name: "Test Channel", organization: @organization, created_by: @user)
     @created_objects << channel
 
-    delete channel_url(channel), params: { format: :json }
+    delete api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     channel.reload
@@ -192,7 +210,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
   test "should not delete General channel" do
     general = @organization.channels.find_by(name: "General")
 
-    delete channel_url(general), params: { format: :json }
+    delete api_v1_channel_path(general), params: { format: :json }
     assert_response :forbidden
   end
 
@@ -201,7 +219,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     channel2 = Channel.create!(name: "Another Channel", organization: @organization, kind: :public_channel)
     @created_objects << channel1 << channel2
 
-    get search_channels_url, params: { q: "Test", format: :json }
+    get search_api_v1_channels_path, params: { q: "Test", format: :json }
     assert_response :success
 
     json = JSON.parse(response.body)
@@ -216,7 +234,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     membership2 = ChannelMembership.create!(channel: dm, user: @user2)
     @created_objects << membership1 << membership2
 
-    get check_existing_dm_url, params: {
+    get check_existing_dm_api_v1_channels_path, params: {
       member_ids: [ @user2.id ],
       format: :json
     }
@@ -229,7 +247,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
 
   test "should create DM" do
     assert_difference "Channel.where(kind: :dm).count", 1 do
-      post create_dm_url, params: {
+      post create_dm_api_v1_channels_path, params: {
         member_ids: [ @user2.id ],
         format: :json
       }

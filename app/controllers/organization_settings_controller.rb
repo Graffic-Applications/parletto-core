@@ -12,6 +12,19 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def server_settings
+    # Extra safeguard to ensure only owners can access this page,
+    # even if before_actions are skipped for some reason.
+    unless OrganizationMembership.exists?(organization: @organization, user: current_user, role: "owner")
+      respond_to do |format|
+        format.html do
+          flash[:alert] = "You don't have permission to access this page."
+          redirect_to channels_path
+        end
+        format.json { render json: { success: false, errors: [ "You don't have permission to access this page." ] }, status: :forbidden }
+      end
+      return
+    end
+
     # Load organization settings data
     # Generate presigned GET URL for existing icon if available
     @icon_url = if @organization.icon.attached?
@@ -271,7 +284,7 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def require_owner_access
-    unless current_user.owner_of?(@organization)
+    unless OrganizationMembership.exists?(organization: @organization, user: current_user, role: "owner")
       respond_to do |format|
         format.html do
           flash[:alert] = "You don't have permission to access this page."
@@ -279,6 +292,7 @@ class OrganizationSettingsController < ApplicationController
         end
         format.json { render json: { success: false, errors: [ "You don't have permission to access this page." ] }, status: :forbidden }
       end
+      nil
     end
   end
 

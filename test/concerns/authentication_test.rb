@@ -18,7 +18,7 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
   end
 
   test "should resume session from cookie" do
-    session = @user.sessions.create!
+    session = @user.sessions.create!(last_seen_at: Time.current)
     @created_objects << session
     ActionDispatch::TestRequest.create.cookie_jar.tap do |cookie_jar|
       cookie_jar.signed[:session_id] = session.id

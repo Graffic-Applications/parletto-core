@@ -10,7 +10,7 @@ class SessionsController < ApplicationController
     # Clear any existing session before attempting authentication
     if Current.session
       Current.session = nil
-      cookies.signed.delete(:session_id)
+      cookies.delete(:session_id)
     end
 
     login_params = params.require(:session).permit(:email, :password)

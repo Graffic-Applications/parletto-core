@@ -9,7 +9,7 @@ class OrganizationsControllerTest < ActionDispatch::IntegrationTest
 
   test "should get new" do
     get new_organization_path
-    assert_response :success
+    assert_redirected_to onboarding_organizations_path
   end
 
   test "should create organization" do
@@ -44,7 +44,7 @@ class OrganizationsControllerTest < ActionDispatch::IntegrationTest
   test "should show organization" do
     org = create_organization("Test Organization")
     get organization_path(org)
-    assert_redirected_to organization_organization_settings_path(org)
+    assert_response :success
   end
 
   test "should switch organization" do

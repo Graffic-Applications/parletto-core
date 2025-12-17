@@ -35,7 +35,7 @@ module Authentication
       if session.expired?
         # Clean up expired session
         session.destroy
-        cookies.signed.delete(:session_id)
+        cookies.delete(:session_id)
         return nil
       end
 
@@ -86,6 +86,6 @@ module Authentication
     def terminate_session
       Current.session&.destroy
       Current.session = nil
-      cookies.signed.delete(:session_id)
+      cookies.delete(:session_id)
     end
 end

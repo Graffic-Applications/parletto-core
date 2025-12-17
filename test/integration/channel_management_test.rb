@@ -13,9 +13,10 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
 
   test "user creates channel and adds members" do
     assert_difference "Channel.count", 1 do
-      post channels_path, params: {
+      post api_v1_channels_path, params: {
         channel: { name: "New Channel" },
-        member_ids: [ @user2.id ]
+        member_ids: [ @user2.id ],
+        format: :json
       }
     end
 
@@ -30,10 +31,10 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
     @created_objects << channel
 
     assert_difference "channel.channel_memberships.count", 1 do
-      post join_channel_path(channel)
+      post join_api_v1_channel_path(channel), params: { format: :json }
     end
 
-    assert_redirected_to channel
+    assert_response :success
   end
 
   test "user leaves channel" do
@@ -44,17 +45,17 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
     @created_objects << membership
 
     assert_difference "channel.channel_memberships.count", -1 do
-      delete leave_channel_channel_path(channel)
+      delete leave_api_v1_channel_path(channel), params: { format: :json }
     end
 
-    assert_redirected_to channels_path
+    assert_response :success
   end
 
   test "user archives channel" do
     channel = Channel.create!(name: "Test Channel", organization: @organization, created_by: @user)
     @created_objects << channel
 
-    patch archive_channel_channel_path(channel), params: { format: :json }
+    patch archive_api_v1_channel_path(channel), params: { format: :json }
     assert_response :success
 
     channel.reload
@@ -69,7 +70,10 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
     @created_objects << membership
 
     assert_difference "Message.count", 1 do
-      post channel_messages_path(channel), params: { message: { content: "<div>Test</div>" } }
+      post api_v1_channel_messages_path(channel), params: {
+        message: { content: "<div>Test</div>" },
+        format: :json
+      }
     end
 
     message = Message.last

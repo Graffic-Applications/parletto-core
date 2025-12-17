@@ -205,7 +205,7 @@ module Api
 
       def destroy
         if @channel.can_be_deleted_by?(current_user)
-          @channel.destroy!
+          @channel.update!(deleted_at: Time.current)
           render json: { success: true, message: "Channel deleted successfully" }
         else
           render json: { error: "Permission denied" }, status: :forbidden
@@ -231,6 +231,11 @@ module Api
       end
 
       def join
+        # For now, only allow joining public channels via this endpoint.
+        if @channel.private_channel?
+          return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
         membership = current_user.ensure_membership_in(@channel)
         render json: { success: true, redirect_url: channel_path(@channel) }
       end
@@ -267,6 +272,8 @@ module Api
       end
 
       def channel_params
+        return {} unless params.key?(:channel)
+
         params.require(:channel).permit(:name)
       end
 
