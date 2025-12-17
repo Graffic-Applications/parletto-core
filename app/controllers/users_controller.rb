@@ -42,9 +42,20 @@ class UsersController < ApplicationController
         end
       end
     else
+      # For security, avoid revealing whether an email is already in use
+      error_messages = @user.errors.full_messages
+
+      if @user.errors.of_kind?(:email, :taken)
+        # Remove any email-taken style messages and replace with a generic one
+        filtered_messages = error_messages.reject do |msg|
+          msg.downcase.include?("has already been taken") || msg.downcase.include?("already in use")
+        end
+        error_messages = filtered_messages << "email/password combination is unavailable"
+      end
+
       respond_to do |format|
         format.html { render :new, layout: "react" }
-        format.json { render json: { success: false, errors: @user.errors.full_messages }, status: :unprocessable_entity }
+        format.json { render json: { success: false, errors: error_messages }, status: :unprocessable_entity }
       end
     end
   end
