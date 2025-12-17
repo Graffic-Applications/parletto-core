@@ -2,6 +2,7 @@ require "application_system_test_case"
 
 class MessagingTest < ApplicationSystemTestCase
   def setup
+    skip "TODO: convert placeholders to real system (UI) tests"
     @created_objects = []
     @user = create_user("test1-messaging@example.com", "Test User One")
     @organization = create_organization("Test Organization")

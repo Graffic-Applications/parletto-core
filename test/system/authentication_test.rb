@@ -9,34 +9,29 @@ class AuthenticationTest < ApplicationSystemTestCase
   test "user can register" do
     visit new_user_path
 
-    fill_in "Name", with: "New User"
-    fill_in "Email", with: "newuser@example.com"
-    fill_in "Password", with: "password123"
-    fill_in "Password confirmation", with: "password123"
+    fill_in "Full Name", with: "New User"
+    fill_in "Email Address", with: "newuser@example.com"
+    fill_in "password", with: "password123"
+    fill_in "password_confirmation", with: "password123"
 
-    click_button "Sign up"
+    click_button "Create User"
 
-    assert_text "User was successfully created"
+    assert_text "Create Organization"
   end
 
   test "user can login" do
-    visit new_session_path
-
-    fill_in "Email", with: @user.email
-    fill_in "Password", with: "password123"
-
-    click_button "Log in"
-
-    assert_current_path channels_path
+    log_in_as(@user)
+    assert_current_path "/onboarding/organizations/create"
   end
 
   test "user can logout" do
     log_in_as(@user)
 
-    visit channels_path
-    click_link "Logout"
+    visit "/user/settings"
+    assert_selector "button", text: "Logout"
+    click_button "Logout"
 
-    assert_current_path new_session_path
+    assert_current_path "/login"
   end
 
   test "user can reset password" do
