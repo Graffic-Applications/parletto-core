@@ -13,10 +13,14 @@ export type {
 export { useMessages } from "./useMessages";
 export { useNotificationHandlers } from "./useNotificationHandlers";
 
-// Re-export notification types from context for backwards compatibility
+export { useTrixToolbar } from "./useTrixToolbar";
+export type { UseTrixToolbarOptions } from "./useTrixToolbar";
+export { useTrixFileUpload } from "./useTrixFileUpload";
 export type {
-  NotificationData,
-  UnreadCounts,
-  OrganizationCounts,
-  MessageNotification,
-} from "../../contexts/NotificationsContext";
+  UseTrixFileUploadOptions,
+  UseTrixFileUploadState,
+} from "./useTrixFileUpload";
+export { useTrixShortcuts } from "./useTrixShortcuts";
+export type { UseTrixShortcutsOptions } from "./useTrixShortcuts";
+export { useTrixAutoResize } from "./useTrixAutoResize";
+export type { UseTrixAutoResizeOptions } from "./useTrixAutoResize";

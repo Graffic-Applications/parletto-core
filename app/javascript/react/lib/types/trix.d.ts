@@ -6,6 +6,7 @@ declare global {
       load?: (element?: Element) => void;
       start?: () => void;
     };
+    Trix?: any;
   }
 }
 
@@ -23,14 +24,24 @@ declare module "react" {
   }
 }
 
-export interface TrixEditorElement extends HTMLElement {
-  editor?: {
-    getDocument: () => any;
-    getSelectedRange: () => [number, number];
-    setSelectedRange: (range: [number, number]) => void;
-    insertString: (string: string) => void;
-    insertAttachment: (attachment: any) => void;
-    loadHTML: (html: string) => void;
-  };
+export interface TrixDocument {
+  toString(): string;
+  getLength?(): number;
 }
 
+export interface TrixEditor {
+  getDocument(): TrixDocument;
+  getSelectedRange(): [number, number];
+  setSelectedRange(range: [number, number]): void;
+  insertString(value: string): void;
+  insertAttachment(attachment: any): void;
+  insertHTML?(html: string): void;
+  loadHTML(html: string): void;
+  attributeIsActive?(attribute: string): boolean;
+  activateAttribute?(attribute: string, value?: any): void;
+  deactivateAttribute?(attribute: string): void;
+}
+
+export interface TrixEditorElement extends HTMLElement {
+  editor?: TrixEditor;
+}

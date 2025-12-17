@@ -9,13 +9,8 @@ import {
   NotificationData,
 } from "../../contexts/NotificationsContext";
 import { X, MessageSquareMore } from "lucide-react";
-import {
-  useMentionAutocomplete,
-  useTrixEditor,
-  useMessages,
-  useNotificationHandlers,
-} from "../../lib/hooks";
-import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
+import { useMessages, useNotificationHandlers } from "../../lib/hooks";
+import { TrixEditor } from "../editor";
 // @ts-ignore - JavaScript module
 import { buildTrimmedSubmission } from "../../../utils/message_submission";
 
@@ -47,7 +42,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const editorContainerRef = useRef<HTMLDivElement>(null);
   const {
     messages: replies,
     setMessages: setReplies,
@@ -263,23 +257,12 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, []); // Only run once on mount
 
-  // Setup Trix editor with auto-focus
-  const { editorRef: trixEditorRef, focusEditor } = useTrixEditor({
-    containerRef: editorContainerRef,
-    autoFocus: true,
-  });
-
-  // Focus editor after mount
+  // Setup editor shortcuts (Enter to submit) for the reply editor
   useEffect(() => {
-    requestAnimationFrame(() => {
-      focusEditor();
-    });
-    setTimeout(() => focusEditor(), 50);
-  }, [focusEditor]);
+    const form = formRef.current;
+    if (!form) return;
 
-  // Setup editor shortcuts (Enter to submit, Shift+Enter for newline)
-  useEffect(() => {
-    const editorEl = trixEditorRef.current;
+    const editorEl = form.querySelector("trix-editor") as HTMLElement | null;
     if (!editorEl) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -300,9 +283,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         }
 
         e.preventDefault();
-        const form = formRef.current;
-        if (form) {
-          form.dispatchEvent(
+        const formEl = formRef.current;
+        if (formEl) {
+          formEl.dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true })
           );
         }
@@ -313,7 +296,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     return () => {
       editorEl.removeEventListener("keydown", onKeyDown);
     };
-  }, [trixEditorRef]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,18 +378,11 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
-  const membersUrl = `/api/v1/channels/${channelId}/members`;
   const formAction = `/api/v1/channels/${channelId}/messages/${rootMessage.id}/replies`;
   const maxFileSize = 5 * 1024 * 1024; // 5MB
   const maxFileSizeMB = 5;
 
   // Setup mention autocomplete
-  const mentionAutocomplete = useMentionAutocomplete({
-    membersUrl,
-    editorRef: trixEditorRef,
-    enabled: true,
-  });
-
   return (
     <div
       ref={panelRef}
@@ -517,62 +493,20 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           data-turbo="false"
           onSubmit={handleSubmit}
         >
-          <div
-            ref={editorContainerRef}
-            className="relative"
-            data-controller="trix-icons trix-file-upload"
-            data-trix-file-upload-organization-id-value={String(organizationId)}
-            data-trix-file-upload-upload-url-value={uploadUrl}
-            data-trix-file-upload-delete-url-value={deleteUrl}
-            data-trix-file-upload-max-file-size-value={String(maxFileSize)}
-            data-trix-file-upload-max-file-size-m-b-value={String(
-              maxFileSizeMB
-            )}
-          >
-            <input
-              type="hidden"
-              name="message[content]"
-              id={`thread_message_content_${rootMessage.id}`}
-            />
-            <trix-editor
-              input={`thread_message_content_${rootMessage.id}`}
-              placeholder="Reply in thread"
-              className="chat-trix-editor"
-              data-trix-icons-target="editor"
-              data-trix-file-upload-target="editor"
-            />
-
-            {/* Mention autocomplete dropdown */}
-            <MentionAutocompleteDropdown
-              isOpen={mentionAutocomplete.isOpen}
-              members={mentionAutocomplete.filteredMembers}
-              selectedIndex={mentionAutocomplete.selectedIndex}
-              position={mentionAutocomplete.position}
-              onSelectMember={mentionAutocomplete.selectMember}
-            />
-
-            <template data-trix-icons-target="sendButtonTemplate">
-              <button
-                type="submit"
-                className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                  />
-                </svg>
-                <span className="text-sm">Send</span>
-              </button>
-            </template>
-          </div>
+          <TrixEditor
+            inputId={`thread_message_content_${rootMessage.id}`}
+            inputName="message[content]"
+            placeholder="Reply in thread"
+            organizationId={organizationId}
+            channelId={channelId}
+            uploadUrl={uploadUrl}
+            deleteUrl={deleteUrl}
+            maxFileSizeBytes={maxFileSize}
+            maxFileSizeMB={maxFileSizeMB}
+            showSendButton
+            autoFocus
+            className="chat-trix-editor"
+          />
         </form>
       </div>
       <ImageDialog

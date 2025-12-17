@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { Dialog } from "./Dialog";
 import { Message } from "../../types";
-import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
-import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
 import { Button } from "../ui";
+import { TrixEditor } from "../editor";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -24,15 +23,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const editorRef = useRef<HTMLInputElement>(null);
-
-  // Setup Trix editor with initial content
-  const { editorRef: trixEditorRef } = useTrixEditor({
-    containerRef,
-    enabled: isOpen && !!message,
-    initialContent: message?.content,
-    autoFocus: true,
-  });
 
   // Handle form submission
   useEffect(() => {
@@ -92,13 +82,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   const maxFileSize = 5 * 1024 * 1024; // 5MB in bytes
   const maxFileSizeMB = 5;
 
-  // Setup mention autocomplete
-  const mentionAutocomplete = useMentionAutocomplete({
-    membersUrl,
-    editorRef: trixEditorRef,
-    enabled: isOpen,
-  });
-
   return (
     <Dialog
       isOpen={isOpen}
@@ -116,41 +99,21 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
           data-turbo="false"
           className="flex flex-col gap-4"
         >
-          <div
-            className="relative border-gray-200 border rounded-sm overflow-hidden"
-            data-controller="trix-icons trix-file-upload auto-resize"
-            data-trix-file-upload-organization-id-value={String(organizationId)}
-            data-trix-file-upload-upload-url-value={uploadUrl}
-            data-trix-file-upload-delete-url-value={deleteUrl}
-            data-trix-file-upload-max-file-size-value={String(maxFileSize)}
-            data-trix-file-upload-max-file-size-m-b-value={String(
-              maxFileSizeMB
-            )}
-          >
-            <input
-              type="hidden"
-              name="message[content]"
-              ref={editorRef}
-              id={`message_content_edit_${message.id}`}
-            />
-            <trix-editor
-              input={`message_content_edit_${message.id}`}
-              placeholder="Edit your message…"
-              className="chat-trix-editor"
-              data-trix-icons-target="editor"
-              data-trix-file-upload-target="editor"
-              data-auto-resize-target="content"
-            />
-
-            {/* Mention autocomplete dropdown */}
-            <MentionAutocompleteDropdown
-              isOpen={mentionAutocomplete.isOpen}
-              members={mentionAutocomplete.filteredMembers}
-              selectedIndex={mentionAutocomplete.selectedIndex}
-              position={mentionAutocomplete.position}
-              onSelectMember={mentionAutocomplete.selectMember}
-            />
-          </div>
+          <TrixEditor
+            inputId={`message_content_edit_${message.id}`}
+            inputName="message[content]"
+            placeholder="Edit your message…"
+            initialContent={message.content}
+            organizationId={organizationId}
+            channelId={channelId}
+            uploadUrl={uploadUrl}
+            deleteUrl={deleteUrl}
+            maxFileSizeBytes={maxFileSize}
+            maxFileSizeMB={maxFileSizeMB}
+            mentionMembersUrl={membersUrl}
+            showSendButton={false}
+            className="chat-trix-editor"
+          />
 
           <div className="flex gap-2 justify-end">
             <Button type="button" onClick={onClose} variant="ghost" size="sm">

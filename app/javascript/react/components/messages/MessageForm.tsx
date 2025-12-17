@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { useMentionAutocomplete, useTrixEditor } from "../../lib/hooks";
-import { MentionAutocompleteDropdown } from "./MentionAutocompleteDropdown";
+import { TrixEditor } from "../editor";
 
 interface MessageFormProps {
   channelId: number;
@@ -17,12 +16,6 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // Setup Trix editor
-  const { editorRef: trixEditorRef } = useTrixEditor({
-    containerRef,
-    enabled: !channelArchived,
-  });
 
   useEffect(() => {
     // Set up message sent callback after form submission
@@ -54,17 +47,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   // Construct URLs
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
-  const membersUrl = `/api/v1/channels/${channelId}/members`;
   const formAction = `/api/v1/channels/${channelId}/messages`;
   const maxFileSize = 5 * 1024 * 1024; // 5MB in bytes
   const maxFileSizeMB = 5;
-
-  // Setup mention autocomplete
-  const mentionAutocomplete = useMentionAutocomplete({
-    membersUrl,
-    editorRef: trixEditorRef,
-    enabled: !channelArchived,
-  });
 
   return (
     <div
@@ -83,65 +68,24 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         data-message-form-target="form"
       >
         <div className="flex-1">
-          <div
-            className="relative rounded-sm overflow-hidden"
-            data-controller="trix-icons trix-file-upload auto-resize"
-            data-trix-file-upload-organization-id-value={String(organizationId)}
-            data-trix-file-upload-upload-url-value={uploadUrl}
-            data-trix-file-upload-delete-url-value={deleteUrl}
-            data-trix-file-upload-max-file-size-value={String(maxFileSize)}
-            data-trix-file-upload-max-file-size-m-b-value={String(
-              maxFileSizeMB
-            )}
-          >
-            <input
-              type="hidden"
-              name="message[content]"
-              id={`message_content_${channelId}`}
-            />
-            <trix-editor
-              input={`message_content_${channelId}`}
-              placeholder="Type a message…"
-              className="chat-trix-editor"
-              data-message-form-target="content"
-              data-auto-resize-target="content"
-              data-trix-icons-target="editor"
-              data-trix-file-upload-target="editor"
-              data-channel-archived={channelArchived ? "true" : "false"}
-              contentEditable={!channelArchived}
-            />
-
-            {/* Mention autocomplete dropdown */}
-            <MentionAutocompleteDropdown
-              isOpen={mentionAutocomplete.isOpen}
-              members={mentionAutocomplete.filteredMembers}
-              selectedIndex={mentionAutocomplete.selectedIndex}
-              position={mentionAutocomplete.position}
-              onSelectMember={mentionAutocomplete.selectMember}
-            />
-
-            <template data-trix-icons-target="sendButtonTemplate">
-              <button
-                type="submit"
-                className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                  />
-                </svg>
-                <span className="text-sm">Send</span>
-              </button>
-            </template>
-          </div>
+          <TrixEditor
+            inputId={`message_content_${channelId}`}
+            inputName="message[content]"
+            placeholder="Type a message…"
+            organizationId={organizationId}
+            channelId={channelId}
+            disabled={channelArchived}
+            uploadUrl={uploadUrl}
+            deleteUrl={deleteUrl}
+            maxFileSizeBytes={maxFileSize}
+            maxFileSizeMB={maxFileSizeMB}
+            showSendButton
+            trixEditorDataAttributes={{
+              "data-message-form-target": "content",
+              "data-channel-archived": channelArchived ? "true" : "false",
+            }}
+            className="chat-trix-editor"
+          />
         </div>
       </form>
     </div>

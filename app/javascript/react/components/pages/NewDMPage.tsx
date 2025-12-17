@@ -6,8 +6,7 @@ import { messagesService } from "../../lib/services/messages";
 import { channelsService } from "../../lib/services/channels";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
-import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
-import { useMentionAutocomplete } from "../../lib/hooks/useMentionAutocomplete";
+import { TrixEditor } from "../editor";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
@@ -295,26 +294,6 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   onChannelCreated,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
-  const trixEditorRef = useRef<HTMLElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Setup mention autocomplete
-  const membersUrl = "/api/v1/channels/dm_members";
-  const mentionAutocomplete = useMentionAutocomplete({
-    membersUrl,
-    editorRef: trixEditorRef,
-    enabled: !disabled,
-  });
-
-  // Set trix editor ref when it's available
-  useEffect(() => {
-    if (containerRef.current) {
-      const trixEditor = containerRef.current.querySelector("trix-editor");
-      if (trixEditor) {
-        trixEditorRef.current = trixEditor as HTMLElement;
-      }
-    }
-  }, []);
 
   useEffect(() => {
     if (!formRef.current || existingChannelId) return;
@@ -387,76 +366,30 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
       <form
         ref={formRef}
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
-        data-controller="message-form"
-        data-message-form-target="form"
         onSubmit={(e) => {
           e.preventDefault();
           // Handle submission manually - don't let Stimulus controller submit
         }}
       >
         <div className="flex-1">
-          <div
-            ref={containerRef}
-            className="relative rounded-sm overflow-hidden"
-            data-controller="trix-icons trix-file-upload auto-resize"
-            data-trix-file-upload-organization-id-value={String(organizationId)}
-            data-trix-file-upload-upload-url-value={`/organizations/${organizationId}/files`}
-            data-trix-file-upload-delete-url-value={`/organizations/${organizationId}/files/__BLOB_ID__`}
-            data-trix-file-upload-max-file-size-value="5242880"
-            data-trix-file-upload-max-file-size-m-b-value="5"
-          >
-            <input
-              type="hidden"
-              name="message[content]"
-              id="message_content_new_dm"
-            />
-            <trix-editor
-              input="message_content_new_dm"
-              placeholder={
-                disabled
-                  ? "Select recipients to start a conversation"
-                  : "Type a message…"
-              }
-              className="chat-trix-editor"
-              data-message-form-target="content"
-              data-auto-resize-target="content"
-              data-trix-icons-target="editor"
-              data-trix-file-upload-target="editor"
-              contentEditable={!disabled}
-            />
-
-            {/* Mention autocomplete dropdown */}
-            <MentionAutocompleteDropdown
-              isOpen={mentionAutocomplete.isOpen}
-              members={mentionAutocomplete.filteredMembers}
-              selectedIndex={mentionAutocomplete.selectedIndex}
-              position={mentionAutocomplete.position}
-              onSelectMember={mentionAutocomplete.selectMember}
-            />
-
-            <template data-trix-icons-target="sendButtonTemplate">
-              <button
-                type="submit"
-                disabled={disabled}
-                className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                  />
-                </svg>
-                <span className="text-sm">Send</span>
-              </button>
-            </template>
-          </div>
+          <TrixEditor
+            inputId="message_content_new_dm"
+            inputName="message[content]"
+            placeholder={
+              disabled
+                ? "Select recipients to start a conversation"
+                : "Type a message…"
+            }
+            organizationId={organizationId}
+            uploadUrl={`/organizations/${organizationId}/files`}
+            deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
+            maxFileSizeBytes={5 * 1024 * 1024}
+            maxFileSizeMB={5}
+            disabled={disabled}
+            mentionMembersUrl="/api/v1/channels/dm_members"
+            showSendButton
+            className="chat-trix-editor"
+          />
         </div>
       </form>
     </div>
