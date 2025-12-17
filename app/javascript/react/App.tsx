@@ -70,7 +70,7 @@ const App = () => {
                     element={<ForgotPasswordPage />}
                   />
                   <Route
-                    path="/passwords/:token"
+                    path="/passwords/:token/edit"
                     element={<ResetPasswordPage />}
                   />
 
