@@ -40,12 +40,12 @@ RUN bundle install && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile
 
-# Install Node.js dependencies used by Vite and frontend tooling
-COPY package.json package-lock.json ./
-RUN npm ci
-
 # Copy application code
 COPY . .
+
+# Install Node.js dependencies used by Vite and frontend tooling
+# This must happen AFTER COPY to avoid node_modules being affected by the copy
+RUN npm ci
 
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
