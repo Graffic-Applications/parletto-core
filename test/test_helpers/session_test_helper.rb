@@ -28,10 +28,9 @@ module SessionTestHelper
   end
 end
 
-ActiveSupport.on_load(:action_dispatch_integration_test) do
-  include SessionTestHelper
-
-  setup do
-    reset_auth_state!
-  end
-end
+# Include the helper and set up the reset callback.
+# We must do this DIRECTLY on the class (not via on_load) because with eager_load=true
+# in CI, ActionDispatch::IntegrationTest is already loaded before this file runs,
+# and on_load hooks only fire when the class is first loaded.
+ActionDispatch::IntegrationTest.include SessionTestHelper
+ActionDispatch::IntegrationTest.setup :reset_auth_state!
