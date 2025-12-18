@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
@@ -7,7 +7,6 @@ import { organizationsService } from "../../lib/services/organizations";
 
 export const OrganizationsSidebar: React.FC = () => {
   const { user } = useAuth();
-  const { organizationId } = useParams<{ organizationId?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const { currentOrganization, organizations, switchOrganization } =

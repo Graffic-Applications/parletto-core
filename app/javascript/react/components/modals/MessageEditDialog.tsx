@@ -104,7 +104,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
             inputName="message[content]"
             placeholder="Edit your message…"
             initialContent={message.content}
-            organizationId={organizationId}
             channelId={channelId}
             uploadUrl={uploadUrl}
             deleteUrl={deleteUrl}

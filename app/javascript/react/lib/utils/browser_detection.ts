@@ -3,13 +3,25 @@
  */
 
 export interface BrowserInfo {
-  name: string;
+  name: BrowserName;
   version: string;
 }
 
-export type BrowserName = "Chrome" | "Firefox" | "Safari" | "Opera" | "Edge" | "Unknown";
+export type BrowserName =
+  | "Chrome"
+  | "Firefox"
+  | "Safari"
+  | "Opera"
+  | "Edge"
+  | "Unknown";
 
-export type OSName = "Mac" | "Windows" | "Linux" | "iOS" | "Android" | "Unknown";
+export type OSName =
+  | "Mac"
+  | "Windows"
+  | "Linux"
+  | "iOS"
+  | "Android"
+  | "Unknown";
 
 export interface HelpLinks {
   browserName: BrowserName;
@@ -130,4 +142,3 @@ export function getHelpLinks(): HelpLinks {
     osHelpUrl: osHelpUrls[os] || null,
   };
 }
-

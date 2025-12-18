@@ -1,6 +1,10 @@
 class User < ApplicationRecord
   has_secure_password
 
+  generates_token_for :password_reset, expires_in: 15.minutes do
+    password_digest
+  end
+
   # Use r2_user_photos service if configured, otherwise use default service
   # Check if the service is properly configured before using it
   if defined?(Rails) && Rails.application.credentials.dig(:r2_user_photos, :bucket).present?

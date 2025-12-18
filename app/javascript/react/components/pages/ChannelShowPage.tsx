@@ -100,8 +100,9 @@ export const ChannelShowPage: React.FC = () => {
       });
       toast.success("Channel unarchived successfully");
     },
-    onError: (error: any) => {
-      const errorMessage = error.message || "Failed to unarchive channel";
+    onError: (error: unknown) => {
+      const maybeError = error as { message?: string };
+      const errorMessage = maybeError.message || "Failed to unarchive channel";
       toast.error(errorMessage);
     },
   });
@@ -115,8 +116,9 @@ export const ChannelShowPage: React.FC = () => {
       });
       toast.success(data.muted ? "Channel muted" : "Channel unmuted");
     },
-    onError: (error: any) => {
-      const errorMessage = error.message || "Failed to toggle mute";
+    onError: (error: unknown) => {
+      const maybeError = error as { message?: string };
+      const errorMessage = maybeError.message || "Failed to toggle mute";
       toast.error(errorMessage);
     },
   });
@@ -133,8 +135,9 @@ export const ChannelShowPage: React.FC = () => {
       toast.success("You have left the channel");
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: any) => {
-      const errorMessage = error.message || "Failed to leave channel";
+    onError: (error: unknown) => {
+      const maybeError = error as { message?: string };
+      const errorMessage = maybeError.message || "Failed to leave channel";
       toast.error(errorMessage);
     },
   });
@@ -153,8 +156,9 @@ export const ChannelShowPage: React.FC = () => {
       setShowChoiceDialog(false);
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: any) => {
-      const errorMessage = error.message || "Failed to archive channel";
+    onError: (error: unknown) => {
+      const maybeError = error as { message?: string };
+      const errorMessage = maybeError.message || "Failed to archive channel";
       toast.error(errorMessage);
     },
   });
@@ -172,8 +176,9 @@ export const ChannelShowPage: React.FC = () => {
       setShowDeleteConfirmDialog(false);
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: any) => {
-      const errorMessage = error.message || "Failed to delete channel";
+    onError: (error: unknown) => {
+      const maybeError = error as { message?: string };
+      const errorMessage = maybeError.message || "Failed to delete channel";
       toast.error(errorMessage);
     },
   });

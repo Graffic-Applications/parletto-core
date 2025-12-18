@@ -206,17 +206,22 @@ function attachPasteListener(editorElement: HTMLElement) {
 }
 
 function handlePaste(event: ClipboardEvent, editorElement: HTMLElement) {
-  const anyEditor = editorElement as any;
-  if (!anyEditor || !anyEditor.editor) return;
+  const editorElementWithTrix = editorElement as unknown as {
+    editor?: import("../types/trix").TrixEditor;
+  };
+  if (!editorElementWithTrix || !editorElementWithTrix.editor) return;
 
-  const editor = anyEditor.editor;
+  const editor = editorElementWithTrix.editor;
   const selection = editor.getSelectedRange();
 
   if (!selection || selection[0] === selection[1]) {
     return;
   }
 
-  const clipboardData = event.clipboardData || (window as any).clipboardData;
+  const legacyClipboardData = (
+    window as unknown as { clipboardData?: DataTransfer }
+  ).clipboardData;
+  const clipboardData = event.clipboardData || legacyClipboardData;
   if (!clipboardData) {
     return;
   }
@@ -273,7 +278,7 @@ function handlePaste(event: ClipboardEvent, editorElement: HTMLElement) {
   }
 
   editor.setSelectedRange(selection);
-  editor.activateAttribute("href", formattedUrl);
+  editor.activateAttribute?.("href", formattedUrl);
 
   const endPos = selection[1];
   editor.setSelectedRange([endPos, endPos]);
@@ -291,8 +296,10 @@ function captureLinkInfo(editorElement: HTMLElement): {
   selectedText: string;
 } {
   const result = { href: null as string | null, selectedText: "" };
-  const anyEditor = editorElement as any;
-  if (!anyEditor || !anyEditor.editor) {
+  const editorElementWithTrix = editorElement as unknown as {
+    editor?: import("../types/trix").TrixEditor;
+  };
+  if (!editorElementWithTrix || !editorElementWithTrix.editor) {
     return result;
   }
 
@@ -335,8 +342,8 @@ function captureLinkInfo(editorElement: HTMLElement): {
   }
 
   if (!href) {
-    const selection = anyEditor.editor.getSelectedRange();
-    const documentModel = anyEditor.editor.getDocument();
+    const selection = editorElementWithTrix.editor.getSelectedRange();
+    const documentModel = editorElementWithTrix.editor.getDocument();
     try {
       if (selection[0] !== selection[1]) {
         selectedText = documentModel
@@ -401,13 +408,15 @@ function applyLink(
   linkText: string,
   originalSelectedText: string
 ) {
-  const anyEditor = editorElement as any;
-  if (!anyEditor || !anyEditor.editor) return;
+  const editorElementWithTrix = editorElement as unknown as {
+    editor?: import("../types/trix").TrixEditor;
+  };
+  if (!editorElementWithTrix || !editorElementWithTrix.editor) return;
 
-  const editor = anyEditor.editor;
+  const editor = editorElementWithTrix.editor;
 
   if (!url.trim()) {
-    editor.deactivateAttribute("href");
+    editor.deactivateAttribute?.("href");
     return;
   }
 
@@ -424,18 +433,18 @@ function applyLink(
   if (hasLinkText) {
     if (hasSelection && trimmedLinkText === originalSelectedText) {
       editor.setSelectedRange(selection);
-      editor.deactivateAttribute("href");
-      editor.activateAttribute("href", formattedUrl);
+      editor.deactivateAttribute?.("href");
+      editor.activateAttribute?.("href", formattedUrl);
       const endPos = selection[1];
       editor.setSelectedRange([endPos, endPos]);
     } else if (hasSelection) {
       editor.setSelectedRange(selection);
-      editor.deactivateAttribute("href");
+      editor.deactivateAttribute?.("href");
       const escapedUrl = escapeHtml(formattedUrl);
       const escapedText = escapeHtml(trimmedLinkText);
       const linkHTML = `<a href="${escapedUrl}">${escapedText}</a>`;
       const cursorPosBefore = selection[0];
-      editor.insertHTML(linkHTML);
+      editor.insertHTML?.(linkHTML);
       setTimeout(() => {
         const endPos = cursorPosBefore + trimmedLinkText.length;
         editor.setSelectedRange([endPos, endPos]);
@@ -447,7 +456,7 @@ function applyLink(
       const linkHTML = `<a href="${escapedUrl}">${escapedText}</a>`;
 
       const cursorPosBefore = selection[0];
-      editor.insertHTML(linkHTML);
+      editor.insertHTML?.(linkHTML);
 
       setTimeout(() => {
         const endPos = cursorPosBefore + trimmedLinkText.length;
@@ -459,12 +468,12 @@ function applyLink(
   } else {
     if (hasSelection) {
       editor.setSelectedRange(selection);
-      editor.activateAttribute("href", formattedUrl);
+      editor.activateAttribute?.("href", formattedUrl);
       const endPos = selection[1];
       editor.setSelectedRange([endPos, endPos]);
     } else {
       editor.setSelectedRange(selection);
-      editor.activateAttribute("href", formattedUrl);
+      editor.activateAttribute?.("href", formattedUrl);
     }
   }
 
@@ -477,8 +486,10 @@ function showLinkPopover(
   toolbar: HTMLElement,
   preCaptured?: { href: string | null; selectedText: string }
 ) {
-  const anyEditor = editorElement as any;
-  if (!anyEditor || !anyEditor.editor) return;
+  const editorElementWithTrix = editorElement as unknown as {
+    editor?: import("../types/trix").TrixEditor;
+  };
+  if (!editorElementWithTrix || !editorElementWithTrix.editor) return;
 
   const existingPopover = document.querySelector<HTMLElement>(
     "[data-trix-link-popover]"
@@ -488,7 +499,7 @@ function showLinkPopover(
   }
 
   const buttonRect = button.getBoundingClientRect();
-  const toolbarRect = toolbar.getBoundingClientRect();
+  toolbar.getBoundingClientRect();
 
   let href: string | null = null;
   let selectedText = "";
@@ -564,7 +575,7 @@ function showLinkPopover(
     unlinkButton.className =
       "bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-1.5 px-4 rounded-md transition-colors text-sm";
     unlinkButton.addEventListener("click", () => {
-      anyEditor.editor.deactivateAttribute("href");
+      editorElementWithTrix.editor?.deactivateAttribute?.("href");
       popover.remove();
     });
     buttonContainer.appendChild(unlinkButton);
@@ -695,7 +706,8 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       attachPasteListener(editor);
     };
 
-    if ((editor as any).editor) {
+    const editorWithTrix = editor as unknown as { editor?: unknown };
+    if (editorWithTrix && editorWithTrix.editor) {
       // Editor already initialized
       setTimeout(setupToolbar, 50);
     } else {

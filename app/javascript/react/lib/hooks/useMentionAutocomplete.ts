@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 
 interface Member {
   id: number;
@@ -140,7 +141,7 @@ export const useMentionAutocomplete = (
   );
 
   const handleEditorChange = useCallback(() => {
-    const editor = editorRef.current as any;
+    const editor = editorRef.current as TrixEditorElement | null;
     if (!editor || !editor.editor) return;
 
     try {
@@ -174,7 +175,7 @@ export const useMentionAutocomplete = (
 
   const insertMention = useCallback(
     (username: string) => {
-      const editor = editorRef.current as any;
+      const editor = editorRef.current as TrixEditorElement | null;
       if (!editor || !editor.editor) return;
 
       const document = editor.editor.getDocument();
@@ -196,7 +197,15 @@ export const useMentionAutocomplete = (
         // Create the HTML string directly to avoid document.createElement issues
         const mentionHTML = `<span class="mention">@${username}</span>`;
 
-        const attachment = new (window as any).Trix.Attachment({
+        const attachmentCtor = window.Trix?.Attachment;
+        if (!attachmentCtor) {
+          // Fallback: insert HTML directly if Attachment API unavailable
+          editor.editor.insertHTML?.(mentionHTML);
+          setIsOpen(false);
+          return;
+        }
+
+        const attachment: TrixAttachment = new attachmentCtor({
           content: mentionHTML,
           contentType: "text/x-mention", // Custom content type to identify mentions
         });
@@ -205,9 +214,11 @@ export const useMentionAutocomplete = (
 
         // Add a space after the mention
         setTimeout(() => {
-          const currentSelection = editor.editor.getSelectedRange();
-          editor.editor.insertString(" ");
-          editor.editor.setSelectedRange([
+          const trixEditor = editor.editor;
+          if (!trixEditor) return;
+          const currentSelection = trixEditor.getSelectedRange();
+          trixEditor.insertString(" ");
+          trixEditor.setSelectedRange([
             currentSelection[0] + 1,
             currentSelection[0] + 1,
           ]);
@@ -316,7 +327,7 @@ export const useMentionAutocomplete = (
   useEffect(() => {
     if (!enabled) return;
 
-    const editor = editorRef.current as any;
+    const editor = editorRef.current as TrixEditorElement | null;
     if (!editor) return;
 
     const waitForEditor = () => {

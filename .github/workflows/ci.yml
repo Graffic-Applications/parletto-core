@@ -83,13 +83,6 @@ jobs:
         with:
           bundler-cache: true
 
-      - name: Run backend tests
-        env:
-          RAILS_ENV: test
-          # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          # REDIS_URL: redis://localhost:6379/0
-        run: bin/rails db:test:prepare test
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -98,6 +91,24 @@ jobs:
 
       - name: Install npm dependencies
         run: npm ci
+
+      - name: Build frontend assets for tests
+        run: bin/vite build
+        env:
+          RAILS_ENV: test
+
+      - name: Run backend tests
+        env:
+          RAILS_ENV: test
+          # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+          # REDIS_URL: redis://localhost:6379/0
+        run: bin/rails db:test:prepare test
+
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Typecheck frontend
+        run: npm run typecheck
 
       - name: Run frontend tests
         run: npm run test

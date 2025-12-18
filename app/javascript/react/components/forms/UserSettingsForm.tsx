@@ -49,8 +49,9 @@ export const UserSettingsForm: React.FC = () => {
 
     // Hide error
     setErrors((prev) => {
-      const { photo, ...rest } = prev;
-      return rest;
+      const next = { ...prev };
+      delete next.photo;
+      return next;
     });
 
     // Show progress
@@ -77,10 +78,12 @@ export const UserSettingsForm: React.FC = () => {
         setUploading(false);
         setUploadProgress(0);
       }, 1000);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const maybeError = error as { message?: string };
       console.error("Upload error:", error);
       setErrors({
-        photo: error.message || "Failed to upload photo. Please try again.",
+        photo:
+          maybeError.message || "Failed to upload photo. Please try again.",
       });
       setUploading(false);
       setUploadProgress(0);
@@ -100,12 +103,13 @@ export const UserSettingsForm: React.FC = () => {
       });
       toast.success("Profile updated successfully");
       await refreshUser();
-    } catch (err: any) {
-      if (err.data?.errors) {
+    } catch (err: unknown) {
+      const maybeErr = err as { data?: { errors?: unknown }; message?: string };
+      if (maybeErr.data?.errors) {
         const errorObj: Record<string, string> = {};
         let generalError: string | null = null;
-        if (Array.isArray(err.data.errors)) {
-          err.data.errors.forEach((error: string) => {
+        if (Array.isArray(maybeErr.data.errors)) {
+          (maybeErr.data.errors as string[]).forEach((error: string) => {
             // Try to extract field name from error message
             if (error.includes("name")) errorObj.name = error;
             else if (error.includes("email")) errorObj.email = error;
@@ -122,7 +126,7 @@ export const UserSettingsForm: React.FC = () => {
           toast.error(generalError);
         }
       } else {
-        const errorMessage = err.message || "Failed to update settings";
+        const errorMessage = maybeErr.message || "Failed to update settings";
         setErrors({ general: errorMessage });
         toast.error(errorMessage);
       }

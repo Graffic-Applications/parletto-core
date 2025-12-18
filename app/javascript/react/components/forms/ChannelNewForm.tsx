@@ -97,7 +97,7 @@ export const ChannelNewForm: React.FC = () => {
 
     try {
       const response = await channelsService.search(query);
-      setChannels((response.channels || []) as SearchChannel[]);
+      setChannels(response.channels || []);
       setShowEmpty(query === "" && response.channels.length === 0);
     } catch (error) {
       console.error("Error searching channels:", error);
@@ -136,11 +136,12 @@ export const ChannelNewForm: React.FC = () => {
       } else {
         throw new Error("Failed to create channel");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error creating channel:", error);
+      const maybeError = error as { message?: string; errors?: string[] };
       const errorMessage =
-        error.errors?.join(", ") ||
-        error.message ||
+        maybeError.errors?.join(", ") ||
+        maybeError.message ||
         "An error occurred while creating the channel. Please try again.";
       alert(errorMessage);
     }
@@ -156,7 +157,7 @@ export const ChannelNewForm: React.FC = () => {
 
   const handleJoinChannel = async (channelId: number) => {
     try {
-      const response = await channelsService.join(channelId);
+      await channelsService.join(channelId);
       // Invalidate channels query to refresh sidebar
       queryClient.invalidateQueries({
         queryKey: ["channels", currentOrganization?.id],
@@ -203,10 +204,11 @@ export const ChannelNewForm: React.FC = () => {
       // Navigate to the channel to load it in the main content area
       // Use the channelId directly instead of redirect_url to ensure we go to the React route
       navigate(`/channels/${channelId}`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error joining channel:", error);
+      const maybeError = error as { message?: string };
       const errorMessage =
-        error.message ||
+        maybeError.message ||
         "An error occurred while joining the channel. Please try again.";
       alert(errorMessage);
     }
@@ -253,10 +255,11 @@ export const ChannelNewForm: React.FC = () => {
       await channelsService.update(createdChannelId, { member_ids: memberIds });
       setShowAddMembersDialog(false);
       navigate(`/channels/${createdChannelId}`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error adding members:", error);
-      const errorMessages = error.errors || [
-        error.message ||
+      const maybeError = error as { message?: string; errors?: unknown };
+      const errorMessages = maybeError.errors || [
+        maybeError.message ||
           "An error occurred while adding members. Please try again.",
       ];
       setErrors(Array.isArray(errorMessages) ? errorMessages : [errorMessages]);

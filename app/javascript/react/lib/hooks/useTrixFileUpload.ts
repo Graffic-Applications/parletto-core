@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
-import type { TrixEditorElement } from "../types/trix";
+import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 
 export interface UseTrixFileUploadOptions {
   editorRef: RefObject<TrixEditorElement | null>;
@@ -22,7 +22,7 @@ export interface UseTrixFileUploadState {
 // trix-attachment-add at the document level before ActionText.
 const editorUploadHandlers = new WeakMap<
   HTMLElement,
-  (attachment: any) => void
+  (attachment: TrixAttachment) => void
 >();
 let globalInterceptionInitialized = false;
 
@@ -33,15 +33,24 @@ function ensureGlobalInterception() {
   document.addEventListener(
     "trix-attachment-add",
     (event: Event) => {
-      const customEvent = event as any;
+      const customEvent = event as unknown as {
+        target: EventTarget | null;
+        attachment?: unknown;
+        stopImmediatePropagation: () => void;
+      };
       const editorElement = customEvent.target as HTMLElement | null;
       if (!editorElement || editorElement.tagName !== "TRIX-EDITOR") return;
 
       const handler = editorUploadHandlers.get(editorElement);
       if (!handler) return; // Not a React-managed editor
 
-      const attachment = customEvent.attachment;
-      if (attachment && attachment.file && !attachment.getAttributes().url) {
+      const attachment = customEvent.attachment as TrixAttachment | undefined;
+      const attrs = attachment?.getAttributes?.();
+      const url =
+        attrs && typeof attrs === "object"
+          ? (attrs as Record<string, unknown>).url
+          : undefined;
+      if (attachment && attachment.file && !url) {
         // Prevent ActionText from handling direct uploads
         customEvent.stopImmediatePropagation();
         handler(attachment);
@@ -145,8 +154,8 @@ export function useTrixFileUpload(
   );
 
   const uploadAttachment = useCallback(
-    async (attachment: any) => {
-      const file: File | null = attachment.file;
+    async (attachment: TrixAttachment) => {
+      const file: File | null = attachment.file ?? null;
       if (!file) return;
 
       if (file.size > maxFileSize) {
@@ -176,9 +185,16 @@ export function useTrixFileUpload(
         xhr.addEventListener("load", () => {
           if (xhr.status >= 200 && xhr.status < 300) {
             try {
-              const response = JSON.parse(xhr.responseText);
-              if (response.success) {
-                const attributes: Record<string, string> = {
+              const response = JSON.parse(xhr.responseText) as {
+                success?: boolean;
+                url?: string;
+                blob_id?: string;
+                sgid?: string;
+                errors?: unknown;
+                error?: string;
+              };
+              if (response.success && response.url && response.blob_id) {
+                const attributes: Record<string, unknown> = {
                   url: response.url,
                   href: response.url,
                   "data-trix-blob-id": response.blob_id,
@@ -199,8 +215,8 @@ export function useTrixFileUpload(
               } else {
                 const errorMessage = response.errors
                   ? Array.isArray(response.errors)
-                    ? response.errors.join(", ")
-                    : response.errors
+                    ? (response.errors as string[]).join(", ")
+                    : String(response.errors)
                   : response.error || "Upload failed";
 
                 attachment.remove();
@@ -217,18 +233,21 @@ export function useTrixFileUpload(
             }
           } else {
             try {
-              const error = JSON.parse(xhr.responseText);
+              const error = JSON.parse(xhr.responseText) as {
+                errors?: unknown;
+                error?: string;
+              };
               const errorMessage = error.errors
                 ? Array.isArray(error.errors)
-                  ? error.errors.join(", ")
-                  : error.errors
+                  ? (error.errors as string[]).join(", ")
+                  : String(error.errors)
                 : error.error || "Upload failed";
 
               attachment.remove();
               hideProgress();
               toast.error(errorMessage);
               reject(new Error(errorMessage));
-            } catch (e) {
+            } catch {
               const errorMessage = `Upload failed with status ${xhr.status}`;
               attachment.remove();
               hideProgress();
@@ -285,8 +304,8 @@ export function useTrixFileUpload(
           const blobId = extractBlobIdFromElement(figure);
           figure.remove();
 
-          const editorEl = editorRef.current as any;
-          if (editorEl && editorEl.editor) {
+          const editorEl = editorRef.current;
+          if (editorEl?.editor) {
             setTimeout(() => {
               editorEl.dispatchEvent(
                 new Event("trix-change", { bubbles: true })
@@ -333,8 +352,8 @@ export function useTrixFileUpload(
         const blobId = extractBlobIdFromElement(attachmentFigure);
         attachmentFigure.remove();
 
-        const editorEl = editorRef.current as any;
-        if (editorEl && editorEl.editor) {
+        const editorEl = editorRef.current;
+        if (editorEl?.editor) {
           setTimeout(() => {
             editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
           }, 10);

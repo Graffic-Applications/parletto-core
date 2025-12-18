@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { mentionsService, Mention } from "../../lib/services/mentions";
-import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
 
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
-  const { currentOrganization } = useOrganization();
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);
 

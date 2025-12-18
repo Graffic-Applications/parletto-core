@@ -35,17 +35,22 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
           window.location.reload();
         }
       }
-    } catch (err: any) {
-      const errorData = err.response?.data || err;
-      if (errorData?.errors) {
+    } catch (err: unknown) {
+      const maybeErr = err as {
+        response?: { data?: unknown };
+        message?: string;
+      };
+      const errorData = maybeErr.response?.data || maybeErr;
+      if (errorData && typeof errorData === "object" && "errors" in errorData) {
         setErrors(
-          Array.isArray(errorData.errors)
-            ? errorData.errors
-            : [errorData.errors]
+          Array.isArray((errorData as { errors: unknown }).errors)
+            ? (errorData as { errors: string[] }).errors
+            : [String((errorData as { errors: unknown }).errors)]
         );
       } else {
         setErrors([
-          err.message || "Failed to create organization. Please try again.",
+          maybeErr.message ||
+            "Failed to create organization. Please try again.",
         ]);
       }
     } finally {

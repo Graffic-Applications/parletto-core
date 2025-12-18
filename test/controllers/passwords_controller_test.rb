@@ -62,6 +62,35 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_alert "Passwords did not match."
   end
 
+  test "update (json) returns success and does not redirect" do
+    token = @user.password_reset_token
+    assert_changes -> { @user.reload.password_digest } do
+      put password_path(token),
+        params: { password: "new-password", password_confirmation: "new-password" },
+        as: :json
+      assert_response :success
+    end
+
+    body = JSON.parse(response.body)
+    assert_equal true, body["success"]
+    assert_equal "Password has been reset.", body["message"]
+    assert_equal new_session_path, body["redirect_url"]
+  end
+
+  test "update (json) with non matching passwords returns errors" do
+    token = @user.password_reset_token
+    assert_no_changes -> { @user.reload.password_digest } do
+      put password_path(token),
+        params: { password: "no", password_confirmation: "match" },
+        as: :json
+      assert_response :unprocessable_entity
+    end
+
+    body = JSON.parse(response.body)
+    assert_equal false, body["success"]
+    assert body["errors"].present?
+  end
+
   private
     def assert_notice(text)
       assert_select "body[data-toast-notice-value*='#{text}']", minimum: 1

@@ -1,11 +1,18 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { Message } from '../../types';
-import { messagesService } from '../../lib/services/messages';
-import { useAuth } from '../../contexts/AuthContext';
-import { SmilePlus, MessageSquareReply, BellOff, Bell, Pencil, Trash2, Clock } from 'lucide-react';
-import { DeleteMessageDialog } from '../modals/DeleteMessageDialog';
-import { EditHistoryDialog } from '../modals/EditHistoryDialog';
-import EmojiPicker, { EmojiClickData } from 'emoji-picker-react';
+import React, { useRef, useEffect, useState } from "react";
+import { Message } from "../../types";
+import { messagesService } from "../../lib/services/messages";
+import {
+  SmilePlus,
+  MessageSquareReply,
+  BellOff,
+  Bell,
+  Pencil,
+  Trash2,
+  Clock,
+} from "lucide-react";
+import { DeleteMessageDialog } from "../modals/DeleteMessageDialog";
+import { EditHistoryDialog } from "../modals/EditHistoryDialog";
+import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -14,12 +21,12 @@ interface MessageContextMenuProps {
   threadParticipationMuted?: boolean;
   onReactionUpdate?: () => void;
   onEdit?: (messageId: number) => void;
-  onDelete?: (messageId: number) => void;
-  onViewThread?: (messageId: number) => void;
-  onThreadMuteChange?: (muted: boolean) => void;
+  onDelete?: (messageId: number) => Promise<void>;
+  onViewThread?: (messageId: number) => Promise<void>;
+  onThreadMuteChange?: (muted: boolean) => Promise<void>;
 }
 
-const QUICK_REACTIONS = ['👍', '❤️', '😂'];
+const QUICK_REACTIONS = ["👍", "❤️", "😂"];
 
 export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   message,
@@ -32,7 +39,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onViewThread,
   onThreadMuteChange,
 }) => {
-  const { user: currentUser } = useAuth();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -58,13 +64,21 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     try {
       const hasReacted = userHasReacted(emoji);
       if (hasReacted) {
-        await messagesService.removeReaction(message.channel_id, message.id, emoji);
+        await messagesService.removeReaction(
+          message.channel_id,
+          message.id,
+          emoji
+        );
       } else {
-        await messagesService.addReaction(message.channel_id, message.id, emoji);
+        await messagesService.addReaction(
+          message.channel_id,
+          message.id,
+          emoji
+        );
       }
       onReactionUpdate?.();
     } catch (error) {
-      console.error('Failed to toggle reaction:', error);
+      console.error("Failed to toggle reaction:", error);
     }
   };
 
@@ -78,12 +92,15 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     onThreadMuteChange?.(newMutedState);
 
     try {
-      const response = await messagesService.toggleThreadMute(message.channel_id, message.id);
+      const response = await messagesService.toggleThreadMute(
+        message.channel_id,
+        message.id
+      );
       // Sync with server response in case it differs
       setIsMuted(response.muted);
       onThreadMuteChange?.(response.muted);
     } catch (error) {
-      console.error('Failed to toggle thread mute:', error);
+      console.error("Failed to toggle thread mute:", error);
       // Revert on error
       setIsMuted(!newMutedState);
       onThreadMuteChange?.(!newMutedState);
@@ -131,9 +148,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     };
 
     if (pickerOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener("mousedown", handleClickOutside);
       return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener("mousedown", handleClickOutside);
       };
     }
   }, [pickerOpen]);
@@ -146,17 +163,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   // Handle delete confirmation
   const handleDeleteConfirm = async () => {
     if (!onDelete) return;
-    
+
     setIsDeleting(true);
     try {
-      const result = onDelete(message.id);
       // Handle both sync and async callbacks
-      if (result instanceof Promise) {
-        await result;
-      }
+      await onDelete(message.id);
       setShowDeleteDialog(false);
     } catch (error) {
-      console.error('Failed to delete message:', error);
+      console.error("Failed to delete message:", error);
       // Keep dialog open on error so user can try again
     } finally {
       setIsDeleting(false);
@@ -178,9 +192,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 handleToggleReaction(emoji);
               }}
               className={`inline-flex items-center justify-center rounded py-1 px-1.5 text-sm hover:bg-gray-100 cursor-pointer ${
-                hasReacted ? 'bg-teal-50' : 'text-gray-500'
+                hasReacted ? "bg-teal-50" : "text-gray-500"
               }`}
-              title={hasReacted ? 'Remove reaction' : 'Add reaction'}
+              title={hasReacted ? "Remove reaction" : "Add reaction"}
             >
               {emoji}
             </button>
@@ -238,7 +252,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               handleToggleThreadMute();
             }}
             className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
-            title={isMuted ? 'Thread Notifications Off' : 'Thread Notifications On'}
+            title={
+              isMuted ? "Thread Notifications Off" : "Thread Notifications On"
+            }
           >
             {isMuted ? (
               <BellOff className="w-4 h-4" />
@@ -312,4 +328,3 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     </span>
   );
 };
-

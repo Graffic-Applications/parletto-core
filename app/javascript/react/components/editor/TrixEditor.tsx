@@ -17,7 +17,6 @@ interface TrixEditorProps {
   placeholder?: string;
   initialContent?: string;
   autoFocus?: boolean;
-  organizationId: number;
   channelId?: number;
   disabled?: boolean;
   /**
@@ -57,7 +56,6 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   placeholder,
   initialContent,
   autoFocus,
-  organizationId,
   channelId,
   disabled = false,
   uploadUrl,
@@ -72,7 +70,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const { editorRef, getEditor, loadContent } = useTrixEditor({
+  const { editorRef, loadContent } = useTrixEditor({
     containerRef,
     enabled: !disabled,
     initialContent,
@@ -133,7 +131,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         placeholder={placeholder}
         className={className || "chat-trix-editor"}
         contentEditable={!disabled}
-        ref={editorRef as React.RefObject<any>}
+        ref={editorRef as React.RefObject<TrixEditorElement | null>}
         {...(trixEditorDataAttributes || {})}
       />
 

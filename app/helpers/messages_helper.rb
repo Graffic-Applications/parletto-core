@@ -226,6 +226,22 @@ module MessagesHelper
       end
     end
 
+    # Ensure links in message content open in a new tab.
+    # This affects both channel view and thread panel since they render the same HTML.
+    doc.css("a[href]").each do |a|
+      href = a["href"].to_s
+      next if href.blank?
+      next if href.start_with?("#")
+      next if href.downcase.start_with?("javascript:")
+
+      a["target"] = "_blank"
+
+      # Ensure rel contains noopener + noreferrer for security.
+      rel_tokens = a["rel"].to_s.split(/\s+/).reject(&:blank?)
+      rel_tokens |= %w[noopener noreferrer]
+      a["rel"] = rel_tokens.join(" ")
+    end
+
     doc.to_html.html_safe
   end
 

@@ -13,6 +13,7 @@ import { useMessages, useNotificationHandlers } from "../../lib/hooks";
 import { TrixEditor } from "../editor";
 // @ts-ignore - JavaScript module
 import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
+import type { TrixEditorElement } from "../../lib/types/trix";
 
 const DEFAULT_WIDTH = 480;
 const MAX_WIDTH = 1124;
@@ -301,7 +302,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
-    const editor = form.querySelector("trix-editor") as any;
+    const editor = form.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
 
     if (!editor || !editor.editor) return;
 
@@ -359,10 +362,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       console.error("Failed to submit reply:", error);
       // Handle ApiError from api.ts
       if (error && typeof error === "object" && "errors" in error) {
-        const apiError = error as any;
+        const apiError = error as { errors?: unknown };
         if (apiError.errors) {
           const errorMessage = Array.isArray(apiError.errors)
-            ? apiError.errors.join(", ")
+            ? (apiError.errors as string[]).join(", ")
             : String(apiError.errors);
           alert(errorMessage || "Reply could not be created.");
         } else {
@@ -497,7 +500,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
             inputId={`thread_message_content_${rootMessage.id}`}
             inputName="message[content]"
             placeholder="Reply in thread"
-            organizationId={organizationId}
             channelId={channelId}
             uploadUrl={uploadUrl}
             deleteUrl={deleteUrl}

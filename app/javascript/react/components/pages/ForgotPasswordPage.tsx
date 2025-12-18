@@ -1,9 +1,8 @@
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { FormField, Button, ErrorMessage } from "../ui";
 
 export const ForgotPasswordPage: React.FC = () => {
-  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,9 +35,11 @@ export const ForgotPasswordPage: React.FC = () => {
       } else {
         setError("Failed to send reset instructions. Please try again.");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const maybeErr = err as { message?: string };
       setError(
-        err.message || "Failed to send reset instructions. Please try again."
+        maybeErr.message ||
+          "Failed to send reset instructions. Please try again."
       );
     } finally {
       setSubmitting(false);

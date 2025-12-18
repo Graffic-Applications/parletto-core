@@ -125,9 +125,10 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
         setErrors(Array.isArray(data?.errors) ? data.errors : [errorMessage]);
         toast.error(errorMessage);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const maybeErr = err as { message?: string };
       setErrors([
-        err.message ||
+        maybeErr.message ||
           "Failed to update organization settings. Please try again.",
       ]);
     } finally {

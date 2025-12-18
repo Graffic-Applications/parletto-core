@@ -44,7 +44,7 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
         }
       } else if (event.key === "Enter" && event.shiftKey) {
         // Shift+Enter: let list handler decide whether to insert new list item
-        const trixEditor = (editorElement as any).editor;
+        const trixEditor = editorElement.editor;
         if (trixEditor) {
           const handled = handleShiftEnterInList(trixEditor);
           if (handled) {

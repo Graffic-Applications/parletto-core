@@ -51,10 +51,9 @@ export const useTrixEditor = (
         try {
           editor.focus();
           const doc = editor.editor?.getDocument();
-          editor.editor?.setSelectedRange([
-            doc?.getLength() ?? 0,
-            doc?.getLength() ?? 0,
-          ]);
+          const length =
+            typeof doc?.getLength === "function" ? doc.getLength() : 0;
+          editor.editor?.setSelectedRange([length, length]);
         } catch (_) {
           // Ignore focus errors
         }
