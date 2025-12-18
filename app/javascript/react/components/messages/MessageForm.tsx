@@ -128,7 +128,6 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             inputId={`message_content_${channelId}`}
             inputName="message[content]"
             placeholder="Type a message…"
-            organizationId={organizationId}
             channelId={channelId}
             disabled={channelArchived}
             uploadUrl={uploadUrl}

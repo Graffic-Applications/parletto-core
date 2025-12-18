@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { FormField, Button, ErrorMessage } from "../ui";
 
 export const ResetPasswordPage: React.FC = () => {
@@ -63,8 +63,11 @@ export const ResetPasswordPage: React.FC = () => {
           setError("Failed to reset password. Please try again.");
         }
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to reset password. Please try again.");
+    } catch (err: unknown) {
+      const maybeErr = err as { message?: string };
+      setError(
+        maybeErr.message || "Failed to reset password. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }

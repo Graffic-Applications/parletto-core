@@ -112,10 +112,11 @@ export class BrowserNotifications {
             if (rootMessageId) {
               url += `/threads/${rootMessageId}`;
             }
-            // Use Turbo to navigate
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const turbo = (window as any).Turbo;
-            if (turbo) {
+            // Use Turbo to navigate (if present)
+            const turbo = (
+              window as unknown as { Turbo?: { visit?: (url: string) => void } }
+            ).Turbo;
+            if (turbo?.visit) {
               turbo.visit(url);
             } else {
               window.location.href = url;
@@ -131,4 +132,3 @@ export class BrowserNotifications {
     }
   }
 }
-

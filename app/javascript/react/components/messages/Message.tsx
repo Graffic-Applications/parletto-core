@@ -17,11 +17,11 @@ interface MessageProps {
   inThreadPanel?: boolean;
   threadParticipationMuted?: boolean;
   onEdit?: (messageId: number) => void;
-  onDelete?: (messageId: number) => void;
-  onReact?: (messageId: number, emoji: string) => void;
-  onViewThread?: (messageId: number) => void;
+  onDelete?: (messageId: number) => Promise<void>;
+  onReact?: (messageId: number, emoji: string) => Promise<void>;
+  onViewThread?: (messageId: number) => Promise<void>;
   onImageClick?: (imageUrl: string) => void;
-  onThreadMuteChange?: (muted: boolean) => void;
+  onThreadMuteChange?: (muted: boolean) => Promise<void>;
 }
 
 export const Message: React.FC<MessageProps> = ({
@@ -41,13 +41,12 @@ export const Message: React.FC<MessageProps> = ({
   onThreadMuteChange,
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
-  const messageContentRef = useRef<HTMLDivElement>(null);
+  const messageContentRef = useRef<HTMLDivElement | null>(null);
 
   // Always call hooks - ThreadPanel is wrapped with providers
   const { user: contextUser } = useAuth();
   const { currentOrganization: contextOrg } = useOrganization();
 
-  const canEdit = currentUserId === message.user_id;
   const hasThread =
     message.thread_root_id === null && (message.reply_count || 0) > 0;
 
@@ -83,18 +82,13 @@ export const Message: React.FC<MessageProps> = ({
 
         // Try to get filename from parent figure's data attribute
         const figure = img.closest("figure.attachment");
-        let filename = img.alt || "Image";
-
         if (figure) {
           try {
             const attachmentData = figure.getAttribute("data-trix-attachment");
             if (attachmentData) {
-              const parsed = JSON.parse(attachmentData);
-              if (parsed.filename) {
-                filename = parsed.filename;
-              }
+              JSON.parse(attachmentData);
             }
-          } catch (e) {
+          } catch {
             // Fallback to alt text if parsing fails
           }
         }

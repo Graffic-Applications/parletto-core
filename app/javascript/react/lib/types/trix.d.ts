@@ -1,12 +1,27 @@
 // Shared type declarations for Trix editor and Stimulus
 
+export interface TrixAttachment {
+  file?: File | null;
+  getAttributes(): Record<string, unknown>;
+  setAttributes(attributes: Record<string, unknown>): void;
+  remove(): void;
+  setUploadProgress?(progress: number): void;
+}
+
+export interface TrixGlobal {
+  config: {
+    textAttributes: Record<string, unknown>;
+  };
+  Attachment?: new (attributes: Record<string, unknown>) => TrixAttachment;
+}
+
 declare global {
   interface Window {
     Stimulus?: {
       load?: (element?: Element) => void;
       start?: () => void;
     };
-    Trix?: any;
+    Trix?: TrixGlobal;
   }
 }
 
@@ -34,12 +49,12 @@ export interface TrixEditor {
   getSelectedRange(): [number, number];
   setSelectedRange(range: [number, number]): void;
   insertString(value: string): void;
-  insertAttachment(attachment: any): void;
+  insertAttachment(attachment: TrixAttachment): void;
   insertHTML?(html: string): void;
   insertLineBreak(): void;
   loadHTML(html: string): void;
   attributeIsActive?(attribute: string): boolean;
-  activateAttribute?(attribute: string, value?: any): void;
+  activateAttribute?(attribute: string, value?: unknown): void;
   deactivateAttribute?(attribute: string): void;
 }
 

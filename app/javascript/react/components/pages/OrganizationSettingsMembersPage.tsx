@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { OrganizationMember, OrganizationInvitation } from '../../types';
-import { organizationsService } from '../../lib/services/organizations';
-import { useAuth } from '../../contexts/AuthContext';
-import { useOrganization } from '../../contexts/OrganizationContext';
-import { Dialog } from '../modals/Dialog';
+import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { OrganizationMember, OrganizationInvitation } from "../../types";
+import { organizationsService } from "../../lib/services/organizations";
+import { useAuth } from "../../contexts/AuthContext";
+import { useOrganization } from "../../contexts/OrganizationContext";
+import { Dialog } from "../modals/Dialog";
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -13,17 +13,27 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
   const [members, setMembers] = useState<OrganizationMember[]>([]);
-  const [pendingInvitations, setPendingInvitations] = useState<OrganizationInvitation[]>([]);
-  const [expiredInvitations, setExpiredInvitations] = useState<OrganizationInvitation[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<
+    OrganizationInvitation[]
+  >([]);
+  const [expiredInvitations, setExpiredInvitations] = useState<
+    OrganizationInvitation[]
+  >([]);
   const [loading, setLoading] = useState(true);
-  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState<number | null>(null);
   const [rescindDialogOpen, setRescindDialogOpen] = useState(false);
-  const [invitationToRescind, setInvitationToRescind] = useState<{ id: number; email: string } | null>(null);
+  const [invitationToRescind, setInvitationToRescind] = useState<{
+    id: number;
+    email: string;
+  } | null>(null);
   const [removeMemberDialogOpen, setRemoveMemberDialogOpen] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState<{ id: number; name: string } | null>(null);
+  const [memberToRemove, setMemberToRemove] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
 
   useEffect(() => {
     fetchMembers();
@@ -31,22 +41,24 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
   // Close dropdown when clicking outside
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = () => {
       if (dropdownOpen !== null) {
         setDropdownOpen(null);
       }
     };
-    document.addEventListener('click', handleClickOutside);
+    document.addEventListener("click", handleClickOutside);
     return () => {
-      document.removeEventListener('click', handleClickOutside);
+      document.removeEventListener("click", handleClickOutside);
     };
   }, [dropdownOpen]);
 
   const fetchMembers = async () => {
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) {
-        navigate('/');
+        navigate("/");
         return;
       }
 
@@ -55,8 +67,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       setPendingInvitations(response.pending_invitations);
       setExpiredInvitations(response.expired_invitations);
     } catch (error) {
-      console.error('Failed to fetch members:', error);
-      setErrors(['Failed to load members. Please try again.']);
+      console.error("Failed to fetch members:", error);
+      setErrors(["Failed to load members. Please try again."]);
     } finally {
       setLoading(false);
     }
@@ -68,18 +80,30 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     setInviting(true);
 
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) return;
 
-      const response = await organizationsService.inviteMember(orgId, inviteEmail.trim());
+      const response = await organizationsService.inviteMember(
+        orgId,
+        inviteEmail.trim()
+      );
       toast.success(response.message);
-      setInviteEmail('');
+      setInviteEmail("");
       await fetchMembers();
-    } catch (err: any) {
-      const errorMessage = err.errors 
-        ? (Array.isArray(err.errors) ? err.errors.join(', ') : err.errors)
-        : err.message || 'Failed to send invitation. Please try again.';
-      setErrors(Array.isArray(err.errors) ? err.errors : [errorMessage]);
+    } catch (err: unknown) {
+      const maybeErr = err as { errors?: unknown; message?: string };
+      const errorMessage = maybeErr.errors
+        ? Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[]).join(", ")
+          : String(maybeErr.errors)
+        : maybeErr.message || "Failed to send invitation. Please try again.";
+      setErrors(
+        Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[])
+          : [errorMessage]
+      );
       toast.error(errorMessage);
     } finally {
       setInviting(false);
@@ -100,52 +124,92 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     if (!memberToRemove) return;
 
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) return;
 
-      const response = await organizationsService.removeMember(orgId, memberToRemove.id);
+      const response = await organizationsService.removeMember(
+        orgId,
+        memberToRemove.id
+      );
       toast.success(response.message);
       await fetchMembers();
       closeRemoveMemberDialog();
-    } catch (err: any) {
-      const errorMessage = err.errors 
-        ? (Array.isArray(err.errors) ? err.errors.join(', ') : err.errors)
-        : err.message || 'Failed to remove member. Please try again.';
-      setErrors(Array.isArray(err.errors) ? err.errors : [errorMessage]);
+    } catch (err: unknown) {
+      const maybeErr = err as { errors?: unknown; message?: string };
+      const errorMessage = maybeErr.errors
+        ? Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[]).join(", ")
+          : String(maybeErr.errors)
+        : maybeErr.message || "Failed to remove member. Please try again.";
+      setErrors(
+        Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[])
+          : [errorMessage]
+      );
       toast.error(errorMessage);
     }
   };
 
-  const handleUpdateRole = async (userId: number, newRole: 'owner' | 'member') => {
+  const handleUpdateRole = async (
+    userId: number,
+    newRole: "owner" | "member"
+  ) => {
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) return;
 
-      const response = await organizationsService.updateMemberRole(orgId, userId, newRole);
+      const response = await organizationsService.updateMemberRole(
+        orgId,
+        userId,
+        newRole
+      );
       toast.success(response.message);
       await fetchMembers();
-    } catch (err: any) {
-      const errorMessage = err.errors 
-        ? (Array.isArray(err.errors) ? err.errors.join(', ') : err.errors)
-        : err.message || 'Failed to update member role. Please try again.';
-      setErrors(Array.isArray(err.errors) ? err.errors : [errorMessage]);
+    } catch (err: unknown) {
+      const maybeErr = err as { errors?: unknown; message?: string };
+      const errorMessage = maybeErr.errors
+        ? Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[]).join(", ")
+          : String(maybeErr.errors)
+        : maybeErr.message || "Failed to update member role. Please try again.";
+      setErrors(
+        Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[])
+          : [errorMessage]
+      );
       toast.error(errorMessage);
     }
   };
 
   const handleResendInvitation = async (invitationId: number) => {
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) return;
 
-      const response = await organizationsService.resendInvitation(orgId, invitationId);
+      const response = await organizationsService.resendInvitation(
+        orgId,
+        invitationId
+      );
       toast.success(response.message);
       await fetchMembers();
-    } catch (err: any) {
-      const errorMessage = err.errors 
-        ? (Array.isArray(err.errors) ? err.errors.join(', ') : err.errors)
-        : err.message || 'Failed to resend invitation. Please try again.';
-      setErrors(Array.isArray(err.errors) ? err.errors : [errorMessage]);
+    } catch (err: unknown) {
+      const maybeErr = err as { errors?: unknown; message?: string };
+      const errorMessage = maybeErr.errors
+        ? Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[]).join(", ")
+          : String(maybeErr.errors)
+        : maybeErr.message || "Failed to resend invitation. Please try again.";
+      setErrors(
+        Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[])
+          : [errorMessage]
+      );
       toast.error(errorMessage);
     }
   };
@@ -164,35 +228,51 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     if (!invitationToRescind) return;
 
     try {
-      const orgId = organizationId ? parseInt(organizationId) : currentOrganization?.id;
+      const orgId = organizationId
+        ? parseInt(organizationId)
+        : currentOrganization?.id;
       if (!orgId) return;
 
-      const response = await organizationsService.rescindInvitation(orgId, invitationToRescind.id);
+      const response = await organizationsService.rescindInvitation(
+        orgId,
+        invitationToRescind.id
+      );
       toast.info(response.message);
       await fetchMembers();
       closeRescindDialog();
-    } catch (err: any) {
-      const errorMessage = err.errors 
-        ? (Array.isArray(err.errors) ? err.errors.join(', ') : err.errors)
-        : err.message || 'Failed to rescind invitation. Please try again.';
-      setErrors(Array.isArray(err.errors) ? err.errors : [errorMessage]);
+    } catch (err: unknown) {
+      const maybeErr = err as { errors?: unknown; message?: string };
+      const errorMessage = maybeErr.errors
+        ? Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[]).join(", ")
+          : String(maybeErr.errors)
+        : maybeErr.message || "Failed to rescind invitation. Please try again.";
+      setErrors(
+        Array.isArray(maybeErr.errors)
+          ? (maybeErr.errors as string[])
+          : [errorMessage]
+      );
       toast.error(errorMessage);
     }
   };
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
   };
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
+    return date.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
     });
   };
 
@@ -209,7 +289,9 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       <div className="max-w-6xl">
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-gray-900">Members</h2>
-          <p className="text-gray-600 mt-2">Manage your organization's members and invitations.</p>
+          <p className="text-gray-600 mt-2">
+            Manage your organization's members and invitations.
+          </p>
         </div>
 
         {errors.length > 0 && (
@@ -225,15 +307,22 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         {/* Invite New Member Section */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">Invite New Member</h3>
-            <p className="text-sm text-gray-500 mt-1">Send an invitation to join your organization.</p>
+            <h3 className="text-lg font-semibold text-gray-900">
+              Invite New Member
+            </h3>
+            <p className="text-sm text-gray-500 mt-1">
+              Send an invitation to join your organization.
+            </p>
           </div>
 
           <div className="p-6">
             <form onSubmit={handleInvite} className="space-y-4">
               <div className="flex gap-4">
                 <div className="flex-1">
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label
+                    htmlFor="email"
+                    className="block text-sm font-medium text-gray-700 mb-2"
+                  >
                     Email Address
                   </label>
                   <input
@@ -253,7 +342,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     disabled={inviting}
                     className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {inviting ? 'Sending...' : 'Send Invitation'}
+                    {inviting ? "Sending..." : "Send Invitation"}
                   </button>
                 </div>
               </div>
@@ -264,9 +353,12 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         {/* Current Members */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">Current Members</h3>
+            <h3 className="text-lg font-semibold text-gray-900">
+              Current Members
+            </h3>
             <p className="text-sm text-gray-500 mt-1">
-              {members.length} {members.length === 1 ? 'member' : 'members'} in your organization.
+              {members.length} {members.length === 1 ? "member" : "members"} in
+              your organization.
             </p>
           </div>
 
@@ -275,21 +367,30 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               const isCurrentUser = user?.id === member.id;
               // Check if current user is an owner by finding their membership
               const currentUserMember = members.find((m) => m.id === user?.id);
-              const canManageMembers = currentUserMember?.role === 'owner';
+              const canManageMembers = currentUserMember?.role === "owner";
 
               return (
-                <div key={member.id} className="px-6 py-4 flex items-center justify-between">
+                <div
+                  key={member.id}
+                  className="px-6 py-4 flex items-center justify-between"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 rounded-full bg-teal-500 flex items-center justify-center text-white font-medium text-sm">
                       {member.photo_url ? (
-                        <img src={member.photo_url} alt={member.name} className="w-full h-full rounded-full object-cover" />
+                        <img
+                          src={member.photo_url}
+                          alt={member.name}
+                          className="w-full h-full rounded-full object-cover"
+                        />
                       ) : (
                         <span>{member.name.charAt(0).toUpperCase()}</span>
                       )}
                     </div>
                     <div className="ml-4">
                       <div className="flex items-center">
-                        <h4 className="text-sm font-medium text-gray-900">{member.name}</h4>
+                        <h4 className="text-sm font-medium text-gray-900">
+                          {member.name}
+                        </h4>
                         {isCurrentUser && (
                           <span className="ml-2 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
                             You
@@ -297,7 +398,9 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         )}
                       </div>
                       <p className="text-sm text-gray-500">{member.email}</p>
-                      <p className="text-xs text-gray-400">Joined {formatDate(member.joined_at)}</p>
+                      <p className="text-xs text-gray-400">
+                        Joined {formatDate(member.joined_at)}
+                      </p>
                     </div>
                   </div>
 
@@ -305,12 +408,12 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     {/* Role Badge */}
                     <span
                       className={`px-3 py-1 text-xs font-medium rounded-full ${
-                        member.role === 'owner'
-                          ? 'bg-purple-100 text-purple-800'
-                          : 'bg-blue-100 text-blue-800'
+                        member.role === "owner"
+                          ? "bg-purple-100 text-purple-800"
+                          : "bg-blue-100 text-blue-800"
                       }`}
                     >
-                      {member.role === 'owner' ? 'Admin' : 'Member'}
+                      {member.role === "owner" ? "Admin" : "Member"}
                     </span>
 
                     {/* Actions Dropdown - Only show to owners (admins) */}
@@ -320,11 +423,17 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setDropdownOpen(dropdownOpen === member.id ? null : member.id);
+                            setDropdownOpen(
+                              dropdownOpen === member.id ? null : member.id
+                            );
                           }}
                           className="text-gray-400 hover:text-gray-600 transition-colors"
                         >
-                          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                          <svg
+                            className="w-5 h-5"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
                             <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"></path>
                           </svg>
                         </button>
@@ -335,11 +444,11 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                             onClick={(e) => e.stopPropagation()}
                           >
                             {/* Change Role */}
-                            {member.role === 'owner' ? (
+                            {member.role === "owner" ? (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleUpdateRole(member.id, 'member');
+                                  handleUpdateRole(member.id, "member");
                                   setDropdownOpen(null);
                                 }}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
@@ -350,7 +459,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleUpdateRole(member.id, 'owner');
+                                  handleUpdateRole(member.id, "owner");
                                   setDropdownOpen(null);
                                 }}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
@@ -385,19 +494,30 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         {pendingInvitations.length > 0 && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
             <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-900">Pending Invitations</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Pending Invitations
+              </h3>
               <p className="text-sm text-gray-500 mt-1">
-                {pendingInvitations.length} {pendingInvitations.length === 1 ? 'invitation' : 'invitations'} waiting for
-                response.
+                {pendingInvitations.length}{" "}
+                {pendingInvitations.length === 1 ? "invitation" : "invitations"}{" "}
+                waiting for response.
               </p>
             </div>
 
             <div className="divide-y divide-gray-200">
               {pendingInvitations.map((invitation) => (
-                <div key={invitation.id} className="px-6 py-4 flex items-center justify-between">
+                <div
+                  key={invitation.id}
+                  className="px-6 py-4 flex items-center justify-between"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
-                      <svg className="w-5 h-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg
+                        className="w-5 h-5 text-yellow-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -407,9 +527,15 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       </svg>
                     </div>
                     <div className="ml-4">
-                      <h4 className="text-sm font-medium text-gray-900">{invitation.email}</h4>
-                      <p className="text-sm text-gray-500">Invited by {invitation.invited_by_name}</p>
-                      <p className="text-xs text-gray-400">Sent {formatDateTime(invitation.created_at)}</p>
+                      <h4 className="text-sm font-medium text-gray-900">
+                        {invitation.email}
+                      </h4>
+                      <p className="text-sm text-gray-500">
+                        Invited by {invitation.invited_by_name}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        Sent {formatDateTime(invitation.created_at)}
+                      </p>
                     </div>
                   </div>
 
@@ -417,9 +543,13 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     <span className="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
                       Pending
                     </span>
-                    <span className="text-xs text-gray-400">Expires {formatDate(invitation.expires_at)}</span>
+                    <span className="text-xs text-gray-400">
+                      Expires {formatDate(invitation.expires_at)}
+                    </span>
                     <button
-                      onClick={() => openRescindDialog(invitation.id, invitation.email)}
+                      onClick={() =>
+                        openRescindDialog(invitation.id, invitation.email)
+                      }
                       className="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
                     >
                       Rescind
@@ -435,19 +565,32 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         {expiredInvitations.length > 0 && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
             <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-semibold text-gray-900">Expired Invitations</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Expired Invitations
+              </h3>
               <p className="text-sm text-gray-500 mt-1">
-                {expiredInvitations.length} {expiredInvitations.length === 1 ? 'expired invitation' : 'expired invitations'}{' '}
+                {expiredInvitations.length}{" "}
+                {expiredInvitations.length === 1
+                  ? "expired invitation"
+                  : "expired invitations"}{" "}
                 that can be resent.
               </p>
             </div>
 
             <div className="divide-y divide-gray-200">
               {expiredInvitations.map((invitation) => (
-                <div key={invitation.id} className="px-6 py-4 flex items-center justify-between">
+                <div
+                  key={invitation.id}
+                  className="px-6 py-4 flex items-center justify-between"
+                >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                      <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg
+                        className="w-5 h-5 text-red-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
                         <path
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -457,15 +600,25 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       </svg>
                     </div>
                     <div className="ml-4">
-                      <h4 className="text-sm font-medium text-gray-900">{invitation.email}</h4>
-                      <p className="text-sm text-gray-500">Invited by {invitation.invited_by_name}</p>
-                      <p className="text-xs text-gray-400">Sent {formatDateTime(invitation.created_at)}</p>
+                      <h4 className="text-sm font-medium text-gray-900">
+                        {invitation.email}
+                      </h4>
+                      <p className="text-sm text-gray-500">
+                        Invited by {invitation.invited_by_name}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        Sent {formatDateTime(invitation.created_at)}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-3">
-                    <span className="px-3 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">Expired</span>
-                    <span className="text-xs text-gray-400">Expired {formatDate(invitation.expires_at)}</span>
+                    <span className="px-3 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">
+                      Expired
+                    </span>
+                    <span className="text-xs text-gray-400">
+                      Expired {formatDate(invitation.expires_at)}
+                    </span>
                     <button
                       onClick={() => handleResendInvitation(invitation.id)}
                       className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
@@ -488,7 +641,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       >
         <div className="space-y-4">
           <p className="text-gray-700">
-            Are you sure you want to rescind the invitation to{' '}
+            Are you sure you want to rescind the invitation to{" "}
             <span className="font-semibold">{invitationToRescind?.email}</span>?
           </p>
           <div className="flex justify-end gap-3 pt-4">
@@ -516,8 +669,9 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       >
         <div className="space-y-4">
           <p className="text-gray-700">
-            Are you sure you want to remove{' '}
-            <span className="font-semibold">{memberToRemove?.name}</span> from the organization?
+            Are you sure you want to remove{" "}
+            <span className="font-semibold">{memberToRemove?.name}</span> from
+            the organization?
           </p>
           <div className="flex justify-end gap-3 pt-4">
             <button

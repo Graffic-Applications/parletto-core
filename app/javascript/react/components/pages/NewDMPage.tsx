@@ -322,8 +322,10 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
 
         if (createResponse.channel_id) {
           // Clear the form
-          const editor = form.querySelector("trix-editor") as any;
-          if (editor && editor.editor) {
+          const editor = form.querySelector("trix-editor") as
+            | import("../../lib/types/trix").TrixEditorElement
+            | null;
+          if (editor?.editor) {
             editor.editor.loadHTML("");
           }
 
@@ -380,7 +382,6 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
                 ? "Select recipients to start a conversation"
                 : "Type a message…"
             }
-            organizationId={organizationId}
             uploadUrl={`/organizations/${organizationId}/files`}
             deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
             maxFileSizeBytes={5 * 1024 * 1024}

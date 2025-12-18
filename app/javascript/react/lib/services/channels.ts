@@ -1,6 +1,11 @@
 import api from "../api";
 import { Channel, ChannelWithMembership, Message } from "../../types";
 
+export type ChannelSearchResult = Channel & {
+  member_count: number;
+  is_member: boolean;
+};
+
 export const channelsService = {
   list: () => api.get<{ channels: Channel[] }>("/api/v1/channels"),
 
@@ -55,7 +60,9 @@ export const channelsService = {
     ),
 
   search: (query: string) =>
-    api.get<{ channels: Channel[] }>("/api/v1/channels/search", { q: query }),
+    api.get<{ channels: ChannelSearchResult[] }>("/api/v1/channels/search", {
+      q: query,
+    }),
 
   checkExistingDM: (memberIds: number[]) => {
     const params: Record<string, string> = {};

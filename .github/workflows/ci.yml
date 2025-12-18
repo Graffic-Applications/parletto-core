@@ -99,6 +99,12 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
       - name: Run frontend tests
         run: npm run test
 

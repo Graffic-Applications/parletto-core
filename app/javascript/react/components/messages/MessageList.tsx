@@ -300,7 +300,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                 onDelete={async (messageId) => {
                   try {
                     await deleteMessage(messageId);
-                  } catch (error) {
+                  } catch {
                     alert("Failed to delete message. Please try again.");
                   }
                 }}
