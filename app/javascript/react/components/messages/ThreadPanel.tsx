@@ -11,7 +11,6 @@ import {
 import { X, MessageSquareMore } from "lucide-react";
 import { useMessages, useNotificationHandlers } from "../../lib/hooks";
 import { TrixEditor } from "../editor";
-// @ts-ignore - JavaScript module
 import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
 import type { TrixEditorElement } from "../../lib/types/trix";
 

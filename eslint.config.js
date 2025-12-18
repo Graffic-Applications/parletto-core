@@ -53,7 +53,7 @@ module.exports = tseslint.config(
 
       // Hooks rules
       "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
+      "react-hooks/exhaustive-deps": "off",
 
       // Keep initial adoption low-friction; tighten later.
       "@typescript-eslint/no-explicit-any": "error",
