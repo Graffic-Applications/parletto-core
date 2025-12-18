@@ -3,15 +3,6 @@ require "test_helper"
 class UsersControllerTest < ActionDispatch::IntegrationTest
   test "should get new" do
     get new_user_url
-    if response.status == 302
-      puts "\n[DEBUG] UsersControllerTest#test_should_get_new"
-      puts "[DEBUG] Response status: #{response.status}"
-      puts "[DEBUG] Redirect location: #{response.location}"
-      puts "[DEBUG] Request URL: #{new_user_url}"
-      puts "[DEBUG] Request path: #{request.path}"
-      puts "[DEBUG] Request host: #{request.host}"
-      puts "[DEBUG] Cookies before: #{cookies.to_hash.inspect}"
-    end
     assert_response :success
   end
 

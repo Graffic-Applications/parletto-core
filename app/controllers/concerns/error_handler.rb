@@ -106,8 +106,8 @@ module ErrorHandler
     Rails.logger.error "Standard error: #{exception.message}"
     Rails.logger.error exception.backtrace.join("\n") if exception.backtrace
 
-    # In development, re-raise to show Rails' detailed error page
-    raise exception if Rails.env.development?
+    # In development and test, re-raise to show detailed errors
+    raise exception if Rails.env.local?
 
     respond_to do |format|
       format.json do

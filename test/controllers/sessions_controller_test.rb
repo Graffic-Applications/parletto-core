@@ -5,15 +5,6 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
   test "new" do
     get new_session_path
-    if response.status == 302
-      puts "\n[DEBUG] SessionsControllerTest#test_new"
-      puts "[DEBUG] Response status: #{response.status}"
-      puts "[DEBUG] Redirect location: #{response.location}"
-      puts "[DEBUG] Request path: #{request.path}"
-      puts "[DEBUG] Request host: #{request.host}"
-      puts "[DEBUG] Cookies before: #{cookies.to_hash.inspect}"
-      puts "[DEBUG] Session: #{session.to_hash.inspect}"
-    end
     assert_response :success
   end
 

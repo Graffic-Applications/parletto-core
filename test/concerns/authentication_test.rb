@@ -14,15 +14,6 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
 
   test "should allow unauthenticated access to login page" do
     get new_session_path
-    if response.status == 302
-      puts "\n[DEBUG] AuthenticationTest#test_should_allow_unauthenticated_access_to_login_page"
-      puts "[DEBUG] Response status: #{response.status}"
-      puts "[DEBUG] Redirect location: #{response.location}"
-      puts "[DEBUG] Request path: #{request.path}"
-      puts "[DEBUG] Request host: #{request.host}"
-      puts "[DEBUG] Cookies: #{cookies.to_hash.inspect}"
-      puts "[DEBUG] Session: #{session.to_hash.inspect}"
-    end
     assert_response :success
   end
 
