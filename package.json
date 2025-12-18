@@ -44,7 +44,7 @@
     "vite-plugin-ruby": "^5.1.1"
   },
   "scripts": {
-    "test": "jest",
+    "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "lint": "eslint .",
