@@ -50,8 +50,8 @@ function isUserPhotoPath(pathname) {
 }
 
 function isOrgFilePath(pathname) {
-  // Org files: /:org_id/files/:suffix
-  return /^\/\d+\/files\/.+/.test(pathname);
+  // Org files: /organizations/:org_id/files/:suffix
+  return /^\/organizations\/\d+\/files\/.+/.test(pathname);
 }
 
 function isOrgIconPath(pathname) {
@@ -60,8 +60,8 @@ function isOrgIconPath(pathname) {
 }
 
 function extractOrgIdFromPath(pathname) {
-  // Message/file attachments: /:org_id/files/:suffix
-  const files = pathname.match(/^\/(\d+)\/files\//);
+  // Message/file attachments: /organizations/:org_id/files/:suffix
+  const files = pathname.match(/^\/organizations\/(\d+)\/files\//);
   if (files) return Number(files[1]);
 
   // Org icons: /organizations/:id/icons/:suffix
@@ -240,22 +240,6 @@ export default {
     console.log(`[R2] Fetching key: ${key}`);
 
     let obj = await bucket.get(key);
-
-    // Fallback: if path has "users/" prefix but file not found, try without it
-    // This handles old blob keys that don't have the "users" prefix
-    if (!obj && isUserPhotoPath(pathname)) {
-      const fallbackKey = key.replace(/^users\//, "");
-      if (fallbackKey !== key) {
-        console.log(
-          `[R2] Fallback: trying key without "users/" prefix: ${fallbackKey}`
-        );
-        obj = await bucket.get(fallbackKey);
-        if (obj) {
-          key = fallbackKey; // Use the actual key for cache storage
-          console.log(`[R2] Found with fallback key: ${key}`);
-        }
-      }
-    }
 
     if (!obj) {
       console.log(`[R2] Not found: ${key}`);

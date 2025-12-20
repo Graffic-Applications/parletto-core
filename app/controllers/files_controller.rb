@@ -21,10 +21,10 @@ class FilesController < ApplicationController
       return render_error(errors: "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB", status: :unprocessable_entity)
     end
 
-    # Generate storage key at {organization_id}/files/{random_id}
+    # Generate storage key at organizations/{organization_id}/files/{random_id}
     file_extension = File.extname(file.original_filename)
     random_id = SecureRandom.alphanumeric(28)
-    storage_key = "#{@organization.id}/files/#{random_id}#{file_extension}"
+    storage_key = "organizations/#{@organization.id}/files/#{random_id}#{file_extension}"
 
     # Calculate file metadata
     file.rewind if file.respond_to?(:rewind)
@@ -88,10 +88,13 @@ class FilesController < ApplicationController
         GlobalID::Locator.locate_signed(sgid, for: "ActiveStorage::Blob")
       else
         # Find blob by key (for old attachments without SGID)
-        # Extract just the key part (e.g., "6/files/RWbpl0PO81rwpuGUctB1IX6KnXpY.pdf")
-        # Remove organization prefix if present in the key
-        clean_key = blob_key.sub(/^#{@organization.id}\/files\//, "#{@organization.id}/files/")
-        ActiveStorage::Blob.find_by(key: clean_key)
+        # Try the key as-is first (handles full keys: organizations/{org_id}/files/...)
+        blob = ActiveStorage::Blob.find_by(key: blob_key)
+        # If not found and key doesn't start with organizations/, it might be just a filename
+        if !blob && !blob_key.start_with?("organizations/")
+          blob = ActiveStorage::Blob.find_by(key: "organizations/#{@organization.id}/files/#{blob_key}")
+        end
+        blob
       end
 
       unless blob
@@ -99,7 +102,7 @@ class FilesController < ApplicationController
       end
 
       # Verify the blob belongs to this organization (check key prefix)
-      unless blob.key.start_with?("#{@organization.id}/files/")
+      unless blob.key.start_with?("organizations/#{@organization.id}/files/")
         return render_error(errors: "You don't have permission to access this file", status: :forbidden)
       end
 
@@ -129,7 +132,7 @@ class FilesController < ApplicationController
     end
 
     # Verify the blob belongs to this organization (check key prefix)
-    unless blob.key.start_with?("#{@organization.id}/files/")
+    unless blob.key.start_with?("organizations/#{@organization.id}/files/")
       return render_error(errors: "You don't have permission to delete this file", status: :forbidden)
     end
 

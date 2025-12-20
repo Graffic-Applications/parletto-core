@@ -160,10 +160,8 @@ class PresignedUrlService
 
     # Get the service from the blob's service_name
     blob_service = blob.service if blob.respond_to?(:service)
-    # Normalize key to ensure it has the "users" prefix for CDN URLs
-    normalized_key = normalize_user_photo_key(key: blob.key, user_id: user.id)
     url =
-      generate_cdn_url(key: normalized_key) ||
+      generate_cdn_url(key: blob.key) ||
       generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service, use_cache: use_cache)
     { url: url } if url
   end

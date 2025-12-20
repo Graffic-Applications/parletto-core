@@ -44,17 +44,32 @@ module Api
       end
 
       def upload_icon
-        if params[:icon].present?
-          @organization.icon.attach(params[:icon])
-          if @organization.icon.attached?
-            url = PresignedUrlService.generate_for_organization_icon(organization: @organization)&.dig(:url)
-            render json: { success: true, icon_url: url }
-          else
-            render json: { errors: [ "Failed to upload icon" ] }, status: :unprocessable_entity
-          end
-        else
-          render json: { errors: [ "No icon provided" ] }, status: :unprocessable_entity
+        unless params[:icon].present?
+          return render json: { errors: [ "No icon provided" ] }, status: :unprocessable_entity
         end
+
+        service = ActiveStorageUploadService.new(
+          record: @organization,
+          attachment_name: :icon,
+          file: params[:icon],
+          max_size: 5.megabytes,
+          allowed_content_types: [ "image/*" ],
+          key_prefix: "organizations/#{@organization.id}",
+          key_folder: "icons",
+          generate_url: true,
+          url_service: PresignedUrlService,
+          wait_for_upload: true
+        )
+
+        result = service.upload
+
+        render json: { success: true, icon_url: result[:url] }
+      rescue ActiveStorageUploadService::ValidationError => e
+        render json: { errors: [ e.message ] }, status: :unprocessable_entity
+      rescue ActiveStorageUploadService::UploadError => e
+        Rails.logger.error "Failed to upload icon: #{e.message}"
+        Rails.logger.error e.backtrace.join("\n")
+        render json: { errors: [ e.message ] }, status: :unprocessable_entity
       end
 
       def members

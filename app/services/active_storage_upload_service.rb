@@ -121,8 +121,13 @@ class ActiveStorageUploadService
     Rails.logger.info "Blob saved with auto-generated key: #{blob.key}"
 
     # Update key to our custom value
-    blob.update_column(:key, custom_key)
+    # Use update! to ensure validations pass (key must be unique)
+    blob.update!(key: custom_key)
     blob.reload
+
+    unless blob.key == custom_key
+      raise UploadError, "Failed to update blob key. Expected: #{custom_key}, Got: #{blob.key}"
+    end
 
     Rails.logger.info "Blob reloaded with custom key: #{blob.key}"
 

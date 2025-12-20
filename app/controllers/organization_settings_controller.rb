@@ -40,7 +40,7 @@ class OrganizationSettingsController < ApplicationController
       file: params[:icon],
       max_size: 5.megabytes,
       allowed_content_types: [ "image/*" ],
-      key_prefix: @organization.id.to_s,
+      key_prefix: "organizations/#{@organization.id}",
       key_folder: "icons",
       generate_url: true,
       url_service: PresignedUrlService,
