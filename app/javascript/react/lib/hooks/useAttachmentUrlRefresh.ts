@@ -100,6 +100,7 @@ export function useAttachmentUrlRefresh({
           organizationId,
           sgid: sgid || undefined,
           blobKey: blobKey || undefined,
+          currentUrl: originalUrl,
         });
 
         if (freshUrl) {
@@ -152,6 +153,7 @@ export function useAttachmentUrlRefresh({
           organizationId,
           sgid: sgid || undefined,
           blobKey: blobKey || undefined,
+          currentUrl: originalUrl,
         });
 
         if (freshUrl) {
@@ -204,6 +206,7 @@ export function useAttachmentUrlRefresh({
           organizationId,
           sgid: sgid || undefined,
           blobKey: blobKey || undefined,
+          currentUrl: originalUrl,
         });
 
         if (freshUrl) {
@@ -254,6 +257,7 @@ export function useAttachmentUrlRefresh({
           organizationId,
           sgid: sgid || undefined,
           blobKey: blobKey || undefined,
+          currentUrl: originalUrl,
         });
 
         if (freshUrl) {
@@ -326,10 +330,11 @@ export function useAttachmentUrlRefresh({
           organizationId,
           sgid: sgid || undefined,
           blobKey: blobKey || undefined,
+          currentUrl: href,
         });
 
         if (freshUrl) {
-          // Open the fresh URL in a new tab
+          // Open the URL (cookie refreshed; URL is static/cacheable)
           window.open(freshUrl, "_blank");
         } else {
           throw new Error("Failed to get download URL");

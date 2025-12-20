@@ -1,4 +1,20 @@
 class PresignedUrlService
+  # Generate a static, cacheable CDN URL for an object key.
+  #
+  # Requires credentials:
+  #   asset_cookie:
+  #     cdn_host: assets.<your-domain>.com
+  #
+  # Example:
+  #   key: "3/files/abc.png" -> "https://assets.<your-domain>.com/3/files/abc.png"
+  def self.generate_cdn_url(key:)
+    host = AssetCookieService.cdn_host
+    return nil if host.blank?
+
+    key = key.to_s.sub(%r{^/}, "")
+    "https://#{host}/#{key}"
+  end
+
   # Generate and cache a presigned GET URL for a given object key.
   # Caches by storage bucket + key + expiry window to avoid repeated signing.
   # Cache duration is slightly less than the requested expiry to minimize stale entries.
@@ -95,7 +111,7 @@ class PresignedUrlService
     return nil unless organization.icon.attached?
 
     blob = organization.icon.blob
-    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
+    url = generate_cdn_url(key: blob.key) || generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload)
     { url: url } if url
   end
 
@@ -105,7 +121,7 @@ class PresignedUrlService
     blob = user.photo.blob
     # Get the service from the blob's service_name
     blob_service = blob.service if blob.respond_to?(:service)
-    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service)
+    url = generate_cdn_url(key: blob.key) || generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service)
     { url: url } if url
   end
 
@@ -120,7 +136,9 @@ class PresignedUrlService
 
     # Get the service from the blob's service_name
     blob_service = blob.service if blob.respond_to?(:service)
-    url = generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service, use_cache: use_cache)
+    url =
+      generate_cdn_url(key: blob.key) ||
+      generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service, use_cache: use_cache)
     { url: url } if url
   end
 end

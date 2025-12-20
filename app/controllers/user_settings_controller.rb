@@ -47,7 +47,7 @@ class UserSettingsController < ApplicationController
       file: params[:photo],
       max_size: 5.megabytes,
       allowed_content_types: [ "image/*" ],
-      key_prefix: current_user.id.to_s,
+      key_prefix: "users/#{current_user.id}",
       key_folder: "photos",
       generate_url: true,
       url_service: PresignedUrlService,

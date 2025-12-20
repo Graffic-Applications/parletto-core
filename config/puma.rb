@@ -29,7 +29,16 @@ threads_count = ENV.fetch("RAILS_MAX_THREADS", 3)
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
-port ENV.fetch("PORT", 3000)
+# In development, use HTTPS if local certs exist (generated via mkcert).
+key_file = File.expand_path("../localhost-key.pem", __dir__)
+cert_file = File.expand_path("../localhost.pem", __dir__)
+
+if File.exist?(key_file) && File.exist?(cert_file) && ENV.fetch("RAILS_ENV", "development") == "development"
+  ssl_port = ENV.fetch("PORT", 3000)
+  bind "ssl://0.0.0.0:#{ssl_port}?key=#{key_file}&cert=#{cert_file}&verify_mode=none"
+else
+  port ENV.fetch("PORT", 3000)
+end
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart

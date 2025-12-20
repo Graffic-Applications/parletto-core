@@ -12,12 +12,19 @@ Rails.application.configure do
     policy.base_uri    :self
     policy.form_action :self
 
-    # Images: Allow self, data URIs, and R2 storage
-    # R2 uses *.r2.cloudflarestorage.com for presigned URLs
-    policy.img_src     :self, :data, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com"
+    # Get CDN host from credentials for CSP (e.g., "assets.example.com")
+    cdn_host = Rails.application.credentials.dig(:asset_cookie, :cdn_host)
+    cdn_domain = cdn_host&.split(".")&.last(2)&.join(".") # Extract base domain
+
+    # Images: Allow self, data URIs, assets CDN, and R2 storage (fallback)
+    img_sources = [ :self, :data, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
+    img_sources << "https://*.#{cdn_domain}" if cdn_domain
+    policy.img_src(*img_sources)
 
     # Media: Same as images for audio/video attachments
-    policy.media_src   :self, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com"
+    media_sources = [ :self, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
+    media_sources << "https://*.#{cdn_domain}" if cdn_domain
+    policy.media_src(*media_sources)
 
     # Scripts: Allow self with nonce support
     policy.script_src  :self
@@ -37,10 +44,22 @@ Rails.application.configure do
       # Allow Vite dev server for hot module replacement
       vite_host = "http://#{ViteRuby.config.host_with_port}"
       vite_ws = "ws://#{ViteRuby.config.host_with_port}"
+      vite_wss = "wss://#{ViteRuby.config.host_with_port}"
+
+      # Allow tunnel host for WebSocket connections (including Vite port for HMR)
+      dev_host = ENV["DEV_HOST"] || Rails.application.credentials.dig(:dev_host)
+      vite_port = ViteRuby.config.port
+
+      connect_sources = [ :self, "ws://localhost:*", "wss://localhost:*", vite_host, vite_ws, vite_wss ]
+      if dev_host
+        connect_sources << "wss://#{dev_host}"
+        connect_sources << "https://#{dev_host}"
+        connect_sources << "wss://#{dev_host}:#{vite_port}"  # Vite HMR via tunnel
+      end
 
       policy.script_src  :self, :unsafe_eval, vite_host
       policy.style_src   :self, :unsafe_inline, "https://cdn.jsdelivr.net", vite_host
-      policy.connect_src :self, "ws://localhost:*", "wss://localhost:*", vite_host, vite_ws
+      policy.connect_src(*connect_sources)
     end
 
     # Test environment: Allow blob for test scripts
@@ -48,9 +67,11 @@ Rails.application.configure do
       policy.script_src :self, :blob
     end
 
-    # Production: Allow WebSocket connections to the app domain
+    # Production: Allow WebSocket connections to the app domain and CDN
     if Rails.env.production?
-      policy.connect_src :self, "wss://*", "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com"
+      connect_sources = [ :self, "wss://*", "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
+      connect_sources << "https://*.#{cdn_domain}" if cdn_domain
+      policy.connect_src(*connect_sources)
     end
 
     # Uncomment to report CSP violations to a specific endpoint

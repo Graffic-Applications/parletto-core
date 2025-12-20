@@ -1,0 +1,17 @@
+# Cloudflare Tunnel Configuration Example
+#
+# Copy this file to ~/.cloudflared/config.yml after creating your tunnel.
+# See README.md for setup instructions.
+#
+# To get your tunnel ID:
+#   cloudflared tunnel list
+#
+tunnel: <TUNNEL_ID>
+credentials-file: ~/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  - hostname: dev.<your-domain>.com
+    service: https://localhost:3000
+    originRequest:
+      noTLSVerify: true
+  - service: http_status:404

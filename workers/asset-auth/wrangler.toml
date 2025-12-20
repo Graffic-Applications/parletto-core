@@ -1,0 +1,70 @@
+name = "parletto-asset-auth"
+main = "src/index.js"
+compatibility_date = "2025-12-18"
+
+[observability]
+enabled = false
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[observability.traces]
+enabled = false
+persist = true
+head_sampling_rate = 1
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Architecture
+# ─────────────────────────────────────────────────────────────────────────────
+# R2 buckets are PRIVATE (no public access, no custom domain on the bucket).
+# This Worker sits in front of R2 and:
+#   1. Validates the parletto_assets signed cookie
+#   2. Routes to the correct bucket based on path pattern
+#   3. Checks org membership for org-scoped assets
+#   4. Uses the Cache API to store assets at the edge
+#
+# A single custom domain (e.g., assets.<your-domain>.com) routes to this Worker.
+# The Worker determines which bucket to use based on the request path:
+#   - /users/:id/photos/* → USER_PHOTOS_BUCKET
+#   - /:org_id/files/*    → ORG_BUCKET
+#   - /organizations/:id/icons/* → ORG_BUCKET
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Routes (configure via Cloudflare dashboard or wrangler)
+# ─────────────────────────────────────────────────────────────────────────────
+# Example route:
+#
+# [[routes]]
+# pattern = "assets.<your-domain>.com/*"
+# zone_name = "<your-domain>.com"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Bindings
+# ─────────────────────────────────────────────────────────────────────────────
+# Configure these in the Cloudflare dashboard or via `wrangler secret put`.
+#
+# Required secrets:
+#   COOKIE_SECRET - Must match Rails credentials asset_cookie.secret
+#
+# Required R2 bucket bindings:
+#   ORG_BUCKET         - organizations-<env> bucket
+#   USER_PHOTOS_BUCKET - users-<env> bucket
+
+# R2 Bucket bindings
+[[r2_buckets]]
+binding = "ORG_BUCKET"
+bucket_name = "dev-organizations"
+
+[[r2_buckets]]
+binding = "USER_PHOTOS_BUCKET"
+bucket_name = "dev-users"
+
+[vars]
+# Environment variables (non-secret) can go here.
+# COOKIE_SECRET should be set as a secret, not here.
+
+

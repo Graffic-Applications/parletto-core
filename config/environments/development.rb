@@ -3,6 +3,12 @@ require "active_support/core_ext/integer/time"
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 
+  # Allow Cloudflare Tunnel hostname for local development
+  # Set DEV_HOST env var or configure in credentials to use a tunnel
+  if (dev_host = ENV["DEV_HOST"] || Rails.application.credentials.dig(:dev_host))
+    config.hosts << dev_host
+  end
+
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 

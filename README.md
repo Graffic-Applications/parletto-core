@@ -92,6 +92,58 @@ Before you begin, ensure you have the following installed:
 6. **Visit the application:**
    Open your browser and visit `http://localhost:3000`
 
+### HTTPS Local Development (Optional)
+
+If you want to test the CDN signed-cookie flow locally, you need HTTPS so cookies can be shared across domains.
+
+#### 1. Generate local SSL certificates with mkcert
+
+```bash
+# Install mkcert
+brew install mkcert
+mkcert -install
+
+# Generate certificates in project root
+mkcert localhost
+```
+
+This creates `localhost.pem` and `localhost-key.pem` in your project root. Puma will automatically detect these and serve HTTPS.
+
+#### 2. Set up Cloudflare Tunnel for local testing
+
+To test the full CDN flow, cookies must be shared between your app and assets subdomains (e.g., `dev.example.com` and `assets-dev.example.com`). This requires running your local app on a subdomain of your production domain.
+
+```bash
+# Install cloudflared
+brew install cloudflare/cloudflare/cloudflared
+
+# Login to Cloudflare (opens browser)
+cloudflared tunnel login
+
+# Create a named tunnel
+cloudflared tunnel create <tunnel-name>
+
+# Add DNS route (replace with your domain)
+cloudflared tunnel route dns <tunnel-name> dev.<your-domain>.com
+```
+
+Copy the example config to `~/.cloudflared/config.yml`:
+
+```bash
+cp cloudflared.config.example.yml ~/.cloudflared/config.yml
+# Edit with your tunnel ID and domain
+```
+
+Or create `~/.cloudflared/config.yml` manually (see `cloudflared.config.example.yml` for template).
+
+Run the tunnel:
+
+```bash
+cloudflared tunnel run <tunnel-name>
+```
+
+Then access your app at `https://dev.<your-domain>.com`. The CDN cookies will work because both `dev.<your-domain>.com` and `assets-dev.<your-domain>.com` share the `.<your-domain>.com` cookie domain.
+
 ### Quick Setup Script
 
 You can also use the setup script for a complete setup:
