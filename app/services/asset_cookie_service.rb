@@ -94,4 +94,3 @@ class AssetCookieService
     false
   end
 end
-

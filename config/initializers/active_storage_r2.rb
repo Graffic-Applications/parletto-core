@@ -1,15 +1,15 @@
-# Cloudflare R2 compatibility
-# We use pinned older versions of aws-sdk-s3 (1.170) and aws-sdk-core (3.211)
-# to avoid checksum compatibility issues with R2. Newer versions of the AWS SDK
-# try to use multiple checksum algorithms which R2 doesn't support.
+# Cloudflare R2 Compatibility Notes for Active Storage
 #
-# This initializer is kept for any future R2-specific configuration if needed.
+# The AWS SDK for Ruby v1.178.0+ defaults to CRC32 checksums for S3 uploads,
+# which conflicts with R2's S3 compatibility layer that doesn't support
+# multiple checksums.
+#
+# This is handled via storage.yml configuration:
+# - request_checksum_calculation: when_required
+# - response_checksum_validation: when_required
+#
+# These settings tell the AWS SDK to only calculate/validate checksums when
+# explicitly required, preventing the automatic CRC32 checksums that conflict
+# with the MD5 checksum Active Storage already sends.
 
-Rails.application.config.after_initialize do
-  service_name = Rails.application.config.active_storage.service
-  using_r2 = service_name == :r2 || (Rails.env.development? && Rails.application.credentials.dig(:r2, :bucket))
-
-  if using_r2
-    Rails.logger.info "R2 storage configured"
-  end
-end
+Rails.logger.info "[R2] Active Storage configured for R2 compatibility via storage.yml" if defined?(Rails.logger) && Rails.logger

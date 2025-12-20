@@ -44,9 +44,9 @@ gem "image_processing", "~> 1.2"
 gem "actiontext"
 
 # AWS SDK for S3-compatible storage (Cloudflare R2)
-# Pinned to older versions to avoid checksum compatibility issues with R2
-gem "aws-sdk-s3", "1.170", require: false
-gem "aws-sdk-core", "3.211"
+# Updated to >= 1.208.0 to fix CVE-2025-14762
+gem "aws-sdk-s3", ">= 1.208.0", require: false
+gem "aws-sdk-core", ">= 3.234.0"
 
 # Use Tailwind CSS for styling [https://github.com/rails/tailwindcss-rails]
 gem "tailwindcss-rails"

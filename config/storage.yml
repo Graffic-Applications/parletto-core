@@ -8,9 +8,9 @@ local:
 
 # Use bin/rails credentials:edit to set the R2 secrets (as r2:access_key_id|secret_access_key|bucket|endpoint)
 # Cloudflare R2 configuration (S3-compatible)
-# Note: We use pinned older AWS SDK versions (aws-sdk-s3 1.170, aws-sdk-core 3.211)
-# to avoid checksum compatibility issues with R2. Newer SDK versions use multiple
-# checksum algorithms that R2 doesn't support.
+# Note: Newer AWS SDK versions (1.178.0+) default to CRC32 checksums which R2 doesn't support.
+# We set request_checksum_calculation to WHEN_REQUIRED to prevent automatic CRC32 checksums
+# that conflict with the MD5 checksum Active Storage already sends.
 r2:
   service: S3
   access_key_id: <%= Rails.application.credentials.dig(:r2, :access_key_id) %>
@@ -19,6 +19,8 @@ r2:
   bucket: <%= Rails.application.credentials.dig(:r2, :bucket) %>
   endpoint: <%= Rails.application.credentials.dig(:r2, :endpoint) %>
   force_path_style: true
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required
 
 r2_user_photos:
   service: S3
@@ -28,3 +30,5 @@ r2_user_photos:
   bucket: <%= Rails.application.credentials.dig(:r2_user_photos, :bucket) || Rails.application.credentials.dig(:r2, :bucket) %>
   endpoint: <%= Rails.application.credentials.dig(:r2_user_photos, :endpoint) || Rails.application.credentials.dig(:r2, :endpoint) %>
   force_path_style: true
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required
