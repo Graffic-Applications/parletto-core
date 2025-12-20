@@ -16,17 +16,32 @@ module Api
       end
 
       def upload_photo
-        if params[:photo].present?
-          current_user.photo.attach(params[:photo])
-          if current_user.photo.attached?
-            url = PresignedUrlService.generate_for_user_photo(user: current_user)&.dig(:url)
-            render json: { success: true, photo_url: url }
-          else
-            render json: { errors: [ "Failed to upload photo" ] }, status: :unprocessable_entity
-          end
-        else
-          render json: { errors: [ "No photo provided" ] }, status: :unprocessable_entity
+        if params[:photo].blank?
+          return render json: { errors: [ "No photo provided" ] }, status: :unprocessable_entity
         end
+
+        service = ActiveStorageUploadService.new(
+          record: current_user,
+          attachment_name: :photo,
+          file: params[:photo],
+          max_size: 5.megabytes,
+          allowed_content_types: [ "image/*" ],
+          key_prefix: "users/#{current_user.id}",
+          key_folder: "photos",
+          generate_url: true,
+          url_service: PresignedUrlService,
+          wait_for_upload: true
+        )
+
+        result = service.upload
+
+        render json: { success: true, photo_url: result[:url] }
+      rescue ActiveStorageUploadService::ValidationError => e
+        render json: { errors: [ e.message ] }, status: :unprocessable_entity
+      rescue ActiveStorageUploadService::UploadError => e
+        Rails.logger.error "Failed to upload photo: #{e.message}"
+        Rails.logger.error e.backtrace.join("\n")
+        render json: { errors: [ e.message ] }, status: :unprocessable_entity
       end
 
       private

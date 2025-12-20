@@ -1,6 +1,13 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { User } from '../types';
-import { usersService } from '../lib/services/users';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
+import { User } from "../types";
+import { usersService } from "../lib/services/users";
+import { assetAuthService } from "../lib/services/assetAuth";
 
 interface AuthContextType {
   user: User | null;
@@ -15,12 +22,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const issueAssetCookie = async () => {
+    try {
+      await assetAuthService.issueAssetCookie();
+    } catch (error) {
+      // Not fatal; attachments will fail closed and retry later.
+      console.warn("Failed to issue asset cookie:", error);
+    }
+  };
+
   const refreshUser = async () => {
     try {
       const response = await usersService.current();
       setUser(response.user);
+      if (response.user) {
+        await issueAssetCookie();
+      }
     } catch (error) {
-      console.error('Failed to fetch current user:', error);
+      console.error("Failed to fetch current user:", error);
       setUser(null);
     } finally {
       setLoading(false);
@@ -30,6 +49,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     refreshUser();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    // Refresh the asset cookie periodically (server-side expiry is 24h).
+    const interval = window.setInterval(() => {
+      void issueAssetCookie();
+    }, 12 * 60 * 60 * 1000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{ user, loading, setUser, refreshUser }}>
@@ -41,8 +73,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 };
-

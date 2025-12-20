@@ -10,26 +10,38 @@ class FilesController < ApplicationController
 
   # POST /organizations/:organization_id/files
   def create
+    Rails.logger.info "[FILES] ========== CREATE ACTION STARTED =========="
+    Rails.logger.info "[FILES] Params: #{params.keys.inspect}"
+
     file = params[:file]
 
     unless file
+      Rails.logger.info "[FILES] No file provided"
       return render_error(errors: "No file provided", status: :unprocessable_entity)
     end
+
+    Rails.logger.info "[FILES] File received: #{file.original_filename}, size: #{file.size}, content_type: #{file.content_type}"
 
     # Validate file size
     if file.size > ApplicationConstants::MAX_FILE_SIZE
       return render_error(errors: "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB", status: :unprocessable_entity)
     end
 
+    Rails.logger.info "[FILES] Starting upload for #{file.original_filename}"
+
     # Generate storage key at {organization_id}/files/{random_id}
     file_extension = File.extname(file.original_filename)
     random_id = SecureRandom.alphanumeric(28)
     storage_key = "#{@organization.id}/files/#{random_id}#{file_extension}"
 
+    Rails.logger.info "[FILES] Generated storage key: #{storage_key}"
+
     # Calculate file metadata
     file.rewind if file.respond_to?(:rewind)
     checksum = Digest::MD5.base64digest(file.read)
     file.rewind if file.respond_to?(:rewind)
+
+    Rails.logger.info "[FILES] Calculated checksum: #{checksum}"
 
     # Create blob with custom key
     blob = ActiveStorage::Blob.new(
@@ -40,16 +52,24 @@ class FilesController < ApplicationController
       service_name: Rails.application.config.active_storage.service.to_s
     )
 
+    Rails.logger.info "[FILES] Created blob object, service_name: #{blob.service_name}"
+
     # Save blob (auto-generates key)
     blob.save!
+
+    Rails.logger.info "[FILES] Saved blob with id: #{blob.id}, auto-generated key: #{blob.key}"
 
     # Update key to our custom value
     blob.update_column(:key, storage_key)
     blob.reload
 
+    Rails.logger.info "[FILES] Updated blob key to: #{blob.key}"
+
     # Upload file to R2
     file.rewind if file.respond_to?(:rewind)
+    Rails.logger.info "[FILES] Starting upload to R2..."
     blob.upload(file)
+    Rails.logger.info "[FILES] Upload complete"
 
     # Generate presigned URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)
@@ -67,8 +87,10 @@ class FilesController < ApplicationController
       byte_size: blob.byte_size
     }, status: :created
   rescue StandardError => e
-    Rails.logger.error "File upload failed: #{e.message}"
-    Rails.logger.error e.backtrace.join("\n")
+    Rails.logger.error "[FILES] ========== UPLOAD FAILED =========="
+    Rails.logger.error "[FILES] Error class: #{e.class}"
+    Rails.logger.error "[FILES] Error message: #{e.message}"
+    Rails.logger.error "[FILES] Backtrace:\n#{e.backtrace.first(15).join("\n")}"
     render_error(errors: "Failed to upload file: #{e.message}", status: :unprocessable_entity)
   end
 

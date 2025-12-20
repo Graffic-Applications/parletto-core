@@ -88,6 +88,8 @@ Rails.application.routes.draw do
   # API routes
   namespace :api do
     namespace :v1 do
+      post "auth/asset_token", to: "asset_auth#asset_token"
+
       get "users/current", to: "users#current"
       patch "users/current", to: "users#update"
       post "users/current/photo", to: "users#upload_photo"
