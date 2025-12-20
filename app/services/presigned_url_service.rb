@@ -107,6 +107,30 @@ class PresignedUrlService
     nil
   end
 
+
+  # Normalize user photo key to ensure it has the "users" prefix
+  # Handles cases where blob keys might be stored as "8/photos/..." instead of "users/8/photos/..."
+  def self.normalize_user_photo_key(key:, user_id:)
+    return key if key.blank?
+
+    # If key already starts with "users/", return as-is
+    return key if key.start_with?("users/")
+
+    # If key starts with just the user_id (e.g., "8/photos/..."), add "users/" prefix
+    if key.match?(%r{^#{user_id}/})
+      return "users/#{key}"
+    end
+
+    # Otherwise, try to extract user_id from key pattern like "8/photos/..."
+    match = key.match(%r{^(\d+)/photos/})
+    if match
+      return "users/#{key}"
+    end
+
+    # If we can't determine, return as-is (will likely fail auth but preserves original behavior)
+    key
+  end
+
   def self.generate_for_organization_icon(organization:, wait_for_upload: false)
     return nil unless organization.icon.attached?
 
@@ -136,8 +160,10 @@ class PresignedUrlService
 
     # Get the service from the blob's service_name
     blob_service = blob.service if blob.respond_to?(:service)
+    # Normalize key to ensure it has the "users" prefix for CDN URLs
+    normalized_key = normalize_user_photo_key(key: blob.key, user_id: user.id)
     url =
-      generate_cdn_url(key: blob.key) ||
+      generate_cdn_url(key: normalized_key) ||
       generate_presigned_get_url(key: blob.key, wait_for_upload: wait_for_upload, service: blob_service, use_cache: use_cache)
     { url: url } if url
   end

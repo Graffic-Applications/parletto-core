@@ -236,10 +236,27 @@ export default {
     // ─────────────────────────────────────────────────────────────────────────
     // 4. Cache miss: fetch from R2 bucket
     // ─────────────────────────────────────────────────────────────────────────
-    const key = pathname.replace(/^\//, "");
+    let key = pathname.replace(/^\//, "");
     console.log(`[R2] Fetching key: ${key}`);
 
-    const obj = await bucket.get(key);
+    let obj = await bucket.get(key);
+
+    // Fallback: if path has "users/" prefix but file not found, try without it
+    // This handles old blob keys that don't have the "users" prefix
+    if (!obj && isUserPhotoPath(pathname)) {
+      const fallbackKey = key.replace(/^users\//, "");
+      if (fallbackKey !== key) {
+        console.log(
+          `[R2] Fallback: trying key without "users/" prefix: ${fallbackKey}`
+        );
+        obj = await bucket.get(fallbackKey);
+        if (obj) {
+          key = fallbackKey; // Use the actual key for cache storage
+          console.log(`[R2] Found with fallback key: ${key}`);
+        }
+      }
+    }
+
     if (!obj) {
       console.log(`[R2] Not found: ${key}`);
       return addCorsHeaders(
