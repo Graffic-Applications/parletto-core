@@ -220,4 +220,3 @@ export const useNotificationHandlers = <T extends Message>({
     handleNotification,
   };
 };
-
