@@ -8,6 +8,8 @@ This guide covers deploying Parletto Core to production using various methods.
 - [Environment Variables](#environment-variables)
 - [Required Services](#required-services)
 - [Optional Services](#optional-services)
+  - [Cloudflare R2 (File Storage)](#cloudflare-r2-file-storage)
+  - [Cloudflare Worker (Asset CDN)](#cloudflare-worker-asset-cdn)
 - [Kamal Deployment (Docker)](#kamal-deployment-docker)
 - [Docker Compose](#docker-compose)
 - [Platform-as-a-Service](#platform-as-a-service)
@@ -95,6 +97,69 @@ For production file storage, configure Cloudflare R2:
      bucket: your-bucket-name
      endpoint: https://your-account-id.r2.cloudflarestorage.com
    ```
+
+### Cloudflare Worker (Asset CDN)
+
+The Worker serves private assets from R2 with CDN caching. Deploy it after setting up R2:
+
+1. **Install Wrangler CLI** (if not already installed):
+
+   ```bash
+   npm install -g wrangler
+   # or
+   brew install cloudflare/cloudflare/wrangler
+   ```
+
+2. **Navigate to Worker directory**:
+
+   ```bash
+   cd workers/asset-auth
+   ```
+
+3. **Deploy the Worker**:
+
+   ```bash
+   npx wrangler deploy
+   ```
+
+4. **Configure R2 bucket bindings** (if not already in `wrangler.toml`):
+
+   ```bash
+   # Via dashboard: Workers & Pages → Your Worker → Settings → Bindings
+   # Or add to wrangler.toml:
+   # [[r2_buckets]]
+   # binding = "ORG_BUCKET"
+   # bucket_name = "organizations-prod"
+   #
+   # [[r2_buckets]]
+   # binding = "USER_PHOTOS_BUCKET"
+   # bucket_name = "users-prod"
+   ```
+
+5. **Set the cookie secret** (must match Rails credentials):
+
+   ```bash
+   npx wrangler secret put COOKIE_SECRET
+   # Paste the same value as asset_cookie.secret from Rails credentials
+   ```
+
+6. **Configure custom domain route**:
+
+   - In Cloudflare dashboard: Workers & Pages → Your Worker → Settings → Routes
+   - Add route: `assets.<your-domain>.com/*` → Your Worker
+   - Or add to `wrangler.toml`:
+     ```toml
+     [[routes]]
+     pattern = "assets.<your-domain>.com/*"
+     zone_name = "<your-domain>.com"
+     ```
+
+7. **Verify deployment**:
+   - Check Worker logs in Cloudflare dashboard
+   - Test asset URL: `https://assets.<your-domain>.com/<org-id>/files/<key>`
+   - Should return 401 if no cookie, 200 if authenticated
+
+**Note**: The Worker must be deployed and configured before assets will work via the CDN. Until then, the app falls back to presigned URLs.
 
 ### SMTP (Email)
 
@@ -400,6 +465,41 @@ cp storage/production.sqlite3 backups/production-$(date +%Y%m%d).sqlite3
 2. **Verify storage directory** permissions
 3. **Check disk space**
 4. **Review Active Storage logs**
+
+### Asset CDN Not Working (403/401 Errors)
+
+1. **Verify Worker is deployed**:
+
+   ```bash
+   cd workers/asset-auth
+   npx wrangler deploy
+   ```
+
+2. **Check cookie secret matches**:
+
+   - Worker secret: `npx wrangler secret list`
+   - Rails credentials: `bin/rails credentials:show --environment production`
+   - Both should have the same `asset_cookie.secret` value
+
+3. **Verify R2 bucket bindings**:
+
+   - Check `wrangler.toml` has `[[r2_buckets]]` sections
+   - Or verify in Cloudflare dashboard: Workers & Pages → Settings → Bindings
+
+4. **Check custom domain route**:
+
+   - Verify route exists: `assets.<your-domain>.com/*` → Your Worker
+   - DNS should point to Cloudflare (orange cloud enabled)
+
+5. **Review Worker logs**:
+
+   - Cloudflare dashboard → Workers & Pages → Your Worker → Logs
+   - Look for authentication errors or routing issues
+
+6. **Test cookie issuance**:
+   - Log in to your app
+   - Check browser DevTools → Application → Cookies
+   - Should see `parletto_assets` cookie with domain `.your-domain.com`
 
 ### Database Errors
 
