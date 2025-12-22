@@ -8,9 +8,6 @@ module MessagesHelper
     # Get the raw HTML which may contain unprocessed <action-text-attachment> tags
     html_content = content.to_s
 
-    # Use provided organization or fall back to current_organization if available
-    org = organization || (respond_to?(:current_organization) ? current_organization : nil)
-
     # Process <action-text-attachment> tags manually if they exist
     # ActionText stores these as custom elements that need to be converted to rendered partials
     if html_content.include?("<action-text-attachment")
@@ -36,8 +33,6 @@ module MessagesHelper
           next
         end
 
-        # Refresh R2 URL if needed (presigned URLs expire, so we need fresh ones)
-        url = refresh_r2_url_if_needed(url: url, sgid: sgid, organization: org) || url
 
         # Extract extension
         extension = filename.include?(".") ? filename.split(".").last.downcase : content_type.split("/").last
@@ -257,70 +252,5 @@ module MessagesHelper
   def top_reactions_for_message(message, limit = 5)
     grouped = reactions_for_message(message)
     grouped.sort_by { |r| -r[:count] }.first(limit)
-  end
-
-  # Refresh R2 presigned URL if the current URL is an R2 URL
-  # This ensures expired presigned URLs are replaced with fresh ones
-  def refresh_r2_url_if_needed(url:, sgid:, organization: nil)
-    return nil unless url.present?
-    return nil unless url.include?("r2.cloudflarestorage.com") || url.include?("cloudflarestorage.com")
-
-    blob = nil
-
-    # Try to locate blob from SGID first (preferred method)
-    if sgid.present?
-      begin
-        blob = GlobalID::Locator.locate_signed(sgid, for: "ActiveStorage::Blob")
-      rescue StandardError => e
-        Rails.logger.warn "Failed to locate blob from SGID: #{e.message}"
-      end
-    end
-
-    # If no blob from SGID, try to extract blob key from URL
-    # R2 URLs typically have the blob key in the path
-    # Use provided organization or fall back to current_organization if available
-    org = organization || (respond_to?(:current_organization) ? current_organization : nil)
-    if blob.nil? && org
-      blob_key = extract_blob_key_from_r2_url(url, org.id)
-      if blob_key
-        blob = ActiveStorage::Blob.find_by(key: blob_key)
-      end
-    end
-
-    # Generate fresh presigned URL if we found the blob
-    if blob
-      result = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: false, use_cache: false)
-      return result[:url] if result&.dig(:url)
-    end
-
-    nil
-  end
-
-  # Extract blob key from R2 URL
-  # R2 URLs typically look like: https://<account>.r2.cloudflarestorage.com/<bucket>/<key>
-  def extract_blob_key_from_r2_url(url, organization_id)
-    return nil unless url.present? && organization_id
-
-    # Try to match the blob key pattern: {organization_id}/files/{random_id}.{ext}
-    # The key should be in the URL path after the bucket name
-    uri = URI.parse(url) rescue nil
-    return nil unless uri
-
-    # Extract path and look for the organization prefix
-    path = uri.path.to_s
-    # Remove leading slash and bucket name if present
-    # Path might be: /bucket-name/{organization_id}/files/...
-    # or just: /{organization_id}/files/...
-    path_parts = path.split("/").reject(&:blank?)
-
-    # Find the index where organization_id appears
-    org_index = path_parts.index(organization_id.to_s)
-    return nil unless org_index
-
-    # Reconstruct the key from organization_id onwards
-    key_parts = path_parts[org_index..-1]
-    return nil if key_parts.empty?
-
-    key_parts.join("/")
   end
 end

@@ -236,7 +236,9 @@ export default {
     // ─────────────────────────────────────────────────────────────────────────
     // 4. Cache miss: fetch from R2 bucket
     // ─────────────────────────────────────────────────────────────────────────
-    let key = pathname.replace(/^\//, "");
+    let key = pathname
+      .replace(/^\//, "")
+      .replace(/^(users|organizations)\//, "");
     console.log(`[R2] Fetching key: ${key}`);
 
     let obj = await bucket.get(key);

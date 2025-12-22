@@ -2,7 +2,7 @@ class UserSettingsController < ApplicationController
   before_action :require_login
 
   def index
-    # Generate presigned GET URL for existing photo if available
+    # Generate CDN URL for existing photo if available
     @photo_url = if current_user.photo.attached?
       PresignedUrlService.generate_for_user_photo(user: current_user)
     end

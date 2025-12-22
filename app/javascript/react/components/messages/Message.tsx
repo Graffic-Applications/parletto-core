@@ -2,7 +2,6 @@ import React, { useRef, useState, useEffect } from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { useAttachmentUrlRefresh } from "../../lib/hooks/useAttachmentUrlRefresh";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { DeletedMessageDialog } from "../modals/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
@@ -58,13 +57,6 @@ export const Message: React.FC<MessageProps> = ({
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
 
-  // Refresh presigned URLs for attachments when they fail to load
-  const orgId = organizationId || contextOrg?.id || 0;
-  useAttachmentUrlRefresh({
-    messageId: message.id,
-    organizationId: orgId,
-    messageContentRef,
-  });
 
   // Set up image click handlers
   useEffect(() => {

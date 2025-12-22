@@ -16,13 +16,13 @@ Rails.application.configure do
     cdn_host = Rails.application.credentials.dig(:asset_cookie, :cdn_host)
     cdn_domain = cdn_host&.split(".")&.last(2)&.join(".") # Extract base domain
 
-    # Images: Allow self, data URIs, assets CDN, and R2 storage (fallback)
-    img_sources = [ :self, :data, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
+    # Images: Allow self, data URIs, and assets CDN
+    img_sources = [ :self, :data, :blob ]
     img_sources << "https://*.#{cdn_domain}" if cdn_domain
     policy.img_src(*img_sources)
 
     # Media: Same as images for audio/video attachments
-    media_sources = [ :self, :blob, "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
+    media_sources = [ :self, :blob ]
     media_sources << "https://*.#{cdn_domain}" if cdn_domain
     policy.media_src(*media_sources)
 
@@ -68,6 +68,7 @@ Rails.application.configure do
     end
 
     # Production: Allow WebSocket connections to the app domain and CDN
+    # Note: R2 URLs are still allowed in connect_src for file uploads (PUT requests)
     if Rails.env.production?
       connect_sources = [ :self, "wss://*", "https://*.r2.cloudflarestorage.com", "https://*.cloudflarestorage.com" ]
       connect_sources << "https://*.#{cdn_domain}" if cdn_domain

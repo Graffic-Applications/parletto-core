@@ -13,7 +13,7 @@ module Api
             content_type: params[:file].content_type
           )
 
-          url = PresignedUrlService.generate_for_file(blob: blob)&.dig(:url)
+          url = PresignedUrlService.generate_for_blob(blob: blob)&.dig(:url)
 
           render json: {
             success: true,

@@ -22,6 +22,8 @@ class FilesController < ApplicationController
     end
 
     # Generate storage key at organizations/{organization_id}/files/{random_id}
+    # Note: This key is stored in the database. When uploading to R2, we strip
+    # the "organizations/" prefix because the Worker expects keys without it.
     file_extension = File.extname(file.original_filename)
     random_id = SecureRandom.alphanumeric(28)
     storage_key = "organizations/#{@organization.id}/files/#{random_id}#{file_extension}"
@@ -48,10 +50,23 @@ class FilesController < ApplicationController
     blob.reload
 
     # Upload file to R2
+    # Note: The Worker strips "organizations/" prefix when fetching from R2,
+    # so we need to upload with the key without that prefix
     file.rewind if file.respond_to?(:rewind)
-    blob.upload(file)
+    r2_key = blob.key.sub(%r{^organizations/}, "")
+    Rails.logger.info "Attempting to upload file to service: #{blob.service_name}, database key: #{blob.key}, R2 key: #{r2_key}"
+    begin
+      # Temporarily update the key for upload, then restore it
+      original_key = blob.key
+      blob.update_column(:key, r2_key)
+      blob.upload(file)
+      blob.update_column(:key, original_key)
+      blob.reload
+      Rails.logger.info "File uploaded successfully to R2 with key: #{r2_key}, database key restored to: #{blob.key}"
 
-    # Generate presigned URL for the file
+    end
+
+    # Generate CDN URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)
 
     # Generate sgid (signed global ID) for ActionText
@@ -73,7 +88,7 @@ class FilesController < ApplicationController
   end
 
   # GET /organizations/:organization_id/files/download
-  # Generates a fresh presigned URL for a file identified by SGID or blob key
+  # Generates a CDN URL for a file identified by SGID or blob key
   def download
     sgid = params[:sgid]
     blob_key = params[:key]
@@ -90,10 +105,6 @@ class FilesController < ApplicationController
         # Find blob by key (for old attachments without SGID)
         # Try the key as-is first (handles full keys: organizations/{org_id}/files/...)
         blob = ActiveStorage::Blob.find_by(key: blob_key)
-        # If not found and key doesn't start with organizations/, it might be just a filename
-        if !blob && !blob_key.start_with?("organizations/")
-          blob = ActiveStorage::Blob.find_by(key: "organizations/#{@organization.id}/files/#{blob_key}")
-        end
         blob
       end
 
@@ -106,7 +117,7 @@ class FilesController < ApplicationController
         return render_error(errors: "You don't have permission to access this file", status: :forbidden)
       end
 
-      # Generate fresh presigned URL (don't use cache, generate new one)
+      # Generate CDN URL
       url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: false, use_cache: false)
 
       unless url&.dig(:url)
@@ -131,10 +142,10 @@ class FilesController < ApplicationController
       return render_error(errors: "File not found", status: :not_found)
     end
 
-    # Verify the blob belongs to this organization (check key prefix)
-    unless blob.key.start_with?("organizations/#{@organization.id}/files/")
-      return render_error(errors: "You don't have permission to delete this file", status: :forbidden)
-    end
+      # Verify the blob belongs to this organization (check key prefix)
+      unless blob.key.start_with?("organizations/#{@organization.id}/files/")
+        return render_error(errors: "You don't have permission to delete this file", status: :forbidden)
+      end
 
     # Purge the blob (deletes from R2 and removes blob record)
     blob.purge

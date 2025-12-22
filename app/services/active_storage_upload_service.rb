@@ -15,7 +15,7 @@ class ActiveStorageUploadService
   #   - key_prefix: Custom prefix for the storage key (default: "#{record.class.name.downcase}s/#{record.id}")
   #   - key_suffix: Custom suffix for the storage key (default: SecureRandom.alphanumeric(28))
   #   - purge_existing: Whether to purge existing attachments (default: true)
-  #   - generate_url: Whether to generate presigned URL after upload (default: false)
+  #   - generate_url: Whether to generate CDN URL after upload (default: false)
   #   - url_service: Service class to use for generating URLs (default: PresignedUrlService)
   #   - wait_for_upload: Whether to wait for upload before generating URL (default: false)
   def initialize(record:, attachment_name:, file:, **options)
@@ -43,7 +43,13 @@ class ActiveStorageUploadService
     attach_blob(blob)
 
     result = { blob: blob }
-    result[:url] = generate_url_for_blob(blob) if @options[:generate_url]
+    if @options[:generate_url]
+      url = generate_url_for_blob(blob)
+      result[:url] = url
+      if url.nil?
+        Rails.logger.warn "URL generation failed for blob #{blob.id}, but upload succeeded. CDN host may not be configured."
+      end
+    end
     result
   rescue StandardError => e
     Rails.logger.error "ActiveStorageUploadService failed: #{e.message}"
@@ -131,10 +137,63 @@ class ActiveStorageUploadService
 
     Rails.logger.info "Blob reloaded with custom key: #{blob.key}"
 
+    # Verify service is configured
+    service = blob.service
+    Rails.logger.info "Service class: #{service.class.name}, service_name: #{blob.service_name}"
+
     # Upload file
     @file.rewind if @file.respond_to?(:rewind)
-    blob.upload(@file)
-    Rails.logger.info "File uploaded successfully to key: #{blob.key}"
+    Rails.logger.info "Attempting to upload file to service: #{blob.service_name}, key: #{blob.key}, file size: #{@file.size} bytes"
+
+    begin
+      # Ensure file is readable
+      unless @file.respond_to?(:read)
+        raise UploadError, "File object does not support read operation"
+      end
+
+      @file.rewind if @file.respond_to?(:rewind)
+
+      # For organization files/icons, strip "organizations/" prefix when uploading to R2
+      # For user photos, strip "users/" prefix when uploading to R2
+      # The Worker expects keys without these prefixes, but we store them in the database
+      original_key = blob.key
+      r2_key = if blob.key.start_with?("organizations/")
+        blob.key.sub(%r{^organizations/}, "")
+      elsif blob.key.start_with?("users/")
+        blob.key.sub(%r{^users/}, "")
+      else
+        blob.key
+      end
+
+      # Temporarily update the key for upload if needed
+      if r2_key != original_key
+        Rails.logger.info "Uploading with R2 key: #{r2_key} (database key: #{original_key})"
+        blob.update_column(:key, r2_key)
+      end
+
+      blob.upload(@file)
+      Rails.logger.info "blob.upload() completed without exception for R2 key: #{r2_key}"
+
+      # Verify upload succeeded by checking if file exists in storage (use R2 key)
+      if service.respond_to?(:exist?)
+        exists = service.exist?(r2_key)
+        Rails.logger.info "File existence check for R2 key #{r2_key}: #{exists}"
+        unless exists
+          Rails.logger.error "Upload appeared to succeed but file does not exist in storage for R2 key: #{r2_key}"
+          raise UploadError, "File upload failed: file does not exist in storage after upload"
+        end
+      else
+        Rails.logger.warn "Service #{service.class.name} does not support exist? method, cannot verify upload"
+      end
+
+      # Note: We keep the R2 key in the blob for now. It will be restored to the full key
+      # after attachment, because ActiveStorage verifies file existence during attach()
+      # using the blob's key, and the file is stored in R2 with the R2 key (without "organizations/" or "users/" prefix)
+    rescue => e
+      Rails.logger.error "Upload failed for blob #{blob.id} (key: #{blob.key}): #{e.class}: #{e.message}"
+      Rails.logger.error e.backtrace.join("\n")
+      raise
+    end
 
     blob
   rescue => e
@@ -148,28 +207,58 @@ class ActiveStorageUploadService
   # @param blob [ActiveStorage::Blob] The blob to attach
   def attach_blob(blob)
     attachment = @record.send(@attachment_name)
+
+    # Check if this blob has an R2 key (without "organizations/" or "users/" prefix) that needs to be restored
+    # after attachment. ActiveStorage verifies file existence during attach(), so we need to
+    # attach with the R2 key, then restore the full key afterward.
+    current_key = blob.key
+    is_organization_file = !current_key.start_with?("organizations/") &&
+                          (current_key.match?(%r{^\d+/files/}) || current_key.match?(%r{^\d+/icons/}))
+    is_user_photo = !current_key.start_with?("users/") && current_key.match?(%r{^\d+/photos/})
+    needs_restore = is_organization_file || is_user_photo
+
+    if needs_restore
+      Rails.logger.info "Attaching blob to #{@attachment_name} with R2 key: #{blob.key} (will restore full key after attachment)"
+    else
+      Rails.logger.info "Attaching blob to #{@attachment_name} with key: #{blob.key}"
+    end
+
     attachment.attach(blob)
+    Rails.logger.info "Blob attached to #{@attachment_name}"
+
+    # Restore the full key if needed (attachment just stores blob_id, so restoring the key is safe)
+    if needs_restore
+      full_key = if is_organization_file
+        "organizations/#{blob.key}"
+      elsif is_user_photo
+        "users/#{blob.key}"
+      else
+        blob.key
+      end
+      blob.update_column(:key, full_key)
+      blob.reload
+      Rails.logger.info "Database key restored to: #{blob.key} after attachment"
+    end
 
     # Reload to ensure attachment is saved
     @record.reload
-
+    Rails.logger.info "Record reloaded"
     unless attachment.attached?
       raise UploadError, "Failed to attach #{@attachment_name}"
     end
-
     Rails.logger.info "#{@attachment_name.capitalize} attached with blob key: #{blob.key}, filename: #{blob.filename}"
   end
 
-  # Generate presigned URL for the blob
+  # Generate CDN URL for the blob
   #
   # @param blob [ActiveStorage::Blob] The blob to generate URL for
-  # @return [String, nil] The presigned URL or nil if generation fails
+  # @return [String, nil] The CDN URL or nil if generation fails
   def generate_url_for_blob(blob)
     return nil unless @options[:url_service]
 
     url_service = @options[:url_service]
 
-    # Try to use a generic method if available
+    # Use the generic method to generate CDN URL
     if url_service.respond_to?(:generate_for_blob)
       result = url_service.generate_for_blob(
         blob: blob,
@@ -179,16 +268,8 @@ class ActiveStorageUploadService
       return result if result.is_a?(String)
     end
 
-    # Fallback: generate directly from key
-    if url_service.respond_to?(:generate_presigned_get_url)
-      url_service.generate_presigned_get_url(
-        key: blob.key,
-        wait_for_upload: @options[:wait_for_upload]
-      )
-    else
-      Rails.logger.warn "URL service #{url_service} does not support URL generation"
-      nil
-    end
+    Rails.logger.warn "URL service #{url_service} does not support URL generation"
+    nil
   end
 
   private

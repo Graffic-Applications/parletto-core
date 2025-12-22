@@ -26,7 +26,7 @@ class OrganizationSettingsController < ApplicationController
     end
 
     # Load organization settings data
-    # Generate presigned GET URL for existing icon if available
+    # Generate CDN URL for existing icon if available
     @icon_url = if @organization.icon.attached?
       PresignedUrlService.generate_for_organization_icon(organization: @organization)
     end
