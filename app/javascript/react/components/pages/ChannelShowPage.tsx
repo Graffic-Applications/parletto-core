@@ -21,7 +21,7 @@ export const ChannelShowPage: React.FC = () => {
     organizationId?: string;
   }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, issueAssetCookie } = useAuth();
   const { markAsRead } = useNotifications();
   const queryClient = useQueryClient();
   const { data: userRole } = useOrganizationRole();
@@ -34,7 +34,12 @@ export const ChannelShowPage: React.FC = () => {
 
   const { data: channelData, isLoading } = useQuery({
     queryKey: ["channel", channelId],
-    queryFn: () => channelsService.show(channelId),
+    queryFn: async () => {
+      // Ensure asset cookie is set before loading channel data (which includes messages)
+      // This prevents race conditions where images fail to load
+      await issueAssetCookie();
+      return channelsService.show(channelId);
+    },
     enabled: !!channelId,
   });
 

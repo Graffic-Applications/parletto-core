@@ -77,7 +77,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { currentOrganization } = useOrganization();
     const { data: userRole } = useOrganizationRole();
     const isOrganizationOwner = userRole === "owner";
-    const { user: currentUser } = useAuth();
+    const { user: currentUser, issueAssetCookie } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead } = useNotifications();
 
@@ -149,6 +149,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Handle opening thread panel
     const handleViewThread = async (messageId: number) => {
       try {
+        // Ensure asset cookie is set before loading thread (which includes root message and replies)
+        // This prevents race conditions where images fail to load
+        await issueAssetCookie();
         const response = await messagesService.thread(channelId, messageId);
         if (response.success && response.root_message && response.replies) {
           // Update context state
@@ -201,6 +204,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     const loadMessages = async (beforeId?: number) => {
       try {
+        // Ensure asset cookie is set before loading messages with attachments
+        // This prevents race conditions where images fail to load
+        if (!beforeId) {
+          // Only fetch cookie on initial load, not when loading older messages
+          await issueAssetCookie();
+        }
         const response = await messagesService.index(channelId, beforeId);
         if (response.messages) {
           if (beforeId) {

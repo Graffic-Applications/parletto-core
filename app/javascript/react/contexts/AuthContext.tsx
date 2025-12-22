@@ -14,6 +14,7 @@ interface AuthContextType {
   loading: boolean;
   setUser: (user: User | null) => void;
   refreshUser: () => Promise<void>;
+  issueAssetCookie: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -64,7 +65,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, setUser, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, setUser, refreshUser, issueAssetCookie }}
+    >
       {children}
     </AuthContext.Provider>
   );
