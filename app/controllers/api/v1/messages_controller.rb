@@ -311,9 +311,6 @@ module Api
 
         edits = message.message_edits.ordered
 
-        # Set timezone for rendering
-        set_time_zone_for_render
-
         # Process content using helper (handles attachments and mentions)
         helper = ApplicationController.helpers
         current_content = helper.highlight_mentions(message.content, organization: current_organization)
