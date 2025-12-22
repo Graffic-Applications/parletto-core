@@ -10,8 +10,17 @@ tunnel: <TUNNEL_ID>
 credentials-file: ~/.cloudflared/<TUNNEL_ID>.json
 
 ingress:
+  # Vite dev server - must come BEFORE the main app rule
+  # Routes /vite-dev* and /@vite* to Vite server for HMR WebSocket
+  # Note: Use HTTP, not HTTPS - tunnel handles TLS on the edge, and
+  # cloudflared has issues with WebSocket upgrades over HTTPS origins
   - hostname: dev.<your-domain>.com
-    service: https://localhost:3000
-    originRequest:
-      noTLSVerify: true
+    path: /vite-dev*
+    service: http://localhost:3036
+  - hostname: dev.<your-domain>.com
+    path: /@vite*
+    service: http://localhost:3036
+  # Main Rails app - catch-all (must be last)
+  - hostname: dev.<your-domain>.com
+    service: http://localhost:3000
   - service: http_status:404

@@ -52,9 +52,13 @@ Rails.application.configure do
 
       connect_sources = [ :self, "ws://localhost:*", "wss://localhost:*", vite_host, vite_ws, vite_wss ]
       if dev_host
+        # Allow connections to dev host (port 443 via Cloudflare Tunnel)
+        # Vite Ruby will proxy HMR through Rails, so we need the main domain
         connect_sources << "wss://#{dev_host}"
         connect_sources << "https://#{dev_host}"
-        connect_sources << "wss://#{dev_host}:#{vite_port}"  # Vite HMR via tunnel
+        # Also allow direct Vite port connections (fallback, though should use Rails proxy)
+        connect_sources << "wss://#{dev_host}:#{vite_port}"
+        connect_sources << "https://#{dev_host}:#{vite_port}"
       end
 
       policy.script_src  :self, :unsafe_eval, vite_host

@@ -50,7 +50,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "bin/vite dev",
+    "dev:tunnel": "DEV_HOST=dev.parletto.com bin/dev",
     "build": "bin/vite build",
     "preview": "bin/vite preview"
   }

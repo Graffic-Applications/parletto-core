@@ -136,6 +136,11 @@ cp cloudflared.config.example.yml ~/.cloudflared/config.yml
 
 Or create `~/.cloudflared/config.yml` manually (see `cloudflared.config.example.yml` for template).
 
+The tunnel configuration routes:
+
+- `/vite-dev/*` and `/@vite/*` → Vite dev server (port 3036) for Hot Module Replacement (HMR)
+- All other requests → Rails app (port 3000)
+
 Run the tunnel:
 
 ```bash
@@ -143,6 +148,68 @@ cloudflared tunnel run <tunnel-name>
 ```
 
 Then access your app at `https://dev.<your-domain>.com`. The CDN cookies will work because both `dev.<your-domain>.com` and `assets-dev.<your-domain>.com` share the `.<your-domain>.com` cookie domain.
+
+#### 3. Configure Cloudflare to Disable Caching (Required for HMR)
+
+Cloudflare will cache assets by default, which prevents Vite HMR from working. You must disable caching for your dev subdomain:
+
+**Option 1: Cache Rules (Recommended)**
+
+1. Go to **Cloudflare Dashboard** → Your domain → **Caching** → **Cache Rules**
+2. Click **Create rule**
+3. Set rule name: "Bypass cache for dev subdomain"
+4. **When incoming requests match**: `Hostname equals dev.<your-domain>.com`
+5. **Then**: Select **Bypass cache**
+6. Click **Deploy**
+
+**Option 2: Page Rules (Legacy)**
+
+1. Go to **Cloudflare Dashboard** → Your domain → **Rules** → **Page Rules**
+2. Click **Create Page Rule**
+3. URL pattern: `dev.<your-domain>.com/*`
+4. Setting: **Cache Level** → **Bypass**
+5. Click **Save and Deploy**
+
+#### 4. Running with Cloudflare Tunnel
+
+To enable HMR through the Cloudflare Tunnel, start the dev server with the `DEV_HOST` environment variable:
+
+```bash
+# Option 1: Use the npm script
+npm run dev:tunnel
+
+# Option 2: Set DEV_HOST manually
+DEV_HOST=dev.<your-domain>.com bin/dev
+```
+
+This configures Vite's HMR client to connect through the tunnel (port 443) instead of directly to the Vite server (port 3036).
+
+**Important**: You must use the tunnel-aware startup when accessing via `dev.<your-domain>.com`. If you start with regular `bin/dev`, HMR won't work through the tunnel.
+
+#### 5. Vite Hot Module Replacement (HMR)
+
+HMR works in both environments when configured correctly:
+
+| Access Method           | Start Command                | HMR Status    |
+| ----------------------- | ---------------------------- | ------------- |
+| `localhost:3000`        | `bin/dev`                    | ✅ Works      |
+| `dev.<your-domain>.com` | `npm run dev:tunnel`         | ✅ Works      |
+| `dev.<your-domain>.com` | `bin/dev` (without DEV_HOST) | ❌ Won't work |
+
+**Troubleshooting HMR:**
+
+- **Changes not updating on localhost**:
+  - Check that the Vite dev server is running (`bin/vite dev` or `bin/dev`)
+  - Check browser console for WebSocket connection errors
+  - Verify you're accessing `https://localhost:3000` (with HTTPS if certs are set up)
+- **Changes not updating on dev domain**:
+  1. Make sure you started with `npm run dev:tunnel` (or `DEV_HOST=... bin/dev`)
+  2. Verify Cloudflare caching is disabled (see step 3 above)
+  3. Check the Cloudflare Tunnel is running (`cloudflared tunnel run <tunnel-name>`)
+  4. Check browser console for WebSocket connection errors
+  5. Try a hard refresh (Cmd+Shift+R / Ctrl+Shift+R) to clear browser cache
+
+**Note**: You can run both `localhost:3000` and `dev.<your-domain>.com` simultaneously, but HMR will only work on the dev domain if you started with `DEV_HOST` set.
 
 ### Quick Setup Script
 

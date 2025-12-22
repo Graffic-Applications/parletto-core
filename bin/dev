@@ -8,6 +8,14 @@ fi
 # Default to port 3000 if not specified
 export PORT="${PORT:-3000}"
 
+# Pass through DEV_HOST for Cloudflare Tunnel support
+# When set, Rails and Vite will use HTTP instead of HTTPS
+# (tunnel handles TLS on the edge)
+if [ -n "$DEV_HOST" ]; then
+  export DEV_HOST
+  echo "Running with DEV_HOST=$DEV_HOST (HTTP mode for tunnel)"
+fi
+
 # Let the debug gem allow remote connections,
 # but avoid loading until `debugger` is called
 export RUBY_DEBUG_OPEN="true"
