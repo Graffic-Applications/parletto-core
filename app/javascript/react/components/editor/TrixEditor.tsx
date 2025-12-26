@@ -4,12 +4,14 @@ import {
   useTrixAutoResize,
   useTrixEditor,
   useTrixFileUpload,
+  useTrixMobileKeyboard,
   useTrixShortcuts,
   useTrixToolbar,
 } from "../../lib/hooks";
 import type { TrixEditorElement } from "../../lib/types/trix";
 import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
+import { isMobileDevice } from "../../lib/utils/browser_detection";
 
 interface TrixEditorProps {
   inputId: string;
@@ -35,6 +37,7 @@ interface TrixEditorProps {
   mentionMembersUrl?: string;
   /**
    * If true, injects the send button template into the toolbar.
+   * If not provided, defaults to showing on mobile devices only.
    */
   showSendButton?: boolean;
   /**
@@ -63,12 +66,17 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   maxFileSizeBytes = 5 * 1024 * 1024,
   maxFileSizeMB = 5,
   mentionMembersUrl,
-  showSendButton = true,
+  showSendButton,
   trixEditorDataAttributes,
   className,
   onSubmit,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Automatically show send button on mobile if not explicitly set
+  const isMobile = isMobileDevice();
+  const shouldShowSendButton =
+    showSendButton !== undefined ? showSendButton : isMobile;
 
   const { editorRef, loadContent } = useTrixEditor({
     containerRef,
@@ -87,7 +95,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   // Toolbar customisation and send button injection
   useTrixToolbar({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
-    sendButtonTemplateSelector: showSendButton
+    sendButtonTemplateSelector: shouldShowSendButton
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
   });
@@ -103,6 +111,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
 
   // Auto-resize
   useTrixAutoResize({
+    editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
+  });
+
+  // Mobile keyboard positioning
+  useTrixMobileKeyboard({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
   });
 
@@ -144,27 +157,9 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         onSelectMember={mentionAutocomplete.selectMember}
       />
 
-      {showSendButton && (
+      {shouldShowSendButton && (
         <template data-trix-send-button-template>
-          <button
-            type="submit"
-            className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md cursor-pointer"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-              />
-            </svg>
-            <span className="text-sm">Send</span>
-          </button>
+          {/* Template exists for selector, but button is created programmatically in useTrixToolbar */}
         </template>
       )}
 

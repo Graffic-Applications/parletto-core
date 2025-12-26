@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { channelsService } from "../../lib/services/channels";
@@ -20,6 +21,7 @@ interface Member {
 export const NewDMPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { organizationId } = useParams<{ organizationId?: string }>();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
@@ -170,6 +172,17 @@ export const NewDMPage: React.FC = () => {
       <div className="bg-white text-gray-900 flex justify-between items-center border-b border-gray-200 shrink-0">
         <div className="flex flex-col gap-2 w-full p-3">
           <div className="flex-1 flex items-center gap-2">
+            <button
+              onClick={() => {
+                navigate(
+                  organizationId ? `/organizations/${organizationId}` : "/"
+                );
+              }}
+              className="md:hidden inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors shrink-0"
+              aria-label="Back to channels"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
             <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border-2 border-transparent focus-within:border-teal-500 min-h-[42px] bg-white flex-1 rounded">
               {selectedMembers.map((member) => (
                 <span
@@ -189,6 +202,7 @@ export const NewDMPage: React.FC = () => {
               <input
                 type="text"
                 placeholder="Type a name…"
+                autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
@@ -267,7 +281,13 @@ export const NewDMPage: React.FC = () => {
           onChannelCreated={(channelId) => {
             // Invalidate direct messages query to refresh sidebar
             queryClient.invalidateQueries({ queryKey: ["directMessages"] });
-            navigate(`/channels/${channelId}`);
+            if (currentOrganization) {
+              navigate(
+                `/organizations/${currentOrganization.id}/channels/${channelId}`
+              );
+            } else {
+              navigate(`/channels/${channelId}`);
+            }
           }}
         />
       )}

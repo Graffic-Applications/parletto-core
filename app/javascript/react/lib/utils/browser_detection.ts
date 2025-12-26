@@ -110,6 +110,26 @@ export function detectOS(): OSName {
 }
 
 /**
+ * Detects if the current device is a mobile device.
+ * Checks both user agent and viewport width.
+ * @returns true if the device is mobile, false otherwise
+ */
+export function isMobileDevice(): boolean {
+  if (typeof window === "undefined") return false;
+
+  // Check user agent for mobile devices
+  const isMobileUA =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    );
+
+  // Check viewport width (mobile breakpoint)
+  const isMobileViewport = window.matchMedia("(max-width: 768px)").matches;
+
+  return isMobileUA || isMobileViewport;
+}
+
+/**
  * Gets help links for browser and OS.
  * @returns Object with browserHelpUrl and osHelpUrl
  */

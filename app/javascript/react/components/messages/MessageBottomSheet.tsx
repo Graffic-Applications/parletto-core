@@ -1,0 +1,599 @@
+import React, { useRef, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Message } from "../../types";
+import { messagesService } from "../../lib/services/messages";
+import {
+  SmilePlus,
+  MessageSquareReply,
+  BellOff,
+  Bell,
+  Pencil,
+  Trash2,
+  Clock,
+  X,
+} from "lucide-react";
+import { DeleteMessageDialog } from "../modals/DeleteMessageDialog";
+import { EditHistoryDialog } from "../modals/EditHistoryDialog";
+import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import { isMobileDevice } from "../../lib/utils/browser_detection";
+
+interface MessageBottomSheetProps {
+  message: Message;
+  currentUserId?: number;
+  inThreadPanel?: boolean;
+  threadParticipationMuted?: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+  onReactionUpdate?: () => void;
+  onEdit?: (messageId: number) => void;
+  onDelete?: (messageId: number) => Promise<void>;
+  onViewThread?: (messageId: number) => Promise<void>;
+  onThreadMuteChange?: (muted: boolean) => Promise<void>;
+}
+
+const QUICK_REACTIONS = ["👍", "❤️", "😂"];
+
+export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
+  message,
+  currentUserId,
+  inThreadPanel = false,
+  threadParticipationMuted,
+  isOpen,
+  onClose,
+  onReactionUpdate,
+  onEdit,
+  onDelete,
+  onViewThread,
+  onThreadMuteChange,
+}) => {
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const pickerContainerRef = useRef<HTMLDivElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(threadParticipationMuted ?? true);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartY = useRef(0);
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  const canEdit = currentUserId === message.user_id;
+  const isRootMessage = message.thread_root_id === null;
+
+  // Check if user has reacted with a specific emoji
+  const userHasReacted = (emoji: string): boolean => {
+    if (!currentUserId || !message.reactions) return false;
+    const reaction = message.reactions.find((r) => r.emoji === emoji);
+    return reaction?.users.some((u) => u.id === currentUserId) ?? false;
+  };
+
+  // Toggle reaction
+  const handleToggleReaction = async (emoji: string) => {
+    if (!currentUserId) return;
+
+    try {
+      const hasReacted = userHasReacted(emoji);
+      if (hasReacted) {
+        await messagesService.removeReaction(
+          message.channel_id,
+          message.id,
+          emoji
+        );
+      } else {
+        await messagesService.addReaction(
+          message.channel_id,
+          message.id,
+          emoji
+        );
+      }
+      onReactionUpdate?.();
+    } catch (error) {
+      console.error("Failed to toggle reaction:", error);
+    }
+  };
+
+  // Toggle thread mute
+  const handleToggleThreadMute = async () => {
+    if (!isRootMessage || inThreadPanel) return;
+
+    const newMutedState = !isMuted;
+    setIsMuted(newMutedState);
+    onThreadMuteChange?.(newMutedState);
+
+    try {
+      const response = await messagesService.toggleThreadMute(
+        message.channel_id,
+        message.id
+      );
+      setIsMuted(response.muted);
+      onThreadMuteChange?.(response.muted);
+    } catch (error) {
+      console.error("Failed to toggle thread mute:", error);
+      setIsMuted(!newMutedState);
+      onThreadMuteChange?.(!newMutedState);
+    }
+  };
+
+  // Open thread panel
+  const handleOpenThread = () => {
+    if (inThreadPanel) return;
+    // Start closing animation, then open thread
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+      onViewThread?.(message.id);
+    }, 300);
+  };
+
+  // Sync isMuted state with prop changes
+  useEffect(() => {
+    if (threadParticipationMuted !== undefined) {
+      setIsMuted(threadParticipationMuted);
+    }
+  }, [threadParticipationMuted]);
+
+  // Handle emoji picker toggle
+  const handleToggleEmojiPicker = () => {
+    // On mobile, always open full screen picker
+    if (isMobileDevice()) {
+      setPickerOpen(true);
+    } else {
+      setPickerOpen(!pickerOpen);
+    }
+  };
+
+  // Handle emoji selection
+  const handleEmojiClick = async (emojiData: EmojiClickData) => {
+    const emoji = emojiData.emoji;
+    setPickerOpen(false);
+    await handleToggleReaction(emoji);
+  };
+
+  // Close emoji picker when clicking outside (only for inline picker on desktop)
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      // Only handle click outside for inline picker (not full screen on mobile)
+      if (isMobileDevice()) return;
+
+      if (
+        pickerContainerRef.current &&
+        !pickerContainerRef.current.contains(event.target as Node) &&
+        emojiPickerRef.current &&
+        !emojiPickerRef.current.contains(event.target as Node)
+      ) {
+        setPickerOpen(false);
+      }
+    };
+
+    if (pickerOpen && !isMobileDevice()) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+        document.removeEventListener("touchstart", handleClickOutside);
+      };
+    }
+  }, [pickerOpen]);
+
+  // Handle edit history
+  const handleEditHistory = () => {
+    setShowEditHistoryDialog(true);
+  };
+
+  // Handle delete confirmation
+  const handleDeleteConfirm = async () => {
+    if (!onDelete) return;
+
+    setIsDeleting(true);
+    try {
+      await onDelete(message.id);
+      setShowDeleteDialog(false);
+      onClose();
+    } catch (error) {
+      console.error("Failed to delete message:", error);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Handle edit
+  const handleEdit = () => {
+    // Start closing animation, then open edit modal after animation completes
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+      onEdit?.(message.id);
+    }, 300); // Wait for sheet close animation
+  };
+
+  // Handle opening and closing animations
+  useEffect(() => {
+    if (isOpen) {
+      // Opening: reset closing state, make visible, and start opening animation
+      setIsClosing(false);
+      setIsVisible(true);
+      document.body.style.overflow = "hidden";
+      // Trigger animation after DOM is ready
+      const timer = setTimeout(() => {
+        setIsAnimating(true);
+      }, 10);
+      return () => {
+        clearTimeout(timer);
+      };
+    } else if (isVisible) {
+      // Closing: start closing animation
+      setIsClosing(true);
+      setIsAnimating(false);
+      // After animation completes, hide and notify parent
+      const timer = setTimeout(() => {
+        setIsVisible(false);
+        setIsClosing(false);
+        document.body.style.overflow = "";
+        setDragY(0);
+        setIsDragging(false);
+      }, 300); // Match animation duration
+      return () => {
+        clearTimeout(timer);
+      };
+    }
+  }, [isOpen, isVisible]);
+
+  // Handle drag gestures
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!isOpen) return;
+    e.stopPropagation();
+    dragStartY.current = e.touches[0].clientY;
+    setDragY(0); // Reset drag position when starting
+    setIsDragging(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging || !isOpen) return;
+
+    e.stopPropagation();
+    const currentY = e.touches[0].clientY;
+    const deltaY = currentY - dragStartY.current;
+
+    // Only allow dragging down (positive deltaY)
+    if (deltaY > 0) {
+      setDragY(deltaY);
+      // Prevent scrolling while dragging
+      e.preventDefault();
+    }
+  };
+
+  const handleTouchEnd = (e?: React.TouchEvent) => {
+    if (!isDragging) return;
+
+    if (e) {
+      e.stopPropagation();
+    }
+
+    const sheetHeight = sheetRef.current?.offsetHeight || 0;
+    const dismissThreshold = sheetHeight * 0.3; // Dismiss if dragged 30% of sheet height
+
+    if (dragY > dismissThreshold) {
+      // Dismiss the sheet with animation
+      setIsAnimating(false);
+      setIsClosing(true);
+      setTimeout(() => {
+        setIsVisible(false);
+        setIsClosing(false);
+        document.body.style.overflow = "";
+        setDragY(0);
+        setIsDragging(false);
+        onClose();
+      }, 300); // Wait for animation to complete
+    } else {
+      // Snap back
+      setDragY(0);
+    }
+
+    setIsDragging(false);
+  };
+
+  const MenuItem = ({
+    icon: Icon,
+    label,
+    onClick,
+    variant = "default",
+  }: {
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+    onClick: () => void;
+    variant?: "default" | "danger";
+  }) => (
+    <button
+      onClick={onClick}
+      className={`flex items-center gap-3 w-full px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors ${
+        variant === "danger" ? "text-red-600" : "text-gray-900"
+      }`}
+    >
+      <Icon className="w-5 h-5" />
+      <span className="text-base">{label}</span>
+    </button>
+  );
+
+  // Render dialogs separately so they persist even when sheet is closed
+  const dialogs = (
+    <>
+      <DeleteMessageDialog
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        onConfirm={handleDeleteConfirm}
+        isDeleting={isDeleting}
+      />
+      <EditHistoryDialog
+        isOpen={showEditHistoryDialog}
+        onClose={() => setShowEditHistoryDialog(false)}
+        messageId={message.id}
+        channelId={message.channel_id}
+      />
+    </>
+  );
+
+  // Keep rendering during closing animation
+  if (!isVisible) {
+    // Still render dialogs even when sheet is not visible
+    return createPortal(dialogs, document.body);
+  }
+
+  const bottomSheet = (
+    <>
+      {/* Backdrop */}
+      <div
+        className={`fixed inset-0 bg-black/50 z-50 sm:hidden ${
+          isDragging ? "" : "transition-opacity duration-300"
+        }`}
+        style={{
+          opacity: isDragging
+            ? Math.max(0, 1 - dragY / 300) // Fade out as sheet is dragged down
+            : isClosing
+            ? 0
+            : isAnimating
+            ? 1
+            : 0,
+        }}
+        onClick={() => {
+          // Start closing animation
+          setIsClosing(true);
+          setIsAnimating(false);
+          setTimeout(() => {
+            setIsVisible(false);
+            setIsClosing(false);
+            document.body.style.overflow = "";
+            onClose();
+          }, 300);
+        }}
+      />
+
+      {/* Bottom Sheet */}
+      <div
+        ref={sheetRef}
+        className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] flex flex-col ${
+          isDragging ? "" : "transition-transform duration-300 ease-out"
+        }`}
+        style={{
+          transform: isDragging
+            ? `translateY(${dragY}px)`
+            : isClosing
+            ? "translateY(100%)"
+            : isAnimating
+            ? "translateY(0)"
+            : "translateY(100%)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Handle bar and Header - draggable area */}
+        <div
+          className="touch-none cursor-grab active:cursor-grabbing select-none"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="flex justify-center pt-3 pb-2">
+            <div className="w-12 h-1 bg-gray-300 rounded-full" />
+          </div>
+
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 pb-2 border-b border-gray-200">
+            <h3 className="text-lg font-semibold text-gray-900">
+              Message options
+            </h3>
+            <button
+              onClick={() => {
+                // Start closing animation
+                setIsClosing(true);
+                setIsAnimating(false);
+                setTimeout(() => {
+                  setIsVisible(false);
+                  setIsClosing(false);
+                  document.body.style.overflow = "";
+                  onClose();
+                }, 300);
+              }}
+              className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="overflow-y-auto flex-1">
+          {/* Quick reactions */}
+          <div className="px-4 py-3 border-b border-gray-100">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm font-medium text-gray-700">
+                Quick reactions
+              </span>
+            </div>
+            <div className="flex gap-2">
+              {QUICK_REACTIONS.map((emoji) => {
+                const hasReacted = userHasReacted(emoji);
+                return (
+                  <button
+                    key={emoji}
+                    onClick={() => handleToggleReaction(emoji)}
+                    className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
+                      hasReacted
+                        ? "bg-teal-50 border-2 border-teal-500"
+                        : "bg-gray-50 border-2 border-transparent hover:bg-gray-100"
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                );
+              })}
+              <div ref={emojiPickerRef} className="relative">
+                <button
+                  onClick={handleToggleEmojiPicker}
+                  className="flex items-center justify-center w-12 h-12 rounded-lg bg-gray-50 border-2 border-transparent hover:bg-gray-100 transition-colors"
+                >
+                  <SmilePlus className="w-5 h-5 text-gray-600" />
+                </button>
+                {pickerOpen && !isMobileDevice() && (
+                  <div
+                    ref={pickerContainerRef}
+                    className="absolute bottom-full right-0 mb-2 z-[9999]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <EmojiPicker
+                      onEmojiClick={handleEmojiClick}
+                      autoFocusSearch={false}
+                      skinTonesDisabled
+                      previewConfig={{ showPreview: false }}
+                      width={350}
+                      height={400}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Menu items */}
+          <div className="py-2">
+            {!inThreadPanel && (
+              <MenuItem
+                icon={MessageSquareReply}
+                label="Reply in thread"
+                onClick={handleOpenThread}
+              />
+            )}
+
+            {isRootMessage && !inThreadPanel && (
+              <MenuItem
+                icon={isMuted ? BellOff : Bell}
+                label={
+                  isMuted
+                    ? "Turn on thread notifications"
+                    : "Turn off thread notifications"
+                }
+                onClick={handleToggleThreadMute}
+              />
+            )}
+
+            {canEdit && !message.deleted && (
+              <MenuItem
+                icon={Pencil}
+                label="Edit message"
+                onClick={handleEdit}
+              />
+            )}
+
+            {canEdit && !message.deleted && (
+              <MenuItem
+                icon={Trash2}
+                label="Delete message"
+                onClick={() => {
+                  // Start closing animation, then open delete dialog after animation completes
+                  setIsClosing(true);
+                  setIsAnimating(false);
+                  setTimeout(() => {
+                    setIsVisible(false);
+                    setIsClosing(false);
+                    document.body.style.overflow = "";
+                    onClose();
+                    setShowDeleteDialog(true);
+                  }, 300); // Wait for sheet close animation
+                }}
+                variant="danger"
+              />
+            )}
+
+            {message.edited && (
+              <MenuItem
+                icon={Clock}
+                label="View edit history"
+                onClick={handleEditHistory}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+
+  // Full screen emoji picker for mobile
+  const fullScreenEmojiPicker = pickerOpen && isMobileDevice() && (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-black/50 z-[100] transition-opacity duration-300"
+        onClick={() => setPickerOpen(false)}
+      />
+      {/* Full screen picker */}
+      <div
+        className="fixed inset-0 z-[101] flex flex-col bg-white"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 flex-shrink-0">
+          <h3 className="text-lg font-semibold text-gray-900">Choose emoji</h3>
+          <button
+            onClick={() => setPickerOpen(false)}
+            className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        {/* Emoji picker container */}
+        <div className="flex-1 overflow-hidden">
+          <EmojiPicker
+            onEmojiClick={handleEmojiClick}
+            autoFocusSearch={true}
+            skinTonesDisabled
+            previewConfig={{ showPreview: false }}
+            width="100%"
+            height="100%"
+          />
+        </div>
+      </div>
+    </>
+  );
+
+  // Render both sheet and dialogs to document.body using portal
+  return createPortal(
+    <>
+      {bottomSheet}
+      {fullScreenEmojiPicker}
+      {dialogs}
+    </>,
+    document.body
+  );
+};

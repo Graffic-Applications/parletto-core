@@ -1,7 +1,18 @@
 import React from "react";
-import { MoreVertical, Bell, BellOff, LogOut, Trash2 } from "lucide-react";
+import {
+  MoreVertical,
+  Bell,
+  BellOff,
+  LogOut,
+  Trash2,
+  Lock,
+  Hash,
+  AtSign,
+} from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../modals/Dropdown";
+import BackButton from "../ui/BackButton";
+import ChannelName from "../ui/ChannelName";
 
 interface HeaderProps {
   channel: Channel;
@@ -10,6 +21,7 @@ interface HeaderProps {
   onDelete?: () => void;
   isMuted?: boolean;
   canDelete?: boolean;
+  onBack?: () => void;
 }
 
 const formatDMRecipients = (
@@ -20,11 +32,11 @@ const formatDMRecipients = (
   }
 
   if (members.length === 1) {
-    return `Direct message with ${members[0].name}`;
+    return `DM with ${members[0].name}`;
   }
 
   if (members.length === 2) {
-    return `Direct message with ${members[0].name} and ${members[1].name}`;
+    return `DM with ${members[0].name} and ${members[1].name}`;
   }
 
   // More than 2 people
@@ -33,7 +45,7 @@ const formatDMRecipients = (
     .map((m) => m.name)
     .join(", ");
   const last = members[members.length - 1].name;
-  return `Direct message with ${allButLast}, and ${last}`;
+  return `DM with ${allButLast}, and ${last}`;
 };
 
 export const Header: React.FC<HeaderProps> = ({
@@ -43,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   onDelete,
   isMuted = false,
   canDelete = false,
+  onBack,
 }) => {
   const isDM = channel.kind === "direct_message";
   const isPrivate = channel.kind === "private_channel";
@@ -50,29 +63,28 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <div className="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
       <div className="flex items-center gap-2">
+        {/* Back button - only show on mobile when onBack is provided */}
+        {onBack && <BackButton onBack={onBack} />}
         {isDM ? (
-          <>
-            <span className="text-teal-600 font-bold text-xl">@</span>
-            <h2 className="text-lg font-bold text-teal-600">
-              {channel.members
+          <ChannelName
+            icon={<AtSign className="w-4 h-4" />}
+            text={
+              channel.members
                 ? formatDMRecipients(channel.members)
-                : "Direct message"}
-            </h2>
-          </>
+                : "Direct message"
+            }
+          />
         ) : (
-          <>
-            {isPrivate ? (
-              <span
-                className="text-teal-600 inline-block leading-none"
-                style={{ verticalAlign: "baseline" }}
-              >
-                🔒
-              </span>
-            ) : (
-              <span className="text-teal-600 font-bold text-xl">#</span>
-            )}
-            <h2 className="text-lg font-bold text-teal-600">{channel.name}</h2>
-          </>
+          <ChannelName
+            icon={
+              isPrivate ? (
+                <Lock className="w-4 h-4" />
+              ) : (
+                <Hash className="w-4 h-4" />
+              )
+            }
+            text={channel.name}
+          />
         )}
       </div>
       <div className="flex items-center gap-2">

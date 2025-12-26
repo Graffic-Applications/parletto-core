@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageComponent } from "./Message";
@@ -8,7 +9,7 @@ import {
   useNotificationSubscription,
   NotificationData,
 } from "../../contexts/NotificationsContext";
-import { X, MessageSquareMore } from "lucide-react";
+import { X, MessageSquareMore, ArrowLeft } from "lucide-react";
 import { useMessages, useNotificationHandlers } from "../../lib/hooks";
 import { TrixEditor } from "../editor";
 import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
@@ -39,6 +40,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   onClose,
   onReplyAdded,
 }) => {
+  const navigate = useNavigate();
+  const { organizationId: urlOrganizationId } = useParams<{
+    organizationId?: string;
+  }>();
   const panelRef = useRef<HTMLDivElement>(null);
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -58,6 +63,16 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
+  const isMobile = window.innerWidth < 768;
+
+  // Handle back navigation
+  const handleBack = useCallback(() => {
+    const channelPath = urlOrganizationId
+      ? `/organizations/${urlOrganizationId}/channels/${channelId}`
+      : `/channels/${channelId}`;
+    navigate(channelPath);
+    onClose();
+  }, [navigate, channelId, urlOrganizationId, onClose]);
 
   const scrollToBottom = useCallback(() => {
     if (repliesContainerRef.current) {
@@ -83,19 +98,23 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
   // Update URL when panel opens
   useEffect(() => {
-    const desiredPath = `/channels/${channelId}/threads/${rootMessage.id}`;
+    const desiredPath = urlOrganizationId
+      ? `/organizations/${urlOrganizationId}/channels/${channelId}/threads/${rootMessage.id}`
+      : `/channels/${channelId}/threads/${rootMessage.id}`;
     if (window.location.pathname !== desiredPath) {
       history.pushState({}, "", desiredPath);
     }
 
     return () => {
       // Reset URL when panel closes
-      const channelPath = `/channels/${channelId}`;
+      const channelPath = urlOrganizationId
+        ? `/organizations/${urlOrganizationId}/channels/${channelId}`
+        : `/channels/${channelId}`;
       if (window.location.pathname !== channelPath) {
         history.pushState({}, "", channelPath);
       }
     };
-  }, [channelId, rootMessage.id]);
+  }, [channelId, rootMessage.id, urlOrganizationId]);
 
   // Highlight root message in main view
   useEffect(() => {
@@ -116,7 +135,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, [rootMessage.id]);
 
-  // Adjust main messages area margin when panel width changes
+  // Adjust main messages area margin when panel width changes (desktop only)
   useEffect(() => {
     const messages = document.getElementById("messages");
     if (messages) {
@@ -189,10 +208,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   // Subscribe to notifications via context
   useNotificationSubscription(handleNotification);
 
-  // Update panel width styles when panelWidth changes
+  // Update panel width styles when panelWidth changes (desktop only)
   useEffect(() => {
-    if (!panelRef.current) return;
     const panel = panelRef.current;
+    if (!panel) return;
     panel.style.width = `${panelWidth}px`;
     panel.style.maxWidth = `${MAX_WIDTH}px`;
     panel.style.minWidth = `${MIN_WIDTH}px`;
@@ -200,11 +219,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     panel.style.boxSizing = "border-box";
   }, [panelWidth]);
 
-  // Initialize resizable panel (only once on mount)
+  // Initialize resizable panel (only once on mount, desktop only)
   useEffect(() => {
-    if (!panelRef.current) return;
-
     const panel = panelRef.current;
+    if (!panel) return;
     const handle = panel.querySelector(
       "[data-thread-panel-resizer]"
     ) as HTMLElement;
@@ -255,7 +273,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
-  }, []); // Only run once on mount
+  }, []); // Only run once on mount, skip on mobile
 
   // Setup editor shortcuts (Enter to submit) for the reply editor
   useEffect(() => {
@@ -384,17 +402,17 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const maxFileSize = 5 * 1024 * 1024; // 5MB
   const maxFileSizeMB = 5;
 
-  // Setup mention autocomplete
   return (
     <div
       ref={panelRef}
-      className="fixed inset-y-0 right-0 bg-white shadow-2xl border-l border-gray-200 flex flex-col z-50"
-      style={{ width: `${panelWidth}px` }}
+      className={
+        "fixed inset-0 w-full h-full md:inset-y-0 md:right-0 bg-white shadow-2xl border-l border-gray-200 flex flex-col z-50 overflow-hidden"
+      }
+      style={isMobile ? {} : { width: `${panelWidth}px` }}
     >
-      {/* Resizer handle */}
       <div
         data-thread-panel-resizer
-        className="absolute left-0 top-0 h-full cursor-col-resize hover:bg-teal-200/30 z-10"
+        className="hidden md:block absolute left-0 top-0 h-full cursor-col-resize hover:bg-teal-200/30 z-10"
         style={{
           pointerEvents: "auto",
           width: "4px",
@@ -405,12 +423,24 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
       {/* Header */}
       <div className="p-3 border-b border-gray-200 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm">
-          <MessageSquareMore className="w-4 h-4" />
-          <span>Thread</span>
+        <div className="flex items-center gap-2">
+          {/* Back arrow - mobile only */}
+          <button
+            onClick={handleBack}
+            className="hidden md:inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
+            aria-label="Back to channel"
+            type="button"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm">
+            <MessageSquareMore className="w-4 h-4" />
+            <span>Thread</span>
+          </div>
         </div>
+        {/* Close button - desktop only */}
         <button
-          className="text-gray-500 hover:text-gray-700 cursor-pointer"
+          className="hidden md:inline-flex text-gray-500 hover:text-gray-700 cursor-pointer"
           onClick={onClose}
           type="button"
         >
@@ -419,7 +449,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       </div>
 
       {/* Replies container */}
-      <div ref={repliesContainerRef} className="flex-1 overflow-y-auto">
+      <div
+        ref={repliesContainerRef}
+        className="flex-1 overflow-y-auto"
+        style={{
+          WebkitOverflowScrolling: "touch",
+          minHeight: 0,
+        }}
+      >
         <div className="border-b border-gray-100">
           <MessageComponent
             message={rootMessage}

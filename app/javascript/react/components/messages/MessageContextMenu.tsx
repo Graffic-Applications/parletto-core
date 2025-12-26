@@ -178,7 +178,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   };
 
   return (
-    <span className="ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none opacity-0 group-hover:opacity-100 group-[.picker-open]:opacity-100 transition-opacity duration-150 z-50">
+    <span className="hidden sm:flex ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none opacity-0 group-hover:opacity-100 group-[.picker-open]:opacity-100 transition-opacity duration-150 z-50">
       <span className="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto">
         {/* Quick reaction buttons */}
         {QUICK_REACTIONS.map((emoji) => {

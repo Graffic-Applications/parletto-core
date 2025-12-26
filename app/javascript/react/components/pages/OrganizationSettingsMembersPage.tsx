@@ -6,6 +6,7 @@ import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { Dialog } from "../modals/Dialog";
+import { PageHeader } from "../layout/PageHeader";
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -287,12 +288,16 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   return (
     <div className="p-6">
       <div className="max-w-6xl">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900">Members</h2>
-          <p className="text-gray-600 mt-2">
-            Manage your organization's members and invitations.
-          </p>
-        </div>
+        <PageHeader
+          title="Members"
+          description="Manage your organization's members and invitations."
+          onBack={() => {
+            navigate(
+              organizationId ? `/organizations/${organizationId}/settings` : "/"
+            );
+          }}
+          backAriaLabel="Back to organization"
+        />
 
         {errors.length > 0 && (
           <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">

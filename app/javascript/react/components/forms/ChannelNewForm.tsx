@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { channelsService } from "../../lib/services/channels";
 import { Dialog } from "../modals/Dialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import BackButton from "../ui/BackButton";
 
 interface SearchChannel {
   id: number;
@@ -21,6 +22,7 @@ interface Member {
 
 export const ChannelNewForm: React.FC = () => {
   const navigate = useNavigate();
+  const { organizationId } = useParams<{ organizationId?: string }>();
   const queryClient = useQueryClient();
   const { currentOrganization } = useOrganization();
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,7 +151,13 @@ export const ChannelNewForm: React.FC = () => {
 
   const handleSelectChannel = async (channel: SearchChannel) => {
     if (channel.is_member) {
-      navigate(`/channels/${channel.id}`);
+      if (currentOrganization) {
+        navigate(
+          `/organizations/${currentOrganization.id}/channels/${channel.id}`
+        );
+      } else {
+        navigate(`/channels/${channel.id}`);
+      }
     } else {
       await handleJoinChannel(channel.id);
     }
@@ -202,8 +210,14 @@ export const ChannelNewForm: React.FC = () => {
       }
 
       // Navigate to the channel to load it in the main content area
-      // Use the channelId directly instead of redirect_url to ensure we go to the React route
-      navigate(`/channels/${channelId}`);
+      // Use organization-scoped route to maintain current organization context
+      if (currentOrganization) {
+        navigate(
+          `/organizations/${currentOrganization.id}/channels/${channelId}`
+        );
+      } else {
+        navigate(`/channels/${channelId}`);
+      }
     } catch (error: unknown) {
       console.error("Error joining channel:", error);
       const maybeError = error as { message?: string };
@@ -247,14 +261,26 @@ export const ChannelNewForm: React.FC = () => {
       if (memberIds.length === 0) {
         // No members selected, just close and navigate
         setShowAddMembersDialog(false);
-        navigate(`/channels/${createdChannelId}`);
+        if (currentOrganization) {
+          navigate(
+            `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
+          );
+        } else {
+          navigate(`/channels/${createdChannelId}`);
+        }
         return;
       }
 
       // Use channelsService to update channel with new members
       await channelsService.update(createdChannelId, { member_ids: memberIds });
       setShowAddMembersDialog(false);
-      navigate(`/channels/${createdChannelId}`);
+      if (currentOrganization) {
+        navigate(
+          `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
+        );
+      } else {
+        navigate(`/channels/${createdChannelId}`);
+      }
     } catch (error: unknown) {
       console.error("Error adding members:", error);
       const maybeError = error as { message?: string; errors?: unknown };
@@ -271,7 +297,13 @@ export const ChannelNewForm: React.FC = () => {
   const handleCloseAddMembersDialog = () => {
     setShowAddMembersDialog(false);
     if (createdChannelId) {
-      navigate(`/channels/${createdChannelId}`);
+      if (currentOrganization) {
+        navigate(
+          `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
+        );
+      } else {
+        navigate(`/channels/${createdChannelId}`);
+      }
     }
   };
 
@@ -284,6 +316,11 @@ export const ChannelNewForm: React.FC = () => {
     <>
       {/* Search Bar */}
       <div className="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
+        <BackButton
+          onBack={() => {
+            navigate(organizationId ? `/organizations/${organizationId}` : "/");
+          }}
+        />
         <div className="flex-1">
           <input
             type="text"
@@ -428,6 +465,7 @@ export const ChannelNewForm: React.FC = () => {
                   type="text"
                   ref={memberInputRef}
                   placeholder="Type a name…"
+                  autoFocus
                   value={memberSearchQuery}
                   onChange={(e) => setMemberSearchQuery(e.target.value)}
                   className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"

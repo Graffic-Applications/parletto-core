@@ -5,10 +5,9 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy ]
 
   def index
-    respond_to do |format|
-      format.html { redirect_to organization_organization_settings_details_path(@organization) }
-      format.json { render json: { success: true, redirect_url: organization_organization_settings_details_path(@organization) } }
-    end
+    # Render React layout so React Router can handle routing logic
+    # (including mobile-specific redirects)
+    render html: "", layout: "react"
   end
 
   def server_settings

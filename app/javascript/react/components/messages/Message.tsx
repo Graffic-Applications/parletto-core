@@ -1,10 +1,11 @@
 import React, { useRef, useState, useEffect } from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
-import { useOrganization } from "../../contexts/OrganizationContext";
 import { MessageContextMenu } from "./MessageContextMenu";
+import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../modals/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
+import { useLongPress } from "../../lib/hooks/useLongPress";
 
 interface MessageProps {
   message: MessageType;
@@ -28,7 +29,6 @@ export const Message: React.FC<MessageProps> = ({
   isHighlighted = false,
   currentUserId,
   currentUserPhotoUrl,
-  organizationId,
   isOrganizationOwner = false,
   inThreadPanel = false,
   threadParticipationMuted,
@@ -40,11 +40,19 @@ export const Message: React.FC<MessageProps> = ({
   onThreadMuteChange,
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
+  const [showBottomSheet, setShowBottomSheet] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
 
   // Always call hooks - ThreadPanel is wrapped with providers
   const { user: contextUser } = useAuth();
-  const { currentOrganization: contextOrg } = useOrganization();
+
+  // Long press handler for mobile
+  const longPressHandlers = useLongPress({
+    onLongPress: (e) => {
+      e.preventDefault();
+      setShowBottomSheet(true);
+    },
+  });
 
   const hasThread =
     message.thread_root_id === null && (message.reply_count || 0) > 0;
@@ -56,7 +64,6 @@ export const Message: React.FC<MessageProps> = ({
     isCurrentUser && (contextUser?.photo_url || currentUserPhotoUrl)
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
-
 
   // Set up image click handlers
   useEffect(() => {
@@ -126,161 +133,182 @@ export const Message: React.FC<MessageProps> = ({
   };
 
   return (
-    <div
-      className={`flex gap-3 p-4 group relative hover:bg-gray-200 ${
-        isHighlighted ? "bg-gray-200" : ""
-      }`}
-      data-message-id={message.id}
-    >
-      <div className="shrink-0">
-        {message.user ? (
-          <UserPopover user={message.user}>
-            <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden cursor-pointer">
-              {displayPhotoUrl ? (
-                <img
-                  src={displayPhotoUrl}
-                  alt={message.user?.name || "User"}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>
-                  {message.user?.name?.charAt(0).toUpperCase() || "U"}
-                </span>
-              )}
-            </div>
-          </UserPopover>
-        ) : (
-          <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden">
-            <span>U</span>
-          </div>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <strong className="text-gray-900 text-sm font-semibold">
-            {message.user?.name || "Unknown User"}
-          </strong>
-          <span className="text-gray-500 text-xs relative inline-flex items-center">
-            {formatTime(message.created_at)}
-            {message.edited && (
-              <span className="ml-1 text-gray-400" title="Edited">
-                (edited)
-              </span>
-            )}
-            {/* Context menu - show for all messages */}
-            <MessageContextMenu
-              message={message}
-              currentUserId={currentUserId}
-              inThreadPanel={inThreadPanel}
-              threadParticipationMuted={threadParticipationMuted}
-              onReactionUpdate={() => {
-                // Trigger a refresh of reactions - this could be handled by parent
-                // For now, we'll rely on WebSocket updates
-              }}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onViewThread={onViewThread}
-              onThreadMuteChange={onThreadMuteChange}
-            />
-          </span>
-        </div>
-        <div className="message-prose">
-          {message.deleted ? (
-            // Show deleted chip for everyone, but make it clickable for owners
-            isOrganizationOwner ? (
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setShowDeletedDialog(true);
-                }}
-                className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded hover:bg-gray-200 cursor-pointer transition-colors"
-              >
-                This message was deleted
-              </button>
-            ) : (
-              <div className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded">
-                This message was deleted
-              </div>
-            )
-          ) : (
-            <div
-              ref={messageContentRef}
-              className="prose prose-sm max-w-none"
-              dangerouslySetInnerHTML={{ __html: message.content }}
-            />
-          )}
-        </div>
-        {message.deleted && isOrganizationOwner && (
-          <DeletedMessageDialog
-            isOpen={showDeletedDialog}
-            onClose={() => setShowDeletedDialog(false)}
-            messageId={message.id}
-            channelId={message.channel_id}
-          />
-        )}
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
-          {hasThread && !inThreadPanel && (
-            <button
-              className="text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-              onClick={() => onViewThread?.(message.id)}
-            >
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                />
-              </svg>
-              <span>View thread ({message.reply_count})</span>
-              {message.thread_unread_count &&
-                message.thread_unread_count > 0 && (
-                  <span className="ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-teal-600 text-white">
-                    {message.thread_unread_count}
+    <>
+      <div
+        className={`flex gap-3 p-4 group relative hover:bg-gray-200 ${
+          isHighlighted ? "bg-gray-200" : ""
+        }`}
+        data-message-id={message.id}
+        {...longPressHandlers}
+      >
+        <div className="shrink-0">
+          {message.user ? (
+            <UserPopover user={message.user}>
+              <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden cursor-pointer">
+                {displayPhotoUrl ? (
+                  <img
+                    src={displayPhotoUrl}
+                    alt={message.user?.name || "User"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>
+                    {message.user?.name?.charAt(0).toUpperCase() || "U"}
                   </span>
                 )}
-            </button>
-          )}
-          {message.reactions && message.reactions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1">
-              {message.reactions.map((reaction, idx) => {
-                const userHasReacted =
-                  currentUserId &&
-                  reaction.users.some((u) => u.id === currentUserId);
-                return (
-                  <button
-                    key={idx}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors cursor-pointer ${
-                      userHasReacted
-                        ? "bg-teal-50 border-teal-500"
-                        : "border-gray-300 hover:border-teal-500 hover:bg-teal-50"
-                    }`}
-                    onClick={() => onReact?.(message.id, reaction.emoji)}
-                    title={reaction.users.map((u) => u.name).join(", ")}
-                  >
-                    <span className="text-xs">{reaction.emoji}</span>
-                    <span
-                      className={`text-xs ${
-                        userHasReacted
-                          ? "text-teal-700 font-medium"
-                          : "text-gray-600"
-                      }`}
-                    >
-                      {reaction.users.length}
-                    </span>
-                  </button>
-                );
-              })}
+              </div>
+            </UserPopover>
+          ) : (
+            <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden">
+              <span>U</span>
             </div>
           )}
         </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <strong className="text-gray-900 text-sm font-semibold">
+              {message.user?.name || "Unknown User"}
+            </strong>
+            <span className="text-gray-500 text-xs relative inline-flex items-center">
+              {formatTime(message.created_at)}
+              {message.edited && (
+                <span className="ml-1 text-gray-400" title="Edited">
+                  (edited)
+                </span>
+              )}
+              {/* Context menu - show for all messages */}
+              <MessageContextMenu
+                message={message}
+                currentUserId={currentUserId}
+                inThreadPanel={inThreadPanel}
+                threadParticipationMuted={threadParticipationMuted}
+                onReactionUpdate={() => {
+                  // Trigger a refresh of reactions - this could be handled by parent
+                  // For now, we'll rely on WebSocket updates
+                }}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onViewThread={onViewThread}
+                onThreadMuteChange={onThreadMuteChange}
+              />
+            </span>
+          </div>
+          <div className="message-prose">
+            {message.deleted ? (
+              // Show deleted chip for everyone, but make it clickable for owners
+              isOrganizationOwner ? (
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowDeletedDialog(true);
+                  }}
+                  className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded hover:bg-gray-200 cursor-pointer transition-colors"
+                >
+                  This message was deleted
+                </button>
+              ) : (
+                <div className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded">
+                  This message was deleted
+                </div>
+              )
+            ) : (
+              <div
+                ref={messageContentRef}
+                className="prose prose-sm max-w-none"
+                dangerouslySetInnerHTML={{ __html: message.content }}
+              />
+            )}
+          </div>
+          {message.deleted && isOrganizationOwner && (
+            <DeletedMessageDialog
+              isOpen={showDeletedDialog}
+              onClose={() => setShowDeletedDialog(false)}
+              messageId={message.id}
+              channelId={message.channel_id}
+            />
+          )}
+          <div className="mt-2 flex items-center gap-2 flex-wrap">
+            {hasThread && !inThreadPanel && (
+              <button
+                className="text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => onViewThread?.(message.id)}
+              >
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
+                </svg>
+                <span>View thread ({message.reply_count})</span>
+                {message.thread_unread_count &&
+                  message.thread_unread_count > 0 && (
+                    <span className="ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-teal-600 text-white">
+                      {message.thread_unread_count}
+                    </span>
+                  )}
+              </button>
+            )}
+            {message.reactions && message.reactions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                {message.reactions.map((reaction, idx) => {
+                  const userHasReacted =
+                    currentUserId &&
+                    reaction.users.some((u) => u.id === currentUserId);
+                  return (
+                    <button
+                      key={idx}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors cursor-pointer ${
+                        userHasReacted
+                          ? "bg-teal-50 border-teal-500"
+                          : "border-gray-300 hover:border-teal-500 hover:bg-teal-50"
+                      }`}
+                      onClick={() => onReact?.(message.id, reaction.emoji)}
+                      title={reaction.users.map((u) => u.name).join(", ")}
+                    >
+                      <span className="text-xs">{reaction.emoji}</span>
+                      <span
+                        className={`text-xs ${
+                          userHasReacted
+                            ? "text-teal-700 font-medium"
+                            : "text-gray-600"
+                        }`}
+                      >
+                        {reaction.users.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* Mobile bottom sheet */}
+      <MessageBottomSheet
+        message={message}
+        currentUserId={currentUserId}
+        inThreadPanel={inThreadPanel}
+        threadParticipationMuted={threadParticipationMuted}
+        isOpen={showBottomSheet}
+        onClose={() => setShowBottomSheet(false)}
+        onReactionUpdate={() => {
+          // Trigger a refresh of reactions - this could be handled by parent
+          // For now, we'll rely on WebSocket updates
+        }}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onViewThread={onViewThread}
+        onThreadMuteChange={onThreadMuteChange}
+      />
+    </>
   );
 };

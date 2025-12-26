@@ -7,6 +7,8 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { DeleteOrganizationConfirmDialog } from "../modals/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
+import { Upload } from "lucide-react";
+import { PageHeader } from "../layout/PageHeader";
 
 export const OrganizationSettingsDetailsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -192,19 +194,21 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
   return (
     <div className="p-6">
       <div className="max-w-4xl">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900">
-            Organization Details
-          </h2>
-          <p className="text-gray-600 mt-2">
-            Manage your organization's basic information and settings.
-          </p>
-        </div>
+        <PageHeader
+          title="Organization Details"
+          description="Manage your organization's basic information and settings."
+          onBack={() => {
+            navigate(
+              organizationId ? `/organizations/${organizationId}/settings` : "/"
+            );
+          }}
+          backAriaLabel="Back to organization"
+        />
 
         <div className="mb-8">
-          <div className="flex items-start space-x-8 mb-8">
-            <div className="shrink-0">
-              <div className="w-24 h-24 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-gray-200">
+          <div className="flex md:flex-row flex-col gap-4 items-start space-x-8 mb-8">
+            <div className="shrink-0 flex flex-row md:flex-col gap-4 w-full md:w-auto">
+              <div className="w-24 h-24 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border-2 border-gray-200 shrink-0">
                 {iconUrl ? (
                   <img
                     src={iconUrl}
@@ -217,39 +221,29 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <label htmlFor="icon-upload" className="block mt-3">
-                <input
-                  type="file"
-                  id="icon-upload"
-                  accept="image/*"
-                  onChange={handleIconUpload}
-                  className="hidden"
-                />
-                <span className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-md transition-colors cursor-pointer text-sm">
-                  <svg
-                    className="w-5 h-5 mr-2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                    ></path>
-                  </svg>
-                  Upload Icon
-                </span>
-              </label>
-              <p className="text-xs text-gray-500 mt-2">
-                Recommended size: 512x512 pixels.
-                <br />
-                Maximum file size: 5MB.
-              </p>
+              <div className="flex flex-col gap-2 w-fit">
+                <label htmlFor="icon-upload" className="block">
+                  <input
+                    type="file"
+                    id="icon-upload"
+                    accept="image/*"
+                    onChange={handleIconUpload}
+                    className="hidden"
+                  />
+                  <span className="inline-flex items-center px-4 py-2  border border-teal-600 hover:bg-teal-700 text-teal-600 font-medium rounded-md transition-colors cursor-pointer text-sm">
+                    <Upload className="w-4 h-4 mr-2" />
+                    Upload Icon
+                  </span>
+                </label>
+                <p className="text-xs text-gray-500 mt-2">
+                  Recommended size: 512x512 pixels.
+                  <br />
+                  Maximum file size: 5MB.
+                </p>
+              </div>
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 w-full md:w-auto">
               <form onSubmit={handleSubmit} className="space-y-6">
                 <ErrorMessage errors={errors} />
 

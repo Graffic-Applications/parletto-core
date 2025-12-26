@@ -1,8 +1,13 @@
-import React, { ReactNode } from "react";
+import React, { ReactNode, useState, useEffect } from "react";
+import { useLocation, useParams, Link } from "react-router-dom";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
-import { ChannelsSidebar } from "./ChannelsSidebar";
+import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
+import { useNotifications } from "../../contexts/NotificationsContext";
+import { LoadingSpinner } from "../ui";
+import { AtSign, Hash, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
   children: ReactNode;
@@ -11,6 +16,171 @@ interface LayoutProps {
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { user } = useAuth();
   const { currentOrganization, loading } = useOrganization();
+  const location = useLocation();
+  const { organizationId } = useParams<{ organizationId: string }>();
+  const [isDesktop, setIsDesktop] = useState(false);
+  const { data: channels = [], isLoading: channelsLoading } = useChannels();
+  const { data: directMessages = [], isLoading: dmsLoading } =
+    useDirectMessages();
+  const { unreadCounts } = useNotifications();
+
+  // Match both legacy and new URL patterns
+  const currentChannelId =
+    location.pathname.match(/\/channels\/(\d+)/)?.[1] ||
+    location.pathname.match(/\/organizations\/\d+\/channels\/(\d+)/)?.[2];
+
+  const mentionsPath = organizationId
+    ? `/organizations/${organizationId}/mentions`
+    : "/mentions";
+  const channelsNewPath = organizationId
+    ? `/organizations/${organizationId}/channels/new`
+    : "/channels/new";
+  const dmsNewPath = organizationId
+    ? `/organizations/${organizationId}/dms/new`
+    : "/dms/new";
+
+  const channelItems = channels.map((channel) => {
+    const isActive = currentChannelId === String(channel.id);
+    const unreadCount = unreadCounts[channel.id] || 0;
+    const icon =
+      channel.kind === "private_channel" ? (
+        <span
+          className={`mr-2 w-4 h-4 leading-none flex items-center justify-center ${
+            isActive ? "text-teal-700" : "text-gray-400"
+          }`}
+          style={{ verticalAlign: "baseline" }}
+        >
+          <Lock className="w-4 h-4" />
+        </span>
+      ) : (
+        <span
+          className={`font-bold mr-2 text-sm w-4 h-4 flex items-center justify-center ${
+            isActive ? "text-teal-700 font-semibold" : "text-gray-400"
+          }`}
+        >
+          <Hash className="w-4 h-4" />
+        </span>
+      );
+
+    return {
+      icon,
+      label: channel.name,
+      to: `/organizations/${organizationId}/channels/${channel.id}`,
+      isActive: (pathname: string) =>
+        pathname.includes(`/channels/${channel.id}`),
+      badge:
+        unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+    };
+  });
+
+  const dmItems = directMessages.map((channel) => {
+    const isActive = currentChannelId === String(channel.id);
+    const unreadCount = unreadCounts[channel.id] || 0;
+
+    return {
+      icon: (
+        <span
+          className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+            isActive ? "text-teal-700 font-semibold" : "text-gray-400"
+          }`}
+        >
+          <AtSign className="w-4 h-4" />
+        </span>
+      ),
+      label: channel.name,
+      to: `/organizations/${organizationId}/channels/${channel.id}`,
+      isActive: (pathname: string) =>
+        pathname.includes(`/channels/${channel.id}`),
+      badge:
+        unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+    };
+  });
+
+  const config: SidebarConfig = {
+    sections: [
+      {
+        title: "Activity",
+        items: [
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.includes("/mentions")
+                    ? "text-teal-700 font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <AtSign className="w-4 h-4" />
+              </span>
+            ),
+            label: "Your Mentions",
+            to: mentionsPath,
+            isActive: (pathname: string) => pathname.includes("/mentions"),
+          },
+        ],
+      },
+      {
+        title: "Channels",
+        headerAction: (
+          <Link
+            to={channelsNewPath}
+            className="text-gray-400 hover:text-teal-600 hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
+            title="Search or create channel"
+          >
+            <Search className="w-4 h-4" />
+          </Link>
+        ),
+        loading: channelsLoading ? (
+          <div className="px-4 py-2">
+            <LoadingSpinner text="Loading..." size="sm" />
+          </div>
+        ) : undefined,
+        items: channelsLoading ? undefined : channelItems,
+        empty:
+          !channelsLoading && channels.length === 0 ? (
+            <div className="px-4 py-2 text-center text-gray-500">
+              <p className="text-sm mb-2">No channels yet</p>
+              <Link
+                to={channelsNewPath}
+                className="text-teal-600 hover:text-teal-700 text-sm font-medium underline"
+              >
+                Create one
+              </Link>
+            </div>
+          ) : undefined,
+      },
+      {
+        title: "Direct messages",
+        headerAction: (
+          <Link
+            to={dmsNewPath}
+            className="text-gray-400 hover:text-teal-600 px-2 py-1 rounded cursor-pointer"
+            title="New direct message"
+          >
+            <Plus className="w-4 h-4" />
+          </Link>
+        ),
+        loading: dmsLoading ? (
+          <div className="px-4 py-2 text-gray-500 text-sm">Loading...</div>
+        ) : undefined,
+        items: dmsLoading ? undefined : dmItems,
+        empty:
+          !dmsLoading && directMessages.length === 0 ? (
+            <div className="px-4 py-2 text-gray-400 text-sm">No recent DMs</div>
+          ) : undefined,
+      },
+    ],
+  };
+
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setIsDesktop(window.innerWidth >= 768); // md breakpoint
+    };
+
+    checkScreenSize();
+    window.addEventListener("resize", checkScreenSize);
+    return () => window.removeEventListener("resize", checkScreenSize);
+  }, []);
 
   // Show loading state while organizations are being fetched
   if (!user) {
@@ -30,15 +200,36 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     return <>{children}</>;
   }
 
+  // Check if we're on a channel/DM/mentions page (not the index)
+  const isChannelView =
+    location.pathname.includes("/channels/") ||
+    location.pathname.includes("/dms/") ||
+    location.pathname.includes("/mentions") ||
+    location.pathname.includes("/channels/new") ||
+    location.pathname.includes("/dms/new");
+
+  // Check if we're viewing a thread
+  const isThreadView = location.pathname.includes("/threads/");
+
+  // On mobile, only show content when a channel is selected
+  // On desktop, always show content
+  const shouldShowContent = () => {
+    return isChannelView || isThreadView;
+  };
+
   return (
-    <div className="h-screen flex flex-col">
-      <div className="flex flex-1 overflow-hidden">
-        <OrganizationsSidebar />
-        <ChannelsSidebar />
-        <main className="flex-1 flex flex-col overflow-hidden bg-white">
+    <div className="h-screen flex flex-col md:flex-row">
+      <OrganizationsSidebar />
+      <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
+        {/* Hide channel view on mobile when viewing thread */}
+        <div
+          className={`flex-1 flex flex-col overflow-hidden ${
+            isThreadView && !isDesktop ? "hidden" : ""
+          }`}
+        >
           {children}
-        </main>
-      </div>
+        </div>
+      </SidebarLayout>
     </div>
   );
 };

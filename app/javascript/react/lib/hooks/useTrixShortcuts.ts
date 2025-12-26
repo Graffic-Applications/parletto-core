@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { RefObject } from "react";
 import type { TrixEditorElement } from "../types/trix";
 import { handleShiftEnterInList } from "../utils/trixListHandler";
+import { isMobileDevice } from "../utils/browser_detection";
 
 export interface UseTrixShortcutsOptions {
   editorRef: RefObject<TrixEditorElement | null>;
@@ -30,6 +31,12 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
       if (disabled) return;
 
       if (event.key === "Enter" && !event.shiftKey) {
+        // On mobile, Enter should add a newline instead of submitting
+        // The send button in the toolbar handles submission on mobile
+        if (isMobileDevice()) {
+          return; // Let Trix handle Enter normally (insert newline)
+        }
+
         // Don't submit if mention autocomplete dropdown is open
         const autocompleteActive =
           isAutocompleteOpen ||

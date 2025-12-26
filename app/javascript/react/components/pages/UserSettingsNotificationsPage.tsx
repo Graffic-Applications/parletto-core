@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { getHelpLinks } from "../../lib/utils/browser_detection";
+import { PageHeader } from "../layout/PageHeader";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [notificationStatus, setNotificationStatus] =
     useState<string>("Checking...");
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -77,12 +80,12 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   return (
     <div className="p-6">
       <div className="max-w-4xl">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900">Notifications</h2>
-          <p className="text-gray-600 mt-2">
-            Manage your notification preferences.
-          </p>
-        </div>
+        <PageHeader
+          title="Notifications"
+          description="Manage your notification preferences."
+          onBack={() => navigate("/user/settings")}
+          backAriaLabel="Back to settings"
+        />
 
         <div className="bg-white border border-gray-200 rounded-lg p-6">
           <div className="mb-4">

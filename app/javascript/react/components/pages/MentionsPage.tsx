@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { mentionsService, Mention } from "../../lib/services/mentions";
 import { LoadingSpinner } from "../ui";
+import BackButton from "../ui/BackButton";
+import ChannelName from "../ui/ChannelName";
+import { MessageCircle } from "lucide-react";
 
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
+  const navigate = useNavigate();
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -41,11 +45,18 @@ export const MentionsPage: React.FC = () => {
   if (loading) {
     return (
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="p-6 border-b border-gray-200 bg-white">
-          <h1 className="text-2xl font-bold text-gray-900">Your Mentions</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            Messages where you've been mentioned
-          </p>
+        <div className="flex flex-row items-center gap-2">
+          <BackButton
+            onBack={() => {
+              navigate(
+                organizationId ? `/organizations/${organizationId}` : "/"
+              );
+            }}
+          />
+          <ChannelName
+            icon={<MessageCircle className="w-4 h-4" />}
+            text="Your Mentions"
+          />
         </div>
         <LoadingSpinner text="Loading..." fullScreen />
       </div>
@@ -55,10 +66,19 @@ export const MentionsPage: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       <div className="p-6 border-b border-gray-200 bg-white">
-        <h1 className="text-2xl font-bold text-gray-900">Your Mentions</h1>
-        <p className="text-sm text-gray-600 mt-1">
-          Messages where you've been mentioned
-        </p>
+        <div className="flex flex-row items-center gap-2">
+          <BackButton
+            onBack={() => {
+              navigate(
+                organizationId ? `/organizations/${organizationId}` : "/"
+              );
+            }}
+          />
+          <ChannelName
+            icon={<MessageCircle className="w-4 h-4" />}
+            text="Your Mentions"
+          />
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto bg-gray-50">

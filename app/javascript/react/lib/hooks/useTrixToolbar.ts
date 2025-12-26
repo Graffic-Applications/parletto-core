@@ -163,17 +163,78 @@ function injectSendButton(
   const container = editor.parentElement;
   if (!container) return;
 
+  // Check if template exists (for reference), but create button programmatically
+  // React doesn't populate template.content immediately, so we create the button directly
   const template = container.querySelector<HTMLTemplateElement>(
     sendButtonTemplateSelector
   );
 
-  if (!template || !template.content) return;
+  if (!template) {
+    return;
+  }
 
-  const cloned = template.content.cloneNode(true) as DocumentFragment;
-  const buttonElement = cloned.querySelector("button");
+  // Create the button element programmatically since React doesn't populate template.content immediately
+  // Only show on mobile - check here as well to be safe
+  const isMobile =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    ) ||
+    (typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 768px)").matches);
+
+  if (!isMobile) {
+    return;
+  }
+
+  const buttonElement = document.createElement("button");
+  buttonElement.type = "submit";
+  buttonElement.className =
+    "bg-teal-600 hover:bg-teal-700 text-white font-medium p-2 rounded-full transition-colors flex items-center justify-center shadow-sm hover:shadow-md cursor-pointer";
+  buttonElement.setAttribute("data-trix-send-button", "true");
+
+  // Create and append the SVG icon only (no text)
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "w-4 h-4");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("d", "M12 19l9 2-9-18-9 18 9-2zm0 0v-8");
+  svg.appendChild(path);
+
+  buttonElement.appendChild(svg);
 
   if (buttonElement) {
-    buttonElement.setAttribute("data-trix-send-button", "true");
+    // Ensure the button submits the form
+    // Find the form that contains the editor
+    let form = editor.closest("form");
+    if (!form) {
+      // Fallback: look for form in parent elements
+      let parent: HTMLElement | null = editor.parentElement;
+      while (parent && !form) {
+        if (parent.tagName === "FORM") {
+          form = parent as HTMLFormElement;
+        } else {
+          parent = parent.parentElement;
+        }
+      }
+    }
+
+    if (form) {
+      buttonElement.addEventListener("click", (event) => {
+        event.preventDefault();
+        // Trigger form submission
+        const submitEvent = new Event("submit", {
+          bubbles: true,
+          cancelable: true,
+        });
+        form!.dispatchEvent(submitEvent);
+      });
+    }
+
     buttonRow.appendChild(buttonElement);
   }
 }
@@ -700,7 +761,9 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
 
       removeUnwantedButtons(toolbar);
       hideDefaultLinkDialog(toolbar);
-      injectSendButton(editor, toolbar, sendButtonTemplateSelector);
+      if (sendButtonTemplateSelector) {
+        injectSendButton(editor, toolbar, sendButtonTemplateSelector);
+      }
 
       // Link paste handler
       attachPasteListener(editor);

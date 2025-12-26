@@ -243,6 +243,9 @@ export const ChannelShowPage: React.FC = () => {
         onDelete={() => setShowChoiceDialog(true)}
         isMuted={isMuted}
         canDelete={canDelete}
+        onBack={() => {
+          navigate(organizationId ? `/organizations/${organizationId}` : "/");
+        }}
       />
       <DeleteChannelChoiceDialog
         isOpen={showChoiceDialog}

@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
+import { PageHeader } from "../layout/PageHeader";
 
 export const UserSettingsForm: React.FC = () => {
+  const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
@@ -138,12 +141,12 @@ export const UserSettingsForm: React.FC = () => {
   return (
     <div className="p-6">
       <div className="max-w-4xl">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900">About Me</h2>
-          <p className="text-gray-600 mt-2">
-            Manage your profile information and account settings.
-          </p>
-        </div>
+        <PageHeader
+          title="About Me"
+          description="Manage your profile information and account settings."
+          onBack={() => navigate("/user/settings")}
+          backAriaLabel="Back to settings"
+        />
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-6">
