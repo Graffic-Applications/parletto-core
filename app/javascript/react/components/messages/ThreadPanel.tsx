@@ -406,7 +406,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     <div
       ref={panelRef}
       className={
-        "fixed inset-0 w-full h-full md:inset-y-0 md:right-0 bg-white shadow-2xl border-l border-gray-200 flex flex-col z-50 overflow-hidden"
+        "fixed inset-0 left-0 w-full h-full md:inset-y-0 md:right-0 md:left-auto md:w-auto bg-white shadow-2xl border-l border-gray-200 flex flex-col z-50 overflow-hidden"
       }
       style={isMobile ? {} : { width: `${panelWidth}px` }}
     >
@@ -427,7 +427,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           {/* Back arrow - mobile only */}
           <button
             onClick={handleBack}
-            className="hidden md:inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
+            className="inline-flex md:hidden items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
             aria-label="Back to channel"
             type="button"
           >
