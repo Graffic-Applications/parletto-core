@@ -10,8 +10,8 @@ import {
   Trash2,
   Clock,
 } from "lucide-react";
-import { DeleteMessageDialog } from "../modals/DeleteMessageDialog";
-import { EditHistoryDialog } from "../modals/EditHistoryDialog";
+import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
+import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 
 interface MessageContextMenuProps {

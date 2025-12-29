@@ -12,8 +12,8 @@ import {
   Clock,
   X,
 } from "lucide-react";
-import { DeleteMessageDialog } from "../modals/DeleteMessageDialog";
-import { EditHistoryDialog } from "../modals/EditHistoryDialog";
+import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
+import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 

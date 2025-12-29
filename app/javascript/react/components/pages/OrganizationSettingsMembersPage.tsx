@@ -5,8 +5,8 @@ import { OrganizationMember, OrganizationInvitation } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { Dialog } from "../modals/Dialog";
 import { PageHeader } from "../layout/PageHeader";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -638,61 +638,67 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         )}
       </div>
 
-      <Dialog
-        isOpen={rescindDialogOpen}
-        onClose={closeRescindDialog}
-        title="Rescind Invitation"
-        size="md"
-      >
-        <div className="space-y-4">
-          <p className="text-gray-700">
-            Are you sure you want to rescind the invitation to{" "}
-            <span className="font-semibold">{invitationToRescind?.email}</span>?
-          </p>
-          <div className="flex justify-end gap-3 pt-4">
-            <button
-              onClick={closeRescindDialog}
-              className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleRescindInvitation}
-              className="px-4 py-2 text-white bg-teal-600 hover:bg-teal-700 rounded-md transition-colors font-medium"
-            >
-              Rescind Invitation
-            </button>
+      <Dialog open={rescindDialogOpen} onOpenChange={closeRescindDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rescind Invitation</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-gray-700">
+              Are you sure you want to rescind the invitation to{" "}
+              <span className="font-semibold">
+                {invitationToRescind?.email}
+              </span>
+              ?
+            </p>
+            <div className="flex justify-end gap-3 pt-4">
+              <button
+                onClick={closeRescindDialog}
+                className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRescindInvitation}
+                className="px-4 py-2 text-white bg-teal-600 hover:bg-teal-700 rounded-md transition-colors font-medium"
+              >
+                Rescind Invitation
+              </button>
+            </div>
           </div>
-        </div>
+        </DialogContent>
       </Dialog>
 
       <Dialog
-        isOpen={removeMemberDialogOpen}
-        onClose={closeRemoveMemberDialog}
-        title="Remove Member"
-        size="md"
+        open={removeMemberDialogOpen}
+        onOpenChange={closeRemoveMemberDialog}
       >
-        <div className="space-y-4">
-          <p className="text-gray-700">
-            Are you sure you want to remove{" "}
-            <span className="font-semibold">{memberToRemove?.name}</span> from
-            the organization?
-          </p>
-          <div className="flex justify-end gap-3 pt-4">
-            <button
-              onClick={closeRemoveMemberDialog}
-              className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleRemoveMember}
-              className="px-4 py-2 text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors font-medium"
-            >
-              Remove Member
-            </button>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove Member</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-gray-700">
+              Are you sure you want to remove{" "}
+              <span className="font-semibold">{memberToRemove?.name}</span> from
+              the organization?
+            </p>
+            <div className="flex justify-end gap-3 pt-4">
+              <button
+                onClick={closeRemoveMemberDialog}
+                className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRemoveMember}
+                className="px-4 py-2 text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors font-medium"
+              >
+                Remove Member
+              </button>
+            </div>
           </div>
-        </div>
+        </DialogContent>
       </Dialog>
     </div>
   );

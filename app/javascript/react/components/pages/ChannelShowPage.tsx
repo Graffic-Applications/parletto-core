@@ -10,8 +10,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
-import { DeleteChannelChoiceDialog } from "../modals/DeleteChannelChoiceDialog";
-import { DeleteChannelConfirmDialog } from "../modals/DeleteChannelConfirmDialog";
+import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
+import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { LoadingSpinner } from "../ui";
 
 export const ChannelShowPage: React.FC = () => {

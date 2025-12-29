@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { channelsService } from "@/lib/services/channels";
+import { useNavigate } from "react-router-dom";
+
+interface Member {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export default function AddPeopleToChannelDialog({
+  showAddMembersDialog,
+  setShowAddMembersDialog,
+  createdChannelId,
+  currentOrganizationId,
+}: {
+  showAddMembersDialog: boolean;
+  setShowAddMembersDialog: (isOpen: boolean) => void;
+  createdChannelId: number | null;
+  currentOrganizationId?: number;
+}) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
+  const [memberSearchQuery, setMemberSearchQuery] = useState("");
+  const [addingMembers, setAddingMembers] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const memberInputRef = useRef<HTMLInputElement>(null);
+  const memberDropdownRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  const fetchMembers = useCallback(async () => {
+    try {
+      const response = await channelsService.dmMembers();
+      setMembers(response);
+    } catch (error) {
+      console.error("Failed to fetch members:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showAddMembersDialog) {
+      fetchMembers();
+    }
+  }, [showAddMembersDialog, fetchMembers]);
+
+  useEffect(() => {
+    // Close member dropdown when clicking outside
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        memberDropdownRef.current &&
+        !memberDropdownRef.current.contains(event.target as Node) &&
+        memberInputRef.current &&
+        !memberInputRef.current.contains(event.target as Node)
+      ) {
+        setMemberSearchQuery("");
+      }
+    };
+
+    if (showAddMembersDialog) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
+    }
+  }, [showAddMembersDialog]);
+
+  const filteredMembers = members.filter(
+    (member) =>
+      member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
+      member.email.toLowerCase().includes(memberSearchQuery.toLowerCase())
+  );
+
+  const toggleMember = (member: Member) => {
+    setSelectedMembers((prev) => {
+      if (prev.some((m) => m.id === member.id)) {
+        return prev.filter((m) => m.id !== member.id);
+      } else {
+        return [...prev, member];
+      }
+    });
+    setMemberSearchQuery("");
+  };
+
+  const removeMember = (memberId: number) => {
+    setSelectedMembers((prev) => prev.filter((m) => m.id !== memberId));
+  };
+
+  const handleAddMembers = async () => {
+    if (!createdChannelId) return;
+
+    setErrors([]);
+    setAddingMembers(true);
+
+    try {
+      const memberIds = selectedMembers.map((m) => m.id);
+
+      if (memberIds.length === 0) {
+        // No members selected, just close and navigate
+        setShowAddMembersDialog(false);
+        if (currentOrganizationId) {
+          navigate(
+            `/organizations/${currentOrganizationId}/channels/${createdChannelId}`
+          );
+        } else {
+          navigate(`/channels/${createdChannelId}`);
+        }
+        return;
+      }
+
+      // Use channelsService to update channel with new members
+      await channelsService.update(createdChannelId, { member_ids: memberIds });
+      setShowAddMembersDialog(false);
+      if (currentOrganizationId) {
+        navigate(
+          `/organizations/${currentOrganizationId}/channels/${createdChannelId}`
+        );
+      } else {
+        navigate(`/channels/${createdChannelId}`);
+      }
+    } catch (error: unknown) {
+      console.error("Error adding members:", error);
+      const maybeError = error as { message?: string; errors?: unknown };
+      const errorMessages = maybeError.errors || [
+        maybeError.message ||
+          "An error occurred while adding members. Please try again.",
+      ];
+      setErrors(Array.isArray(errorMessages) ? errorMessages : [errorMessages]);
+    } finally {
+      setAddingMembers(false);
+    }
+  };
+
+  return (
+    <Dialog open={showAddMembersDialog} onOpenChange={setShowAddMembersDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add People to Channel</DialogTitle>
+        </DialogHeader>
+        <div>
+          {errors.length > 0 && (
+            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+              <h3 className="font-semibold mb-2">
+                Please fix the following errors:
+              </h3>
+              <ul className="list-disc list-inside">
+                {errors.map((error, index) => (
+                  <li key={index}>{error}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Add People (optional)
+            </label>
+            <div className="relative">
+              <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500 min-h-[42px] bg-white">
+                <div className="flex flex-wrap gap-2 items-center">
+                  {selectedMembers.map((member) => (
+                    <span
+                      key={member.id}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-800 rounded text-sm"
+                    >
+                      {member.name}
+                      <button
+                        type="button"
+                        onClick={() => removeMember(member.id)}
+                        className="hover:text-teal-900"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  ref={memberInputRef}
+                  placeholder="Type a name…"
+                  autoFocus
+                  value={memberSearchQuery}
+                  onChange={(e) => setMemberSearchQuery(e.target.value)}
+                  className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
+                />
+              </div>
+              {memberSearchQuery && filteredMembers.length > 0 && (
+                <div
+                  ref={memberDropdownRef}
+                  className="absolute mt-1 z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
+                >
+                  {filteredMembers.map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => toggleMember(member)}
+                      className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs">
+                        {member.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">
+                          {member.name}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {member.email}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex gap-3 justify-end pt-4">
+            <button
+              type="button"
+              onClick={handleAddMembers}
+              disabled={addingMembers}
+              className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+            >
+              {addingMembers ? "Adding..." : "Add People"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddMembersDialog(false)}
+              className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors"
+            >
+              Skip
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

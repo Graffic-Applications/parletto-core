@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Organization } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { DeleteOrganizationConfirmDialog } from "../modals/DeleteOrganizationConfirmDialog";
+import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { Upload } from "lucide-react";

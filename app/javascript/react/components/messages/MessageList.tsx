@@ -23,8 +23,8 @@ import {
   useMessages,
   useNotificationHandlers,
 } from "../../lib/hooks";
-import { MessageEditDialog } from "../modals/MessageEditDialog";
-import { ImageDialog } from "../modals/ImageDialog";
+import { MessageEditDialog } from "../dialogs/MessageEditDialog";
+import { ImageDialog } from "../dialogs/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";

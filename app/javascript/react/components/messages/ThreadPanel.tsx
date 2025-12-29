@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageComponent } from "./Message";
-import { ImageDialog } from "../modals/ImageDialog";
-import { MessageEditDialog } from "../modals/MessageEditDialog";
+import { ImageDialog } from "../dialogs/ImageDialog";
+import { MessageEditDialog } from "../dialogs/MessageEditDialog";
 import {
   useNotificationSubscription,
   NotificationData,

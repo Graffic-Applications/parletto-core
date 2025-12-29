@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { channelsService } from "../../lib/services/channels";
-import { Dialog } from "../modals/Dialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import BackButton from "../ui/BackButton";
+import AddPeopleToChannelDialog from "./AddPeopleToChannelDialog";
 
 interface SearchChannel {
   id: number;
@@ -12,12 +12,6 @@ interface SearchChannel {
   member_count: number;
   is_member: boolean;
   archived: boolean;
-}
-
-interface Member {
-  id: number;
-  name: string;
-  email: string;
 }
 
 export const ChannelNewForm: React.FC = () => {
@@ -31,22 +25,8 @@ export const ChannelNewForm: React.FC = () => {
   const [showEmpty, setShowEmpty] = useState(false);
   const [createdChannelId, setCreatedChannelId] = useState<number | null>(null);
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
-  const [memberSearchQuery, setMemberSearchQuery] = useState("");
-  const [addingMembers, setAddingMembers] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const memberInputRef = useRef<HTMLInputElement>(null);
-  const memberDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // Focus search input when component mounts
-    setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 100);
-  }, []);
 
   useEffect(() => {
     // Debounce search
@@ -65,33 +45,6 @@ export const ChannelNewForm: React.FC = () => {
     };
   }, [searchQuery]);
 
-  useEffect(() => {
-    // Close member dropdown when clicking outside
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        memberDropdownRef.current &&
-        !memberDropdownRef.current.contains(event.target as Node) &&
-        memberInputRef.current &&
-        !memberInputRef.current.contains(event.target as Node)
-      ) {
-        setMemberSearchQuery("");
-      }
-    };
-
-    if (showAddMembersDialog) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => {
-        document.removeEventListener("mousedown", handleClickOutside);
-      };
-    }
-  }, [showAddMembersDialog]);
-
-  useEffect(() => {
-    if (showAddMembersDialog) {
-      fetchMembers();
-    }
-  }, [showAddMembersDialog]);
-
   const performSearch = async () => {
     const query = searchQuery.trim();
     setLoading(true);
@@ -107,15 +60,6 @@ export const ChannelNewForm: React.FC = () => {
       setShowEmpty(true);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchMembers = async () => {
-    try {
-      const response = await channelsService.dmMembers();
-      setMembers(response);
-    } catch (error) {
-      console.error("Failed to fetch members:", error);
     }
   };
 
@@ -228,85 +172,6 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
-  const filteredMembers = members.filter(
-    (member) =>
-      member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
-      member.email.toLowerCase().includes(memberSearchQuery.toLowerCase())
-  );
-
-  const toggleMember = (member: Member) => {
-    setSelectedMembers((prev) => {
-      if (prev.some((m) => m.id === member.id)) {
-        return prev.filter((m) => m.id !== member.id);
-      } else {
-        return [...prev, member];
-      }
-    });
-    setMemberSearchQuery("");
-  };
-
-  const removeMember = (memberId: number) => {
-    setSelectedMembers((prev) => prev.filter((m) => m.id !== memberId));
-  };
-
-  const handleAddMembers = async () => {
-    if (!createdChannelId) return;
-
-    setErrors([]);
-    setAddingMembers(true);
-
-    try {
-      const memberIds = selectedMembers.map((m) => m.id);
-
-      if (memberIds.length === 0) {
-        // No members selected, just close and navigate
-        setShowAddMembersDialog(false);
-        if (currentOrganization) {
-          navigate(
-            `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
-          );
-        } else {
-          navigate(`/channels/${createdChannelId}`);
-        }
-        return;
-      }
-
-      // Use channelsService to update channel with new members
-      await channelsService.update(createdChannelId, { member_ids: memberIds });
-      setShowAddMembersDialog(false);
-      if (currentOrganization) {
-        navigate(
-          `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
-        );
-      } else {
-        navigate(`/channels/${createdChannelId}`);
-      }
-    } catch (error: unknown) {
-      console.error("Error adding members:", error);
-      const maybeError = error as { message?: string; errors?: unknown };
-      const errorMessages = maybeError.errors || [
-        maybeError.message ||
-          "An error occurred while adding members. Please try again.",
-      ];
-      setErrors(Array.isArray(errorMessages) ? errorMessages : [errorMessages]);
-    } finally {
-      setAddingMembers(false);
-    }
-  };
-
-  const handleCloseAddMembersDialog = () => {
-    setShowAddMembersDialog(false);
-    if (createdChannelId) {
-      if (currentOrganization) {
-        navigate(
-          `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
-        );
-      } else {
-        navigate(`/channels/${createdChannelId}`);
-      }
-    }
-  };
-
   const shouldShowCreateOption = (): boolean => {
     const query = searchQuery.trim();
     return query.length >= 2 && !hasExactMatch(query);
@@ -329,6 +194,7 @@ export const ChannelNewForm: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+            autoFocus
           />
         </div>
       </div>
@@ -370,7 +236,7 @@ export const ChannelNewForm: React.FC = () => {
           {channels.map((channel) => (
             <div
               key={channel.id}
-              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer hover:bg-gray-100"
+              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer"
               onClick={() => handleSelectChannel(channel)}
             >
               <div className="flex-1">
@@ -417,109 +283,23 @@ export const ChannelNewForm: React.FC = () => {
         )}
       </div>
 
-      {/* Member Addition Dialog */}
-      <Dialog
-        isOpen={showAddMembersDialog}
-        onClose={handleCloseAddMembersDialog}
-        title="Add People to Channel"
-        size="md"
-      >
-        <div>
-          {errors.length > 0 && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-              <h3 className="font-semibold mb-2">
-                Please fix the following errors:
-              </h3>
-              <ul className="list-disc list-inside">
-                {errors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Add People (optional)
-            </label>
-            <div className="relative">
-              <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500 min-h-[42px] bg-white">
-                <div className="flex flex-wrap gap-2 items-center">
-                  {selectedMembers.map((member) => (
-                    <span
-                      key={member.id}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-800 rounded text-sm"
-                    >
-                      {member.name}
-                      <button
-                        type="button"
-                        onClick={() => removeMember(member.id)}
-                        className="hover:text-teal-900"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  ref={memberInputRef}
-                  placeholder="Type a name…"
-                  autoFocus
-                  value={memberSearchQuery}
-                  onChange={(e) => setMemberSearchQuery(e.target.value)}
-                  className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
-                />
-              </div>
-              {memberSearchQuery && filteredMembers.length > 0 && (
-                <div
-                  ref={memberDropdownRef}
-                  className="absolute mt-1 z-[9999] bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
-                >
-                  {filteredMembers.map((member) => (
-                    <button
-                      key={member.id}
-                      type="button"
-                      onClick={() => toggleMember(member)}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
-                    >
-                      <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {member.name}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {member.email}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex gap-3 justify-end pt-4">
-            <button
-              type="button"
-              onClick={handleAddMembers}
-              disabled={addingMembers}
-              className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
-            >
-              {addingMembers ? "Adding..." : "Add People"}
-            </button>
-            <button
-              type="button"
-              onClick={handleCloseAddMembersDialog}
-              className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors"
-            >
-              Skip
-            </button>
-          </div>
-        </div>
-      </Dialog>
+      <AddPeopleToChannelDialog
+        showAddMembersDialog={showAddMembersDialog}
+        setShowAddMembersDialog={(isOpen: boolean) => {
+          setShowAddMembersDialog(isOpen);
+          if (createdChannelId && !isOpen) {
+            if (currentOrganization) {
+              navigate(
+                `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
+              );
+            } else {
+              navigate(`/channels/${createdChannelId}`);
+            }
+          }
+        }}
+        createdChannelId={createdChannelId}
+        currentOrganizationId={currentOrganization?.id}
+      />
     </>
   );
 };

@@ -10,7 +10,7 @@ import {
   AtSign,
 } from "lucide-react";
 import { Channel } from "../../types";
-import { Dropdown } from "../modals/Dropdown";
+import { Dropdown } from "../dialogs/Dropdown";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 

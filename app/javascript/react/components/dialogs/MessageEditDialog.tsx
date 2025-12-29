@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from "react";
-import { Dialog } from "./Dialog";
 import { Message } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -83,47 +83,46 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   const maxFileSizeMB = 5;
 
   return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Edit Message"
-      size="lg"
-      className="max-w-2xl"
-    >
-      <div ref={containerRef}>
-        <form
-          ref={formRef}
-          action={formAction}
-          method="patch"
-          data-local="false"
-          data-turbo="false"
-          className="flex flex-col gap-4"
-        >
-          <TrixEditor
-            inputId={`message_content_edit_${message.id}`}
-            inputName="message[content]"
-            placeholder="Edit your message…"
-            initialContent={message.content}
-            channelId={channelId}
-            uploadUrl={uploadUrl}
-            deleteUrl={deleteUrl}
-            maxFileSizeBytes={maxFileSize}
-            maxFileSizeMB={maxFileSizeMB}
-            mentionMembersUrl={membersUrl}
-            showSendButton={false}
-            className="chat-trix-editor"
-          />
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Edit Message</DialogTitle>
+        </DialogHeader>
+        <div ref={containerRef}>
+          <form
+            ref={formRef}
+            action={formAction}
+            method="patch"
+            data-local="false"
+            data-turbo="false"
+            className="flex flex-col gap-4"
+          >
+            <TrixEditor
+              inputId={`message_content_edit_${message.id}`}
+              inputName="message[content]"
+              placeholder="Edit your message…"
+              initialContent={message.content}
+              channelId={channelId}
+              uploadUrl={uploadUrl}
+              deleteUrl={deleteUrl}
+              maxFileSizeBytes={maxFileSize}
+              maxFileSizeMB={maxFileSizeMB}
+              mentionMembersUrl={membersUrl}
+              showSendButton={false}
+              className="chat-trix-editor"
+            />
 
-          <div className="flex gap-2 justify-end">
-            <Button type="button" onClick={onClose} variant="ghost" size="sm">
-              Cancel
-            </Button>
-            <Button type="submit" size="sm">
-              Save
-            </Button>
-          </div>
-        </form>
-      </div>
+            <div className="flex gap-2 justify-end">
+              <Button type="button" onClick={onClose} variant="ghost" size="sm">
+                Cancel
+              </Button>
+              <Button type="submit" size="sm">
+                Save
+              </Button>
+            </div>
+          </form>
+        </div>
+      </DialogContent>
     </Dialog>
   );
 };

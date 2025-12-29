@@ -3,7 +3,7 @@ import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { MessageBottomSheet } from "./MessageBottomSheet";
-import { DeletedMessageDialog } from "../modals/DeletedMessageDialog";
+import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 
