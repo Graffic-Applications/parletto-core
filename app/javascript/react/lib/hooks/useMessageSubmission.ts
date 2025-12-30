@@ -1,0 +1,135 @@
+import { useCallback } from "react";
+import { buildTrimmedSubmission } from "../utils/messageSubmission";
+import type { TrixEditorElement } from "../types/trix";
+import { handleApiError } from "../utils/errorHandling";
+
+export interface UseMessageSubmissionOptions {
+  formRef: React.RefObject<HTMLFormElement | null>;
+  onSubmit: (
+    content: string
+  ) => Promise<{ success: boolean; redirect_url?: string }>;
+  onSuccess?: () => void;
+  onError?: (error: unknown) => void;
+  enabled?: boolean;
+}
+
+export interface UseMessageSubmissionReturn {
+  submitForm: () => Promise<void>;
+  clearEditor: () => void;
+  restoreEditor: (content: string) => void;
+}
+
+/**
+ * Hook to handle message form submission with common logic:
+ * - Content trimming and validation
+ * - Editor clearing/restoration
+ * - Error handling
+ */
+export function useMessageSubmission({
+  formRef,
+  onSubmit,
+  onSuccess,
+  onError,
+  enabled = true,
+}: UseMessageSubmissionOptions): UseMessageSubmissionReturn {
+  const clearEditor = useCallback(() => {
+    const editor = formRef.current?.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    if (editor?.editor) {
+      editor.editor.loadHTML("");
+      const hiddenInput = formRef.current?.querySelector(
+        'input[name="message[content]"]'
+      ) as HTMLInputElement | null;
+      if (hiddenInput) {
+        hiddenInput.value = "";
+      }
+    }
+  }, [formRef]);
+
+  const restoreEditor = useCallback(
+    (content: string) => {
+      const editor = formRef.current?.querySelector(
+        "trix-editor"
+      ) as TrixEditorElement | null;
+      if (editor?.editor) {
+        editor.editor.loadHTML(content);
+        const hiddenInput = formRef.current?.querySelector(
+          'input[name="message[content]"]'
+        ) as HTMLInputElement | null;
+        if (hiddenInput) {
+          hiddenInput.value = content;
+        }
+      }
+    },
+    [formRef]
+  );
+
+  const submitForm = useCallback(async () => {
+    if (!enabled || !formRef.current) return;
+
+    const form = formRef.current;
+    const editor = form.querySelector(
+      "trix-editor"
+    ) as TrixEditorElement | null;
+    if (!editor || !editor.editor) return;
+
+    // Build trimmed submission data
+    const { trimmedHtml, isBlank } = buildTrimmedSubmission({
+      form,
+      contentElement: editor,
+    });
+
+    if (isBlank) return;
+
+    // Double-check that we have content
+    if (!trimmedHtml || trimmedHtml.trim() === "") {
+      console.warn("Content is empty after trimming");
+      return;
+    }
+
+    // Store content before clearing in case we need to restore on error
+    const hiddenInput = form.querySelector(
+      'input[name="message[content]"]'
+    ) as HTMLInputElement | null;
+    const storedContent = hiddenInput?.value || editor.innerHTML || "";
+
+    // Clear the form immediately for better UX
+    clearEditor();
+
+    try {
+      const result = await onSubmit(trimmedHtml);
+
+      if (result.success) {
+        if (result.redirect_url) {
+          window.location.href = result.redirect_url;
+        } else {
+          onSuccess?.();
+        }
+      } else {
+        // Restore content on failure
+        restoreEditor(storedContent);
+        onError?.(new Error("Submission failed"));
+      }
+    } catch (error) {
+      console.error("Error submitting message:", error);
+      restoreEditor(storedContent);
+      handleApiError(error, "Failed to send message. Please try again.");
+      onError?.(error);
+    }
+  }, [
+    enabled,
+    formRef,
+    onSubmit,
+    onSuccess,
+    onError,
+    clearEditor,
+    restoreEditor,
+  ]);
+
+  return {
+    submitForm,
+    clearEditor,
+    restoreEditor,
+  };
+}

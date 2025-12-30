@@ -1,8 +1,7 @@
-import React, { useCallback, useRef } from "react";
+import React, { useRef } from "react";
 import { TrixEditor } from "../editor";
-import { buildTrimmedSubmission } from "../../lib/utils/messageSubmission";
 import { getCSRFToken } from "../../lib/utils/csrf";
-import type { TrixEditorElement } from "../../lib/types/trix";
+import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 
 interface MessageFormProps {
   channelId: number;
@@ -20,51 +19,13 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const clearEditor = useCallback(() => {
-    const editor = formRef.current?.querySelector(
-      "trix-editor"
-    ) as TrixEditorElement | null;
-    if (editor?.editor) {
-      editor.editor.loadHTML("");
-    }
-  }, []);
+  const { submitForm } = useMessageSubmission({
+    formRef,
+    enabled: !channelArchived,
+    onSubmit: async (content: string) => {
+      const formData = new FormData();
+      formData.append("message[content]", content);
 
-  const restoreEditor = useCallback((content: string) => {
-    const editor = formRef.current?.querySelector(
-      "trix-editor"
-    ) as TrixEditorElement | null;
-    if (editor?.editor) {
-      editor.editor.loadHTML(content);
-    }
-  }, []);
-
-  const submitForm = useCallback(async () => {
-    if (channelArchived || !formRef.current) return;
-
-    const form = formRef.current;
-    const editor = form.querySelector(
-      "trix-editor"
-    ) as TrixEditorElement | null;
-    if (!editor) return;
-
-    // Build trimmed submission data
-    const { formData, isBlank } = buildTrimmedSubmission({
-      form,
-      contentElement: editor,
-    });
-
-    if (isBlank) return;
-
-    // Store content before clearing in case we need to restore on error
-    const hiddenInput = form.querySelector(
-      'input[name="message[content]"]'
-    ) as HTMLInputElement | null;
-    const storedContent = hiddenInput?.value || editor.innerHTML || "";
-
-    // Clear the form immediately for better UX
-    clearEditor();
-
-    try {
       const response = await fetch(`/api/v1/channels/${channelId}/messages`, {
         method: "POST",
         body: formData,
@@ -81,31 +42,18 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       }
 
       const data = await response.json();
-
-      if (!data.success) {
-        console.error("Failed to send message:", data.errors);
-        restoreEditor(storedContent);
-      } else {
-        if (data.redirect_url) {
-          window.location.href = data.redirect_url;
-        } else {
-          onMessageSent?.();
-        }
-      }
-    } catch (error) {
-      console.error("Error sending message:", error);
-      restoreEditor(storedContent);
-      alert("Failed to send message. Please try again.");
-    }
-  }, [channelId, channelArchived, clearEditor, restoreEditor, onMessageSent]);
-
-  const handleSubmit = useCallback(
-    (event: React.FormEvent) => {
-      event.preventDefault();
-      submitForm();
+      return {
+        success: data.success || false,
+        redirect_url: data.redirect_url,
+      };
     },
-    [submitForm]
-  );
+    onSuccess: onMessageSent,
+  });
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    submitForm();
+  };
 
   // Construct URLs
   const uploadUrl = `/organizations/${organizationId}/files`;
