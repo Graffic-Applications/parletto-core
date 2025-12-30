@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getHelpLinks } from "../../lib/utils/browser_detection";
 import { PageHeader } from "../layout/PageHeader";
+import { toast } from "sonner";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -49,7 +50,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
 
   const requestPermission = async () => {
     if (!("Notification" in window)) {
-      alert("Your browser does not support notifications.");
+      toast.error("Your browser does not support notifications.");
       return;
     }
 

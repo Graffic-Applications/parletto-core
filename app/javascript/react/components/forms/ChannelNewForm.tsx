@@ -5,6 +5,7 @@ import { channelsService } from "../../lib/services/channels";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import BackButton from "../ui/BackButton";
 import AddPeopleToChannelDialog from "./AddPeopleToChannelDialog";
+import { handleApiError } from "../../lib/utils/errorHandling";
 
 interface SearchChannel {
   id: number;
@@ -85,11 +86,10 @@ export const ChannelNewForm: React.FC = () => {
     } catch (error: unknown) {
       console.error("Error creating channel:", error);
       const maybeError = error as { message?: string; errors?: string[] };
-      const errorMessage =
-        maybeError.errors?.join(", ") ||
-        maybeError.message ||
-        "An error occurred while creating the channel. Please try again.";
-      alert(errorMessage);
+      handleApiError(
+        error,
+        "An error occurred while creating the channel. Please try again."
+      );
     }
   };
 
@@ -165,10 +165,10 @@ export const ChannelNewForm: React.FC = () => {
     } catch (error: unknown) {
       console.error("Error joining channel:", error);
       const maybeError = error as { message?: string };
-      const errorMessage =
-        maybeError.message ||
-        "An error occurred while joining the channel. Please try again.";
-      alert(errorMessage);
+      handleApiError(
+        error,
+        "An error occurred while joining the channel. Please try again."
+      );
     }
   };
 

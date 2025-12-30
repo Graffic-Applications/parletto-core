@@ -5,6 +5,8 @@ import { TrixEditor } from "../editor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { buildTrimmedSubmission } from "@/lib/utils/messageSubmission";
 import { messagesService } from "@/lib/services/messages";
+import { handleApiError } from "../../lib/utils/errorHandling";
+import { toast } from "sonner";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -42,7 +44,7 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       });
 
       if (isBlank || !content || !content.trim()) {
-        alert("Message content cannot be empty");
+        toast.error("Message content cannot be empty");
         return;
       }
 
@@ -56,11 +58,11 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
           onSave?.(response.message);
           onClose();
         } else {
-          alert("Failed to update message");
+          toast.error("Failed to update message");
         }
       } catch (error) {
         console.error("Error updating message:", error);
-        alert("Failed to update message. Please try again.");
+        handleApiError(error, "Failed to update message. Please try again.");
       }
     };
 

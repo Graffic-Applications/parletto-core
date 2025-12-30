@@ -9,7 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { useInView } from "react-intersection-observer";
 import { Message } from "./Message";
-import { ThreadPanel } from "./ThreadPanel";
+import { ThreadPanel } from "./ThreadPanel/ThreadPanel";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageType } from "../../types";
 import {
@@ -29,6 +29,8 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 import { LoadingSpinner } from "../ui";
+import { handleApiError } from "../../lib/utils/errorHandling";
+import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 
 interface MessageListProps {
   channelId: number;
@@ -80,12 +82,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { user: currentUser, issueAssetCookie } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead } = useNotifications();
-
-    const scrollToBottom = useCallback(() => {
-      if (containerRef.current) {
-        containerRef.current.scrollTop = containerRef.current.scrollHeight;
-      }
-    }, []);
+    const { scrollDelayed } = useScrollToBottom(containerRef);
 
     // Handle browser notifications
     const { handleBrowserNotification } = useBrowserNotifications();
@@ -122,7 +119,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             return [...prev, data.message as MessageType];
           });
           // Scroll to bottom when new message arrives
-          setTimeout(scrollToBottom, 100);
+          scrollDelayed(100);
 
           // Mark channel as read when receiving messages while viewing it
           markAsRead(channelId);
@@ -250,9 +247,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     useEffect(() => {
       // Scroll to bottom on initial load
       if (messages.length > 0 && !loading) {
-        setTimeout(scrollToBottom, 100);
+        scrollDelayed(100);
       }
-    }, [messages.length, loading, scrollToBottom]);
+    }, [messages.length, loading, scrollDelayed]);
 
     if (loading) {
       return (
@@ -309,8 +306,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                 onDelete={async (messageId) => {
                   try {
                     await deleteMessage(messageId);
-                  } catch {
-                    alert("Failed to delete message. Please try again.");
+                  } catch (error) {
+                    handleApiError(
+                      error,
+                      "Failed to delete message. Please try again."
+                    );
                   }
                 }}
                 onReact={async (messageId, emoji) => {

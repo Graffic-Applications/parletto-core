@@ -9,6 +9,8 @@ import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { Upload } from "lucide-react";
 import { PageHeader } from "../layout/PageHeader";
+import { handleApiError } from "../../lib/utils/errorHandling";
+import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const OrganizationSettingsDetailsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -65,7 +67,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
       setIconUrl(response.icon_url);
     } catch (error) {
       console.error("Failed to upload icon:", error);
-      alert("Failed to upload icon. Please try again.");
+      handleApiError(error, "Failed to upload icon. Please try again.");
     }
   };
 
@@ -91,10 +93,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
         body: formData,
         credentials: "same-origin",
         headers: {
-          "X-CSRF-Token":
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || "",
+          "X-CSRF-Token": getCSRFToken(),
           Accept: "application/json",
         },
         redirect: "manual",
