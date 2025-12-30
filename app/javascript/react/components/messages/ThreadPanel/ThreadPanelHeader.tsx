@@ -44,4 +44,3 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
     </div>
   );
 };
-

@@ -76,8 +76,13 @@ export function useTrixFileUpload(
     maxFileSizeMB = 5,
   } = options;
 
-  const { isUploading, progress, progressPosition, showProgress, hideProgress } =
-    useTrixUploadProgress(editorRef);
+  const {
+    isUploading,
+    progress,
+    progressPosition,
+    showProgress,
+    hideProgress,
+  } = useTrixUploadProgress(editorRef);
 
   const uploadAttachment = useCallback(
     async (attachment: TrixAttachment) => {

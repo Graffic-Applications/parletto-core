@@ -129,7 +129,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         channelId,
         handleBrowserNotification,
         handleCommonNotifications,
-        scrollToBottom,
+        scrollDelayed,
         markAsRead,
         setMessages,
       ]

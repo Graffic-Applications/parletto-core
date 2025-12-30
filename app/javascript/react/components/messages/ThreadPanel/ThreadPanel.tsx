@@ -136,12 +136,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         });
       }
     },
-    [
-      channelId,
-      rootMessage.id,
-      handleReactionUpdate,
-      setReplies,
-    ]
+    [channelId, rootMessage.id, handleReactionUpdate, setReplies]
   );
 
   // Subscribe to notifications via context
@@ -158,23 +153,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       }
     },
     [rootMessage, replies, setEditingMessage]
-  );
-
-  const handleDelete = useCallback(
-    async (messageId: number) => {
-      try {
-        // Only delete if it's a reply, not the root message
-        if (messageId !== rootMessage.id) {
-          await deleteReply(messageId);
-        } else {
-          // For root message, use messagesService directly
-          await messagesService.delete(channelId, messageId);
-        }
-      } catch (error) {
-        console.error("Failed to delete message:", error);
-      }
-    },
-    [channelId, rootMessage.id, deleteReply]
   );
 
   return (
@@ -212,7 +190,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         repliesContainerRef={repliesContainerRef}
         onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
         onEdit={handleEdit}
-        onDelete={handleDelete}
         deleteReply={deleteReply}
       />
 
@@ -249,4 +226,3 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     </div>
   );
 };
-

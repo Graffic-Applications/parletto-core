@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { TrixEditor } from "../../editor";
-import type { TrixEditorElement } from "../../../lib/types/trix";
 import { messagesService } from "../../../lib/services/messages";
 import { Message } from "../../../types";
 import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
@@ -10,7 +9,7 @@ interface ThreadReplyFormProps {
   channelId: number;
   rootMessageId: number;
   organizationId: number;
-  formRef: React.RefObject<HTMLFormElement>;
+  formRef: React.RefObject<HTMLFormElement | null>;
   repliesContainerRef: React.RefObject<HTMLDivElement | null>;
   onReplyAdded: (message: Message) => void;
   setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -132,4 +131,3 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     </div>
   );
 };
-

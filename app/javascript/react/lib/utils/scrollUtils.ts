@@ -38,9 +38,7 @@ export function scrollToBottomDelayed(
 /**
  * Hook version of scrollToBottom for use in React components
  */
-export function useScrollToBottom(
-  containerRef: RefObject<HTMLElement | null>
-) {
+export function useScrollToBottom(containerRef: RefObject<HTMLElement | null>) {
   const scroll = useCallback(() => {
     scrollToBottom(containerRef);
   }, [containerRef]);
@@ -54,4 +52,3 @@ export function useScrollToBottom(
 
   return { scroll, scrollDelayed };
 }
-

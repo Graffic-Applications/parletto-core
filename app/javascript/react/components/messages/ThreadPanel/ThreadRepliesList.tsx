@@ -13,7 +13,6 @@ interface ThreadRepliesListProps {
   repliesContainerRef: RefObject<HTMLDivElement | null>;
   onImageClick: (imageUrl: string) => void;
   onEdit: (messageId: number) => void;
-  onDelete: (messageId: number) => Promise<void>;
   deleteReply: (messageId: number) => Promise<void>;
 }
 
@@ -27,7 +26,6 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   repliesContainerRef,
   onImageClick,
   onEdit,
-  onDelete,
   deleteReply,
 }) => {
   return (
@@ -92,4 +90,3 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
     </div>
   );
 };
-

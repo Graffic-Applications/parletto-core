@@ -111,4 +111,3 @@ export function useThreadPanelResize({
 
   return { panelWidth, setPanelWidth };
 }
-

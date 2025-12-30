@@ -80,9 +80,7 @@ export function addDeleteButtonsToAttachments(
         const editorEl = editorRef.current;
         if (editorEl?.editor) {
           setTimeout(() => {
-            editorEl.dispatchEvent(
-              new Event("trix-change", { bubbles: true })
-            );
+            editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
           }, 10);
         }
 
@@ -140,4 +138,3 @@ export function handleAttachmentClick(
     window.open(link.href, "_blank");
   }
 }
-
