@@ -3,6 +3,8 @@ import { Message } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { buildTrimmedSubmission } from "@/lib/utils/messageSubmission";
+import { messagesService } from "@/lib/services/messages";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -33,10 +35,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       e.preventDefault();
       e.stopPropagation();
 
-      // Use the same trimming logic as MessageForm
-      const { buildTrimmedSubmission } = await import(
-        "../../lib/utils/messageSubmission"
-      );
       const trixEditor = containerRef.current?.querySelector("trix-editor");
       const { content, formData, isBlank } = buildTrimmedSubmission({
         form,
@@ -49,8 +47,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       }
 
       try {
-        // Import messagesService dynamically to avoid circular dependencies
-        const { messagesService } = await import("../../lib/services/messages");
         const trimmedContent = formData.get("message[content]") as string;
         const response = await messagesService.update(channelId, message!.id, {
           content: trimmedContent,
