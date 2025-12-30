@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { FormField, Button, ErrorMessage } from "../ui";
+import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -22,10 +23,7 @@ export const ForgotPasswordPage: React.FC = () => {
         body: formData,
         credentials: "same-origin",
         headers: {
-          "X-CSRF-Token":
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || "",
+          "X-CSRF-Token": getCSRFToken(),
           Accept: "application/json",
         },
       });

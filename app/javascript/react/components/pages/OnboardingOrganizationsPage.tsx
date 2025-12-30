@@ -4,6 +4,7 @@ import { Organization } from '../../types';
 import { organizationsService } from '../../lib/services/organizations';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import api from '../../lib/api';
+import { getCSRFToken } from '../../lib/utils/csrf';
 
 interface InvitedOrganization extends Organization {
   invitation_id?: number;
@@ -54,7 +55,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
         credentials: 'same-origin',
         headers: {
           Accept: 'application/json',
-          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+          'X-CSRF-Token': getCSRFToken(),
         },
         redirect: 'manual',
       });

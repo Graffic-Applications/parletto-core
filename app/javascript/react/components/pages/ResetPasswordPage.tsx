@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FormField, Button, ErrorMessage } from "../ui";
+import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -25,10 +26,7 @@ export const ResetPasswordPage: React.FC = () => {
         body: formData,
         credentials: "same-origin",
         headers: {
-          "X-CSRF-Token":
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || "",
+          "X-CSRF-Token": getCSRFToken(),
           Accept: "application/json",
         },
       });

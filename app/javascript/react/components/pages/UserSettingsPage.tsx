@@ -5,6 +5,7 @@ import { UserSettingsNotificationsPage } from "./UserSettingsNotificationsPage";
 import { SidebarLayout, SidebarConfig } from "../layout/SidebarLayout";
 import { Bell, User, LogOut } from "lucide-react";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
+import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
@@ -52,9 +53,7 @@ export const UserSettingsPage: React.FC = () => {
           formData.append("_method", "delete");
           formData.append(
             "authenticity_token",
-            document
-              .querySelector('meta[name="csrf-token"]')
-              ?.getAttribute("content") || ""
+            getCSRFToken()
           );
 
           await fetch("/logout", {
