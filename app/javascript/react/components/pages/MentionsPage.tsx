@@ -5,6 +5,7 @@ import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { MessageCircle } from "lucide-react";
+import { formatLocaleString } from "../../lib/utils/dateFormatting";
 
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -27,10 +28,6 @@ export const MentionsPage: React.FC = () => {
     fetchMentions();
   }, []);
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString();
-  };
 
   const getChannelDisplayName = (channel: { name: string; kind?: string }) => {
     if (channel.kind === "dm") {
@@ -117,7 +114,7 @@ export const MentionsPage: React.FC = () => {
                       </span>
                       <span className="text-gray-500 text-xs">·</span>
                       <span className="text-gray-500 text-xs">
-                        {formatTime(message.created_at)}
+                        {formatLocaleString(message.created_at)}
                       </span>
                     </div>
                     <div
