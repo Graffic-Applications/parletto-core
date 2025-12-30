@@ -379,6 +379,15 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   }
 
   // If no channel exists yet, show a form that will create channel on submit
+  const handleEditorSubmit = () => {
+    const form = formRef.current;
+    if (form) {
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true })
+      );
+    }
+  };
+
   return (
     <div
       className={`bg-white border-t border-gray-200 shrink-0 ${
@@ -409,6 +418,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
             disabled={disabled}
             mentionMembersUrl="/api/v1/channels/dm_members"
             showSendButton
+            onSubmit={handleEditorSubmit}
             className="chat-trix-editor"
           />
         </div>
