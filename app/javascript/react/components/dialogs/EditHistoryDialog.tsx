@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { messagesService } from "../../lib/services/messages";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { formatFullDateTime } from "../../lib/utils/dateFormatting";
 
 interface EditHistoryDialogProps {
   isOpen: boolean;
@@ -67,16 +68,6 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
     }
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -108,7 +99,7 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
                     Current Version
                   </span>
                   <span className="text-xs text-gray-500">
-                    {formatTime(data.current_version.updated_at)}
+                    {formatFullDateTime(data.current_version.updated_at)}
                   </span>
                 </div>
                 <div
@@ -133,7 +124,7 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
                           : "Previous Version"}
                       </span>
                       <span className="text-xs text-gray-500">
-                        {formatTime(edit.edited_at)}
+                        {formatFullDateTime(edit.edited_at)}
                       </span>
                     </div>
                     <div
@@ -154,7 +145,7 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
                       Original
                     </span>
                     <span className="text-xs text-gray-500">
-                      {formatTime(data.current_version.updated_at)}
+                      {formatFullDateTime(data.current_version.updated_at)}
                     </span>
                   </div>
                   <div

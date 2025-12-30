@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -257,25 +258,6 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
-
-  const formatDateTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  };
 
   if (loading) {
     return (
@@ -404,7 +386,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       </div>
                       <p className="text-sm text-gray-500">{member.email}</p>
                       <p className="text-xs text-gray-400">
-                        Joined {formatDate(member.joined_at)}
+                        Joined {formatFullDate(member.joined_at)}
                       </p>
                     </div>
                   </div>
@@ -539,7 +521,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         Invited by {invitation.invited_by_name}
                       </p>
                       <p className="text-xs text-gray-400">
-                        Sent {formatDateTime(invitation.created_at)}
+                        Sent {formatLongDateTime(invitation.created_at)}
                       </p>
                     </div>
                   </div>
@@ -549,7 +531,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       Pending
                     </span>
                     <span className="text-xs text-gray-400">
-                      Expires {formatDate(invitation.expires_at)}
+                      Expires {formatFullDate(invitation.expires_at)}
                     </span>
                     <button
                       onClick={() =>
@@ -612,7 +594,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         Invited by {invitation.invited_by_name}
                       </p>
                       <p className="text-xs text-gray-400">
-                        Sent {formatDateTime(invitation.created_at)}
+                        Sent {formatLongDateTime(invitation.created_at)}
                       </p>
                     </div>
                   </div>
@@ -622,7 +604,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       Expired
                     </span>
                     <span className="text-xs text-gray-400">
-                      Expired {formatDate(invitation.expires_at)}
+                      Expired {formatFullDate(invitation.expires_at)}
                     </span>
                     <button
                       onClick={() => handleResendInvitation(invitation.id)}

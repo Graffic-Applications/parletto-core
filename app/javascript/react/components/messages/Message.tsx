@@ -6,6 +6,7 @@ import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
 import { useLongPress } from "../../lib/hooks/useLongPress";
+import { formatMessageTime } from "../../lib/utils/dateFormatting";
 
 interface MessageProps {
   message: MessageType;
@@ -105,32 +106,6 @@ export const Message: React.FC<MessageProps> = ({
     };
   }, [onImageClick, message.content]);
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const messageDate = new Date(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate()
-    );
-
-    const timeStr = date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-
-    if (messageDate.getTime() === today.getTime()) {
-      return `today at ${timeStr}`;
-    } else if (messageDate.getTime() === today.getTime() - 86400000) {
-      return `yesterday at ${timeStr}`;
-    } else {
-      return `${date.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })} at ${timeStr}`;
-    }
-  };
 
   return (
     <>
@@ -170,7 +145,7 @@ export const Message: React.FC<MessageProps> = ({
               {message.user?.name || "Unknown User"}
             </strong>
             <span className="text-gray-500 text-xs relative inline-flex items-center">
-              {formatTime(message.created_at)}
+              {formatMessageTime(message.created_at)}
               {message.edited && (
                 <span className="ml-1 text-gray-400" title="Edited">
                   (edited)

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { formatFullDateTime } from "../../lib/utils/dateFormatting";
 
 interface DeletedMessageDialogProps {
   isOpen: boolean;
@@ -77,16 +78,6 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
     }
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -123,7 +114,7 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
                   {message.user.name}
                 </strong>
                 <span className="text-gray-500 text-xs">
-                  {formatTime(message.created_at)}
+                  {formatFullDateTime(message.created_at)}
                 </span>
               </div>
               <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded">
