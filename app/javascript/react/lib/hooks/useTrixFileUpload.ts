@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
+import { useTrixUploadProgress } from "./useTrixUploadProgress";
+import {
+  addDeleteButtonsToAttachments,
+  handleAttachmentClick,
+} from "../utils/trixAttachmentDelete";
 
 export interface UseTrixFileUploadOptions {
   editorRef: RefObject<TrixEditorElement | null>;
@@ -60,34 +65,6 @@ function ensureGlobalInterception() {
   );
 }
 
-function findToolbarForEditor(editor: HTMLElement): HTMLElement | null {
-  let toolbar = editor.previousElementSibling as HTMLElement | null;
-  if (toolbar && toolbar.tagName === "TRIX-TOOLBAR") {
-    return toolbar;
-  }
-  toolbar = editor.parentElement?.querySelector("trix-toolbar") || null;
-  return toolbar;
-}
-
-function extractBlobIdFromElement(element: HTMLElement): string | null {
-  if (!element) return null;
-
-  const directId = element.getAttribute("data-trix-blob-id");
-  if (directId) return directId;
-
-  const attachmentData = element.getAttribute("data-trix-attachment");
-  if (attachmentData) {
-    try {
-      const parsed = JSON.parse(attachmentData);
-      return parsed["data-trix-blob-id"] || parsed.sgid || null;
-    } catch {
-      // Ignore parse errors
-    }
-  }
-
-  return null;
-}
-
 export function useTrixFileUpload(
   options: UseTrixFileUploadOptions
 ): UseTrixFileUploadState {
@@ -99,59 +76,8 @@ export function useTrixFileUpload(
     maxFileSizeMB = 5,
   } = options;
 
-  const [isUploading, setIsUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [progressPosition, setProgressPosition] = useState<{
-    bottom: number;
-    left: number;
-  } | null>(null);
-
-  const showProgress = useCallback(
-    (percent: number) => {
-      const editor = editorRef.current as unknown as HTMLElement | null;
-      if (!editor) return;
-
-      const toolbar = findToolbarForEditor(editor);
-      if (!toolbar) return;
-
-      const rect = toolbar.getBoundingClientRect();
-      const bottom = window.innerHeight - rect.top + 8;
-      const left = rect.left;
-
-      setIsUploading(true);
-      setProgress(Math.min(100, Math.max(0, percent)));
-      setProgressPosition({ bottom, left });
-    },
-    [editorRef]
-  );
-
-  const hideProgress = useCallback(() => {
-    setIsUploading(false);
-    setProgress(0);
-    setProgressPosition(null);
-  }, []);
-
-  const deleteAttachmentOnServer = useCallback(
-    async (blobId: string | null) => {
-      if (!blobId) return;
-      try {
-        const url = deleteUrl.replace(/__BLOB_ID__/g, blobId);
-        const response = await fetch(url, {
-          method: "DELETE",
-          headers: {
-            "X-CSRF-Token": getCSRFToken(),
-            "Content-Type": "application/json",
-          },
-        });
-        if (!response.ok) {
-          console.error("Failed to delete attachment:", blobId);
-        }
-      } catch (error) {
-        console.error("Error deleting attachment:", error);
-      }
-    },
-    [deleteUrl]
-  );
+  const { isUploading, progress, progressPosition, showProgress, hideProgress } =
+    useTrixUploadProgress(editorRef);
 
   const uploadAttachment = useCallback(
     async (attachment: TrixAttachment) => {
@@ -273,56 +199,6 @@ export function useTrixFileUpload(
     [maxFileSize, maxFileSizeMB, showProgress, hideProgress, uploadUrl]
   );
 
-  const addDeleteButtonsToAttachments = useCallback(() => {
-    const editor = editorRef.current as unknown as HTMLElement | null;
-    if (!editor) return;
-
-    const attachments = editor.querySelectorAll<HTMLElement>(
-      "figure[data-trix-attachment]"
-    );
-
-    attachments.forEach((figure) => {
-      const figcaption = figure.querySelector<HTMLElement>(
-        "figcaption.attachment__caption"
-      );
-      if (figcaption && !figcaption.querySelector(".attachment-delete")) {
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.className = "attachment-delete";
-        deleteButton.setAttribute("aria-label", "Remove attachment");
-        deleteButton.innerHTML = `
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6 6 18"/>
-            <path d="m6 6 12 12"/>
-          </svg>
-        `;
-
-        deleteButton.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-
-          const blobId = extractBlobIdFromElement(figure);
-          figure.remove();
-
-          const editorEl = editorRef.current;
-          if (editorEl?.editor) {
-            setTimeout(() => {
-              editorEl.dispatchEvent(
-                new Event("trix-change", { bubbles: true })
-              );
-            }, 10);
-          }
-
-          if (blobId) {
-            void deleteAttachmentOnServer(blobId);
-          }
-        });
-
-        figcaption.appendChild(deleteButton);
-      }
-    });
-  }, [deleteAttachmentOnServer, editorRef]);
-
   useEffect(() => {
     const editor = editorRef.current as unknown as HTMLElement | null;
     if (!editor) return;
@@ -331,64 +207,25 @@ export function useTrixFileUpload(
     editorUploadHandlers.set(editor, uploadAttachment);
 
     const handleChange = () => {
-      addDeleteButtonsToAttachments();
+      addDeleteButtonsToAttachments(editor, deleteUrl, editorRef);
     };
 
     const handleClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-
-      const attachmentFigure = target.closest<HTMLElement>(
-        "figure[data-trix-attachment]"
-      );
-      if (!attachmentFigure) return;
-
-      if (
-        target.closest(".attachment-delete") ||
-        target.classList.contains("attachment-delete")
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-        const blobId = extractBlobIdFromElement(attachmentFigure);
-        attachmentFigure.remove();
-
-        const editorEl = editorRef.current;
-        if (editorEl?.editor) {
-          setTimeout(() => {
-            editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
-          }, 10);
-        }
-
-        if (blobId) {
-          void deleteAttachmentOnServer(blobId);
-        }
-        return;
-      }
-
-      const link = attachmentFigure.querySelector<HTMLAnchorElement>("a[href]");
-      if (link && link.href) {
-        event.preventDefault();
-        window.open(link.href, "_blank");
-      }
+      handleAttachmentClick(event, editorRef, deleteUrl);
     };
 
     editor.addEventListener("trix-change", handleChange);
     editor.addEventListener("click", handleClick);
 
     // Initial pass
-    addDeleteButtonsToAttachments();
+    addDeleteButtonsToAttachments(editor, deleteUrl, editorRef);
 
     return () => {
       editorUploadHandlers.delete(editor);
       editor.removeEventListener("trix-change", handleChange);
       editor.removeEventListener("click", handleClick);
     };
-  }, [
-    editorRef,
-    uploadAttachment,
-    addDeleteButtonsToAttachments,
-    deleteAttachmentOnServer,
-  ]);
+  }, [editorRef, uploadAttachment, deleteUrl]);
 
   return { isUploading, progress, progressPosition };
 }

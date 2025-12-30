@@ -1,0 +1,135 @@
+import React, { useEffect, useRef } from "react";
+import { TrixEditor } from "../../editor";
+import type { TrixEditorElement } from "../../../lib/types/trix";
+import { messagesService } from "../../../lib/services/messages";
+import { Message } from "../../../types";
+import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
+import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
+
+interface ThreadReplyFormProps {
+  channelId: number;
+  rootMessageId: number;
+  organizationId: number;
+  formRef: React.RefObject<HTMLFormElement>;
+  repliesContainerRef: React.RefObject<HTMLDivElement | null>;
+  onReplyAdded: (message: Message) => void;
+  setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
+}
+
+export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
+  channelId,
+  rootMessageId,
+  organizationId,
+  formRef,
+  repliesContainerRef,
+  onReplyAdded,
+  setReplies,
+}) => {
+  const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
+
+  // Setup editor shortcuts (Enter to submit) for the reply editor
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+
+    const editorEl = form.querySelector("trix-editor") as HTMLElement | null;
+    if (!editorEl) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Submit on Enter (without Shift)
+      if (e.key === "Enter" && !e.shiftKey) {
+        // Don't submit if mention autocomplete dropdown is open
+        const mentionDropdown = document.querySelector(
+          '[data-mention-autocomplete-target="dropdown"]'
+        );
+        const isAutocompleteActive = editorEl.hasAttribute(
+          "data-autocomplete-active"
+        );
+        if (
+          (mentionDropdown && !mentionDropdown.classList.contains("hidden")) ||
+          isAutocompleteActive
+        ) {
+          return; // Let mention autocomplete handle the Enter key
+        }
+
+        e.preventDefault();
+        const formEl = formRef.current;
+        if (formEl) {
+          formEl.dispatchEvent(
+            new Event("submit", { bubbles: true, cancelable: true })
+          );
+        }
+      }
+    };
+
+    editorEl.addEventListener("keydown", onKeyDown);
+    return () => {
+      editorEl.removeEventListener("keydown", onKeyDown);
+    };
+  }, [formRef]);
+
+  const { submitForm } = useMessageSubmission({
+    formRef,
+    onSubmit: async (content: string) => {
+      const response = await messagesService.replies(channelId, rootMessageId, {
+        content,
+      });
+
+      if (response.success && response.message) {
+        // Add reply to list
+        setReplies((prev) => {
+          // Check if message already exists (might have been added via WebSocket)
+          const exists = prev.some((m) => m.id === response.message!.id);
+          if (exists) {
+            return prev;
+          }
+          return [...prev, response.message!];
+        });
+
+        scrollDelayed(100);
+        onReplyAdded(response.message);
+      }
+
+      return { success: response.success || false };
+    },
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitForm();
+  };
+
+  const uploadUrl = `/organizations/${organizationId}/files`;
+  const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
+  const formAction = `/api/v1/channels/${channelId}/messages/${rootMessageId}/replies`;
+  const maxFileSize = 5 * 1024 * 1024; // 5MB
+  const maxFileSizeMB = 5;
+
+  return (
+    <div className="border-t border-gray-200 p-0 shrink-0">
+      <form
+        ref={formRef}
+        action={formAction}
+        method="post"
+        data-local="false"
+        data-turbo="false"
+        onSubmit={handleSubmit}
+      >
+        <TrixEditor
+          inputId={`thread_message_content_${rootMessageId}`}
+          inputName="message[content]"
+          placeholder="Reply in thread"
+          channelId={channelId}
+          uploadUrl={uploadUrl}
+          deleteUrl={deleteUrl}
+          maxFileSizeBytes={maxFileSize}
+          maxFileSizeMB={maxFileSizeMB}
+          showSendButton
+          autoFocus
+          className="chat-trix-editor"
+        />
+      </form>
+    </div>
+  );
+};
+
