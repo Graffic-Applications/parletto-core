@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Organization } from '../../types';
-import { organizationsService } from '../../lib/services/organizations';
-import { useOrganization } from '../../contexts/OrganizationContext';
-import api from '../../lib/api';
-import { getCSRFToken } from '../../lib/utils/csrf';
+import React, { useEffect, useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { Organization } from "../../types";
+import { organizationsService } from "../../lib/services/organizations";
+import { useOrganization } from "../../contexts/OrganizationContext";
+import api from "../../lib/api";
+import { getCSRFToken } from "../../lib/utils/csrf";
 
 interface InvitedOrganization extends Organization {
   invitation_id?: number;
@@ -14,7 +14,9 @@ export const OnboardingOrganizationsPage: React.FC = () => {
   const navigate = useNavigate();
   const { refreshOrganizations } = useOrganization();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [invitedOrganizations, setInvitedOrganizations] = useState<InvitedOrganization[]>([]);
+  const [invitedOrganizations, setInvitedOrganizations] = useState<
+    InvitedOrganization[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -26,18 +28,23 @@ export const OnboardingOrganizationsPage: React.FC = () => {
 
         // Fetch invited organizations - we'll need to make a direct API call
         // since there's no service method for this yet
-        const invitationsResponse = await api.get<{ 
+        const invitationsResponse = await api.get<{
           organizations: InvitedOrganization[];
           invited_organizations: InvitedOrganization[];
-        }>('/onboarding/organizations');
-        setInvitedOrganizations(invitationsResponse.invited_organizations || []);
+        }>("/onboarding/organizations");
+        setInvitedOrganizations(
+          invitationsResponse.invited_organizations || []
+        );
 
         // If no organizations and no invitations, redirect to create
-        if (orgsResponse.organizations.length === 0 && (invitationsResponse.invited_organizations || []).length === 0) {
-          navigate('/onboarding/organizations/create');
+        if (
+          orgsResponse.organizations.length === 0 &&
+          (invitationsResponse.invited_organizations || []).length === 0
+        ) {
+          navigate("/onboarding/organizations/create");
         }
       } catch (error) {
-        console.error('Failed to fetch organizations:', error);
+        console.error("Failed to fetch organizations:", error);
       } finally {
         setLoading(false);
       }
@@ -49,54 +56,60 @@ export const OnboardingOrganizationsPage: React.FC = () => {
   const handleAcceptInvitation = async (organizationId: number) => {
     try {
       const formData = new FormData();
-      const response = await fetch(`/onboarding/organizations/${organizationId}/accept_invitation`, {
-        method: 'POST',
-        body: formData,
-        credentials: 'same-origin',
-        headers: {
-          Accept: 'application/json',
-          'X-CSRF-Token': getCSRFToken(),
-        },
-        redirect: 'manual',
-      });
+      const response = await fetch(
+        `/onboarding/organizations/${organizationId}/accept_invitation`,
+        {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin",
+          headers: {
+            Accept: "application/json",
+            "X-CSRF-Token": getCSRFToken(),
+          },
+          redirect: "manual",
+        }
+      );
 
       if (response.ok) {
         // Parse JSON response to get organization data
         const data = await response.json().catch(() => null);
-        
+
         if (data?.success && data?.organization) {
           // Set sessionStorage with the new organization ID
-          sessionStorage.setItem('current_organization_id', String(data.organization.id));
-          
+          sessionStorage.setItem(
+            "current_organization_id",
+            String(data.organization.id)
+          );
+
           // Refresh organizations list to include the new organization
           await refreshOrganizations();
-          
+
           // Navigate to the redirect URL or default to root
-          const redirectPath = data.redirect_url || '/';
+          const redirectPath = data.redirect_url || "/";
           navigate(redirectPath);
         } else {
           // If no JSON data, refresh and navigate anyway
           await refreshOrganizations();
-          navigate('/');
+          navigate("/");
         }
       } else if (response.status === 302 || response.status === 303) {
         // Handle redirect response
-        const location = response.headers.get('Location') || '';
-        const locationPath = location.startsWith('http') 
-          ? new URL(location).pathname 
+        const location = response.headers.get("Location") || "";
+        const locationPath = location.startsWith("http")
+          ? new URL(location).pathname
           : location;
-        
+
         // Refresh organizations before navigating
         await refreshOrganizations();
-        navigate(locationPath || '/');
+        navigate(locationPath || "/");
       }
     } catch (error) {
-      console.error('Failed to accept invitation:', error);
+      console.error("Failed to accept invitation:", error);
     }
   };
 
   const handleGoToOrganization = () => {
-    navigate('/');
+    navigate("/");
   };
 
   if (loading) {
@@ -111,8 +124,12 @@ export const OnboardingOrganizationsPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-900">Welcome to Parletto!</h1>
-          <p className="mt-2 text-sm text-gray-600">Choose an organization to join</p>
+          <h1 className="text-3xl font-bold text-gray-900">
+            Welcome to Parletto!
+          </h1>
+          <p className="mt-2 text-sm text-gray-600">
+            Choose an organization to join
+          </p>
         </div>
       </div>
 
@@ -122,13 +139,23 @@ export const OnboardingOrganizationsPage: React.FC = () => {
             {/* Organizations You're Invited To */}
             {invitedOrganizations.length > 0 && (
               <div>
-                <h2 className="text-lg font-medium text-gray-900 mb-4">Organizations You're Invited To</h2>
+                <h2 className="text-lg font-medium text-gray-900 mb-4">
+                  Organizations You're Invited To
+                </h2>
                 <div className="space-y-3">
                   {invitedOrganizations.map((organization) => (
-                    <div key={organization.id} className="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg">
+                    <div
+                      key={organization.id}
+                      className="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg"
+                    >
                       <div>
-                        <div className="font-medium text-gray-900">{organization.name}</div>
-                        <div className="text-sm text-gray-500">{organization.member_count || 0} member{(organization.member_count || 0) !== 1 ? 's' : ''}</div>
+                        <div className="font-medium text-gray-900">
+                          {organization.name}
+                        </div>
+                        <div className="text-sm text-gray-500">
+                          {organization.member_count || 0} member
+                          {(organization.member_count || 0) !== 1 ? "s" : ""}
+                        </div>
                       </div>
                       <button
                         onClick={() => handleAcceptInvitation(organization.id)}
@@ -145,13 +172,23 @@ export const OnboardingOrganizationsPage: React.FC = () => {
             {/* Organizations You're Already A Member Of */}
             {organizations.length > 0 && (
               <div>
-                <h2 className="text-lg font-medium text-gray-900 mb-4">Your Organizations</h2>
+                <h2 className="text-lg font-medium text-gray-900 mb-4">
+                  Your Organizations
+                </h2>
                 <div className="space-y-3">
                   {organizations.map((organization) => (
-                    <div key={organization.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div
+                      key={organization.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                    >
                       <div>
-                        <div className="font-medium text-gray-900">{organization.name}</div>
-                        <div className="text-sm text-gray-500">{organization.member_count || 0} member{(organization.member_count || 0) !== 1 ? 's' : ''}</div>
+                        <div className="font-medium text-gray-900">
+                          {organization.name}
+                        </div>
+                        <div className="text-sm text-gray-500">
+                          {organization.member_count || 0} member
+                          {(organization.member_count || 0) !== 1 ? "s" : ""}
+                        </div>
                       </div>
                       <button
                         onClick={handleGoToOrganization}
@@ -168,7 +205,9 @@ export const OnboardingOrganizationsPage: React.FC = () => {
             {/* Create New Organization Option */}
             <div className="border-t border-gray-200 pt-6">
               <div className="text-center">
-                <p className="text-sm text-gray-600 mb-4">Don't see your organization?</p>
+                <p className="text-sm text-gray-600 mb-4">
+                  Don't see your organization?
+                </p>
                 <Link
                   to="/onboarding/organizations/create"
                   className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors inline-block"
@@ -183,4 +222,3 @@ export const OnboardingOrganizationsPage: React.FC = () => {
     </div>
   );
 };
-

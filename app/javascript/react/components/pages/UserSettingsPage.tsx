@@ -51,10 +51,7 @@ export const UserSettingsPage: React.FC = () => {
           e.preventDefault();
           const formData = new FormData();
           formData.append("_method", "delete");
-          formData.append(
-            "authenticity_token",
-            getCSRFToken()
-          );
+          formData.append("authenticity_token", getCSRFToken());
 
           await fetch("/logout", {
             method: "POST",
