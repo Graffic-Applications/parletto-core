@@ -50,7 +50,6 @@ Before you begin, ensure you have the following installed:
 
    ```bash
    git clone <repository-url>
-   cd rails-start
    ```
 
 2. **Install Ruby dependencies:**
@@ -141,6 +140,8 @@ The tunnel configuration routes:
 - `/vite-dev/*` and `/@vite/*` → Vite dev server (port 3036) for Hot Module Replacement (HMR)
 - All other requests → Rails app (port 3000)
 
+**CRITICAL: Before running the tunnel, you must start your dev server with `DEV_HOST` set.** This tells Rails and Vite to run on HTTP (instead of HTTPS) since the tunnel handles TLS termination. See step 4 below for the exact command.
+
 Run the tunnel:
 
 ```bash
@@ -170,21 +171,36 @@ Cloudflare will cache assets by default, which prevents Vite HMR from working. Y
 4. Setting: **Cache Level** → **Bypass**
 5. Click **Save and Deploy**
 
-#### 4. Running with Cloudflare Tunnel
+#### 4. Start Dev Server with DEV_HOST (REQUIRED)
 
-To enable HMR through the Cloudflare Tunnel, start the dev server with the `DEV_HOST` environment variable:
+**CRITICAL**: You **must** start your dev server with the `DEV_HOST` environment variable set to your dev domain. This is required for the Cloudflare tunnel to work properly because:
+
+1. It tells Rails (Puma) to run on HTTP instead of HTTPS (the tunnel handles TLS)
+2. It tells Vite to run on HTTP instead of HTTPS
+3. It configures ViteRuby to connect to Vite using the correct protocol
+4. It enables HMR to work through the tunnel
+
+**Start your dev server with one of these commands:**
 
 ```bash
-# Option 1: Use the npm script
+# Option 1: Use the npm script (if configured for your domain)
+# Note: Update package.json "dev:tunnel" script with your domain first
 npm run dev:tunnel
 
-# Option 2: Set DEV_HOST manually
+# Option 2: Set DEV_HOST manually (recommended for flexibility)
 DEV_HOST=dev.<your-domain>.com bin/dev
 ```
 
-This configures Vite's HMR client to connect through the tunnel (port 443) instead of directly to the Vite server (port 3036).
+**Note**: The `npm run dev:tunnel` script in `package.json` is hardcoded to a specific domain. You can either:
 
-**Important**: You must use the tunnel-aware startup when accessing via `dev.<your-domain>.com`. If you start with regular `bin/dev`, HMR won't work through the tunnel.
+- Update the script in `package.json` to use your domain
+- Use Option 2 above to set `DEV_HOST` directly
+
+**⚠️ Important**:
+
+- You **must** use the tunnel-aware startup when accessing via `dev.<your-domain>.com`
+- If you start with regular `bin/dev` (without `DEV_HOST`), the tunnel will fail to connect with EOF errors
+- The tunnel config expects HTTP connections to `localhost:3000` and `localhost:3036`, which only happens when `DEV_HOST` is set
 
 #### 5. Vite Hot Module Replacement (HMR)
 
@@ -196,13 +212,21 @@ HMR works in both environments when configured correctly:
 | `dev.<your-domain>.com` | `npm run dev:tunnel`         | ✅ Works      |
 | `dev.<your-domain>.com` | `bin/dev` (without DEV_HOST) | ❌ Won't work |
 
-**Troubleshooting HMR:**
+**Troubleshooting:**
+
+- **Tunnel connection errors (EOF errors)**:
+  1. **Most common cause**: Make sure you started the dev server with `DEV_HOST=dev.<your-domain>.com bin/dev` or `npm run dev:tunnel`
+  2. Verify Rails is running on HTTP (not HTTPS) - check that `DEV_HOST` is set in your environment
+  3. Verify Vite is running on HTTP (not HTTPS) when `DEV_HOST` is set
+  4. Check that your `.cloudflared/config.yml` uses `http://` (not `https://`) for origin services
+  5. Ensure the Cloudflare Tunnel is running (`cloudflared tunnel run <tunnel-name>`)
 
 - **Changes not updating on localhost**:
   - Check that the Vite dev server is running (`bin/vite dev` or `bin/dev`)
   - Check browser console for WebSocket connection errors
   - Verify you're accessing `https://localhost:3000` (with HTTPS if certs are set up)
-- **Changes not updating on dev domain**:
+
+- **Changes not updating on dev domain (HMR issues)**:
   1. Make sure you started with `npm run dev:tunnel` (or `DEV_HOST=... bin/dev`)
   2. Verify Cloudflare caching is disabled (see step 3 above)
   3. Check the Cloudflare Tunnel is running (`cloudflared tunnel run <tunnel-name>`)
