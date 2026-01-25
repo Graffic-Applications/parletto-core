@@ -174,7 +174,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
           style={{ position: "fixed" }}
         >
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-12 h-12 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm shrink-0 overflow-hidden">
+            <div className="w-12 h-12 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm shrink-0 overflow-hidden">
               {user.photo_url ? (
                 <img
                   src={user.photo_url}

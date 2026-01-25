@@ -27,7 +27,7 @@ export function captureLinkInfo(editorElement: HTMLElement): {
       const range = windowSelection.getRangeAt(0);
 
       const findLinkInNode = (
-        startNode: Node | null
+        startNode: Node | null,
       ): HTMLAnchorElement | null => {
         let node: Node | null = startNode;
         while (node && node !== editorElement && editorElement.contains(node)) {
@@ -121,7 +121,7 @@ export function applyLink(
   editorElement: HTMLElement,
   url: string,
   linkText: string,
-  originalSelectedText: string
+  originalSelectedText: string,
 ): void {
   const editorElementWithTrix = editorElement as unknown as {
     editor?: TrixEditorElement["editor"];
@@ -199,7 +199,7 @@ export function showLinkPopover(
   editorElement: HTMLElement,
   button: HTMLElement,
   toolbar: HTMLElement,
-  preCaptured?: { href: string | null; selectedText: string }
+  preCaptured?: { href: string | null; selectedText: string },
 ): void {
   const editorElementWithTrix = editorElement as unknown as {
     editor?: TrixEditorElement["editor"];
@@ -207,7 +207,7 @@ export function showLinkPopover(
   if (!editorElementWithTrix || !editorElementWithTrix.editor) return;
 
   const existingPopover = document.querySelector<HTMLElement>(
-    "[data-trix-link-popover]"
+    "[data-trix-link-popover]",
   );
   if (existingPopover) {
     existingPopover.remove();
@@ -247,7 +247,7 @@ export function showLinkPopover(
   textInput.placeholder = "Link text";
   textInput.value = selectedText;
   textInput.className =
-    "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent";
+    "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
   const urlLabel = document.createElement("label");
   urlLabel.textContent = "URL";
@@ -260,7 +260,7 @@ export function showLinkPopover(
   urlInput.placeholder = "Enter a URL...";
   urlInput.value = href || "";
   urlInput.className =
-    "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent";
+    "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
   const buttonContainer = document.createElement("div");
   buttonContainer.className = "flex gap-2 mt-3";
@@ -268,7 +268,7 @@ export function showLinkPopover(
   const linkButton = document.createElement("button");
   linkButton.textContent = href ? "Update Link" : "Add Link";
   linkButton.className =
-    "bg-teal-600 hover:bg-teal-700 text-white font-medium py-1.5 px-4 rounded-md transition-colors text-sm";
+    "bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1.5 px-4 rounded-md transition-colors text-sm";
 
   const cancelButton = document.createElement("button");
   cancelButton.textContent = "Cancel";
@@ -359,4 +359,3 @@ export function showLinkPopover(
     document.addEventListener("click", clickOutside);
   }, 0);
 }
-

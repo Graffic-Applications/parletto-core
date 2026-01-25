@@ -282,7 +282,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         />
 
         {errors.length > 0 && (
-          <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+          <div className="mb-4 bg-error/10 border border-error/40 text-error px-4 py-3 rounded">
             <ul className="list-disc list-inside">
               {errors.map((error, index) => (
                 <li key={index}>{error}</li>
@@ -318,7 +318,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     name="organization_invitation[email]"
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                     placeholder="Enter email address"
                     required
                   />
@@ -327,7 +327,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={inviting}
-                    className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {inviting ? "Sending..." : "Send Invitation"}
                   </button>
@@ -362,7 +362,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   className="px-6 py-4 flex items-center justify-between"
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 rounded-full bg-teal-500 flex items-center justify-center text-white font-medium text-sm">
+                    <div className="w-10 h-10 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-medium text-sm">
                       {member.photo_url ? (
                         <img
                           src={member.photo_url}
@@ -462,7 +462,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                                 openRemoveMemberDialog(member.id, member.name);
                                 setDropdownOpen(null);
                               }}
-                              className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                              className="block w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 transition-colors"
                             >
                               Remove Member
                             </button>
@@ -571,9 +571,9 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   className="px-6 py-4 flex items-center justify-between"
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                    <div className="w-10 h-10 bg-error/10 rounded-full flex items-center justify-center">
                       <svg
-                        className="w-5 h-5 text-red-600"
+                        className="w-5 h-5 text-error"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -600,7 +600,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center space-x-3">
-                    <span className="px-3 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">
+                    <span className="px-3 py-1 text-xs font-medium bg-error/10 text-error rounded-full">
                       Expired
                     </span>
                     <span className="text-xs text-gray-400">
@@ -608,7 +608,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     </span>
                     <button
                       onClick={() => handleResendInvitation(invitation.id)}
-                      className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
+                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
                     >
                       Resend
                     </button>
@@ -642,7 +642,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               </button>
               <button
                 onClick={handleRescindInvitation}
-                className="px-4 py-2 text-white bg-teal-600 hover:bg-teal-700 rounded-md transition-colors font-medium"
+                className="px-4 py-2 text-off-white bg-parletto-plum hover:bg-parletto-plum/90 rounded-md transition-colors font-medium"
               >
                 Rescind Invitation
               </button>
@@ -674,7 +674,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               </button>
               <button
                 onClick={handleRemoveMember}
-                className="px-4 py-2 text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors font-medium"
+                className="px-4 py-2 text-off-white bg-error hover:bg-error/90 rounded-md transition-colors font-medium"
               >
                 Remove Member
               </button>

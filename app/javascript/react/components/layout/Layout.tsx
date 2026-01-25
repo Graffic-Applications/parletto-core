@@ -46,7 +46,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       channel.kind === "private_channel" ? (
         <span
           className={`mr-2 w-4 h-4 leading-none flex items-center justify-center ${
-            isActive ? "text-teal-700" : "text-gray-400"
+            isActive ? "text-parletto-plum" : "text-gray-400"
           }`}
           style={{ verticalAlign: "baseline" }}
         >
@@ -55,7 +55,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       ) : (
         <span
           className={`font-bold mr-2 text-sm w-4 h-4 flex items-center justify-center ${
-            isActive ? "text-teal-700 font-semibold" : "text-gray-400"
+            isActive ? "text-parletto-plum font-semibold" : "text-gray-400"
           }`}
         >
           <Hash className="w-4 h-4" />
@@ -81,7 +81,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       icon: (
         <span
           className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
-            isActive ? "text-teal-700 font-semibold" : "text-gray-400"
+            isActive ? "text-parletto-plum font-semibold" : "text-gray-400"
           }`}
         >
           <AtSign className="w-4 h-4" />
@@ -106,7 +106,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <span
                 className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
                   location.pathname.includes("/mentions")
-                    ? "text-teal-700 font-semibold"
+                    ? "text-parletto-plum font-semibold"
                     : "text-gray-400"
                 }`}
               >
@@ -124,7 +124,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         headerAction: (
           <Link
             to={channelsNewPath}
-            className="text-gray-400 hover:text-teal-600 hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
+            className="text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
             title="Search or create channel"
           >
             <Search className="w-4 h-4" />
@@ -142,7 +142,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <p className="text-sm mb-2">No channels yet</p>
               <Link
                 to={channelsNewPath}
-                className="text-teal-600 hover:text-teal-700 text-sm font-medium underline"
+                className="text-parletto-plum hover:text-parletto-plum/90 text-sm font-medium underline"
               >
                 Create one
               </Link>
@@ -154,7 +154,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         headerAction: (
           <Link
             to={dmsNewPath}
-            className="text-gray-400 hover:text-teal-600 px-2 py-1 rounded cursor-pointer"
+            className="text-gray-400 hover:text-parletto-plum px-2 py-1 rounded cursor-pointer"
             title="New direct message"
           >
             <Plus className="w-4 h-4" />

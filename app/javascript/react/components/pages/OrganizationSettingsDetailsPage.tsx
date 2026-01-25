@@ -229,7 +229,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                     onChange={handleIconUpload}
                     className="hidden"
                   />
-                  <span className="inline-flex items-center px-4 py-2  border border-teal-600 hover:bg-teal-700 text-teal-600 font-medium rounded-md transition-colors cursor-pointer text-sm">
+                  <span className="inline-flex items-center px-4 py-2  border border-parletto-plum hover:bg-parletto-plum/90 text-parletto-plum font-medium rounded-md transition-colors cursor-pointer text-sm">
                     <Upload className="w-4 h-4 mr-2" />
                     Upload Icon
                   </span>
@@ -273,7 +273,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                     onChange={(e) => setDescription(e.target.value)}
                     rows={3}
                     placeholder="Describe your organization..."
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     Optional description for your organization.
@@ -291,7 +291,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
         </div>
 
         {isOwner && (
-          <div className="mt-8 border-red-300 border-solid border rounded-lg bg-red-50">
+          <div className="mt-8 border-error/30 border-solid border rounded-lg bg-error/10">
             <div className="max-w-2xl p-4">
               <h3 className="text-lg font-semibold text-gray-900 mb-2">
                 Danger Zone

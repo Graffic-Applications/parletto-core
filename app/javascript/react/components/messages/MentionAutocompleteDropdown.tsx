@@ -41,7 +41,7 @@ export const MentionAutocompleteDropdown: React.FC<
               key={member.id}
               className={`px-3 py-2 text-sm cursor-pointer transition-colors ${
                 isSelected
-                  ? "bg-teal-500 text-white font-medium"
+                  ? "bg-parletto-plum text-off-white font-medium"
                   : "hover:bg-gray-100 text-gray-700"
               }`}
               onClick={() => onSelectMember(member)}

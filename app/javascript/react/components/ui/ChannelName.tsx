@@ -7,8 +7,8 @@ export default function ChannelName({
 }) {
   return (
     <>
-      <span className="text-teal-600 font-semibold text-xl">{icon}</span>
-      <h2 className="text-lg font-semibold text-teal-600">{text}</h2>
+      <span className="text-parletto-plum font-semibold text-xl">{icon}</span>
+      <h2 className="text-lg font-semibold text-parletto-plum">{text}</h2>
     </>
   );
 }

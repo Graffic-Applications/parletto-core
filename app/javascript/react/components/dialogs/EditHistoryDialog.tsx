@@ -85,7 +85,7 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
 
         {error && (
           <div className="p-4">
-            <div className="text-red-600">{error}</div>
+            <div className="text-error">{error}</div>
           </div>
         )}
 
@@ -93,9 +93,9 @@ export const EditHistoryDialog: React.FC<EditHistoryDialogProps> = ({
           <div className="p-4">
             <div className="space-y-4">
               {/* Current version (most recent) */}
-              <div className="border-l-2 border-teal-600 pl-4 py-2">
+              <div className="border-l-2 border-parletto-plum pl-4 py-2">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-medium text-teal-600">
+                  <span className="text-xs font-medium text-parletto-plum">
                     Current Version
                   </span>
                   <span className="text-xs text-gray-500">

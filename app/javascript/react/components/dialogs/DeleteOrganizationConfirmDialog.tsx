@@ -35,8 +35,8 @@ export const DeleteOrganizationConfirmDialog: React.FC<
       <DialogHeader>
         <DialogTitle>
           <div className="flex items-center gap-3 mb-4">
-            <div className="shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-              <Trash2 className="w-5 h-5 text-red-600" />
+            <div className="shrink-0 w-10 h-10 rounded-full bg-error/10 flex items-center justify-center">
+              <Trash2 className="w-5 h-5 text-error" />
             </div>
             <h2 className="text-xl font-semibold text-gray-900">
               Permanently Delete Organization
@@ -63,21 +63,21 @@ export const DeleteOrganizationConfirmDialog: React.FC<
           onKeyDown={handleKeyDown}
           placeholder={organizationName}
           disabled={isDeleting}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-error focus:border-error disabled:opacity-50 disabled:cursor-not-allowed"
         />
 
         <div className="flex justify-end gap-3 pt-6">
           <button
             onClick={onClose}
             disabled={isDeleting}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parletto-plum disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
             disabled={!nameMatches || isDeleting}
-            className="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
+            className="px-4 py-2 text-sm font-medium text-off-white bg-error border border-transparent rounded-md hover:bg-error/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-error disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
           >
             {isDeleting ? (
               <>

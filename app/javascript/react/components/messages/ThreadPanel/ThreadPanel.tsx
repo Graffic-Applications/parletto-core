@@ -165,7 +165,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     >
       <div
         data-thread-panel-resizer
-        className="hidden md:block absolute left-0 top-0 h-full cursor-col-resize hover:bg-teal-200/30 z-10"
+        className="hidden md:block absolute left-0 top-0 h-full cursor-col-resize hover:bg-parletto-plum/30 z-10"
         style={{
           pointerEvents: "auto",
           width: "4px",

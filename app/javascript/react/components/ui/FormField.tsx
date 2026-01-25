@@ -34,13 +34,13 @@ const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
           className="block text-sm font-medium text-gray-700 mb-2"
         >
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-error ml-1">*</span>}
         </label>
         <Input
           id={inputId}
           ref={ref}
           className={cn(
-            errorMessage && "border-red-300 focus-visible:ring-red-500",
+            errorMessage && "border-error/30 focus-visible:ring-error",
             className
           )}
           aria-invalid={errorMessage ? "true" : "false"}
@@ -53,7 +53,7 @@ const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
         {errorMessage && (
           <p
             id={`${inputId}-error`}
-            className="mt-2 text-sm text-red-600"
+            className="mt-2 text-sm text-error"
             role="alert"
           >
             {errorMessage}

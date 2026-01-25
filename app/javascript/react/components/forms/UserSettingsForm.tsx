@@ -181,7 +181,7 @@ export const UserSettingsForm: React.FC = () => {
                       onChange={handlePhotoUpload}
                       className="hidden"
                     />
-                    <span className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-md transition-colors cursor-pointer">
+                    <span className="inline-flex items-center px-4 py-2 bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium rounded-md transition-colors cursor-pointer">
                       <svg
                         className="w-5 h-5 mr-2"
                         fill="none"
@@ -205,7 +205,7 @@ export const UserSettingsForm: React.FC = () => {
                     <div className="mt-3">
                       <div className="w-full bg-gray-200 rounded-full h-2">
                         <div
-                          className="bg-teal-600 h-2 rounded-full transition-all duration-300"
+                          className="bg-parletto-plum h-2 rounded-full transition-all duration-300"
                           style={{ width: `${uploadProgress}%` }}
                         ></div>
                       </div>
@@ -213,7 +213,7 @@ export const UserSettingsForm: React.FC = () => {
                     </div>
                   )}
                   {errors.photo && (
-                    <div className="mt-2 text-sm text-red-600">
+                    <div className="mt-2 text-sm text-error">
                       {errors.photo}
                     </div>
                   )}
@@ -235,11 +235,11 @@ export const UserSettingsForm: React.FC = () => {
                 name="user[name]"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                 placeholder="Enter your name"
               />
               {errors.name && (
-                <p className="mt-2 text-sm text-red-600">{errors.name}</p>
+                <p className="mt-2 text-sm text-error">{errors.name}</p>
               )}
             </div>
 
@@ -257,11 +257,11 @@ export const UserSettingsForm: React.FC = () => {
                 name="user[email]"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                 placeholder="Enter your email"
               />
               {errors.email && (
-                <p className="mt-2 text-sm text-red-600">{errors.email}</p>
+                <p className="mt-2 text-sm text-error">{errors.email}</p>
               )}
             </div>
 
@@ -279,11 +279,11 @@ export const UserSettingsForm: React.FC = () => {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                 placeholder="Tell others about yourself (optional)"
               />
               {errors.description && (
-                <p className="mt-2 text-sm text-red-600">
+                <p className="mt-2 text-sm text-error">
                   {errors.description}
                 </p>
               )}
@@ -295,7 +295,7 @@ export const UserSettingsForm: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Saving..." : "Save Changes"}
             </button>

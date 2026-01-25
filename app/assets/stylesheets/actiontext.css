@@ -93,7 +93,7 @@ trix-editor {
 }
 
 trix-editor:focus {
-  border: 2px solid #14b8a6;
+  border: 2px solid var(--color-parletto-plum);
   outline: none;
 }
 
@@ -176,26 +176,26 @@ trix-editor ol ol ol {
 
 /* Link styles for Trix editor */
 trix-editor a {
-  color: #14b8a6;
+  color: var(--color-parletto-plum);
   text-decoration: underline;
-  text-decoration-color: #14b8a6;
+  text-decoration-color: var(--color-parletto-plum);
 }
 
 trix-editor a:hover {
-  color: #0d9488;
-  text-decoration-color: #0d9488;
+  color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
+  text-decoration-color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
 }
 
 /* Link styles for rendered Trix content */
 .trix-content a {
-  color: #14b8a6;
+  color: var(--color-parletto-plum);
   text-decoration: underline;
-  text-decoration-color: #14b8a6;
+  text-decoration-color: var(--color-parletto-plum);
 }
 
 .trix-content a:hover {
-  color: #0d9488;
-  text-decoration-color: #0d9488;
+  color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
+  text-decoration-color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
 }
 
 /* Trix attachment chip styles - override Trix's default attachment styles */

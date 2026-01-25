@@ -106,12 +106,11 @@ export const Message: React.FC<MessageProps> = ({
     };
   }, [onImageClick, message.content]);
 
-
   return (
     <>
       <div
-        className={`flex gap-3 p-4 group relative hover:bg-gray-200 ${
-          isHighlighted ? "bg-gray-200" : ""
+        className={`flex gap-3 p-4 group relative hover:bg-gray-100 ${
+          isHighlighted ? "bg-gray-100" : ""
         }`}
         data-message-id={message.id}
         {...longPressHandlers}
@@ -119,7 +118,7 @@ export const Message: React.FC<MessageProps> = ({
         <div className="shrink-0">
           {message.user ? (
             <UserPopover user={message.user}>
-              <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden cursor-pointer">
+              <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
                 {displayPhotoUrl ? (
                   <img
                     src={displayPhotoUrl}
@@ -134,7 +133,7 @@ export const Message: React.FC<MessageProps> = ({
               </div>
             </UserPopover>
           ) : (
-            <div className="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm overflow-hidden">
+            <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
               <span>U</span>
             </div>
           )}
@@ -206,7 +205,7 @@ export const Message: React.FC<MessageProps> = ({
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             {hasThread && !inThreadPanel && (
               <button
-                className="text-teal-700 hover:text-teal-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 onClick={() => onViewThread?.(message.id)}
               >
                 <svg
@@ -225,7 +224,7 @@ export const Message: React.FC<MessageProps> = ({
                 <span>View thread ({message.reply_count})</span>
                 {message.thread_unread_count &&
                   message.thread_unread_count > 0 && (
-                    <span className="ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-teal-600 text-white">
+                    <span className="ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-parletto-plum text-off-white">
                       {message.thread_unread_count}
                     </span>
                   )}
@@ -242,8 +241,8 @@ export const Message: React.FC<MessageProps> = ({
                       key={idx}
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors cursor-pointer ${
                         userHasReacted
-                          ? "bg-teal-50 border-teal-500"
-                          : "border-gray-300 hover:border-teal-500 hover:bg-teal-50"
+                          ? "bg-parletto-plum/10 border-parletto-plum"
+                          : "border-gray-300 hover:border-parletto-plum hover:bg-parletto-plum/10"
                       }`}
                       onClick={() => onReact?.(message.id, reaction.emoji)}
                       title={reaction.users.map((u) => u.name).join(", ")}
@@ -252,7 +251,7 @@ export const Message: React.FC<MessageProps> = ({
                       <span
                         className={`text-xs ${
                           userHasReacted
-                            ? "text-teal-700 font-medium"
+                            ? "text-parletto-plum font-medium"
                             : "text-gray-600"
                         }`}
                       >

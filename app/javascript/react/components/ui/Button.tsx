@@ -8,14 +8,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-teal-600 text-white hover:bg-teal-700 focus:ring-teal-500",
+        default: "bg-parletto-plum text-off-white hover:bg-parletto-plum/90 focus:ring-parletto-plum",
         secondary:
           "bg-gray-500 text-white hover:bg-gray-600 focus:ring-gray-500",
         outline:
-          "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-teal-500",
-        ghost: "text-gray-700 hover:bg-gray-100 focus:ring-teal-500",
-        danger: "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500",
-        link: "text-teal-600 underline-offset-4 hover:underline focus:ring-teal-500",
+          "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-parletto-plum",
+        ghost: "text-gray-700 hover:bg-gray-100 focus:ring-parletto-plum",
+        danger: "bg-error text-off-white hover:bg-error/90 focus:ring-error",
+        link: "text-parletto-plum underline-offset-4 hover:underline focus:ring-parletto-plum",
       },
       size: {
         default: "h-10 px-4 py-2",

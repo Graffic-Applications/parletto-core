@@ -66,7 +66,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [loading, setLoading] = useState(true);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
-      null
+      null,
     );
     const [threadPanelState, setThreadPanelState] =
       useState<ThreadPanelState | null>(null);
@@ -132,7 +132,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         scrollDelayed,
         markAsRead,
         setMessages,
-      ]
+      ],
     );
 
     // Subscribe to notifications
@@ -181,7 +181,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
       // Remove highlight from root message
       const rootMessageElement = document.querySelector(
-        `[data-message-id="${threadPanelState.rootMessage.id}"]`
+        `[data-message-id="${threadPanelState.rootMessage.id}"]`,
       );
       if (rootMessageElement) {
         rootMessageElement.classList.remove("bg-gray-200");
@@ -253,7 +253,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     if (loading) {
       return (
-        <div className="flex-1 overflow-y-auto bg-gray-50">
+        <div className="flex-1 overflow-y-auto flex items-center justify-center">
           <LoadingSpinner text="Loading messages..." fullScreen />
         </div>
       );
@@ -275,7 +275,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       <>
         <div
           ref={containerRef}
-          className="flex-1 overflow-y-auto bg-gray-50"
+          className="flex-1 overflow-y-auto bg-white"
           id="messages"
         >
           {loadingOlder && (
@@ -297,7 +297,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                 onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
                 onEdit={(messageId) => {
                   const messageToEdit = messages.find(
-                    (m) => m.id === messageId
+                    (m) => m.id === messageId,
                   );
                   if (messageToEdit) {
                     setEditingMessage(messageToEdit);
@@ -309,7 +309,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                   } catch (error) {
                     handleApiError(
                       error,
-                      "Failed to delete message. Please try again."
+                      "Failed to delete message. Please try again.",
                     );
                   }
                 }}
@@ -366,9 +366,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                 // The WebSocket notification will update the count for all users consistently
               }}
             />,
-            document.body
+            document.body,
           )}
       </>
     );
-  }
+  },
 );

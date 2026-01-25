@@ -45,8 +45,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     }
   };
 
-  const iconBgColor = variant === "danger" ? "bg-red-100" : "bg-teal-100";
-  const iconTextColor = variant === "danger" ? "text-red-600" : "text-teal-600";
+  const iconBgColor = variant === "danger" ? "bg-error/10" : "bg-parletto-plum/10";
+  const iconTextColor = variant === "danger" ? "text-error" : "text-parletto-plum";
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

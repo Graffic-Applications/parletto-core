@@ -146,7 +146,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
                   {invitedOrganizations.map((organization) => (
                     <div
                       key={organization.id}
-                      className="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg"
+                      className="flex items-center justify-between p-3 bg-parletto-plum/10 border border-parletto-plum/20 rounded-lg"
                     >
                       <div>
                         <div className="font-medium text-gray-900">
@@ -159,7 +159,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
                       </div>
                       <button
                         onClick={() => handleAcceptInvitation(organization.id)}
-                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
                       >
                         Accept Invitation
                       </button>
@@ -192,7 +192,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
                       </div>
                       <button
                         onClick={handleGoToOrganization}
-                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
                       >
                         Go to Organization
                       </button>

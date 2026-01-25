@@ -318,7 +318,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
     <button
       onClick={onClick}
       className={`flex items-center gap-3 w-full px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors ${
-        variant === "danger" ? "text-red-600" : "text-gray-900"
+        variant === "danger" ? "text-error" : "text-gray-900"
       }`}
     >
       <Icon className="w-5 h-5" />
@@ -450,7 +450,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     onClick={() => handleToggleReaction(emoji)}
                     className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
                       hasReacted
-                        ? "bg-teal-50 border-2 border-teal-500"
+                        ? "bg-parletto-plum/10 border-2 border-parletto-plum"
                         : "bg-gray-50 border-2 border-transparent hover:bg-gray-100"
                     }`}
                   >

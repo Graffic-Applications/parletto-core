@@ -92,7 +92,7 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
             onChange={(e) => setName(e.target.value)}
             required
             placeholder="Enter organization name"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
           />
           <p className="text-xs text-gray-500 mt-1">
             A URL-friendly slug will be generated automatically
@@ -103,7 +103,7 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
           <button
             type="submit"
             disabled={submitting}
-            className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitting ? "Creating..." : "Create Organization"}
           </button>

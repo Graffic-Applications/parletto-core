@@ -85,8 +85,8 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
         <DialogHeader>
           <DialogTitle>
             <div className="flex items-center gap-3">
-              <div className="shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-                <Trash2 className="w-5 h-5 text-red-600" />
+              <div className="shrink-0 w-10 h-10 rounded-full bg-error/10 flex items-center justify-center">
+                <Trash2 className="w-5 h-5 text-error" />
               </div>
               <h2 className="text-xl font-semibold text-gray-900">
                 Deleted Message
@@ -102,7 +102,7 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
 
         {error && (
           <div className="py-4">
-            <div className="text-red-600">{error}</div>
+            <div className="text-error">{error}</div>
           </div>
         )}
 
@@ -117,7 +117,7 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
                   {formatFullDateTime(message.created_at)}
                 </span>
               </div>
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded">
+              <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-error/10 text-error text-xs font-medium rounded">
                 <Trash2 className="w-3 h-3" />
                 <span>Deleted</span>
               </div>

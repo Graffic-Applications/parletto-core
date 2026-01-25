@@ -35,8 +35,8 @@ export const DeleteChannelChoiceDialog: React.FC<
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-              <Trash2 className="w-5 h-5 text-red-600" />
+            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-error/10 flex items-center justify-center">
+              <Trash2 className="w-5 h-5 text-error" />
             </div>
             <DialogTitle className="text-xl font-semibold text-gray-900">
               Delete Channel
@@ -54,7 +54,7 @@ export const DeleteChannelChoiceDialog: React.FC<
             className={cn(
               "w-full text-left px-4 py-3 text-sm font-medium text-gray-700 bg-white border-2 border-gray-300 rounded-md",
               "hover:bg-gray-50 hover:border-gray-400",
-              "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500",
+              "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parletto-plum",
               "disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
               "flex items-center gap-3"
             )}
@@ -73,17 +73,17 @@ export const DeleteChannelChoiceDialog: React.FC<
             onClick={onDelete}
             disabled={isArchiving}
             className={cn(
-              "w-full text-left px-4 py-3 text-sm font-medium text-red-700 bg-white border-2 border-red-300 rounded-md",
-              "hover:bg-red-50 hover:border-red-400",
-              "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500",
+              "w-full text-left px-4 py-3 text-sm font-medium text-error bg-white border-2 border-error/30 rounded-md",
+              "hover:bg-error/10 hover:border-error/40",
+              "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-error",
               "disabled:opacity-50 disabled:cursor-not-allowed transition-colors",
               "flex items-center gap-3"
             )}
           >
-            <Trash2 className="w-5 h-5 text-red-600" />
+            <Trash2 className="w-5 h-5 text-error" />
             <div className="flex-1">
               <div className="font-semibold">Delete channel</div>
-              <div className="text-xs text-red-500 mt-0.5">
+              <div className="text-xs text-error mt-0.5">
                 Permanently deletes the channel and all its contents. This
                 cannot be undone.
               </div>

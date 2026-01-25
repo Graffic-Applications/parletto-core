@@ -1,22 +1,40 @@
 @import "tailwindcss";
 
+@theme {
+  /* Brand Colors */
+  --color-parletto-plum: oklch(41.45% 0.1379 343.69);
+  --color-off-white: oklch(95.85% 0.0102 325.66);
+  --color-warm-gray: oklch(90.52% 0.008 319.45);
+  --color-ink-black: oklch(22.87% 0.0074 67.45);
+
+  /* Semantic Colors */
+  --color-info: oklch(58.79% 0.1004 230.56);
+  --color-warning: oklch(75.35% 0.128 76.2);
+  --color-success: oklch(60.44% 0.1483 145.74);
+  --color-error: oklch(47.55% 0.1726 26.87);
+
+  /* Typography */
+  --font-serif: "Libre Baskerville", serif;
+  --font-sans: "Inter", sans-serif;
+}
+
 /* Sonner toast customization - override toast colors */
 [data-sonner-toast][data-type="success"] {
-  background-color: #0d9488 !important; /* teal-600 */
-  color: #ffffff !important; /* white */
-  border-color: #0d9488 !important; /* teal-600 */
+  background-color: var(--color-success) !important;
+  color: var(--color-off-white) !important;
+  border-color: var(--color-success) !important;
 }
 
 [data-sonner-toast][data-type="error"] {
-  background-color: #dc2626 !important; /* red-600 */
-  color: #ffffff !important; /* white */
-  border-color: #dc2626 !important; /* red-600 */
+  background-color: var(--color-error) !important;
+  color: var(--color-off-white) !important;
+  border-color: var(--color-error) !important;
 }
 
 [data-sonner-toast][data-type="info"] {
-  background-color: #6b7280 !important; /* gray-500 */
-  color: #ffffff !important; /* white */
-  border-color: #6b7280 !important; /* gray-500 */
+  background-color: var(--color-info) !important;
+  color: var(--color-off-white) !important;
+  border-color: var(--color-info) !important;
 }
 
 button,
@@ -26,12 +44,12 @@ input[type="submit"] {
 
 /* Mention styling */
 .mention {
-  @apply bg-teal-600 text-white px-1.5 py-0.5 rounded font-medium text-sm;
+  @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
 /* Mention styling in Trix editor */
 trix-editor .mention {
-  @apply bg-teal-600 text-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
+  @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
 }
 
 /* Style mention attachments (Trix attachments with mention content type) */

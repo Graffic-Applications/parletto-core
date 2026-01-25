@@ -139,7 +139,7 @@ export default function AddPeopleToChannelDialog({
         </DialogHeader>
         <div>
           {errors.length > 0 && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            <div className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded mb-4">
               <h3 className="font-semibold mb-2">
                 Please fix the following errors:
               </h3>
@@ -156,18 +156,18 @@ export default function AddPeopleToChannelDialog({
               Add People (optional)
             </label>
             <div className="relative">
-              <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500 min-h-[42px] bg-white">
+              <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-parletto-plum focus-within:ring-2 focus-within:ring-parletto-plum min-h-[42px] bg-white">
                 <div className="flex flex-wrap gap-2 items-center">
                   {selectedMembers.map((member) => (
                     <span
                       key={member.id}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-800 rounded text-sm"
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
                     >
                       {member.name}
                       <button
                         type="button"
                         onClick={() => removeMember(member.id)}
-                        className="hover:text-teal-900"
+                        className="hover:text-parletto-plum/90"
                       >
                         ×
                       </button>
@@ -196,7 +196,7 @@ export default function AddPeopleToChannelDialog({
                       onClick={() => toggleMember(member)}
                       className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
                     >
-                      <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs">
+                      <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
                         {member.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
@@ -219,7 +219,7 @@ export default function AddPeopleToChannelDialog({
               type="button"
               onClick={handleAddMembers}
               disabled={addingMembers}
-              className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
             >
               {addingMembers ? "Adding..." : "Add People"}
             </button>

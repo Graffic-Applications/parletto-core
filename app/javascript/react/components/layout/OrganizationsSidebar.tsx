@@ -107,7 +107,7 @@ export const OrganizationsSidebar: React.FC = () => {
           >
             {currentOrganization && (
               <>
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-semibold text-sm shrink-0 overflow-hidden bg-teal-600">
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-off-white font-semibold text-sm shrink-0 overflow-hidden bg-parletto-plum">
                   {currentOrganization.icon_url ? (
                     <img
                       src={currentOrganization.icon_url}
@@ -173,7 +173,7 @@ export const OrganizationsSidebar: React.FC = () => {
         </div>
         <Link
           to="/user/settings"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white font-semibold text-sm shrink-0 bg-teal-600 hover:bg-teal-500 overflow-hidden transition-colors"
+          className="w-8 h-8 rounded-full flex items-center justify-center text-off-white font-semibold text-sm shrink-0 bg-parletto-plum hover:bg-parletto-plum/90 overflow-hidden transition-colors"
           title={user?.name || "User Settings"}
         >
           {user?.photo_url ? (
@@ -208,13 +208,13 @@ export const OrganizationsSidebar: React.FC = () => {
                   }}
                   className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
                     isActive
-                      ? "bg-teal-50 text-teal-700"
+                      ? "bg-parletto-plum/10 text-parletto-plum"
                       : "text-gray-700 hover:bg-gray-50"
                   }`}
                 >
                   <div
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-white font-semibold text-sm shrink-0 overflow-hidden ${
-                      isActive ? "bg-teal-600" : "bg-gray-400"
+                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-off-white font-semibold text-sm shrink-0 overflow-hidden ${
+                      isActive ? "bg-parletto-plum" : "bg-gray-400"
                     }`}
                   >
                     {org.icon_url ? (
@@ -231,7 +231,7 @@ export const OrganizationsSidebar: React.FC = () => {
                     {org.name}
                   </span>
                   {unreadCount > 0 && (
-                    <span className="bg-teal-500 text-white text-xs px-2 py-0.5 rounded-full shrink-0">
+                    <span className="bg-parletto-plum text-off-white text-xs px-2 py-0.5 rounded-full shrink-0">
                       {unreadCount > 99 ? "99+" : unreadCount}
                     </span>
                   )}
@@ -279,9 +279,9 @@ export const OrganizationsSidebar: React.FC = () => {
               <div key={org.id} className="group relative flex justify-center">
                 <button
                   onClick={() => handleSwitchOrganization(org.id)}
-                  className={`w-12 h-12 rounded-lg flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 cursor-pointer overflow-hidden relative ${
+                  className={`w-12 h-12 rounded-lg flex items-center justify-center text-off-white font-semibold text-sm transition-all duration-200 hover:scale-105 cursor-pointer overflow-hidden relative ${
                     isActive
-                      ? "bg-teal-600 ring-2 ring-teal-300"
+                      ? "bg-parletto-plum ring-2 ring-parletto-plum/30"
                       : "bg-gray-400 hover:bg-gray-500"
                   }`}
                   title={org.name}
@@ -298,7 +298,7 @@ export const OrganizationsSidebar: React.FC = () => {
                 </button>
                 {unreadCount > 0 && (
                   <span
-                    className="absolute bg-teal-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center z-10 pointer-events-none -top-1 right-0"
+                    className="absolute bg-parletto-plum text-off-white text-xs w-5 h-5 rounded-full flex items-center justify-center z-10 pointer-events-none -top-1 right-0"
                     id={`badge-organization-${org.id}`}
                   >
                     {unreadCount > 99 ? "99+" : unreadCount}
@@ -369,7 +369,7 @@ export const OrganizationsSidebar: React.FC = () => {
           <div className="relative group">
             <Link
               to="/user/settings"
-              className="w-12 h-12 mx-auto rounded-full flex items-center justify-center text-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-teal-600 hover:bg-teal-500 overflow-hidden"
+              className="w-12 h-12 mx-auto rounded-full flex items-center justify-center text-off-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-parletto-plum hover:bg-parletto-plum/90 overflow-hidden"
               title={user?.name || "User Settings"}
             >
               {user?.photo_url ? (

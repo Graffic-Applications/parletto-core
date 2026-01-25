@@ -81,7 +81,7 @@ export const LinkPopover: React.FC<LinkPopoverProps> = ({
         <input
           id="trix-link-text"
           type="text"
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -94,7 +94,7 @@ export const LinkPopover: React.FC<LinkPopoverProps> = ({
         <input
           id="trix-link-url"
           type="url"
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
@@ -102,7 +102,7 @@ export const LinkPopover: React.FC<LinkPopoverProps> = ({
       <div className="flex gap-2 mt-3">
         <button
           type="button"
-          className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1.5 px-4 rounded-md transition-colors text-sm"
+          className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1.5 px-4 rounded-md transition-colors text-sm"
           onClick={() => onApply(url, text)}
         >
           {initialUrl ? "Update Link" : "Add Link"}

@@ -99,7 +99,7 @@ export const MentionsPage: React.FC = () => {
                   className="flex gap-3 p-4 hover:bg-gray-100 transition-colors border-b border-gray-200"
                 >
                   <div className="flex-shrink-0">
-                    <div className="w-10 h-10 rounded-full bg-teal-600 flex items-center justify-center text-white font-semibold text-sm">
+                    <div className="w-10 h-10 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm">
                       {message.user.name.charAt(0).toUpperCase()}
                     </div>
                   </div>
@@ -109,7 +109,7 @@ export const MentionsPage: React.FC = () => {
                         {message.user.name}
                       </strong>
                       <span className="text-gray-500 text-xs">in</span>
-                      <span className="text-teal-600 text-sm font-medium">
+                      <span className="text-parletto-plum text-sm font-medium">
                         {getChannelDisplayName(channel)}
                       </span>
                       <span className="text-gray-500 text-xs">·</span>

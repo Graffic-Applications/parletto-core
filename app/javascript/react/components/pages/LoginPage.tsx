@@ -120,7 +120,7 @@ export const LoginPage: React.FC = () => {
                 Don't have an account?{" "}
                 <Link
                   to="/users/new"
-                  className="text-teal-600 hover:text-teal-700 font-medium"
+                  className="text-parletto-plum hover:text-parletto-plum/90 font-medium"
                 >
                   Sign up
                 </Link>

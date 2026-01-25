@@ -192,7 +192,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 handleToggleReaction(emoji);
               }}
               className={`inline-flex items-center justify-center rounded py-1 px-1.5 text-sm hover:bg-gray-100 cursor-pointer ${
-                hasReacted ? "bg-teal-50" : "text-gray-500"
+                hasReacted ? "bg-parletto-plum/10" : "text-gray-500"
               }`}
               title={hasReacted ? "Remove reaction" : "Add reaction"}
             >
@@ -205,7 +205,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         <div ref={emojiPickerRef} className="inline-flex relative">
           <button
             onClick={handleToggleEmojiPicker}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
             title="Add reaction"
           >
             <SmilePlus className="w-4 h-4" />
@@ -236,7 +236,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               e.stopPropagation();
               handleOpenThread();
             }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
             title="Reply in thread"
           >
             <MessageSquareReply className="w-4 h-4" />
@@ -251,7 +251,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               e.stopPropagation();
               handleToggleThreadMute();
             }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
             title={
               isMuted ? "Thread Notifications Off" : "Thread Notifications On"
             }
@@ -272,7 +272,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               e.stopPropagation();
               onEdit?.(message.id);
             }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
             title="Edit message"
           >
             <Pencil className="w-4 h-4" />
@@ -288,7 +288,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 e.stopPropagation();
                 setShowDeleteDialog(true);
               }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-error hover:bg-error/10 cursor-pointer"
               title="Delete message"
             >
               <Trash2 className="w-4 h-4" />
@@ -311,7 +311,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 e.stopPropagation();
                 handleEditHistory();
               }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer"
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
               title="View edit history"
             >
               <Clock className="w-4 h-4" />

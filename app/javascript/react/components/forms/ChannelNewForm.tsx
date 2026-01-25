@@ -66,7 +66,7 @@ export const ChannelNewForm: React.FC = () => {
 
   const hasExactMatch = (query: string): boolean => {
     return channels.some(
-      (channel) => channel.name.toLowerCase() === query.toLowerCase()
+      (channel) => channel.name.toLowerCase() === query.toLowerCase(),
     );
   };
 
@@ -85,10 +85,9 @@ export const ChannelNewForm: React.FC = () => {
       }
     } catch (error: unknown) {
       console.error("Error creating channel:", error);
-      const maybeError = error as { message?: string; errors?: string[] };
       handleApiError(
         error,
-        "An error occurred while creating the channel. Please try again."
+        "An error occurred while creating the channel. Please try again.",
       );
     }
   };
@@ -97,7 +96,7 @@ export const ChannelNewForm: React.FC = () => {
     if (channel.is_member) {
       if (currentOrganization) {
         navigate(
-          `/organizations/${currentOrganization.id}/channels/${channel.id}`
+          `/organizations/${currentOrganization.id}/channels/${channel.id}`,
         );
       } else {
         navigate(`/channels/${channel.id}`);
@@ -133,15 +132,15 @@ export const ChannelNewForm: React.FC = () => {
           if (attempt < maxRetries - 1) {
             // Wait a bit before retrying (membership might need a moment to be visible)
             await new Promise((resolve) =>
-              setTimeout(resolve, 100 * (attempt + 1))
+              setTimeout(resolve, 100 * (attempt + 1)),
             );
           } else {
             console.error(
               "Failed to prefetch channel after joining:",
-              prefetchError
+              prefetchError,
             );
             throw new Error(
-              "Failed to load channel after joining. Please try refreshing the page."
+              "Failed to load channel after joining. Please try refreshing the page.",
             );
           }
         }
@@ -149,7 +148,7 @@ export const ChannelNewForm: React.FC = () => {
 
       if (!prefetchSuccess) {
         throw new Error(
-          "Failed to load channel after joining. Please try refreshing the page."
+          "Failed to load channel after joining. Please try refreshing the page.",
         );
       }
 
@@ -157,17 +156,16 @@ export const ChannelNewForm: React.FC = () => {
       // Use organization-scoped route to maintain current organization context
       if (currentOrganization) {
         navigate(
-          `/organizations/${currentOrganization.id}/channels/${channelId}`
+          `/organizations/${currentOrganization.id}/channels/${channelId}`,
         );
       } else {
         navigate(`/channels/${channelId}`);
       }
     } catch (error: unknown) {
       console.error("Error joining channel:", error);
-      const maybeError = error as { message?: string };
       handleApiError(
         error,
-        "An error occurred while joining the channel. Please try again."
+        "An error occurred while joining the channel. Please try again.",
       );
     }
   };
@@ -193,7 +191,7 @@ export const ChannelNewForm: React.FC = () => {
             placeholder="Search for channels or create a new one…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
             autoFocus
           />
         </div>
@@ -205,12 +203,14 @@ export const ChannelNewForm: React.FC = () => {
           {/* Create Channel Option */}
           {shouldShowCreateOption() && (
             <div
-              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-100 transition-colors cursor-pointer bg-teal-50"
+              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-100 transition-colors cursor-pointer bg-parletto-plum/10"
               onClick={() => handleCreateChannel(searchQuery.trim())}
             >
               <div className="flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-teal-600 font-bold text-sm">+</span>
+                  <span className="text-parletto-plum font-bold text-sm">
+                    +
+                  </span>
                   <span className="text-gray-900 font-medium">
                     Create Channel &quot;{searchQuery.trim()}&quot;
                   </span>
@@ -225,7 +225,7 @@ export const ChannelNewForm: React.FC = () => {
                   e.stopPropagation();
                   handleCreateChannel(searchQuery.trim());
                 }}
-                className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
               >
                 Create
               </button>
@@ -241,7 +241,9 @@ export const ChannelNewForm: React.FC = () => {
             >
               <div className="flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-teal-600 font-bold text-sm">#</span>
+                  <span className="text-parletto-plum font-bold text-sm">
+                    #
+                  </span>
                   <span className="text-gray-900 font-medium">
                     {channel.name}
                   </span>
@@ -252,7 +254,9 @@ export const ChannelNewForm: React.FC = () => {
                 </div>
               </div>
               {channel.is_member ? (
-                <span className="text-teal-600 text-sm font-medium">Open</span>
+                <span className="text-parletto-plum text-sm font-medium">
+                  Open
+                </span>
               ) : (
                 <button
                   type="button"
@@ -260,7 +264,7 @@ export const ChannelNewForm: React.FC = () => {
                     e.stopPropagation();
                     handleJoinChannel(channel.id);
                   }}
-                  className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+                  className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
                 >
                   Join
                 </button>
@@ -290,7 +294,7 @@ export const ChannelNewForm: React.FC = () => {
           if (createdChannelId && !isOpen) {
             if (currentOrganization) {
               navigate(
-                `/organizations/${currentOrganization.id}/channels/${createdChannelId}`
+                `/organizations/${currentOrganization.id}/channels/${createdChannelId}`,
               );
             } else {
               navigate(`/channels/${createdChannelId}`);

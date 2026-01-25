@@ -25,10 +25,10 @@ export const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
   }, [toast.id, toast.duration, onClose]);
 
   const typeClasses = {
-    success: 'bg-green-500',
-    error: 'bg-red-500',
-    info: 'bg-blue-500',
-    warning: 'bg-yellow-500',
+    success: 'bg-success',
+    error: 'bg-error',
+    info: 'bg-info',
+    warning: 'bg-warning',
   };
 
   return (

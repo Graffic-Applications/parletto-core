@@ -19,14 +19,14 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
         {isMobile && (
           <button
             onClick={onBack}
-            className="inline-flex md:hidden items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
+            className="inline-flex md:hidden items-center justify-center rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
             aria-label="Back to channel"
             type="button"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
-        <div className="flex items-center gap-2 text-teal-700 font-semibold text-sm">
+        <div className="flex items-center gap-2 text-parletto-plum font-semibold text-sm">
           <MessageSquareMore className="w-4 h-4" />
           <span>Thread</span>
         </div>

@@ -243,7 +243,7 @@ function SectionItems({
               onClick={onClick}
               className={`flex items-center px-4 py-2 text-sm transition-colors ${
                 isActive
-                  ? "bg-teal-50 text-teal-700 border-r-2 border-teal-500 font-semibold"
+                  ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
                   : "text-gray-700 hover:bg-gray-50"
               }`}
             >
@@ -251,8 +251,7 @@ function SectionItems({
               {item.label}
               {item.badge !== undefined && (
                 <span
-                  className="bg-teal-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2"
-                  style={{ backgroundColor: "#14b8a6", color: "white" }}
+                  className="bg-parletto-plum text-off-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2"
                 >
                   {typeof item.badge === "number" && item.badge > 99
                     ? "99+"

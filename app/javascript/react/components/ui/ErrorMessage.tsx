@@ -24,7 +24,7 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({
     return (
       <div
         className={cn(
-          "bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm",
+          "bg-error/10 border border-error/20 text-error px-4 py-3 rounded text-sm",
           className
         )}
         role="alert"
@@ -38,7 +38,7 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({
   return (
     <div
       className={cn(
-        "bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded",
+        "bg-error/10 border border-error/40 text-error px-4 py-3 rounded",
         className
       )}
       role="alert"

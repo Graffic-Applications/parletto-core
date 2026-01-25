@@ -31,11 +31,11 @@ export const NewDMPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [checkingChannel, setCheckingChannel] = useState(false);
   const [existingChannelId, setExistingChannelId] = useState<number | null>(
-    null
+    null,
   );
   const [initialMessages, setInitialMessages] = useState<Message[]>([]);
   const messageListRef = useRef<{ openThread: (id: number) => void } | null>(
-    null
+    null,
   );
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export const NewDMPage: React.FC = () => {
   const filteredMembers = members.filter(
     (member) =>
       member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      member.email.toLowerCase().includes(searchQuery.toLowerCase())
+      member.email.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const toggleMember = (member: Member) => {
@@ -175,25 +175,25 @@ export const NewDMPage: React.FC = () => {
             <button
               onClick={() => {
                 navigate(
-                  organizationId ? `/organizations/${organizationId}` : "/"
+                  organizationId ? `/organizations/${organizationId}` : "/",
                 );
               }}
-              className="md:hidden inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-teal-700 hover:bg-gray-50 cursor-pointer transition-colors shrink-0"
+              className="md:hidden inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors shrink-0"
               aria-label="Back to channels"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border-2 border-transparent focus-within:border-teal-500 min-h-[42px] bg-white flex-1 rounded">
+            <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border-2 border-transparent focus-within:border-parletto-plum min-h-[42px] bg-white flex-1 rounded">
               {selectedMembers.map((member) => (
                 <span
                   key={member.id}
-                  className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-800 rounded text-sm"
+                  className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
                 >
                   {member.name}
                   <button
                     type="button"
                     onClick={() => removeMember(member.id)}
-                    className="hover:text-teal-900"
+                    className="hover:text-parletto-plum/90"
                   >
                     ×
                   </button>
@@ -221,7 +221,7 @@ export const NewDMPage: React.FC = () => {
                   }}
                   className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
                 >
-                  <div className="w-8 h-8 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs">
+                  <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
                     {member.name.charAt(0).toUpperCase()}
                   </div>
                   <div>
@@ -237,7 +237,7 @@ export const NewDMPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-gray-50">
+      <div className="flex-1 overflow-y-auto ">
         {!hasSelectedMembers ? (
           <div className="flex items-center justify-center h-full text-gray-400">
             <div className="text-center">
@@ -283,7 +283,7 @@ export const NewDMPage: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: ["directMessages"] });
             if (currentOrganization) {
               navigate(
-                `/organizations/${currentOrganization.id}/channels/${channelId}`
+                `/organizations/${currentOrganization.id}/channels/${channelId}`,
               );
             } else {
               navigate(`/channels/${channelId}`);
@@ -383,7 +383,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
     const form = formRef.current;
     if (form) {
       form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true })
+        new Event("submit", { bubbles: true, cancelable: true }),
       );
     }
   };

@@ -94,7 +94,7 @@ module MessagesHelper
                 <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
                 <div class="p-4 text-center text-gray-600">
                   <p class="mb-2">Your browser doesn't support this video format.</p>
-                  <a href="#{escaped_url}" target="_blank" class="text-teal-600 hover:text-teal-700 underline"#{link_sgid_attr}>Download video</a>
+                  <a href="#{escaped_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download video</a>
                 </div>
               </video>
               <figcaption class="attachment__caption mt-2">
@@ -111,7 +111,7 @@ module MessagesHelper
                 <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
                 <div class="p-4 text-center text-gray-600">
                   <p class="mb-2">Your browser doesn't support this audio format.</p>
-                  <a href="#{escaped_url}" target="_blank" class="text-teal-600 hover:text-teal-700 underline"#{link_sgid_attr}>Download audio</a>
+                  <a href="#{escaped_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download audio</a>
                 </div>
               </audio>
               <figcaption class="attachment__caption mt-2">

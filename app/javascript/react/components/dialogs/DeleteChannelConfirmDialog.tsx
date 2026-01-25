@@ -53,8 +53,8 @@ export const DeleteChannelConfirmDialog: React.FC<
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-              <Trash2 className="w-5 h-5 text-red-600" />
+            <div className="flex-shrink-0 w-10 h-10 rounded-full bg-error/10 flex items-center justify-center">
+              <Trash2 className="w-5 h-5 text-error" />
             </div>
             <DialogTitle className="text-xl font-semibold text-gray-900">
               Permanently Delete Channel
@@ -82,7 +82,7 @@ export const DeleteChannelConfirmDialog: React.FC<
               "w-full",
               !nameMatches &&
                 inputValue.trim() !== "" &&
-                "border-red-500 focus:ring-red-500"
+                "border-error focus:ring-error"
             )}
           />
         </div>

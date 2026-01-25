@@ -112,7 +112,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                         ? "bg-green-100 text-green-800"
                         : notificationStatus === "Disabled" ||
                           notificationStatus === "Not Supported"
-                        ? "bg-red-100 text-red-800"
+                        ? "bg-error/10 text-error"
                         : "bg-gray-100 text-gray-800"
                     }`}
                   >
@@ -123,7 +123,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                   <p className="text-sm text-gray-600">{statusMessage}</p>
                 )}
                 {notificationStatus === "Enabled" && (
-                  <p className="text-sm text-teal-600">
+                  <p className="text-sm text-parletto-plum">
                     Browser notifications are enabled. You'll receive
                     notifications for new messages, mentions, and direct
                     messages.
@@ -136,7 +136,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
               <div>
                 <button
                   onClick={requestPermission}
-                  className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                  className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors"
                 >
                   Enable Browser Notifications
                 </button>
@@ -169,7 +169,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                         href={helpLinks.browserHelpUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-teal-600 hover:text-teal-700 hover:underline"
+                        className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
                       >
                         Enable notifications in {helpLinks.browserName}
                       </a>
@@ -197,7 +197,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                         href={helpLinks.osHelpUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-teal-600 hover:text-teal-700 hover:underline"
+                        className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
                       >
                         Enable notifications in {helpLinks.osName}
                       </a>

@@ -280,7 +280,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                   return (
                     <div
                       key={organization.id}
-                      className="flex items-center justify-between p-3 bg-teal-50 border border-teal-200 rounded-lg"
+                      className="flex items-center justify-between p-3 bg-parletto-plum/10 border border-parletto-plum/20 rounded-lg"
                     >
                       <div>
                         <div className="font-medium text-gray-900">
@@ -294,7 +294,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                       <button
                         onClick={() => handleAcceptInvitation(organization.id)}
                         disabled={acceptingInvitation}
-                        className="bg-teal-600 hover:bg-teal-700 text-white font-medium py-1 px-3 rounded-md transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1 px-3 rounded-md transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {acceptingInvitation
                           ? "Accepting..."
@@ -330,7 +330,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Enter your organization name"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
               />
               <p className="text-xs text-gray-500 mt-1">
                 This will be your team's workspace name
@@ -350,7 +350,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submittingCreate}
-                    className="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submittingCreate ? "Creating..." : "Create Organization"}
                   </button>
@@ -359,7 +359,7 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submittingCreate}
-                  className="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submittingCreate ? "Creating..." : "Create Organization"}
                 </button>
