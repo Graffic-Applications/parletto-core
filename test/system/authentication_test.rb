@@ -7,7 +7,7 @@ class AuthenticationTest < ApplicationSystemTestCase
   end
 
   test "user can register" do
-    visit new_user_path
+    visit signup_path
 
     fill_in "Name", with: "New User"
     fill_in "Email", with: "newuser@example.com"

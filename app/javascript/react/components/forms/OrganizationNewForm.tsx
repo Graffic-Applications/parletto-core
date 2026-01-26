@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { organizationsService } from "../../lib/services/organizations";
-import { ErrorMessage } from "../ui";
+import { FormField, Button, ErrorMessage } from "../ui";
 
 interface OrganizationNewFormProps {
   onSuccess?: () => void;
@@ -75,46 +75,36 @@ export const OrganizationNewForm: React.FC<OrganizationNewFormProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <ErrorMessage errors={errors} showCount />
+        <FormField
+          label="Organization Name"
+          labelHtmlFor="name"
+          type="text"
+          id="name"
+          name="organization[name]"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          placeholder="Enter organization name"
+        />
+        <p className="text-xs text-gray-500 mt-1">
+          A URL-friendly slug will be generated automatically
+        </p>
 
-        <div>
-          <label
-            htmlFor="name"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Organization Name
-          </label>
-          <input
-            type="text"
-            id="name"
-            name="organization[name]"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            placeholder="Enter organization name"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
-          />
-          <p className="text-xs text-gray-500 mt-1">
-            A URL-friendly slug will be generated automatically
-          </p>
-        </div>
+        <ErrorMessage errors={errors} variant="toast" />
 
         <div className="flex gap-3 pt-4">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex-1 bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <Button type="submit" disabled={submitting} className="flex-1">
             {submitting ? "Creating..." : "Create Organization"}
-          </button>
+          </Button>
           {onCancel && (
-            <button
+            <Button
               type="button"
               onClick={onCancel}
-              className="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors"
+              variant="outline"
+              className="flex-1"
             >
               Cancel
-            </button>
+            </Button>
           )}
         </div>
       </form>

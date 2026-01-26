@@ -5,7 +5,7 @@ import { ResetPasswordPage } from "../components/pages/ResetPasswordPage";
 
 export default [
   { path: "/login", element: <LoginPage /> },
-  { path: "/users/new", element: <SignUpPage /> },
+  { path: "/signup", element: <SignUpPage /> },
   { path: "/passwords/new", element: <ForgotPasswordPage /> },
   { path: "/passwords/:token/edit", element: <ResetPasswordPage /> },
 ];

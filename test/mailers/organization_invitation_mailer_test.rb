@@ -55,7 +55,7 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     text_body = email.text_part ? email.text_part.body.to_s : ""
     combined_body = html_body + text_body
 
-    assert_includes combined_body, new_user_url
+    assert_includes combined_body, signup_url
   end
 
   test "should include organization name in subject" do

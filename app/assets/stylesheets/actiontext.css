@@ -1,7 +1,7 @@
 /* Trix Toolbar Styles */
 trix-toolbar {
-  background-color: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  background-color: oklch(98.5% 0.002 247.839); /* gray-50 */
+  border-bottom: 1px solid oklch(92.8% 0.006 264.531); /* gray-200 */
   border-top: none;
   border-left: none;
   border-right: none;
@@ -183,7 +183,9 @@ trix-editor a {
 
 trix-editor a:hover {
   color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
-  text-decoration-color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
+  text-decoration-color: oklch(
+    from var(--color-parletto-plum) calc(l * 0.9) c h
+  );
 }
 
 /* Link styles for rendered Trix content */
@@ -195,7 +197,9 @@ trix-editor a:hover {
 
 .trix-content a:hover {
   color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
-  text-decoration-color: oklch(from var(--color-parletto-plum) calc(l * 0.9) c h);
+  text-decoration-color: oklch(
+    from var(--color-parletto-plum) calc(l * 0.9) c h
+  );
 }
 
 /* Trix attachment chip styles - override Trix's default attachment styles */

@@ -30,7 +30,7 @@ export const LoginPage: React.FC = () => {
           headers: {
             Accept: "application/json",
           },
-        }
+        },
       );
 
       if (response.status === 302 || response.status === 303) {
@@ -70,7 +70,14 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-md">
         <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
           <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
-            <h2 className="text-xl font-semibold">Login to Parletto</h2>
+            <img
+              src="/logo.png"
+              alt="Parletto Logo"
+              className="mx-auto mb-4 h-24 w-auto"
+            />
+            <h2 className="text-3xl font-semibold font-serif text-ink-black">
+              Login to Parletto
+            </h2>
           </div>
           <div className="p-6">
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -119,7 +126,7 @@ export const LoginPage: React.FC = () => {
               <p className="text-gray-600">
                 Don't have an account?{" "}
                 <Link
-                  to="/users/new"
+                  to="/signup"
                   className="text-parletto-plum hover:text-parletto-plum/90 font-medium"
                 >
                   Sign up

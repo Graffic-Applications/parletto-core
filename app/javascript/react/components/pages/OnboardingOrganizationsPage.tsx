@@ -5,6 +5,7 @@ import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import api from "../../lib/api";
 import { getCSRFToken } from "../../lib/utils/csrf";
+import { Button } from "../ui";
 
 interface InvitedOrganization extends Organization {
   invitation_id?: number;
@@ -33,7 +34,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
           invited_organizations: InvitedOrganization[];
         }>("/onboarding/organizations");
         setInvitedOrganizations(
-          invitationsResponse.invited_organizations || []
+          invitationsResponse.invited_organizations || [],
         );
 
         // If no organizations and no invitations, redirect to create
@@ -67,7 +68,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
             "X-CSRF-Token": getCSRFToken(),
           },
           redirect: "manual",
-        }
+        },
       );
 
       if (response.ok) {
@@ -78,7 +79,7 @@ export const OnboardingOrganizationsPage: React.FC = () => {
           // Set sessionStorage with the new organization ID
           sessionStorage.setItem(
             "current_organization_id",
-            String(data.organization.id)
+            String(data.organization.id),
           );
 
           // Refresh organizations list to include the new organization
@@ -114,106 +115,108 @@ export const OnboardingOrganizationsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="h-screen flex-1 flex items-center justify-center p-8 bg-gray-50">
         <div className="text-gray-600">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-900">
-            Welcome to Parletto!
-          </h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Choose an organization to join
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <div className="space-y-6">
-            {/* Organizations You're Invited To */}
-            {invitedOrganizations.length > 0 && (
-              <div>
-                <h2 className="text-lg font-medium text-gray-900 mb-4">
-                  Organizations You're Invited To
-                </h2>
-                <div className="space-y-3">
-                  {invitedOrganizations.map((organization) => (
-                    <div
-                      key={organization.id}
-                      className="flex items-center justify-between p-3 bg-parletto-plum/10 border border-parletto-plum/20 rounded-lg"
-                    >
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {organization.name}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {organization.member_count || 0} member
-                          {(organization.member_count || 0) !== 1 ? "s" : ""}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleAcceptInvitation(organization.id)}
-                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
+    <div className="h-screen flex-1 flex items-center justify-center p-8 bg-gray-50">
+      <div className="w-full max-w-md">
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
+          <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
+            <img
+              src="/logo.png"
+              alt="Parletto"
+              className="mx-auto mb-4 h-24 w-auto"
+            />
+            <h2 className="text-3xl font-semibold font-serif text-ink-black">
+              Welcome to Parletto!
+            </h2>
+            <p className="mt-2 text-sm text-gray-600">
+              Choose an organization to join
+            </p>
+          </div>
+          <div className="p-6">
+            <div className="space-y-6">
+              {/* Organizations You're Invited To */}
+              {invitedOrganizations.length > 0 && (
+                <div>
+                  <h2 className="text-lg font-medium text-gray-900 mb-4">
+                    Organizations You're Invited To
+                  </h2>
+                  <div className="space-y-3">
+                    {invitedOrganizations.map((organization) => (
+                      <div
+                        key={organization.id}
+                        className="flex items-center justify-between p-3 bg-parletto-plum/10 border border-parletto-plum/20 rounded-lg"
                       >
-                        Accept Invitation
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Organizations You're Already A Member Of */}
-            {organizations.length > 0 && (
-              <div>
-                <h2 className="text-lg font-medium text-gray-900 mb-4">
-                  Your Organizations
-                </h2>
-                <div className="space-y-3">
-                  {organizations.map((organization) => (
-                    <div
-                      key={organization.id}
-                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                    >
-                      <div>
-                        <div className="font-medium text-gray-900">
-                          {organization.name}
+                        <div>
+                          <div className="font-medium text-gray-900">
+                            {organization.name}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {organization.member_count || 0} member
+                            {(organization.member_count || 0) !== 1 ? "s" : ""}
+                          </div>
                         </div>
-                        <div className="text-sm text-gray-500">
-                          {organization.member_count || 0} member
-                          {(organization.member_count || 0) !== 1 ? "s" : ""}
-                        </div>
+                        <Button
+                          onClick={() =>
+                            handleAcceptInvitation(organization.id)
+                          }
+                          size="sm"
+                        >
+                          Accept Invitation
+                        </Button>
                       </div>
-                      <button
-                        onClick={handleGoToOrganization}
-                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-1 px-3 rounded-md transition-colors text-sm"
-                      >
-                        Go to Organization
-                      </button>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Create New Organization Option */}
-            <div className="border-t border-gray-200 pt-6">
-              <div className="text-center">
-                <p className="text-sm text-gray-600 mb-4">
-                  Don't see your organization?
-                </p>
-                <Link
-                  to="/onboarding/organizations/create"
-                  className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 px-4 rounded-md transition-colors inline-block"
-                >
-                  Create New Organization
-                </Link>
+              {/* Organizations You're Already A Member Of */}
+              {organizations.length > 0 && (
+                <div>
+                  <h2 className="text-lg font-medium text-gray-900 mb-4">
+                    Your Organizations
+                  </h2>
+                  <div className="space-y-3">
+                    {organizations.map((organization) => (
+                      <div
+                        key={organization.id}
+                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                      >
+                        <div>
+                          <div className="font-medium text-gray-900">
+                            {organization.name}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {organization.member_count || 0} member
+                            {(organization.member_count || 0) !== 1 ? "s" : ""}
+                          </div>
+                        </div>
+                        <Button onClick={handleGoToOrganization} size="sm">
+                          Go to Organization
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Create New Organization Option */}
+              <div className="pt-6">
+                <div className="text-center">
+                  <p className="text-sm text-gray-600 mb-4">
+                    Don't see your organization?
+                  </p>
+                  <Button asChild variant="outline">
+                    <Link to="/onboarding/organizations/create">
+                      Create New Organization
+                    </Link>
+                  </Button>
+                </div>
               </div>
             </div>
           </div>

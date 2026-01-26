@@ -6,6 +6,7 @@
   --color-off-white: oklch(95.85% 0.0102 325.66);
   --color-warm-gray: oklch(90.52% 0.008 319.45);
   --color-ink-black: oklch(22.87% 0.0074 67.45);
+  --light-gray: #f9fafb;
 
   /* Semantic Colors */
   --color-info: oklch(58.79% 0.1004 230.56);

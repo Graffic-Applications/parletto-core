@@ -10,7 +10,7 @@ class OrganizationInvitationMailer < ApplicationMailer
     if user_exists
       @login_url = login_url
     else
-      @login_url = new_user_url
+      @login_url = signup_url
     end
 
     mail(

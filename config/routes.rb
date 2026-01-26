@@ -12,7 +12,8 @@ Rails.application.routes.draw do
   post   "login", to: "sessions#create"
   delete "logout", to: "sessions#destroy"
 
-  resources :users, only: [ :new, :create ]
+  get "signup", to: "users#new"
+  resources :users, only: [ :create ]
 
   # User Settings
   get "user/settings", to: "user_settings#index", as: "user_settings"

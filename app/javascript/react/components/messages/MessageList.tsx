@@ -261,7 +261,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     if (messages.length === 0) {
       return (
-        <div className="flex-1 overflow-y-auto bg-gray-50 flex items-center justify-center">
+        <div className="flex-1 overflow-y-auto  flex items-center justify-center">
           <div className="text-center py-12">
             <p className="text-gray-500 text-lg">
               No messages yet. Start the conversation!
