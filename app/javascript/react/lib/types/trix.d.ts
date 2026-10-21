@@ -6,6 +6,8 @@ export interface TrixAttachment {
   setAttributes(attributes: Record<string, unknown>): void;
   remove(): void;
   setUploadProgress?(progress: number): void;
+  /** True while a file attachment has no url/href yet (upload in flight). */
+  isPending?(): boolean;
 }
 
 export interface TrixGlobal {
@@ -38,6 +40,7 @@ declare module "react" {
 export interface TrixDocument {
   toString(): string;
   getLength?(): number;
+  getAttachments?(): TrixAttachment[];
 }
 
 export interface TrixEditor {

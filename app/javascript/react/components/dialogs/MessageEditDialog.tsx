@@ -3,7 +3,10 @@ import { Message } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import { buildTrimmedSubmission } from "@/lib/utils/messageSubmission";
+import {
+  buildTrimmedSubmission,
+  PENDING_UPLOAD_MESSAGE,
+} from "@/lib/utils/messageSubmission";
 import { messagesService } from "@/lib/services/messages";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { toast } from "sonner";
@@ -36,10 +39,16 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
 
     const form = e.currentTarget;
     const trixEditor = containerRef.current?.querySelector("trix-editor");
-    const { content, formData, isBlank } = buildTrimmedSubmission({
-      form,
-      contentElement: trixEditor as HTMLElement,
-    });
+    const { content, formData, isBlank, hasPendingUploads } =
+      buildTrimmedSubmission({
+        form,
+        contentElement: trixEditor as HTMLElement,
+      });
+
+    if (hasPendingUploads) {
+      toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
+      return;
+    }
 
     if (isBlank || !content || !content.trim()) {
       toast.error("Message content cannot be empty");

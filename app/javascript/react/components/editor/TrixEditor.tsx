@@ -108,6 +108,20 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     maxFileSizeMB,
   });
 
+  // Block sending while an upload is in flight: the submit path re-checks the
+  // editor (see hasPendingAttachments); this keeps the send button in sync.
+  const hasPendingUploads = uploadState.pendingUploads > 0;
+  React.useEffect(() => {
+    const sendButton = containerRef.current?.querySelector<HTMLButtonElement>(
+      "[data-trix-send-button]"
+    );
+    if (!sendButton) return;
+    sendButton.disabled = hasPendingUploads;
+    sendButton.title = hasPendingUploads ? "Uploading…" : "";
+    sendButton.classList.toggle("opacity-50", hasPendingUploads);
+    sendButton.classList.toggle("cursor-not-allowed", hasPendingUploads);
+  }, [hasPendingUploads]);
+
   // Auto-resize
   useTrixAutoResize({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
@@ -136,7 +150,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   });
 
   return (
-    <div ref={containerRef} className="relative rounded-sm overflow-hidden">
+    <div
+      ref={containerRef}
+      className="relative rounded-sm overflow-hidden"
+      data-uploading={hasPendingUploads || undefined}
+    >
       <input type="hidden" name={inputName} id={inputId} />
       <trix-editor
         input={inputId}
@@ -163,7 +181,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       )}
 
       <UploadProgress
-        isVisible={uploadState.isUploading}
+        isVisible={uploadState.isUploading || hasPendingUploads}
         progress={uploadState.progress}
         position={uploadState.progressPosition}
       />

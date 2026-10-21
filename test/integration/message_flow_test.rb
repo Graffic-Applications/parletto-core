@@ -210,6 +210,36 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  # A pending Trix upload serializes as a figure with no sgid/url (GH #12).
+  PENDING_UPLOAD_HTML = %(<div>Look</div><figure data-trix-attachment='{"contentType":"image/png","filename":"cat.png","filesize":1234}' data-trix-content-type="image/png"></figure>).freeze
+
+  test "message creation rejects an attachment that has not finished uploading" do
+    assert_no_difference "Message.count" do
+      post api_v1_channel_messages_path(@channel), params: {
+        message: { content: PENDING_UPLOAD_HTML },
+        format: :json
+      }
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/hasn't finished uploading/, response.parsed_body["errors"].join)
+  end
+
+  test "thread reply rejects an attachment that has not finished uploading" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root message</div>")
+    @created_objects << root
+
+    assert_no_difference "Message.count" do
+      post replies_api_v1_channel_message_path(@channel, root), params: {
+        message: { content: PENDING_UPLOAD_HTML },
+        format: :json
+      }
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/hasn't finished uploading/, response.parsed_body["errors"].join)
+  end
+
   test "message creation auto-creates thread participation" do
     assert_difference "ThreadParticipation.count", 1 do
       post api_v1_channel_messages_path(@channel), params: {

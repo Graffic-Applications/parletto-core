@@ -28,7 +28,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
     >
       <div className="flex items-center gap-3 mb-3">
         <div className="animate-spin rounded-full h-4 w-4 border-2 border-parletto-plum border-t-transparent" />
-        <span className="text-sm font-medium text-gray-700">Processing...</span>
+        <span className="text-sm font-medium text-gray-700">Uploading…</span>
       </div>
       <div className="w-full bg-gray-200 rounded-full h-2">
         <div

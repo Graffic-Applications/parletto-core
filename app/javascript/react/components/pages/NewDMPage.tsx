@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { channelsService } from "../../lib/services/channels";
@@ -11,6 +12,10 @@ import { TrixEditor } from "../editor";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
+import {
+  hasPendingAttachments,
+  PENDING_UPLOAD_MESSAGE,
+} from "../../lib/utils/messageSubmission";
 
 interface Member {
   id: number;
@@ -334,6 +339,11 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
     if (disabled) return;
 
     const form = e.currentTarget;
+    if (hasPendingAttachments(form.querySelector<HTMLElement>("trix-editor"))) {
+      toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
+      return;
+    }
+
     const formData = new FormData(form);
     const content = formData.get("message[content]") as string;
 
