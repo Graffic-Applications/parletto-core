@@ -1,564 +1,237 @@
 # Deployment Guide
 
-This guide covers deploying Parletto Core to production using various methods.
+This guide is for running Parletto in production on your own server. Start with the [Self-host with Docker](README.md#self-host-with-docker) section of the README, which covers building the image, creating production credentials, the storage volume, the environment variables and a first run. This file covers what comes after that: email, file uploads, backups, upgrades and troubleshooting.
+
+Sections marked **(hosted deployment)** describe how the hosted version at app.parletto.com is deployed. They are kept for reference, and you do not need them to self-host.
 
 ## Table of Contents
 
-- [Prerequisites](#prerequisites)
-- [Environment Variables](#environment-variables)
-- [Required Services](#required-services)
-- [Optional Services](#optional-services)
-  - [Cloudflare R2 (File Storage)](#cloudflare-r2-file-storage)
-  - [Cloudflare Worker (Asset CDN)](#cloudflare-worker-asset-cdn)
-- [Kamal Deployment (Docker)](#kamal-deployment-docker)
+- [Server requirements](#server-requirements)
+- [How the production container works](#how-the-production-container-works)
+- [TLS](#tls)
+- [Email (SMTP)](#email-smtp)
+- [File uploads: Cloudflare R2 and the asset Worker](#file-uploads-cloudflare-r2-and-the-asset-worker)
 - [Docker Compose](#docker-compose)
-- [Platform-as-a-Service](#platform-as-a-service)
-- [Manual Deployment](#manual-deployment)
-- [Post-Deployment](#post-deployment)
+- [Kamal (hosted deployment)](#kamal-hosted-deployment)
+- [Backups](#backups)
+- [Upgrades](#upgrades)
+- [Local HTTPS and Cloudflare Tunnel (optional)](#local-https-and-cloudflare-tunnel-optional)
 - [Troubleshooting](#troubleshooting)
+- [Security checklist](#security-checklist)
 
-## Prerequisites
+## Server requirements
 
-### Server Requirements
+- **Minimum**: 1 GB RAM, 1 CPU core, 10 GB disk
+- **Recommended**: 2 GB RAM, 2 CPU cores, 20 GB disk
+- Any Linux host that runs Docker. Ports 80 and 443 must be reachable if Thruster handles TLS.
 
-- **Minimum**: 1GB RAM, 1 CPU core, 10GB storage
-- **Recommended**: 2GB RAM, 2 CPU cores, 20GB storage
-- **Operating System**: Linux (Ubuntu 20.04+ recommended)
+Redis, PostgreSQL and a separate web server are not needed. SQLite holds everything: app data, cache (Solid Cache), the job queue (Solid Queue) and WebSocket pub/sub (Solid Cable).
 
-### Required Software
+## How the production container works
 
-- **Docker**: For containerized deployment
-- **Kamal CLI**: For Kamal deployments
-- **Git**: For cloning the repository
+- `bin/docker-entrypoint` runs `bin/rails db:prepare` before starting the server. On an empty volume this creates all four databases (`production`, `production_cache`, `production_queue`, `production_cable`) and **runs `db/seeds.rb`**. On later starts it applies any pending migrations.
+- The seeds create demo users (`alice@example.com` and others, password `password123`). Remove them on a fresh install:
+  ```bash
+  docker exec -it parletto bin/rails runner 'User.where("email LIKE ?", "%@example.com").destroy_all'
+  ```
+- The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
+- Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
+- `/up` is the health check endpoint. It returns 200 when the app has booted.
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. That file must contain an `r2` section, or boot fails (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
 
-### Optional Software
+The environment variables are listed in the [README](README.md#environment-variables). [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) explains how credentials and environment variables relate.
 
-- **Redis**: For Action Cable in production (required for multi-server)
-- **Nginx/Caddy**: Reverse proxy (usually handled by Kamal)
+## TLS
 
-## Environment Variables
+Production sets `config.force_ssl` and `config.assume_ssl`, so cookies are `Secure` and HSTS is sent. Pick one of these:
 
-### Required Variables
+- **Thruster**: set `TLS_DOMAIN=chat.example.com` and publish ports 80 and 443. Certificates come from Let's Encrypt and are stored in `/rails/storage/thruster`, inside the volume.
+- **Your own reverse proxy** (Caddy, nginx, Traefik, a load balancer): leave `TLS_DOMAIN` unset, terminate TLS in the proxy and forward to the container's port 80.
 
-| Variable           | Description                     | Example                                    |
-| ------------------ | ------------------------------- | ------------------------------------------ |
-| `RAILS_MASTER_KEY` | Rails encrypted credentials key | (from `config/credentials/production.key`) |
-| `RAILS_ENV`        | Rails environment               | `production`                               |
+If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
-### Optional Variables
+## Email (SMTP)
 
-| Variable             | Description          | Default                    | Required For              |
-| -------------------- | -------------------- | -------------------------- | ------------------------- |
-| `REDIS_URL`          | Redis connection URL | `redis://localhost:6379/1` | Action Cable (production) |
-| `ACTION_MAILER_HOST` | Host for email links | `example.com`              | Email invitations         |
-| `RAILS_LOG_LEVEL`    | Log verbosity        | `info`                     | -                         |
-| `WEB_CONCURRENCY`    | Puma workers         | `1`                        | -                         |
-| `JOB_CONCURRENCY`    | Solid Queue workers  | `1`                        | -                         |
+Email is used for organization invitations and password resets. The app runs without it, but those emails will fail to send.
 
-See `.env.example` for a complete list.
+SMTP settings are read from the production credentials. Add an `smtp` section to the `production.yml` you write in [README step 2](README.md#2-create-production-credentials), and rerun the encryption command there:
 
-## Required Services
+```yaml
+smtp:
+  user_name: apikey                # SendGrid uses the literal string "apikey"
+  password: YOUR_SMTP_PASSWORD
+  address: smtp.sendgrid.net       # any SMTP server works
+  port: 587
+  authentication: plain
+  from_email: team@your-domain.com
+```
 
-### Database
+Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.7 locally, `bin/rails credentials:edit --environment production` does the same job. Keep the resulting `config/credentials/production.key` out of any image you build, because `.dockerignore` does not exclude it yet.
 
-**SQLite3** is used by default. The database is stored in `/rails/storage/` and should be backed up regularly.
+`config/credentials.example.yml` shows every supported key.
 
-**Note**: For high-traffic applications, consider PostgreSQL or MySQL. See migration instructions in [Database Migration](#database-migration).
+## File uploads: Cloudflare R2 and the asset Worker
 
-### Action Cable (Real-time Messaging)
+`config/environments/production.rb` sets `config.active_storage.service = :r2` with no fallback. If the credentials have no `r2` section, `db:prepare` crashes on the first boot with `ArgumentError: missing required option :name`. Placeholder values (as in the README) are enough to boot and chat. Avatars, organization icons and message attachments need all of the following:
 
-**Production**: Requires **Redis** for multi-server deployments.
-
-**Single Server**: Can use **Solid Cable** (SQLite-based) - no Redis needed.
-
-Configuration:
-
-- See `config/cable.yml` for settings
-- Redis URL format: `redis://host:port/db`
-- Default: `redis://localhost:6379/1`
-
-## Optional Services
-
-### Cloudflare R2 (File Storage)
-
-For production file storage, configure Cloudflare R2:
-
-1. See [R2_SETUP.md](R2_SETUP.md) for detailed instructions
-2. Review `config/credentials.example.yml` for the structure template
-3. Add credentials via Rails encrypted credentials:
-   ```bash
-   bin/rails credentials:edit --environment production
-   ```
-4. Add (replace with your actual values):
+1. **An R2 bucket and credentials.** Follow [R2_SETUP.md](R2_SETUP.md) and put the real keys in the production credentials:
    ```yaml
    r2:
      access_key_id: YOUR_ACCESS_KEY_ID
      secret_access_key: YOUR_SECRET_ACCESS_KEY
      bucket: your-bucket-name
      endpoint: https://your-account-id.r2.cloudflarestorage.com
+   # optional separate bucket for user photos; falls back to r2:
+   r2_user_photos:
+     bucket: your-user-photos-bucket
    ```
-
-### Cloudflare Worker (Asset CDN)
-
-The Worker serves private assets from R2 with CDN caching. Deploy it after setting up R2:
-
-1. **Install Wrangler CLI** (if not already installed):
-
-   ```bash
-   npm install -g wrangler
-   # or
-   brew install cloudflare/cloudflare/wrangler
+2. **The asset Worker and CDN host.** The app does not hand out direct R2 URLs. It builds `https://<cdn_host>/<key>` URLs, and the Worker in `workers/asset-auth` serves those after it checks a signed cookie that the app issues. Without a `cdn_host`, uploaded images are not shown. Add to credentials:
+   ```yaml
+   asset_cookie:
+     secret: <output of `bin/rails secret`>   # shared with the Worker
+     domain: .your-domain.com                 # cookie domain covering app and assets hosts
+     cdn_host: assets.your-domain.com
    ```
-
-2. **Navigate to Worker directory**:
-
+3. **Deploy the Worker** with [Wrangler](https://developers.cloudflare.com/workers/wrangler/):
    ```bash
    cd workers/asset-auth
-   ```
-
-3. **Deploy the Worker**:
-
-   ```bash
    npx wrangler deploy
+   npx wrangler secret put COOKIE_SECRET   # paste asset_cookie.secret
    ```
-
-4. **Configure R2 bucket bindings** (if not already in `wrangler.toml`):
-
-   ```bash
-   # Via dashboard: Workers & Pages → Your Worker → Settings → Bindings
-   # Or add to wrangler.toml:
-   # [[r2_buckets]]
-   # binding = "ORG_BUCKET"
-   # bucket_name = "organizations-prod"
-   #
-   # [[r2_buckets]]
-   # binding = "USER_PHOTOS_BUCKET"
-   # bucket_name = "users-prod"
-   ```
-
-5. **Set the cookie secret** (must match Rails credentials):
-
-   ```bash
-   npx wrangler secret put COOKIE_SECRET
-   # Paste the same value as asset_cookie.secret from Rails credentials
-   ```
-
-6. **Configure custom domain route**:
-
-   - In Cloudflare dashboard: Workers & Pages → Your Worker → Settings → Routes
-   - Add route: `assets.<your-domain>.com/*` → Your Worker
-   - Or add to `wrangler.toml`:
-     ```toml
-     [[routes]]
-     pattern = "assets.<your-domain>.com/*"
-     zone_name = "<your-domain>.com"
-     ```
-
-7. **Verify deployment**:
-   - Check Worker logs in Cloudflare dashboard
-   - Test asset URL: `https://assets.<your-domain>.com/<org-id>/files/<key>`
-   - Should return 401 if no cookie, 200 if authenticated
-
-**Note**: The Worker must be deployed and configured before assets will work via the CDN. Until then, the app falls back to presigned URLs.
-
-### SMTP (Email)
-
-For organization invitations and notifications:
-
-1. Review `config/credentials.example.yml` for the structure template
-2. Add SMTP settings to Rails credentials:
-   ```bash
-   bin/rails credentials:edit --environment production
-   ```
-3. Add (replace with your actual values):
-   ```yaml
-   smtp:
-     user_name: your-email@example.com
-     password: your-app-password
-     address: smtp.example.com
-     port: 587
-     authentication: plain
-   ```
-4. Update `config/environments/production.rb`:
-   ```ruby
-   config.action_mailer.smtp_settings = {
-     user_name: Rails.application.credentials.dig(:smtp, :user_name),
-     password: Rails.application.credentials.dig(:smtp, :password),
-     address: "smtp.example.com",
-     port: 587,
-     authentication: :plain
-   }
-   ```
-
-**Without SMTP**: Email features are disabled but the app runs normally.
-
-## Kamal Deployment (Docker)
-
-Kamal is the recommended deployment method for self-hosted servers.
-
-### Prerequisites
-
-1. **Install Kamal**:
-
-   ```bash
-   gem install kamal
-   ```
-
-2. **Server Setup**:
-   - SSH access configured
-   - Docker registry access (Docker Hub, GitHub Container Registry, etc.)
-
-### Configuration
-
-1. **Edit `config/deploy.yml`**:
-
-   - Set `servers` with your server IP
-   - Configure `registry` (Docker Hub, GHCR, etc.)
-   - Set `proxy.host` for your domain
-   - Enable `proxy.ssl` for HTTPS
-
-2. **Set up secrets**:
-
-   ```bash
-   mkdir -p .kamal
-   echo "RAILS_MASTER_KEY=$(cat config/master.key)" > .kamal/secrets
-   echo "REDIS_URL=redis://redis:6379/1" >> .kamal/secrets
-   ```
-
-3. **Deploy**:
-   ```bash
-   kamal setup
-   kamal deploy
-   ```
-
-### Redis with Kamal
-
-Add Redis as an accessory in `config/deploy.yml`:
-
-```yaml
-accessories:
-  redis:
-    image: redis:7-alpine
-    host: 192.168.0.1
-    port: "6379:6379"
-    directories:
-      - data:/data
-```
-
-Then reference it in your app:
-
-```yaml
-env:
-  clear:
-    REDIS_URL: redis://redis:6379/1
-```
-
-### SSL/TLS
-
-Kamal automatically provisions SSL certificates via Let's Encrypt:
-
-```yaml
-proxy:
-  ssl: true
-  host: chat.example.com
-```
-
-### Health Checks
-
-The app includes a health check endpoint at `/up`. Kamal uses this automatically.
-
-### Useful Commands
-
-```bash
-# Deploy
-kamal deploy
-
-# View logs
-kamal app logs -f
-
-# Open Rails console
-kamal app exec --interactive "bin/rails console"
-
-# Database migrations
-kamal app exec "bin/rails db:migrate"
-
-# View app details
-kamal app details
-```
+   Bind your buckets in `wrangler.toml` (`ORG_BUCKET`, `USER_PHOTOS_BUCKET`). Route `assets.your-domain.com/*` to the Worker. Your app and assets hosts must share a parent domain so the cookie reaches both.
+4. To check the setup, request `https://assets.your-domain.com/<key>`. It should return 401 without the `parletto_assets` cookie and 200 when you are signed in.
 
 ## Docker Compose
 
-For local testing or simple deployments:
+A minimal `docker-compose.yml` for a single server:
 
-1. **Create `docker-compose.yml`**:
+```yaml
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RAILS_MASTER_KEY: ${RAILS_MASTER_KEY}
+      TLS_DOMAIN: chat.example.com
+      ACTION_MAILER_HOST: chat.example.com
+      SOLID_QUEUE_IN_PUMA: "true"
+    volumes:
+      - storage:/rails/storage
+      - ~/parletto-secrets/production.yml.enc:/rails/config/credentials/production.yml.enc:ro
 
-   ```yaml
-   version: "3.8"
-   services:
-     app:
-       build: .
-       ports:
-         - "3000:80"
-       environment:
-         - RAILS_MASTER_KEY=${RAILS_MASTER_KEY}
-         - REDIS_URL=redis://redis:6379/1
-       volumes:
-         - storage:/rails/storage
-       depends_on:
-         - redis
-
-     redis:
-       image: redis:7-alpine
-       volumes:
-         - redis_data:/data
-
-   volumes:
-     storage:
-     redis_data:
-   ```
-
-2. **Set environment variables**:
-
-   ```bash
-   export RAILS_MASTER_KEY=$(cat config/master.key)
-   ```
-
-3. **Start services**:
-
-   ```bash
-   docker-compose up -d
-   ```
-
-4. **Run migrations**:
-   ```bash
-   docker-compose exec app bin/rails db:migrate
-   ```
-
-## Manual Deployment
-
-### Server Setup
-
-1. **Install dependencies**:
-
-   ```bash
-   sudo apt-get update
-   sudo apt-get install -y ruby3.4.7 sqlite3 nodejs npm
-   ```
-
-2. **Clone repository**:
-
-   ```bash
-   git clone <repository-url>
-   cd rails-start
-   ```
-
-3. **Install gems**:
-
-   ```bash
-   bundle install --deployment
-   ```
-
-4. **Install JavaScript dependencies**:
-
-   ```bash
-   npm install
-   ```
-
-5. **Set environment variables**:
-
-   ```bash
-   export RAILS_ENV=production
-   export RAILS_MASTER_KEY=$(cat config/master.key)
-   export SECRET_KEY_BASE=$(bin/rails secret)
-   ```
-
-6. **Precompile assets**:
-
-   ```bash
-   RAILS_ENV=production bin/rails assets:precompile
-   ```
-
-7. **Set up database**:
-
-   ```bash
-   RAILS_ENV=production bin/rails db:create
-   RAILS_ENV=production bin/rails db:migrate
-   ```
-
-8. **Start server** (with systemd or similar):
-   ```bash
-   bin/thrust ./bin/rails server
-   ```
-
-## Post-Deployment
-
-### Initial Setup
-
-1. **Create first user**: Visit the sign-up page
-2. **Create organization**: Follow the onboarding flow
-3. **Verify real-time**: Send a test message
-4. **Check health**: Visit `/up` endpoint
-
-### Database Backups
-
-**SQLite Backup**:
-
-```bash
-# Manual backup
-cp storage/production.sqlite3 backups/production-$(date +%Y%m%d).sqlite3
-
-# Automated backup (add to cron)
-0 2 * * * cp /path/to/storage/production.sqlite3 /path/to/backups/production-$(date +\%Y\%m\%d).sqlite3
+volumes:
+  storage:
 ```
 
-### Monitoring
+Create the credentials as in [README step 2](README.md#2-create-production-credentials), then:
 
-- **Health Check**: `/up` endpoint returns 200 if healthy
-- **Logs**: Check application logs for errors
-- **Database**: Monitor SQLite file size
-- **Storage**: Monitor disk usage for file uploads
+```bash
+export RAILS_MASTER_KEY=$(cat ~/parletto-secrets/production.key)
+docker compose up -d --build
+```
 
-### Updates
+## Kamal (hosted deployment)
 
-1. **Pull latest code**:
+`config/deploy.yml` is the [Kamal](https://kamal-deploy.org/) config used for the hosted version at app.parletto.com. Its server IP, registry account (`grafficmedia1`), domain and Redis accessory are specific to that deployment. The Redis accessory is a leftover, because production uses Solid Cable. You can use Kamal for your own server, but copy the file and replace those values first:
 
-   ```bash
-   git pull origin main
-   ```
+- `image` and `registry`: your own registry and account
+- `servers.web`: your server's IP
+- `proxy.host`: your domain
+- `.kamal/secrets`: `RAILS_MASTER_KEY` (from `config/credentials/production.key`) and `KAMAL_REGISTRY_PASSWORD`
+- remove the `accessories.redis` block
 
-2. **Run migrations**:
+Then run `kamal setup` once, and `kamal deploy` for each release. kamal-proxy handles TLS, so leave `TLS_DOMAIN` unset. The volume `parletto_core_storage:/rails/storage` holds the data.
 
-   ```bash
-   bin/rails db:migrate
-   ```
+## Backups
 
-3. **Restart application**:
+All data is in the storage volume. To make a consistent copy of the main database while the app is running, use SQLite's backup command:
 
-   ```bash
-   # Kamal
-   kamal deploy
+```bash
+docker exec parletto sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
+docker cp parletto:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
+```
 
-   # Docker Compose
-   docker-compose restart
+The cache, queue and cable databases can be recreated, so backing up `production.sqlite3` is enough. If you store uploads in R2, back them up separately. Keep backups off the server.
 
-   # Manual
-   systemctl restart your-app
-   ```
+## Upgrades
+
+```bash
+git pull origin main
+docker build -t parletto .
+docker stop parletto && docker rm parletto
+docker run -d --name parletto ...   # same flags, volume and credentials as before
+```
+
+Migrations run automatically when the container starts. Take a backup first.
+
+## Local HTTPS and Cloudflare Tunnel (optional)
+
+You only need this to test the CDN signed-cookie flow in development. Plain `bin/dev` on http://localhost:3000 is enough for everything else.
+
+### HTTPS on localhost
+
+```bash
+brew install mkcert
+mkcert -install
+mkcert localhost     # creates localhost.pem and localhost-key.pem in the project root
+```
+
+When those files exist, Puma serves HTTPS on port 3000 (see `config/puma.rb`).
+
+### Cloudflare Tunnel
+
+The asset cookie must be shared between the app host and the assets host, for example `dev.your-domain.com` and `assets-dev.your-domain.com`. To do that, expose your dev server on a subdomain of a domain you control:
+
+```bash
+brew install cloudflare/cloudflare/cloudflared
+cloudflared tunnel login
+cloudflared tunnel create <tunnel-name>
+cloudflared tunnel route dns <tunnel-name> dev.your-domain.com
+cp cloudflared.config.example.yml ~/.cloudflared/config.yml   # set your tunnel ID and hostname
+```
+
+The tunnel sends `/vite-dev/*` and `/@vite/*` to Vite (port 3036) and everything else to Rails (port 3000), over plain HTTP.
+
+Start the dev server with `DEV_HOST` set, so Rails and Vite serve HTTP and accept the tunnel hostname:
+
+```bash
+DEV_HOST=dev.your-domain.com bin/dev
+cloudflared tunnel run <tunnel-name>
+```
+
+`npm run dev:tunnel` is a shortcut hard-coded to `dev.parletto.com` **(hosted deployment)**. Use `DEV_HOST=... bin/dev` with your own domain.
+
+If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypasses the cache for `dev.your-domain.com`. If the tunnel returns EOF errors, the dev server was almost certainly started without `DEV_HOST`.
 
 ## Troubleshooting
 
-### Action Cable Not Working
+**Container exits on boot.** Check `docker logs parletto`.
+- `ArgumentError: missing required option :name` during `db:prepare`: the credentials have no `r2` section (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
+- `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
 
-1. **Check Redis connection**:
+**Signed out immediately or sign-in does not stick.** Cookies are `Secure`, so you need HTTPS everywhere except `localhost`. Check that TLS is set up and that your proxy sends `X-Forwarded-Proto: https`.
 
-   ```bash
-   redis-cli ping
-   ```
+**Real-time updates not arriving.** Production uses Solid Cable, which stores messages in `production_cable.sqlite3`. Check that the volume is mounted and writable. If a reverse proxy sits in front of the app, it must pass WebSocket upgrades for `/cable`.
 
-2. **Verify REDIS_URL** environment variable
-3. **Check cable.yml** configuration
-4. **Review application logs** for WebSocket errors
+**Emails not sending.** Check the `smtp` credentials and `ACTION_MAILER_HOST`, and that background jobs are running (`SOLID_QUEUE_IN_PUMA=true` or a `bin/jobs` container). To test from a console:
 
-### File Uploads Not Working
+```bash
+docker exec -it parletto bin/rails runner \
+  'ActionMailer::Base.mail(from: "test@example.com", to: "you@example.com", subject: "Test", body: "Test").deliver_now'
+```
 
-1. **Check R2 credentials** (if using R2)
-2. **Verify storage directory** permissions
-3. **Check disk space**
-4. **Review Active Storage logs**
+**Uploads fail or images do not show.** See [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker). For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
 
-### Asset CDN Not Working (403/401 Errors)
+**Database locked errors.** Only one container should write to a given volume, apart from an optional `bin/jobs` container. Check free disk space and `bin/rails db:migrate:status`.
 
-1. **Verify Worker is deployed**:
+## Security checklist
 
-   ```bash
-   cd workers/asset-auth
-   npx wrangler deploy
-   ```
-
-2. **Check cookie secret matches**:
-
-   - Worker secret: `npx wrangler secret list`
-   - Rails credentials: `bin/rails credentials:show --environment production`
-   - Both should have the same `asset_cookie.secret` value
-
-3. **Verify R2 bucket bindings**:
-
-   - Check `wrangler.toml` has `[[r2_buckets]]` sections
-   - Or verify in Cloudflare dashboard: Workers & Pages → Settings → Bindings
-
-4. **Check custom domain route**:
-
-   - Verify route exists: `assets.<your-domain>.com/*` → Your Worker
-   - DNS should point to Cloudflare (orange cloud enabled)
-
-5. **Review Worker logs**:
-
-   - Cloudflare dashboard → Workers & Pages → Your Worker → Logs
-   - Look for authentication errors or routing issues
-
-6. **Test cookie issuance**:
-   - Log in to your app
-   - Check browser DevTools → Application → Cookies
-   - Should see `parletto_assets` cookie with domain `.your-domain.com`
-
-### Database Errors
-
-1. **Check database file permissions**
-2. **Verify disk space**
-3. **Check for database locks**
-4. **Review migration status**: `rails db:migrate:status`
-
-### Email Not Sending
-
-1. **Verify SMTP credentials**
-2. **Check spam folders**
-3. **Review mailer logs**
-4. **Test SMTP connection**:
-   ```bash
-   rails console
-   ActionMailer::Base.mail(from: 'test@example.com', to: 'test@example.com', subject: 'Test', body: 'Test').deliver
-   ```
-
-### Performance Issues
-
-1. **Increase WEB_CONCURRENCY** for more Puma workers
-2. **Increase JOB_CONCURRENCY** for background jobs
-3. **Enable caching** (Solid Cache is already configured)
-4. **Monitor database queries** with Rails query logs
-5. **Consider PostgreSQL** for high-traffic applications
-
-## Security Considerations
-
-1. **Keep Rails master key secure** - never commit to repository
-2. **Use HTTPS** in production (SSL/TLS)
-3. **Regular updates** - keep dependencies updated
-4. **Database backups** - regular automated backups
-5. **Environment variables** - use secrets management
-6. **Monitor logs** - watch for suspicious activity
-
-## Database Migration
-
-To migrate from SQLite to PostgreSQL:
-
-1. **Add PostgreSQL gem** to Gemfile
-2. **Update database.yml**:
-   ```yaml
-   production:
-     adapter: postgresql
-     database: parletto_core_production
-     username: postgres
-     password: <%= ENV['DATABASE_PASSWORD'] %>
-     host: <%= ENV['DATABASE_HOST'] %>
-   ```
-3. **Export data**:
-   ```bash
-   rails db:data:dump
-   ```
-4. **Import to PostgreSQL** and run migrations
-
-## Additional Resources
-
-- [Kamal Documentation](https://kamal-deploy.org/)
-- [Rails Deployment Guide](https://guides.rubyonrails.org/deployment.html)
-- [Action Cable Overview](https://guides.rubyonrails.org/action_cable_overview.html)
-- [R2_SETUP.md](R2_SETUP.md) - Cloudflare R2 configuration
+1. Remove the seeded demo users on a new install.
+2. Never commit `config/credentials/*.key` or `.env` files.
+3. Serve the app over HTTPS only.
+4. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
+5. Back up `production.sqlite3` regularly and store the backups off the server.
+6. Rebuild regularly to pick up Ruby, gem and npm security updates.
