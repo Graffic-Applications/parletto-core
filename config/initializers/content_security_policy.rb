@@ -83,9 +83,10 @@ Rails.application.configure do
     # policy.report_uri "/csp-violation-report-endpoint"
   end
 
-  # Generate session nonces for permitted inline scripts and styles.
-  # This allows specific inline scripts/styles to run while blocking others.
-  config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
+  # Generate a fresh random nonce per request for permitted inline scripts.
+  # (The session id is nil before the session is written, which produced an
+  # empty 'nonce-' and blocked the inline script; it also repeats across requests.)
+  config.content_security_policy_nonce_generator = ->(request) { SecureRandom.base64(16) }
   config.content_security_policy_nonce_directives = %w[script-src]
 
   # Report violations without enforcing the policy (useful for testing)
