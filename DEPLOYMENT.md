@@ -65,7 +65,7 @@ smtp:
   from_email: team@your-domain.com
 ```
 
-Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.7 locally, `bin/rails credentials:edit --environment production` does the same job. Keep the resulting `config/credentials/production.key` out of any image you build, because `.dockerignore` does not exclude it yet.
+Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.7 locally, `bin/rails credentials:edit --environment production` does the same job. `.dockerignore` keeps the resulting `config/credentials/production.key` out of any image you build, but move it out of the repo directory anyway.
 
 `config/credentials.example.yml` shows every supported key.
 
