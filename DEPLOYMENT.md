@@ -29,11 +29,8 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 
 ## How the production container works
 
-- `bin/docker-entrypoint` runs `bin/rails db:prepare` before starting the server. On an empty volume this creates all four databases (`production`, `production_cache`, `production_queue`, `production_cable`) and **runs `db/seeds.rb`**. On later starts it applies any pending migrations.
-- The seeds create demo users (`alice@example.com` and others, password `password123`). Remove them on a fresh install:
-  ```bash
-  docker exec -it parletto bin/rails runner 'User.where("email LIKE ?", "%@example.com").destroy_all'
-  ```
+- `bin/docker-entrypoint` runs `bin/rails db:prepare` before starting the server. On an empty volume this creates all four databases (`production`, `production_cache`, `production_queue`, `production_cable`) and runs `db/seeds.rb`. On later starts it applies any pending migrations.
+- The seeds create demo users only in development, so a fresh production database starts with no accounts. Sign up to create the first one.
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
@@ -229,9 +226,8 @@ docker exec -it parletto bin/rails runner \
 
 ## Security checklist
 
-1. Remove the seeded demo users on a new install.
-2. Never commit `config/credentials/*.key` or `.env` files.
-3. Serve the app over HTTPS only.
-4. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
+1. Never commit `config/credentials/*.key` or `.env` files.
+2. Serve the app over HTTPS only.
+3. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
 5. Back up `production.sqlite3` regularly and store the backups off the server.
 6. Rebuild regularly to pick up Ruby, gem and npm security updates.

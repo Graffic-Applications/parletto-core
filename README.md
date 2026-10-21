@@ -141,7 +141,7 @@ docker run -d --name parletto --restart unless-stopped \
   parletto
 ```
 
-Open `https://chat.example.com` and sign in.
+Open `https://chat.example.com` and sign up. A fresh production database has no accounts. The demo users exist only in development.
 
 Production forces HTTPS, so sign-in redirects to `https://` even when you start on plain HTTP. To try the image on your own machine without a domain, put a local TLS proxy in front of it. [Caddy](https://caddyserver.com/) works with one command:
 
@@ -157,12 +157,6 @@ docker run -d --name parletto-tls --network parletto -p 8443:8443 caddy:2 \
 ```
 
 Open https://localhost:8443 and accept the browser warning about Caddy's self-signed certificate.
-
-> **Important: remove the demo accounts.** On a brand-new database, `db:prepare` also runs `db/seeds.rb`, so a fresh production install contains the demo users (`alice@example.com` and others) with the password `password123`. Alice owns a sample organization. Sign up with your own account, then delete the demo users:
->
-> ```bash
-> docker exec parletto bin/rails runner 'User.where("email LIKE ?", "%@example.com").destroy_all'
-> ```
 
 ### Environment variables
 
