@@ -13,6 +13,8 @@ Rails.application.routes.draw do
   delete "logout", to: "sessions#destroy"
 
   get "signup", to: "users#new"
+  # Old sign-up URL: keep existing links and bookmarks working
+  get "users/new", to: redirect(path: "/signup", status: 301)
   resources :users, only: [ :create ]
 
   # User Settings
