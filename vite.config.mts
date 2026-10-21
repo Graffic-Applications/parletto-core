@@ -50,12 +50,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "app/javascript/react"),
-      utils: resolve(__dirname, "app/javascript/utils"),
-      controllers: resolve(__dirname, "app/javascript/controllers"),
-      // Map importmap packages to npm packages
-      actioncable: "@rails/actioncable",
-      // emoji-mart is loaded from CDN via importmap, skip it for now
-      // Controllers that need it will fail gracefully
     },
   },
 });

@@ -13,7 +13,6 @@ module.exports = tseslint.config(
       "**/app/assets/builds/**",
       "**/public/**",
       "**/vendor/**",
-      "**/vendor/javascript/**",
       "**/tmp/**",
       "**/log/**",
       "**/coverage/**",

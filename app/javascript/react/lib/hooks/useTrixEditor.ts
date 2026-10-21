@@ -78,7 +78,7 @@ export const useTrixEditor = (
     [getEditor, autoFocus, focusEditor]
   );
 
-  // Ensure Stimulus controllers connect to React-rendered elements
+  // Wait for Trix to initialize the editor and toolbar, then signal readiness
   useEffect(() => {
     if (!enabled || !containerRef.current) return;
 

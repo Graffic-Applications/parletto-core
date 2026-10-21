@@ -42,8 +42,7 @@ interface TrixEditorProps {
   showSendButton?: boolean;
   /**
    * Optional data attributes for the underlying trix-editor element.
-   * This is useful for interop with existing Stimulus controllers
-   * (e.g. message-form content targets).
+   * (e.g. data-testid or other hooks for tests and styling).
    */
   trixEditorDataAttributes?: Record<string, string>;
   className?: string;

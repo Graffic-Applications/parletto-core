@@ -110,8 +110,6 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
         ref={formRef}
         action={formAction}
         method="post"
-        data-local="false"
-        data-turbo="false"
         onSubmit={handleSubmit}
       >
         <TrixEditor

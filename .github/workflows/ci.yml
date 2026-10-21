@@ -31,13 +31,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
 
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bundler-cache: true
+          node-version: "20"
+          cache: "npm"
 
       - name: Scan for security vulnerabilities in JavaScript dependencies
-        run: bin/importmap audit
+        run: npm ci && npm audit --omit=dev --audit-level=high
 
   lint:
     runs-on: ubuntu-latest

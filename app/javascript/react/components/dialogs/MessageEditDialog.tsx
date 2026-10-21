@@ -91,8 +91,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
             ref={formRef}
             action={formAction}
             method="patch"
-            data-local="false"
-            data-turbo="false"
             className="flex flex-col gap-4"
           >
             <TrixEditor

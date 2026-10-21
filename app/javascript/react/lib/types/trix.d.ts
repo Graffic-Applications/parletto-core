@@ -1,4 +1,4 @@
-// Shared type declarations for Trix editor and Stimulus
+// Shared type declarations for the Trix editor
 
 export interface TrixAttachment {
   file?: File | null;
@@ -17,10 +17,6 @@ export interface TrixGlobal {
 
 declare global {
   interface Window {
-    Stimulus?: {
-      load?: (element?: Element) => void;
-      start?: () => void;
-    };
     Trix?: TrixGlobal;
   }
 }

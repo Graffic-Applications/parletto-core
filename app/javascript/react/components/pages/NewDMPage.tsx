@@ -399,7 +399,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
         onSubmit={(e) => {
           e.preventDefault();
-          // Handle submission manually - don't let Stimulus controller submit
+          // Prevent native submission; the submit listener in the effect above sends the message
         }}
       >
         <div className="flex-1">

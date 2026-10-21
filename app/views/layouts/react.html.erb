@@ -20,9 +20,8 @@
     <%= tag.link rel: "manifest", href: "/site.webmanifest", type: "application/manifest+json" %>
 
     <%# Includes Tailwind CSS %>
-    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
-    <%= stylesheet_link_tag "actiontext", "data-turbo-track": "reload", preload: false %>
-    <%= stylesheet_link_tag "https://cdn.jsdelivr.net/npm/plyr@3.8.3/dist/plyr.css", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "tailwind" %>
+    <%= stylesheet_link_tag "actiontext", preload: false %>
     
     <%# Vite React app %>
     <%= vite_client_tag %>
