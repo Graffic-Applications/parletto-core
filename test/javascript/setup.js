@@ -29,3 +29,7 @@ Object.defineProperty(document, 'visibilityState', {
   value: 'visible',
 });
 
+
+// jsdom does not provide TextEncoder/TextDecoder; react-router needs them at import time
+const { TextEncoder, TextDecoder } = require('util');
+Object.assign(global, { TextEncoder, TextDecoder });
