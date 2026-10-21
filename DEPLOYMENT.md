@@ -229,5 +229,5 @@ docker exec -it parletto bin/rails runner \
 1. Never commit `config/credentials/*.key` or `.env` files.
 2. Serve the app over HTTPS only.
 3. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
-5. Back up `production.sqlite3` regularly and store the backups off the server.
-6. Rebuild regularly to pick up Ruby, gem and npm security updates.
+4. Back up `production.sqlite3` regularly and store the backups off the server.
+5. Rebuild regularly to pick up Ruby, gem and npm security updates.
