@@ -1,5 +1,6 @@
 class UsersController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
+  rate_limit to: 5, within: 10.minutes, only: :create, with: -> { too_many_signups }
 
   def new
     @user = User.new
@@ -61,6 +62,13 @@ class UsersController < ApplicationController
   end
 
   private
+
+  def too_many_signups
+    respond_to do |format|
+      format.html { redirect_to signup_path, alert: "Try again later." }
+      format.json { render json: { success: false, errors: [ "Try again later." ] }, status: :too_many_requests }
+    end
+  end
 
   def user_params
     params.require(:user).permit(:name, :email, :password, :password_confirmation)
