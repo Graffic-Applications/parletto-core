@@ -64,7 +64,8 @@ Rails.application.configure do
     # This makes it clear emails aren't being sent via SMTP
     config.action_mailer.delivery_method = :file
     config.action_mailer.file_settings = { location: Rails.root.join("tmp/mail") }
-    Rails.logger.warn "⚠️  SMTP not configured - emails will be written to tmp/mail instead of being sent"
+    # Rails.logger is not set up yet while environment config loads, so use Kernel#warn.
+    warn "⚠️  SMTP not configured - emails will be written to tmp/mail instead of being sent"
   end
 
   # Print deprecation notices to the Rails logger.
