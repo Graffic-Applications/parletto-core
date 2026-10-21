@@ -21,18 +21,22 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Store uploaded files on Cloudflare R2 (see config/storage.yml for options).
-  # Requires R2 credentials to be set in Rails.application.credentials
-  config.active_storage.service = :r2
+  # Store uploaded files on Cloudflare R2 when R2 credentials are set (see config/storage.yml),
+  # otherwise on local disk under storage/.
+  config.active_storage.service = Rails.application.credentials.dig(:r2, :bucket).present? ? :r2 : :local
+
+  # SSL is enforced unless DISABLE_SSL=true. Only disable it for a local trial on
+  # http://localhost or behind a reverse proxy that serves the app over plain HTTP.
+  ssl = ENV["DISABLE_SSL"] != "true"
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  config.assume_ssl = true
+  config.assume_ssl = ssl
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  config.force_ssl = true
+  config.force_ssl = ssl
 
   # Skip http-to-https redirect for the default health check endpoint.
-  # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
+  config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
   # Log to STDOUT with the current request id as a default log tag.
   config.log_tags = [ :request_id ]
