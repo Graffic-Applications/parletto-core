@@ -36,8 +36,7 @@ On Debian/Ubuntu you also need build tools for native gems: `sudo apt-get instal
 ```bash
 git clone https://github.com/grafficmedia/parletto-core.git
 cd parletto-core
-npm install        # JavaScript dependencies (bin/setup does not do this)
-bin/setup          # installs gems, creates and seeds the database, then starts bin/dev
+bin/setup          # installs gems and npm packages, creates and seeds the database, then starts bin/dev
 ```
 
 `bin/setup` finishes by running `bin/dev`. Use `bin/setup --skip-server` if you only want it to set things up. After the first run, start the app with:
@@ -128,7 +127,7 @@ rm ~/parletto-secrets/production.yml   # remove the plaintext copy
 
 You now have `production.yml.enc`, the encrypted settings, and `production.key`, the master key. Back up both and keep the key private. To change settings later, write a new `production.yml` and rerun the `docker run` command. You can add SMTP settings for invitation emails the same way (see [DEPLOYMENT.md](DEPLOYMENT.md#email-smtp)). `config/credentials.example.yml` lists every key.
 
-Keep these files out of the repository directory. The current `.dockerignore` does not exclude `config/credentials/*.key`, so a key left there would end up inside any image you build.
+Keep these files out of the repository directory. `.dockerignore` excludes `config/master.key` and `config/credentials/*.key`, so a key left there is not copied into images you build, but it is still easy to leak by other means, such as a backup or a copied directory.
 
 #### Cloudflare R2 is optional
 

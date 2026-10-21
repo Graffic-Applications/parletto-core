@@ -10,6 +10,11 @@
 # Ignore all environment files.
 /.env*
 
+# Ignore credential keys. The encrypted *.yml.enc files are still included.
+/config/master.key
+/config/*.key
+/config/credentials/*.key
+
 # Ignore all logfiles and tempfiles.
 /log/*
 /tmp/*
