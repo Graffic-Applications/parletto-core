@@ -1,0 +1,29 @@
+# Run Parletto with one command: copy .env.example to .env, set SECRET_KEY_BASE,
+# then `docker compose up -d` and open http://localhost:3000.
+# See "Self-host with Docker Compose" in README.md.
+services:
+  web:
+    build: .
+    image: parletto
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Run background jobs (emails and the like) inside the web process.
+      SOLID_QUEUE_IN_PUMA: "true"
+    ports:
+      # Thruster listens on port 80 inside the container (see Dockerfile EXPOSE).
+      - "${PARLETTO_PORT:-3000}:80"
+    volumes:
+      # SQLite databases and uploaded files (when R2 is not configured) live here.
+      - parletto_storage:/rails/storage
+      # Optional encrypted credentials for SMTP and R2 (also set RAILS_MASTER_KEY in .env):
+      # - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  parletto_storage:
