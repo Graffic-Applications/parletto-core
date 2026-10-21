@@ -3,6 +3,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useRef,
   type ReactNode,
 } from "react";
 import { User } from "../types";
@@ -22,10 +23,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  // False once the server says there is no assets CDN; then there is nothing to refresh.
+  const assetCookieEnabled = useRef(true);
 
   const issueAssetCookie = async () => {
+    if (!assetCookieEnabled.current) return;
     try {
-      await assetAuthService.issueAssetCookie();
+      assetCookieEnabled.current = await assetAuthService.issueAssetCookie();
     } catch (error) {
       // Not fatal; attachments will fail closed and retry later.
       console.warn("Failed to issue asset cookie:", error);
