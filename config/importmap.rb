@@ -4,7 +4,7 @@ pin "application"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "actioncable", to: "https://cdn.jsdelivr.net/npm/@rails/actioncable@8.1.0/app/assets/javascripts/actioncable.esm.js"
 pin_all_from "app/javascript/utils", under: "utils"
-pin "trix" # @2.1.15
+pin "trix" # @2.1.19
 pin "@rails/actiontext", to: "actiontext.esm.js"
 pin "emoji-mart", to: "https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js"
 pin "plyr" # @3.8.3
