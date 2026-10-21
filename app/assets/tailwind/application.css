@@ -191,13 +191,11 @@ figure[data-trix-content-type="text/x-mention"] .mention {
 
 /* Re-enable pointer events for interactive elements within blocked messages */
 [data-message-id].picker-blocked button,
-[data-message-id].picker-blocked a,
-[data-message-id].picker-blocked [data-controller],
-[data-message-id].picker-blocked [data-action] {
+[data-message-id].picker-blocked a {
   @apply pointer-events-auto!;
 }
 
-/* Dialog styling for Stimulus Dialog component */
+/* Native <dialog> styling */
 /* Prevent scrolling while dialog is open */
 body:has(dialog[open]) {
   @apply overflow-hidden;

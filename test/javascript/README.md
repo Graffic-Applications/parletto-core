@@ -1,6 +1,6 @@
-# JavaScript Tests for Message Ordering
+# JavaScript Tests
 
-This directory contains tests for the frontend logic that handles message ordering when receiving WebSocket notifications.
+Jest tests for the React front end in `app/javascript/react/`.
 
 ## Setup
 
@@ -29,29 +29,9 @@ npm run test:coverage
 
 ## Test Structure
 
-### `helpers/mock_dom.js`
-Utilities for creating mock DOM structures, Stimulus controllers, and notification data for testing.
+- `components/` - React component tests (e.g. `ImageDialog.test.tsx`)
+- `hooks/` - Trix editor hook tests (`useTrixShortcuts`, `useTrixToolbar`)
+- `utils/` - Utility tests (e.g. browser detection)
+- `setup.js` - Jest setup loaded before every test file
 
-### `utils/notifications/strategies/new_message_strategy.test.js`
-Tests for the `NewMessageStrategy` class that handles incoming message notifications. These tests verify:
-- Messages arriving in chronological order
-- Messages arriving out of chronological order
-- Edge cases (empty list, duplicates, etc.)
-- Messages with demarcation lines
-- Performance with many messages
-
-### `utils/notifications/dom_utils.test.js`
-Tests for DOM utility functions, particularly `appendMessageToContainer`. These tests document:
-- Current behavior (which may be buggy)
-- How messages are inserted into the DOM
-
-## What These Tests Reveal
-
-These tests are designed to help identify where message ordering breaks when:
-1. Messages arrive out of order via WebSocket
-2. Messages have identical timestamps
-3. Messages are inserted into existing message lists
-4. Messages need to be inserted in the middle of a list
-
-The tests will fail if the current implementation doesn't properly order messages, which will help pinpoint the exact issue in production.
-
+Tests can also live next to the code under `app/javascript/` as `*.test.ts(x)`.

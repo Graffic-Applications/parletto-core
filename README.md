@@ -18,7 +18,7 @@ Parletto is an open-source team chat app you can run yourself. It has organizati
 | Real time | Action Cable (async adapter in development, Solid Cable in production; no Redis needed) |
 | File storage | Local disk in development; Cloudflare R2 in production (see [Cloudflare R2 is currently required](#cloudflare-r2-is-currently-required)) |
 
-The app started out with Hotwire/Stimulus views. Those Stimulus controllers have since been replaced by React. The `stimulus-rails` and `turbo-rails` gems are still in the Gemfile, but no UI is built with them. New UI goes in `app/javascript/react/`. The JSON API it talks to is under `app/controllers/api/v1/`.
+The app started out with Hotwire/Stimulus views. Those Stimulus controllers have since been replaced by React. New UI goes in `app/javascript/react/`. The JSON API it talks to is under `app/controllers/api/v1/`.
 
 ## Run it locally
 

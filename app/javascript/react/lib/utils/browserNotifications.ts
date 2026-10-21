@@ -112,15 +112,7 @@ export class BrowserNotifications {
             if (rootMessageId) {
               url += `/threads/${rootMessageId}`;
             }
-            // Use Turbo to navigate (if present)
-            const turbo = (
-              window as unknown as { Turbo?: { visit?: (url: string) => void } }
-            ).Turbo;
-            if (turbo?.visit) {
-              turbo.visit(url);
-            } else {
-              window.location.href = url;
-            }
+            window.location.href = url;
           }
         }
       };
