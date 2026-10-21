@@ -6,6 +6,18 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "old sign-up URL permanently redirects to signup" do
+    get "/users/new"
+    assert_response :moved_permanently
+    assert_redirected_to "/signup"
+  end
+
+  test "old sign-up URL redirect keeps the query string" do
+    get "/users/new?invite=abc"
+    assert_response :moved_permanently
+    assert_redirected_to "/signup?invite=abc"
+  end
+
   test "should create user" do
     assert_difference("User.count") do
       post users_url, params: { user: { name: "Test User", email: "test@example.com", password: "password123", password_confirmation: "password123" } }
