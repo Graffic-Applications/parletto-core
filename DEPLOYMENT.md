@@ -10,7 +10,7 @@ Sections marked **(hosted deployment)** describe how the hosted version at app.p
 - [How the production container works](#how-the-production-container-works)
 - [TLS](#tls)
 - [Email (SMTP)](#email-smtp)
-- [File uploads: Cloudflare R2 and the asset Worker](#file-uploads-cloudflare-r2-and-the-asset-worker)
+- [File uploads: local disk or Cloudflare R2](#file-uploads-local-disk-or-cloudflare-r2)
 - [Docker Compose](#docker-compose)
 - [Kamal (hosted deployment)](#kamal-hosted-deployment)
 - [Backups](#backups)
@@ -34,7 +34,7 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
-- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then does not work, and uploads go to local disk without being displayed (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then does not work, and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
 The environment variables are listed in the [README](README.md#environment-variables). [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) explains how credentials and environment variables relate.
 
@@ -69,9 +69,13 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 `config/credentials.example.yml` shows every supported key.
 
-## File uploads: Cloudflare R2 and the asset Worker
+## File uploads: local disk or Cloudflare R2
 
-`config/environments/production.rb` uses the `r2` Active Storage service when the credentials contain `r2.bucket`, and the `local` disk service (`/rails/storage`, inside the volume) otherwise. Local disk only keeps the app booting: uploaded files are saved but not displayed, because the app serves them only through the CDN host below. Displaying avatars, organization icons and message attachments needs all of the following:
+`config/environments/production.rb` uses the `r2` Active Storage service when the credentials contain `r2.bucket`, and the `local` disk service (`/rails/storage`, inside the volume) otherwise.
+
+**Local disk (default).** Nothing to configure. Avatars, organization icons and message attachments are saved in the volume and served by the app at `/uploads/<key>`. Before sending a file, the app checks that the signed-in user is a member of the file's organization (for avatars: the user themselves or someone sharing an organization). Everyone else gets a 404. Back up the volume to keep uploads (see [Backups](#backups)).
+
+**Cloudflare R2 and the asset Worker (optional).** Use this to keep uploads off the server and serve them from a CDN. It needs all of the following:
 
 1. **An R2 bucket and credentials.** Follow [R2_SETUP.md](R2_SETUP.md) and put the real keys in the production credentials:
    ```yaml
@@ -84,7 +88,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
    r2_user_photos:
      bucket: your-user-photos-bucket
    ```
-2. **The asset Worker and CDN host.** The app does not hand out direct R2 URLs. It builds `https://<cdn_host>/<key>` URLs, and the Worker in `workers/asset-auth` serves those after it checks a signed cookie that the app issues. Without a `cdn_host`, uploaded images are not shown. Add to credentials:
+2. **The asset Worker and CDN host.** The app does not hand out direct R2 URLs. It builds `https://<cdn_host>/<key>` URLs, and the Worker in `workers/asset-auth` serves those after it checks a signed cookie that the app issues. Without a `cdn_host`, the app serves files itself as on local disk. Add to credentials:
    ```yaml
    asset_cookie:
      secret: <output of `bin/rails secret`>   # shared with the Worker
@@ -131,7 +135,7 @@ docker exec parletto sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/
 docker cp parletto:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
 ```
 
-The cache, queue and cable databases can be recreated, so backing up `production.sqlite3` is enough. If you store uploads in R2, back them up separately. Keep backups off the server.
+The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup. Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server.
 
 ## Upgrades
 
@@ -199,7 +203,7 @@ docker exec -it parletto bin/rails runner \
   'ActionMailer::Base.mail(from: "test@example.com", to: "you@example.com", subject: "Test", body: "Test").deliver_now'
 ```
 
-**Uploads fail or images do not show.** See [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker). For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
+**Uploads fail or images do not show.** See [File uploads](#file-uploads-local-disk-or-cloudflare-r2). For a 404 from `/uploads/...`, check that you are signed in as a member of the file's organization. For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
 
 **Database locked errors.** Only one container should write to a given volume, apart from an optional `bin/jobs` container. Check free disk space and `bin/rails db:migrate:status`.
 
