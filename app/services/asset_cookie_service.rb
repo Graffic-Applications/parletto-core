@@ -51,6 +51,11 @@ class AssetCookieService
     Rails.application.credentials.dig(:asset_cookie, :cdn_host)
   end
 
+  # True when the assets CDN cookie can be issued (asset_cookie.secret is set).
+  def self.configured?
+    Rails.application.credentials.dig(:asset_cookie, :secret).present?
+  end
+
   def self.secret!
     secret = Rails.application.credentials.dig(:asset_cookie, :secret)
     raise Misconfigured, "Missing credentials asset_cookie.secret" if secret.blank?

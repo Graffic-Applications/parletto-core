@@ -7,6 +7,9 @@ Rails.application.routes.draw do
 
   root "channels#index"
 
+  # Uploaded files when there is no assets CDN (self-host, local disk). See UploadsController.
+  get "uploads/*key", to: "uploads#show", as: :upload, format: false
+
   # Authentication routes
   get    "login",  to: "sessions#new"
   post   "login", to: "sessions#create"

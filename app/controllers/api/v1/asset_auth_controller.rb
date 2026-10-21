@@ -7,7 +7,12 @@ module Api
       #
       # Sets a signed cookie used by the assets CDN (Cloudflare Worker) to authorize
       # requests to static, cacheable asset URLs.
+      #
+      # Without asset_cookie credentials (self-host, no CDN) there is no cookie to
+      # issue: uploads are served by UploadsController, so this is a no-op (204).
       def asset_token
+        return head(:no_content) unless AssetCookieService.configured?
+
         token = AssetCookieService.issue_for_user(user: current_user)
 
         domain = AssetCookieService.cookie_domain

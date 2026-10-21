@@ -4,7 +4,7 @@
 
 # Parletto
 
-Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Showing uploaded files currently needs Cloudflare R2. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
+Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
 ## How it is built
 
@@ -16,7 +16,7 @@ Parletto is an open-source team chat app you can run yourself. It has organizati
 | Rich text | Trix and Action Text |
 | Database | SQLite, used for app data, cache (Solid Cache), jobs (Solid Queue) and WebSockets (Solid Cable) |
 | Real time | Action Cable (async adapter in development, Solid Cable in production; no Redis needed) |
-| File storage | Local disk in development; in production, Cloudflare R2 when configured, otherwise local disk (see [Cloudflare R2 is needed to show uploads](#cloudflare-r2-is-needed-to-show-uploads)) |
+| File storage | Local disk by default; Cloudflare R2 and an asset CDN optionally (see [Cloudflare R2 is optional](#cloudflare-r2-is-optional)) |
 
 The app started out with Hotwire/Stimulus views. Those Stimulus controllers have since been replaced by React. New UI goes in `app/javascript/react/`. The JSON API it talks to is under `app/controllers/api/v1/`.
 
@@ -54,7 +54,7 @@ bin/dev
 
 Open **http://localhost:3000** and sign in with a seeded account: `alice@example.com` / `password123`. Alice owns the "Sample Organization". `bob@`, `charlie@` and `diana@example.com` use the same password. You can also sign up with a new account.
 
-In development, uploads are stored on local disk. Without the asset CDN configured, the browser console shows `Missing credentials asset_cookie.secret` warnings and uploaded images do not display. Everything else works.
+In development, uploads are stored on local disk and served by the app, so avatars, organization icons and attachments display without any extra setup.
 
 > If `localhost.pem` and `localhost-key.pem` exist in the project root, Puma serves HTTPS on port 3000 instead. This is only needed for the CDN signed-cookie flow. See [DEPLOYMENT.md](DEPLOYMENT.md#local-https-and-cloudflare-tunnel-optional).
 
@@ -84,7 +84,7 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d --build
 ```
 
-Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, messaging works, but uploaded images and attachments are not displayed (see below).
+Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
 ### Manual setup with `docker run`
 
@@ -130,14 +130,14 @@ You now have `production.yml.enc`, the encrypted settings, and `production.key`,
 
 Keep these files out of the repository directory. The current `.dockerignore` does not exclude `config/credentials/*.key`, so a key left there would end up inside any image you build.
 
-#### Cloudflare R2 is needed to show uploads
+#### Cloudflare R2 is optional
 
-In production, Active Storage uses the `r2` service when the credentials contain `r2.bucket`, and local disk in `/rails/storage` when they don't (`config/environments/production.rb`). Messaging, channels, threads, mentions and reactions work either way. Uploaded files (avatars, organization icons, attachments) are displayed only through the R2 asset Worker, so without it they are not shown. With placeholder `r2` values like the ones above, uploads fail. Remove the `r2` section if you don't have a bucket yet. To make uploads work:
+In production, Active Storage uses the `r2` service when the credentials contain `r2.bucket`, and local disk in `/rails/storage` when they don't (`config/environments/production.rb`). Everything works either way. On local disk, the app serves uploaded files (avatars, organization icons, attachments) itself at `/uploads/...`, and only to signed-in members of the file's organization. With placeholder `r2` values like the ones above, uploads fail, so remove the `r2` section if you don't have a bucket. To store uploads in R2 and serve them from a CDN instead:
 
 - Create an R2 bucket and API token ([R2_SETUP.md](R2_SETUP.md)), and put the real values in the `r2` section.
-- Deploy the asset Worker in `workers/asset-auth` and set `asset_cookie.cdn_host` and `asset_cookie.domain`. The app serves uploaded images only through that CDN host. If it is not set, images do not display. This also applies in development.
+- Deploy the asset Worker in `workers/asset-auth` and set `asset_cookie.secret`, `asset_cookie.cdn_host` and `asset_cookie.domain`. With `cdn_host` set, upload URLs point at that CDN host. Without it, the app serves the files itself.
 
-[DEPLOYMENT.md](DEPLOYMENT.md#file-uploads-cloudflare-r2-and-the-asset-worker) covers both steps.
+[DEPLOYMENT.md](DEPLOYMENT.md#file-uploads-local-disk-or-cloudflare-r2) covers both steps.
 
 ### 3. Run it
 
