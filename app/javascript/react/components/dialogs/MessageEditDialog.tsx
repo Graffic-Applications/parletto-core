@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import { Message } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
@@ -25,50 +25,44 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   onClose,
   onSave,
 }) => {
-  const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // Handle form submission
-  useEffect(() => {
-    if (!formRef.current) return;
+  // Handled via React's onSubmit rather than an effect-attached listener:
+  // DialogContent renders in a portal that is not mounted yet when effects
+  // first run, so formRef would be null and the form would submit natively.
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
 
-    const form = formRef.current;
-    const handleSubmit = async (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
+    const form = e.currentTarget;
+    const trixEditor = containerRef.current?.querySelector("trix-editor");
+    const { content, formData, isBlank } = buildTrimmedSubmission({
+      form,
+      contentElement: trixEditor as HTMLElement,
+    });
 
-      const trixEditor = containerRef.current?.querySelector("trix-editor");
-      const { content, formData, isBlank } = buildTrimmedSubmission({
-        form,
-        contentElement: trixEditor as HTMLElement,
+    if (isBlank || !content || !content.trim()) {
+      toast.error("Message content cannot be empty");
+      return;
+    }
+
+    try {
+      const trimmedContent = formData.get("message[content]") as string;
+      const response = await messagesService.update(channelId, message!.id, {
+        content: trimmedContent,
       });
 
-      if (isBlank || !content || !content.trim()) {
-        toast.error("Message content cannot be empty");
-        return;
+      if (response.success && response.message) {
+        onSave?.(response.message);
+        onClose();
+      } else {
+        toast.error("Failed to update message");
       }
-
-      try {
-        const trimmedContent = formData.get("message[content]") as string;
-        const response = await messagesService.update(channelId, message!.id, {
-          content: trimmedContent,
-        });
-
-        if (response.success && response.message) {
-          onSave?.(response.message);
-          onClose();
-        } else {
-          toast.error("Failed to update message");
-        }
-      } catch (error) {
-        console.error("Error updating message:", error);
-        handleApiError(error, "Failed to update message. Please try again.");
-      }
-    };
-
-    form.addEventListener("submit", handleSubmit);
-    return () => form.removeEventListener("submit", handleSubmit);
-  }, [channelId, message, onClose, onSave]);
+    } catch (error) {
+      console.error("Error updating message:", error);
+      handleApiError(error, "Failed to update message. Please try again.");
+    }
+  };
 
   if (!message) return null;
 
@@ -88,10 +82,10 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
         </DialogHeader>
         <div ref={containerRef}>
           <form
-            ref={formRef}
             action={formAction}
             method="patch"
             className="flex flex-col gap-4"
+            onSubmit={handleSubmit}
           >
             <TrixEditor
               inputId={`message_content_edit_${message.id}`}

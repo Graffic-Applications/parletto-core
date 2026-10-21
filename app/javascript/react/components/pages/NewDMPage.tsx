@@ -315,57 +315,6 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    if (!formRef.current || existingChannelId) return;
-
-    const form = formRef.current;
-
-    const handleSubmit = async (e: Event) => {
-      e.preventDefault();
-
-      if (disabled) return;
-
-      const formData = new FormData(form);
-      const content = formData.get("message[content]") as string;
-
-      if (!content || !content.trim()) return;
-
-      // Create channel and send message
-      try {
-        const memberIds = selectedMembers.map((m) => m.id);
-
-        // Create DM with the message content
-        const createResponse = await channelsService.createDM({
-          member_ids: memberIds,
-          message: { content },
-        });
-
-        if (createResponse.channel_id) {
-          // Clear the form
-          const editor = form.querySelector("trix-editor") as
-            | import("../../lib/types/trix").TrixEditorElement
-            | null;
-          if (editor?.editor) {
-            editor.editor.loadHTML("");
-          }
-
-          // Navigate to the new channel
-          if (onChannelCreated) {
-            onChannelCreated(createResponse.channel_id);
-          } else {
-            // Fallback: callback to reload and show the channel
-            onMessageSent();
-          }
-        }
-      } catch (error) {
-        console.error("Failed to create DM and send message:", error);
-      }
-    };
-
-    form.addEventListener("submit", handleSubmit);
-    return () => form.removeEventListener("submit", handleSubmit);
-  }, [disabled, existingChannelId, selectedMembers, onMessageSent]);
-
   // If channel exists, use normal MessageForm
   if (existingChannelId) {
     return (
@@ -379,6 +328,49 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   }
 
   // If no channel exists yet, show a form that will create channel on submit
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (disabled) return;
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const content = formData.get("message[content]") as string;
+
+    if (!content || !content.trim()) return;
+
+    // Create channel and send message
+    try {
+      const memberIds = selectedMembers.map((m) => m.id);
+
+      // Create DM with the message content
+      const createResponse = await channelsService.createDM({
+        member_ids: memberIds,
+        message: { content },
+      });
+
+      if (createResponse.channel_id) {
+        // Clear the form
+        const editor = form.querySelector("trix-editor") as
+          | import("../../lib/types/trix").TrixEditorElement
+          | null;
+        if (editor?.editor) {
+          editor.editor.loadHTML("");
+        }
+
+        // Navigate to the new channel
+        if (onChannelCreated) {
+          onChannelCreated(createResponse.channel_id);
+        } else {
+          // Fallback: callback to reload and show the channel
+          onMessageSent();
+        }
+      }
+    } catch (error) {
+      console.error("Failed to create DM and send message:", error);
+    }
+  };
+
   const handleEditorSubmit = () => {
     const form = formRef.current;
     if (form) {
@@ -397,10 +389,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
       <form
         ref={formRef}
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
-        onSubmit={(e) => {
-          e.preventDefault();
-          // Prevent native submission; the submit listener in the effect above sends the message
-        }}
+        onSubmit={handleSubmit}
       >
         <div className="flex-1">
           <TrixEditor

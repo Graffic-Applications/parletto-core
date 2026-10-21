@@ -9,7 +9,8 @@ import React, {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Subscription } from "@rails/actioncable";
-import { getConsumer } from "../lib/actioncable";
+import { disconnectConsumer, getConsumer } from "../lib/actioncable";
+import { useAuth } from "./AuthContext";
 import { useOrganization } from "./OrganizationContext";
 
 // Types
@@ -79,6 +80,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const queryClient = useQueryClient();
   const { currentOrganization } = useOrganization();
+  const { user } = useAuth();
+  const userId = user?.id;
   const [isConnected, setIsConnected] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
   const [organizationCounts, setOrganizationCounts] =
@@ -160,8 +163,14 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  // Set up single WebSocket subscription
+  // Set up single WebSocket subscription for the signed-in user.
+  // The server rejects cable connections without a session, and a rejected
+  // ActionCable consumer never reconnects. So only connect once a user is
+  // known, and drop the consumer when the user changes so the next one
+  // connects with the current session cookie.
   useEffect(() => {
+    if (!userId) return;
+
     const consumer = getConsumer();
 
     const subscription = consumer.subscriptions.create(
@@ -196,8 +205,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
       if (subscription) {
         subscription.unsubscribe();
       }
+      subscriptionRef.current = null;
+      setIsConnected(false);
+      disconnectConsumer();
     };
-  }, [handleReceived]);
+  }, [handleReceived, userId]);
 
   return (
     <NotificationsContext.Provider

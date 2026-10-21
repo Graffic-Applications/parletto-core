@@ -6,6 +6,9 @@ module.exports = {
     "**/?(*.)+(spec|test).[jt]s?(x)",
   ],
   setupFilesAfterEnv: ["<rootDir>/test/javascript/setup.js"],
+  moduleNameMapper: {
+    "^@/(.*)$": "<rootDir>/app/javascript/react/$1",
+  },
   transform: {
     "^.+\\.[jt]sx?$": "babel-jest",
   },
