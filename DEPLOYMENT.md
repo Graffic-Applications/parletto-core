@@ -34,7 +34,7 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
-- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. That file must contain an `r2` section, or boot fails (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then does not work, and uploads go to local disk without being displayed (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
 
 The environment variables are listed in the [README](README.md#environment-variables). [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) explains how credentials and environment variables relate.
 
@@ -46,6 +46,8 @@ Production sets `config.force_ssl` and `config.assume_ssl`, so cookies are `Secu
 - **Your own reverse proxy** (Caddy, nginx, Traefik, a load balancer): leave `TLS_DOMAIN` unset, terminate TLS in the proxy and forward to the container's port 80.
 
 If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
+
+`DISABLE_SSL=true` turns off `force_ssl` and `assume_ssl`, so the app works over plain HTTP. The Compose quick start sets it so you can try Parletto on http://localhost:3000. Remove it before you expose the server, unless a proxy in front of it deliberately serves plain HTTP.
 
 ## Email (SMTP)
 
@@ -69,7 +71,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 ## File uploads: Cloudflare R2 and the asset Worker
 
-`config/environments/production.rb` sets `config.active_storage.service = :r2` with no fallback. If the credentials have no `r2` section, `db:prepare` crashes on the first boot with `ArgumentError: missing required option :name`. Placeholder values (as in the README) are enough to boot and chat. Avatars, organization icons and message attachments need all of the following:
+`config/environments/production.rb` uses the `r2` Active Storage service when the credentials contain `r2.bucket`, and the `local` disk service (`/rails/storage`, inside the volume) otherwise. Local disk only keeps the app booting: uploaded files are saved but not displayed, because the app serves them only through the CDN host below. Displaying avatars, organization icons and message attachments needs all of the following:
 
 1. **An R2 bucket and credentials.** Follow [R2_SETUP.md](R2_SETUP.md) and put the real keys in the production credentials:
    ```yaml
@@ -100,35 +102,13 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 ## Docker Compose
 
-A minimal `docker-compose.yml` for a single server:
+`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage`, a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial. For a server:
 
-```yaml
-services:
-  app:
-    build: .
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      RAILS_MASTER_KEY: ${RAILS_MASTER_KEY}
-      TLS_DOMAIN: chat.example.com
-      ACTION_MAILER_HOST: chat.example.com
-      SOLID_QUEUE_IN_PUMA: "true"
-    volumes:
-      - storage:/rails/storage
-      - ~/parletto-secrets/production.yml.enc:/rails/config/credentials/production.yml.enc:ro
+1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
+2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
+3. For SMTP and R2, create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
-volumes:
-  storage:
-```
-
-Create the credentials as in [README step 2](README.md#2-create-production-credentials), then:
-
-```bash
-export RAILS_MASTER_KEY=$(cat ~/parletto-secrets/production.key)
-docker compose up -d --build
-```
+To upgrade, `git pull` and run `docker compose up -d --build`. Migrations run when the container starts.
 
 ## Kamal (hosted deployment)
 
@@ -206,10 +186,9 @@ If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypa
 ## Troubleshooting
 
 **Container exits on boot.** Check `docker logs parletto`.
-- `ArgumentError: missing required option :name` during `db:prepare`: the credentials have no `r2` section (see [File uploads](#file-uploads-cloudflare-r2-and-the-asset-worker)).
-- `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
+- `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: with Compose and no credentials, `SECRET_KEY_BASE` is missing from `.env`. With credentials, the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
 
-**Signed out immediately or sign-in does not stick.** Cookies are `Secure`, so you need HTTPS everywhere except `localhost`. Check that TLS is set up and that your proxy sends `X-Forwarded-Proto: https`.
+**Signed out immediately or sign-in does not stick.** Cookies are `Secure`, so you need HTTPS everywhere except `localhost`, unless `DISABLE_SSL=true`. Check that TLS is set up and that your proxy sends `X-Forwarded-Proto: https`.
 
 **Real-time updates not arriving.** Production uses Solid Cable, which stores messages in `production_cable.sqlite3`. Check that the volume is mounted and writable. If a reverse proxy sits in front of the app, it must pass WebSocket upgrades for `/cable`.
 

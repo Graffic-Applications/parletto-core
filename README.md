@@ -4,7 +4,7 @@
 
 # Parletto
 
-Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. File uploads currently need Cloudflare R2. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
+Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Showing uploaded files currently needs Cloudflare R2. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
 ## How it is built
 
@@ -74,6 +74,22 @@ bin/rails db:reset       # drop, recreate and reseed the development database
 
 The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker.
 
+### Quick start with Docker Compose
+
+```bash
+git clone https://github.com/grafficmedia/parletto-core.git
+cd parletto-core
+cp .env.example .env
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
+docker compose up -d --build
+```
+
+Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, messaging works, but uploaded images and attachments are not displayed (see below).
+
+### Manual setup with `docker run`
+
+These steps build and run the image by hand and add encrypted credentials for SMTP and Cloudflare R2. Use them on a production server, or carry the same settings over to `docker-compose.yml`.
+
 ### 1. Build the image
 
 ```bash
@@ -114,9 +130,9 @@ You now have `production.yml.enc`, the encrypted settings, and `production.key`,
 
 Keep these files out of the repository directory. The current `.dockerignore` does not exclude `config/credentials/*.key`, so a key left there would end up inside any image you build.
 
-#### Cloudflare R2 is currently required
+#### Cloudflare R2 is needed to show uploads
 
-In production, Active Storage always uses the `r2` service (`config/environments/production.rb`). Without an `r2` section in the credentials, the container fails on its first start, during `db:prepare`. Placeholder values like the ones above are enough to boot and use messaging, channels, threads, mentions and reactions, but file uploads (avatars, organization icons, attachments) will fail. To make uploads work:
+In production, Active Storage uses the `r2` service when the credentials contain `r2.bucket`, and local disk in `/rails/storage` when they don't (`config/environments/production.rb`). Messaging, channels, threads, mentions and reactions work either way. Uploaded files (avatars, organization icons, attachments) are displayed only through the R2 asset Worker, so without it they are not shown. With placeholder `r2` values like the ones above, uploads fail. Remove the `r2` section if you don't have a bucket yet. To make uploads work:
 
 - Create an R2 bucket and API token ([R2_SETUP.md](R2_SETUP.md)), and put the real values in the `r2` section.
 - Deploy the asset Worker in `workers/asset-auth` and set `asset_cookie.cdn_host` and `asset_cookie.domain`. The app serves uploaded images only through that CDN host. If it is not set, images do not display. This also applies in development.
@@ -143,7 +159,7 @@ docker run -d --name parletto --restart unless-stopped \
 
 Open `https://chat.example.com` and sign up. A fresh production database has no accounts. The demo users exist only in development.
 
-Production forces HTTPS, so sign-in redirects to `https://` even when you start on plain HTTP. To try the image on your own machine without a domain, put a local TLS proxy in front of it. [Caddy](https://caddyserver.com/) works with one command:
+Production forces HTTPS, so sign-in redirects to `https://` even when you start on plain HTTP. To try the image on your own machine without a domain, either add `-e DISABLE_SSL=true -p 3000:80` and open http://localhost:3000 (as the Compose quick start does), or put a local TLS proxy in front of it. [Caddy](https://caddyserver.com/) works with one command:
 
 ```bash
 docker network create parletto
@@ -162,8 +178,9 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 
 | Variable | Required | What it does |
 | --- | --- | --- |
-| `RAILS_MASTER_KEY` | Yes | Decrypts `config/credentials/production.yml.enc`. Use the contents of `production.key` from step 2. |
-| `SECRET_KEY_BASE` | No | Signs sessions and cookies. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out. |
+| `RAILS_MASTER_KEY` | With credentials | Decrypts `config/credentials/production.yml.enc`. Use the contents of `production.key` from step 2. |
+| `SECRET_KEY_BASE` | Without credentials | Signs sessions and cookies. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out. |
+| `DISABLE_SSL` | No | Set to `true` to stop forcing HTTPS. Use it only for a trial on http://localhost or behind a proxy that serves the app over plain HTTP. |
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
 | `SOLID_QUEUE_IN_PUMA` | Recommended | Set to `true` to run background jobs (emails and the like) inside the web process. Otherwise run `bin/jobs` in a second container with the same volume. |
 | `ACTION_MAILER_HOST` | For email | Host used in links in invitation and password-reset emails. Defaults to `example.com`. |
