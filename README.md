@@ -16,7 +16,7 @@ Parletto is an open-source team chat app you can run yourself. It has organizati
 | Rich text | Trix and Action Text |
 | Database | SQLite, used for app data, cache (Solid Cache), jobs (Solid Queue) and WebSockets (Solid Cable) |
 | Real time | Action Cable (async adapter in development, Solid Cable in production; no Redis needed) |
-| File storage | Local disk in development; Cloudflare R2 in production (see [Cloudflare R2 is currently required](#cloudflare-r2-is-currently-required)) |
+| File storage | Local disk in development; in production, Cloudflare R2 when configured, otherwise local disk (see [Cloudflare R2 is needed to show uploads](#cloudflare-r2-is-needed-to-show-uploads)) |
 
 The app started out with Hotwire/Stimulus views. Those Stimulus controllers have since been replaced by React. New UI goes in `app/javascript/react/`. The JSON API it talks to is under `app/controllers/api/v1/`.
 
