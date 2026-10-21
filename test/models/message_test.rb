@@ -43,6 +43,34 @@ class MessageTest < ActiveSupport::TestCase
     assert message.valid?
   end
 
+  test "should reject an attachment that has not finished uploading" do
+    content = %(<figure data-trix-attachment='{"contentType":"image/png","filename":"cat.png","filesize":1234}'></figure>)
+    message = Message.new(user: @user, channel: @channel, content: content)
+    assert_not message.valid?
+    assert message.errors[:content].any? { |e| e.include?("hasn't finished uploading") }
+  end
+
+  test "should accept an uploaded attachment with an sgid" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png"), filename: "cat.png", content_type: "image/png")
+    attachment = ActionText::Attachment.from_attachable(blob)
+    message = Message.new(user: @user, channel: @channel, content: "<div>Look</div>#{attachment.to_html}")
+    assert message.valid?, message.errors.full_messages.to_sentence
+  ensure
+    blob&.purge
+  end
+
+  test "should accept a remote attachment with only a url" do
+    content = %(<figure data-trix-attachment='{"contentType":"image/png","url":"https://example.com/cat.png","filename":"cat.png"}'></figure>)
+    message = Message.new(user: @user, channel: @channel, content: content)
+    assert message.valid?, message.errors.full_messages.to_sentence
+  end
+
+  test "should accept a mention content attachment" do
+    content = %(<div>Hi <figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Test User One</span>","contentType":"text/x-mention"}'></figure></div>)
+    message = Message.new(user: @user, channel: @channel, content: content)
+    assert message.valid?, message.errors.full_messages.to_sentence
+  end
+
   # Associations
   test "should belong to user" do
     assert_respond_to Message.new, :user

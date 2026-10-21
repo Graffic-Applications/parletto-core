@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
@@ -19,6 +19,8 @@ export interface UseTrixFileUploadOptions {
 
 export interface UseTrixFileUploadState {
   isUploading: boolean;
+  /** Number of uploads still in flight; sending must wait until it is 0. */
+  pendingUploads: number;
   progress: number;
   progressPosition: { bottom: number; left: number } | null;
 }
@@ -84,6 +86,22 @@ export function useTrixFileUpload(
     hideProgress,
   } = useTrixUploadProgress(editorRef);
 
+  // Count in-flight uploads so concurrent uploads keep the progress UI (and
+  // the send button's disabled state) until the last one settles.
+  const pendingUploadsRef = useRef(0);
+  const [pendingUploads, setPendingUploads] = useState(0);
+
+  const startUpload = useCallback(() => {
+    pendingUploadsRef.current += 1;
+    setPendingUploads(pendingUploadsRef.current);
+  }, []);
+
+  const finishUpload = useCallback(() => {
+    pendingUploadsRef.current = Math.max(0, pendingUploadsRef.current - 1);
+    setPendingUploads(pendingUploadsRef.current);
+    if (pendingUploadsRef.current === 0) hideProgress();
+  }, [hideProgress]);
+
   const uploadAttachment = useCallback(
     async (attachment: TrixAttachment) => {
       const file: File | null = attachment.file ?? null;
@@ -98,6 +116,7 @@ export function useTrixFileUpload(
         return Promise.reject(new Error(errorMessage));
       }
 
+      startUpload();
       showProgress(0);
 
       const formData = new FormData();
@@ -141,7 +160,7 @@ export function useTrixFileUpload(
                   attachment.setUploadProgress(100);
                 }
 
-                hideProgress();
+                finishUpload();
                 resolve(response);
               } else {
                 const errorMessage = response.errors
@@ -151,14 +170,14 @@ export function useTrixFileUpload(
                   : response.error || "Upload failed";
 
                 attachment.remove();
-                hideProgress();
+                finishUpload();
                 toast.error(errorMessage);
                 reject(new Error(errorMessage));
               }
             } catch (error) {
               const errorMessage = "Failed to parse response";
               attachment.remove();
-              hideProgress();
+              finishUpload();
               toast.error(errorMessage);
               reject(error instanceof Error ? error : new Error(errorMessage));
             }
@@ -175,13 +194,13 @@ export function useTrixFileUpload(
                 : error.error || "Upload failed";
 
               attachment.remove();
-              hideProgress();
+              finishUpload();
               toast.error(errorMessage);
               reject(new Error(errorMessage));
             } catch {
               const errorMessage = `Upload failed with status ${xhr.status}`;
               attachment.remove();
-              hideProgress();
+              finishUpload();
               toast.error(errorMessage);
               reject(new Error(errorMessage));
             }
@@ -191,7 +210,7 @@ export function useTrixFileUpload(
         xhr.addEventListener("error", () => {
           const errorMessage = "Network error during upload";
           attachment.remove();
-          hideProgress();
+          finishUpload();
           toast.error(errorMessage);
           reject(new Error(errorMessage));
         });
@@ -201,7 +220,14 @@ export function useTrixFileUpload(
         xhr.send(formData);
       });
     },
-    [maxFileSize, maxFileSizeMB, showProgress, hideProgress, uploadUrl]
+    [
+      maxFileSize,
+      maxFileSizeMB,
+      showProgress,
+      startUpload,
+      finishUpload,
+      uploadUrl,
+    ]
   );
 
   useEffect(() => {
@@ -232,5 +258,5 @@ export function useTrixFileUpload(
     };
   }, [editorRef, uploadAttachment, deleteUrl]);
 
-  return { isUploading, progress, progressPosition };
+  return { isUploading, pendingUploads, progress, progressPosition };
 }

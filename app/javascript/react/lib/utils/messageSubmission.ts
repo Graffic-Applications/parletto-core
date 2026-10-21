@@ -72,6 +72,36 @@ export function trimTrixHtml(html: string): string {
   return wrapper.innerHTML.replace(/\s+$/g, "");
 }
 
+export const PENDING_UPLOAD_MESSAGE =
+  "Wait for your upload to finish before sending.";
+
+/**
+ * True if the editor holds an attachment whose upload hasn't finished yet
+ * (a file with no url/sgid). Trix drops pending attachments from the hidden
+ * input, so sending now would lose the file or save a broken image.
+ */
+export function hasPendingAttachments(
+  contentElement: HTMLElement | null | undefined
+): boolean {
+  if (!contentElement || contentElement.tagName !== "TRIX-EDITOR") return false;
+
+  const attachments =
+    (contentElement as TrixEditorElement).editor
+      ?.getDocument()
+      .getAttachments?.() ?? [];
+  const pending = attachments.some((attachment) => {
+    if (attachment.isPending) return attachment.isPending();
+    const attrs = attachment.getAttributes();
+    return !!attachment.file && !attrs.url && !attrs.sgid;
+  });
+  if (pending) return true;
+
+  // Trix marks pending attachment figures as non-serializable.
+  return !!contentElement.querySelector(
+    'figure[data-trix-attachment][data-trix-serialize="false"]'
+  );
+}
+
 export interface BuildTrimmedSubmissionOptions {
   form: HTMLFormElement;
   contentElement?: HTMLElement | null;
@@ -82,11 +112,13 @@ export interface BuildTrimmedSubmissionResult {
   formData: FormData;
   trimmedHtml: string;
   isBlank: boolean;
+  /** An attachment is still uploading; callers must not submit. */
+  hasPendingUploads: boolean;
 }
 
 /**
  * Build FormData with trimmed content.
- * Returns { content, formData, trimmedHtml, isBlank } where content is plain text for validation/UX checks.
+ * Returns { content, formData, trimmedHtml, isBlank, hasPendingUploads } where content is plain text for validation/UX checks.
  */
 export function buildTrimmedSubmission({
   form,
@@ -147,5 +179,7 @@ export function buildTrimmedSubmission({
   const isBlank =
     (content || "").trim() === "" && htmlText === "" && !hasAttachments;
 
-  return { content, formData, trimmedHtml, isBlank };
+  const hasPendingUploads = hasPendingAttachments(contentElement);
+
+  return { content, formData, trimmedHtml, isBlank, hasPendingUploads };
 }

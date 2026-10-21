@@ -1,5 +1,9 @@
 import { useCallback } from "react";
-import { buildTrimmedSubmission } from "../utils/messageSubmission";
+import { toast } from "sonner";
+import {
+  buildTrimmedSubmission,
+  PENDING_UPLOAD_MESSAGE,
+} from "../utils/messageSubmission";
 import type { TrixEditorElement } from "../types/trix";
 import { handleApiError } from "../utils/errorHandling";
 
@@ -22,6 +26,7 @@ export interface UseMessageSubmissionReturn {
 /**
  * Hook to handle message form submission with common logic:
  * - Content trimming and validation
+ * - Blocking submit while an attachment is still uploading
  * - Editor clearing/restoration
  * - Error handling
  */
@@ -75,10 +80,15 @@ export function useMessageSubmission({
     if (!editor || !editor.editor) return;
 
     // Build trimmed submission data
-    const { trimmedHtml, isBlank } = buildTrimmedSubmission({
+    const { trimmedHtml, isBlank, hasPendingUploads } = buildTrimmedSubmission({
       form,
       contentElement: editor,
     });
+
+    if (hasPendingUploads) {
+      toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
+      return;
+    }
 
     if (isBlank) return;
 

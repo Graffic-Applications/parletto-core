@@ -15,6 +15,7 @@ class Message < ApplicationRecord
   has_many :message_edits, dependent: :destroy
 
   validate :content_presence_and_length
+  validate :attachments_finished_uploading
 
   def has_attachments?
     html = get_html_content
@@ -155,6 +156,19 @@ class Message < ApplicationRecord
     return if plain_text.length <= ApplicationConstants::MAX_MESSAGE_LENGTH
 
     errors.add(:content, "is too long (maximum is #{ApplicationConstants::MAX_MESSAGE_LENGTH} characters)")
+  end
+
+  # Rejects content that still references an in-flight Trix upload (no sgid,
+  # url or inline content). Saving it would persist a broken attachment.
+  def attachments_finished_uploading
+    return unless content&.body
+
+    unresolved = content.body.fragment.find_all(ActionText::Attachment.tag_name).any? do |node|
+      node["sgid"].blank? && node["url"].blank? && node["content"].blank?
+    end
+    return unless unresolved
+
+    errors.add(:content, "has an attachment that hasn't finished uploading. Wait for the upload to finish and send again.")
   end
 
   def update_channel_last_message_at

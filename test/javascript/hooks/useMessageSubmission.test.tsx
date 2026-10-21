@@ -1,0 +1,92 @@
+/**
+ * GH #12 / PCORE-19: submitting while an attachment is still uploading must
+ * not send (or clear the editor); it shows an "uploading" notice instead.
+ */
+import React, { act, useRef } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { toast } from "sonner";
+import {
+  useMessageSubmission,
+  UseMessageSubmissionReturn,
+} from "../../../app/javascript/react/lib/hooks/useMessageSubmission";
+
+jest.mock("sonner", () => ({ toast: { info: jest.fn(), error: jest.fn() } }));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe("useMessageSubmission", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let api: UseMessageSubmissionReturn;
+  let onSubmit: jest.Mock;
+  let pending: boolean;
+  let loadHTML: jest.Mock;
+
+  const Harness = () => {
+    const formRef = useRef<HTMLFormElement>(null);
+    api = useMessageSubmission({ formRef, onSubmit });
+    return (
+      <form ref={formRef}>
+        <input type="hidden" name="message[content]" defaultValue="<div>Look</div>" />
+        <trix-editor />
+      </form>
+    );
+  };
+
+  beforeEach(() => {
+    pending = true;
+    loadHTML = jest.fn();
+    onSubmit = jest.fn().mockResolvedValue({ success: true });
+    (toast.info as jest.Mock).mockReset();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(<Harness />));
+
+    const editor = container.querySelector("trix-editor") as HTMLElement & {
+      editor?: unknown;
+    };
+    editor.editor = {
+      loadHTML,
+      getDocument: () => ({
+        toString: () => "Look\n",
+        getAttachments: () => [
+          {
+            file: new File(["x"], "cat.png", { type: "image/png" }),
+            getAttributes: () => ({}),
+            isPending: () => pending,
+          },
+        ],
+      }),
+    };
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("blocks the submit while an attachment is uploading", async () => {
+    await act(async () => {
+      await api.submitForm();
+    });
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(loadHTML).not.toHaveBeenCalled(); // editor content is kept
+    expect(toast.info).toHaveBeenCalledWith(
+      "Wait for your upload to finish before sending.",
+      expect.anything()
+    );
+  });
+
+  it("submits once the upload has finished", async () => {
+    pending = false;
+
+    await act(async () => {
+      await api.submitForm();
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith("<div>Look</div>");
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+});
