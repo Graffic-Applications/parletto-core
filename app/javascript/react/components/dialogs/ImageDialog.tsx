@@ -12,9 +12,18 @@ export const ImageDialog: React.FC<ImageDialogProps> = ({
 }) => {
   if (!imageUrl) return null;
 
+  // The content fills the viewport so the overlay is never reachable; any
+  // click that lands on the empty area around the image closes the dialog.
+  const closeOnBackdropClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) onClose();
+  };
+
   return (
     <Dialog open={!!imageUrl} onOpenChange={onClose}>
-      <DialogContent className="max-h-[90vh] overflow-hidden p-0 bg-transparent shadow-none">
+      <DialogContent
+        className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none overflow-hidden p-0 border-none bg-transparent shadow-none sm:rounded-none"
+        onClick={closeOnBackdropClick}
+      >
         <div className="fixed top-4 right-4 z-20 flex items-center gap-3">
           <a
             href={imageUrl}
@@ -59,7 +68,8 @@ export const ImageDialog: React.FC<ImageDialogProps> = ({
         </div>
         <div
           className="w-full h-full flex items-center justify-center p-4"
-          onClick={(e) => e.stopPropagation()}
+          data-image-dialog-backdrop
+          onClick={closeOnBackdropClick}
         >
           <div className="relative bg-white rounded-lg overflow-hidden max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4">
             <img
