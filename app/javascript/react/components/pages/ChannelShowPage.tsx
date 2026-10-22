@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { channelsService } from "../../lib/services/channels";
 import { Header } from "../layout/Header";
-import { MessageList, MessageListHandle } from "../messages/MessageList";
+import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
@@ -28,7 +28,6 @@ export const ChannelShowPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
-  const messageListRef = useRef<MessageListHandle | null>(null);
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
 
@@ -194,13 +193,6 @@ export const ChannelShowPage: React.FC = () => {
     }
   }, [channelId, markAsRead]);
 
-  // Open thread panel if navigating to a thread URL
-  useEffect(() => {
-    if (threadRootId && messageListRef.current) {
-      messageListRef.current.openThread(threadRootId);
-    }
-  }, [threadRootId]);
-
   if (isLoading) {
     return <LoadingSpinner text="Loading channel..." fullScreen />;
   }
@@ -270,9 +262,9 @@ export const ChannelShowPage: React.FC = () => {
         isDeleting={deleteMutation.isPending}
       />
       <MessageList
-        ref={messageListRef}
         channelId={channelId}
         currentUserId={user?.id}
+        threadRootId={threadRootId}
       />
       <MessageForm
         channelId={channelId}
