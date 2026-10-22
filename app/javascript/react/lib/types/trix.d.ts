@@ -59,4 +59,6 @@ export interface TrixEditor {
 
 export interface TrixEditorElement extends HTMLElement {
   editor?: TrixEditor;
+  /** Serialized HTML (mirrors the hidden input; excludes pending uploads). */
+  value?: string;
 }

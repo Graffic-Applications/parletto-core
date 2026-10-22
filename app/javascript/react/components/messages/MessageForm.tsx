@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { TrixEditor } from "../editor";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
+import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 
 interface MessageFormProps {
   channelId: number;
@@ -18,6 +19,11 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const { clearDraft } = useDraft(
+    channelArchived ? null : draftKey(organizationId, "channel", channelId),
+    formRef
+  );
 
   const { submitForm } = useMessageSubmission({
     formRef,
@@ -47,7 +53,10 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         redirect_url: data.redirect_url,
       };
     },
-    onSuccess: onMessageSent,
+    onSuccess: () => {
+      clearDraft();
+      onMessageSent?.();
+    },
   });
 
   const handleSubmit = (event: React.FormEvent) => {
