@@ -78,6 +78,6 @@ group :test do
   gem "selenium-webdriver"
 end
 
-gem "lucide-rails", "~> 0.7.1"
+gem "lucide-rails", "~> 0.7.4"
 
-gem "vite_rails", "~> 3.0"
+gem "vite_rails", "~> 3.11"
