@@ -3,6 +3,8 @@ import { TrixEditor } from "../editor";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
+import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
+import { TypingIndicator } from "./TypingIndicator";
 
 interface MessageFormProps {
   channelId: number;
@@ -24,6 +26,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     channelArchived ? null : draftKey(organizationId, "channel", channelId),
     formRef
   );
+
+  const typingUsers = useTypingIndicator({
+    channelId,
+    containerRef: formRef,
+    enabled: !channelArchived,
+  });
 
   const { submitForm } = useMessageSubmission({
     formRef,
@@ -73,8 +81,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   return (
     <div
       ref={containerRef}
-      className="bg-white border-t border-gray-200 shrink-0"
+      className="relative bg-white border-t border-gray-200 shrink-0"
     >
+      <TypingIndicator users={typingUsers} />
       <form
         ref={formRef}
         onSubmit={handleSubmit}
