@@ -191,7 +191,7 @@ export const OrganizationsSidebar: React.FC = () => {
       {/* Mobile Dropdown Menu */}
       {showMobileMenu && (
         <div
-          className="block md:hidden bg-white border-b border-gray-200 max-h-64 overflow-y-auto"
+          className="block md:hidden shrink-0 bg-white border-b border-gray-200 max-h-[60vh] supports-[height:100dvh]:max-h-[60dvh] overflow-y-auto overscroll-contain"
           data-mobile-org-menu
         >
           <div className="p-2 space-y-1">
@@ -239,11 +239,11 @@ export const OrganizationsSidebar: React.FC = () => {
               );
             })}
 
-            {/* Add Organization Button */}
+            {/* Add Organization Button (sticky so it stays reachable when the list scrolls) */}
             <Link
               to="/onboarding/organizations/create"
               onClick={() => setShowMobileMenu(false)}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors border-2 border-dashed border-gray-300"
+              className="sticky bottom-0 bg-white w-full flex items-center gap-3 px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors border-2 border-dashed border-gray-300"
             >
               <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0">
                 <svg

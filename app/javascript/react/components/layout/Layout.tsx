@@ -218,7 +218,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="h-screen flex flex-col md:flex-row">
+    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col md:flex-row">
       <OrganizationsSidebar />
       <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
         {/* Hide channel view on mobile when viewing thread */}

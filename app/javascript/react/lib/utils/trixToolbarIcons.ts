@@ -192,6 +192,7 @@ export function injectSendButton(
   buttonElement.className =
     "bg-teal-600 hover:bg-teal-700 text-white font-medium p-2 rounded-full transition-colors flex items-center justify-center shadow-sm hover:shadow-md cursor-pointer";
   buttonElement.setAttribute("data-trix-send-button", "true");
+  buttonElement.setAttribute("aria-label", "Send message");
 
   // Create and append the SVG icon only (no text)
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

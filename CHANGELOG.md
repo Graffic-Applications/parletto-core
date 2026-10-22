@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
 - robots.txt, icons, the web manifest and error pages are now cached for 5 minutes instead of a year, so changes reach browsers and CDNs quickly. Fingerprinted assets are still cached for a year, now marked `immutable`.
+- Mobile channel, thread and DM views at phone widths: long URLs and code blocks no longer make the conversation scroll sideways (code blocks scroll on their own), the composer starts one line tall so messages stay visible with the keyboard open, the layout uses the dynamic viewport height so iOS Safari's toolbar no longer covers the input, attachment previews in the composer are capped in height, the image viewer shows one close button, the send button has an accessible name, and the organization switcher no longer cuts off "Create new organization".
 
 ## [0.1.1] - 2026-10-22
 
