@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS Safari 16.4–17.1 and Chrome 111–119 (older Android phones) can open Parletto again instead of getting a 406 "browser not supported" page.
+
 ## [0.1.0] - 2026-10-22
 
 First tagged release.
