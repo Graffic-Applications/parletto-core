@@ -26,7 +26,7 @@ The app started out with Hotwire/Stimulus views. Those Stimulus controllers have
 
 - **Ruby 3.4.7** (the version in `.ruby-version`, used by CI and the Docker image, and the recommended local version). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/), for example `mise use ruby@3.4.7` or `rbenv install 3.4.7`. A newer Ruby, such as Homebrew's current `ruby` (4.0.x), also works for local development: `bundle install` succeeds with the committed `Gemfile.lock`.
   - The `sqlite3` and `nokogiri` gems install precompiled when your platform is listed under `PLATFORMS` in `Gemfile.lock`. If `bundle install` asks you to add your platform, or asks for pkg-config because it is compiling a gem from source, run `bundle lock --add-platform <platform>` (`ruby -e 'puts Gem::Platform.local'` prints it) and include the lockfile change in your pull request.
-- **Node.js 18 or newer** with npm (Vite 5 needs it)
+- **Node.js 20.19+ or 22.12+** with npm (Vite 8 requires `^20.19.0 || >=22.12.0`; CI uses Node 20 and the Docker image installs Debian's Node 20.19)
 - **SQLite 3** (preinstalled on macOS and most Linux distributions)
 - **Git**
 
