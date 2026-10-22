@@ -12,7 +12,6 @@ Sections marked **(hosted deployment)** describe how the hosted version at app.p
 - [Email (SMTP)](#email-smtp)
 - [File uploads: local disk or Cloudflare R2](#file-uploads-local-disk-or-cloudflare-r2)
 - [Docker Compose](#docker-compose)
-- [Kamal (hosted deployment)](#kamal-hosted-deployment)
 - [Backups](#backups)
 - [Upgrades](#upgrades)
 - [Local HTTPS and Cloudflare Tunnel (optional)](#local-https-and-cloudflare-tunnel-optional)
@@ -36,7 +35,7 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
 - The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then does not work, and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
-The environment variables are listed in the [README](README.md#environment-variables). [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) explains how credentials and environment variables relate.
+The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, SMTP, the asset cookie) go in the credentials. `config/credentials.example.yml` lists every key.
 
 ## TLS
 
@@ -77,7 +76,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 **Cloudflare R2 and the asset Worker (optional).** Use this to keep uploads off the server and serve them from a CDN. It needs all of the following:
 
-1. **An R2 bucket and credentials.** Follow [R2_SETUP.md](R2_SETUP.md) and put the real keys in the production credentials:
+1. **An R2 bucket and credentials.** Follow [docs/r2-setup.md](docs/r2-setup.md) and put the real keys in the production credentials:
    ```yaml
    r2:
      access_key_id: YOUR_ACCESS_KEY_ID
@@ -113,18 +112,6 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 3. For SMTP and R2, create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
 To upgrade, `git pull` and run `docker compose up -d --build`. Migrations run when the container starts.
-
-## Kamal (hosted deployment)
-
-`config/deploy.yml` is the [Kamal](https://kamal-deploy.org/) config used for the hosted version at app.parletto.com. Its server IP, registry account (`grafficmedia1`), domain and Redis accessory are specific to that deployment. The Redis accessory is a leftover, because production uses Solid Cable. You can use Kamal for your own server, but copy the file and replace those values first:
-
-- `image` and `registry`: your own registry and account
-- `servers.web`: your server's IP
-- `proxy.host`: your domain
-- `.kamal/secrets`: `RAILS_MASTER_KEY` (from `config/credentials/production.key`) and `KAMAL_REGISTRY_PASSWORD`
-- remove the `accessories.redis` block
-
-Then run `kamal setup` once, and `kamal deploy` for each release. kamal-proxy handles TLS, so leave `TLS_DOMAIN` unset. The volume `parletto_core_storage:/rails/storage` holds the data.
 
 ## Backups
 

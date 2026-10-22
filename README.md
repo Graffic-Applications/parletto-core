@@ -133,7 +133,7 @@ Keep these files out of the repository directory. `.dockerignore` excludes `conf
 
 In production, Active Storage uses the `r2` service when the credentials contain `r2.bucket`, and local disk in `/rails/storage` when they don't (`config/environments/production.rb`). Everything works either way. On local disk, the app serves uploaded files (avatars, organization icons, attachments) itself at `/uploads/...`, and only to signed-in members of the file's organization. With placeholder `r2` values like the ones above, uploads fail, so remove the `r2` section if you don't have a bucket. To store uploads in R2 and serve them from a CDN instead:
 
-- Create an R2 bucket and API token ([R2_SETUP.md](R2_SETUP.md)), and put the real values in the `r2` section.
+- Create an R2 bucket and API token ([docs/r2-setup.md](docs/r2-setup.md)), and put the real values in the `r2` section.
 - Deploy the asset Worker in `workers/asset-auth` and set `asset_cookie.secret`, `asset_cookie.cdn_host` and `asset_cookie.domain`. With `cdn_host` set, upload URLs point at that CDN host. Without it, the app serves the files itself.
 
 [DEPLOYMENT.md](DEPLOYMENT.md#file-uploads-local-disk-or-cloudflare-r2) covers both steps.
@@ -186,7 +186,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
-No Redis or external database is needed. R2, SMTP and CDN settings live in the credentials, not in environment variables. [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md) explains how the two relate. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
+No Redis or external database is needed. R2, SMTP and CDN settings live in the credentials, not in environment variables. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
 
 ## Contributing
 

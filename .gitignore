@@ -151,3 +151,6 @@ localhost-key.pem
 # Cloudflare Tunnel config (user-specific)
 .cloudflared/
 
+
+# Build output
+/dist/

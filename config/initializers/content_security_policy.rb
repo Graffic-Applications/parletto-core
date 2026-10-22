@@ -29,9 +29,9 @@ Rails.application.configure do
     # Scripts: Allow self with nonce support
     policy.script_src  :self
 
-    # Styles: Allow self and CDN for Plyr player
+    # Styles: Allow self
     # unsafe-inline needed for some inline styles from React and ActionText
-    policy.style_src   :self, :unsafe_inline, "https://cdn.jsdelivr.net"
+    policy.style_src   :self, :unsafe_inline
 
     # Connect: Allow self for API calls, ActionCable WebSockets, and R2 for file uploads
     policy.connect_src :self, "ws://localhost:*", "wss://localhost:*"
@@ -62,7 +62,7 @@ Rails.application.configure do
       end
 
       policy.script_src  :self, :unsafe_eval, vite_host
-      policy.style_src   :self, :unsafe_inline, "https://cdn.jsdelivr.net", vite_host
+      policy.style_src   :self, :unsafe_inline, vite_host
       policy.connect_src(*connect_sources)
     end
 
