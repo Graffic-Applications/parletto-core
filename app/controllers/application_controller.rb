@@ -2,8 +2,10 @@ class ApplicationController < ActionController::Base
   include Authentication
   include ErrorHandler
 
-  # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
-  allow_browser versions: :modern
+  # Browser floor matches what the built assets need: Tailwind v4's documented
+  # minimums (@property, color-mix, oklch) and Vite's default build target
+  # (safari16.4 / chrome111). Rails' :modern (Safari 17.2) locked out iOS 16-17.1.
+  allow_browser versions: { safari: 16.4, chrome: 111, firefox: 128, opera: 97, ie: false }
 
   # Authentication helpers
   helper_method :current_user, :logged_in?, :current_organization, :onboarding_page?
