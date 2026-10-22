@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_12_22_173550) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_22_090654) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -194,7 +194,9 @@ ActiveRecord::Schema[8.1].define(version: 2025_12_22_173550) do
     t.string "name"
     t.string "password_digest"
     t.datetime "updated_at", null: false
+    t.integer "last_organization_id"
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -217,4 +219,5 @@ ActiveRecord::Schema[8.1].define(version: 2025_12_22_173550) do
   add_foreign_key "sessions", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
+  add_foreign_key "users", "organizations", column: "last_organization_id", on_delete: :nullify
 end

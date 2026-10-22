@@ -54,8 +54,7 @@ class ApplicationController < ActionController::Base
         org = Organization.find(org_id)
         # Validate user has access to this organization
         if current_user.member_of?(org)
-          session[:current_organization_id] = org_id
-          @current_organization = org
+          remember_current_organization(org)
           return
         end
       rescue ActiveRecord::RecordNotFound
@@ -63,12 +62,18 @@ class ApplicationController < ActionController::Base
       end
     end
 
-    # If no current organization is set, try to set one
+    # If no current organization is set, reopen the last one the user was in
+    # (if they're still a member), otherwise fall back to their first organization
     if session[:current_organization_id].nil?
-      first_organization = current_user.organizations.first
-      if first_organization
-        session[:current_organization_id] = first_organization.id
-        @current_organization = first_organization
+      last_organization = current_user.last_organization
+      fallback_organization = if last_organization && current_user.member_of?(last_organization)
+        last_organization
+      else
+        current_user.organizations.first
+      end
+      if fallback_organization
+        session[:current_organization_id] = fallback_organization.id
+        @current_organization = fallback_organization
       end
     end
 
@@ -78,6 +83,14 @@ class ApplicationController < ActionController::Base
       @current_organization = nil
       set_current_organization # Try again
     end
+  end
+
+  # Switch the current organization and persist the choice on the user so it
+  # survives logout (the session is wiped on logout)
+  def remember_current_organization(organization)
+    session[:current_organization_id] = organization.id
+    @current_organization = organization
+    current_user.update_column(:last_organization_id, organization.id) unless current_user.last_organization_id == organization.id
   end
 
   def require_organization
