@@ -19,6 +19,7 @@ class User < ApplicationRecord
   has_many :channels, through: :channel_memberships
   has_many :organization_memberships, dependent: :destroy
   has_many :organizations, through: :organization_memberships
+  belongs_to :last_organization, class_name: "Organization", optional: true
   has_many :sent_invitations, class_name: "OrganizationInvitation", foreign_key: "invited_by_id", dependent: :destroy
   has_many :mentions, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message

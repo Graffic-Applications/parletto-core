@@ -46,9 +46,8 @@ class OrganizationsController < ApplicationController
 
   def switch
     if current_user.member_of?(@organization)
-      session[:current_organization_id] = @organization.id
+      remember_current_organization(@organization)
       session.delete(:last_channel_id) # Clear last channel when switching organizations
-      @current_organization = @organization
       flash[:success] = "Switched to #{@organization.name}"
     else
       flash[:danger] = "You don't have access to this organization."

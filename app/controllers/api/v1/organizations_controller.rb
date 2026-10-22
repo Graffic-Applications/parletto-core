@@ -39,7 +39,7 @@ module Api
           return render json: { error: "Not a member" }, status: :forbidden
         end
 
-        session[:current_organization_id] = @organization.id
+        remember_current_organization(@organization)
         render json: { success: true, organization: organization_json(@organization) }
       end
 

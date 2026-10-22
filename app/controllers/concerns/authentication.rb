@@ -69,7 +69,13 @@ module Authentication
         end
       end
 
-      session.delete(:return_to_after_authenticating) || root_url
+      session.delete(:return_to_after_authenticating) || last_organization_url || root_url
+    end
+
+    # Reopen the organization the user was last in, if they're still a member
+    def last_organization_url
+      last_organization = Current.user&.last_organization
+      organization_organization_root_url(last_organization) if last_organization && Current.user.member_of?(last_organization)
     end
 
     def start_new_session_for(user)
