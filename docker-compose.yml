@@ -3,7 +3,7 @@
 # See "Self-host with Docker" in README.md.
 services:
   web:
-    # Prebuilt image published from main. `docker compose pull` upgrades it.
+    # Prebuilt image of the newest release. `docker compose pull` upgrades it.
     image: ghcr.io/grafficmedia/parletto-core:latest
     # In a checkout, `docker compose up --build` builds from source instead.
     build: .

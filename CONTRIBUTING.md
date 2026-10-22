@@ -126,6 +126,8 @@ bin/rubocop -a
    rails test
    ```
 
+CI runs on pull requests only (not on pushes to `main`), and every run uses up the project's limited GitHub Actions minutes. Run the tests and linters locally before you push, and push when the branch is ready rather than to see whether CI passes.
+
 ### Submitting a Pull Request
 
 1. **Push your branch:**
@@ -169,7 +171,7 @@ Maintainers cut releases from `main`. Versions follow [Semantic Versioning](http
    git push origin vX.Y.Z
    ```
 
-3. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z`. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+3. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
 
 ## Project Structure
 
