@@ -1,0 +1,17 @@
+# Groups pull requests in the notes that "Generate release notes" and
+# `gh release create --generate-notes` write. A pull request goes into the first
+# category whose labels match. Dependabot adds the `dependencies` label itself.
+changelog:
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+    - title: Fixes
+      labels:
+        - bug
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Other changes
+      labels:
+        - "*"
