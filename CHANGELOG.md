@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
 - robots.txt, icons, the web manifest and error pages are now cached for 5 minutes instead of a year, so changes reach browsers and CDNs quickly. Fingerprinted assets are still cached for a year, now marked `immutable`.
+- Mobile fixes for forms and settings. Inputs are 16px on small screens, so iOS Safari no longer zooms on focus. Reloading `/user/settings/about` no longer 404s. The delete-organization dialog header no longer shows on the page. The member invite form and member list fit at 390px. The password pages fill the viewport. Onboarding shows the correct member count.
 
 ## [0.1.1] - 2026-10-22
 
