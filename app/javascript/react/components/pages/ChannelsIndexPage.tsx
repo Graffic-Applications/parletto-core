@@ -124,7 +124,7 @@ export const ChannelsIndexPage: React.FC = () => {
                   to={threadPath(mention.channel.id, mention.thread_root_id)}
                   className="block px-4 py-2 hover:bg-gray-50 text-sm"
                 >
-                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <div className="flex flex-wrap items-baseline gap-x-1 text-xs text-gray-500 [&>*]:whitespace-nowrap">
                     <strong className="text-gray-900">{mention.message.user.name}</strong>
                     <span>in {channelLabel(mention.channel)}</span>
                     <span>· {formatRelativeTime(mention.created_at)}</span>
@@ -147,7 +147,7 @@ export const ChannelsIndexPage: React.FC = () => {
                   to={threadPath(thread.channel.id, thread.id)}
                   className="block px-4 py-2 hover:bg-gray-50 text-sm"
                 >
-                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <div className="flex flex-wrap items-baseline gap-x-1 text-xs text-gray-500 [&>*]:whitespace-nowrap">
                     <span>{channelLabel(thread.channel)}</span>
                     <span>
                       · {thread.reply_count} {thread.reply_count === 1 ? 'reply' : 'replies'}

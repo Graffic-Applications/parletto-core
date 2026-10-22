@@ -5,6 +5,8 @@ module Api
     class DashboardController < BaseController
       WIDGET_LIMIT = 5
       EXCERPT_LENGTH = 140
+      LAST_REPLY_AT_SQL = "(SELECT MAX(replies.created_at) FROM messages replies " \
+        "WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL) AS last_reply_at".freeze
 
       before_action :require_login
       before_action :require_organization
@@ -61,17 +63,12 @@ module Api
       end
 
       def recent_threads
-        latest_reply = Arel.sql(
-          "(SELECT MAX(replies.created_at) FROM messages replies " \
-          "WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL)"
-        )
-
         roots = Message.not_deleted
           .where(id: ThreadParticipation.where(user: current_user).select(:root_message_id))
           .where(channel_id: member_channels.select(:id))
           .where("messages.replies_count > 0")
           .includes(:user, :rich_text_content, channel: :users)
-          .select("messages.*", "#{latest_reply} AS last_reply_at")
+          .select("messages.*", LAST_REPLY_AT_SQL)
           .order(Arel.sql("last_reply_at DESC NULLS LAST"))
           .limit(WIDGET_LIMIT)
 
