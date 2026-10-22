@@ -37,7 +37,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 ### Prerequisites
 
-- Ruby 3.4.7 or higher
+- Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
 - Rails 8.1.0 or higher
 - SQLite3
 - Node.js and npm
