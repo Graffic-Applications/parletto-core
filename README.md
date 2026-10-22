@@ -24,7 +24,8 @@ The app started out with Hotwire/Stimulus views. Those Stimulus controllers have
 
 ### Prerequisites
 
-- **Ruby 3.4.7** (the version in `.ruby-version`). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/).
+- **Ruby 3.4.7** (the version in `.ruby-version`, used by CI and the Docker image, and the recommended local version). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/), for example `mise use ruby@3.4.7` or `rbenv install 3.4.7`. A newer Ruby, such as Homebrew's current `ruby` (4.0.x), also works for local development: `bundle install` succeeds with the committed `Gemfile.lock`.
+- **pkg-config** on macOS (`brew install pkg-config`). The `sqlite3` gem builds a native extension and `bundle install` fails without it.
 - **Node.js 18 or newer** with npm (Vite 5 needs it)
 - **SQLite 3** (preinstalled on macOS and most Linux distributions)
 - **Git**
