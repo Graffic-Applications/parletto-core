@@ -46,7 +46,7 @@ export const ForgotPasswordPage: React.FC = () => {
 
   if (success) {
     return (
-      <div className="flex-1 flex items-center justify-center p-8 bg-gray-50">
+      <div className="min-h-dvh flex-1 flex items-center justify-center p-8 bg-gray-50">
         <div className="w-full max-w-md">
           <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
             <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
@@ -70,7 +70,7 @@ export const ForgotPasswordPage: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 flex items-center justify-center p-8 bg-gray-50">
+    <div className="min-h-dvh flex-1 flex items-center justify-center p-8 bg-gray-50">
       <div className="w-full max-w-md">
         <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
           <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">

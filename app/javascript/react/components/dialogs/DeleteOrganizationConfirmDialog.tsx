@@ -31,20 +31,19 @@ export const DeleteOrganizationConfirmDialog: React.FC<
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogHeader>
-        <DialogTitle>
-          <div className="flex items-center gap-3 mb-4">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
             <div className="shrink-0 w-10 h-10 rounded-full bg-error/10 flex items-center justify-center">
               <Trash2 className="w-5 h-5 text-error" />
             </div>
-            <h2 className="text-xl font-semibold text-gray-900">
+            <DialogTitle className="text-xl font-semibold text-gray-900">
               Permanently Delete Organization
-            </h2>
+            </DialogTitle>
           </div>
-        </DialogTitle>
-      </DialogHeader>
-      <DialogContent>
+        </DialogHeader>
+
         <p className="text-gray-600 mb-4">
           This will permanently delete <strong>{organizationName}</strong> and
           all its contents, including channels, messages, and members. This

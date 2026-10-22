@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Organization } from "../../types";
-import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import api from "../../lib/api";
 import { getCSRFToken } from "../../lib/utils/csrf";
@@ -23,25 +22,19 @@ export const OnboardingOrganizationsPage: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch user's organizations
-        const orgsResponse = await organizationsService.list();
-        setOrganizations(orgsResponse.organizations);
-
-        // Fetch invited organizations - we'll need to make a direct API call
-        // since there's no service method for this yet
-        const invitationsResponse = await api.get<{
-          organizations: InvitedOrganization[];
-          invited_organizations: InvitedOrganization[];
+        // Fetch the user's organizations and pending invitations. This endpoint,
+        // unlike /api/v1/organizations, includes each organization's member_count.
+        const response = await api.get<{
+          organizations?: Organization[];
+          invited_organizations?: InvitedOrganization[];
         }>("/onboarding/organizations");
-        setInvitedOrganizations(
-          invitationsResponse.invited_organizations || [],
-        );
+        const userOrganizations = response.organizations || [];
+        const invited = response.invited_organizations || [];
+        setOrganizations(userOrganizations);
+        setInvitedOrganizations(invited);
 
         // If no organizations and no invitations, redirect to create
-        if (
-          orgsResponse.organizations.length === 0 &&
-          (invitationsResponse.invited_organizations || []).length === 0
-        ) {
+        if (userOrganizations.length === 0 && invited.length === 0) {
           navigate("/onboarding/organizations/create");
         }
       } catch (error) {
