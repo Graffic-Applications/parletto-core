@@ -14,7 +14,12 @@ module ChatApp
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets middleware tasks])
+
+    # Only fingerprinted assets keep the long public_file_server cache header;
+    # robots.txt, icons and error pages get a short one (see the class).
+    require_relative "../lib/middleware/public_file_cache_control"
+    config.middleware.insert_before ActionDispatch::Static, PublicFileCacheControl
 
     # Configuration for the application, engines, and railties goes here.
     #
