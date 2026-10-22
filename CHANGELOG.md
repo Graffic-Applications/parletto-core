@@ -14,6 +14,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
 - An organization dashboard on the landing page (`/`, `/channels`, `/organizations/:id`) instead of an automatic jump to #General. It has three widgets: unread channels and DMs (muted ones are left out), your recent mentions, and the threads you're in, newest reply first. Each entry links to its channel or thread, and the widgets refresh when new messages, mentions or thread replies arrive. The data comes from a new `GET /api/v1/dashboard` endpoint. Owner-customizable widgets come later.
 
+### Changed
+
+- Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added

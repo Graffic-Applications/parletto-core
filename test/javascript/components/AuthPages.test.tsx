@@ -1,0 +1,258 @@
+/**
+ * PCORE-15 (GH #8): the login, sign-up, forgot and reset password pages share
+ * AuthLayout. The redesign must keep every field, link and submit flow intact.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
+import { LoginPage } from "../../../app/javascript/react/components/pages/LoginPage";
+import { SignUpPage } from "../../../app/javascript/react/components/pages/SignUpPage";
+import { ForgotPasswordPage } from "../../../app/javascript/react/components/pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "../../../app/javascript/react/components/pages/ResetPasswordPage";
+import api from "../../../app/javascript/react/lib/api";
+
+jest.mock("../../../app/javascript/react/lib/api", () => ({
+  __esModule: true,
+  default: { postFormWithRedirect: jest.fn() },
+}));
+
+const mockRefreshUser = jest.fn().mockResolvedValue(undefined);
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ refreshUser: mockRefreshUser }),
+}));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const CurrentPath = () => {
+  const location = useLocation();
+  return <div data-testid="current-path">{location.pathname}</div>;
+};
+
+describe("auth pages", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    mockRefreshUser.mockClear();
+    (api.postFormWithRedirect as jest.Mock).mockReset();
+    fetchMock.mockReset();
+    global.fetch = fetchMock;
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const render = async (path: string) => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignUpPage />} />
+            <Route path="/passwords/new" element={<ForgotPasswordPage />} />
+            <Route path="/passwords/:token/edit" element={<ResetPasswordPage />} />
+            <Route path="*" element={<CurrentPath />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    });
+  };
+
+  const fill = async (selector: string, value: string) => {
+    const input = container.querySelector<HTMLInputElement>(selector)!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  const submit = async () => {
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+      // LoginPage yields a macrotask (queued after the request resolves) before refreshing the user
+      for (let i = 0; i < 2; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  };
+
+  const fieldNames = () =>
+    Array.from(container.querySelectorAll("input")).map((i) => i.getAttribute("name"));
+
+  const heading = () => container.querySelector("h1")?.textContent;
+  const linkHrefs = () =>
+    Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+  const submitButton = () => container.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const path = () => container.querySelector('[data-testid="current-path"]')?.textContent;
+  const sentForm = (): FormData => (api.postFormWithRedirect as jest.Mock).mock.calls[0][1];
+
+  describe("LoginPage", () => {
+    it("renders the login form inside the shared layout", async () => {
+      await render("/login");
+
+      expect(heading()).toBe("Login to Parletto");
+      expect(container.querySelector('[data-testid="auth-brand-panel"]')).not.toBeNull();
+      expect(fieldNames()).toEqual(["session[email]", "session[password]"]);
+      expect(submitButton()?.textContent).toBe("Login");
+      expect(linkHrefs()).toEqual(expect.arrayContaining(["/passwords/new", "/signup"]));
+    });
+
+    it("posts the credentials and opens the redirect target", async () => {
+      (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
+        response: { ok: true, status: 200 },
+        redirectUrl: "/organizations/1",
+      });
+      await render("/login");
+      await fill("#email", "  alice@example.com ");
+      await fill("#password", "password123");
+      await submit();
+
+      expect(api.postFormWithRedirect).toHaveBeenCalledWith(
+        "/login",
+        expect.any(FormData),
+        expect.anything(),
+      );
+      expect(sentForm().get("session[email]")).toBe("alice@example.com");
+      expect(sentForm().get("session[password]")).toBe("password123");
+      expect(mockRefreshUser).toHaveBeenCalled();
+      expect(path()).toBe("/organizations/1");
+    });
+
+    it("shows an error when the server bounces back to the login page", async () => {
+      (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
+        response: { ok: false, status: 302 },
+        redirectUrl: "/login",
+      });
+      await render("/login");
+      await fill("#email", "alice@example.com");
+      await fill("#password", "wrong");
+      await submit();
+
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "Try another email address or password.",
+      );
+      expect(heading()).toBe("Login to Parletto");
+    });
+  });
+
+  describe("SignUpPage", () => {
+    it("renders all four fields and the login link", async () => {
+      await render("/signup");
+
+      expect(heading()).toBe("Sign up for Parletto");
+      expect(fieldNames()).toEqual([
+        "user[name]",
+        "user[email]",
+        "user[password]",
+        "user[password_confirmation]",
+      ]);
+      expect(submitButton()?.textContent).toBe("Sign up");
+      expect(linkHrefs()).toContain("/login");
+      expect(container.textContent).not.toContain("signing up to join an organization");
+    });
+
+    it("explains invitations and sends the invitation token", async () => {
+      (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
+        response: { ok: false, status: 303 },
+        redirectUrl: "/onboarding/organizations/create",
+      });
+      await render("/signup?invitation_token=tok123");
+
+      expect(container.textContent).toContain("signing up to join an organization");
+
+      await fill("#name", " Pat ");
+      await fill("#email", "pat@example.com");
+      await fill("#password", "password123");
+      await fill("#password_confirmation", "password123");
+      await submit();
+
+      expect(api.postFormWithRedirect).toHaveBeenCalledWith("/users", expect.any(FormData));
+      const form = sentForm();
+      expect(form.get("user[name]")).toBe("Pat");
+      expect(form.get("user[email]")).toBe("pat@example.com");
+      expect(form.get("user[password]")).toBe("password123");
+      expect(form.get("user[password_confirmation]")).toBe("password123");
+      expect(form.get("invitation_token")).toBe("tok123");
+      expect(path()).toBe("/onboarding/organizations/create");
+    });
+  });
+
+  describe("ForgotPasswordPage", () => {
+    it("sends reset instructions and shows the confirmation", async () => {
+      fetchMock.mockResolvedValue({ ok: true });
+      await render("/passwords/new");
+
+      expect(heading()).toBe("Forgot your password?");
+      expect(fieldNames()).toEqual(["email_address"]);
+      expect(linkHrefs()).toContain("/login");
+
+      await fill("#email_address", "alice@example.com ");
+      await submit();
+
+      expect(fetchMock).toHaveBeenCalledWith("/passwords", expect.objectContaining({ method: "POST" }));
+      expect((fetchMock.mock.calls[0][1].body as FormData).get("email_address")).toBe(
+        "alice@example.com",
+      );
+      expect(heading()).toBe("Password Reset Sent");
+      expect(container.textContent).toContain("Password reset instructions sent");
+      const loginLinks = Array.from(container.querySelectorAll('a[href="/login"]'));
+      expect(loginLinks.map((a) => a.textContent)).toContain("Back to Login");
+    });
+
+    it("shows an error when the request fails", async () => {
+      fetchMock.mockResolvedValue({ ok: false });
+      await render("/passwords/new");
+      await fill("#email_address", "alice@example.com");
+      await submit();
+
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "Failed to send reset instructions. Please try again.",
+      );
+    });
+  });
+
+  describe("ResetPasswordPage", () => {
+    it("saves the new password and returns to login", async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ redirect_url: "/login" }),
+      });
+      await render("/passwords/abc/edit");
+
+      expect(heading()).toBe("Update your password");
+      expect(fieldNames()).toEqual(["password", "password_confirmation"]);
+
+      await fill("#password", "newpassword456");
+      await fill("#password_confirmation", "newpassword456");
+      await submit();
+
+      expect(fetchMock).toHaveBeenCalledWith("/passwords/abc", expect.objectContaining({ method: "PUT" }));
+      const body = fetchMock.mock.calls[0][1].body as FormData;
+      expect(body.get("password")).toBe("newpassword456");
+      expect(body.get("password_confirmation")).toBe("newpassword456");
+      expect(heading()).toBe("Login to Parletto");
+    });
+
+    it("shows server validation errors", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        json: async () => ({ errors: ["Passwords did not match."] }),
+      });
+      await render("/passwords/abc/edit");
+      await fill("#password", "a");
+      await fill("#password_confirmation", "b");
+      await submit();
+
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "Passwords did not match.",
+      );
+    });
+  });
+});

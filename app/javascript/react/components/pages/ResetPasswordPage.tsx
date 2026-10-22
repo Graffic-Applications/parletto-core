@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { FormField, Button, ErrorMessage } from "../ui";
+import { AuthLayout } from "../layout/AuthLayout";
 import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const ResetPasswordPage: React.FC = () => {
@@ -72,51 +74,54 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex-1 flex items-center justify-center p-8 bg-gray-50">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
-          <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
-            <h2 className="text-xl font-semibold">Update your password</h2>
-          </div>
-          <div className="p-6">
-            <ErrorMessage errors={error || []} variant="toast" />
+    <AuthLayout
+      title="Update your password"
+      subtitle="Choose a new password for your account."
+      footer={
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-medium text-gray-600 hover:text-parletto-plum"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Login
+        </Link>
+      }
+    >
+      <ErrorMessage errors={error || []} variant="toast" className="mb-5" />
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <FormField
-                label="New Password"
-                labelHtmlFor="password"
-                type="password"
-                id="password"
-                name="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="new-password"
-                placeholder="Enter new password"
-                maxLength={72}
-              />
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormField
+          label="New Password"
+          labelHtmlFor="password"
+          type="password"
+          id="password"
+          name="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          autoComplete="new-password"
+          placeholder="Enter new password"
+          maxLength={72}
+        />
 
-              <FormField
-                label="Confirm New Password"
-                labelHtmlFor="password_confirmation"
-                type="password"
-                id="password_confirmation"
-                name="password_confirmation"
-                value={passwordConfirmation}
-                onChange={(e) => setPasswordConfirmation(e.target.value)}
-                required
-                autoComplete="new-password"
-                placeholder="Repeat new password"
-                maxLength={72}
-              />
+        <FormField
+          label="Confirm New Password"
+          labelHtmlFor="password_confirmation"
+          type="password"
+          id="password_confirmation"
+          name="password_confirmation"
+          value={passwordConfirmation}
+          onChange={(e) => setPasswordConfirmation(e.target.value)}
+          required
+          autoComplete="new-password"
+          placeholder="Repeat new password"
+          maxLength={72}
+        />
 
-              <Button type="submit" disabled={submitting} className="w-full">
-                {submitting ? "Saving..." : "Save"}
-              </Button>
-            </form>
-          </div>
-        </div>
-      </div>
-    </div>
+        <Button type="submit" size="lg" disabled={submitting} className="w-full">
+          {submitting ? "Saving..." : "Save"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };
