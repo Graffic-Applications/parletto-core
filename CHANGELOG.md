@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - Typing indicators: channels, DMs and threads show "Ana is typing…" (or "Ana and Ben are typing…", "Several people are typing…") above the composer while other members are writing. Pings go over a new `TypingChannel` Action Cable channel, limited to channel members, and nothing is stored. An indicator disappears when that person sends, clears the composer, or stops typing for 5 seconds.
 - The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
+- An organization dashboard on the landing page (`/`, `/channels`, `/organizations/:id`) instead of an automatic jump to #General. It has three widgets: unread channels and DMs (muted ones are left out), your recent mentions, and the threads you're in, newest reply first. Each entry links to its channel or thread, and the widgets refresh when new messages, mentions or thread replies arrive. The data comes from a new `GET /api/v1/dashboard` endpoint. Owner-customizable widgets come later.
 
 ## [0.1.2] - 2026-10-22
 

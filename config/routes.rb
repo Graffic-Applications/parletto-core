@@ -149,6 +149,7 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
+      get "dashboard", to: "dashboard#show"
     end
   end
 
