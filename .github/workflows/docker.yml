@@ -2,7 +2,7 @@ name: Docker
 
 # Builds the production image from the Dockerfile.
 # Pushes to main and v* tags publish it to ghcr.io/grafficmedia/parletto-core.
-# Pull requests only build it (amd64, no push) to prove the Dockerfile still builds.
+# Pull requests only build it (no push) to prove the Dockerfile still builds.
 
 on:
   push:
@@ -26,11 +26,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-
-      # arm64 is built under emulation, so QEMU is only needed when publishing.
-      - name: Set up QEMU
-        if: github.event_name != 'pull_request'
-        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -58,7 +53,10 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
+          # amd64 only. A cold amd64+arm64 build with arm64 under QEMU was still running after
+          # 21 minutes on ubuntu-latest (PR #57), past the ~20 minute budget for this job.
+          # Once the repo is public, add arm64 with a native ubuntu-24.04-arm job instead of QEMU.
+          platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

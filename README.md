@@ -75,7 +75,7 @@ The `Dockerfile` builds a production image. The image runs Rails behind [Thruste
 
 ### Quick start with Docker Compose
 
-A prebuilt image is published to `ghcr.io/grafficmedia/parletto-core` for `linux/amd64` and `linux/arm64`, so you only need the compose file and the example settings:
+A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings:
 
 ```bash
 mkdir parletto && cd parletto
@@ -85,7 +85,7 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
 
-To build from source instead, run `docker compose up -d --build` in a clone of this repository.
+To build from source instead (for example on an arm64 host), run `docker compose up -d --build` in a clone of this repository.
 
 Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
