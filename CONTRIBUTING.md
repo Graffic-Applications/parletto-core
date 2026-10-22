@@ -4,7 +4,7 @@ Thank you for your interest in contributing to Parletto Core! This document prov
 
 ## Code of Conduct
 
-By participating in this project, you agree to maintain a respectful and inclusive environment for all contributors.
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you agree to uphold it. Report unacceptable behavior to graf@grafficmedia.com.
 
 ## Getting Started
 
@@ -136,7 +136,7 @@ CI runs on pull requests only (not on pushes to `main`), and every run uses up t
    git push origin feature/your-feature-name
    ```
 
-2. **Create a Pull Request** on GitHub with:
+2. **Create a Pull Request** on GitHub. The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) prefills the description; fill in:
 
    - Clear title and description
    - Reference any related issues
@@ -212,7 +212,8 @@ test/
 
 ## Getting Help
 
-- Open an issue for bugs or feature requests
+- Open an issue for bugs or feature requests, using the bug report or feature request template
+- Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in an issue
 - Ask questions in issue discussions
 - Review existing issues before creating new ones
 
