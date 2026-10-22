@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+### Added
+
+- The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added
