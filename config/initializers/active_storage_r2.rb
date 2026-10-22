@@ -11,5 +11,10 @@
 # These settings tell the AWS SDK to only calculate/validate checksums when
 # explicitly required, preventing the automatic CRC32 checksums that conflict
 # with the MD5 checksum Active Storage already sends.
+#
+# Only log when the r2 service is actually selected (see config/environments),
+# so local-disk installs don't see R2 in their boot logs.
 
-Rails.logger.info "[R2] Active Storage configured for R2 compatibility via storage.yml" if defined?(Rails.logger) && Rails.logger
+if Rails.application.config.active_storage.service&.to_sym == :r2 && Rails.logger
+  Rails.logger.info "[R2] Active Storage configured for R2 compatibility via storage.yml"
+end
