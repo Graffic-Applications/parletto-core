@@ -10,6 +10,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
 - robots.txt, icons, the web manifest and error pages are now cached for 5 minutes instead of a year, so changes reach browsers and CDNs quickly. Fingerprinted assets are still cached for a year, now marked `immutable`.
 
 ## [0.1.1] - 2026-10-22
