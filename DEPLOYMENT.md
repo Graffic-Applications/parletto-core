@@ -111,7 +111,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
 3. For SMTP and R2, create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
-To upgrade, `git pull` and run `docker compose up -d --build`. Migrations run when the container starts.
+To upgrade, run `docker compose pull && docker compose up -d`. If you build from source, `git pull` and run `docker compose up -d --build` instead. Migrations run when the container starts.
 
 ## Backups
 
