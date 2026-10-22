@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
+import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
 import { LoadingSpinner } from "../ui";
 import { AtSign, Hash, Lock, Plus, Search } from "lucide-react";
 
@@ -22,7 +23,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
-  const { unreadCounts } = useNotifications();
+  const { unreadCounts, organizationCounts } = useNotifications();
+  const totalUnread = Object.values(organizationCounts).reduce(
+    (sum, count) => sum + count,
+    0
+  );
+  useUnreadIndicator(totalUnread);
 
   // Match both legacy and new URL patterns
   const currentChannelId =
