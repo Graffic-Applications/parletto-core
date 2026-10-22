@@ -169,7 +169,7 @@ export const Message: React.FC<MessageProps> = ({
               />
             </span>
           </div>
-          <div className="message-prose">
+          <div className="message-prose min-w-0 break-words [overflow-wrap:anywhere]">
             {message.deleted ? (
               // Show deleted chip for everyone, but make it clickable for owners
               isOrganizationOwner ? (

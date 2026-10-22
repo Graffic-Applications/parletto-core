@@ -21,6 +21,7 @@ export const ImageDialog: React.FC<ImageDialogProps> = ({
   return (
     <Dialog open={!!imageUrl} onOpenChange={onClose}>
       <DialogContent
+        showClose={false}
         className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none overflow-hidden p-0 border-none bg-transparent shadow-none sm:rounded-none"
         onClick={closeOnBackdropClick}
       >

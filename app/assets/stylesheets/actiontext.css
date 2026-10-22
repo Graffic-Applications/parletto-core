@@ -92,6 +92,20 @@ trix-editor {
   overflow-x: hidden;
 }
 
+/* Keep the composer short on phones so messages stay visible with the
+   keyboard open; it still grows with content up to 40% of the viewport. */
+@media (max-width: 767px) {
+  trix-editor {
+    min-height: 2.75rem;
+    max-height: 40vh;
+    max-height: 40dvh;
+  }
+
+  trix-toolbar {
+    padding: 0.25rem 0.5rem;
+  }
+}
+
 trix-editor:focus {
   border: 2px solid var(--color-parletto-plum);
   outline: none;
@@ -168,6 +182,10 @@ trix-editor ol ol ol {
 }
 
 .trix-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
   background-color: #fff;
   padding: 0.5rem;
   border-radius: 0.25rem;
@@ -231,6 +249,9 @@ trix-editor
 trix-editor figure.attachment.attachment--preview img {
   display: block !important;
   max-width: 200px !important;
+  max-height: 8rem !important;
+  width: auto !important;
+  object-fit: contain;
   height: auto !important;
   border-radius: 0.5rem;
 }
@@ -245,6 +266,7 @@ trix-editor
 /* Limit image width in Trix editor */
 trix-editor img {
   max-width: 200px !important;
+  max-height: 8rem !important;
   height: auto !important;
 }
 

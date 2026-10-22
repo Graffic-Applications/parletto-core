@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isPrivate = channel.kind === "private_channel";
 
   return (
-    <div className="bg-white text-gray-900 p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
+    <div className="bg-white text-gray-900 px-4 py-3 md:p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
       <div className="flex items-center gap-2">
         {/* Back button - only show on mobile when onBack is provided */}
         {onBack && <BackButton onBack={onBack} />}

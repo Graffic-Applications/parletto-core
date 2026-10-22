@@ -180,7 +180,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   );
 
   return (
-    <div className="h-screen flex flex-col w-full">
+    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col w-full">
       <div className="flex flex-1 overflow-hidden relative">
         {/* Sidebar - Full width on mobile, fixed width on desktop */}
         <motion.div

@@ -294,7 +294,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       <>
         <div
           ref={containerRef}
-          className="flex-1 overflow-y-auto bg-white"
+          className="flex-1 overflow-y-auto overflow-x-hidden bg-white"
           id="messages"
         >
           {loadingOlder && (
