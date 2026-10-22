@@ -86,6 +86,23 @@ class LastOrganizationTest < ActionDispatch::IntegrationTest
     assert_equal new_org.id, @user.reload.last_organization_id
   end
 
+  test "creating a second organization during onboarding makes it the current organization" do
+    log_in
+    get organization_organization_root_path(@org1)
+    assert_equal @org1.id, session[:current_organization_id]
+
+    # Named so it sorts after the existing organizations in the name-ordered list
+    post onboarding_organizations_create_path, params: { organization: { name: "Zeta Org" } }, as: :json
+    assert_response :success
+    new_org = Organization.find(response.parsed_body["organization"]["id"])
+    @created_objects << new_org
+
+    get api_v1_organizations_path, as: :json
+    assert_response :success
+    assert_equal new_org.id, response.parsed_body["current_organization_id"]
+    assert_equal new_org.id, @user.reload.last_organization_id
+  end
+
   private
 
   def log_in
