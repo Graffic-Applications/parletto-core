@@ -13,7 +13,7 @@ export const useLongPress = ({
   delay = 500,
   threshold = 10,
 }: UseLongPressOptions) => {
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
   const isLongPressRef = useRef(false);
 
