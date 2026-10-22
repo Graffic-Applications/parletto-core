@@ -8,6 +8,12 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-10-22
+
+### Added
+
+- A Code of Conduct, a pull request template, a feature request issue template and an issue chooser for contributors.
+
 ### Fixed
 
 - `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
@@ -65,6 +71,7 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/grafficmedia/parletto-core/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/grafficmedia/parletto-core/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/grafficmedia/parletto-core/releases/tag/v0.1.0
