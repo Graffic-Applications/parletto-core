@@ -40,7 +40,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 - Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
 - Rails 8.1.0 or higher
 - SQLite3
-- Node.js and npm
+- Node.js 20.19+ or 22.12+ and npm (required by Vite 8; CI uses Node 20)
 - Git
 
 ## Development Workflow
