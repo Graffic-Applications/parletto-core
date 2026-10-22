@@ -1,4 +1,4 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useEffect } from "react";
 
 interface UseLongPressOptions {
   onLongPress: (e: TouchEvent | MouseEvent) => void;
@@ -6,6 +6,9 @@ interface UseLongPressOptions {
   delay?: number;
   threshold?: number; // Maximum distance the touch can move before canceling
 }
+
+// How long to swallow the compatibility click that follows a long press
+export const CLICK_SUPPRESS_MS = 600;
 
 export const useLongPress = ({
   onLongPress,
@@ -16,6 +19,40 @@ export const useLongPress = ({
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
   const isLongPressRef = useRef(false);
+  const isTouchPressRef = useRef(false);
+  const removeClickSuppressorRef = useRef<(() => void) | null>(null);
+
+  // After a long press fires, the browser may still synthesize mousedown/click
+  // on whatever is under the finger (e.g. the bottom sheet backdrop). Swallow
+  // the next click, until the next touch starts or a short timeout passes.
+  const suppressNextClick = useCallback(() => {
+    removeClickSuppressorRef.current?.();
+
+    const swallowClick = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      remove();
+    };
+    const remove = () => {
+      window.removeEventListener("click", swallowClick, true);
+      window.removeEventListener("touchstart", remove, true);
+      clearTimeout(timer);
+      removeClickSuppressorRef.current = null;
+    };
+    const timer = setTimeout(remove, CLICK_SUPPRESS_MS);
+
+    window.addEventListener("click", swallowClick, true);
+    window.addEventListener("touchstart", remove, true);
+    removeClickSuppressorRef.current = remove;
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      removeClickSuppressorRef.current?.();
+    },
+    []
+  );
 
   const start = useCallback(
     (e: TouchEvent | MouseEvent) => {
@@ -30,8 +67,11 @@ export const useLongPress = ({
       }
 
       isLongPressRef.current = false;
+      isTouchPressRef.current = "touches" in e;
 
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => {
+        timeoutRef.current = null;
         isLongPressRef.current = true;
         onLongPress(e);
       }, delay);
@@ -75,13 +115,23 @@ export const useLongPress = ({
       }
 
       startPosRef.current = null;
+      isTouchPressRef.current = false;
     },
     [onClick, threshold]
   );
 
   return {
     onTouchStart: (e: React.TouchEvent) => start(e.nativeEvent),
-    onTouchEnd: (e: React.TouchEvent) => clear(e.nativeEvent),
+    onTouchEnd: (e: React.TouchEvent) => {
+      if (isLongPressRef.current) {
+        // Cancel the compatibility mouse events (mousedown/click) that would
+        // otherwise land on whatever the long press just opened.
+        e.preventDefault();
+        suppressNextClick();
+      }
+      clear(e.nativeEvent);
+    },
+    onTouchCancel: (e: React.TouchEvent) => clear(e.nativeEvent, false),
     onTouchMove: (e: React.TouchEvent) => {
       // Cancel if moved too far
       if (startPosRef.current) {
@@ -95,6 +145,13 @@ export const useLongPress = ({
             clear(e.nativeEvent, false);
           }
         }
+      }
+    },
+    onContextMenu: (e: React.MouseEvent) => {
+      // A touch long press shows the native context menu on Android; keep it
+      // from covering ours. Desktop right-click is left alone.
+      if (isTouchPressRef.current) {
+        e.preventDefault();
       }
     },
     onMouseDown: (e: React.MouseEvent) => {
@@ -115,4 +172,3 @@ export const useLongPress = ({
     },
   };
 };
-

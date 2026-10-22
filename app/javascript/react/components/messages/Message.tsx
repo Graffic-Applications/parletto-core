@@ -108,8 +108,10 @@ export const Message: React.FC<MessageProps> = ({
 
   return (
     <>
+      {/* On touch, a long press opens the bottom sheet, so stop it from also
+          starting native text selection or the iOS callout */}
       <div
-        className={`flex gap-3 p-4 group relative hover:bg-gray-100 ${
+        className={`flex gap-3 p-4 group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
           isHighlighted ? "bg-gray-100" : ""
         }`}
         data-message-id={message.id}
