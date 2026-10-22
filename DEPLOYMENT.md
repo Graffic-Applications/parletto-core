@@ -105,7 +105,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 ## Docker Compose
 
-`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage`, a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial. For a server:
+`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial. For a server:
 
 1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
 2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
@@ -121,6 +121,15 @@ All data is in the storage volume. To make a consistent copy of the main databas
 docker exec parletto sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
 docker cp parletto:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
 ```
+
+These commands use the container name `parletto` from the README's `docker run` setup. Under Docker Compose the container is `<project>-web-1`, so run the Compose form from the directory with `docker-compose.yml` instead:
+
+```bash
+docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
+docker compose cp web:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
+```
+
+The README's [Back up and restore](README.md#back-up-and-restore) section has the restore steps for Compose.
 
 The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup. Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server.
 

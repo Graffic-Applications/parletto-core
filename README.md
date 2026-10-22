@@ -90,7 +90,7 @@ This runs the `latest` image, which is the newest release. To stay on a specific
 
 To build from source instead (for example on an arm64 host), run `docker compose up -d --build` in a clone of this repository.
 
-Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
+Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
 `public/robots.txt` asks search engines not to crawl the instance, so its login and signup pages stay out of search results. To allow crawling, change the file in a fork or mount your own over `/rails/public/robots.txt`.
 
@@ -103,6 +103,33 @@ docker compose pull && docker compose up -d
 Images are published only for releases. Each one is tagged with its version (for example `v1.2.0`) and `sha-<commit>`, and `latest` points at the newest release, so you can pin `image:` in `docker-compose.yml` to a version. Migrations run when the new container starts.
 
 **Versioning:** `vX.Y.Z` tags are stable releases and `latest` is the newest of them. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/grafficmedia/parletto-core/releases) for what changed before you pull.
+
+### Back up and restore
+
+Run these from the directory that holds `docker-compose.yml`. Compose names the container `<project>-web-1` (for example `parletto-web-1`), so use `docker compose exec` and `docker compose cp` with the service name `web` rather than `docker exec parletto`.
+
+To back up the main database while the app is running, make a consistent copy with SQLite's backup command and copy it out of the container:
+
+```bash
+mkdir -p backups
+docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
+docker compose cp web:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
+docker compose exec web rm /rails/storage/backup-$(date +%Y%m%d).sqlite3
+```
+
+Uploads stored on local disk are files in the same volume. To copy the whole volume, including uploads, run `docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d)`.
+
+To restore, stop the app, copy the backup into the volume, load it into `production.sqlite3`, and start the app again. Replace `backup-20250101.sqlite3` with your file:
+
+```bash
+docker compose stop web
+docker compose cp ./backups/backup-20250101.sqlite3 web:/rails/storage/restore.sqlite3
+docker compose run --rm --no-deps web sqlite3 /rails/storage/production.sqlite3 ".restore '/rails/storage/restore.sqlite3'"
+docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/restore.sqlite3*'
+docker compose start web
+```
+
+[DEPLOYMENT.md](DEPLOYMENT.md#backups) covers what else to back up.
 
 ### Manual setup with `docker run`
 
