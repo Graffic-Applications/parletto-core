@@ -1,1 +1,3 @@
-# See https://www.robotstxt.org/robotstxt.html for documentation on how to use the robots.txt file
+# A Parletto instance is a private workspace, so keep its login and signup pages out of search results. To change this, edit this static file in a fork or mount your own over /rails/public/robots.txt.
+User-agent: *
+Disallow: /
