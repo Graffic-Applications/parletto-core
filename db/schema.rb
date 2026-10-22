@@ -154,7 +154,7 @@ ActiveRecord::Schema[8.1].define(version: 2025_12_22_173550) do
 
   create_table "reactions", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.string "emoji"
+    t.string "emoji", null: false
     t.integer "message_id", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
