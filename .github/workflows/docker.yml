@@ -1,8 +1,10 @@
 name: Docker
 
-# Builds the production image from the Dockerfile.
+# Builds the production image from the Dockerfile, then boots it the way docker-compose.yml does
+# (entrypoint, db:prepare on a fresh storage volume, Thruster on port 80) and waits for /up to
+# return 200. Only an image that boots is published.
 # Pushes to main and v* tags publish it to ghcr.io/grafficmedia/parletto-core.
-# Pull requests only build it (no push) to prove the Dockerfile still builds.
+# Pull requests only build and boot it (no push).
 
 on:
   push:
@@ -49,7 +51,9 @@ jobs:
             type=sha
             type=ref,event=tag
 
-      - name: Build and push
+      # Builds the image and loads it into the local Docker engine for the smoke test below.
+      # The push step afterwards reuses this build from the builder's cache.
+      - name: Build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -58,8 +62,53 @@ jobs:
           # after 23 minutes (PR #57). Every Gemfile.lock change repeats the bundle install step.
           # Once the repo is public, add arm64 with a native ubuntu-24.04-arm job instead of QEMU.
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: parletto-core:smoke
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Same settings as the docker-compose.yml quickstart: .env.example's DISABLE_SSL=true, a fresh
+      # SECRET_KEY_BASE, SOLID_QUEUE_IN_PUMA from the compose file, and an empty storage volume so
+      # the entrypoint's db:prepare creates the SQLite databases from scratch.
+      - name: Boot the image and check /up
+        run: |
+          docker run -d --name parletto-smoke \
+            -e SECRET_KEY_BASE="$(openssl rand -hex 64)" \
+            -e DISABLE_SSL=true \
+            -e SOLID_QUEUE_IN_PUMA=true \
+            -v parletto_smoke_storage:/rails/storage \
+            -p 3000:80 \
+            parletto-core:smoke
+
+          deadline=$((SECONDS + 60))
+          while true; do
+            if curl -fsS --max-time 2 http://localhost:3000/up > /dev/null; then
+              echo "/up returned 200 after ${SECONDS}s"
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' parletto-smoke)" != "true" ]; then
+              echo "::error::The container exited before /up returned 200"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::/up did not return 200 within 60 seconds"
+              break
+            fi
+            sleep 2
+          done
+
+          docker ps -a --filter name=parletto-smoke
+          docker logs parletto-smoke
+          exit 1
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
