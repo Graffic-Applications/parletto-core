@@ -13,6 +13,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Typing indicators: channels, DMs and threads show "Ana is typing…" (or "Ana and Ben are typing…", "Several people are typing…") above the composer while other members are writing. Pings go over a new `TypingChannel` Action Cable channel, limited to channel members, and nothing is stored. An indicator disappears when that person sends, clears the composer, or stops typing for 5 seconds.
 - The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
 
+### Changed
+
+- Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added

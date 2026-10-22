@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import { FormField, Button, ErrorMessage } from "../ui";
+import { AuthLayout } from "../layout/AuthLayout";
 import { getCSRFToken } from "../../lib/utils/csrf";
 
 export const ForgotPasswordPage: React.FC = () => {
@@ -46,62 +48,62 @@ export const ForgotPasswordPage: React.FC = () => {
 
   if (success) {
     return (
-      <div className="min-h-dvh flex-1 flex items-center justify-center p-8 bg-gray-50">
-        <div className="w-full max-w-md">
-          <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
-            <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
-              <h2 className="text-xl font-semibold">Password Reset Sent</h2>
-            </div>
-            <div className="p-6">
-              <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
-                <p className="text-sm">
-                  Password reset instructions sent (if user with that email
-                  address exists).
-                </p>
-              </div>
-              <Button asChild className="w-full">
-                <Link to="/login">Back to Login</Link>
-              </Button>
-            </div>
-          </div>
+      <AuthLayout
+        title="Password Reset Sent"
+        subtitle="Check your inbox for a link to choose a new password."
+      >
+        <div className="flex flex-col items-center text-center">
+          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
+            <MailCheck className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <p className="mb-6 text-sm text-gray-700" role="status">
+            Password reset instructions sent (if user with that email address
+            exists).
+          </p>
+          <Button asChild size="lg" className="w-full">
+            <Link to="/login">Back to Login</Link>
+          </Button>
         </div>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="min-h-dvh flex-1 flex items-center justify-center p-8 bg-gray-50">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
-          <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
-            <h2 className="text-xl font-semibold">Forgot your password?</h2>
-          </div>
-          <div className="p-6">
-            <ErrorMessage errors={error || []} variant="toast" />
+    <AuthLayout
+      title="Forgot your password?"
+      subtitle="Enter your email and we'll send you a link to reset it."
+      footer={
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-medium text-gray-600 hover:text-parletto-plum"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Login
+        </Link>
+      }
+    >
+      <ErrorMessage errors={error || []} variant="toast" className="mb-5" />
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <FormField
-                label="Email Address"
-                labelHtmlFor="email_address"
-                type="email"
-                id="email_address"
-                name="email_address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoFocus
-                autoComplete="username"
-                placeholder="Enter your email address"
-                maxLength={72}
-              />
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormField
+          label="Email Address"
+          labelHtmlFor="email_address"
+          type="email"
+          id="email_address"
+          name="email_address"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          autoFocus
+          autoComplete="username"
+          placeholder="Enter your email address"
+          maxLength={72}
+        />
 
-              <Button type="submit" disabled={submitting} className="w-full">
-                {submitting ? "Sending..." : "Email reset instructions"}
-              </Button>
-            </form>
-          </div>
-        </div>
-      </div>
-    </div>
+        <Button type="submit" size="lg" disabled={submitting} className="w-full">
+          {submitting ? "Sending..." : "Email reset instructions"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };
