@@ -29,7 +29,9 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.2"
+# image_processing 2 no longer pulls in a backend; Active Storage defaults to vips
+gem "ruby-vips"
 
 # Rich text editor for Rails [https://guides.rubyonrails.org/action_text_overview.html]
 gem "actiontext"
@@ -73,8 +75,11 @@ group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
   gem "selenium-webdriver"
+
+  # minitest 6 moved minitest/mock into its own gem; our tests and railties require it
+  gem "minitest-mock"
 end
 
-gem "lucide-rails", "~> 0.7.1"
+gem "lucide-rails", "~> 0.7.4"
 
-gem "vite_rails", "~> 3.0"
+gem "vite_rails", "~> 3.11"
