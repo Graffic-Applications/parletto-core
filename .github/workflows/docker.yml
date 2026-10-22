@@ -53,8 +53,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          # amd64 only. A cold amd64+arm64 build with arm64 under QEMU was still running after
-          # 21 minutes on ubuntu-latest (PR #57), past the ~20 minute budget for this job.
+          # amd64 only. On ubuntu-latest with a cold cache, amd64 builds in about 4 minutes, but arm64
+          # under QEMU spent 11 minutes in bundle install alone and was still precompiling assets
+          # after 23 minutes (PR #57). Every Gemfile.lock change repeats the bundle install step.
           # Once the repo is public, add arm64 with a native ubuntu-24.04-arm job instead of QEMU.
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
