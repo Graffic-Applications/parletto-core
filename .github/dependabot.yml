@@ -20,6 +20,22 @@ updates:
       update-types:
       - minor
       - patch
+    # Lint/compile/test tooling majors usually have to move together
+    # (e.g. eslint + @eslint/js + globals, all @babel/* packages), so take
+    # them as one PR instead of one red PR per package.
+    dev-tooling-majors:
+      patterns:
+      - "eslint*"
+      - "@eslint/*"
+      - "globals"
+      - "typescript-eslint"
+      - "@babel/*"
+      - "jest*"
+      - "@jest/*"
+      - "babel-jest"
+      - "@types/*"
+      update-types:
+      - major
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
