@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Mobile fixes for forms and settings. Inputs are 16px on small screens, so iOS Safari no longer zooms on focus. Reloading `/user/settings/about` no longer 404s. The delete-organization dialog header no longer shows on the page. The member invite form and member list fit at 390px. The password pages fill the viewport. Onboarding shows the correct member count.
 - The mobile composer's send button now shows a paper-plane icon instead of one that looked like a warning triangle.
 - Boot logs no longer say "Active Storage configured for R2" on installs that store uploads on local disk. The note now appears only when the `r2` service is in use.
+- Asset builds (`assets:precompile`, `vite:build`) now stop within seconds with a clear error when `node_modules/.bin/vite` is missing. Previously `npx vite` could fall back to the vite_ruby binstub and call itself until the Docker VM ran out of memory. Vite now runs from `node_modules/.bin/vite` directly, and the Docker build no longer runs `npm ci` a second time during precompile.
 
 ## [0.1.1] - 2026-10-22
 

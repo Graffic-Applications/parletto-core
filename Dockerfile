@@ -54,8 +54,12 @@ RUN bundle exec bootsnap precompile -j 1 app/ lib/
 # Build Tailwind CSS before precompiling assets
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails tailwindcss:build
 
-# Precompiling assets for production without requiring secret RAILS_MASTER_KEY
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+# Precompiling assets for production without requiring secret RAILS_MASTER_KEY.
+# npm ci already ran above, so skip vite_ruby's second install. Fail fast if
+# node_modules has no vite: otherwise `npx vite` can resolve to the vite_ruby
+# binstub on PATH and recurse until the build runs out of memory.
+RUN test -x node_modules/.bin/vite || { echo "node_modules/.bin/vite is missing; did npm ci fail?" >&2; exit 1; } && \
+    SECRET_KEY_BASE_DUMMY=1 VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL=true ./bin/rails assets:precompile
 
 
 
