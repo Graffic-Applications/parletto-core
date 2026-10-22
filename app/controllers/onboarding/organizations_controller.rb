@@ -2,7 +2,7 @@ class Onboarding::OrganizationsController < ApplicationController
   before_action :require_login
 
   def index
-    @organizations = current_user.organizations.includes(:organization_memberships)
+    @organizations = current_user.organizations.includes(:organization_memberships).order(:name)
     user_organization_ids = @organizations.pluck(:id)
 
     @invited_organizations = Organization.joins(:organization_invitations)
@@ -145,7 +145,7 @@ class Onboarding::OrganizationsController < ApplicationController
     {
       id: organization.id,
       name: organization.name,
-      member_count: organization.organization_memberships.count,
+      member_count: organization.organization_memberships.size,
       is_member: user_organization_ids.include?(organization.id),
       created_at: organization.created_at.iso8601,
       updated_at: organization.updated_at.iso8601

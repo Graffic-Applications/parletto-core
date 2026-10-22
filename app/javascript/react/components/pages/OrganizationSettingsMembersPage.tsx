@@ -304,8 +304,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
           <div className="p-6">
             <form onSubmit={handleInvite} className="space-y-4">
-              <div className="flex gap-4">
-                <div className="flex-1">
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <div className="flex-1 min-w-0">
                   <label
                     htmlFor="email"
                     className="block text-sm font-medium text-gray-700 mb-2"
@@ -327,7 +327,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={inviting}
-                    className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full sm:w-auto bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {inviting ? "Sending..." : "Send Invitation"}
                   </button>
@@ -359,10 +359,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               return (
                 <div
                   key={member.id}
-                  className="px-6 py-4 flex items-center justify-between"
+                  className="px-6 py-4 flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-medium text-sm">
+                  <div className="flex items-center min-w-0">
+                    <div className="shrink-0 w-10 h-10 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-medium text-sm">
                       {member.photo_url ? (
                         <img
                           src={member.photo_url}
@@ -373,25 +373,27 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         <span>{member.name.charAt(0).toUpperCase()}</span>
                       )}
                     </div>
-                    <div className="ml-4">
-                      <div className="flex items-center">
-                        <h4 className="text-sm font-medium text-gray-900">
+                    <div className="ml-4 min-w-0">
+                      <div className="flex items-center min-w-0">
+                        <h4 className="text-sm font-medium text-gray-900 truncate">
                           {member.name}
                         </h4>
                         {isCurrentUser && (
-                          <span className="ml-2 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
+                          <span className="ml-2 shrink-0 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
                             You
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-gray-500">{member.email}</p>
+                      <p className="text-sm text-gray-500 truncate">
+                        {member.email}
+                      </p>
                       <p className="text-xs text-gray-400">
                         Joined {formatFullDate(member.joined_at)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex shrink-0 items-center space-x-3">
                     {/* Role Badge */}
                     <span
                       className={`px-3 py-1 text-xs font-medium rounded-full ${
@@ -495,10 +497,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               {pendingInvitations.map((invitation) => (
                 <div
                   key={invitation.id}
-                  className="px-6 py-4 flex items-center justify-between"
+                  className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                  <div className="flex items-center min-w-0">
+                    <div className="shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
                       <svg
                         className="w-5 h-5 text-yellow-600"
                         fill="none"
@@ -513,8 +515,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         ></path>
                       </svg>
                     </div>
-                    <div className="ml-4">
-                      <h4 className="text-sm font-medium text-gray-900">
+                    <div className="ml-4 min-w-0">
+                      <h4 className="text-sm font-medium text-gray-900 truncate">
                         {invitation.email}
                       </h4>
                       <p className="text-sm text-gray-500">
@@ -526,7 +528,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex shrink-0 items-center space-x-3 pl-14 sm:pl-0">
                     <span className="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
                       Pending
                     </span>
@@ -568,10 +570,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               {expiredInvitations.map((invitation) => (
                 <div
                   key={invitation.id}
-                  className="px-6 py-4 flex items-center justify-between"
+                  className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-error/10 rounded-full flex items-center justify-center">
+                  <div className="flex items-center min-w-0">
+                    <div className="shrink-0 w-10 h-10 bg-error/10 rounded-full flex items-center justify-center">
                       <svg
                         className="w-5 h-5 text-error"
                         fill="none"
@@ -586,8 +588,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         ></path>
                       </svg>
                     </div>
-                    <div className="ml-4">
-                      <h4 className="text-sm font-medium text-gray-900">
+                    <div className="ml-4 min-w-0">
+                      <h4 className="text-sm font-medium text-gray-900 truncate">
                         {invitation.email}
                       </h4>
                       <p className="text-sm text-gray-500">
@@ -599,7 +601,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex shrink-0 items-center space-x-3 pl-14 sm:pl-0">
                     <span className="px-3 py-1 text-xs font-medium bg-error/10 text-error rounded-full">
                       Expired
                     </span>

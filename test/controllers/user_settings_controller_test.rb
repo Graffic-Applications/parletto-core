@@ -12,6 +12,17 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "should get notifications" do
+    get user_settings_notifications_path
+    assert_response :success
+  end
+
+  # The About Me page is a React route; reloading it must render the app shell, not a 404.
+  test "should get about" do
+    get user_settings_about_path
+    assert_response :success
+  end
+
   test "should update user profile" do
     patch user_settings_path, params: {
       user: { name: "Updated Name", description: "New description" }
