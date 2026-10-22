@@ -4,6 +4,7 @@ import { messagesService } from "../../../lib/services/messages";
 import { Message } from "../../../types";
 import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
 import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
+import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -25,6 +26,10 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   setReplies,
 }) => {
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
+  const { clearDraft } = useDraft(
+    draftKey(organizationId, "thread", rootMessageId),
+    formRef
+  );
 
   // Setup editor shortcuts (Enter to submit) for the reply editor
   useEffect(() => {
@@ -91,6 +96,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
 
       return { success: response.success || false };
     },
+    onSuccess: clearDraft,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {

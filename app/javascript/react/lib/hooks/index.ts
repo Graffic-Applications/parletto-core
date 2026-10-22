@@ -2,6 +2,8 @@ export { useActionCable } from "./useActionCable";
 export type { UseActionCableOptions } from "./useActionCable";
 export { useBrowserNotifications } from "./useBrowserNotifications";
 export { useChannels, useDirectMessages } from "./useChannels";
+export { draftKey, useDraft } from "./useDraft";
+export type { UseDraftReturn } from "./useDraft";
 export { useFormErrors } from "./useFormErrors";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
 export { useOrganizationRole } from "./useOrganizationRole";

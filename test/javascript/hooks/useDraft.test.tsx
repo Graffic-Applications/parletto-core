@@ -1,0 +1,179 @@
+/**
+ * GH #15 / PCORE-22: unsent composer content is autosaved to localStorage,
+ * restored on mount and cleared after a successful send.
+ */
+import React, { act, useRef } from "react";
+import { createRoot, Root } from "react-dom/client";
+import {
+  DRAFT_SAVE_DELAY_MS,
+  draftKey,
+  serializeDraft,
+  useDraft,
+  UseDraftReturn,
+} from "../../../app/javascript/react/lib/hooks/useDraft";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type FakeTrix = HTMLElement & {
+  value: string;
+  editor: {
+    loadHTML: (html: string) => void;
+    getDocument: () => { toString: () => string; getLength: () => number };
+    setSelectedRange: jest.Mock;
+  };
+};
+
+/** Minimal stand-in for a Trix editor: loadHTML updates value and fires trix-change. */
+function attachFakeTrix(el: HTMLElement, initialHtml = "") {
+  const fake = el as FakeTrix;
+  if (fake.editor) return;
+  fake.value = initialHtml;
+  const text = () => {
+    const div = document.createElement("div");
+    div.innerHTML = fake.value;
+    return `${div.textContent ?? ""}\n`;
+  };
+  fake.editor = {
+    loadHTML: (html: string) => {
+      fake.value = html;
+      fake.dispatchEvent(new Event("trix-change", { bubbles: true }));
+    },
+    getDocument: () => ({ toString: text, getLength: () => text().length }),
+    setSelectedRange: jest.fn(),
+  };
+}
+
+const type = (editor: FakeTrix, html: string) => {
+  act(() => editor.editor.loadHTML(html));
+};
+
+describe("useDraft", () => {
+  const KEY = draftKey(1, "channel", 7);
+  let container: HTMLDivElement;
+  let root: Root;
+  let api: UseDraftReturn;
+
+  const Harness = ({ draftId }: { draftId: string | null }) => {
+    const formRef = useRef<HTMLFormElement>(null);
+    api = useDraft(draftId, formRef);
+    return (
+      <form ref={formRef}>
+        <trix-editor ref={(el) => el && attachFakeTrix(el)} />
+      </form>
+    );
+  };
+
+  const render = (draftId: string | null = KEY) =>
+    act(() => root.render(<Harness draftId={draftId} />));
+
+  const editor = () => container.querySelector("trix-editor") as FakeTrix;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    window.localStorage.clear();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    jest.useRealTimers();
+  });
+
+  it("builds keys per organization and channel or thread", () => {
+    expect(draftKey(3, "channel", 42)).toBe("draft:3:channel:42");
+    expect(draftKey(3, "thread", 9)).toBe("draft:3:thread:9");
+  });
+
+  it("saves the editor HTML after the debounce delay", () => {
+    render();
+    type(editor(), "<div>Hel</div>");
+    type(editor(), "<div>Hello</div>");
+
+    act(() => jest.advanceTimersByTime(DRAFT_SAVE_DELAY_MS - 1));
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    act(() => jest.advanceTimersByTime(1));
+    expect(window.localStorage.getItem(KEY)).toBe("<div>Hello</div>");
+  });
+
+  it("restores a saved draft into the editor on mount", () => {
+    window.localStorage.setItem(KEY, "<div>Unsent</div>");
+    render();
+
+    expect(editor().value).toBe("<div>Unsent</div>");
+    expect(editor().editor.setSelectedRange).toHaveBeenCalled();
+  });
+
+  it("removes the draft once the message is sent", () => {
+    window.localStorage.setItem(KEY, "<div>Unsent</div>");
+    render();
+
+    // useMessageSubmission empties the editor, then onSuccess clears the draft
+    act(() => editor().editor.loadHTML(""));
+    act(() => api.clearDraft());
+
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    act(() => jest.runAllTimers());
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("removes the draft when the editor is emptied", () => {
+    render();
+    type(editor(), "<div>Hi</div>");
+    act(() => jest.runAllTimers());
+    type(editor(), "<div><br></div>");
+    act(() => jest.runAllTimers());
+
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("flushes a pending save when the page is hidden", () => {
+    render();
+    type(editor(), "<div>Reloading</div>");
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+
+    expect(window.localStorage.getItem(KEY)).toBe("<div>Reloading</div>");
+  });
+
+  it("keeps drafts separate when switching channels", () => {
+    const other = draftKey(1, "channel", 8);
+    window.localStorage.setItem(other, "<div>For channel 8</div>");
+    render();
+    type(editor(), "<div>For channel 7</div>");
+
+    render(other);
+    expect(window.localStorage.getItem(KEY)).toBe("<div>For channel 7</div>");
+    expect(editor().value).toBe("<div>For channel 8</div>");
+
+    render(KEY);
+    expect(editor().value).toBe("<div>For channel 7</div>");
+  });
+
+  it("does nothing with a null key", () => {
+    window.localStorage.setItem(KEY, "<div>Unsent</div>");
+    render(null);
+    type(editor(), "<div>Typed</div>");
+    act(() => jest.runAllTimers());
+
+    expect(editor().value).toBe("<div>Typed</div>");
+    expect(window.localStorage.getItem(KEY)).toBe("<div>Unsent</div>");
+  });
+});
+
+describe("serializeDraft", () => {
+  it("drops attachments, keeping the text", () => {
+    const html =
+      '<div>Look<figure data-trix-attachment="{}"><img src="blob:x"></figure></div>';
+    expect(serializeDraft(html)).toBe("<div>Look</div>");
+  });
+
+  it("returns an empty string when only attachments or whitespace remain", () => {
+    expect(serializeDraft('<div><figure data-trix-attachment="{}"></figure></div>')).toBe("");
+    expect(serializeDraft("<div>&nbsp;<br></div>")).toBe("");
+  });
+});
