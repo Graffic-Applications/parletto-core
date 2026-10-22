@@ -3,6 +3,15 @@ require_relative "../config/environment"
 require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
 
+# Build the Vite test bundle once, here in the parent process, before the
+# parallel workers fork. vite_ruby's autoBuild lock only works inside one
+# process, so on a cold checkout every worker would start its own build.
+# Each build empties public/vite-test, so other workers would intermittently
+# find no manifest. The build is skipped when the bundle is already fresh.
+if ViteRuby.config.auto_build && !ViteRuby.instance.dev_server_running?
+  ViteRuby.commands.build || abort("Vite build for tests failed, see the log above")
+end
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
