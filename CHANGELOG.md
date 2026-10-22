@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to Parletto Core are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Docker images for each release are published as `ghcr.io/grafficmedia/parletto-core:vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-10-22
+
+First tagged release.
+
+### Added
+
+- Team chat with organizations, public channels, direct messages and threaded replies.
+- @mentions, emoji reactions, message editing with version history, and file attachments.
+- Real-time delivery over WebSockets (Action Cable with Solid Cable, no Redis needed).
+- Self-hosting with one command: `docker-compose.yml` and a prebuilt `linux/amd64` image on GHCR (`latest` for `main`, `sha-<commit>` and `vX.Y.Z` tags).
+- Uploads stored on local disk and served by the app when Cloudflare R2 is not configured.
+- Unsent message drafts are saved in the browser and restored when you come back.
+- URLs pasted or typed into the composer become links.
+- Parletto reopens the organization you last used after logging in, on a bare `/` and after creating a new organization.
+
+### Changed
+
+- The front end is now entirely React; the old Stimulus, Turbo and importmap code is gone.
+- Demo users are seeded only in development.
+- The old sign-up URL `/users/new` redirects to `/signup`.
+
+### Fixed
+
+- Saving an edited message, and live updates right after signing in.
+- Sending a message is blocked until its attachment uploads have finished.
+- Tapping beside an image closes the image dialog.
+- Reloading a thread URL opens the thread panel.
+- Production cache, queue and cable databases each use their own migrations.
+
+### Security
+
+- Sign-up is rate-limited like sign-in and password reset.
+- The Content Security Policy uses a random nonce per request instead of the session id.
+- Credential keys are excluded from Docker images.
+- CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
+
+[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/grafficmedia/parletto-core/releases/tag/v0.1.0

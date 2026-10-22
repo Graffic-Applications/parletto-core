@@ -156,6 +156,21 @@ bin/rubocop -a
 - [ ] No sensitive data committed
 - [ ] Commit messages are clear
 
+## Releasing
+
+Maintainers cut releases from `main`. Versions follow [Semantic Versioning](https://semver.org/), and there is no version file to bump: the tag is the version.
+
+1. **Update the changelog.** In a pull request, rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and update the compare links at the bottom. Merge it.
+2. **Tag the merge commit on `main` and push the tag:**
+
+   ```bash
+   git checkout main && git pull
+   git tag -a vX.Y.Z -m "vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+3. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z`. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+
 ## Project Structure
 
 ```

@@ -86,6 +86,8 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
 
+This runs the `latest` image. To stay on a release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.0`.
+
 To build from source instead (for example on an arm64 host), run `docker compose up -d --build` in a clone of this repository.
 
 Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
@@ -99,6 +101,8 @@ docker compose pull && docker compose up -d
 ```
 
 `latest` follows the `main` branch. Every image is also tagged `sha-<commit>`, and releases are tagged with their version (for example `v1.2.0`), so you can pin `image:` in `docker-compose.yml` to one of those. Migrations run when the new container starts.
+
+**Versioning:** `latest` tracks `main`; `vX.Y.Z` tags are stable releases. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/grafficmedia/parletto-core/releases) for what changed before you pull.
 
 ### Manual setup with `docker run`
 
