@@ -1,4 +1,5 @@
 import type { TrixEditorElement } from "../types/trix";
+import { insertLinkedUrl } from "./trixAutoLink";
 
 function isUrl(text: string): boolean {
   const hasProtocol =
@@ -26,16 +27,22 @@ export function handlePaste(
 
   const editor = editorElementWithTrix.editor;
   const selection = editor.getSelectedRange();
-
-  if (!selection || selection[0] === selection[1]) {
-    return;
-  }
+  if (!selection) return;
 
   const legacyClipboardData = (
     window as unknown as { clipboardData?: DataTransfer }
   ).clipboardData;
   const clipboardData = event.clipboardData || legacyClipboardData;
   if (!clipboardData) {
+    return;
+  }
+
+  // Nothing selected: a pasted bare URL is inserted as a link (GH #16).
+  if (selection[0] === selection[1]) {
+    if (insertLinkedUrl(editor, clipboardData.getData("text/plain"))) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
     return;
   }
 

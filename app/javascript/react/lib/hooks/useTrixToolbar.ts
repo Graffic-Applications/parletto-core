@@ -12,6 +12,7 @@ import {
   captureLinkInfo,
   showLinkPopover,
 } from "../utils/trixLinkPopover";
+import { attachAutoLinkListener } from "../utils/trixAutoLink";
 import { attachPasteListener } from "../utils/trixPasteHandler";
 
 export interface UseTrixToolbarOptions {
@@ -85,6 +86,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
 
       // Link paste handler
       attachPasteListener(editor);
+      attachAutoLinkListener(editor);
     };
 
     const editorWithTrix = editor as unknown as { editor?: unknown };
