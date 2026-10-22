@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 ### Fixed
 
 - iOS Safari 16.4–17.1 and Chrome 111–119 (older Android phones) can open Parletto again instead of getting a 406 "browser not supported" page.
+- `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
 
 ## [0.1.0] - 2026-10-22
 
