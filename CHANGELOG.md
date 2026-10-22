@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+### Fixed
+
+- `bin/setup` / `bin/rails db:seed` seed demo messages again (in General, Tech Talk, a thread and a DM) instead of leaving every channel empty.
+
 ## [0.1.1] - 2026-10-22
 
 ### Changed

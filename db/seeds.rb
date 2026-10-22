@@ -66,17 +66,17 @@ if Rails.env.development?
     end
   end
 
-  # Create sample messages
-  general_room = created_channels.find { |c| c.name == "General Discussion" }
+  # Create sample messages (skipped on re-runs so db:seed stays idempotent)
+  general_room = created_channels.find { |c| c.name == "General" }
   tech_room = created_channels.find { |c| c.name == "Tech Talk" }
 
-  if general_room && tech_room
+  if general_room && tech_room && !general_room.messages.exists?
     alice = created_users.find { |u| u.name == "Alice Johnson" }
     bob = created_users.find { |u| u.name == "Bob Smith" }
     charlie = created_users.find { |u| u.name == "Charlie Brown" }
 
     if alice && bob && charlie
-      # Messages for General Discussion (using ActionText format)
+      # Messages for General (using ActionText format)
       general_room.messages.create!([
         { user: alice, content: "<div>Hello everyone! Welcome to Parletto!</div>" },
         { user: bob, content: "<div>Hey Alice! This looks great!</div>" },
@@ -84,11 +84,25 @@ if Rails.env.development?
         { user: alice, content: "<div>You're welcome! Feel free to start chatting.</div>" }
       ])
 
-      # Messages for Tech Talk
+      # Messages for Tech Talk, with a short thread on the first one
       tech_room.messages.create!([
         { user: bob, content: "<div>Anyone working on Rails projects?</div>" },
         { user: alice, content: "<div>Yes! I'm learning Rails right now.</div>" },
         { user: charlie, content: "<div>I'm interested in learning more about web development.</div>" }
+      ])
+
+      thread_root = tech_room.messages.find_by!(user: bob, thread_root_id: nil)
+      tech_room.messages.create!([
+        { user: alice, thread_root: thread_root, content: "<div>Which Rails version are you on?</div>" },
+        { user: bob, thread_root: thread_root, content: "<div>Rails 8, with Hotwire for the frontend.</div>" },
+        { user: charlie, thread_root: thread_root, content: "<div>Nice, I'll give that a try.</div>" }
+      ])
+
+      # A direct message between Alice and Bob
+      dm = Channel.find_or_create_dm([ alice.id, bob.id ], organization)
+      dm.messages.create!([
+        { user: bob, content: "<div>Hi Alice, got a minute to review my PR?</div>" },
+        { user: alice, content: "<div>Sure, send me the link.</div>" }
       ])
     end
   end
