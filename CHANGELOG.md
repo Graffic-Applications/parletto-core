@@ -14,6 +14,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
 - An organization dashboard on the landing page (`/`, `/channels`, `/organizations/:id`) instead of an automatic jump to #General. It has three widgets: unread channels and DMs (muted ones are left out), your recent mentions, and the threads you're in, newest reply first. Each entry links to its channel or thread, and the widgets refresh when new messages, mentions or thread replies arrive. The data comes from a new `GET /api/v1/dashboard` endpoint. Owner-customizable widgets come later.
 
+### Fixed
+
+- The Mentions page only lists mentions from the organization you're in. It used to show mentions from every organization you belong to, with links that pointed at the wrong organization. Mentions in deleted messages, and in channels you've left or that were archived or deleted, are hidden too.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added

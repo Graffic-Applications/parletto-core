@@ -5,9 +5,15 @@ module Api
 
       before_action :require_login
       before_action :require_organization
+      before_action :require_organization_membership
 
       def index
+        member_channels = current_organization.channels.active
+          .where(id: current_user.channel_memberships.select(:channel_id))
         mentions = current_user.mentions
+          .joins(:message)
+          .merge(Message.not_deleted)
+          .where(messages: { channel_id: member_channels.select(:id) })
           .includes(message: [ :channel, :user ])
           .order(created_at: :desc)
           .limit(50)
