@@ -13,8 +13,8 @@ By participating in this project, you agree to maintain a respectful and inclusi
 1. **Fork and clone the repository:**
 
    ```bash
-   git clone https://github.com/your-username/rails-start.git
-   cd rails-start
+   git clone https://github.com/your-username/parletto-core.git
+   cd parletto-core
    ```
 
 2. **Set up your development environment:**
@@ -163,7 +163,7 @@ app/
   ├── controllers/     # Application controllers
   ├── models/          # ActiveRecord models
   ├── views/           # ERB templates
-  ├── javascript/      # Stimulus controllers and JS
+  ├── javascript/      # React app (react/) and front-end code
   ├── channels/        # Action Cable channels
   ├── mailers/         # Email templates
   └── services/        # Service objects
@@ -171,8 +171,7 @@ app/
 config/
   ├── routes.rb        # Application routes
   ├── database.yml     # Database configuration
-  ├── cable.yml        # Action Cable configuration
-  └── deploy.yml       # Kamal deployment config
+  └── cable.yml        # Action Cable configuration
 
 db/
   ├── migrate/         # Database migrations

@@ -11,7 +11,6 @@ alwaysApply: true
 
 - `data-*` attributes: `querySelector('[data-message-id="123"]')`
 - IDs: `getElementById('messages')`
-- Stimulus targets: `this.messagesTarget`
 - Semantic HTML: `querySelector('input[name="message[content]"]')`
 
 ## Don't

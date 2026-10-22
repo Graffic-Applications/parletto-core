@@ -231,4 +231,4 @@ Or configure a Worker route in the dashboard:
 ### Development vs Production
 
 - **Development**: can fall back to local storage or presigned URLs if CDN host isn't configured
-- **Production**: must have `r2`, `r2_user_photos`, and `asset_cookie` fully configured
+- **Production**: uses local disk unless `r2.bucket` is set; the CDN URLs and Worker are used only when `asset_cookie.cdn_host` is set
