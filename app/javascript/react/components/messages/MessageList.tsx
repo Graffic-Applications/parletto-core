@@ -35,6 +35,8 @@ import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 interface MessageListProps {
   channelId: number;
   currentUserId?: number;
+  // Thread root from the URL; its panel is opened on mount and whenever it changes
+  threadRootId?: number;
   onMessageClick?: (messageId: number) => void;
 }
 
@@ -48,7 +50,7 @@ interface ThreadPanelState {
 }
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
-  ({ channelId, currentUserId }, ref) => {
+  ({ channelId, currentUserId, threadRootId }, ref) => {
     const {
       messages,
       setMessages,
@@ -72,6 +74,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       useState<ThreadPanelState | null>(null);
 
     const containerRef = useRef<HTMLDivElement>(null);
+    // Incremented on every thread open so a slow response can't replace a newer thread
+    const threadRequestRef = useRef(0);
     const { ref: topSentinelRef, inView } = useInView({
       threshold: 0,
       rootMargin: "80px",
@@ -145,11 +149,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Handle opening thread panel
     const handleViewThread = async (messageId: number) => {
+      const requestId = ++threadRequestRef.current;
       try {
         // Ensure asset cookie is set before loading thread (which includes root message and replies)
         // This prevents race conditions where images fail to load
         await issueAssetCookie();
+        // The thread endpoint returns the root message itself, so this works even
+        // when the root is older than the loaded page of channel messages
         const response = await messagesService.thread(channelId, messageId);
+        if (requestId !== threadRequestRef.current) return;
         if (response.success && response.root_message && response.replies) {
           // Update context state
           openThread(channelId, response.root_message.id);
@@ -165,9 +173,20 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
 
+    // Open the thread from the URL. This lives here rather than in the page so it
+    // runs once the list is mounted, which on a hard reload is only after the
+    // channel has loaded.
+    useEffect(() => {
+      if (threadRootId) {
+        handleViewThread(threadRootId);
+      }
+    }, [channelId, threadRootId]);
+
     // Handle closing thread panel
     const handleCloseThread = useCallback(() => {
       if (!threadPanelState) return;
+      // Drop any thread request still in flight
+      threadRequestRef.current++;
 
       // Update context state
       closeThread();

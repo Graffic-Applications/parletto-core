@@ -60,6 +60,12 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
   const isMobile = window.innerWidth < 768;
 
+  // useMessages only reads initialMessages on mount; when another thread is
+  // opened into this panel, replace the replies with the new thread's
+  useEffect(() => {
+    setReplies(initialReplies);
+  }, [initialReplies, setReplies]);
+
   const { panelWidth } = useThreadPanelResize({ panelRef, isMobile });
   useThreadPanelUrl({ channelId, rootMessageId: rootMessage.id });
 
