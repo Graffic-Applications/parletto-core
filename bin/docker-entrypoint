@@ -5,4 +5,5 @@ if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
 fi
 
-exec "${@}"
+echo "deliberately broken entrypoint (PCORE-43 experiment)" >&2
+exit 1
