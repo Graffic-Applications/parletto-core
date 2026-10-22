@@ -3,14 +3,25 @@ name: Docker
 # Builds the production image from the Dockerfile, then boots it the way docker-compose.yml does
 # (entrypoint, db:prepare on a fresh storage volume, Thruster on port 80) and waits for /up to
 # return 200. Only an image that boots is published.
-# Pushes to main and v* tags publish it to ghcr.io/grafficmedia/parletto-core.
-# Pull requests only build and boot it (no push).
+# Only v* release tags publish it to ghcr.io/grafficmedia/parletto-core, as vX.Y.Z, sha-<commit>
+# and latest, so latest is always the newest release. Pushes to main do not build an image.
+# Pull requests that touch the image's inputs (paths below) only build and boot it (no push).
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
   pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - Gemfile
+      - Gemfile.lock
+      - package.json
+      - package-lock.json
+      - docker-compose*.yml
+      - config/**
+      - bin/docker*
+      - .github/workflows/docker.yml
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -40,14 +51,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # latest for main, sha-<short> for every commit, and the git tag for releases.
+      # The git tag (vX.Y.Z), sha-<short> and latest. Only v* tags push, so latest is the newest release.
       - name: Compute image tags
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/grafficmedia/parletto-core
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha
             type=ref,event=tag
 

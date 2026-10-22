@@ -8,9 +8,16 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-10-22
+
+### Changed
+
+- Docker images are published only for release tags; `latest` now tracks the newest release.
+
 ### Fixed
 
 - iOS Safari 16.4–17.1 and Chrome 111–119 (older Android phones) can open Parletto again instead of getting a 406 "browser not supported" page.
+- On phones, the long-press message menu (reply in thread, react, edit, delete) now stays open after the finger lifts.
 
 ## [0.1.0] - 2026-10-22
 
@@ -48,5 +55,6 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/grafficmedia/parletto-core/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/grafficmedia/parletto-core/releases/tag/v0.1.0
