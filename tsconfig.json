@@ -21,10 +21,9 @@
     "noFallthroughCasesInSwitch": true,
 
     /* Path aliases */
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["app/javascript/react/*"],
-      "utils/*": ["app/javascript/utils/*"]
+      "@/*": ["./app/javascript/react/*"],
+      "utils/*": ["./app/javascript/utils/*"]
     }
   },
   "include": ["app/javascript/react/**/*", "app/javascript/entrypoints/**/*"],

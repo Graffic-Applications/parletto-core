@@ -26,7 +26,7 @@ export const ChannelNewForm: React.FC = () => {
   const [showEmpty, setShowEmpty] = useState(false);
   const [createdChannelId, setCreatedChannelId] = useState<number | null>(null);
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
