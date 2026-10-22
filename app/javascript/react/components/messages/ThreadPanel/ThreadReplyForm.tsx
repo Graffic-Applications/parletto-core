@@ -5,6 +5,8 @@ import { Message } from "../../../types";
 import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
 import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
+import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
+import { TypingIndicator } from "../TypingIndicator";
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -30,6 +32,11 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     draftKey(organizationId, "thread", rootMessageId),
     formRef
   );
+  const typingUsers = useTypingIndicator({
+    channelId,
+    threadRootId: rootMessageId,
+    containerRef: formRef,
+  });
 
   // Setup editor shortcuts (Enter to submit) for the reply editor
   useEffect(() => {
@@ -111,7 +118,8 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   const maxFileSizeMB = 5;
 
   return (
-    <div className="border-t border-gray-200 p-0 shrink-0">
+    <div className="relative border-t border-gray-200 p-0 shrink-0">
+      <TypingIndicator users={typingUsers} />
       <form
         ref={formRef}
         action={formAction}

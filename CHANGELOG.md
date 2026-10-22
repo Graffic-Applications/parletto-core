@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [Unreleased]
 
+### Added
+
+- Typing indicators: channels, DMs and threads show "Ana is typing…" (or "Ana and Ben are typing…", "Several people are typing…") above the composer while other members are writing. Pings go over a new `TypingChannel` Action Cable channel, limited to channel members, and nothing is stored. An indicator disappears when that person sends, clears the composer, or stops typing for 5 seconds.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added
