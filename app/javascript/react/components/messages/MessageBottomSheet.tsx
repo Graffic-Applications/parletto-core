@@ -33,6 +33,9 @@ interface MessageBottomSheetProps {
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂"];
 
+// Backdrop clicks this soon after opening come from the opening long press
+export const BACKDROP_CLICK_GUARD_MS = 300;
+
 export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   message,
   currentUserId,
@@ -60,6 +63,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const dragStartY = useRef(0);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const openedAtRef = useRef(0);
 
   const canEdit = currentUserId === message.user_id;
   const isRootMessage = message.thread_root_id === null;
@@ -224,6 +228,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       // Opening: reset closing state, make visible, and start opening animation
       setIsClosing(false);
       setIsVisible(true);
+      openedAtRef.current = Date.now();
       document.body.style.overflow = "hidden";
       // Trigger animation after DOM is ready
       const timer = setTimeout(() => {
@@ -367,6 +372,10 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
             : 0,
         }}
         onClick={() => {
+          // Ignore the click synthesized from the long press that opened us
+          if (Date.now() - openedAtRef.current < BACKDROP_CLICK_GUARD_MS) {
+            return;
+          }
           // Start closing animation
           setIsClosing(true);
           setIsAnimating(false);
