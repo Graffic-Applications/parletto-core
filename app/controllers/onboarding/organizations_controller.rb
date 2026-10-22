@@ -105,6 +105,7 @@ class Onboarding::OrganizationsController < ApplicationController
 
       # Set as current organization
       remember_current_organization(@organization)
+      session.delete(:last_channel_id) # The last channel belongs to the previous organization
 
       respond_to do |format|
         format.html do

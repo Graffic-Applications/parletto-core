@@ -56,42 +56,23 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
         },
       );
 
-      if (response.status === 302 || response.status === 303) {
-        const locationPath = redirectUrl || "";
+      if (
+        response.ok ||
+        response.status === 302 ||
+        response.status === 303
+      ) {
+        const newOrganizationId = (
+          data as { organization?: { id?: number } } | undefined
+        )?.organization?.id;
         await refreshOrganizations();
-        // After creating organization, navigate to organization-scoped URL
-        const orgResponse = await organizationsService.list();
-        if (orgResponse.organizations.length > 0) {
-          const orgId = orgResponse.organizations[0].id;
-          navigate(`/organizations/${orgId}`);
-        } else {
-          navigate(locationPath || "/");
-        }
-      } else if (response.ok) {
-        if (
-          data &&
-          typeof data === "object" &&
-          "success" in data &&
-          "organization" in data
-        ) {
-          const dataObj = data as {
-            success?: boolean;
-            organization?: { id?: number };
-          };
-          if (dataObj.success && dataObj.organization?.id) {
-            // Navigate to the newly created organization
-            navigate(`/organizations/${dataObj.organization.id}`);
-          }
-        }
-        await refreshOrganizations();
-        // Navigate to the newly created organization
-        const orgResponse = await organizationsService.list();
-        if (orgResponse.organizations.length > 0) {
-          const orgId = orgResponse.organizations[0].id;
-          navigate(`/organizations/${orgId}`);
-        } else {
-          navigate("/");
-        }
+        // Open the organization that was just created. The server has already
+        // made it the current one; never fall back to the first organization in
+        // the (name-ordered) list, or the route guard switches back to it.
+        navigate(
+          newOrganizationId
+            ? `/organizations/${newOrganizationId}`
+            : redirectUrl || "/",
+        );
       } else {
         await handleCreateError(response);
       }
