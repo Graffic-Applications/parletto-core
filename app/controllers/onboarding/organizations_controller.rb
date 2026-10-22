@@ -66,8 +66,7 @@ class Onboarding::OrganizationsController < ApplicationController
     if invitation && !invitation.expired?
       if invitation.accept!(current_user)
         # Set as current organization
-        session[:current_organization_id] = invitation.organization.id
-        @current_organization = invitation.organization
+        remember_current_organization(invitation.organization)
 
         respond_to do |format|
           format.html do
@@ -105,8 +104,7 @@ class Onboarding::OrganizationsController < ApplicationController
       @organization.organization_memberships.create!(user: current_user, role: "owner")
 
       # Set as current organization
-      session[:current_organization_id] = @organization.id
-      @current_organization = @organization
+      remember_current_organization(@organization)
 
       respond_to do |format|
         format.html do

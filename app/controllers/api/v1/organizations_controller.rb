@@ -6,7 +6,10 @@ module Api
 
       def index
         organizations = current_user.organizations.order(:name)
-        render json: { organizations: organizations.map { |o| organization_json(o) } }
+        render json: {
+          organizations: organizations.map { |o| organization_json(o) },
+          current_organization_id: session[:current_organization_id]
+        }
       end
 
       def show
@@ -25,7 +28,7 @@ module Api
           )
 
           # Set as current organization
-          session[:current_organization_id] = organization.id
+          remember_current_organization(organization)
           session.delete(:last_channel_id) # Clear last channel when creating new organization
 
           render json: { success: true, organization: organization_json(organization) }

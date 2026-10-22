@@ -7,7 +7,10 @@ import {
 
 export const organizationsService = {
   list: () =>
-    api.get<{ organizations: Organization[] }>("/api/v1/organizations"),
+    api.get<{
+      organizations: Organization[];
+      current_organization_id: number | null;
+    }>("/api/v1/organizations"),
 
   show: (id: number) =>
     api.get<{ organization: Organization }>(`/api/v1/organizations/${id}`),

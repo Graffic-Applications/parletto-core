@@ -47,6 +47,45 @@ class LastOrganizationTest < ActionDispatch::IntegrationTest
     assert_equal @org1.id, session[:current_organization_id]
   end
 
+  test "organizations index returns the current organization id" do
+    log_in
+    get organization_organization_root_path(@org2)
+
+    get api_v1_organizations_path, as: :json
+    assert_response :success
+    assert_equal @org2.id, response.parsed_body["current_organization_id"]
+  end
+
+  test "organizations index falls back to the last organization in a fresh session" do
+    log_in
+    get organization_organization_root_path(@org2)
+    log_out_and_start_fresh
+
+    log_in
+    get api_v1_organizations_path, as: :json
+    assert_equal @org2.id, response.parsed_body["current_organization_id"]
+  end
+
+  test "creating an organization through the API records it as the last organization" do
+    log_in
+
+    post api_v1_organizations_path, params: { organization: { name: "Org Three" } }, as: :json
+    assert_response :success
+    new_org = Organization.find(response.parsed_body["organization"]["id"])
+    @created_objects << new_org
+    assert_equal new_org.id, @user.reload.last_organization_id
+  end
+
+  test "creating an organization during onboarding records it as the last organization" do
+    log_in
+
+    post onboarding_organizations_create_path, params: { organization: { name: "Org Four" } }, as: :json
+    assert_response :success
+    new_org = Organization.find(response.parsed_body["organization"]["id"])
+    @created_objects << new_org
+    assert_equal new_org.id, @user.reload.last_organization_id
+  end
+
   private
 
   def log_in
