@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { organizationsService } from "../lib/services/organizations";
+import { pickDefaultOrganization } from "../lib/utils/defaultOrganization";
 import { LoadingSpinner } from "./ui";
 
 interface OrganizationRouteGuardProps {
@@ -29,6 +30,7 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
         // Fetch user's organizations
         const response = await organizationsService.list();
         const organizations = response.organizations;
+        const currentOrganizationId = response.current_organization_id;
 
         // If no organizations exist, redirect to onboarding
         if (organizations.length === 0) {
@@ -49,21 +51,27 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
             setLoading(false);
             return;
           } else {
-            // Invalid organization ID, redirect to first available organization
-            const firstOrg = organizations[0];
+            // Invalid organization ID, redirect to the current (or first) organization
+            const defaultOrg = pickDefaultOrganization(
+              organizations,
+              currentOrganizationId
+            )!;
             const currentPath = location.pathname;
             // Replace organizationId in path with valid one
             const newPath = currentPath.replace(
               `/organizations/${organizationId}`,
-              `/organizations/${firstOrg.id}`
+              `/organizations/${defaultOrg.id}`
             );
             navigate(newPath, { replace: true });
             return;
           }
         } else {
           // No organizationId in URL - backward compatibility
-          // Try to get from session (via API) or use first organization
-          const firstOrg = organizations[0];
+          // Use the session's current organization, or the first one
+          const defaultOrg = pickDefaultOrganization(
+            organizations,
+            currentOrganizationId
+          )!;
 
           // Get current path and add organization ID
           const currentPath = location.pathname;
@@ -71,28 +79,30 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
           let newPath: string;
 
           if (currentPath === "/") {
-            newPath = `/organizations/${firstOrg.id}`;
+            newPath = `/organizations/${defaultOrg.id}`;
           } else if (currentPath.startsWith("/channels/")) {
             // /channels/:id -> /organizations/:orgId/channels/:id
-            newPath = `/organizations/${firstOrg.id}${currentPath}`;
+            newPath = `/organizations/${defaultOrg.id}${currentPath}`;
           } else if (currentPath.startsWith("/dms/")) {
             // /dms/new -> /organizations/:orgId/dms/new
-            newPath = `/organizations/${firstOrg.id}${currentPath}`;
+            newPath = `/organizations/${defaultOrg.id}${currentPath}`;
           } else if (currentPath === "/mentions") {
-            newPath = `/organizations/${firstOrg.id}/mentions`;
+            newPath = `/organizations/${defaultOrg.id}/mentions`;
           } else if (currentPath.startsWith("/organizations/")) {
-            // Already has /organizations/ but no valid ID, replace with first org
+            // Already has /organizations/ but no valid ID, replace with default org
             newPath = currentPath.replace(
               /^\/organizations\/\d+/,
-              `/organizations/${firstOrg.id}`
+              `/organizations/${defaultOrg.id}`
             );
           } else {
             // Unknown path, redirect to org root
-            newPath = `/organizations/${firstOrg.id}`;
+            newPath = `/organizations/${defaultOrg.id}`;
           }
 
-          // Switch backend session and navigate
-          await organizationsService.switch(firstOrg.id);
+          // Switch backend session (unless already there) and navigate
+          if (defaultOrg.id !== currentOrganizationId) {
+            await organizationsService.switch(defaultOrg.id);
+          }
           navigate(newPath, { replace: true });
           // Don't set isValid here since we're redirecting
           return;
@@ -103,13 +113,16 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
         try {
           const response = await organizationsService.list();
           if (response.organizations.length > 0) {
-            const firstOrg = response.organizations[0];
+            const defaultOrg = pickDefaultOrganization(
+              response.organizations,
+              response.current_organization_id
+            )!;
             const currentPath = location.pathname;
             const newPath = currentPath.replace(
               /\/organizations\/\d+/,
-              `/organizations/${firstOrg.id}`
+              `/organizations/${defaultOrg.id}`
             );
-            navigate(newPath || `/organizations/${firstOrg.id}`, {
+            navigate(newPath || `/organizations/${defaultOrg.id}`, {
               replace: true,
             });
           } else {
