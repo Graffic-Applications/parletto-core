@@ -27,6 +27,7 @@ class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
     sleep 1
     assert_no_selector "trix-editor figure", wait: 0
     assert_equal 0, evaluate_script(%(document.querySelector("trix-editor").editor.getDocument().getAttachments().length))
+    # Only DELETE /organizations/:id/files/:id purges it
     wait_until { !ActiveStorage::Blob.exists?(blob.id) }
   end
 
