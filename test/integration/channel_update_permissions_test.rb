@@ -127,6 +127,26 @@ class ChannelUpdatePermissionsTest < ActionDispatch::IntegrationTest
     assert_equal "bruno-public", @public_channel.reload.name
   end
 
+  # PCORE-110: the channel header hides "Add people" using this flag
+  test "GET /channels/:id reports can_add_members matching what PATCH allows" do
+    expectations = {
+      [ @bruno, @public_channel ] => true,
+      [ @bruno, @private_channel ] => false,
+      [ @olive, @private_channel ] => true,
+      [ @user, @private_channel ] => true,
+      [ @bruno, @dm ] => false,
+      [ @user, @group_dm ] => false
+    }
+
+    expectations.each do |(user, channel), expected|
+      log_in_as user
+      get "/api/v1/channels/#{channel.id}", as: :json
+      assert_response :success
+      assert_equal expected, response.parsed_body.dig("channel", "can_add_members"),
+        "#{user.name} in #{channel.name}"
+    end
+  end
+
   test "the post-create Add People flow still works for a new private channel" do
     log_in_as @bruno
     post api_v1_channels_path, params: { channel: { name: "bruno-new", private: "1" } }, as: :json

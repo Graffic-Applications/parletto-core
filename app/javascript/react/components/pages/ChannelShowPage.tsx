@@ -12,6 +12,8 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
+import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
+import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
@@ -38,6 +40,8 @@ export const ChannelShowPage: React.FC = () => {
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
+  const [showMembersDialog, setShowMembersDialog] = useState(false);
+  const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
 
   const {
     data: channelData,
@@ -148,6 +152,21 @@ export const ChannelShowPage: React.FC = () => {
   // Note: We could also check if user is the creator, but created_by_id is not in the API response
   const isOwner = userRole === "owner";
   const canDelete = channel ? channel.name !== "General" && isOwner : false;
+  // The server decides: never for DMs, creator or owner for private channels
+  const canAddPeople = !!channel?.can_add_members;
+
+  // Only fetched while one of the dialogs needs it (shared with the members
+  // dialog's query)
+  const { data: channelMembers = [] } = useQuery({
+    queryKey: ["channelMembers", channelId],
+    queryFn: () => channelsService.members(channelId),
+    enabled: !!channelId && showAddPeopleDialog,
+  });
+
+  const openAddPeople = () => {
+    setShowMembersDialog(false);
+    setShowAddPeopleDialog(true);
+  };
 
   const unarchiveMutation = useMutation({
     mutationFn: () => channelsService.unarchive(channelId),
@@ -294,10 +313,35 @@ export const ChannelShowPage: React.FC = () => {
         onToggleMute={() => toggleMuteMutation.mutate()}
         onLeave={() => leaveMutation.mutate()}
         onDelete={() => setShowChoiceDialog(true)}
+        onShowMembers={() => setShowMembersDialog(true)}
+        onAddPeople={canAddPeople ? openAddPeople : undefined}
         isMuted={isMuted}
         canDelete={canDelete}
         onBack={() => {
           navigate(organizationId ? `/organizations/${organizationId}` : "/");
+        }}
+      />
+      <ChannelMembersDialog
+        isOpen={showMembersDialog}
+        onClose={() => setShowMembersDialog(false)}
+        channelId={channelId}
+        onAddPeople={canAddPeople ? openAddPeople : undefined}
+      />
+      <AddPeopleToChannelDialog
+        showAddMembersDialog={showAddPeopleDialog}
+        setShowAddMembersDialog={setShowAddPeopleDialog}
+        createdChannelId={channelId}
+        currentOrganizationId={currentOrganization?.id}
+        existingMemberIds={[
+          ...channelMembers.map((m) => m.id),
+          ...(user ? [user.id] : []),
+        ]}
+        onMembersAdded={() => {
+          queryClient.invalidateQueries({
+            queryKey: ["channelMembers", channelId],
+          });
+          toast.success("People added to the channel");
+          setShowMembersDialog(true);
         }}
       />
       <DeleteChannelChoiceDialog

@@ -14,11 +14,18 @@ export default function AddPeopleToChannelDialog({
   setShowAddMembersDialog,
   createdChannelId,
   currentOrganizationId,
+  existingMemberIds = [],
+  onMembersAdded,
 }: {
   showAddMembersDialog: boolean;
   setShowAddMembersDialog: (isOpen: boolean) => void;
   createdChannelId: number | null;
   currentOrganizationId?: number;
+  // People already in the channel, left out of the suggestions
+  existingMemberIds?: number[];
+  // Set when adding to an existing channel: the dialog closes and calls this
+  // instead of navigating to the channel
+  onMembersAdded?: () => void;
 }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
@@ -40,6 +47,9 @@ export default function AddPeopleToChannelDialog({
 
   useEffect(() => {
     if (showAddMembersDialog) {
+      setSelectedMembers([]);
+      setMemberSearchQuery("");
+      setErrors([]);
       fetchMembers();
     }
   }, [showAddMembersDialog, fetchMembers]);
@@ -67,8 +77,9 @@ export default function AddPeopleToChannelDialog({
 
   const filteredMembers = members.filter(
     (member) =>
-      member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
-      member.email.toLowerCase().includes(memberSearchQuery.toLowerCase())
+      !existingMemberIds.includes(member.id) &&
+      (member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
+        member.email.toLowerCase().includes(memberSearchQuery.toLowerCase()))
   );
 
   const toggleMember = (member: Member) => {
@@ -94,6 +105,17 @@ export default function AddPeopleToChannelDialog({
 
     try {
       const memberIds = selectedMembers.map((m) => m.id);
+
+      if (onMembersAdded) {
+        if (memberIds.length > 0) {
+          await channelsService.update(createdChannelId, {
+            member_ids: memberIds,
+          });
+        }
+        setShowAddMembersDialog(false);
+        if (memberIds.length > 0) onMembersAdded();
+        return;
+      }
 
       if (memberIds.length === 0) {
         // No members selected, just close and navigate
@@ -228,7 +250,7 @@ export default function AddPeopleToChannelDialog({
               onClick={() => setShowAddMembersDialog(false)}
               className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors"
             >
-              Skip
+              {onMembersAdded ? "Cancel" : "Skip"}
             </button>
           </div>
         </div>
