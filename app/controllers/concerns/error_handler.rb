@@ -7,6 +7,8 @@ module ErrorHandler
     rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
     rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
     rescue_from StandardError, with: :handle_standard_error
+    # Must come after StandardError: rescue_from checks handlers bottom-up
+    rescue_from ActionController::InvalidAuthenticityToken, with: :handle_invalid_authenticity_token
   end
 
   # Helper method to render consistent JSON error responses
@@ -99,6 +101,27 @@ module ErrorHandler
         flash[:danger] = "Missing required information."
         redirect_back(fallback_location: error_fallback_location)
       end
+    end
+  end
+
+  # A missing or stale CSRF token is a client problem (usually an old tab or an
+  # expired session), so answer 422 like Rails does and don't log it as an error
+  def handle_invalid_authenticity_token(exception)
+    Rails.logger.warn "Invalid authenticity token: #{exception.message}"
+    message = "Your session expired. Please try again."
+
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          errors: [ message ]
+        }, status: :unprocessable_entity
+      end
+      format.html do
+        flash[:danger] = message
+        redirect_to login_path
+      end
+      format.any { head :unprocessable_entity }
     end
   end
 
