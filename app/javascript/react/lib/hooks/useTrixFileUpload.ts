@@ -89,6 +89,10 @@ export function useTrixFileUpload(
   // Count in-flight uploads so concurrent uploads keep the progress UI (and
   // the send button's disabled state) until the last one settles.
   const pendingUploadsRef = useRef(0);
+
+  // Files uploaded from this editor. Only these may be deleted from the
+  // server when their attachment is removed; files already in a message stay.
+  const uploadedBlobIdsRef = useRef(new Set<string>());
   const [pendingUploads, setPendingUploads] = useState(0);
 
   const startUpload = useCallback(() => {
@@ -154,6 +158,7 @@ export function useTrixFileUpload(
                   attributes.sgid = response.sgid;
                 }
 
+                uploadedBlobIdsRef.current.add(String(response.blob_id));
                 attachment.setAttributes(attributes);
 
                 if (attachment.setUploadProgress) {
@@ -237,23 +242,32 @@ export function useTrixFileUpload(
     ensureGlobalInterception();
     editorUploadHandlers.set(editor, uploadAttachment);
 
+    const uploadedBlobIds = uploadedBlobIdsRef.current;
+
     const handleChange = () => {
-      addDeleteButtonsToAttachments(editor, deleteUrl, editorRef);
+      addDeleteButtonsToAttachments(editor, deleteUrl, editorRef, uploadedBlobIds);
     };
 
     const handleClick = (event: MouseEvent) => {
-      handleAttachmentClick(event, editorRef, deleteUrl);
+      handleAttachmentClick(event, editorRef, deleteUrl, uploadedBlobIds);
     };
 
     editor.addEventListener("trix-change", handleChange);
+    // Trix re-renders attachments (dropping the buttons) without always
+    // firing trix-change, e.g. once an upload finishes, so add them back
+    // whenever the editor's DOM changes. The buttons are marked mutable, so
+    // adding them doesn't make Trix render again.
+    const observer = new MutationObserver(handleChange);
+    observer.observe(editor, { childList: true, subtree: true });
     editor.addEventListener("click", handleClick);
 
     // Initial pass
-    addDeleteButtonsToAttachments(editor, deleteUrl, editorRef);
+    addDeleteButtonsToAttachments(editor, deleteUrl, editorRef, uploadedBlobIds);
 
     return () => {
       editorUploadHandlers.delete(editor);
       editor.removeEventListener("trix-change", handleChange);
+      observer.disconnect();
       editor.removeEventListener("click", handleClick);
     };
   }, [editorRef, uploadAttachment, deleteUrl]);

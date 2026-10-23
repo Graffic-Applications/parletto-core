@@ -30,6 +30,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 import { LoadingSpinner } from "../ui";
 import { handleApiError } from "../../lib/utils/errorHandling";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 
 interface MessageListProps {
@@ -169,7 +170,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           });
         }
       } catch (error) {
-        console.error("Failed to open thread:", error);
+        if (
+          !reportChannelNotFound(
+            error,
+            channelId,
+            "That thread is no longer available."
+          )
+        ) {
+          console.error("Failed to open thread:", error);
+        }
       }
     };
 
@@ -241,7 +250,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           }
         }
       } catch (error) {
-        console.error("Failed to load messages:", error);
+        if (!reportChannelNotFound(error, channelId)) {
+          console.error("Failed to load messages:", error);
+        }
       } finally {
         setLoading(false);
         setLoadingOlder(false);
@@ -326,17 +337,21 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                   try {
                     await deleteMessage(messageId);
                   } catch (error) {
-                    handleApiError(
-                      error,
-                      "Failed to delete message. Please try again.",
-                    );
+                    if (!reportChannelNotFound(error, channelId)) {
+                      handleApiError(
+                        error,
+                        "Failed to delete message. Please try again.",
+                      );
+                    }
                   }
                 }}
                 onReact={async (messageId, emoji) => {
                   try {
                     await toggleReaction(messageId, emoji);
                   } catch (error) {
-                    console.error("Failed to toggle reaction:", error);
+                    if (!reportChannelNotFound(error, channelId)) {
+                      console.error("Failed to toggle reaction:", error);
+                    }
                   }
                 }}
               />

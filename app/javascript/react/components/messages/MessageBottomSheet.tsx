@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import {
   SmilePlus,
   MessageSquareReply,
@@ -98,7 +99,9 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       }
       onReactionUpdate?.();
     } catch (error) {
-      console.error("Failed to toggle reaction:", error);
+      if (!reportChannelNotFound(error, message.channel_id)) {
+        console.error("Failed to toggle reaction:", error);
+      }
     }
   };
 
@@ -118,7 +121,9 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       setIsMuted(response.muted);
       onThreadMuteChange?.(response.muted);
     } catch (error) {
-      console.error("Failed to toggle thread mute:", error);
+      if (!reportChannelNotFound(error, message.channel_id)) {
+        console.error("Failed to toggle thread mute:", error);
+      }
       setIsMuted(!newMutedState);
       onThreadMuteChange?.(!newMutedState);
     }

@@ -3,6 +3,7 @@ import { BarChart3, Check } from "lucide-react";
 import { Poll } from "../../types";
 import { pollsService } from "../../lib/services/polls";
 import { handleApiError } from "../../lib/utils/errorHandling";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import {
   NotificationData,
   useNotificationSubscription,
@@ -46,7 +47,11 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
       const response = await pollsService.vote(channelId, poll.id, optionId);
       setPoll(response.poll);
     } catch (error) {
-      handleApiError(error, "Failed to record your vote. Please try again.");
+      if (
+        !reportChannelNotFound(error, channelId, "That poll is no longer available.")
+      ) {
+        handleApiError(error, "Failed to record your vote. Please try again.");
+      }
     } finally {
       setPendingOptionId(null);
     }

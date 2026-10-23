@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { TrixEditor } from "../../editor";
 import { messagesService } from "../../../lib/services/messages";
+import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { Message } from "../../../types";
 import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
 import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
@@ -104,6 +105,12 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
       return { success: response.success || false };
     },
     onSuccess: clearDraft,
+    onError: (error) =>
+      reportChannelNotFound(
+        error,
+        channelId,
+        "That thread is no longer available."
+      ),
   });
 
   const handleSubmit = async (e: React.FormEvent) => {

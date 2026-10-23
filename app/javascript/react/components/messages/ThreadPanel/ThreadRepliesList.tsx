@@ -2,6 +2,7 @@ import React, { RefObject } from "react";
 import { Message } from "../../../types";
 import { Message as MessageComponent } from "../Message";
 import { messagesService } from "../../../lib/services/messages";
+import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -57,7 +58,9 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
                 await messagesService.delete(channelId, messageId);
               }
             } catch (error) {
-              console.error("Failed to delete message:", error);
+              if (!reportChannelNotFound(error, channelId)) {
+                console.error("Failed to delete message:", error);
+              }
             }
           }}
         />
@@ -82,7 +85,9 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
                 await messagesService.delete(channelId, messageId);
               }
             } catch (error) {
-              console.error("Failed to delete message:", error);
+              if (!reportChannelNotFound(error, channelId)) {
+                console.error("Failed to delete message:", error);
+              }
             }
           }}
         />
