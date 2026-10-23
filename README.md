@@ -88,7 +88,17 @@ docker compose up -d
 
 This runs the `latest` image, which is the newest release. To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.0`.
 
-To build from source instead (for example on an arm64 host), run `docker compose up -d --build` in a clone of this repository.
+To build from source instead (for example on an arm64 host), create the same `.env` in a clone of this repository and build the image there:
+
+```bash
+git clone https://github.com/grafficmedia/parletto-core.git
+cd parletto-core
+cp .env.example .env
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
+docker compose up -d --build
+```
+
+Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT` (for example `PARLETTO_PORT=8080 docker compose up -d --build`).
 
 Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
