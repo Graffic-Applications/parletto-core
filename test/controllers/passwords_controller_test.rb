@@ -26,6 +26,29 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_notice "Password reset instructions sent"
   end
 
+  test "create without SMTP configured says so and sends no mail" do
+    with_mail_not_configured do
+      post passwords_path, params: { email_address: @user.email }
+    end
+    assert_enqueued_emails 0
+    assert_redirected_to new_password_path
+
+    follow_redirect!
+    assert_alert "Email is not configured on this server"
+  end
+
+  test "create (json) without SMTP configured returns the reason" do
+    with_mail_not_configured do
+      post passwords_path, params: { email_address: @user.email }, as: :json
+    end
+    assert_enqueued_emails 0
+    assert_response :unprocessable_entity
+
+    body = JSON.parse(response.body)
+    assert_equal false, body["success"]
+    assert_match "Email is not configured on this server", body["errors"].first
+  end
+
   test "edit" do
     token = @user.password_reset_token
     get edit_password_path(token)

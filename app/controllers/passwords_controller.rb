@@ -8,6 +8,16 @@ class PasswordsController < ApplicationController
   end
 
   def create
+    unless ApplicationMailer.configured?
+      message = "#{ApplicationMailer::NOT_CONFIGURED_MESSAGE} Password reset instructions cannot be sent. " \
+        "Ask the person who runs this server to reset your password."
+      respond_to do |format|
+        format.html { redirect_to new_password_path, alert: message }
+        format.json { render json: { success: false, errors: [ message ] }, status: :unprocessable_entity }
+      end
+      return
+    end
+
     if user = User.find_by(email: params[:email_address])
       PasswordsMailer.reset(user).deliver_later
     end

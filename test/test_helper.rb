@@ -21,6 +21,14 @@ module ActiveSupport
     fixtures :all
 
     # Add more helper methods to be used by all tests here...
+
+    # Runs the block as production does when no SMTP server is configured.
+    def with_mail_not_configured
+      Rails.configuration.x.mail_configured = false
+      yield
+    ensure
+      Rails.configuration.x.mail_configured = nil
+    end
   end
 end
 

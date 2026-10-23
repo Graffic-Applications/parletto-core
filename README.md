@@ -102,6 +102,8 @@ Without `.env`, Compose stops with `env file .env not found`. To use a different
 
 Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
+Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite, and the forgot-password screen says email is not configured. To send email, uncomment the `SMTP_*` lines in `.env` and restart (see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
+
 `public/robots.txt` asks search engines not to crawl the instance, so its login and signup pages stay out of search results. To allow crawling, change the file in a fork or mount your own over `/rails/public/robots.txt`.
 
 ### Upgrade
@@ -181,7 +183,7 @@ docker run --rm --user 0 -v ~/parletto-secrets:/secrets \
 rm ~/parletto-secrets/production.yml   # remove the plaintext copy
 ```
 
-You now have `production.yml.enc`, the encrypted settings, and `production.key`, the master key. Back up both and keep the key private. To change settings later, write a new `production.yml` and rerun the `docker run` command. You can add SMTP settings for invitation emails the same way (see [DEPLOYMENT.md](DEPLOYMENT.md#email-smtp)). `config/credentials.example.yml` lists every key.
+You now have `production.yml.enc`, the encrypted settings, and `production.key`, the master key. Back up both and keep the key private. To change settings later, write a new `production.yml` and rerun the `docker run` command. You can add SMTP settings for invitation and password-reset emails the same way, or set the `SMTP_*` environment variables instead (see [DEPLOYMENT.md](DEPLOYMENT.md#email-smtp)). `config/credentials.example.yml` lists every key.
 
 Keep these files out of the repository directory. `.dockerignore` excludes `config/master.key` and `config/credentials/*.key`, so a key left there is not copied into images you build, but it is still easy to leak by other means, such as a backup or a copied directory.
 
@@ -239,10 +241,15 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
 | `SOLID_QUEUE_IN_PUMA` | Recommended | Set to `true` to run background jobs (emails and the like) inside the web process. Otherwise run `bin/jobs` in a second container with the same volume. |
 | `ACTION_MAILER_HOST` | For email | Host used in links in invitation and password-reset emails. Defaults to `example.com`. |
+| `SMTP_ADDRESS` | For email | SMTP server, for example `smtp.example.com`. Without it (or an `smtp` section in the credentials), no email is sent. |
+| `SMTP_PORT` | No | Defaults to `587`. STARTTLS is used when the server offers it. |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | For email | SMTP login. Leave unset for a relay that needs none. |
+| `SMTP_AUTHENTICATION` | No | `plain` (default when a user name is set), `login` or `cram_md5`. |
+| `SMTP_FROM` | For email | Sender address for all emails. Defaults to `noreply@example.com`. |
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
-No Redis or external database is needed. R2, SMTP and CDN settings live in the credentials, not in environment variables. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
+No Redis or external database is needed. R2 and CDN settings live in the credentials. SMTP can be set with the `SMTP_*` variables above or in the credentials; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
 
 ## Contributing
 

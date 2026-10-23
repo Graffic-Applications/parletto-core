@@ -1,4 +1,6 @@
 class OrganizationSettingsController < ApplicationController
+  include InvitationDelivery
+
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
@@ -92,13 +94,14 @@ class OrganizationSettingsController < ApplicationController
     invitation.invited_by = current_user
 
     if invitation.save
-      OrganizationInvitationMailer.invitation_email(invitation).deliver_now
+      email_sent = deliver_invitation_email(invitation)
+      message = email_sent ? "Invitation sent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
       respond_to do |format|
         format.html do
-          flash[:notice] = "Invitation sent to #{invitation.email}!"
+          flash[:notice] = message
           redirect_to organization_organization_settings_members_path(@organization)
         end
-        format.json { render json: { success: true, invitation: invitation, message: "Invitation sent to #{invitation.email}!" } }
+        format.json { render json: { success: true, email_sent: email_sent, invitation: invitation, message: message } }
       end
     else
       respond_to do |format|
@@ -199,12 +202,14 @@ class OrganizationSettingsController < ApplicationController
     invitation = @organization.organization_invitations.find(params[:invitation_id])
 
     if invitation.resend!
+      email_sent = ApplicationMailer.configured?
+      message = email_sent ? "Invitation resent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
       respond_to do |format|
         format.html do
-          flash[:notice] = "Invitation resent to #{invitation.email}!"
+          flash[:notice] = message
           redirect_to organization_organization_settings_members_path(@organization)
         end
-        format.json { render json: { success: true, invitation: invitation, message: "Invitation resent to #{invitation.email}!" } }
+        format.json { render json: { success: true, email_sent: email_sent, invitation: invitation, message: message } }
       end
     else
       respond_to do |format|
