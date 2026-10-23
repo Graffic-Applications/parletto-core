@@ -8,6 +8,8 @@ import {
   Lock,
   Hash,
   AtSign,
+  Users,
+  UserPlus,
 } from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -19,6 +21,8 @@ interface HeaderProps {
   onToggleMute?: () => void;
   onLeave?: () => void;
   onDelete?: () => void;
+  onShowMembers?: () => void;
+  onAddPeople?: () => void;
   isMuted?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
@@ -53,6 +57,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMute,
   onLeave,
   onDelete,
+  onShowMembers,
+  onAddPeople,
   isMuted = false,
   canDelete = false,
   onBack,
@@ -100,13 +106,32 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           }
         >
+          {/* Members list - for every channel, DMs included */}
+          {onShowMembers && (
+            <button
+              onClick={onShowMembers}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <Users className="w-4 h-4" />
+              Members
+            </button>
+          )}
+
+          {/* Add people action - never for DMs, which can't gain members */}
+          {!isDM && onAddPeople && (
+            <button
+              onClick={onAddPeople}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <UserPlus className="w-4 h-4" />
+              Add people
+            </button>
+          )}
+
           {/* Toggle mute action */}
           {onToggleMute && (
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleMute();
-              }}
+              onClick={onToggleMute}
               className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
             >
               {isMuted ? (
@@ -126,10 +151,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Leave channel action - only for non-DM channels */}
           {!isDM && onLeave && (
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onLeave();
-              }}
+              onClick={onLeave}
               className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
             >
               <LogOut className="w-4 h-4" />
@@ -140,10 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Delete channel action - only when user has permission */}
           {canDelete && onDelete && (
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete();
-              }}
+              onClick={onDelete}
               className="w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 transition-colors flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />

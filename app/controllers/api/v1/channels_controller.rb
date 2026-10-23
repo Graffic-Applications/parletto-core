@@ -154,8 +154,12 @@ module Api
         last_read_at = membership.last_read_at
         load_channel_messages(@channel)
 
+        # Lets the UI hide "Add people" where PATCH member_ids would be refused
+        channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
+          .merge(can_add_members: @channel.can_be_edited_by?(current_user))
+
         render json: {
-          channel: channel_json(@channel, membership: membership, include_members: @channel.dm?),
+          channel: channel,
           messages: @messages.map { |m| message_json(m) },
           last_read_at: last_read_at&.iso8601
         }
