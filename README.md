@@ -122,50 +122,65 @@ Run these from the directory that holds `docker-compose.yml`.
    ```bash
    mkdir -p backups
    docker compose stop web
-   docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d)
+   docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d-%H%M%S)
    ```
 
-   Uploads stored in R2 are not in the volume. Back those up separately.
+   The time in the name keeps a second backup on the same day from landing inside the first one (`docker compose cp` copies into a directory that already exists). Uploads stored in R2 are not in the volume. Back those up separately.
 
-2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, run `git pull` (or `git checkout vX.Y.Z`) and then `docker compose build`.
+2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, check out the new version and build it:
+
+   ```bash
+   git fetch --tags
+   git checkout vX.Y.Z    # a release, or: git switch main && git pull
+   docker compose build
+   ```
+
+   A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you. `backups/` is in `.dockerignore`, so the backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
 
 3. **Start it.** Run `docker compose up -d`. When the new container starts, `bin/rails db:prepare` applies any pending migrations before the server boots.
 
 4. **Check the logs.** Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<version>)` and then `== <version> <Name>: migrated`, and `Server started` follows once they are done. `docker compose ps` should show the container as `healthy` within a minute. Restarting later does not run them again. If a migration fails, the error is in the same log and the container keeps restarting without serving requests. Roll back as below and open an issue with the log.
 
-   Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members.
+   Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members. The same upgrade also prints `Renamed N duplicate channel names` (channel names become unique per organization, so a later duplicate becomes, for example, "Design (2)") and `Backfilled plain text for N messages` (for message search). The [CHANGELOG](CHANGELOG.md) has the details.
 
-**Roll back** by restoring the backup and starting the old version. Replace `storage-20250101` with your backup. Files copied in with `docker compose cp` are owned by root, so the `chown` line is needed or the app cannot write to the databases:
+**Roll back** by restoring the backup and starting the old version. Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Replace `storage-20250101-120000` with your backup. Files copied in with `docker compose cp` are owned by root, so the `chown` line is needed or the app cannot write to the databases:
 
 ```bash
 docker compose stop web
 docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/*.sqlite3*'
-docker compose cp ./backups/storage-20250101/. web:/rails/storage/
+docker compose cp ./backups/storage-20250101-120000/. web:/rails/storage/
 docker compose run --rm --no-deps --user root web chown -R rails:rails /rails/storage
 ```
 
-Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`.
+Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`.
 
 ### Back up and restore
 
 Run these from the directory that holds `docker-compose.yml`. Compose names the container `<project>-web-1` (for example `parletto-web-1`), so use `docker compose exec` and `docker compose cp` with the service name `web` rather than `docker exec parletto`.
 
-To back up the main database while the app is running, make a consistent copy with SQLite's backup command and copy it out of the container:
+To back up the main database while the app is running, make a consistent copy with SQLite's backup command and copy it out of the container. `STAMP` holds one timestamp, so all three commands use the same file name:
 
 ```bash
 mkdir -p backups
-docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
-docker compose cp web:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
-docker compose exec web rm /rails/storage/backup-$(date +%Y%m%d).sqlite3
+STAMP=$(date +%Y%m%d-%H%M%S)
+docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$STAMP.sqlite3'"
+docker compose cp web:/rails/storage/backup-$STAMP.sqlite3 ./backups/
+docker compose exec web rm /rails/storage/backup-$STAMP.sqlite3
 ```
 
-Uploads stored on local disk are files in the same volume. To copy the whole volume, including uploads, run `docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d)`.
-
-To restore, stop the app, copy the backup into the volume, load it into `production.sqlite3`, and start the app again. Replace `backup-20250101.sqlite3` with your file:
+Uploads stored on local disk are files in the same volume. To copy the whole volume, including uploads, stop the app first: while it runs, the databases have changes in `-wal` files that a plain copy can catch half-written. Restore a copy like this as in [Roll back](#upgrade).
 
 ```bash
 docker compose stop web
-docker compose cp ./backups/backup-20250101.sqlite3 web:/rails/storage/restore.sqlite3
+docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d-%H%M%S)
+docker compose start web
+```
+
+To restore, stop the app, copy the backup into the volume, load it into `production.sqlite3`, and start the app again. Replace `backup-20250101-120000.sqlite3` with your file:
+
+```bash
+docker compose stop web
+docker compose cp ./backups/backup-20250101-120000.sqlite3 web:/rails/storage/restore.sqlite3
 docker compose run --rm --no-deps web sqlite3 /rails/storage/production.sqlite3 ".restore '/rails/storage/restore.sqlite3'"
 docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/restore.sqlite3*'
 docker compose start web

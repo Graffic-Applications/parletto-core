@@ -50,3 +50,6 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Backups made by the README upgrade and backup steps. Keep user data out of the image.
+/backups/
