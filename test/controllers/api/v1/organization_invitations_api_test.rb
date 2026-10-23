@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # The members settings page invites and resends through these API endpoints.
 class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
@@ -80,18 +81,52 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     assert_equal signup_url(invitation_token: invitation.token), JSON.parse(response.body)["invitation"]["signup_url"]
   end
 
-  test "with SMTP configured, invitations carry no sign-up link" do
+  test "with SMTP configured, owners still get each pending invitation's sign-up link" do
     invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
     @created_objects << invitation
 
     get members_api_v1_organization_path(@organization), as: :json
 
     assert_response :success
-    assert_not JSON.parse(response.body)["pending_invitations"].first.key?("signup_url")
-    assert_not_includes response.body, invitation.token
+    assert_equal signup_url(invitation_token: invitation.token), JSON.parse(response.body)["pending_invitations"].first["signup_url"]
   end
 
-  test "without SMTP, members who are not owners never see an invitation token" do
+  test "invite member saves the invitation and returns the sign-up link when SMTP delivery fails" do
+    with_failing_delivery do
+      assert_difference "@organization.organization_invitations.count", 1 do
+        post invite_member_api_v1_organization_path(@organization),
+          params: { organization_invitation: { email: "invitee@example.com" } }, as: :json
+      end
+    end
+    invitation = @organization.organization_invitations.last
+    @created_objects << invitation
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal true, body["success"]
+    assert_equal false, body["email_sent"]
+    assert_match "The invitation email could not be sent.", body["message"]
+    assert_no_match "Email is not configured", body["message"]
+    assert_match "sign up at #{signup_url(invitation_token: invitation.token)}", body["message"]
+    assert_equal signup_url(invitation_token: invitation.token), body["invitation"]["signup_url"]
+  end
+
+  test "resend still extends the invitation when SMTP delivery fails" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com", expires_at: 1.day.ago)
+    @created_objects << invitation
+
+    with_failing_delivery do
+      post resend_invitation_api_v1_organization_path(@organization, invitation_id: invitation.id), as: :json
+    end
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal false, body["email_sent"]
+    assert_match "The invitation email could not be sent.", body["message"]
+    assert invitation.reload.expires_at > 6.days.from_now
+  end
+
+  test "members who are not owners never see an invitation token" do
     invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
     @created_objects << invitation
     member = create_user("test-invitations-member@example.com", "Member")
@@ -109,5 +144,33 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
       assert_response :forbidden
       assert_not_includes response.body, "invitation_token"
     end
+  end
+
+  test "members who are not owners are still forbidden from inviting when SMTP delivery fails" do
+    member = create_user("test-invitations-member@example.com", "Member")
+    @created_objects << OrganizationMembership.create!(user: member, organization: @organization, role: "member")
+    delete session_path
+    log_in_as(member)
+
+    with_failing_delivery do
+      assert_no_difference "OrganizationInvitation.count" do
+        post invite_member_api_v1_organization_path(@organization),
+          params: { organization_invitation: { email: "other@example.com" } }, as: :json
+      end
+    end
+
+    assert_response :forbidden
+    assert_not_includes response.body, "invitation_token"
+  end
+
+  private
+
+  # The SMTP server rejects the login, as SendGrid does once its credits run out.
+  def with_failing_delivery(&block)
+    message = Object.new
+    def message.deliver_now
+      raise Net::SMTPAuthenticationError.new("451 Authentication failed: Maximum credits exceeded")
+    end
+    OrganizationInvitationMailer.stub(:invitation_email, message, &block)
   end
 end

@@ -181,7 +181,7 @@ module Api
         invitation = @organization.organization_invitations.find(params[:invitation_id])
 
         if invitation.resend!
-          email_sent = ApplicationMailer.configured?
+          email_sent = deliver_invitation_email(invitation)
           render json: {
             success: true,
             email_sent: email_sent,
@@ -321,11 +321,12 @@ module Api
         }
       end
 
-      # The sign-up link carries the invitation token, so it is only sent when
-      # email is not configured (the owner shares the link by hand) and only
-      # to owners, who are the ones who manage invitations.
+      # The sign-up link carries the invitation token, so it is only sent to
+      # owners, who are the ones who manage invitations. They get it even with
+      # SMTP configured, so they can share it by hand when an email bounces or
+      # could not be sent.
       def share_invitation_links?
-        !ApplicationMailer.configured? && current_user.owner_of?(@organization)
+        current_user.owner_of?(@organization)
       end
 
       def invitation_json(invitation, include_signup_url: false)

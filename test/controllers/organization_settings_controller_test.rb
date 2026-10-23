@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
   def setup
@@ -93,6 +94,22 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal false, JSON.parse(response.body)["email_sent"]
+  end
+
+  test "resend invitation still succeeds when SMTP delivery fails" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "test@example.com")
+    @created_objects << invitation
+    message = Object.new
+    def message.deliver_now
+      raise Net::OpenTimeout
+    end
+
+    OrganizationInvitationMailer.stub(:invitation_email, message) do
+      post organization_organization_settings_resend_invitation_path(@organization, invitation_id: invitation.id)
+    end
+
+    assert_redirected_to organization_organization_settings_members_path(@organization)
+    assert_match "The invitation email could not be sent.", flash[:notice]
   end
 
   test "should remove member" do

@@ -76,8 +76,9 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     }
   };
 
-  // Without SMTP the invitation is saved but not emailed; the message says
-  // how to share it instead, so keep it on screen until dismissed.
+  // Without SMTP, or when the email could not be sent, the invitation is
+  // saved but not emailed; the message says how to share it instead, so
+  // keep it on screen until dismissed.
   const showInvitationResult = (response: {
     email_sent: boolean;
     message: string;
