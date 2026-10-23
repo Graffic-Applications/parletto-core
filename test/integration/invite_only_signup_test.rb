@@ -1,0 +1,247 @@
+require "test_helper"
+require "minitest/mock"
+
+# PCORE-150: PARLETTO_SIGNUP=invite_only closes sign-up to invited people and
+# limits who can create organizations. The default, open, changes nothing.
+class InviteOnlySignupTest < ActionDispatch::IntegrationTest
+  setup do
+    @owner = users(:one)
+    @organization = organizations(:one)
+  end
+
+  def invite(email, **attributes)
+    OrganizationInvitation.create!(organization: @organization, invited_by: @owner, email: email, **attributes)
+  end
+
+  def sign_up(email, token: nil, as: nil)
+    params = { user: { name: "New Person", email: email, password: "password123", password_confirmation: "password123" } }
+    params[:invitation_token] = token if token
+    post users_path, params: params, as: as
+  end
+
+  def assert_invitation_required_html(token: nil)
+    assert_redirected_to signup_path(invitation_token: token)
+    assert_equal SignupPolicy::INVITATION_REQUIRED_MESSAGE, flash[:alert]
+  end
+
+  def member_without_organization_of_their_own
+    member = User.create!(name: "Member", email: "member-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    @organization.organization_memberships.create!(user: member, role: "member")
+    member
+  end
+
+  # Default: open
+
+  test "sign-up is open by default" do
+    assert_equal "open", Rails.configuration.x.signup
+    assert_not SignupPolicy.invite_only?
+    assert_not SignupPolicy.invitation_required?
+  end
+
+  test "open: anyone can sign up without an invitation" do
+    assert_difference "User.count", 1 do
+      sign_up("stranger@example.com")
+    end
+    assert_redirected_to onboarding_organizations_path
+  end
+
+  test "open: an invitation token for another email creates the account but does not join" do
+    invitation = invite("invited@example.com")
+
+    assert_difference "User.count", 1 do
+      sign_up("someone-else@example.com", token: invitation.token)
+    end
+    assert_redirected_to onboarding_organizations_path
+    assert_nil invitation.reload.accepted_at
+  end
+
+  test "open: a member who owns no organization can create one" do
+    log_in_as(member_without_organization_of_their_own)
+
+    assert_difference "Organization.count", 1 do
+      post organizations_path, params: { organization: { name: "Their Own" } }
+    end
+    assert_redirected_to channels_path
+  end
+
+  test "open: the sign-up page is not marked invite-only" do
+    get signup_path
+    assert_select "body[data-signup-invite-only=false]"
+  end
+
+  # invite_only: sign-up
+
+  test "invite_only: the first account signs up without an invitation" do
+    with_signup("invite_only") do
+      User.stub(:exists?, false) do
+        assert_difference "User.count", 1 do
+          sign_up("first@example.com")
+        end
+      end
+    end
+    assert_redirected_to onboarding_organizations_path
+  end
+
+  test "invite_only: an invited person signs up and joins the organization" do
+    invitation = invite("invited@example.com")
+
+    with_signup("invite_only") do
+      assert_difference "User.count", 1 do
+        sign_up("invited@example.com", token: invitation.token)
+      end
+    end
+
+    assert_redirected_to channels_path
+    user = User.find_by!(email: "invited@example.com")
+    assert user.member_of?(@organization)
+    assert invitation.reload.accepted?
+  end
+
+  test "invite_only: the invited email matches regardless of case and spaces" do
+    invitation = invite("Invited@Example.com")
+
+    with_signup("invite_only") do
+      assert_difference "User.count", 1 do
+        sign_up(" invited@example.com ", token: invitation.token, as: :json)
+      end
+    end
+
+    assert_response :success
+    assert_equal channels_path, response.parsed_body["redirect_url"]
+  end
+
+  test "invite_only: sign-up without an invitation is refused (HTML)" do
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("stranger@example.com")
+      end
+    end
+    assert_invitation_required_html
+  end
+
+  test "invite_only: sign-up without an invitation is refused (JSON)" do
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("stranger@example.com", as: :json)
+      end
+    end
+
+    assert_response :forbidden
+    assert_equal false, response.parsed_body["success"]
+    assert_equal [ SignupPolicy::INVITATION_REQUIRED_MESSAGE ], response.parsed_body["errors"]
+  end
+
+  test "invite_only: an invitation token used with another email is refused" do
+    invitation = invite("invited@example.com")
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("someone-else@example.com", token: invitation.token)
+      end
+    end
+    assert_invitation_required_html(token: invitation.token)
+    assert_nil invitation.reload.accepted_at
+  end
+
+  test "invite_only: an expired invitation is refused" do
+    invitation = invite("invited@example.com", expires_at: 1.day.ago)
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("invited@example.com", token: invitation.token, as: :json)
+      end
+    end
+    assert_response :forbidden
+  end
+
+  test "invite_only: an already accepted invitation is refused" do
+    invitation = invite("invited@example.com", accepted_at: 1.hour.ago)
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("invited@example.com", token: invitation.token, as: :json)
+      end
+    end
+    assert_response :forbidden
+  end
+
+  test "invite_only: an unknown token is refused" do
+    invite("invited@example.com")
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("invited@example.com", token: "not-a-real-token", as: :json)
+      end
+    end
+    assert_response :forbidden
+  end
+
+  test "invite_only: the sign-up page is marked invite-only once an account exists" do
+    with_signup("invite_only") do
+      get signup_path
+      assert_select "body[data-signup-invite-only=true]"
+
+      User.stub(:exists?, false) do
+        get signup_path
+      end
+      assert_select "body[data-signup-invite-only=false]"
+    end
+  end
+
+  # invite_only: creating organizations
+
+  test "invite_only: an organization owner can create another organization" do
+    log_in_as(@owner)
+
+    with_signup("invite_only") do
+      assert_difference "Organization.count", 1 do
+        post organizations_path, params: { organization: { name: "Second Org" } }
+      end
+    end
+    assert_redirected_to channels_path
+  end
+
+  test "invite_only: the first account can create an organization before owning one" do
+    first = User.create!(name: "First", email: "first@example.com", password: "password123", password_confirmation: "password123")
+    log_in_as(first)
+
+    with_signup("invite_only") do
+      User.stub(:minimum, first.id) do
+        assert_difference "Organization.count", 1 do
+          post onboarding_organizations_create_path, params: { organization: { name: "First Org" } }, as: :json
+        end
+      end
+    end
+    assert_response :success
+  end
+
+  test "invite_only: a member who owns no organization cannot create one (HTML)" do
+    log_in_as(member_without_organization_of_their_own)
+
+    with_signup("invite_only") do
+      assert_no_difference "Organization.count" do
+        post organizations_path, params: { organization: { name: "Their Own" } }
+      end
+    end
+    assert_redirected_to onboarding_organizations_path
+    assert_equal SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE, flash[:danger]
+  end
+
+  test "invite_only: a member who owns no organization cannot create one (JSON, onboarding, API)" do
+    log_in_as(member_without_organization_of_their_own)
+
+    with_signup("invite_only") do
+      assert_no_difference "Organization.count" do
+        post organizations_path, params: { organization: { name: "Their Own" } }, as: :json
+        assert_response :forbidden
+        assert_equal [ SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE ], response.parsed_body["errors"]
+
+        post onboarding_organizations_create_path, params: { organization: { name: "Their Own" } }, as: :json
+        assert_response :forbidden
+
+        post "/api/v1/organizations", params: { organization: { name: "Their Own" } }, as: :json
+        assert_response :forbidden
+      end
+    end
+  end
+end

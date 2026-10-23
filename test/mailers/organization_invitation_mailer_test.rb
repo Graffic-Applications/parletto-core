@@ -46,7 +46,7 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     assert_includes combined_body, login_url
   end
 
-  test "should include signup URL if user does not exist" do
+  test "should include signup URL with the invitation token if user does not exist" do
     email = OrganizationInvitationMailer.invitation_email(@invitation)
     email.deliver_now
 
@@ -55,7 +55,8 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     text_body = email.text_part ? email.text_part.body.to_s : ""
     combined_body = html_body + text_body
 
-    assert_includes combined_body, signup_url
+    # The token lets the invitee sign up when PARLETTO_SIGNUP=invite_only
+    assert_includes combined_body, signup_url(invitation_token: @invitation.token)
   end
 
   test "should include organization name in subject" do

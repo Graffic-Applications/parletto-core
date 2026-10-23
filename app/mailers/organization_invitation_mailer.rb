@@ -10,7 +10,8 @@ class OrganizationInvitationMailer < ApplicationMailer
     if user_exists
       @login_url = login_url
     else
-      @login_url = signup_url
+      # The token lets them sign up when PARLETTO_SIGNUP=invite_only
+      @login_url = signup_url(invitation_token: @invitation.token)
     end
 
     mail(

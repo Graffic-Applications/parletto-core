@@ -182,6 +182,41 @@ describe("auth pages", () => {
       expect(form.get("invitation_token")).toBe("tok123");
       expect(path()).toBe("/onboarding/organizations/create");
     });
+
+    describe("when the server only accepts invited sign-ups", () => {
+      beforeEach(() => {
+        document.body.dataset.signupInviteOnly = "true";
+      });
+
+      afterEach(() => {
+        delete document.body.dataset.signupInviteOnly;
+      });
+
+      it("says sign-up is by invitation and shows no form", async () => {
+        await render("/signup");
+
+        expect(container.textContent).toContain("Sign-up on this server is by invitation only");
+        expect(container.querySelector("form")).toBeNull();
+        expect(linkHrefs()).toContain("/login");
+      });
+
+      it("shows the form for someone opening an invitation link", async () => {
+        await render("/signup?invitation_token=tok123");
+
+        expect(container.textContent).not.toContain("by invitation only");
+        expect(container.textContent).toContain("signing up to join an organization");
+        expect(fieldNames()).toHaveLength(4);
+      });
+    });
+
+    it("shows the form without an invitation when sign-up is open", async () => {
+      document.body.dataset.signupInviteOnly = "false";
+      await render("/signup");
+      delete document.body.dataset.signupInviteOnly;
+
+      expect(container.textContent).not.toContain("by invitation only");
+      expect(container.querySelector("form")).not.toBeNull();
+    });
   });
 
   describe("ForgotPasswordPage", () => {

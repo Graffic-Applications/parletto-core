@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFormErrors } from "../../lib/hooks";
 import api from "../../lib/api";
-import { MailCheck } from "lucide-react";
+import { MailCheck, Lock } from "lucide-react";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
@@ -18,6 +18,9 @@ export const SignUpPage: React.FC = () => {
   const { errors, setErrors, submitting, setSubmitting, handleError } =
     useFormErrors("Failed to create account. Please try again.");
   const invitationToken = searchParams.get("invitation_token");
+  // PARLETTO_SIGNUP=invite_only: the server only accepts invited sign-ups
+  const inviteOnly = document.body.dataset.signupInviteOnly === "true";
+  const closed = inviteOnly && !invitationToken;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,64 +89,83 @@ export const SignUpPage: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <FormField
-          label="Full Name"
-          labelHtmlFor="name"
-          type="text"
-          id="name"
-          name="user[name]"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          placeholder="Enter your name"
-        />
-
-        <FormField
-          label="Email"
-          labelHtmlFor="email"
-          type="email"
-          id="email"
-          name="user[email]"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          autoComplete="username"
-          maxLength={72}
-        />
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <FormField
-            label="Password"
-            labelHtmlFor="password"
-            type="password"
-            id="password"
-            name="user[password]"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="new-password"
+      {closed && (
+        <div
+          role="status"
+          className="flex gap-3 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-ink-black"
+        >
+          <Lock
+            className="mt-0.5 h-5 w-5 shrink-0 text-info"
+            aria-hidden="true"
           />
-
-          <FormField
-            label="Confirm Password"
-            labelHtmlFor="password_confirmation"
-            type="password"
-            id="password_confirmation"
-            name="user[password_confirmation]"
-            value={passwordConfirmation}
-            onChange={(e) => setPasswordConfirmation(e.target.value)}
-            required
-            autoComplete="new-password"
-          />
+          <p className="text-sm">
+            Sign-up on this server is by invitation only. Ask an organization
+            owner to invite your email address, then open the link in your
+            invitation to create your account.
+          </p>
         </div>
+      )}
 
-        <ErrorMessage errors={errors} variant="toast" />
+      {!closed && (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <FormField
+            label="Full Name"
+            labelHtmlFor="name"
+            type="text"
+            id="name"
+            name="user[name]"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            placeholder="Enter your name"
+          />
 
-        <Button type="submit" size="lg" disabled={submitting} className="w-full">
-          {submitting ? "Creating account..." : "Sign up"}
-        </Button>
-      </form>
+          <FormField
+            label="Email"
+            labelHtmlFor="email"
+            type="email"
+            id="email"
+            name="user[email]"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="username"
+            maxLength={72}
+          />
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormField
+              label="Password"
+              labelHtmlFor="password"
+              type="password"
+              id="password"
+              name="user[password]"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="new-password"
+            />
+
+            <FormField
+              label="Confirm Password"
+              labelHtmlFor="password_confirmation"
+              type="password"
+              id="password_confirmation"
+              name="user[password_confirmation]"
+              value={passwordConfirmation}
+              onChange={(e) => setPasswordConfirmation(e.target.value)}
+              required
+              autoComplete="new-password"
+            />
+          </div>
+
+          <ErrorMessage errors={errors} variant="toast" />
+
+          <Button type="submit" size="lg" disabled={submitting} className="w-full">
+            {submitting ? "Creating account..." : "Sign up"}
+          </Button>
+        </form>
+      )}
     </AuthLayout>
   );
 };

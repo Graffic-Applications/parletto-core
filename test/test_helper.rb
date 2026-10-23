@@ -29,6 +29,15 @@ module ActiveSupport
     ensure
       Rails.configuration.x.mail_configured = nil
     end
+
+    # Runs the block with PARLETTO_SIGNUP set to mode (open or invite_only).
+    def with_signup(mode)
+      previous = Rails.configuration.x.signup
+      Rails.configuration.x.signup = mode
+      yield
+    ensure
+      Rails.configuration.x.signup = previous
+    end
   end
 end
 

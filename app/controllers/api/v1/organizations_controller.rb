@@ -4,6 +4,7 @@ module Api
       include InvitationDelivery
 
       before_action :require_login
+      before_action :require_organization_creation_allowed, only: [ :create ]
       before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role ]
 
       def index

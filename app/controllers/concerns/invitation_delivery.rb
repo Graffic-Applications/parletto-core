@@ -16,6 +16,6 @@ module InvitationDelivery
 
   def invitation_not_emailed_message(invitation)
     "#{ApplicationMailer::NOT_CONFIGURED_MESSAGE} No invitation email was sent. " \
-      "Ask #{invitation.email} to sign up at #{signup_url} (or log in) with that email address to join."
+      "Ask #{invitation.email} to sign up at #{signup_url(invitation_token: invitation.token)} (or log in) with that email address to join."
   end
 end

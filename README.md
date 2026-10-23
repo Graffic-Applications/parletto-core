@@ -313,6 +313,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | For email | SMTP login. Leave unset for a relay that needs none. |
 | `SMTP_AUTHENTICATION` | No | `plain` (default when a user name is set), `login` or `cram_md5`. |
 | `SMTP_FROM` | For email | Sender address for all emails. Defaults to `noreply@example.com`. |
+| `PARLETTO_SIGNUP` | No | `open` (default) lets anyone sign up and create organizations. `invite_only` allows the first account, then only people with a pending invitation for their email (from the link in the invitation). Only organization owners and the first account can then create organizations. Set it on any server on a public domain. See [DEPLOYMENT.md](DEPLOYMENT.md#close-sign-up-on-a-public-domain). |
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
