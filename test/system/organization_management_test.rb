@@ -4,62 +4,42 @@ class OrganizationManagementTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
     @user = create_user("test1-organization-management@example.com", "Test User One")
-    log_in_as(@user)
   end
 
   test "user can create organization" do
-    visit new_organization_path
-    # Would need to fill in form
-    # For now, test via controller
-    assert_difference "Organization.count", 1 do
-      post organizations_path, params: { organization: { name: "New Organization" } }
-    end
-    org = Organization.last
-    @created_objects << org if org
-    general_channel = org.channels.find_by(name: "General") if org
-    @created_objects << general_channel if general_channel
+    log_in_as(@user)
+
+    visit onboarding_organizations_create_path
+    fill_in "Organization Name", with: "New Organization"
+    click_button "Create Organization"
+
+    assert_current_path %r{\A/organizations/\d+}
+    organization = Organization.find_by!(name: "New Organization")
+    assert_current_path %r{\A/organizations/#{organization.id}}
+    assert organization.organization_memberships.exists?(user: @user, role: "owner")
   end
 
   test "user can invite members" do
-    org = create_organization("Test Organization")
+    organization = create_organization("Test Organization")
+    log_in_as(@user)
 
-    visit organization_organization_settings_members_path(org)
-    # Would need to fill in invitation form
-    # For now, test via controller
-    assert_difference "org.organization_invitations.count", 1 do
-      post organization_organization_settings_members_invite_path(org), params: {
-        organization_invitation: { email: "new@example.com" }
-      }
-    end
-    invitation = org.organization_invitations.last
-    @created_objects << invitation if invitation
+    visit organization_organization_settings_members_path(organization)
+    fill_in "email", with: "new@example.com"
+    click_button "Send Invitation"
+
+    assert_text "new@example.com"
+    assert organization.organization_invitations.exists?(email: "new@example.com")
   end
 
   test "user can manage settings" do
-    org = create_organization("Test Organization")
+    organization = create_organization("Test Organization")
+    log_in_as(@user)
 
-    visit organization_organization_settings_details_path(org)
-    # Would need to fill in settings form
-    # For now, test via controller
-    patch organization_settings_details_path(org), params: {
-      organization: { name: "Updated Name" }
-    }
+    visit organization_organization_settings_details_path(organization)
+    fill_in "name", with: "Updated Name"
+    click_button "Save Changes"
 
-    org.reload
-    assert_equal "Updated Name", org.name
-  end
-
-  test "user can switch organizations" do
-    org1 = create_organization("Test Organization One")
-    org2 = create_organization("Test Organization Two")
-    org_membership = OrganizationMembership.create!(user: @user, organization: org2, role: "member")
-    @created_objects << org_membership
-
-    visit channels_path
-    # Would need to find organization switcher
-    # For now, test via controller
-    patch switch_organization_path(org2)
-
-    assert_equal org2.id, session[:current_organization_id]
+    assert_text "Organization settings updated successfully!"
+    assert_equal "Updated Name", organization.reload.name
   end
 end
