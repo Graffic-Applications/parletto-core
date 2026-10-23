@@ -11,6 +11,7 @@ import {
   Users,
   UserPlus,
   Pencil,
+  Pin,
 } from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -25,6 +26,9 @@ interface HeaderProps {
   onShowMembers?: () => void;
   onAddPeople?: () => void;
   onRename?: () => void;
+  // Opens the Pinned messages list; pinnedCount is shown on the button
+  onShowPinned?: () => void;
+  pinnedCount?: number;
   isMuted?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
@@ -62,6 +66,8 @@ export const Header: React.FC<HeaderProps> = ({
   onShowMembers,
   onAddPeople,
   onRename,
+  onShowPinned,
+  pinnedCount = 0,
   isMuted = false,
   canDelete = false,
   onBack,
@@ -97,6 +103,19 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
       <div className="flex items-center gap-2">
+        {onShowPinned && (
+          <button
+            type="button"
+            onClick={onShowPinned}
+            className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-sm text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
+            title="Pinned messages"
+            aria-label={`Pinned messages (${pinnedCount})`}
+          >
+            <Pin className="w-4 h-4" />
+            <span className="hidden sm:inline">Pinned</span>
+            <span data-testid="pinned-count">{pinnedCount}</span>
+          </button>
+        )}
         <Dropdown
           align="right"
           button={

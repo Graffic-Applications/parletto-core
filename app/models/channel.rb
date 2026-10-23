@@ -2,6 +2,7 @@ class Channel < ApplicationRecord
   belongs_to :organization
   belongs_to :created_by, class_name: "User", optional: true
   has_many :messages, dependent: :destroy
+  has_many :pins
   has_many :channel_memberships, dependent: :destroy
   has_many :users, through: :channel_memberships
 

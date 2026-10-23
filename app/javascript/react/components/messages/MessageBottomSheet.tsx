@@ -12,6 +12,8 @@ import {
   Trash2,
   Clock,
   Link,
+  Pin,
+  PinOff,
   X,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
@@ -19,6 +21,7 @@ import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
+import { useChannelPins } from "../../contexts/ChannelPinsContext";
 
 interface MessageBottomSheetProps {
   message: Message;
@@ -73,6 +76,8 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
   const copyLink = useCopyMessageLink(message);
+  const channelPins = useChannelPins();
+  const isPinned = channelPins?.isPinned(message.id) ?? false;
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -137,6 +142,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   // the clipboard, then close the sheet
   const handleCopyLink = () => {
     copyLink?.();
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
+  const handleTogglePin = () => {
+    channelPins?.togglePin(message);
     setIsClosing(true);
     setIsAnimating(false);
     setTimeout(() => {
@@ -545,6 +562,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Link}
                 label="Copy link"
                 onClick={handleCopyLink}
+              />
+            )}
+
+            {channelPins && !message.deleted && (
+              <MenuItem
+                icon={isPinned ? PinOff : Pin}
+                label={isPinned ? "Unpin message" : "Pin message"}
+                onClick={handleTogglePin}
               />
             )}
 

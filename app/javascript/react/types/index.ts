@@ -64,6 +64,22 @@ export interface Message {
   poll?: Poll | null;
 }
 
+// A message pinned in its channel (PCORE-128)
+export interface Pin {
+  id: number;
+  message_id: number;
+  channel_id: number;
+  thread_root_id: number | null;
+  pinned_at: string;
+  pinned_by: { id: number; name: string };
+  message: {
+    id: number;
+    excerpt: string;
+    created_at: string;
+    user: { id: number; name: string };
+  };
+}
+
 export interface PollOption {
   id: number;
   text: string;

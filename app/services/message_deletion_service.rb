@@ -20,6 +20,11 @@ class MessageDeletionService
     @message.update_column(:deleted_at, Time.current)
     @message.reload
 
+    # A deleted message can't stay pinned
+    if @message.pin&.destroy
+      Pin.broadcast_change(channel: @message.channel, message_id: @message.id, pinned: false)
+    end
+
     # Its files are already refused by OrganizationFileAccess; this removes them
     PurgeMessageAttachmentsJob.perform_later(@message)
 
