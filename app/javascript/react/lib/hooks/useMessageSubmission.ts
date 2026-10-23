@@ -1,8 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
+  waitForEditorSync,
 } from "../utils/messageSubmission";
 import type { TrixEditorElement } from "../types/trix";
 import { handleApiError } from "../utils/errorHandling";
@@ -71,10 +72,22 @@ export function useMessageSubmission({
     [formRef]
   );
 
+  // Set while waiting for the editor to sync, so a second Enter in the same
+  // frame doesn't send the message twice
+  const syncingRef = useRef(false);
+
   const submitForm = useCallback(async () => {
-    if (!enabled || !formRef.current) return;
+    if (!enabled || !formRef.current || syncingRef.current) return;
+
+    syncingRef.current = true;
+    try {
+      await waitForEditorSync();
+    } finally {
+      syncingRef.current = false;
+    }
 
     const form = formRef.current;
+    if (!form) return;
     const editor = form.querySelector(
       "trix-editor"
     ) as TrixEditorElement | null;

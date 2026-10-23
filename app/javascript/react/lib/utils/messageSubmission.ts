@@ -102,6 +102,17 @@ export function hasPendingAttachments(
   );
 }
 
+/**
+ * Resolve once Trix has written the latest keystroke to the hidden input.
+ * Trix updates its document on `beforeinput` but renders and syncs the
+ * hidden input on the next animation frame. An Enter pressed within that
+ * frame would read the value from before the last keystroke (PCORE-117).
+ * Trix queued its frame first, so it has run by the time ours does.
+ */
+export function waitForEditorSync(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
 export interface BuildTrimmedSubmissionOptions {
   form: HTMLFormElement;
   contentElement?: HTMLElement | null;

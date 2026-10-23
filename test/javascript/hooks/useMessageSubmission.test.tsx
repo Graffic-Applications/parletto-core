@@ -93,6 +93,40 @@ describe("useMessageSubmission", () => {
     expect(toast.info).not.toHaveBeenCalled();
   });
 
+  // PCORE-117: Trix writes the hidden input on the frame after a keystroke,
+  // so an Enter right after typing must wait for it instead of sending the
+  // text from before the last keystroke.
+  describe("when Enter follows the last keystroke at once", () => {
+    let input: HTMLInputElement;
+
+    beforeEach(() => {
+      pending = false;
+      input = container.querySelector(
+        'input[name="message[content]"]'
+      ) as HTMLInputElement;
+      input.value = "<div>Loo</div>";
+      requestAnimationFrame(() => {
+        input.value = "<div>Look</div>";
+      });
+    });
+
+    it("sends the text including the last keystroke", async () => {
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(onSubmit).toHaveBeenCalledWith("<div>Look</div>");
+    });
+
+    it("sends once when submitted twice in the same frame", async () => {
+      await act(async () => {
+        await Promise.all([api.submitForm(), api.submitForm()]);
+      });
+
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("when sending fails", () => {
     let consoleError: jest.SpyInstance;
 
