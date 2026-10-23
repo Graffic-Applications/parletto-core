@@ -9,6 +9,7 @@ import {
 import { User } from "../types";
 import { usersService } from "../lib/services/users";
 import { assetAuthService } from "../lib/services/assetAuth";
+import { ApiError } from "../lib/api";
 
 interface AuthContextType {
   user: User | null;
@@ -44,7 +45,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await issueAssetCookie();
       }
     } catch (error) {
-      console.error("Failed to fetch current user:", error);
+      // A 401 just means nobody is logged in, which is normal on public pages.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        console.error("Failed to fetch current user:", error);
+      }
       setUser(null);
     } finally {
       setLoading(false);
@@ -52,6 +56,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
+    // The React layout marks pages served without a session, so logged-out
+    // visitors (login, sign-up) skip a request that can only return 401.
+    if (document.body.dataset.loggedIn === "false") {
+      setLoading(false);
+      return;
+    }
     refreshUser();
   }, []);
 

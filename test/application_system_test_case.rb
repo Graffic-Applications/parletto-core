@@ -10,6 +10,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_preference("credentials_enable_service", false)
     options.add_preference("profile.password_manager_enabled", false)
     options.add_preference("profile.password_manager_leak_detection", false)
+    # Keep the browser console readable so tests can assert it stays clean.
+    options.add_option("goog:loggingPrefs", { browser: "ALL" })
+  end
+
+  # Console errors and failed requests (e.g. a 401) the page logged since the
+  # last call. Reading the log clears it.
+  def browser_console_errors
+    page.driver.browser.logs.get(:browser).select { |entry| entry.level == "SEVERE" }.map(&:message)
   end
 
   # System tests drive a real browser, so log in through the login page
