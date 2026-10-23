@@ -16,6 +16,17 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
     assert_equal "unread_counts", transmissions.last["type"]
   end
 
+  test "unread counts leave out an organization the user was removed from" do
+    channel = channels(:one)
+    @user.channel_memberships.find_by!(channel: channel).update!(unread_count: 2)
+    @user.organization_memberships.where(organization: channel.organization).destroy_all
+
+    subscribe
+
+    assert_not_includes transmissions.last["counts"].keys.map(&:to_i), channel.id
+    assert_not_includes transmissions.last["organization_counts"].keys.map(&:to_i), channel.organization_id
+  end
+
   test "mark_as_read resets an existing member's unread count" do
     membership = channel_memberships(:one)
     membership.update!(unread_count: 5, last_read_at: 1.day.ago)
