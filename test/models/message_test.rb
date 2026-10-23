@@ -71,6 +71,24 @@ class MessageTest < ActiveSupport::TestCase
     assert message.valid?, message.errors.full_messages.to_sentence
   end
 
+  # Plain text
+  test "plain_text keeps the mentioned name" do
+    content = %(<div>Hey <figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Olive Owner</span>","contentType":"text/x-mention"}'></figure> can you review the plan?</div>)
+    message = Message.create!(user: @user, channel: @channel, content: content)
+    @created_objects << message
+
+    assert_equal "Hey @Olive Owner can you review the plan?", message.reload.plain_text.squish
+  end
+
+  test "plain_text keeps a markup-like name as text" do
+    mention = %(<action-text-attachment content-type="text/x-mention" content="&lt;span class=&quot;mention&quot;&gt;@A &amp;lt;b&amp;gt;&lt;/span&gt;"></action-text-attachment>)
+    assert_equal "Hi @A <b>", Message.plain_text_for("<div>Hi #{mention}</div>").squish
+  end
+
+  test "plain_text of a blank message is empty" do
+    assert_equal "", Message.new.plain_text
+  end
+
   # Associations
   test "should belong to user" do
     assert_respond_to Message.new, :user

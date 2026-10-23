@@ -61,6 +61,23 @@ class Message < ApplicationRecord
     content.to_plain_text.length
   end
 
+  MENTION_ATTACHMENT_SELECTOR = "#{ActionText::Attachment.tag_name}[content-type='text/x-mention']".freeze
+
+  # ActionText renders a mention (a content attachment with no caption) as an
+  # empty string, so swap each one for its "@Name" text before converting
+  def self.plain_text_for(html)
+    fragment = ActionText::Content.new(html).fragment.replace(MENTION_ATTACHMENT_SELECTOR) do |node|
+      name = Nokogiri::HTML::DocumentFragment.parse(node["content"].to_s).text
+      ERB::Util.html_escape(name)
+    end
+    ActionText::Content.new(fragment).to_plain_text
+  end
+
+  def plain_text
+    return "" if content.body.blank?
+    self.class.plain_text_for(content.body.to_html)
+  end
+
   scope :recent, -> { order(created_at: :desc) }
   scope :not_deleted, -> { where(deleted_at: nil) }
 

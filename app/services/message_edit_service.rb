@@ -28,7 +28,8 @@ class MessageEditService
 
     # Store the old content HTML as a string before updating
     # This prevents the reference from being mutated when the message is saved
-    old_content_html = @message.content.present? ? @message.content.to_s : ""
+    old_content_html = @message.content.body.present? ? @message.content.to_s : ""
+    old_text = @message.plain_text.strip
 
     # Update the message
     @message.assign_attributes(@params)
@@ -38,7 +39,7 @@ class MessageEditService
     saved = Message.transaction do
       next false unless @message.save
 
-      create_edit_history(old_content_html)
+      create_edit_history(old_content_html, old_text)
       true
     end
 
@@ -67,15 +68,13 @@ class MessageEditService
 
   private
 
-  def create_edit_history(old_content_html)
+  def create_edit_history(old_content_html, old_text)
     # Always create edit history when message is edited
     # The old_content_html is the HTML string that was there before this edit
     # This preserves the original content on first edit, and each subsequent version
 
     # Compare plain text to detect if content actually changed
-    # Parse the old HTML to get plain text
-    old_text = extract_plain_text_from_html(old_content_html)
-    new_text = @message.content.present? ? @message.content.to_plain_text.strip : ""
+    new_text = @message.plain_text.strip
 
     # Only create history if content actually changed
     return if old_text == new_text
@@ -92,18 +91,6 @@ class MessageEditService
     # Log error but don't fail the edit
     Rails.logger.error("Failed to create edit history: #{e.message}")
     Rails.logger.error(e.backtrace.join("\n"))
-  end
-
-  def extract_plain_text_from_html(html)
-    return "" if html.blank?
-
-    # Use Nokogiri to extract plain text from HTML
-    require "nokogiri"
-    doc = Nokogiri::HTML::DocumentFragment.parse(html)
-    doc.text.to_s.strip
-  rescue StandardError
-    # Fallback: try to strip HTML tags manually
-    html.gsub(/<[^>]*>/, "").strip
   end
 
   def broadcast_edit_update
