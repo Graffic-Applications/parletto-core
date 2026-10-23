@@ -5,7 +5,9 @@ import { getCSRFToken } from "../utils/csrf";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
+  PendingUploads,
   addDeleteButtonsToAttachments,
+  blobIdOfAttachment,
   handleAttachmentClick,
 } from "../utils/trixAttachmentDelete";
 
@@ -92,7 +94,12 @@ export function useTrixFileUpload(
 
   // Files uploaded from this editor. Only these may be deleted from the
   // server when their attachment is removed; files already in a message stay.
-  const uploadedBlobIdsRef = useRef(new Set<string>());
+  const ownUploadsRef = useRef<PendingUploads | null>(null);
+  if (!ownUploadsRef.current) {
+    ownUploadsRef.current = new PendingUploads(deleteUrl);
+  }
+  // Attachments the user removed before their upload finished
+  const removedWhileUploadingRef = useRef(new WeakSet<TrixAttachment>());
   const [pendingUploads, setPendingUploads] = useState(0);
 
   const startUpload = useCallback(() => {
@@ -158,8 +165,13 @@ export function useTrixFileUpload(
                   attributes.sgid = response.sgid;
                 }
 
-                uploadedBlobIdsRef.current.add(String(response.blob_id));
+                const uploads = ownUploadsRef.current!;
+                uploads.add(String(response.blob_id));
                 attachment.setAttributes(attributes);
+                if (removedWhileUploadingRef.current.has(attachment)) {
+                  removedWhileUploadingRef.current.delete(attachment);
+                  uploads.remove(String(response.blob_id));
+                }
 
                 if (attachment.setUploadProgress) {
                   attachment.setUploadProgress(100);
@@ -242,14 +254,49 @@ export function useTrixFileUpload(
     ensureGlobalInterception();
     editorUploadHandlers.set(editor, uploadAttachment);
 
-    const uploadedBlobIds = uploadedBlobIdsRef.current;
+    const uploads = ownUploadsRef.current!;
+    uploads.deleteUrl = deleteUrl;
+    const removedWhileUploading = removedWhileUploadingRef.current;
 
     const handleChange = () => {
-      addDeleteButtonsToAttachments(editor, deleteUrl, editorRef, uploadedBlobIds);
+      addDeleteButtonsToAttachments(editor, editorRef, uploads);
     };
 
     const handleClick = (event: MouseEvent) => {
-      handleAttachmentClick(event, editorRef, deleteUrl, uploadedBlobIds);
+      handleAttachmentClick(event, editorRef, uploads);
+    };
+
+    const handleInput = (event: Event) => uploads.noteInput(event);
+
+    // Fired for every removal, including loadHTML() when sending, editing or
+    // restoring a draft, so only the user's own removals delete the file
+    const handleAttachmentRemove = (event: Event) => {
+      if (!uploads.isUserRemoving) return;
+      const attachment = (event as unknown as { attachment?: TrixAttachment })
+        .attachment;
+      if (!attachment) return;
+      const blobId = blobIdOfAttachment(attachment);
+      if (blobId) {
+        uploads.remove(blobId);
+      } else if (attachment.file) {
+        removedWhileUploading.add(attachment);
+      }
+    };
+
+    // Undo or paste brings a removed attachment back: keep its file, or drop
+    // the attachment again if the file is already gone
+    const handleAttachmentAdd = (event: Event) => {
+      const attachment = (event as unknown as { attachment?: TrixAttachment })
+        .attachment;
+      if (!attachment) return;
+      removedWhileUploading.delete(attachment);
+      const blobId = blobIdOfAttachment(attachment);
+      if (!blobId) return;
+      if (uploads.wasDeleted(blobId)) {
+        setTimeout(() => attachment.remove(), 0);
+      } else {
+        uploads.restore(blobId);
+      }
     };
 
     editor.addEventListener("trix-change", handleChange);
@@ -260,17 +307,37 @@ export function useTrixFileUpload(
     const observer = new MutationObserver(handleChange);
     observer.observe(editor, { childList: true, subtree: true });
     editor.addEventListener("click", handleClick);
+    editor.addEventListener("keydown", handleInput, true);
+    editor.addEventListener("beforeinput", handleInput, true);
+    editor.addEventListener("trix-attachment-remove", handleAttachmentRemove);
+    editor.addEventListener("trix-attachment-add", handleAttachmentAdd);
 
     // Initial pass
-    addDeleteButtonsToAttachments(editor, deleteUrl, editorRef, uploadedBlobIds);
+    addDeleteButtonsToAttachments(editor, editorRef, uploads);
 
     return () => {
       editorUploadHandlers.delete(editor);
       editor.removeEventListener("trix-change", handleChange);
       observer.disconnect();
       editor.removeEventListener("click", handleClick);
+      editor.removeEventListener("keydown", handleInput, true);
+      editor.removeEventListener("beforeinput", handleInput, true);
+      editor.removeEventListener("trix-attachment-remove", handleAttachmentRemove);
+      editor.removeEventListener("trix-attachment-add", handleAttachmentAdd);
     };
   }, [editorRef, uploadAttachment, deleteUrl]);
+
+  // Removed uploads still in their undo window are deleted when the page is
+  // closed or the composer goes away
+  useEffect(() => {
+    const uploads = ownUploadsRef.current!;
+    const flush = () => uploads.flush();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   return { isUploading, pendingUploads, progress, progressPosition };
 }

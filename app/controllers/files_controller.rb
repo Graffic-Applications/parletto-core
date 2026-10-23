@@ -37,13 +37,14 @@ class FilesController < ApplicationController
     # Create blob with custom key. Marked as identified and analyzed: both would
     # download it by the database key, which isn't where R2 stores it (see below).
     # Embedding it in a message would then fail to save, or queue an AnalyzeJob
-    # that can only fail.
+    # that can only fail. The uploader is recorded so only they may delete it
+    # while it's still a pending upload.
     blob = ActiveStorage::Blob.new(
       filename: file.original_filename,
       content_type: file.content_type,
       byte_size: file.size,
       checksum: checksum,
-      metadata: { identified: true, analyzed: true },
+      metadata: { identified: true, analyzed: true, uploaded_by_id: current_user.id },
       service_name: Rails.application.config.active_storage.service.to_s
     )
 
@@ -140,8 +141,9 @@ class FilesController < ApplicationController
       return render_error(errors: "File not found", status: :not_found)
     end
 
-    # Only this organization's pending uploads; files already in a message stay
-    unless organization_file?(blob, @organization) && file_deletable?(blob)
+    # Only your own pending uploads in this organization; files already in a
+    # message stay
+    unless organization_file?(blob, @organization) && file_deletable_by?(blob, current_user)
       return render_error(errors: "File not found", status: :not_found)
     end
 
