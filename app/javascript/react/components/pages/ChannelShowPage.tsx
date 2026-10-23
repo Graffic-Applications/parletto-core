@@ -12,7 +12,15 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
-import { LoadingSpinner } from "../ui";
+import { Button, LoadingSpinner } from "../ui";
+import { ApiError } from "../../lib/api";
+import { extractErrorMessage } from "../../lib/utils/errorHandling";
+import {
+  CHANNEL_NOT_FOUND_EVENT,
+  ChannelNotFoundDetail,
+  isNotFoundError,
+  reportChannelNotFound,
+} from "../../lib/utils/channelAccess";
 
 export const ChannelShowPage: React.FC = () => {
   const { id, rootId, organizationId } = useParams<{
@@ -31,7 +39,12 @@ export const ChannelShowPage: React.FC = () => {
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
 
-  const { data: channelData, isLoading } = useQuery({
+  const {
+    data: channelData,
+    isLoading,
+    error: channelError,
+    refetch: refetchChannel,
+  } = useQuery({
     queryKey: ["channel", channelId],
     queryFn: async () => {
       // Ensure asset cookie is set before loading channel data (which includes messages)
@@ -40,13 +53,57 @@ export const ChannelShowPage: React.FC = () => {
       return channelsService.show(channelId);
     },
     enabled: !!channelId,
+    // A 404 means the channel is gone or the user isn't (or is no longer) a
+    // member; retrying only delays the "not found" state
+    retry: (failureCount, error) =>
+      !isNotFoundError(error) && failureCount < 1,
   });
 
-  const channel = channelData?.channel;
+  // After a failed refetch react-query keeps the old data, so check the error
+  const channelNotFound = isNotFoundError(channelError);
+  const channel = channelNotFound ? undefined : channelData?.channel;
   const isMuted = channel?.membership?.muted ?? false;
 
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
+
+  // A channel the user just lost access to may still be in the sidebar
+  useEffect(() => {
+    if (!channelNotFound) return;
+    queryClient.invalidateQueries({
+      queryKey: ["channels", currentOrganization?.id],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["directMessages", currentOrganization?.id],
+    });
+  }, [channelNotFound, queryClient, currentOrganization?.id]);
+
+  // A request inside the channel (messages, reactions, threads, sending) got
+  // a 404: reload the channel to find out whether the user lost access (the
+  // page then shows "Channel not found") or only that message is gone
+  useEffect(() => {
+    const handleNotFound = async (event: Event) => {
+      const { channelId: reportedId, missingItemMessage } = (
+        event as CustomEvent<ChannelNotFoundDetail>
+      ).detail;
+      if (reportedId !== channelId) return;
+
+      await queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
+      const state = queryClient.getQueryState(["channel", channelId]);
+      if (!isNotFoundError(state?.error)) {
+        toast.error(missingItemMessage || "That message is no longer available.");
+      }
+    };
+
+    window.addEventListener(CHANNEL_NOT_FOUND_EVENT, handleNotFound);
+    return () =>
+      window.removeEventListener(CHANNEL_NOT_FOUND_EVENT, handleNotFound);
+  }, [channelId, queryClient]);
+
+  const handleMutationError = (fallback: string) => (error: unknown) => {
+    if (reportChannelNotFound(error, channelId)) return;
+    toast.error(extractErrorMessage(error, fallback));
+  };
 
   // Check if channel belongs to current organization when organization changes
   useEffect(() => {
@@ -105,9 +162,13 @@ export const ChannelShowPage: React.FC = () => {
       toast.success("Channel unarchived successfully");
     },
     onError: (error: unknown) => {
-      const maybeError = error as { message?: string };
-      const errorMessage = maybeError.message || "Failed to unarchive channel";
-      toast.error(errorMessage);
+      if (error instanceof ApiError && error.status === 403) {
+        toast.error(
+          "Only an organization owner or the person who created this channel can unarchive it."
+        );
+        return;
+      }
+      handleMutationError("Failed to unarchive channel")(error);
     },
   });
 
@@ -120,11 +181,7 @@ export const ChannelShowPage: React.FC = () => {
       });
       toast.success(data.muted ? "Channel muted" : "Channel unmuted");
     },
-    onError: (error: unknown) => {
-      const maybeError = error as { message?: string };
-      const errorMessage = maybeError.message || "Failed to toggle mute";
-      toast.error(errorMessage);
-    },
+    onError: handleMutationError("Failed to toggle mute"),
   });
 
   const leaveMutation = useMutation({
@@ -139,11 +196,7 @@ export const ChannelShowPage: React.FC = () => {
       toast.success("You have left the channel");
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: unknown) => {
-      const maybeError = error as { message?: string };
-      const errorMessage = maybeError.message || "Failed to leave channel";
-      toast.error(errorMessage);
-    },
+    onError: handleMutationError("Failed to leave channel"),
   });
 
   const archiveMutation = useMutation({
@@ -160,11 +213,7 @@ export const ChannelShowPage: React.FC = () => {
       setShowChoiceDialog(false);
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: unknown) => {
-      const maybeError = error as { message?: string };
-      const errorMessage = maybeError.message || "Failed to archive channel";
-      toast.error(errorMessage);
-    },
+    onError: handleMutationError("Failed to archive channel"),
   });
 
   const deleteMutation = useMutation({
@@ -180,11 +229,7 @@ export const ChannelShowPage: React.FC = () => {
       setShowDeleteConfirmDialog(false);
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
-    onError: (error: unknown) => {
-      const maybeError = error as { message?: string };
-      const errorMessage = maybeError.message || "Failed to delete channel";
-      toast.error(errorMessage);
-    },
+    onError: handleMutationError("Failed to delete channel"),
   });
 
   useEffect(() => {
@@ -198,12 +243,28 @@ export const ChannelShowPage: React.FC = () => {
   }
 
   if (!channel) {
+    const homePath = organizationId ? `/organizations/${organizationId}` : "/";
+    const loadFailed = !!channelError && !channelNotFound;
+
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">
-            Channel not found
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            {loadFailed ? "Couldn't load this channel" : "Channel not found"}
           </h1>
+          <p className="text-gray-600 mb-6">
+            {loadFailed
+              ? "Check your connection and try again."
+              : "It may have been deleted, or it's private and you're not a member."}
+          </p>
+          <div className="flex gap-2 justify-center">
+            {loadFailed && (
+              <Button variant="outline" onClick={() => refetchChannel()}>
+                Try again
+              </Button>
+            )}
+            <Button onClick={() => navigate(homePath)}>Back to home</Button>
+          </div>
         </div>
       </div>
     );

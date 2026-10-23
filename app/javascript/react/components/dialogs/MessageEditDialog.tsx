@@ -9,6 +9,7 @@ import {
 } from "@/lib/utils/messageSubmission";
 import { messagesService } from "@/lib/services/messages";
 import { handleApiError } from "../../lib/utils/errorHandling";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { toast } from "sonner";
 
 interface MessageEditDialogProps {
@@ -68,6 +69,10 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
         toast.error("Failed to update message");
       }
     } catch (error) {
+      if (reportChannelNotFound(error, channelId)) {
+        onClose();
+        return;
+      }
       console.error("Error updating message:", error);
       handleApiError(error, "Failed to update message. Please try again.");
     }

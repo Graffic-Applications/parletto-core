@@ -11,13 +11,42 @@ export function extractBlobIdFromElement(element: HTMLElement): string | null {
   if (attachmentData) {
     try {
       const parsed = JSON.parse(attachmentData);
-      return parsed["data-trix-blob-id"] || parsed.sgid || null;
+      const id = parsed["data-trix-blob-id"] || parsed.sgid;
+      return id ? String(id) : null;
     } catch {
       // Ignore parse errors
     }
   }
 
   return null;
+}
+
+/**
+ * Removes the attachment from the editor, and deletes the file on the server
+ * only if it was uploaded from this editor and not sent yet. Attachments that
+ * were already in the message (when editing) belong to it: the server keeps
+ * them (it answers 404 to a delete), so no request is made for them.
+ */
+function removeAttachment(
+  figure: HTMLElement,
+  editorRef: React.RefObject<TrixEditorElement | null>,
+  deleteUrl: string,
+  uploadedBlobIds: Set<string>
+): void {
+  const blobId = extractBlobIdFromElement(figure);
+  figure.remove();
+
+  const editorEl = editorRef.current;
+  if (editorEl?.editor) {
+    setTimeout(() => {
+      editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
+    }, 10);
+  }
+
+  if (blobId && uploadedBlobIds.has(blobId)) {
+    uploadedBlobIds.delete(blobId);
+    void deleteAttachmentOnServer(blobId, deleteUrl);
+  }
 }
 
 export async function deleteAttachmentOnServer(
@@ -48,7 +77,8 @@ export async function deleteAttachmentOnServer(
 export function addDeleteButtonsToAttachments(
   editor: HTMLElement,
   deleteUrl: string,
-  editorRef: React.RefObject<TrixEditorElement | null>
+  editorRef: React.RefObject<TrixEditorElement | null>,
+  uploadedBlobIds: Set<string>
 ): void {
   const attachments = editor.querySelectorAll<HTMLElement>(
     "figure[data-trix-attachment]"
@@ -63,6 +93,9 @@ export function addDeleteButtonsToAttachments(
       deleteButton.type = "button";
       deleteButton.className = "attachment-delete";
       deleteButton.setAttribute("aria-label", "Remove attachment");
+      // Trix re-renders the editor (dropping this button) on any change it
+      // didn't make itself, unless the node is marked mutable
+      deleteButton.setAttribute("data-trix-mutable", "true");
       deleteButton.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 6 6 18"/>
@@ -73,20 +106,7 @@ export function addDeleteButtonsToAttachments(
       deleteButton.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-
-        const blobId = extractBlobIdFromElement(figure);
-        figure.remove();
-
-        const editorEl = editorRef.current;
-        if (editorEl?.editor) {
-          setTimeout(() => {
-            editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
-          }, 10);
-        }
-
-        if (blobId) {
-          void deleteAttachmentOnServer(blobId, deleteUrl);
-        }
+        removeAttachment(figure, editorRef, deleteUrl, uploadedBlobIds);
       });
 
       figcaption.appendChild(deleteButton);
@@ -100,7 +120,8 @@ export function addDeleteButtonsToAttachments(
 export function handleAttachmentClick(
   event: MouseEvent,
   editorRef: React.RefObject<TrixEditorElement | null>,
-  deleteUrl: string
+  deleteUrl: string,
+  uploadedBlobIds: Set<string>
 ): void {
   const target = event.target as HTMLElement | null;
   if (!target) return;
@@ -116,19 +137,7 @@ export function handleAttachmentClick(
   ) {
     event.preventDefault();
     event.stopPropagation();
-    const blobId = extractBlobIdFromElement(attachmentFigure);
-    attachmentFigure.remove();
-
-    const editorEl = editorRef.current;
-    if (editorEl?.editor) {
-      setTimeout(() => {
-        editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
-      }, 10);
-    }
-
-    if (blobId) {
-      void deleteAttachmentOnServer(blobId, deleteUrl);
-    }
+    removeAttachment(attachmentFigure, editorRef, deleteUrl, uploadedBlobIds);
     return;
   }
 

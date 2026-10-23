@@ -19,12 +19,13 @@ describe("useMessageSubmission", () => {
   let root: Root;
   let api: UseMessageSubmissionReturn;
   let onSubmit: jest.Mock;
+  let onError: jest.Mock | undefined;
   let pending: boolean;
   let loadHTML: jest.Mock;
 
   const Harness = () => {
     const formRef = useRef<HTMLFormElement>(null);
-    api = useMessageSubmission({ formRef, onSubmit });
+    api = useMessageSubmission({ formRef, onSubmit, onError });
     return (
       <form ref={formRef}>
         <input type="hidden" name="message[content]" defaultValue="<div>Look</div>" />
@@ -37,7 +38,9 @@ describe("useMessageSubmission", () => {
     pending = true;
     loadHTML = jest.fn();
     onSubmit = jest.fn().mockResolvedValue({ success: true });
+    onError = undefined;
     (toast.info as jest.Mock).mockReset();
+    (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -88,5 +91,41 @@ describe("useMessageSubmission", () => {
 
     expect(onSubmit).toHaveBeenCalledWith("<div>Look</div>");
     expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  describe("when sending fails", () => {
+    let consoleError: jest.SpyInstance;
+
+    beforeEach(() => {
+      pending = false;
+      onSubmit.mockRejectedValue(new Error("boom"));
+      consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => consoleError.mockRestore());
+
+    it("restores the editor and shows the error", async () => {
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(loadHTML).toHaveBeenLastCalledWith("<div>Look</div>");
+      expect(toast.error).toHaveBeenCalledWith("boom");
+    });
+
+    // PCORE-91: a 404 after losing access is handled by the channel page
+    it("skips the error toast when onError handled the error", async () => {
+      onError = jest.fn().mockReturnValue(true);
+      act(() => root.render(<Harness />));
+
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(onError).toHaveBeenCalled();
+      expect(loadHTML).toHaveBeenLastCalledWith("<div>Look</div>");
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+    });
   });
 });
