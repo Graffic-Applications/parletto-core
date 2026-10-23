@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_23_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_23_160000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -192,6 +192,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_150000) do
     t.string "question", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "closes_at"
+    t.datetime "closed_at"
+    t.index ["closes_at"], name: "index_polls_on_closes_at", where: "closed_at IS NULL"
     t.index ["message_id"], name: "index_polls_on_message_id", unique: true
   end
 

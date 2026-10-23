@@ -77,6 +77,9 @@ export interface Poll {
   options: PollOption[];
   total_votes: number;
   my_option_id: number | null;
+  // Set when the poll was created with a duration (ISO 8601)
+  closes_at?: string | null;
+  closed?: boolean;
 }
 
 // Compact preview of the first link in a message, unfurled server-side.

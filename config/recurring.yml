@@ -21,3 +21,7 @@ production:
   purge_abandoned_uploads:
     class: PurgeAbandonedUploadsJob
     schedule: every hour at minute 37
+
+  close_due_polls:
+    class: ClosePollsJob
+    schedule: every 5 minutes

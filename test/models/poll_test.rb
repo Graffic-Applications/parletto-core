@@ -9,9 +9,9 @@ class PollTest < ActiveSupport::TestCase
     @channel = create_channel("poll-model")
   end
 
-  def create_poll(question: "Lunch?", options: %w[Pizza Sushi])
+  def create_poll(question: "Lunch?", options: %w[Pizza Sushi], duration_minutes: nil)
     message = Message.new(user: @user, channel: @channel, content: "<div>📊 Poll: #{question}</div>")
-    message.poll = Poll.build_from(question: question, option_texts: options)
+    message.poll = Poll.build_from(question: question, option_texts: options, duration_minutes: duration_minutes)
     message.save!
     message.poll
   end
@@ -115,5 +115,91 @@ class PollTest < ActiveSupport::TestCase
     assert_difference({ "Poll.count" => -1, "PollOption.count" => -2, "PollVote.count" => -1 }) do
       poll.message.destroy
     end
+  end
+
+  test "a poll without a duration stays open" do
+    poll = create_poll
+
+    assert_nil poll.closes_at
+    travel 1.year do
+      assert_not poll.closed?
+      assert_not_includes Poll.due, poll
+    end
+  end
+
+  test "a duration sets closes_at and the poll is closed once it has passed" do
+    freeze_time do
+      poll = create_poll(duration_minutes: "60")
+
+      assert_equal 1.hour.from_now, poll.closes_at
+      assert_not poll.closed?
+      assert_not_includes Poll.due, poll
+
+      travel 1.hour
+      assert poll.closed?
+      assert_includes Poll.due, poll
+    end
+  end
+
+  test "the duration must be between 5 minutes and 30 days" do
+    [ "4", "0", "-5", "abc", (30.days.in_minutes.to_i + 1).to_s ].each do |minutes|
+      poll = Poll.build_from(question: "Q", option_texts: %w[A B], duration_minutes: minutes)
+      poll.message = Message.new(user: @user, channel: @channel, content: "<div>Q</div>")
+      assert_not poll.valid?, "#{minutes} minutes should be refused"
+      assert_includes poll.errors[:duration], "must be between 5 minutes and 30 days"
+    end
+
+    [ "5", 30.days.in_minutes.to_i, "", nil ].each do |minutes|
+      poll = Poll.build_from(question: "Q", option_texts: %w[A B], duration_minutes: minutes)
+      poll.message = Message.new(user: @user, channel: @channel, content: "<div>Q</div>")
+      assert poll.valid?, "#{minutes.inspect} minutes should be accepted"
+    end
+  end
+
+  test "close! sets closed_at once" do
+    poll = create_poll(duration_minutes: 5)
+
+    assert poll.close!
+    assert poll.reload.closed_at.present?
+    assert poll.closed?
+    assert_no_changes -> { poll.reload.closed_at } do
+      assert_not poll.close!
+    end
+    assert_not_includes Poll.due, poll
+  end
+
+  test "vote! is refused once the poll is closed" do
+    poll = create_poll(duration_minutes: 5)
+
+    travel 6.minutes do
+      assert_raises(Poll::ClosedError) { poll.vote!(user: @user2, option: poll.options.first) }
+    end
+
+    poll.close!
+    assert_raises(Poll::ClosedError) { poll.vote!(user: @user2, option: poll.options.first) }
+    assert_equal 0, poll.votes.count
+  end
+
+  test "as_json_for includes when the poll closes and whether it is closed" do
+    poll = create_poll(duration_minutes: 30)
+
+    json = poll.as_json_for(@user)
+    assert_equal poll.closes_at.iso8601, json[:closes_at]
+    assert_equal false, json[:closed]
+
+    poll.close!
+    assert_equal true, poll.as_json_for(@user)[:closed]
+  end
+
+  test "winning_options gives the most voted options, all of them on a tie" do
+    poll = create_poll(options: %w[Pizza Sushi Tacos])
+    pizza, sushi, _tacos = poll.options.to_a
+    assert_empty poll.winning_options
+
+    poll.vote!(user: @user, option: pizza)
+    assert_equal [ pizza ], poll.winning_options
+
+    poll.vote!(user: @user2, option: sushi)
+    assert_equal [ pizza, sushi ], poll.winning_options
   end
 end
