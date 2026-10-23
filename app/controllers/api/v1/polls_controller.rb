@@ -47,10 +47,6 @@ module Api
 
       private
 
-      def set_channel
-        @channel = current_organization.channels.find(params[:channel_id])
-      end
-
       def poll_params
         params.require(:poll).permit(:question, options: [])
       end
