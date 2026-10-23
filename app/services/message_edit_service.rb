@@ -93,9 +93,8 @@ class MessageEditService
   end
 
   def broadcast_edit_update
-    # Broadcast to all organization members
     # Frontend will reload the message from the API, so we only need to send IDs
-    @organization.users.find_each do |user|
+    @message.channel.broadcast_recipients.find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "message_edit",
         message_id: @message.id,
