@@ -25,6 +25,7 @@ class User < ApplicationRecord
   belongs_to :last_organization, class_name: "Organization", optional: true
   has_many :sent_invitations, class_name: "OrganizationInvitation", foreign_key: "invited_by_id", dependent: :destroy
   has_many :mentions, dependent: :destroy
+  has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }

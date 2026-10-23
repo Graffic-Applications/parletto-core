@@ -143,6 +143,7 @@ Rails.application.routes.draw do
             get :edit_history
           end
         end
+        resources :pins, only: [ :index, :create, :destroy ], param: :message_id
         resources :polls, only: [ :create ] do
           member do
             post :vote
