@@ -3,6 +3,7 @@ import { Message } from "../../../types";
 import { Message as MessageComponent } from "../Message";
 import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
+import { handleApiError } from "../../../lib/utils/errorHandling";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -59,7 +60,10 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
               }
             } catch (error) {
               if (!reportChannelNotFound(error, channelId)) {
-                console.error("Failed to delete message:", error);
+                handleApiError(
+                  error,
+                  "Failed to delete message. Please try again.",
+                );
               }
             }
           }}
@@ -86,7 +90,10 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
               }
             } catch (error) {
               if (!reportChannelNotFound(error, channelId)) {
-                console.error("Failed to delete message:", error);
+                handleApiError(
+                  error,
+                  "Failed to delete message. Please try again.",
+                );
               }
             }
           }}
