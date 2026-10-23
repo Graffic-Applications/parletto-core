@@ -156,6 +156,8 @@ export interface OrganizationInvitation {
   invited_by_name: string;
   created_at: string;
   expires_at: string;
+  // Only sent to owners, and only when email is not configured
+  signup_url?: string;
 }
 
 // =============================================================================
