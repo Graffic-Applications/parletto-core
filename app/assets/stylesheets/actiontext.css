@@ -20,6 +20,7 @@ trix-toolbar .trix-button-row {
 
 trix-toolbar .trix-button-row [data-trix-send-button] {
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 trix-toolbar .trix-button-group {
@@ -27,6 +28,7 @@ trix-toolbar .trix-button-group {
   align-items: center;
   gap: 0.25rem;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 trix-toolbar .trix-button-group-spacer {
@@ -42,8 +44,13 @@ trix-toolbar .trix-dialog {
   display: none !important;
 }
 
+/* Buttons are 2rem wide but narrow to 1.5rem when the row is short of space
+   (a phone, with the Create poll button beside the composer), so the send
+   button at the end of the row stays inside the composer instead of being
+   pushed off it. The groups' min-width: 0 is what lets them shrink below 2rem a button. */
 trix-toolbar .trix-button {
   width: 2rem;
+  min-width: 1.5rem;
   height: 2rem;
   display: flex;
   align-items: center;
