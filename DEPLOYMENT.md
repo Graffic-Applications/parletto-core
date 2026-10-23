@@ -135,7 +135,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)).
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
-To upgrade, run `docker compose pull && docker compose up -d`. If you build from source, `git pull` and run `docker compose up -d --build` instead. Migrations run when the container starts.
+To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or `git pull` and `docker compose build` if you build from source), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
 
 ## Backups
 
@@ -166,7 +166,7 @@ docker stop parletto && docker rm parletto
 docker run -d --name parletto ...   # same flags, volume and credentials as before
 ```
 
-Migrations run automatically when the container starts. Take a backup first.
+Migrations run automatically when the container starts. Take a backup first. With Docker Compose, follow [Upgrade](README.md#upgrade) in the README instead.
 
 ## Local HTTPS and Cloudflare Tunnel (optional)
 
