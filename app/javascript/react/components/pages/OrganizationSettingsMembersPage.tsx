@@ -229,6 +229,21 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     }
   };
 
+  // Without SMTP the owner shares each invitation's sign-up link by hand.
+  // The clipboard API needs HTTPS (or localhost), so on a plain-HTTP server
+  // the link is shown in a toast to copy from instead.
+  const handleCopyInvitationLink = async (signupUrl: string) => {
+    try {
+      await navigator.clipboard.writeText(signupUrl);
+      toast.success("Invitation link copied");
+    } catch {
+      toast.warning(`Copy this invitation link: ${signupUrl}`, {
+        duration: Infinity,
+        closeButton: true,
+      });
+    }
+  };
+
   const openRescindDialog = (invitationId: number, email: string) => {
     setInvitationToRescind({ id: invitationId, email });
     setRescindDialogOpen(true);
@@ -542,13 +557,24 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center space-x-3 pl-14 sm:pl-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-3 pl-14 sm:pl-0">
                     <span className="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
                       Pending
                     </span>
                     <span className="text-xs text-gray-400">
                       Expires {formatFullDate(invitation.expires_at)}
                     </span>
+                    {invitation.signup_url && (
+                      <button
+                        onClick={() =>
+                          handleCopyInvitationLink(invitation.signup_url!)
+                        }
+                        aria-label={`Copy invitation link for ${invitation.email}`}
+                        className="bg-parletto-plum/10 hover:bg-parletto-plum/20 text-parletto-plum text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
+                      >
+                        Copy link
+                      </button>
+                    )}
                     <button
                       onClick={() =>
                         openRescindDialog(invitation.id, invitation.email)

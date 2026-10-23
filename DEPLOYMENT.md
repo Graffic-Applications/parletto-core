@@ -73,7 +73,7 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and restart the container. Then:
 
 - The first account can still sign up, so a fresh install can be set up. Do that before you set it, or straight after.
-- Everyone else needs an invitation. An owner invites an email address from Organization Settings → Members, and the invitee signs up from the link in the invitation email with that same address. Without SMTP, the members page shows that link to share by hand. Sign-up without a pending, unexpired invitation for that address is refused, and `/signup` says sign-up is by invitation.
+- Everyone else needs an invitation. An owner invites an email address from Organization Settings → Members, and the invitee signs up from the link in the invitation email with that same address. Without SMTP, the owner shares that link by hand: each pending invitation on the members page has a "Copy link" button. Sign-up without a pending, unexpired invitation for that address is refused, and `/signup` says sign-up is by invitation.
 - Only users who own an organization, and the first account, can create organizations. Invited members cannot start their own.
 - People who already have an account log in as usual, and existing accounts keep working.
 
@@ -83,7 +83,7 @@ Any value other than `open` or `invite_only` stops the app at boot, so a typo ca
 
 Email is used for organization invitations and password resets. The app runs without it. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
-- **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
+- **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The link stays available afterwards: each row under Pending Invitations has a "Copy link" button, shown only to owners. On a server reached over plain HTTP the browser does not allow copying, so the link is shown in a message to copy by hand. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
 - **Password resets** cannot be done by the user. The forgot-password screen says email is not configured and to ask the person who runs the server. That person runs `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com` (or `docker exec parletto ...` with `docker run`). This signs the user out everywhere and prints a one-time reset link, valid for 15 minutes, to send them. Add `BASE_URL=https://chat.example.com` if `ACTION_MAILER_HOST` is not set. See [Reset a user's password](README.md#reset-a-users-password).
 
 Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.

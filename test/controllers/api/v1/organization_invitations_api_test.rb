@@ -53,4 +53,61 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     assert_equal false, JSON.parse(response.body)["email_sent"]
     assert invitation.reload.expires_at > 6.days.from_now
   end
+
+  test "without SMTP, owners get each pending invitation's sign-up link" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
+    expired = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "late@example.com", expires_at: 1.day.ago)
+    @created_objects.push(invitation, expired)
+
+    with_mail_not_configured do
+      get members_api_v1_organization_path(@organization), as: :json
+    end
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal [ signup_url(invitation_token: invitation.token) ], body["pending_invitations"].map { |i| i["signup_url"] }
+    assert_nil body["expired_invitations"].first["signup_url"]
+  end
+
+  test "invite member without SMTP returns the sign-up link with the invitation" do
+    with_mail_not_configured do
+      post invite_member_api_v1_organization_path(@organization),
+        params: { organization_invitation: { email: "invitee@example.com" } }, as: :json
+    end
+    invitation = @organization.organization_invitations.last
+    @created_objects << invitation
+
+    assert_equal signup_url(invitation_token: invitation.token), JSON.parse(response.body)["invitation"]["signup_url"]
+  end
+
+  test "with SMTP configured, invitations carry no sign-up link" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
+    @created_objects << invitation
+
+    get members_api_v1_organization_path(@organization), as: :json
+
+    assert_response :success
+    assert_not JSON.parse(response.body)["pending_invitations"].first.key?("signup_url")
+    assert_not_includes response.body, invitation.token
+  end
+
+  test "without SMTP, members who are not owners never see an invitation token" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
+    @created_objects << invitation
+    member = create_user("test-invitations-member@example.com", "Member")
+    @created_objects << OrganizationMembership.create!(user: member, organization: @organization, role: "member")
+    delete session_path
+    log_in_as(member)
+
+    with_mail_not_configured do
+      get members_api_v1_organization_path(@organization), as: :json
+      assert_response :forbidden
+      assert_not_includes response.body, invitation.token
+
+      post invite_member_api_v1_organization_path(@organization),
+        params: { organization_invitation: { email: "other@example.com" } }, as: :json
+      assert_response :forbidden
+      assert_not_includes response.body, "invitation_token"
+    end
+  end
 end
