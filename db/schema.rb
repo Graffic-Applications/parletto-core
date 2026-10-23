@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_23_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_23_180000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -167,6 +167,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_170000) do
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 
+  create_table "pins", force: :cascade do |t|
+    t.integer "message_id", null: false
+    t.integer "channel_id", null: false
+    t.integer "pinned_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id"], name: "index_pins_on_channel_id"
+    t.index ["message_id"], name: "index_pins_on_message_id", unique: true
+    t.index ["pinned_by_id"], name: "index_pins_on_pinned_by_id"
+  end
+
   create_table "poll_options", force: :cascade do |t|
     t.integer "poll_id", null: false
     t.string "text", null: false
@@ -263,6 +274,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_170000) do
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
   add_foreign_key "organization_memberships", "organizations"
   add_foreign_key "organization_memberships", "users"
+  add_foreign_key "pins", "channels"
+  add_foreign_key "pins", "messages"
+  add_foreign_key "pins", "users", column: "pinned_by_id"
   add_foreign_key "poll_options", "polls", on_delete: :cascade
   add_foreign_key "poll_votes", "poll_options", on_delete: :cascade
   add_foreign_key "poll_votes", "polls", on_delete: :cascade
