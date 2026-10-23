@@ -7,6 +7,7 @@ export interface User {
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
+  can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
 }

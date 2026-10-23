@@ -1,6 +1,8 @@
 /**
  * PCORE-49: creating a second organization from onboarding must open the new
  * organization, not the first one in the (name-ordered) organizations list.
+ * PCORE-157: with PARLETTO_SIGNUP=invite_only, users the server would refuse
+ * see an explanation instead of the form.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -23,6 +25,11 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ refreshOrganizations: mockRefreshOrganizations }),
 }));
 
+let mockUser: { id: number; can_create_organization?: boolean } | null = null;
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: mockUser }),
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const orgA = { id: 1, name: "Alpha" };
@@ -42,6 +49,7 @@ describe("OnboardingCreateOrganizationPage", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     mockRefreshOrganizations.mockClear();
+    mockUser = { id: 1, can_create_organization: true };
   });
 
   afterEach(() => {
@@ -101,5 +109,29 @@ describe("OnboardingCreateOrganizationPage", () => {
     );
     expect(mockRefreshOrganizations).toHaveBeenCalled();
     expect(container.querySelector('[data-testid="org-page"]')?.textContent).toBe(String(orgB.id));
+  });
+
+  it("shows an explanation instead of the form when the user cannot create organizations", async () => {
+    mockUser = { id: 1, can_create_organization: false };
+    (organizationsService.list as jest.Mock).mockResolvedValue({ organizations: [orgA], current_organization_id: orgA.id });
+
+    await render();
+
+    expect(container.querySelector("form")).toBeNull();
+    expect(container.querySelector('[data-testid="organization-creation-closed"]')?.textContent).toContain(
+      "Only organization owners can create organizations on this server.",
+    );
+    expect(container.textContent).toContain("Back");
+    expect(container.querySelector('a[href="/onboarding/organizations"]')).not.toBeNull();
+  });
+
+  it("keeps the form when the payload has no flag", async () => {
+    mockUser = { id: 1 };
+    (organizationsService.list as jest.Mock).mockResolvedValue({ organizations: [], current_organization_id: null });
+
+    await render();
+
+    expect(container.querySelector("form")).not.toBeNull();
+    expect(container.querySelector('[data-testid="organization-creation-closed"]')).toBeNull();
   });
 });

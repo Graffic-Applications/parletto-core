@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Organization } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useAuth } from "../../contexts/AuthContext";
 import api from "../../lib/api";
 import { useFormErrors } from "../../lib/hooks";
 import { FormField, Button, ErrorMessage } from "../ui";
@@ -10,6 +11,9 @@ import { FormField, Button, ErrorMessage } from "../ui";
 export const OnboardingCreateOrganizationPage: React.FC = () => {
   const navigate = useNavigate();
   const { refreshOrganizations } = useOrganization();
+  const { user } = useAuth();
+  // With PARLETTO_SIGNUP=invite_only the server refuses new organizations from members
+  const canCreateOrganization = user?.can_create_organization !== false;
   const [name, setName] = useState("");
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,54 +117,82 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
             </p>
           </div>
           <div className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-4 mb-4">
-              <FormField
-                label="Organization Name"
-                labelHtmlFor="name"
-                type="text"
-                id="name"
-                name="organization[name]"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="Enter your organization name"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                This will be your team's workspace name
-              </p>
+            {canCreateOrganization ? (
+              <form onSubmit={handleSubmit} className="space-y-4 mb-4">
+                <FormField
+                  label="Organization Name"
+                  labelHtmlFor="name"
+                  type="text"
+                  id="name"
+                  name="organization[name]"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  placeholder="Enter your organization name"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  This will be your team's workspace name
+                </p>
 
-              <ErrorMessage errors={createErrors} variant="toast" />
+                <ErrorMessage errors={createErrors} variant="toast" />
 
-              <div className="flex gap-3">
-                {organizations.length > 0 ? (
-                  <>
-                    <Button
-                      type="button"
-                      onClick={() => navigate(-1)}
-                      variant="outline"
-                      className="flex-1"
-                    >
-                      Back
-                    </Button>
+                <div className="flex gap-3">
+                  {organizations.length > 0 ? (
+                    <>
+                      <Button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        variant="outline"
+                        className="flex-1"
+                      >
+                        Back
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={submittingCreate}
+                        className="flex-1"
+                      >
+                        {submittingCreate
+                          ? "Creating..."
+                          : "Create Organization"}
+                      </Button>
+                    </>
+                  ) : (
                     <Button
                       type="submit"
                       disabled={submittingCreate}
-                      className="flex-1"
+                      className="w-full"
                     >
                       {submittingCreate ? "Creating..." : "Create Organization"}
                     </Button>
-                  </>
-                ) : (
+                  )}
+                </div>
+              </form>
+            ) : (
+              <div
+                className="space-y-4 mb-4"
+                data-testid="organization-creation-closed"
+              >
+                <p className="text-sm text-gray-700">
+                  Only organization owners can create organizations on this
+                  server.
+                </p>
+                <p className="text-sm text-gray-600">
+                  To join an organization, ask one of its owners to invite your
+                  email address.
+                </p>
+                {organizations.length > 0 && (
                   <Button
-                    type="submit"
-                    disabled={submittingCreate}
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    variant="outline"
                     className="w-full"
                   >
-                    {submittingCreate ? "Creating..." : "Create Organization"}
+                    Back
                   </Button>
                 )}
               </div>
-            </form>
+            )}
 
             <div className="pt-6">
               <div className="text-center">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Organization } from "../../types";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useAuth } from "../../contexts/AuthContext";
 import api from "../../lib/api";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { Button } from "../ui";
@@ -13,6 +14,8 @@ interface InvitedOrganization extends Organization {
 export const OnboardingOrganizationsPage: React.FC = () => {
   const navigate = useNavigate();
   const { refreshOrganizations } = useOrganization();
+  const { user } = useAuth();
+  const canCreateOrganization = user?.can_create_organization !== false;
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [invitedOrganizations, setInvitedOrganizations] = useState<
     InvitedOrganization[]
@@ -199,18 +202,20 @@ export const OnboardingOrganizationsPage: React.FC = () => {
               )}
 
               {/* Create New Organization Option */}
-              <div className="pt-6">
-                <div className="text-center">
-                  <p className="text-sm text-gray-600 mb-4">
-                    Don't see your organization?
-                  </p>
-                  <Button asChild variant="outline">
-                    <Link to="/onboarding/organizations/create">
-                      Create New Organization
-                    </Link>
-                  </Button>
+              {canCreateOrganization && (
+                <div className="pt-6">
+                  <div className="text-center">
+                    <p className="text-sm text-gray-600 mb-4">
+                      Don't see your organization?
+                    </p>
+                    <Button asChild variant="outline">
+                      <Link to="/onboarding/organizations/create">
+                        Create New Organization
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
