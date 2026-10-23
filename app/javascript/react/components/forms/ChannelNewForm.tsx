@@ -24,6 +24,7 @@ export const ChannelNewForm: React.FC = () => {
   const [channels, setChannels] = useState<SearchChannel[]>([]);
   const [loading, setLoading] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false);
   const [createdChannelId, setCreatedChannelId] = useState<number | null>(null);
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,7 +75,7 @@ export const ChannelNewForm: React.FC = () => {
     try {
       const response = await channelsService.create({
         name: channelName,
-        kind: "public_channel",
+        private: isPrivate,
       });
 
       if (response.success && response.channel) {
@@ -218,6 +219,18 @@ export const ChannelNewForm: React.FC = () => {
                 <div className="text-xs text-gray-500 mt-1">
                   Create a new channel with this name
                 </div>
+                <label
+                  className="inline-flex items-center gap-2 mt-2 text-sm text-gray-700 cursor-pointer"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isPrivate}
+                    onChange={(e) => setIsPrivate(e.target.checked)}
+                    className="rounded border-gray-300 text-parletto-plum focus:ring-parletto-plum"
+                  />
+                  Make this channel private
+                </label>
               </div>
               <button
                 type="button"
