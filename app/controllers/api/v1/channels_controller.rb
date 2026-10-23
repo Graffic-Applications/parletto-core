@@ -189,6 +189,12 @@ module Api
       end
 
       def update
+        attributes = channel_params.compact_blank
+
+        if (params[:member_ids].present? || attributes.present?) && !@channel.can_be_edited_by?(current_user)
+          return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
         # Handle member additions if provided
         if params[:member_ids].present?
           member_ids = Array(params[:member_ids]).map(&:to_i).uniq
@@ -198,7 +204,6 @@ module Api
           end
         end
 
-        attributes = channel_params.compact_blank
         if attributes.present? && !@channel.update(attributes)
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
         end
