@@ -155,7 +155,7 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
       format: :json
     }
 
-    assert_response :forbidden
+    assert_response :not_found
   end
 
   test "thread reply with empty content fails validation" do

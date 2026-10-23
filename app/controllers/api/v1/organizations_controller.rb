@@ -40,15 +40,15 @@ module Api
       end
 
       def switch
-        unless current_user.member_of?(@organization)
-          return render json: { error: "Not a member" }, status: :forbidden
-        end
-
         remember_current_organization(@organization)
         render json: { success: true, organization: organization_json(@organization) }
       end
 
       def upload_icon
+        unless current_user.owner_of?(@organization)
+          return render json: { error: "Only organization owners can change the icon" }, status: :forbidden
+        end
+
         unless params[:icon].present?
           return render json: { errors: [ "No icon provided" ] }, status: :unprocessable_entity
         end
@@ -277,8 +277,9 @@ module Api
 
       private
 
+      # Organizations the user doesn't belong to are a 404, so ids aren't confirmed
       def set_organization
-        @organization = Organization.find(params[:id])
+        @organization = current_user.organizations.find(params[:id])
       end
 
       def organization_params

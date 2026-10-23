@@ -22,6 +22,18 @@ module Api
         render json: { error: "Resource not found" }, status: :not_found
       end
 
+      # Non-members get the same 404 as a missing channel, so a private
+      # channel's or DM's existence isn't revealed. Expects @channel.
+      def require_channel_membership
+        not_found unless current_user.channel_memberships.exists?(channel: @channel)
+      end
+
+      # Public channels are visible to the whole organization; private
+      # channels and DMs only to their members.
+      def require_channel_visibility
+        require_channel_membership unless @channel.public_channel?
+      end
+
       def unprocessable_entity(exception)
         render json: { errors: exception.record.errors.full_messages }, status: :unprocessable_entity
       end

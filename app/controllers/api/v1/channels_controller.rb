@@ -7,6 +7,8 @@ module Api
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :members ]
+      before_action :require_channel_membership, only: [ :show, :update, :members ]
+      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -140,9 +142,6 @@ module Api
 
       def show
         membership = @channel.channel_memberships.find_by(user_id: current_user.id)
-        unless membership
-          return render json: { error: "Access denied" }, status: :forbidden
-        end
 
         # Ensure users are loaded for DM channels
         if @channel.dm?
@@ -222,6 +221,10 @@ module Api
       end
 
       def unarchive
+        unless @channel.can_be_archived_by?(current_user)
+          return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
         unless @channel.archived?
           return render json: { error: "Channel is not archived" }, status: :unprocessable_entity
         end
