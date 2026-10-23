@@ -187,10 +187,11 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
 
   # --- Files ------------------------------------------------------------------
 
-  # A composer upload: stored under the organization's files area
-  def upload_file(organization: @organization)
+  # A composer upload: stored under the organization's files area, with its uploader
+  def upload_file(organization: @organization, uploaded_by: @user)
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new("secret file"), filename: "notes.txt",
-      content_type: "text/plain", key: "organizations/#{organization.id}/files/#{SecureRandom.alphanumeric(28)}.txt")
+      content_type: "text/plain", key: "organizations/#{organization.id}/files/#{SecureRandom.alphanumeric(28)}.txt",
+      metadata: { uploaded_by_id: uploaded_by.id })
   end
 
   def embed(blob, channel)

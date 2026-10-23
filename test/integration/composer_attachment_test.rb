@@ -93,6 +93,38 @@ class ComposerAttachmentTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # PCORE-96: removing a pending upload from the composer deletes it
+  test "the uploader can delete their own pending upload" do
+    log_in_as @user
+    upload = upload_from_composer
+    assert_equal @user.id, ActiveStorage::Blob.find(upload["blob_id"]).metadata["uploaded_by_id"]
+
+    delete "/organizations/#{@organization.id}/files/#{upload["blob_id"]}", as: :json
+    assert_response :success
+    assert_not ActiveStorage::Blob.exists?(upload["blob_id"])
+  end
+
+  test "another member cannot delete someone else's pending upload" do
+    log_in_as @user
+    upload = upload_from_composer
+
+    log_in_as @member
+    delete "/organizations/#{@organization.id}/files/#{upload["blob_id"]}", as: :json
+    assert_response :not_found
+    assert ActiveStorage::Blob.exists?(upload["blob_id"])
+  end
+
+  test "a pending upload with no recorded uploader cannot be deleted" do
+    log_in_as @user
+    upload = upload_from_composer
+    blob = ActiveStorage::Blob.find(upload["blob_id"])
+    blob.update!(metadata: blob.metadata.except("uploaded_by_id"))
+
+    delete "/organizations/#{@organization.id}/files/#{blob.id}", as: :json
+    assert_response :not_found
+    assert ActiveStorage::Blob.exists?(blob.id)
+  end
+
   private
 
   def upload_from_composer

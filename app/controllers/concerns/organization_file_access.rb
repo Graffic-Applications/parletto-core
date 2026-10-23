@@ -3,8 +3,9 @@
 # is embedded in a message (or an earlier version of one), it belongs to that
 # message's channel and only channel members may fetch it. Deleting the
 # message makes it unreadable, then PurgeMessageAttachmentsJob purges it. Only files not yet
-# embedded anywhere (pending composer uploads) may be deleted, so nobody can
-# purge an attachment out from under someone else's message.
+# embedded anywhere (pending composer uploads) may be deleted, and only by the
+# user who uploaded them, so nobody can purge an attachment out from under
+# someone else's message or draft.
 module OrganizationFileAccess
   extend ActiveSupport::Concern
 
@@ -25,8 +26,9 @@ module OrganizationFileAccess
     channel_ids.any? && user.channel_memberships.exists?(channel_id: channel_ids)
   end
 
-  def file_deletable?(blob)
-    !blob.attachments.exists?
+  # Uploads from before the uploader was recorded have no owner and stay
+  def file_deletable_by?(blob, user)
+    blob.metadata["uploaded_by_id"].to_s == user.id.to_s && !blob.attachments.exists?
   end
 
   def file_channel_ids(blob)

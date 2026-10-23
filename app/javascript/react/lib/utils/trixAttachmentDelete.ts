@@ -21,19 +21,128 @@ export function extractBlobIdFromElement(element: HTMLElement): string | null {
   return null;
 }
 
+// How long a removed upload waits before it is deleted on the server, so
+// undo (or pasting it back) can still bring it back.
+export const UNDO_GRACE_MS = 5000;
+
+// Input types that remove content on purpose. Cut and drag are left out: the
+// attachment is usually about to be pasted or dropped back.
+function isUserDeletion(inputType: string): boolean {
+  return (
+    inputType.startsWith("delete") &&
+    inputType !== "deleteByCut" &&
+    inputType !== "deleteByDrag"
+  );
+}
+
 /**
- * Removes the attachment from the editor, and deletes the file on the server
- * only if it was uploaded from this editor and not sent yet. Attachments that
- * were already in the message (when editing) belong to it: the server keeps
- * them (it answers 404 to a delete), so no request is made for them.
+ * The files uploaded from one editor that aren't sent yet. Only these may be
+ * deleted from the server when their attachment is removed: attachments that
+ * were already in the message (when editing) or restored from a draft belong
+ * elsewhere, and the server refuses to delete them anyway.
+ *
+ * Trix fires trix-attachment-remove for every removal, including
+ * editor.loadHTML("") right before a message is sent, so a removal only
+ * deletes the file if the user did it (Backspace/Delete or the x button).
  */
+export class PendingUploads {
+  deleteUrl: string;
+  private uploaded = new Set<string>();
+  private scheduled = new Map<string, ReturnType<typeof setTimeout>>();
+  private deleted = new Set<string>();
+  private userRemoving = false;
+
+  constructor(deleteUrl: string) {
+    this.deleteUrl = deleteUrl;
+  }
+
+  add(blobId: string): void {
+    this.uploaded.add(blobId);
+  }
+
+  has(blobId: string): boolean {
+    return this.uploaded.has(blobId);
+  }
+
+  /** The user is about to remove content; removals until the next task are theirs. */
+  markUserRemoval(): void {
+    this.userRemoving = true;
+    setTimeout(() => {
+      this.userRemoving = false;
+    }, 0);
+  }
+
+  /** From keydown/beforeinput: flags Backspace, Delete and other deletions. */
+  noteInput(event: Event): void {
+    if (event.type === "keydown") {
+      const key = (event as KeyboardEvent).key;
+      if (key === "Backspace" || key === "Delete") this.markUserRemoval();
+    } else if (event.type === "beforeinput") {
+      if (isUserDeletion((event as InputEvent).inputType ?? "")) {
+        this.markUserRemoval();
+      }
+    }
+  }
+
+  get isUserRemoving(): boolean {
+    return this.userRemoving;
+  }
+
+  /** The user removed this upload: delete it once the undo window has passed. */
+  remove(blobId: string): void {
+    if (!this.uploaded.has(blobId)) return;
+    this.uploaded.delete(blobId);
+    this.scheduled.set(
+      blobId,
+      setTimeout(() => this.deleteNow(blobId), UNDO_GRACE_MS)
+    );
+  }
+
+  /** The attachment is back (undo, paste): keep the file. */
+  restore(blobId: string): void {
+    const timer = this.scheduled.get(blobId);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    this.scheduled.delete(blobId);
+    this.uploaded.add(blobId);
+  }
+
+  /** True once the file is gone from the server. */
+  wasDeleted(blobId: string): boolean {
+    return this.deleted.has(blobId);
+  }
+
+  /** Delete every removed upload now, e.g. when the page is closed. */
+  flush(): void {
+    for (const blobId of [...this.scheduled.keys()]) {
+      this.deleteNow(blobId, true);
+    }
+  }
+
+  private deleteNow(blobId: string, keepalive = false): void {
+    const timer = this.scheduled.get(blobId);
+    if (timer !== undefined) clearTimeout(timer);
+    this.scheduled.delete(blobId);
+    this.deleted.add(blobId);
+    void deleteAttachmentOnServer(blobId, this.deleteUrl, keepalive);
+  }
+}
+
+export function blobIdOfAttachment(attachment: {
+  getAttributes?: () => Record<string, unknown>;
+}): string | null {
+  const id = attachment.getAttributes?.()["data-trix-blob-id"];
+  return id === undefined || id === null || id === "" ? null : String(id);
+}
+
+/** Removes the attachment from the editor; see PendingUploads for the file. */
 function removeAttachment(
   figure: HTMLElement,
   editorRef: React.RefObject<TrixEditorElement | null>,
-  deleteUrl: string,
-  uploadedBlobIds: Set<string>
+  pendingUploads: PendingUploads
 ): void {
   const blobId = extractBlobIdFromElement(figure);
+  pendingUploads.markUserRemoval();
   figure.remove();
 
   const editorEl = editorRef.current;
@@ -43,21 +152,20 @@ function removeAttachment(
     }, 10);
   }
 
-  if (blobId && uploadedBlobIds.has(blobId)) {
-    uploadedBlobIds.delete(blobId);
-    void deleteAttachmentOnServer(blobId, deleteUrl);
-  }
+  if (blobId) pendingUploads.remove(blobId);
 }
 
 export async function deleteAttachmentOnServer(
   blobId: string | null,
-  deleteUrl: string
+  deleteUrl: string,
+  keepalive = false
 ): Promise<void> {
   if (!blobId) return;
   try {
     const url = deleteUrl.replace(/__BLOB_ID__/g, blobId);
     const response = await fetch(url, {
       method: "DELETE",
+      keepalive,
       headers: {
         "X-CSRF-Token": getCSRFToken(),
         "Content-Type": "application/json",
@@ -76,19 +184,19 @@ export async function deleteAttachmentOnServer(
  */
 export function addDeleteButtonsToAttachments(
   editor: HTMLElement,
-  deleteUrl: string,
   editorRef: React.RefObject<TrixEditorElement | null>,
-  uploadedBlobIds: Set<string>
+  pendingUploads: PendingUploads
 ): void {
   const attachments = editor.querySelectorAll<HTMLElement>(
     "figure[data-trix-attachment]"
   );
 
   attachments.forEach((figure) => {
-    const figcaption = figure.querySelector<HTMLElement>(
-      "figcaption.attachment__caption"
-    );
-    if (figcaption && !figcaption.querySelector(".attachment-delete")) {
+    // Image previews hide their caption, so their button sits on the image
+    const container = figure.classList.contains("attachment--preview")
+      ? figure
+      : figure.querySelector<HTMLElement>("figcaption.attachment__caption");
+    if (container && !figure.querySelector(".attachment-delete")) {
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "attachment-delete";
@@ -106,10 +214,10 @@ export function addDeleteButtonsToAttachments(
       deleteButton.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        removeAttachment(figure, editorRef, deleteUrl, uploadedBlobIds);
+        removeAttachment(figure, editorRef, pendingUploads);
       });
 
-      figcaption.appendChild(deleteButton);
+      container.appendChild(deleteButton);
     }
   });
 }
@@ -120,8 +228,7 @@ export function addDeleteButtonsToAttachments(
 export function handleAttachmentClick(
   event: MouseEvent,
   editorRef: React.RefObject<TrixEditorElement | null>,
-  deleteUrl: string,
-  uploadedBlobIds: Set<string>
+  pendingUploads: PendingUploads
 ): void {
   const target = event.target as HTMLElement | null;
   if (!target) return;
@@ -137,7 +244,7 @@ export function handleAttachmentClick(
   ) {
     event.preventDefault();
     event.stopPropagation();
-    removeAttachment(attachmentFigure, editorRef, deleteUrl, uploadedBlobIds);
+    removeAttachment(attachmentFigure, editorRef, pendingUploads);
     return;
   }
 
