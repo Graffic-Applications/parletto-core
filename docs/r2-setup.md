@@ -47,9 +47,9 @@ Browser                    Cloudflare Edge                         R2 (Private)
 2. **Single custom domain routes to the Worker** (e.g., `assets.<your-domain>.com`)
 3. **Worker routes to the correct bucket based on path**:
    - `/users/:id/photos/*` → `USER_PHOTOS_BUCKET`
-   - `/:org_id/files/*` → `ORG_BUCKET`
+   - `/organizations/:id/files/*` → `ORG_BUCKET`
    - `/organizations/:id/icons/*` → `ORG_BUCKET`
-4. **Worker validates the signed cookie** before serving anything
+4. **Worker validates the signed cookie** before serving anything. For message attachments (`/organizations/:id/files/*`) it also asks the app whether the user may read the file (`APP_ORIGIN/api/v1/auth/asset_access`), so files in private channels and DMs reach channel members only. See [workers/asset-auth/README.md](../workers/asset-auth/README.md).
 5. **Worker uses Cache API** to store assets at the edge
 
 ## Why not presigned GET URLs?
@@ -170,6 +170,10 @@ cd workers/asset-auth
 npx wrangler secret put COOKIE_SECRET
 # Paste the same value as asset_cookie.secret from Rails credentials
 ```
+
+#### Set the app origin
+
+Set the `APP_ORIGIN` var (in `wrangler.toml` `[vars]` or the dashboard) to your app's URL, e.g. `https://app.<your-domain>.com`. The Worker calls it to check access to message attachments.
 
 ### 7. Configure custom domain (route to Worker)
 
