@@ -80,11 +80,23 @@ const Location = () => <div data-testid="location">{useLocation().pathname + use
 describe("pinned messages", () => {
   let container: HTMLDivElement;
   let root: Root;
+  let queryClient: QueryClient;
+
+  // React Query hands a finished fetch to components in a setTimeout(0) batch
+  // queued when the fetch resolves, which can be after flush()'s own timer.
+  // Wait for the fetch to finish, then flush once more so that batch runs.
+  const settle = async () => {
+    do {
+      await flush();
+    } while (queryClient.isFetching() > 0);
+    await flush();
+  };
 
   const renderInChannel = async (element: React.ReactElement, withPins = true) => {
+    queryClient = new QueryClient();
     act(() => {
       root.render(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={["/organizations/7/channels/3"]}>
             <Routes>
               <Route
@@ -105,7 +117,7 @@ describe("pinned messages", () => {
         </QueryClientProvider>
       );
     });
-    await flush();
+    await settle();
   };
 
   beforeEach(() => {
@@ -130,7 +142,7 @@ describe("pinned messages", () => {
     list.mockResolvedValue({ success: true, pins: [pinFor(12)] });
 
     await act(async () => button("Pin message")!.click());
-    await flush();
+    await settle();
 
     expect(pin).toHaveBeenCalledWith(3, 12);
     expect(toast.success).toHaveBeenCalledWith("Message pinned");
@@ -231,11 +243,11 @@ describe("pinned messages", () => {
     list.mockResolvedValue({ success: true, pins: [pinFor(12)] });
 
     await act(async () => mockNotify!({ type: "pin_update", channel_id: 9, message_id: 1 }));
-    await flush();
+    await settle();
     expect(list).toHaveBeenCalledTimes(1);
 
     await act(async () => mockNotify!({ type: "pin_update", channel_id: 3, message_id: 12 }));
-    await flush();
+    await settle();
 
     expect(list).toHaveBeenCalledTimes(2);
     expect(button("Unpin message")).toBeDefined();

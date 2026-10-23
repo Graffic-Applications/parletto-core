@@ -40,7 +40,8 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 - Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
 - Rails 8.1.0 or higher
 - SQLite3
-- Node.js 20.19+ or 22.12+ and npm (required by Vite 8; CI uses Node 20)
+- libvips (`brew install vips` or `apt-get install libvips`; Active Storage image analysis and some tests need it)
+- Node.js 20.19+ or 22.12+ and npm (required by Vite 8; CI uses Node 20). Node 22.18+ or 24.11+ installs without `EBADENGINE` warnings from the Babel 8 packages Jest uses
 - Git
 
 ## Development Workflow
