@@ -12,7 +12,8 @@ class TypingChannel < ApplicationCable::Channel
 
   def subscribed
     channel = Channel.not_deleted.find_by(id: params[:channel_id])
-    return reject unless channel && current_user.channel_memberships.exists?(channel: channel)
+    return reject unless channel && current_user.channel_memberships.exists?(channel: channel) &&
+      current_user.member_of?(channel.organization)
 
     if params[:thread_root_id].present?
       root = channel.messages.find_by(id: params[:thread_root_id], thread_root_id: nil)
