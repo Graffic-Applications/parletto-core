@@ -22,9 +22,12 @@ module ChatApp
     config.middleware.insert_before ActionDispatch::Static, PublicFileCacheControl
 
     # Who may sign up: open (default) or invite_only. See app/models/signup_policy.rb.
+    # A bad value exits with one line and no backtrace, so it is the last thing
+    # in `docker compose logs` while the container restarts.
     config.x.signup = ENV.fetch("PARLETTO_SIGNUP", "").strip.presence || "open"
     unless %w[ open invite_only ].include?(config.x.signup)
-      raise ArgumentError, "PARLETTO_SIGNUP must be open or invite_only, got #{config.x.signup.inspect}"
+      abort "PARLETTO_SIGNUP must be open or invite_only, got #{config.x.signup.inspect}. " \
+        "Fix it in .env (or -e) and restart."
     end
 
     # Configuration for the application, engines, and railties goes here.
