@@ -10,7 +10,8 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # Run background jobs (emails and the like) inside the web process.
+      # Required: run the job runner and recurring tasks inside the web process
+      # (poll closes, link previews, upload purges, session cleanup).
       SOLID_QUEUE_IN_PUMA: "true"
     ports:
       # Thruster listens on port 80 inside the container (see Dockerfile EXPOSE).

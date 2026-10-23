@@ -253,6 +253,8 @@ docker run -d --name parletto --restart unless-stopped \
   parletto
 ```
 
+Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
+
 Open `https://chat.example.com` and sign up. A fresh production database has no accounts. The demo users exist only in development.
 
 Production forces HTTPS, so sign-in redirects to `https://` even when you start on plain HTTP. To try the image on your own machine without a domain, either add `-e DISABLE_SSL=true -p 3000:80` and open http://localhost:3000 (as the Compose quick start does), or put a local TLS proxy in front of it. [Caddy](https://caddyserver.com/) works with one command:
@@ -278,7 +280,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `SECRET_KEY_BASE` | Without credentials | Signs sessions and cookies. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out. |
 | `DISABLE_SSL` | No | Set to `true` to stop forcing HTTPS. Use it only for a trial on http://localhost or behind a proxy that serves the app over plain HTTP. |
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
-| `SOLID_QUEUE_IN_PUMA` | Recommended | Set to `true` to run background jobs (emails and the like) inside the web process. Otherwise run `bin/jobs` in a second container with the same volume. |
+| `SOLID_QUEUE_IN_PUMA` | Yes, or run `bin/jobs` | Set to `true` to run the job runner inside the web process, as `docker-compose.yml` already does. Otherwise run `bin/jobs` in a second container with the same volume. Without a job runner, polls never close or post results, link previews never appear, password-reset emails are not sent, and abandoned uploads are never deleted. See [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required). |
 | `ACTION_MAILER_HOST` | For email | Host used in links in invitation and password-reset emails. Defaults to `example.com`. |
 | `SMTP_ADDRESS` | For email | SMTP server, for example `smtp.example.com`. Without it (or an `smtp` section in the credentials), no email is sent. |
 | `SMTP_PORT` | No | Defaults to `587`. STARTTLS is used when the server offers it. |
