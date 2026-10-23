@@ -1,0 +1,113 @@
+require "test_helper"
+
+# PCORE-124: GET /api/v1/messages/search only returns messages from the
+# channels and DMs the current user belongs to, in the current organization.
+class MessageSearchApiTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("search-api-me@example.com", "Searcher Me")
+    @other = create_user("search-api-other@example.com", "Searcher Other")
+    @third = create_user("search-api-third@example.com", "Searcher Third")
+    @organization = create_organization("Search Api Org")
+    [ @other, @third ].each { |u| OrganizationMembership.create!(user: u, organization: @organization, role: "member") }
+    @channel = create_channel("search-api-mine")
+    ChannelMembership.create!(user: @user, channel: @channel)
+    ChannelMembership.create!(user: @other, channel: @channel)
+    log_in_as @user
+  end
+
+  def send_message(channel, text, user: @other, **attrs)
+    Message.create!(user: user, channel: channel, content: "<div>#{text}</div>", **attrs)
+  end
+
+  def search(query)
+    get api_v1_message_search_path(q: query), as: :json
+    assert_response :success
+    response.parsed_body["messages"]
+  end
+
+  test "requires login" do
+    delete session_path
+    get api_v1_message_search_path(q: "x"), as: :json
+    assert_not_equal 200, response.status
+  end
+
+  test "returns the channel, author, time, excerpt and thread root of each match" do
+    root = send_message(@channel, "Launch plan for Friday")
+    reply = send_message(@channel, "Launch moved to Monday", thread_root: root)
+
+    results = search("launch")
+
+    assert_equal [ reply.id, root.id ], results.map { |r| r["id"] }
+    assert_equal root.id, results.first["thread_root_id"]
+    assert_nil results.second["thread_root_id"]
+    assert_equal "Launch plan for Friday", results.second["excerpt"]
+    assert_equal({ "id" => @channel.id, "name" => "search-api-mine", "kind" => "public_channel" }, results.second["channel"])
+    assert_equal({ "id" => @other.id, "name" => "Searcher Other" }, results.second["user"])
+    assert_equal root.created_at.iso8601, results.second["created_at"]
+  end
+
+  test "hides a private channel the user is not in" do
+    secret = Channel.create!(name: "search-api-secret", organization: @organization, kind: :private_channel, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: secret)
+    send_message(secret, "launch codes")
+
+    assert_empty search("launch")
+  end
+
+  test "hides a DM between other people, and shows the user's own DM by the other person's name" do
+    theirs = Channel.find_or_create_dm([ @other.id, @third.id ], @organization)
+    send_message(theirs, "launch gossip")
+    mine = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    send_message(mine, "launch question")
+
+    results = search("launch")
+
+    assert_equal 1, results.size
+    assert_equal({ "id" => mine.id, "name" => "Searcher Other", "kind" => "direct_message" }, results.first["channel"])
+  end
+
+  test "hides another organization's messages" do
+    elsewhere_org = Organization.create!(name: "Search Api Elsewhere")
+    @created_objects << elsewhere_org
+    OrganizationMembership.create!(user: @user, organization: elsewhere_org, role: "member")
+    elsewhere = Channel.create!(name: "search-api-elsewhere", organization: elsewhere_org, created_by: @user)
+    ChannelMembership.create!(user: @user, channel: elsewhere)
+    send_message(elsewhere, "launch elsewhere", user: @user)
+
+    assert_empty search("launch")
+  end
+
+  test "hides deleted messages and deleted channels" do
+    send_message(@channel, "launch deleted").update_columns(deleted_at: Time.current)
+    gone = create_channel("search-api-gone")
+    ChannelMembership.create!(user: @user, channel: gone)
+    send_message(gone, "launch in deleted channel")
+    gone.update_columns(deleted_at: Time.current)
+
+    assert_empty search("launch")
+  end
+
+  test "treats % and _ as plain characters" do
+    send_message(@channel, "nothing special here")
+    hit = send_message(@channel, "at 50% now")
+
+    assert_equal [ hit.id ], search("%").map { |r| r["id"] }
+    assert_empty search("_")
+  end
+
+  test "a blank query returns nothing" do
+    send_message(@channel, "anything")
+
+    assert_empty search("   ")
+  end
+
+  test "an excerpt starts near a match deep in a long message" do
+    send_message(@channel, "#{'filler ' * 60}needle at the end")
+
+    excerpt = search("needle").first["excerpt"]
+
+    assert excerpt.start_with?("…")
+    assert_includes excerpt, "needle at the end"
+  end
+end

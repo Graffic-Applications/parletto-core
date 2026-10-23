@@ -1,0 +1,166 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import {
+  messageSearchService,
+  MessageSearchResult,
+} from "../../lib/services/messageSearch";
+import { formatRelativeTime } from "../../lib/utils/dateFormatting";
+import { LoadingSpinner } from "../ui";
+
+// Wait for a pause in typing before asking the server
+export const SEARCH_DEBOUNCE_MS = 300;
+const MIN_QUERY_LENGTH = 2;
+// The server squishes the query and keeps the first 200 characters
+const MAX_QUERY_LENGTH = 200;
+const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
+
+const ChannelIcon: React.FC<{ kind: MessageSearchResult["channel"]["kind"] }> = ({ kind }) => {
+  const className = "w-3.5 h-3.5 flex-shrink-0";
+  if (kind === "direct_message") return <AtSign className={className} />;
+  if (kind === "private_channel") return <Lock className={className} />;
+  return <Hash className={className} />;
+};
+
+interface MessageSearchProps {
+  organizationId: number | string;
+}
+
+// Search box for the sidebar. Typing opens a panel of matching messages from
+// the user's channels and DMs; picking one opens its channel, or its thread
+// when it is a reply.
+export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
+  const navigate = useNavigate();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(normalize(input)), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  // Close when clicking anywhere outside the box and its panel
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  const enabled = query.length >= MIN_QUERY_LENGTH;
+  const { data, isFetching, isError } = useQuery({
+    queryKey: ["messageSearch", organizationId, query],
+    queryFn: () => messageSearchService.search(query),
+    enabled,
+    staleTime: 30_000,
+  });
+
+  const openResult = (result: MessageSearchResult) => {
+    const channelPath = `/organizations/${organizationId}/channels/${result.channel.id}`;
+    navigate(
+      result.thread_root_id
+        ? `${channelPath}/threads/${result.thread_root_id}`
+        : channelPath
+    );
+    setOpen(false);
+  };
+
+  const clear = () => {
+    setInput("");
+    setQuery("");
+    setOpen(false);
+  };
+
+  const showPanel = open && normalize(input).length >= MIN_QUERY_LENGTH;
+  const results = data?.messages ?? [];
+  // Hide results for an older query while the new one is debouncing or loading
+  const resultsCurrent = enabled && data?.query === normalize(input);
+
+  return (
+    <div ref={containerRef} className="relative px-4 pb-3">
+      <div className="relative">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+        <input
+          type="search"
+          value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") clear();
+          }}
+          maxLength={MAX_QUERY_LENGTH}
+          placeholder="Search messages"
+          aria-label="Search messages"
+          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {input && (
+          <button
+            type="button"
+            onClick={clear}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {showPanel && (
+        <div
+          role="region"
+          aria-label="Message search results"
+          className="absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+        >
+          {isError ? (
+            <p className="px-4 py-6 text-sm text-gray-600 text-center">
+              Search failed. Try again.
+            </p>
+          ) : !resultsCurrent || (isFetching && results.length === 0) ? (
+            <div className="px-4 py-6">
+              <LoadingSpinner text="Searching..." size="sm" />
+            </div>
+          ) : results.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-gray-500 text-center">
+              No messages match &ldquo;{data?.query}&rdquo;.
+            </p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {results.map((result) => (
+                <li key={result.id}>
+                  <button
+                    type="button"
+                    onClick={() => openResult(result)}
+                    className="w-full text-left px-4 py-2 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+                  >
+                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                      <ChannelIcon kind={result.channel.kind} />
+                      <span className="truncate">{result.channel.name}</span>
+                      {result.thread_root_id && (
+                        <span className="flex items-center gap-0.5 flex-shrink-0">
+                          · <MessagesSquare className="w-3 h-3" /> in thread
+                        </span>
+                      )}
+                      <span className="ml-auto flex-shrink-0">
+                        {formatRelativeTime(result.created_at)}
+                      </span>
+                    </div>
+                    <div className="text-sm font-medium text-gray-900">{result.user.name}</div>
+                    <p className="text-sm text-gray-700 line-clamp-2 break-words">{result.excerpt}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

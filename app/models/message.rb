@@ -73,13 +73,37 @@ class Message < ApplicationRecord
     ActionText::Content.new(fragment).to_plain_text
   end
 
-  def plain_text
+  # The stored plain_text column holds this, refreshed on every save
+  def content_plain_text
     return "" if content.body.blank?
     self.class.plain_text_for(content.body.to_html)
   end
 
   scope :recent, -> { order(created_at: :desc) }
   scope :not_deleted, -> { where(deleted_at: nil) }
+
+  # Case-insensitive substring match on the stored plain text. LIKE treats %
+  # and _ as wildcards, so they are escaped to match literally. LOWER on both
+  # sides, by the database, because PostgreSQL's LIKE is case-sensitive.
+  scope :matching_text, ->(query) {
+    where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query.to_s)}%")
+  }
+
+  SEARCH_LIMIT = 50
+
+  # Messages matching the query in the channels and DMs the user is a member of
+  # in this organization, newest first. Deleted messages and channels are left
+  # out; archived channels stay in, since members can still read them.
+  def self.search(query, user:, organization:)
+    channels = organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
+    not_deleted
+      .where(channel_id: channels.select(:id))
+      .matching_text(query)
+      .order(created_at: :desc, id: :desc)
+      .limit(SEARCH_LIMIT)
+  end
+
+  before_save :store_plain_text
 
   after_create_commit :update_channel_last_message_at
   # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
@@ -188,6 +212,10 @@ class Message < ApplicationRecord
     return unless unresolved
 
     errors.add(:content, "has an attachment that hasn't finished uploading. Wait for the upload to finish and send again.")
+  end
+
+  def store_plain_text
+    self.plain_text = content_plain_text
   end
 
   def update_channel_last_message_at

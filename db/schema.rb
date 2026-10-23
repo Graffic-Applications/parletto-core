@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_23_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_23_170000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -124,6 +124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_160000) do
     t.bigint "thread_root_id"
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.text "plain_text", default: "", null: false
     t.index ["channel_id"], name: "index_messages_on_channel_id"
     t.index ["deleted_at"], name: "index_messages_on_deleted_at"
     t.index ["edited_at"], name: "index_messages_on_edited_at"

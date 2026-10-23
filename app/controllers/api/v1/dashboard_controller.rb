@@ -3,6 +3,8 @@ module Api
     # Organization dashboard shown on the /channels landing page: a fixed set of
     # widgets (unread channels, recent mentions, recent threads) for the current user.
     class DashboardController < BaseController
+      include ChannelSummaries
+
       WIDGET_LIMIT = 5
       EXCERPT_LENGTH = 140
       LAST_REPLY_AT_SQL = "(SELECT MAX(replies.created_at) FROM messages replies " \
@@ -94,22 +96,6 @@ module Api
             message: message_summary(root)
           }
         end
-      end
-
-      def channel_summary(channel)
-        {
-          id: channel.id,
-          name: channel.dm? ? dm_display_name(channel) : channel.name,
-          kind: channel.dm? ? "direct_message" : channel.kind
-        }
-      end
-
-      def dm_display_name(channel)
-        others = channel.users.reject { |user| user.id == current_user.id }
-        return current_user.name if others.empty?
-
-        names = others.first(3).map(&:name).join(", ")
-        others.size > 3 ? "#{names}, …" : names
       end
 
       def message_summary(message)

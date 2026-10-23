@@ -8,6 +8,7 @@ import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
 import { LoadingSpinner } from "../ui";
+import { MessageSearch } from "../search/MessageSearch";
 import { AtSign, Hash, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
@@ -103,6 +104,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   });
 
   const config: SidebarConfig = {
+    header: currentOrganization ? (
+      <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
+    ) : undefined,
     sections: [
       {
         title: "Activity",
