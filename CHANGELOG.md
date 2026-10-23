@@ -21,6 +21,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Without SMTP configured, production no longer falls back to SendGrid with no login. It logs one warning at boot and sends no email. Inviting a member still creates the invitation and shows the sign-up link to share, and the forgot-password screen says email is not configured instead of failing.
 - Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
 
+### Fixed
+
+- The Mentions page only lists mentions from the organization you're in. It used to show mentions from every organization you belong to, with links that pointed at the wrong organization. Mentions in deleted messages, and in channels you've left or that were archived or deleted, are hidden too.
+
 ## [0.1.2] - 2026-10-22
 
 ### Added
