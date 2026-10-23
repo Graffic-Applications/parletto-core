@@ -31,11 +31,31 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - `bin/docker-entrypoint` runs `bin/rails db:prepare` before starting the server. On an empty volume this creates all four databases (`production`, `production_cache`, `production_queue`, `production_cable`) and runs `db/seeds.rb`. On later starts it applies any pending migrations.
 - The seeds create demo users only in development, so a fresh production database starts with no accounts. Sign up to create the first one.
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
-- Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
+- Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`. One of the two is required (see [Background jobs](#background-jobs-required)).
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
 - The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
 The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place. `config/credentials.example.yml` lists every key.
+
+## Background jobs (required)
+
+Parletto needs a Solid Queue job runner. `docker-compose.yml` already sets `SOLID_QUEUE_IN_PUMA=true`, which runs it inside the web process. With `docker run`, either pass `-e SOLID_QUEUE_IN_PUMA=true` (as the README does) or start a second container from the same image and volume with the command `bin/jobs`. Do not do both.
+
+Without a job runner the app still serves pages, but:
+
+- Polls with a closing time never close and never post their results message.
+- Link previews never appear under messages.
+- Password-reset emails are not sent.
+- Attachments of deleted messages, and uploads that were never attached to a message, are never deleted from storage.
+- Expired sign-in sessions and finished job records pile up in the databases.
+
+The runner also starts the scheduler for the recurring tasks in `config/recurring.yml`: `clear_solid_queue_finished_jobs` (hourly), `cleanup_expired_sessions` (daily at 3am), `purge_abandoned_uploads` (hourly) and `close_due_polls` (every 5 minutes). To check that they are registered and a scheduler is running:
+
+```bash
+docker exec parletto bin/rails runner 'puts "recurring tasks: #{SolidQueue::RecurringTask.count}, schedulers: #{SolidQueue::Process.where(kind: "Scheduler").count}"'
+```
+
+Expect `recurring tasks: 4, schedulers: 1`. Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now.
 
 ## TLS
 
