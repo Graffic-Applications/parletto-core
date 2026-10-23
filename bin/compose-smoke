@@ -9,6 +9,8 @@
 #   3. creates the first organization
 #   4. posts a message in its General channel
 #   5. invites a member with no SMTP configured and checks it does not fail
+#   6. resets the owner's password with `bin/rails parletto:reset_password`, opens
+#      the link, sets a new password and logs in with it
 #
 # It only ever touches its own Compose project: on exit it runs `down -v --rmi all`
 # with its own -p name, which removes its containers, its volume and its image.
@@ -163,3 +165,26 @@ request POST "/api/v1/organizations/$org_id/invite_member" \
 expect 200 "POST /api/v1/organizations/$org_id/invite_member"
 [ "$(jq -r .email_sent <<<"$body")" = "false" ] || fail "expected email_sent false: $body"
 echo "email_sent false: $(jq -r .message <<<"$body")"
+
+step "Resetting the owner's password from the command line"
+reset_out="$(compose exec -T web bin/rails parletto:reset_password EMAIL="$email" BASE_URL="$base")"
+echo "$reset_out"
+reset_link="$(tail -n 1 <<<"$reset_out")"
+[[ "$reset_link" == "$base/passwords/"*"/edit" ]] || fail "no reset link in output: $reset_out"
+request GET /api/v1/channels
+expect 401 "GET /api/v1/channels after reset (session ended)"
+reset_path="${reset_link#"$base"}"
+token="$(csrf_token "$reset_path")"
+[ -n "$token" ] || fail "no CSRF token on the reset link"
+request PATCH "${reset_path%/edit}" '{"password": "smoke-new-password", "password_confirmation": "smoke-new-password"}' "$token"
+expect 200 "PATCH reset link"
+[ "$(jq -r .success <<<"$body")" = "true" ] || fail "password reset did not succeed: $body"
+request PATCH "${reset_path%/edit}" '{"password": "smoke-again-password", "password_confirmation": "smoke-again-password"}' "$token"
+expect 422 "PATCH reset link a second time (link is one-time)"
+token="$(csrf_token /login)"
+request POST /login "$(jq -n --arg email "$email" '{session: {email: $email, password: "smoke-new-password"}}')" "$token"
+expect 200 "POST /login with the new password"
+if compose exec -T web bin/rails parletto:reset_password EMAIL=nobody@example.com >/dev/null 2>&1; then
+  fail "reset_password with an unknown email exited 0"
+fi
+echo "unknown email exits nonzero"
