@@ -50,6 +50,7 @@ const dashboard = {
       message: { id: 30, excerpt: "lunch?", created_at: new Date().toISOString(), user: { id: 2, name: "Bea" } },
     },
   ],
+  invite_team: false,
 };
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -102,12 +103,28 @@ describe("ChannelsIndexPage dashboard", () => {
   });
 
   it("shows empty states when there is nothing to show", async () => {
-    showMock.mockResolvedValue({ unread_channels: [], recent_mentions: [], recent_threads: [] });
+    showMock.mockResolvedValue({ unread_channels: [], recent_mentions: [], recent_threads: [], invite_team: false });
     await render();
 
     expect(container.textContent).toContain("You're all caught up.");
     expect(container.textContent).toContain("No one has mentioned you yet.");
     expect(container.textContent).toContain("Threads you join will show up here.");
+  });
+
+  it("asks a solo owner to invite their team", async () => {
+    showMock.mockResolvedValue({ ...dashboard, invite_team: true });
+    await render();
+
+    expect(container.textContent).toContain("Invite your team");
+    const invite = Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "Invite teammates");
+    expect(invite?.getAttribute("href")).toBe("/organizations/7/settings/members");
+  });
+
+  it("hides the invite prompt when the API says not to show it", async () => {
+    showMock.mockResolvedValue(dashboard);
+    await render();
+
+    expect(container.textContent).not.toContain("Invite your team");
   });
 
   it("refetches when a relevant notification arrives", async () => {
