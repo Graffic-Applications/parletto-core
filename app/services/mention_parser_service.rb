@@ -25,7 +25,7 @@ class MentionParserService
   end
 
   def parse_and_create
-    return [] if message.content.blank?
+    return [] if message.content.body.blank?
 
     usernames = extract_usernames
     return [] if usernames.empty?
