@@ -155,23 +155,31 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)).
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
-To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or `git pull` and `docker compose build` if you build from source), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
+To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
 
 ## Backups
 
 All data is in the storage volume. To make a consistent copy of the main database while the app is running, use SQLite's backup command:
 
 ```bash
-docker exec parletto sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
-docker cp parletto:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
+mkdir -p backups
+STAMP=$(date +%Y%m%d-%H%M%S)
+docker exec parletto sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$STAMP.sqlite3'"
+docker cp parletto:/rails/storage/backup-$STAMP.sqlite3 ./backups/
+docker exec parletto rm /rails/storage/backup-$STAMP.sqlite3
 ```
 
 These commands use the container name `parletto` from the README's `docker run` setup. Under Docker Compose the container is `<project>-web-1`, so run the Compose form from the directory with `docker-compose.yml` instead:
 
 ```bash
-docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$(date +%Y%m%d).sqlite3'"
-docker compose cp web:/rails/storage/backup-$(date +%Y%m%d).sqlite3 ./backups/
+mkdir -p backups
+STAMP=$(date +%Y%m%d-%H%M%S)
+docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$STAMP.sqlite3'"
+docker compose cp web:/rails/storage/backup-$STAMP.sqlite3 ./backups/
+docker compose exec web rm /rails/storage/backup-$STAMP.sqlite3
 ```
+
+Without `mkdir`, the copy fails with `no such directory`. The last command removes the copy from the volume, so old backups don't pile up there. In a clone of this repository, `backups/` is in `.gitignore` and `.dockerignore`, so it stays out of commits and image builds.
 
 The README's [Back up and restore](README.md#back-up-and-restore) section has the restore steps for Compose.
 

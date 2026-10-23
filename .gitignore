@@ -154,3 +154,6 @@ localhost-key.pem
 
 # Build output
 /dist/
+
+# Backups made by the README upgrade and backup steps (they hold user data).
+/backups/
