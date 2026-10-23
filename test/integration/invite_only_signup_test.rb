@@ -244,4 +244,59 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  # PCORE-157: the current user payload says whether the UI should offer "Create new organization"
+
+  def can_create_organization_flag
+    get "/api/v1/users/current", as: :json
+    assert_response :success
+    response.parsed_body["user"]["can_create_organization"]
+  end
+
+  test "open: the current user payload allows creating organizations" do
+    log_in_as(member_without_organization_of_their_own)
+
+    assert_equal true, can_create_organization_flag
+  end
+
+  test "invite_only: the current user payload refuses a member who owns no organization" do
+    log_in_as(member_without_organization_of_their_own)
+
+    with_signup("invite_only") do
+      assert_equal false, can_create_organization_flag
+    end
+  end
+
+  test "invite_only: the current user payload allows an owner" do
+    log_in_as(@owner)
+
+    with_signup("invite_only") do
+      assert_equal true, can_create_organization_flag
+    end
+  end
+
+  test "invite_only: the current user payload allows the first account before it owns anything" do
+    first = User.create!(name: "First", email: "first@example.com", password: "password123", password_confirmation: "password123")
+    log_in_as(first)
+
+    with_signup("invite_only") do
+      User.stub(:minimum, first.id) do
+        assert_equal true, can_create_organization_flag
+      end
+    end
+  end
+
+  test "invite_only: a member who owns no organization still sees the create page but cannot submit it" do
+    log_in_as(member_without_organization_of_their_own)
+
+    with_signup("invite_only") do
+      get onboarding_organizations_create_path
+      assert_response :success
+
+      assert_no_difference "Organization.count" do
+        post onboarding_organizations_create_path, params: { organization: { name: "Their Own" } }, as: :json
+      end
+      assert_response :forbidden
+    end
+  end
 end

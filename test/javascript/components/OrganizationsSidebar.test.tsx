@@ -1,0 +1,113 @@
+/**
+ * PCORE-157: with PARLETTO_SIGNUP=invite_only, "Create new organization" is
+ * hidden from users the server would refuse, on desktop and in the mobile menu.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { OrganizationsSidebar } from "../../../app/javascript/react/components/layout/OrganizationsSidebar";
+
+let mockUser: {
+  id: number;
+  name: string;
+  can_create_organization?: boolean;
+} | null = null;
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: mockUser }),
+}));
+
+const mockOrganization = { id: 1, name: "Alpha" };
+jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
+  useOrganization: () => ({
+    currentOrganization: mockOrganization,
+    organizations: [mockOrganization],
+    switchOrganization: jest.fn(),
+  }),
+}));
+
+jest.mock(
+  "../../../app/javascript/react/contexts/NotificationsContext",
+  () => ({
+    useNotifications: () => ({ organizationCounts: {} }),
+  }),
+);
+
+jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
+  organizationsService: {
+    show: jest
+      .fn()
+      .mockResolvedValue({ organization: { user_role: "member" } }),
+  },
+}));
+
+(
+  globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe("OrganizationsSidebar", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const render = async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <OrganizationsSidebar />
+        </MemoryRouter>,
+      );
+    });
+  };
+
+  const openMobileMenu = async () => {
+    const toggle = container.querySelector<HTMLButtonElement>(
+      "[data-mobile-org-menu] button",
+    )!;
+    await act(async () => {
+      toggle.click();
+    });
+  };
+
+  const createLinks = () =>
+    container.querySelectorAll('a[href="/onboarding/organizations/create"]');
+
+  it("shows the create link on desktop and in the mobile menu when allowed", async () => {
+    mockUser = { id: 1, name: "Owner", can_create_organization: true };
+    await render();
+    expect(
+      container.querySelector('a[title="Create new organization"]'),
+    ).not.toBeNull();
+
+    await openMobileMenu();
+    expect(createLinks()).toHaveLength(2);
+    expect(container.textContent).toContain("Create new organization");
+  });
+
+  it("shows the create link when the payload has no flag", async () => {
+    mockUser = { id: 1, name: "Someone" };
+    await render();
+    await openMobileMenu();
+    expect(createLinks()).toHaveLength(2);
+  });
+
+  it("hides the create link on desktop and in the mobile menu when not allowed", async () => {
+    mockUser = { id: 2, name: "Member", can_create_organization: false };
+    await render();
+    await openMobileMenu();
+
+    // The organization list is still there, only the create entry is gone
+    expect(container.textContent).toContain("Alpha");
+    expect(createLinks()).toHaveLength(0);
+    expect(container.textContent).not.toContain("Create new organization");
+  });
+});
