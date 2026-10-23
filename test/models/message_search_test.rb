@@ -97,12 +97,23 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_empty search("\\")
   end
 
-  test "returns newest first, up to the limit" do
+  test "returns newest first" do
     old = send_message(@channel, "report one", created_at: 2.hours.ago)
     new = send_message(@channel, "report two", created_at: 1.minute.ago)
 
     assert_equal [ new, old ], search("report").to_a
     assert_equal Message::SEARCH_LIMIT, 50
+  end
+
+  # PCORE-132
+  test "continues after a (created_at, id) cursor, using the id for a shared timestamp" do
+    at = 1.hour.ago.change(usec: 0)
+    oldest = send_message(@channel, "report a", created_at: 2.hours.ago)
+    tied = 3.times.map { |i| send_message(@channel, "report tie #{i}", created_at: at) }
+    send_message(@channel, "report newest", created_at: 1.minute.ago)
+
+    cursor = { created_at: at, id: tied[1].id }
+    assert_equal [ tied[0], oldest ], Message.search("report", user: @user, organization: @organization, before: cursor).to_a
   end
 
   test "stores plain text on create and refreshes it on update" do
