@@ -1,5 +1,6 @@
 class Onboarding::OrganizationsController < ApplicationController
   before_action :require_login
+  before_action :require_organization_creation_allowed, only: [ :create_organization ]
 
   def index
     @organizations = current_user.organizations.includes(:organization_memberships).order(:name)

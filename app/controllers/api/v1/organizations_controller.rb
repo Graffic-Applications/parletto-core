@@ -4,6 +4,7 @@ module Api
       include InvitationDelivery
 
       before_action :require_login
+      before_action :require_organization_creation_allowed, only: [ :create ]
       before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role ]
 
       def index
@@ -92,11 +93,12 @@ module Api
 
         members = @organization.users.includes(:organization_memberships, photo_attachment: :blob)
         pending_invitations = @organization.pending_invitations.includes(:invited_by)
+        share_links = share_invitation_links?
         expired_invitations = @organization.expired_invitations.includes(:invited_by)
 
         render json: {
           members: members.map { |m| member_json(m, @organization) },
-          pending_invitations: pending_invitations.map { |i| invitation_json(i) },
+          pending_invitations: pending_invitations.map { |i| invitation_json(i, include_signup_url: share_links) },
           expired_invitations: expired_invitations.map { |i| invitation_json(i) }
         }
       end
@@ -122,7 +124,7 @@ module Api
             success: true,
             email_sent: email_sent,
             message: email_sent ? "Invitation sent to #{invitation.email}!" : invitation_not_emailed_message(invitation),
-            invitation: invitation_json(invitation)
+            invitation: invitation_json(invitation, include_signup_url: share_invitation_links?)
           }
         else
           render json: {
@@ -319,14 +321,23 @@ module Api
         }
       end
 
-      def invitation_json(invitation)
-        {
+      # The sign-up link carries the invitation token, so it is only sent when
+      # email is not configured (the owner shares the link by hand) and only
+      # to owners, who are the ones who manage invitations.
+      def share_invitation_links?
+        !ApplicationMailer.configured? && current_user.owner_of?(@organization)
+      end
+
+      def invitation_json(invitation, include_signup_url: false)
+        json = {
           id: invitation.id,
           email: invitation.email,
           invited_by_name: invitation.invited_by.name,
           created_at: invitation.created_at.iso8601,
           expires_at: invitation.expires_at.iso8601
         }
+        json[:signup_url] = signup_url(invitation_token: invitation.token) if include_signup_url
+        json
       end
     end
   end

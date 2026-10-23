@@ -113,7 +113,7 @@ Without `.env`, Compose stops with `env file .env not found`. To use a different
 
 Open http://localhost:3000 (or the `PARLETTO_PORT` you chose) and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
-Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite, and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and restart (see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
+Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite ("Copy link" on each pending invitation copies it again later), and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and run `docker compose up -d` (`docker compose restart` does not reload `.env`; see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
 
 `public/robots.txt` asks search engines not to crawl the instance, so its login and signup pages stay out of search results. To allow crawling, change the file in a fork or mount your own over `/rails/public/robots.txt`.
 
@@ -313,6 +313,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | For email | SMTP login. Leave unset for a relay that needs none. |
 | `SMTP_AUTHENTICATION` | No | `plain` (default when a user name is set), `login` or `cram_md5`. |
 | `SMTP_FROM` | For email | Sender address for all emails. Defaults to `noreply@example.com`. |
+| `PARLETTO_SIGNUP` | No | `open` (default) lets anyone sign up and create organizations. `invite_only` allows the first account, then only people with a pending invitation for their email (from the link in the invitation). Only organization owners and the first account can then create organizations. Set it on any server on a public domain. See [DEPLOYMENT.md](DEPLOYMENT.md#close-sign-up-on-a-public-domain). |
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 

@@ -9,6 +9,8 @@ export interface User {
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
+  // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
+  can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -156,6 +158,8 @@ export interface OrganizationInvitation {
   invited_by_name: string;
   created_at: string;
   expires_at: string;
+  // Only sent to owners, and only when email is not configured
+  signup_url?: string;
 }
 
 // =============================================================================

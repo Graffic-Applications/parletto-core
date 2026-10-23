@@ -12,21 +12,16 @@ class UsersController < ApplicationController
     @user = User.new(user_params)
     @invitation_token = params[:invitation_token]
 
+    if SignupPolicy.invitation_required? && !SignupPolicy.invitation_for(@invitation_token, @user.email)
+      return invitation_required
+    end
+
     if @user.save
       start_new_session_for @user
 
-      # Handle invitation acceptance if token is provided
-      redirect_url = if @invitation_token.present?
-        invitation = OrganizationInvitation.find_by(token: @invitation_token)
-        if invitation && !invitation.accepted? && !invitation.expired?
-          invitation.accept!(@user)
-          channels_path
-        else
-          onboarding_organizations_path
-        end
-      else
-        onboarding_organizations_path
-      end
+      # Accept the invitation the token is for, when it was sent to this email
+      invitation = SignupPolicy.invitation_for(@invitation_token, @user.email)
+      redirect_url = invitation&.accept!(@user) ? channels_path : onboarding_organizations_path
 
       respond_to do |format|
         format.html do
@@ -62,6 +57,13 @@ class UsersController < ApplicationController
   end
 
   private
+
+  def invitation_required
+    respond_to do |format|
+      format.html { redirect_to signup_path(invitation_token: @invitation_token.presence), alert: SignupPolicy::INVITATION_REQUIRED_MESSAGE }
+      format.json { render json: { success: false, errors: [ SignupPolicy::INVITATION_REQUIRED_MESSAGE ] }, status: :forbidden }
+    end
+  end
 
   def too_many_signups
     respond_to do |format|

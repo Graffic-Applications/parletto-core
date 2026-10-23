@@ -57,6 +57,7 @@ module Api
           email: user.email,
           description: user.description,
           show_link_previews: user.show_link_previews,
+          can_create_organization: SignupPolicy.can_create_organization?(user),
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
           created_at: user.created_at.iso8601,
           updated_at: user.updated_at.iso8601

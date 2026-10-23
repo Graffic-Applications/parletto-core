@@ -68,11 +68,22 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
 `DISABLE_SSL=true` turns off `force_ssl` and `assume_ssl`, so the app works over plain HTTP. The Compose quick start sets it so you can try Parletto on http://localhost:3000. Remove it before you expose the server, unless a proxy in front of it deliberately serves plain HTTP.
 
+### Close sign-up on a public domain
+
+By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and recreate the container with `docker compose up -d` (`docker compose restart` keeps the old environment, so sign-up stays open). Then:
+
+- The first account can still sign up, so a fresh install can be set up. Do that before you set it, or straight after.
+- Everyone else needs an invitation. An owner invites an email address from Organization Settings → Members, and the invitee signs up from the link in the invitation email with that same address. Without SMTP, the owner shares that link by hand: each pending invitation on the members page has a "Copy link" button. Sign-up without a pending, unexpired invitation for that address is refused, and `/signup` says sign-up is by invitation.
+- Only users who own an organization, and the first account, can create organizations. Invited members cannot start their own: they do not see "Create new organization", and `/onboarding/organizations/create` tells them to ask an owner for an invitation.
+- People who already have an account log in as usual, and existing accounts keep working.
+
+Any value other than `open` or `invite_only` stops the app at boot, so a typo cannot leave sign-up open. Compose keeps restarting the container, and each attempt logs one line to `docker compose logs web`, for example `PARLETTO_SIGNUP must be open or invite_only, got "closed". Fix it in .env (or -e) and restart.` Fix the value in `.env` and run `docker compose up -d`.
+
 ## Email (SMTP)
 
 Email is used for organization invitations and password resets. The app runs without it. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
-- **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
+- **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The link stays available afterwards: each row under Pending Invitations has a "Copy link" button, shown only to owners. On a server reached over plain HTTP the browser does not allow copying, so the link is shown in a message to copy by hand. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
 - **Password resets** cannot be done by the user. The forgot-password screen says email is not configured and to ask the person who runs the server. That person runs `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com` (or `docker exec parletto ...` with `docker run`). This signs the user out everywhere and prints a one-time reset link, valid for 15 minutes, to send them. Add `BASE_URL=https://chat.example.com` if `ACTION_MAILER_HOST` is not set. See [Reset a user's password](README.md#reset-a-users-password).
 
 Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.
@@ -154,6 +165,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
 3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)).
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
+5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)).
 
 To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
 
@@ -239,6 +251,7 @@ If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypa
 
 **Container exits on boot.** Check `docker logs parletto`.
 - `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: with Compose and no credentials, `SECRET_KEY_BASE` is missing from `.env`. With credentials, the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
+- `PARLETTO_SIGNUP must be open or invite_only`: fix the value in `.env` (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)).
 
 **Signed out immediately or sign-in does not stick.** Cookies are `Secure`, so you need HTTPS everywhere except `localhost`, unless `DISABLE_SSL=true`. Check that TLS is set up and that your proxy sends `X-Forwarded-Proto: https`.
 
@@ -262,3 +275,4 @@ docker exec -it parletto bin/rails runner \
 3. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
 4. Back up `production.sqlite3` regularly and store the backups off the server.
 5. Rebuild regularly to pick up Ruby, gem and npm security updates.
+6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up.

@@ -132,6 +132,19 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # With PARLETTO_SIGNUP=invite_only, only owners and the first account create organizations
+  def require_organization_creation_allowed
+    return if SignupPolicy.can_create_organization?(current_user)
+
+    respond_to do |format|
+      format.html do
+        flash[:danger] = SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE
+        redirect_to onboarding_organizations_path
+      end
+      format.json { render json: { success: false, errors: [ SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE ] }, status: :forbidden }
+    end
+  end
+
   def load_channels_for_sidebar
     if current_organization
       # Use subquery to ensure fresh data and avoid caching issues
