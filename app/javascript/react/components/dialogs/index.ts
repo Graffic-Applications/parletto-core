@@ -7,3 +7,4 @@ export { DeleteChannelChoiceDialog } from "./DeleteChannelChoiceDialog";
 export { DeleteChannelConfirmDialog } from "./DeleteChannelConfirmDialog";
 export { CreatePollDialog } from "./CreatePollDialog";
 export { ChannelMembersDialog } from "./ChannelMembersDialog";
+export { RenameChannelDialog } from "./RenameChannelDialog";

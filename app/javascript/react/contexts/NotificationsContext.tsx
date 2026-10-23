@@ -129,6 +129,22 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         });
         // Also notify subscribers
         notifySubscribers(data);
+      } else if (data.type === "channel_updated") {
+        // A channel was renamed: refresh the sidebar and patch the name into
+        // an open channel header (patched rather than refetched, so its
+        // messages aren't reloaded)
+        queryClient.invalidateQueries({ queryKey: ["channels"] });
+        queryClient.setQueryData<{ channel: { name: string } }>(
+          ["channel", data.channel_id],
+          (current) =>
+            current && data.channel_name
+              ? {
+                  ...current,
+                  channel: { ...current.channel, name: data.channel_name },
+                }
+              : current
+        );
+        notifySubscribers(data);
       } else if (
         data.type === "own_message" ||
         data.type === "new_message" ||

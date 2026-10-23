@@ -146,4 +146,42 @@ describe("NotificationsProvider", () => {
       expect(client.getQueryState(["directMessages", 1])?.isInvalidated).toBe(true);
     });
   });
+
+  describe("channel_updated (PCORE-111)", () => {
+    it("refreshes the sidebar and renames an open channel header in place", () => {
+      const client = new QueryClient();
+      client.setQueryData(["channels", 1], { channels: [] });
+      client.setQueryData(["channel", 7], {
+        channel: { id: 7, name: "old-name" },
+        messages: [{ id: 1 }],
+      });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <NotificationsProvider>
+              <div />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+
+      const { received } = create.mock.calls[0][1];
+      act(() =>
+        received({
+          type: "channel_updated",
+          channel_id: 7,
+          channel_name: "new-name",
+          channel_kind: "public_channel",
+          organization_id: 1,
+        })
+      );
+
+      expect(client.getQueryState(["channels", 1])?.isInvalidated).toBe(true);
+      expect(client.getQueryData(["channel", 7])).toEqual({
+        channel: { id: 7, name: "new-name" },
+        messages: [{ id: 1 }],
+      });
+    });
+  });
 });

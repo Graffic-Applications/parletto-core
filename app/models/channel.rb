@@ -7,7 +7,10 @@ class Channel < ApplicationRecord
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
+  normalizes :name, with: ->(name) { name.strip }
+
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }, unless: :dm?
+  validate :general_name_unchanged, on: :update, if: :name_changed?
 
   scope :for_organization, ->(organization) { where(organization: organization) }
   scope :accessible_by_user, ->(user) {
@@ -122,6 +125,11 @@ class Channel < ApplicationRecord
     user.owner_of?(organization) || created_by_id == user.id
   end
 
+  # Same as editing, except General keeps its name (see general_name_unchanged)
+  def can_be_renamed_by?(user)
+    can_be_edited_by?(user) && !general?
+  end
+
   # Check if channel is archived
   def archived?
     archived_at.present?
@@ -130,5 +138,17 @@ class Channel < ApplicationRecord
   # Check if channel is deleted
   def deleted?
     deleted_at.present?
+  end
+
+  private
+
+  # General is found by name (new members are auto-joined to it, and it can't
+  # be archived or deleted), so a rename must not move that name on or off a channel
+  def general_name_unchanged
+    if name_was == "General"
+      errors.add(:name, "of the General channel can't be changed")
+    elsif general?
+      errors.add(:name, "can't be General")
+    end
   end
 end

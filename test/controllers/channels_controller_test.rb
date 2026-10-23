@@ -362,4 +362,116 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @user.name, payload["dm_display_name"]
     assert_equal 1, new_channel_broadcasts_for(@user).size
   end
+
+  # PCORE-111: renaming a channel validates the name like create does and
+  # tells everyone who can see the channel, so sidebars and headers update live.
+  def channel_updated_broadcasts_for(user)
+    broadcasts(NotificationsChannel.broadcasting_for(user))
+      .map { |b| JSON.parse(b) }
+      .select { |payload| payload["type"] == "channel_updated" }
+  end
+
+  def rename(channel, name)
+    patch api_v1_channel_path(channel), params: { channel: { name: name } }, as: :json
+  end
+
+  test "renaming a channel stores the trimmed name and returns it" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    rename(channel, "  launch-planning  ")
+
+    assert_response :success
+    assert_equal "launch-planning", response.parsed_body.dig("channel", "name")
+    assert_equal "launch-planning", channel.reload.name
+  end
+
+  test "renaming a channel validates the name the way create does" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    [ "x", "a" * 101 ].each do |name|
+      rename(channel, name)
+      assert_response :unprocessable_entity
+      assert response.parsed_body["errors"].any? { |e| e.start_with?("Name is too") }, name
+      assert_equal "release-planning", channel.reload.name
+    end
+
+    post api_v1_channels_path, params: { channel: { name: "x" } }, as: :json
+    assert_response :unprocessable_entity
+  end
+
+  test "the General channel can't be renamed and no channel can take its name" do
+    general = @organization.channels.find_by!(name: "General")
+    ChannelMembership.find_or_create_by!(user: @user, channel: general)
+
+    rename(general, "lobby")
+    assert_response :unprocessable_entity
+    assert_equal "General", general.reload.name
+
+    get api_v1_channel_path(general), as: :json
+    assert_equal false, response.parsed_body.dig("channel", "can_rename")
+    assert_equal true, response.parsed_body.dig("channel", "can_add_members")
+
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+    rename(channel, "General")
+    assert_response :unprocessable_entity
+    assert_equal "release-planning", channel.reload.name
+
+    get api_v1_channel_path(channel), as: :json
+    assert_equal true, response.parsed_body.dig("channel", "can_rename")
+  end
+
+  test "renaming a public channel broadcasts channel_updated to the organization" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    rename(channel, "launch-planning")
+    assert_response :success
+
+    [ @user, @user2 ].each do |user|
+      payloads = channel_updated_broadcasts_for(user)
+      assert_equal 1, payloads.size, user.name
+      assert_equal channel.id, payloads.first["channel_id"]
+      assert_equal "launch-planning", payloads.first["channel_name"]
+      assert_equal "public_channel", payloads.first["channel_kind"]
+      assert_equal @organization.id, payloads.first["organization_id"]
+    end
+  end
+
+  test "renaming a private channel broadcasts channel_updated only to its members" do
+    outsider = create_user("test3-channels@example.com", "Test User Three")
+    @created_objects << OrganizationMembership.create!(user: outsider, organization: @organization, role: "member")
+    channel = Channel.create!(name: "secret-plans", kind: :private_channel, organization: @organization, created_by: @user)
+    @created_objects << channel
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+    @created_objects << ChannelMembership.create!(user: @user2, channel: channel)
+
+    rename(channel, "still-secret")
+    assert_response :success
+
+    assert_equal [ "still-secret" ], channel_updated_broadcasts_for(@user2).map { |p| p["channel_name"] }
+    assert_equal 1, channel_updated_broadcasts_for(@user).size
+    assert_empty channel_updated_broadcasts_for(outsider)
+  end
+
+  test "a refused, failed or unchanged rename broadcasts nothing" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    rename(channel, "x")
+    rename(channel, "release-planning")
+    assert_response :success
+    patch api_v1_channel_path(channel), params: { member_ids: [ @user2.id ] }, as: :json
+    assert_response :success
+
+    dm = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+    @created_objects << dm
+    rename(dm, "our-dm")
+    assert_response :forbidden
+
+    assert_empty channel_updated_broadcasts_for(@user)
+    assert_empty channel_updated_broadcasts_for(@user2)
+  end
 end
