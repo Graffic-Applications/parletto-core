@@ -8,6 +8,7 @@ module Api
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel
+      before_action :require_channel_membership
 
       def index
         base_scope = @channel.messages
@@ -101,11 +102,6 @@ module Api
         message = @channel.messages.find(params[:id])
         message_organization = @channel.organization
 
-        # Verify user has access to this channel
-        unless current_user.channel_memberships.exists?(channel: @channel)
-          return render json: { errors: [ "You don't have access to this channel." ] }, status: :forbidden
-        end
-
         # Allow message owner OR organization owner to view deleted message content
         unless message.user_id == current_user.id || current_user.owner_of?(message_organization)
           return render json: { errors: [ "Only message owners and organization owners can view deleted message content." ] }, status: :forbidden
@@ -126,11 +122,6 @@ module Api
 
       def reactions
         message = @channel.messages.find(params[:id])
-
-        # Verify user has access to this channel
-        unless current_user.channel_memberships.exists?(channel: @channel)
-          return render json: { errors: [ "You don't have access to this channel." ] }, status: :forbidden
-        end
 
         emoji = params[:emoji]
         if emoji.blank?
@@ -163,11 +154,6 @@ module Api
 
       def destroy_reaction
         message = @channel.messages.find(params[:id])
-
-        # Verify user has access to this channel
-        unless current_user.channel_memberships.exists?(channel: @channel)
-          return render json: { errors: [ "You don't have access to this channel." ] }, status: :forbidden
-        end
 
         emoji = params[:emoji]
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
@@ -303,11 +289,6 @@ module Api
 
       def edit_history
         message = @channel.messages.find(params[:id])
-
-        # Verify user has access to this channel
-        unless current_user.channel_memberships.exists?(channel: @channel)
-          return render json: { errors: [ "You don't have access to this channel." ] }, status: :forbidden
-        end
 
         edits = message.message_edits.ordered
 

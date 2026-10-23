@@ -1,9 +1,13 @@
 module Api
   module V1
     class FilesController < BaseController
+      include OrganizationFileAccess
+
       before_action :require_login
       before_action :require_organization
+      before_action :require_organization_membership
       before_action :set_organization
+      before_action :set_blob, only: [ :destroy, :download ]
 
       def create
         if params[:file].present?
@@ -33,14 +37,16 @@ module Api
       end
 
       def destroy
-        blob = ActiveStorage::Blob.find(params[:id])
-        blob.purge
+        return not_found unless file_deletable?(@blob)
+
+        @blob.purge
         render json: { success: true }
       end
 
       def download
-        blob = ActiveStorage::Blob.find(params[:id])
-        url = blob.url(expires_in: 1.hour)
+        return not_found unless file_readable_by?(@blob, current_user)
+
+        url = @blob.url(expires_in: 1.hour)
         render json: { success: true, url: url }
       end
 
@@ -48,6 +54,13 @@ module Api
 
       def set_organization
         @organization = current_organization
+      end
+
+      # Only this organization's files; anything else is a 404 so other
+      # organizations' file ids aren't confirmed.
+      def set_blob
+        @blob = ActiveStorage::Blob.find(params[:id])
+        not_found unless organization_file?(@blob, @organization)
       end
     end
   end

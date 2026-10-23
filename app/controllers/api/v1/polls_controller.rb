@@ -51,12 +51,6 @@ module Api
         @channel = current_organization.channels.find(params[:channel_id])
       end
 
-      def require_channel_membership
-        return if current_user.channel_memberships.exists?(channel: @channel)
-
-        render json: { errors: [ "You don't have access to this channel." ] }, status: :forbidden
-      end
-
       def poll_params
         params.require(:poll).permit(:question, options: [])
       end

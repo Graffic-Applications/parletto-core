@@ -2,6 +2,7 @@ require "digest"
 
 class FilesController < ApplicationController
   include ApplicationConstants
+  include OrganizationFileAccess
 
   before_action :require_login
   before_action :require_organization
@@ -112,9 +113,10 @@ class FilesController < ApplicationController
         return render_error(errors: "File not found", status: :not_found)
       end
 
-      # Verify the blob belongs to this organization (check key prefix)
-      unless blob.key.start_with?("organizations/#{@organization.id}/files/")
-        return render_error(errors: "You don't have permission to access this file", status: :forbidden)
+      # Another organization's file, or one in a channel the user isn't in, is
+      # reported as missing so its existence isn't revealed
+      unless organization_file?(blob, @organization) && file_readable_by?(blob, current_user)
+        return render_error(errors: "File not found", status: :not_found)
       end
 
       # Generate CDN URL
@@ -142,10 +144,10 @@ class FilesController < ApplicationController
       return render_error(errors: "File not found", status: :not_found)
     end
 
-      # Verify the blob belongs to this organization (check key prefix)
-      unless blob.key.start_with?("organizations/#{@organization.id}/files/")
-        return render_error(errors: "You don't have permission to delete this file", status: :forbidden)
-      end
+    # Only this organization's pending uploads; files already in a message stay
+    unless organization_file?(blob, @organization) && file_deletable?(blob)
+      return render_error(errors: "File not found", status: :not_found)
+    end
 
     # Purge the blob (deletes from R2 and removes blob record)
     blob.purge

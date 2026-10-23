@@ -79,7 +79,7 @@ class PollsApiTest < ActionDispatch::IntegrationTest
     assert_no_difference "Poll.count" do
       create_poll(channel: other)
     end
-    assert_response :forbidden
+    assert_response :not_found
   end
 
   test "cannot create polls in another organization's channel" do
@@ -142,7 +142,7 @@ class PollsApiTest < ActionDispatch::IntegrationTest
     assert_no_difference "PollVote.count" do
       vote(poll, poll.options.first)
     end
-    assert_response :forbidden
+    assert_response :not_found
   end
 
   test "cannot vote with an option from another poll" do

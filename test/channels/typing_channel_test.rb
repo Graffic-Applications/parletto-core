@@ -43,6 +43,14 @@ class TypingChannelTest < ActionCable::Channel::TestCase
     assert subscription.rejected?
   end
 
+  test "rejects a channel member who was removed from the organization" do
+    @user.organization_memberships.where(organization: @channel.organization).destroy_all
+
+    subscribe channel_id: @channel.id
+
+    assert subscription.rejected?
+  end
+
   test "rejects a thread root from another channel" do
     subscribe channel_id: @channel.id, thread_root_id: messages(:two).id
 

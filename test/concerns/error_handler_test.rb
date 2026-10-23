@@ -29,10 +29,8 @@ class ErrorHandlerTest < ActionDispatch::IntegrationTest
     # Test through a controller action that uses render_error
     other_channel = Channel.create!(name: "Other", organization: @organization, created_by: @user)
     @created_objects << other_channel
-    post api_v1_channel_messages_path(other_channel), params: {
-      message: { content: "<div>Test</div>" },
-      format: :json
-    }
+    message = Message.create!(user: @user, channel: other_channel, content: "<div>Test</div>")
+    get "/channels/#{other_channel.id}/messages/#{message.id}", as: :json
 
     assert_response :forbidden
     json = JSON.parse(response.body)

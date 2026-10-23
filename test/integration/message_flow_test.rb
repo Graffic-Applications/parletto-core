@@ -198,7 +198,7 @@ class MessageFlowTest < ActionDispatch::IntegrationTest
       format: :json
     }
 
-    assert_response :forbidden
+    assert_response :not_found
   end
 
   test "message creation with empty content fails validation" do
