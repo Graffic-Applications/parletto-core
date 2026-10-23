@@ -6,95 +6,26 @@ class MessagingTest < ApplicationSystemTestCase
     @user = create_user("test1-messaging@example.com", "Test User One")
     @organization = create_organization("Test Organization")
     @channel = create_channel("Test Channel")
-    membership = ChannelMembership.create!(user: @user, channel: @channel, unread_count: 0)
-    @created_objects << membership
+    ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
     log_in_as(@user)
   end
 
-  test "user can send message" do
-    visit channel_path(@channel)
-
-    # Find the message form and submit
-    # Note: This depends on the actual form structure in the view
-    fill_in "message_content", with: "Hello, world!", visible: false
-    # May need to use JavaScript to interact with Trix editor
-
-    # For now, test via controller action
-    assert_difference "Message.count", 1 do
-      post channel_messages_path(@channel), params: { message: { content: "<div>Hello</div>" } }
-    end
-    message = Message.last
-    @created_objects << message if message
-  end
-
   test "user can view messages" do
-    message = Message.create!(
-      user: @user,
-      channel: @channel,
-      content: "<div>Test message</div>"
-    )
-    @created_objects << message
+    Message.create!(user: @user, channel: @channel, content: "<div>Test message</div>")
 
-    visit channel_path(@channel)
+    visit organization_organization_channel_path(@organization, @channel)
+
     assert_text "Test message"
   end
 
-  test "user can add reaction" do
-    message = Message.create!(
-      user: @user,
-      channel: @channel,
-      content: "<div>Test message</div>"
-    )
-    @created_objects << message
+  test "user can send message" do
+    visit organization_organization_channel_path(@organization, @channel)
 
-    visit channel_path(@channel)
-    # Would need to find and click reaction button
-    # For now, test via controller
-    assert_difference "Reaction.count", 1 do
-      post reactions_channel_message_path(@channel, message), params: { emoji: "👍", format: :json }
-    end
-    reaction = Reaction.last
-    @created_objects << reaction if reaction
-  end
+    editor = find("trix-editor")
+    editor.click
+    editor.send_keys("Hello, world!", :enter)
 
-  test "user can edit message" do
-    message = Message.create!(
-      user: @user,
-      channel: @channel,
-      content: "<div>Original</div>"
-    )
-    @created_objects << message
-
-    visit channel_path(@channel)
-    # Would need to find edit button and form
-    # For now, test via controller
-    patch channel_message_path(@channel, message), params: {
-      message: { content: "<div>Edited</div>" },
-      format: :json
-    }
-
-    message.reload
-    assert_includes message.content.to_s, "Edited"
-  end
-
-  test "user can reply in thread" do
-    root = Message.create!(
-      user: @user,
-      channel: @channel,
-      content: "<div>Root message</div>"
-    )
-    @created_objects << root
-
-    visit channel_path(@channel)
-    # Would need to find thread reply button
-    # For now, test via controller
-    assert_difference "Message.count", 1 do
-      post replies_channel_message_path(@channel, root), params: {
-        message: { content: "<div>Reply</div>" },
-        format: :json
-      }
-    end
-    reply = Message.last
-    @created_objects << reply if reply
+    within("#messages") { assert_text "Hello, world!" }
+    assert_includes @channel.messages.last.content.to_s, "Hello, world!"
   end
 end

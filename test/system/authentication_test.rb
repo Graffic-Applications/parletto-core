@@ -9,40 +9,56 @@ class AuthenticationTest < ApplicationSystemTestCase
   test "user can register" do
     visit signup_path
 
-    fill_in "Name", with: "New User"
-    fill_in "Email", with: "newuser@example.com"
-    fill_in "Password", with: "password123"
-    fill_in "Password confirmation", with: "password123"
+    fill_in "name", with: "New User"
+    fill_in "email", with: "newuser@example.com"
+    fill_in "password", with: "password123"
+    fill_in "password_confirmation", with: "password123"
 
     click_button "Sign up"
 
-    assert_text "User was successfully created"
+    assert_current_path %r{\A/onboarding/organizations}
+    assert User.exists?(email: "newuser@example.com")
   end
 
   test "user can login" do
-    visit new_session_path
+    organization = Organization.create!(name: "Login Organization")
+    OrganizationMembership.create!(user: @user, organization: organization, role: "owner")
 
-    fill_in "Email", with: @user.email
-    fill_in "Password", with: "password123"
+    visit login_path
 
-    click_button "Log in"
+    fill_in "email", with: @user.email
+    fill_in "password", with: "password123"
+    click_button "Login"
 
-    assert_current_path channels_path
+    assert_current_path %r{\A/organizations/#{organization.id}}
+  end
+
+  test "user sees an error with the wrong password" do
+    visit login_path
+
+    fill_in "email", with: @user.email
+    fill_in "password", with: "wrong-password"
+    click_button "Login"
+
+    assert_text "Try another email address or password."
+    assert_current_path login_path
   end
 
   test "user can logout" do
     log_in_as(@user)
 
-    visit channels_path
-    click_link "Logout"
+    visit user_settings_path
+    click_button "Logout"
 
-    assert_current_path new_session_path
+    assert_current_path login_path
+    visit user_settings_path
+    assert_current_path login_path
   end
 
   test "user can reset password" do
     visit new_password_path
 
-    fill_in "Email Address", with: @user.email
+    fill_in "email_address", with: @user.email
     click_button "Email reset instructions"
 
     assert_text "Password reset instructions sent"
