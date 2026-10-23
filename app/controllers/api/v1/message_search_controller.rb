@@ -17,18 +17,45 @@ module Api
 
       def index
         query = params[:q].to_s.squish.first(MAX_QUERY_LENGTH)
-        return render json: { query: query, messages: [] } if query.empty?
+        return render json: { query: query, messages: [], has_more: false, next_before: nil } if query.empty?
 
-        messages = Message.search(query, user: current_user, organization: current_organization)
+        before = nil
+        if params[:before].present?
+          before = parse_cursor(params[:before])
+          return render(json: { error: "Invalid cursor" }, status: :bad_request) unless before
+        end
+
+        page = Message.search(query, user: current_user, organization: current_organization, before: before)
           .includes(:user, channel: :users)
+          .limit(Message::SEARCH_LIMIT + 1)
+          .to_a
+        has_more = page.length > Message::SEARCH_LIMIT
+        page = page.first(Message::SEARCH_LIMIT)
 
         render json: {
           query: query,
-          messages: messages.map { |message| result_json(message, query) }
+          messages: page.map { |message| result_json(message, query) },
+          has_more: has_more,
+          next_before: has_more ? cursor_for(page.last) : nil
         }
       end
 
       private
+
+      # The cursor is "<created_at, ISO 8601 with microseconds>_<message id>",
+      # so pages stay stable when several messages share a timestamp.
+      def cursor_for(message)
+        "#{message.created_at.utc.iso8601(6)}_#{message.id}"
+      end
+
+      def parse_cursor(value)
+        time, id = value.to_s.split("_", 2)
+        return nil unless id&.match?(/\A\d+\z/)
+
+        { created_at: Time.iso8601(time), id: id.to_i }
+      rescue ArgumentError
+        nil
+      end
 
       def result_json(message, query)
         {

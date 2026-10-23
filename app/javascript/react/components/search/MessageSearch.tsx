@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
 import {
   messageSearchService,
@@ -8,7 +8,7 @@ import {
 } from "../../lib/services/messageSearch";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { messagePath } from "../../lib/utils/messageLinks";
-import { LoadingSpinner } from "../ui";
+import { Button, LoadingSpinner } from "../ui";
 
 // Wait for a pause in typing before asking the server
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -54,12 +54,17 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   }, [open]);
 
   const enabled = query.length >= MIN_QUERY_LENGTH;
-  const { data, isFetching, isError } = useQuery({
-    queryKey: ["messageSearch", organizationId, query],
-    queryFn: () => messageSearchService.search(query),
-    enabled,
-    staleTime: 30_000,
-  });
+  // The newest 50 matches first; "Load older" fetches the next page by cursor
+  const { data, isFetching, isError, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } =
+    useInfiniteQuery({
+      queryKey: ["messageSearch", organizationId, query],
+      queryFn: ({ pageParam }) =>
+        pageParam ? messageSearchService.search(query, pageParam) : messageSearchService.search(query),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_before ?? undefined : undefined),
+      enabled,
+      staleTime: 30_000,
+    });
 
   const openResult = (result: MessageSearchResult) => {
     navigate(
@@ -80,9 +85,10 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   };
 
   const showPanel = open && normalize(input).length >= MIN_QUERY_LENGTH;
-  const results = data?.messages ?? [];
+  const results = data?.pages.flatMap((page) => page.messages) ?? [];
+  const resultsQuery = data?.pages[0]?.query;
   // Hide results for an older query while the new one is debouncing or loading
-  const resultsCurrent = enabled && data?.query === normalize(input);
+  const resultsCurrent = enabled && resultsQuery === normalize(input);
 
   return (
     <div ref={containerRef} className="relative px-4 pb-3">
@@ -122,7 +128,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           aria-label="Message search results"
           className="absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
         >
-          {isError ? (
+          {isError && !isFetchNextPageError ? (
             <p className="px-4 py-6 text-sm text-gray-600 text-center">
               Search failed. Try again.
             </p>
@@ -132,7 +138,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
             </div>
           ) : results.length === 0 ? (
             <p className="px-4 py-6 text-sm text-gray-500 text-center">
-              No messages match &ldquo;{data?.query}&rdquo;.
+              No messages match &ldquo;{resultsQuery}&rdquo;.
             </p>
           ) : (
             <ul className="divide-y divide-gray-100">
@@ -160,6 +166,21 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
                   </button>
                 </li>
               ))}
+              {hasNextPage && (
+                <li className="px-4 py-2 text-center">
+                  {isFetchNextPageError && (
+                    <p className="pb-1 text-xs text-gray-600">Couldn&rsquo;t load older matches.</p>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                  >
+                    {isFetchingNextPage ? "Loading..." : "Load older"}
+                  </Button>
+                </li>
+              )}
             </ul>
           )}
         </div>

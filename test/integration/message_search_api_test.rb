@@ -102,6 +102,64 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_empty search("   ")
   end
 
+  def search_page(query, before: nil)
+    get api_v1_message_search_path(q: query, before: before), as: :json
+    assert_response :success
+    response.parsed_body
+  end
+
+  # PCORE-132: past the 50 newest matches, a before cursor pages through the rest.
+  test "pages through 61 matches with a before cursor, with no duplicates or gaps" do
+    base = 2.days.ago.change(usec: 0)
+    # Twenty share one timestamp, and the page boundary falls among them, so the
+    # order has to fall back to the id.
+    hits = 61.times.map do |i|
+      send_message(@channel, "standup note #{i}", created_at: i < 20 ? base : base + i.minutes)
+    end
+    expected = hits.sort_by { |m| [ m.created_at, m.id ] }.reverse.map(&:id)
+
+    # A non-member's matches never show up on any page: a private channel and
+    # a public one the user has not joined, both newer than every visible hit.
+    secret = Channel.create!(name: "search-api-page-secret", organization: @organization, kind: :private_channel, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: secret)
+    unjoined = Channel.create!(name: "search-api-page-open", organization: @organization, created_by: @other)
+    hidden = [ secret, unjoined ].flat_map do |channel|
+      [ send_message(channel, "standup secret", created_at: base + 1.minute),
+        send_message(channel, "standup secret", created_at: base + 2.hours) ]
+    end.map(&:id)
+
+    first = search_page("standup")
+    assert_equal 50, first["messages"].length
+    assert first["has_more"]
+    assert first["next_before"].present?
+
+    second = search_page("standup", before: first["next_before"])
+    assert_equal 11, second["messages"].length
+    assert_equal false, second["has_more"]
+    assert_nil second["next_before"]
+
+    ids = (first["messages"] + second["messages"]).map { |m| m["id"] }
+    assert_equal expected, ids
+    assert_empty ids & hidden
+  end
+
+  test "a short result says there is nothing more" do
+    send_message(@channel, "only launch")
+
+    body = search_page("launch")
+
+    assert_equal 1, body["messages"].length
+    assert_equal false, body["has_more"]
+    assert_nil body["next_before"]
+  end
+
+  test "rejects a malformed cursor" do
+    [ "nope", "2026-10-23T10:00:00Z", "2026-10-23T10:00:00Z_abc", "not-a-time_12" ].each do |cursor|
+      get api_v1_message_search_path(q: "launch", before: cursor), as: :json
+      assert_response :bad_request, cursor
+    end
+  end
+
   test "an excerpt starts near a match deep in a long message" do
     send_message(@channel, "#{'filler ' * 60}needle at the end")
 

@@ -17,9 +17,15 @@ export interface MessageSearchResult {
 export interface MessageSearchResponse {
   query: string;
   messages: MessageSearchResult[];
+  has_more: boolean;
+  // Cursor for the next (older) page, null on the last page
+  next_before: string | null;
 }
 
 export const messageSearchService = {
-  search: (query: string) =>
-    api.get<MessageSearchResponse>('/api/v1/messages/search', { q: query }),
+  search: (query: string, before?: string) =>
+    api.get<MessageSearchResponse>(
+      '/api/v1/messages/search',
+      before ? { q: query, before } : { q: query }
+    ),
 };

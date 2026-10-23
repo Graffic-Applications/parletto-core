@@ -95,13 +95,20 @@ class Message < ApplicationRecord
   # Messages matching the query in the channels and DMs the user is a member of
   # in this organization, newest first. Deleted messages and channels are left
   # out; archived channels stay in, since members can still read them.
-  def self.search(query, user:, organization:)
+  # `before` ({ created_at:, id: }) continues after that message, for paging.
+  # Callers set the limit (SEARCH_LIMIT per page).
+  def self.search(query, user:, organization:, before: nil)
     channels = organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
-    not_deleted
+    results = not_deleted
       .where(channel_id: channels.select(:id))
       .matching_text(query)
       .order(created_at: :desc, id: :desc)
-      .limit(SEARCH_LIMIT)
+    return results unless before
+
+    results.where(
+      "messages.created_at < :created_at OR (messages.created_at = :created_at AND messages.id < :id)",
+      before
+    )
   end
 
   before_save :store_plain_text

@@ -2,6 +2,7 @@
  * PCORE-124: the sidebar search box opens a panel of matching messages.
  * Picking one opens its channel, or its thread for a reply.
  * PCORE-127: and links to the exact message (?message=:id).
+ * PCORE-132: past the newest 50 matches, "Load older" fetches the next page by cursor.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -38,7 +39,21 @@ const results = {
       user: { id: 3, name: "Cai" },
     },
   ],
+  has_more: false,
+  next_before: null,
 };
+
+const match = (id: number) => ({
+  id,
+  created_at: new Date().toISOString(),
+  thread_root_id: null,
+  excerpt: `Standup note ${id}`,
+  channel: { id: 3, name: "general", kind: "public_channel" },
+  user: { id: 2, name: "Bea" },
+});
+
+const matches = (from: number, to: number) =>
+  Array.from({ length: from - to + 1 }, (_, i) => match(from - i));
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
@@ -140,7 +155,7 @@ describe("MessageSearch", () => {
   });
 
   it("says so when nothing matches", async () => {
-    searchMock.mockResolvedValue({ query: "zebra", messages: [] });
+    searchMock.mockResolvedValue({ query: "zebra", messages: [], has_more: false, next_before: null });
     await render();
 
     await type("zebra");
@@ -159,5 +174,60 @@ describe("MessageSearch", () => {
 
     expect(panel()).toBeNull();
     expect(input().value).toBe("");
+  });
+
+  const loadOlderButton = () =>
+    resultButtons().find((b) => /Load older|Loading/.test(b.textContent || ""));
+  const resultRows = () => resultButtons().filter((b) => b !== loadOlderButton());
+
+  it("loads older matches with the cursor until there are no more", async () => {
+    searchMock
+      .mockResolvedValueOnce({ query: "standup", messages: matches(60, 11), has_more: true, next_before: "cursor-1" })
+      .mockResolvedValueOnce({ query: "standup", messages: matches(10, 1), has_more: false, next_before: null });
+    await render();
+    await type("standup");
+
+    expect(searchMock).toHaveBeenCalledWith("standup");
+    expect(resultRows()).toHaveLength(50);
+    expect(loadOlderButton()!.textContent).toBe("Load older");
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+
+    expect(searchMock).toHaveBeenLastCalledWith("standup", "cursor-1");
+    expect(resultRows()).toHaveLength(60);
+    expect(panel()!.textContent).toContain("Standup note 1");
+    expect(loadOlderButton()).toBeUndefined();
+  });
+
+  it("does not show the button when every match fits on one page", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+    await type("launch");
+
+    expect(resultRows()).toHaveLength(2);
+    expect(loadOlderButton()).toBeUndefined();
+  });
+
+  it("keeps the matches and the button after a failed load so it can be retried", async () => {
+    searchMock
+      .mockResolvedValueOnce({ query: "standup", messages: matches(60, 11), has_more: true, next_before: "cursor-1" })
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce({ query: "standup", messages: matches(10, 1), has_more: false, next_before: null });
+    await render();
+    await type("standup");
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+
+    expect(resultRows()).toHaveLength(50);
+    expect(panel()!.textContent).toContain("Couldn’t load older matches.");
+    expect(loadOlderButton()!.disabled).toBe(false);
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+
+    expect(resultRows()).toHaveLength(60);
+    expect(loadOlderButton()).toBeUndefined();
   });
 });
