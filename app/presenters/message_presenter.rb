@@ -16,6 +16,7 @@ class MessagePresenter
   # @option options [Boolean] :include_deleted (true) Include deleted/deleted_at fields
   # @option options [Boolean] :include_reactions (true) Include reactions data
   # @option options [Boolean] :include_photo_url (true) Include user photo URL
+  # @option options [User] :viewer (Current.user) Whose own poll vote to include
   def initialize(message, organization:, **options)
     @message = message
     @organization = organization
@@ -31,6 +32,7 @@ class MessagePresenter
     result.merge!(deleted_attributes) if options[:include_deleted]
     result[:user] = user_attributes
     result[:reactions] = reactions_attributes if options[:include_reactions]
+    result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
     result
   end
 
@@ -59,6 +61,10 @@ class MessagePresenter
       reply_count: message.replies_count || 0,
       link_preview: message.deleted? ? nil : message.link_preview&.as_client_json
     }
+  end
+
+  def viewer
+    options.fetch(:viewer) { Current.user }
   end
 
   def deleted_attributes

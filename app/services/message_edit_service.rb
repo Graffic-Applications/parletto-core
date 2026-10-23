@@ -16,6 +16,11 @@ class MessageEditService
       return Result.new(success: false, error: "You can only edit your own messages.")
     end
 
+    # The message text mirrors the poll question, so editing it would desync the two
+    if @message.poll.present?
+      return Result.new(success: false, errors: [ "Polls can't be edited." ])
+    end
+
     # Store the old content HTML as a string before updating
     # This prevents the reference from being mutated when the message is saved
     old_content_html = @message.content.present? ? @message.content.to_s : ""

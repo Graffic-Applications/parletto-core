@@ -47,7 +47,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
 
-  const canEdit = currentUserId === message.user_id;
+  const isOwnMessage = currentUserId === message.user_id;
+  // Poll messages can't be edited (the text mirrors the question)
+  const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
 
   // Check if user has reacted with a specific emoji
@@ -280,7 +282,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         )}
 
         {/* Delete message button (only show for message owner, not if already deleted) */}
-        {canEdit && !message.deleted && (
+        {isOwnMessage && !message.deleted && (
           <>
             <button
               onClick={(e) => {

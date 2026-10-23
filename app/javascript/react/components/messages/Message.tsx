@@ -8,6 +8,7 @@ import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
+import { PollCard } from "./PollCard";
 
 interface MessageProps {
   message: MessageType;
@@ -194,6 +195,9 @@ export const Message: React.FC<MessageProps> = ({
                   This message was deleted
                 </div>
               )
+            ) : message.poll ? (
+              // The message text only repeats the question; the card shows it
+              <PollCard poll={message.poll} channelId={message.channel_id} />
             ) : (
               <div
                 ref={messageContentRef}

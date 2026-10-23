@@ -61,6 +61,22 @@ export interface Message {
   deleted?: boolean;
   deleted_at?: string;
   link_preview?: LinkPreview | null;
+  poll?: Poll | null;
+}
+
+export interface PollOption {
+  id: number;
+  text: string;
+  votes_count: number;
+}
+
+export interface Poll {
+  id: number;
+  message_id: number;
+  question: string;
+  options: PollOption[];
+  total_votes: number;
+  my_option_id: number | null;
 }
 
 // Compact preview of the first link in a message, unfurled server-side.
