@@ -122,4 +122,34 @@ describe("CreatePollDialog", () => {
     expect(document.querySelector('[role="alert"]')!.textContent).toContain("between 2 and 10");
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("sends the chosen duration, and none by default", async () => {
+    create.mockResolvedValue({ success: true, message: { id: 1 } });
+    typeInto(question(), "Lunch?");
+    typeInto(optionInputs()[0], "Pizza");
+    typeInto(optionInputs()[1], "Sushi");
+
+    const duration = document.getElementById("poll_duration") as HTMLSelectElement;
+    expect(duration.value).toBe("");
+    expect(Array.from(duration.options).map((o) => o.textContent)).toEqual([
+      "No end",
+      "15 minutes",
+      "1 hour",
+      "1 day",
+      "3 days",
+      "1 week",
+    ]);
+
+    act(() => {
+      duration.value = "60";
+      duration.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await submit();
+
+    expect(create).toHaveBeenCalledWith(4, {
+      question: "Lunch?",
+      options: ["Pizza", "Sushi"],
+      duration_minutes: 60,
+    });
+  });
 });

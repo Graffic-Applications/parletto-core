@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { PollCard } from "../../../app/javascript/react/components/messages/PollCard";
 import { pollsService } from "../../../app/javascript/react/lib/services/polls";
+import { ApiError } from "../../../app/javascript/react/lib/api";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
 import type { Poll } from "../../../app/javascript/react/types";
 
@@ -145,5 +146,71 @@ describe("PollCard", () => {
     });
     expect(optionButton("Sushi").textContent).toContain("4 · 80%");
     expect(container.textContent).toContain("5 votes");
+  });
+
+  describe("with a duration", () => {
+    const closedPoll: Poll = { ...basePoll, closes_at: "2026-10-23T10:00:00Z", closed: true };
+
+    it("shows when an open poll closes", () => {
+      const closesAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      render({ ...basePoll, closes_at: closesAt, closed: false });
+
+      expect(container.textContent).toContain("· Closes ");
+      expect(optionButton("Pizza").disabled).toBe(false);
+    });
+
+    it("shows the final results of a closed poll and takes no votes", async () => {
+      render(closedPoll);
+
+      expect(container.textContent).toContain("Final results · 4 votes");
+      expect(container.textContent).not.toContain("Pick one to vote");
+      expect(optionButton("Pizza").disabled).toBe(true);
+      expect(optionButton("Sushi").querySelector('[aria-label="Winner"]')).not.toBeNull();
+      expect(optionButton("Pizza").querySelector('[aria-label="Winner"]')).toBeNull();
+
+      await act(async () => {
+        optionButton("Pizza").click();
+      });
+      expect(vote).not.toHaveBeenCalled();
+    });
+
+    it("closes when the duration runs out, before the server says so", () => {
+      jest.useFakeTimers();
+      try {
+        const closesAt = new Date(Date.now() + 1000).toISOString();
+        render({ ...basePoll, closes_at: closesAt, closed: false });
+        expect(optionButton("Pizza").disabled).toBe(false);
+
+        act(() => {
+          jest.advanceTimersByTime(1000);
+        });
+        expect(optionButton("Pizza").disabled).toBe(true);
+        expect(container.textContent).toContain("Final results");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("switches to the final results on a closing poll_update", () => {
+      render({ ...basePoll, closes_at: new Date(Date.now() + 3600_000).toISOString(), closed: false });
+
+      act(() => {
+        notify({ type: "poll_update", poll: closedPoll });
+      });
+      expect(container.textContent).toContain("Final results");
+    });
+
+    it("shows the final results when a vote is refused because the poll closed", async () => {
+      vote.mockRejectedValue(
+        new ApiError("Unprocessable", 422, { errors: ["This poll is closed."], poll: closedPoll })
+      );
+      render({ ...basePoll, closes_at: new Date(Date.now() + 3600_000).toISOString(), closed: false });
+
+      await act(async () => {
+        optionButton("Pizza").click();
+      });
+
+      expect(container.textContent).toContain("Final results");
+    });
   });
 });

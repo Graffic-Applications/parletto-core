@@ -2,6 +2,7 @@ require "test_helper"
 
 class PollsApiTest < ActionDispatch::IntegrationTest
   include ActionCable::TestHelper
+  include ActiveJob::TestHelper
 
   def setup
     @created_objects = []
@@ -17,13 +18,14 @@ class PollsApiTest < ActionDispatch::IntegrationTest
     log_in_as @user
   end
 
-  def create_poll(channel: @channel, question: "Lunch?", options: %w[Pizza Sushi Tacos])
-    post "/api/v1/channels/#{channel.id}/polls", params: { poll: { question: question, options: options } }, as: :json
+  def create_poll(channel: @channel, question: "Lunch?", options: %w[Pizza Sushi Tacos], duration_minutes: nil)
+    poll = { question: question, options: options, duration_minutes: duration_minutes }.compact
+    post "/api/v1/channels/#{channel.id}/polls", params: { poll: poll }, as: :json
   end
 
-  def existing_poll
+  def existing_poll(duration_minutes: nil)
     message = Message.new(user: @user, channel: @channel, content: "<div>📊 Poll: Lunch?</div>")
-    message.poll = Poll.build_from(question: "Lunch?", option_texts: %w[Pizza Sushi])
+    message.poll = Poll.build_from(question: "Lunch?", option_texts: %w[Pizza Sushi], duration_minutes: duration_minutes)
     message.save!
     message.poll
   end
@@ -198,5 +200,61 @@ class PollsApiTest < ActionDispatch::IntegrationTest
       params: { message: { content: "<div>Changed</div>" } }, as: :json
     assert_response :unprocessable_entity
     assert_includes response.parsed_body["errors"], "Polls can't be edited."
+  end
+
+  test "a poll created with a duration schedules its close" do
+    freeze_time do
+      assert_enqueued_with(job: ClosePollsJob, at: 60.minutes.from_now) do
+        create_poll(duration_minutes: 60)
+      end
+    end
+    assert_response :success
+
+    json = response.parsed_body["message"]["poll"]
+    assert_equal Poll.last.closes_at.iso8601, json["closes_at"]
+    assert_equal false, json["closed"]
+  end
+
+  test "a poll without a duration schedules nothing" do
+    assert_no_enqueued_jobs(only: ClosePollsJob) do
+      create_poll
+    end
+    assert_response :success
+    assert_nil response.parsed_body["message"]["poll"]["closes_at"]
+  end
+
+  test "rejects a duration out of range" do
+    assert_no_difference [ "Message.count", "Poll.count" ] do
+      create_poll(duration_minutes: 1)
+    end
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Poll duration must be between 5 minutes and 30 days"
+  end
+
+  test "voting on a closed poll is rejected with its final state" do
+    poll = existing_poll(duration_minutes: 5)
+    poll.vote!(user: @member, option: poll.options.second)
+    poll.close!
+
+    assert_no_difference "PollVote.count" do
+      assert_no_broadcasts(NotificationsChannel.broadcasting_for(@member)) do
+        vote(poll, poll.options.first)
+      end
+    end
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "This poll is closed."
+    assert_equal true, response.parsed_body["poll"]["closed"]
+    assert_equal 1, response.parsed_body["poll"]["total_votes"]
+  end
+
+  test "voting after the duration ran out is rejected before the job has run" do
+    poll = existing_poll(duration_minutes: 5)
+
+    travel 6.minutes do
+      assert_no_difference "PollVote.count" do
+        vote(poll, poll.options.first)
+      end
+    end
+    assert_response :unprocessable_entity
   end
 end

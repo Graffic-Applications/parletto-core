@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { BarChart3, Check } from "lucide-react";
+import { BarChart3, Check, Trophy } from "lucide-react";
 import { Poll } from "../../types";
 import { pollsService } from "../../lib/services/polls";
 import { handleApiError } from "../../lib/utils/errorHandling";
+import { ApiError } from "../../lib/api";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import {
   NotificationData,
@@ -14,18 +15,43 @@ interface PollCardProps {
   channelId: number;
 }
 
+// setTimeout takes at most a signed 32-bit delay (about 24.8 days)
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+const hasEnded = (poll: Poll) =>
+  Boolean(poll.closed) ||
+  (poll.closes_at != null && new Date(poll.closes_at).getTime() <= Date.now());
+
+const formatCloseTime = (iso: string) =>
+  new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+
 /**
  * A single-choice poll. Clicking an option votes (or moves the vote there).
- * Counts update live from "poll_update" notifications.
+ * Counts update live from "poll_update" notifications. Once the poll has
+ * closed (its duration ran out) it shows the final results and takes no votes.
  */
 export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId }) => {
   const [poll, setPoll] = useState<Poll>(initialPoll);
   const [pendingOptionId, setPendingOptionId] = useState<number | null>(null);
 
+  const [, setTick] = useState(0);
+
   // A reloaded message brings a fresh poll
   useEffect(() => {
     setPoll(initialPoll);
   }, [initialPoll]);
+
+  const closed = hasEnded(poll);
+
+  // Stop taking votes when the duration runs out, before the close arrives
+  useEffect(() => {
+    if (closed || !poll.closes_at) return;
+    const delay = new Date(poll.closes_at).getTime() - Date.now();
+    const timer = setTimeout(() => setTick((t) => t + 1), Math.min(Math.max(delay, 0), MAX_TIMEOUT_MS));
+    return () => clearTimeout(timer);
+  }, [closed, poll.closes_at]);
+
+  const topVotes = Math.max(0, ...poll.options.map((option) => option.votes_count));
 
   useNotificationSubscription(
     useCallback(
@@ -40,13 +66,16 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
   );
 
   const vote = async (optionId: number) => {
-    if (pendingOptionId !== null || optionId === poll.my_option_id) return;
+    if (closed || pendingOptionId !== null || optionId === poll.my_option_id) return;
 
     setPendingOptionId(optionId);
     try {
       const response = await pollsService.vote(channelId, poll.id, optionId);
       setPoll(response.poll);
     } catch (error) {
+      // A closed poll answers with its final state
+      const latest = error instanceof ApiError && (error.data as { poll?: Poll } | null)?.poll;
+      if (latest) setPoll(latest);
       if (
         !reportChannelNotFound(error, channelId, "That poll is no longer available.")
       ) {
@@ -71,6 +100,7 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
       <ul className="flex flex-col gap-2">
         {poll.options.map((option) => {
           const isMine = option.id === poll.my_option_id;
+          const isWinner = closed && topVotes > 0 && option.votes_count === topVotes;
           const percent =
             poll.total_votes > 0
               ? Math.round((option.votes_count / poll.total_votes) * 100)
@@ -80,13 +110,17 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
               <button
                 type="button"
                 onClick={() => vote(option.id)}
-                disabled={pendingOptionId !== null}
+                disabled={closed || pendingOptionId !== null}
                 aria-pressed={isMine}
-                className={`relative w-full overflow-hidden rounded-md border px-3 py-2 text-left text-sm transition-colors cursor-pointer disabled:cursor-wait ${
-                  isMine
+                className={`relative w-full overflow-hidden rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                  closed ? "cursor-default" : "cursor-pointer disabled:cursor-wait"
+                } ${
+                  isMine || isWinner
                     ? "border-parletto-plum"
-                    : "border-gray-300 hover:border-parletto-plum"
-                }`}
+                    : closed
+                      ? "border-gray-300"
+                      : "border-gray-300 hover:border-parletto-plum"
+                } ${isWinner ? "font-semibold" : ""}`}
               >
                 <span
                   className="absolute inset-y-0 left-0 bg-parletto-plum/10"
@@ -97,6 +131,9 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
                   <span className="flex items-center gap-1.5 min-w-0 break-words [overflow-wrap:anywhere]">
                     {isMine && (
                       <Check className="w-3.5 h-3.5 shrink-0 text-parletto-plum" aria-label="Your vote" />
+                    )}
+                    {isWinner && (
+                      <Trophy className="w-3.5 h-3.5 shrink-0 text-parletto-plum" aria-label="Winner" />
                     )}
                     {option.text}
                   </span>
@@ -110,8 +147,11 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
         })}
       </ul>
       <p className="mt-2 text-xs text-gray-500">
+        {closed && "Final results · "}
         {poll.total_votes} {poll.total_votes === 1 ? "vote" : "votes"}
-        {poll.my_option_id === null ? " · Pick one to vote" : " · Click another option to change your vote"}
+        {!closed &&
+          (poll.my_option_id === null ? " · Pick one to vote" : " · Click another option to change your vote")}
+        {!closed && poll.closes_at && ` · Closes ${formatCloseTime(poll.closes_at)}`}
       </p>
     </div>
   );

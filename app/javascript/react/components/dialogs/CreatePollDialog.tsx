@@ -7,6 +7,7 @@ import {
   MAX_POLL_OPTIONS,
   MAX_POLL_QUESTION_LENGTH,
   MIN_POLL_OPTIONS,
+  POLL_DURATIONS,
   pollsService,
 } from "../../lib/services/polls";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
@@ -28,6 +29,7 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
 }) => {
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState<string[]>(emptyOptions);
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,6 +42,7 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
   const reset = () => {
     setQuestion("");
     setOptions(emptyOptions());
+    setDurationMinutes(null);
     setError(null);
   };
 
@@ -67,6 +70,7 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
       await pollsService.create(channelId, {
         question: question.trim(),
         options: filledOptions,
+        ...(durationMinutes !== null && { duration_minutes: durationMinutes }),
       });
       reset();
       onCreated?.();
@@ -134,6 +138,25 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
               </button>
             )}
           </fieldset>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="poll_duration" className="text-sm font-medium text-gray-700">
+              Closes after
+            </label>
+            <select
+              id="poll_duration"
+              value={durationMinutes ?? ""}
+              onChange={(e) =>
+                setDurationMinutes(e.target.value === "" ? null : Number(e.target.value))
+              }
+              className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-base md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum focus-visible:ring-offset-2"
+            >
+              {POLL_DURATIONS.map(({ label, minutes }) => (
+                <option key={label} value={minutes ?? ""}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           {error && (
             <p className="text-sm text-red-600" role="alert">
               {error}
