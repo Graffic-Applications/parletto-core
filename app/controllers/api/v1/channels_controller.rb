@@ -231,8 +231,10 @@ module Api
       end
 
       def join
-        # For now, only allow joining public channels via this endpoint.
-        if @channel.private_channel?
+        # Only public channels are open to self-join. DMs and private channels
+        # need an invite; deleted channels are gone. Archived public channels
+        # stay joinable because channel search offers them.
+        unless @channel.public_channel? && !@channel.deleted?
           return render json: { error: "Permission denied" }, status: :forbidden
         end
 
