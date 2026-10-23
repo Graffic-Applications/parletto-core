@@ -34,12 +34,16 @@ class FilesController < ApplicationController
     checksum = Digest::MD5.base64digest(file.read)
     file.rewind if file.respond_to?(:rewind)
 
-    # Create blob with custom key
+    # Create blob with custom key. Marked as identified and analyzed: both would
+    # download it by the database key, which isn't where R2 stores it (see below).
+    # Embedding it in a message would then fail to save, or queue an AnalyzeJob
+    # that can only fail.
     blob = ActiveStorage::Blob.new(
       filename: file.original_filename,
       content_type: file.content_type,
       byte_size: file.size,
       checksum: checksum,
+      metadata: { identified: true, analyzed: true },
       service_name: Rails.application.config.active_storage.service.to_s
     )
 
@@ -70,8 +74,10 @@ class FilesController < ApplicationController
     # Generate CDN URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)
 
-    # Generate sgid (signed global ID) for ActionText
-    sgid = blob.to_sgid.to_s
+    # Signed for ActionText's "attachable" purpose, so the message the composer
+    # posts embeds this blob. A plain to_sgid isn't found by ActionText, and the
+    # file would then be stored as a remote image that no channel check sees.
+    sgid = blob.attachable_sgid
 
     render json: {
       success: true,
