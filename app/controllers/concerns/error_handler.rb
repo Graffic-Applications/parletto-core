@@ -2,12 +2,13 @@ module ErrorHandler
   extend ActiveSupport::Concern
 
   included do
-    # Handle common exceptions with standardized responses
+    # Handle common exceptions with standardized responses.
+    # rescue_from checks handlers bottom-up, so the StandardError catch-all must
+    # be registered first. Anything below it would be shadowed in production.
+    rescue_from StandardError, with: :handle_standard_error
     rescue_from ActiveRecord::RecordNotFound, with: :handle_record_not_found
     rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
     rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
-    rescue_from StandardError, with: :handle_standard_error
-    # Must come after StandardError: rescue_from checks handlers bottom-up
     rescue_from ActionController::InvalidAuthenticityToken, with: :handle_invalid_authenticity_token
   end
 
