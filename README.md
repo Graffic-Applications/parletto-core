@@ -102,7 +102,7 @@ Without `.env`, Compose stops with `env file .env not found`. To use a different
 
 Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
-Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite, and the forgot-password screen says email is not configured. To send email, uncomment the `SMTP_*` lines in `.env` and restart (see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
+Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite, and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and restart (see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
 
 `public/robots.txt` asks search engines not to crawl the instance, so its login and signup pages stay out of search results. To allow crawling, change the file in a fork or mount your own over `/rails/public/robots.txt`.
 
@@ -142,6 +142,18 @@ docker compose start web
 ```
 
 [DEPLOYMENT.md](DEPLOYMENT.md#backups) covers what else to back up.
+
+### Reset a user's password
+
+Without SMTP, people who forget their password cannot reset it themselves. Run this from the directory that holds `docker-compose.yml`, with their email address:
+
+```bash
+docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com
+```
+
+It signs that user out of every session and prints a one-time link to choose a new password. Send them the link. It expires in 15 minutes and stops working once used. You never see or type the new password, so it stays out of your shell history. If no user has that email, the command says so and exits with status 1.
+
+The link uses `ACTION_MAILER_HOST` from `.env`. If that is not set, the command warns you. In that case set the address people open in their browser, for example `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com BASE_URL=http://localhost:3000`. With `docker run`, use `docker exec parletto bin/rails parletto:reset_password EMAIL=...`.
 
 ### Manual setup with `docker run`
 

@@ -1,0 +1,34 @@
+namespace :parletto do
+  # For servers without SMTP, where the forgot-password screen tells people to ask
+  # the operator. Prints a one-time link instead of taking a password, so the new
+  # password never ends up in shell history.
+  desc "Print a one-time password reset link for EMAIL and sign that user out everywhere (BASE_URL=https://chat.example.com overrides the link host)"
+  task reset_password: :environment do
+    email = ENV["EMAIL"].to_s.strip
+    abort "Usage: bin/rails parletto:reset_password EMAIL=person@example.com" if email.empty?
+
+    user = User.find_by(email: email)
+    abort "No user with email #{email}." unless user
+
+    # Same as PasswordsController#update: a reset ends every existing session.
+    user.sessions.destroy_all
+
+    url_options = Rails.application.config.action_mailer.default_url_options.to_h.symbolize_keys
+    url_options[:protocol] ||= Rails.application.config.force_ssl ? "https" : "http"
+    if ENV["BASE_URL"].present?
+      base = URI.parse(ENV["BASE_URL"])
+      abort "BASE_URL must look like https://chat.example.com" unless base.host
+      url_options = { protocol: base.scheme, host: base.host, port: base.port == base.default_port ? nil : base.port }
+    elsif Rails.env.production? && ENV["ACTION_MAILER_HOST"].blank?
+      warn "ACTION_MAILER_HOST is not set, so the link below uses #{url_options[:host]}. " \
+        "Open the same path on your server's address, or run again with BASE_URL=http://localhost:3000."
+    end
+
+    link = Rails.application.routes.url_helpers.edit_password_url(user.password_reset_token, **url_options)
+    expires_in = ActiveSupport::Duration.build(user.password_reset_token_expires_in).inspect
+
+    puts "Signed #{user.email} out of all sessions."
+    puts "Send them this link to choose a new password. It works once and expires in #{expires_in}:"
+    puts link
+  end
+end
