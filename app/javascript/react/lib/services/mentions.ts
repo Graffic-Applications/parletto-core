@@ -22,7 +22,14 @@ export interface Mention {
   };
 }
 
+export interface MentionsPage {
+  mentions: Mention[];
+  has_more: boolean;
+  next_before: string | null;
+}
+
 export const mentionsService = {
-  list: () => api.get<{ mentions: Mention[] }>('/api/v1/mentions'),
+  list: (before?: string) =>
+    api.get<MentionsPage>('/api/v1/mentions', before ? { before } : undefined),
 };
 
