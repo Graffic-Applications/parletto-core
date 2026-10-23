@@ -33,6 +33,19 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_current_path %r{\A/organizations/#{organization.id}}
   end
 
+  test "logged-out visitors see no console errors on the login and sign-up pages" do
+    # Chrome is shared between tests, so drop anything an earlier test logged.
+    browser_console_errors
+
+    visit login_path
+    assert_button "Login"
+    assert_empty browser_console_errors
+
+    visit signup_path
+    assert_button "Sign up"
+    assert_empty browser_console_errors
+  end
+
   test "user sees an error with the wrong password" do
     visit login_path
 

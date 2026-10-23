@@ -49,6 +49,7 @@
 
   <body
     class="h-screen overflow-hidden bg-white"
+    data-logged-in="<%= authenticated? ? "true" : "false" %>"
     data-toast-notice-value="<%= flash[:notice] %>"
     data-toast-alert-value="<%= flash[:alert] || flash[:danger] %>">
     <div id="react-root"></div>
