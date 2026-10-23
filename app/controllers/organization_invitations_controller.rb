@@ -1,4 +1,6 @@
 class OrganizationInvitationsController < ApplicationController
+  include InvitationDelivery
+
   before_action :require_login, only: [ :create ]
   before_action :set_organization, only: [ :create ]
   before_action :require_owner_access, only: [ :create ]
@@ -30,13 +32,14 @@ class OrganizationInvitationsController < ApplicationController
     @invitation.invited_by = current_user
 
     if @invitation.save
-      OrganizationInvitationMailer.invitation_email(@invitation).deliver_now
+      email_sent = deliver_invitation_email(@invitation)
+      message = email_sent ? "Invitation sent to #{@invitation.email}" : invitation_not_emailed_message(@invitation)
       respond_to do |format|
         format.html do
-          flash[:success] = "Invitation sent to #{@invitation.email}"
+          flash[:success] = message
           redirect_to organization_path(@organization)
         end
-        format.json { render json: { success: true, invitation: @invitation, message: "Invitation sent to #{@invitation.email}" } }
+        format.json { render json: { success: true, email_sent: email_sent, invitation: @invitation, message: message } }
       end
     else
       respond_to do |format|

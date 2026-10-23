@@ -49,6 +49,7 @@ export const organizationsService = {
     formData.append("organization_invitation[email]", email);
     return api.post<{
       success: true;
+      email_sent: boolean;
       message: string;
       invitation: OrganizationInvitation;
     }>(`/api/v1/organizations/${id}/invite_member`, formData);
@@ -63,6 +64,7 @@ export const organizationsService = {
   resendInvitation: (id: number, invitationId: number) =>
     api.post<{
       success: true;
+      email_sent: boolean;
       message: string;
     }>(`/api/v1/organizations/${id}/invitations/${invitationId}/resend`),
 

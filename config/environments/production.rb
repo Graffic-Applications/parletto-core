@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../../lib/smtp_settings"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -70,17 +71,21 @@ Rails.application.configure do
     host: ENV.fetch("ACTION_MAILER_HOST") { "example.com" }
   }
 
-  # Configure SendGrid SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
-  # See config/credentials.example.yml for the required structure.
+  # SMTP comes from SMTP_* environment variables, then from smtp/* credentials
+  # (see lib/smtp_settings.rb and config/credentials.example.yml). With neither,
+  # mail is not sent and the invite and password-reset screens say so.
+  smtp = SmtpSettings.new
   config.action_mailer.delivery_method = :smtp
-  config.action_mailer.smtp_settings = {
-    user_name: Rails.application.credentials.dig(:smtp, :user_name),
-    password: Rails.application.credentials.dig(:smtp, :password),
-    address: Rails.application.credentials.dig(:smtp, :address) || "smtp.sendgrid.net",
-    port: Rails.application.credentials.dig(:smtp, :port) || 587,
-    authentication: Rails.application.credentials.dig(:smtp, :authentication) || :plain,
-    enable_starttls_auto: true
-  }
+  if smtp.configured?
+    config.action_mailer.smtp_settings = smtp.settings
+  else
+    config.x.mail_configured = false
+    config.action_mailer.perform_deliveries = false
+    config.after_initialize do
+      Rails.logger.warn "SMTP not configured: invitation and password-reset emails will not be sent. " \
+        "Set SMTP_ADDRESS (see DEPLOYMENT.md#email-smtp)."
+    end
+  end
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
