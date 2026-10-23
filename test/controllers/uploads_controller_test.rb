@@ -1,7 +1,8 @@
 require "test_helper"
 
 # Uploads without an assets CDN (no asset_cookie credentials, Disk storage):
-# files are served by UploadsController and only to members of the organization.
+# files are served by UploadsController and only to members of the organization
+# (and, once embedded in a message, only to members of that message's channel).
 class UploadsControllerTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -31,6 +32,51 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     url = upload_attachment
 
     log_in_as(@outsider)
+    get url
+    assert_response :not_found
+  end
+
+  test "an attachment in a private channel or DM is 404 for organization members outside it" do
+    channel_member = create_user("uploads-channel-member@example.com", "Channel Member")
+    teammate = create_user("uploads-teammate@example.com", "Teammate")
+    OrganizationMembership.create!(user: channel_member, organization: @organization, role: "member")
+    OrganizationMembership.create!(user: teammate, organization: @organization, role: "member")
+    private_channel = Channel.create!(name: "uploads-private", kind: :private_channel,
+      organization: @organization, created_by: @user)
+    ChannelMembership.create!(user: @user, channel: private_channel)
+    ChannelMembership.create!(user: channel_member, channel: private_channel)
+    dm = Channel.find_or_create_dm([ @user.id, channel_member.id ], @organization)
+
+    [ private_channel, dm ].each do |channel|
+      url = embedded_file_url(channel)
+
+      log_in_as(teammate)
+      get url
+      assert_response :not_found, "#{channel.kind} attachment served to a non-member"
+
+      log_in_as(channel_member)
+      get url
+      assert_response :redirect
+      follow_redirect!
+      assert_equal "secret file", response.body
+    end
+  end
+
+  test "an attachment is 404 after leaving its private channel" do
+    teammate = create_user("uploads-teammate@example.com", "Teammate")
+    OrganizationMembership.create!(user: teammate, organization: @organization, role: "member")
+    private_channel = Channel.create!(name: "uploads-private", kind: :private_channel,
+      organization: @organization, created_by: @user)
+    ChannelMembership.create!(user: @user, channel: private_channel)
+    membership = ChannelMembership.create!(user: teammate, channel: private_channel)
+
+    url = embedded_file_url(private_channel)
+
+    log_in_as(teammate)
+    get url
+    assert_response :redirect
+
+    membership.destroy!
     get url
     assert_response :not_found
   end
@@ -108,5 +154,14 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     post "/organizations/#{@organization.id}/files", params: { file: fixture_file_upload("avatar.png", "image/png") }
     assert_response :created
     response.parsed_body["url"]
+  end
+
+  # A composer upload posted in a message of the given channel
+  def embedded_file_url(channel)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("secret file"), filename: "notes.txt",
+      content_type: "text/plain", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.txt")
+    Message.create!(user: @user, channel: channel,
+      content: %(<div>file</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+    "/uploads/#{blob.key}"
   end
 end
