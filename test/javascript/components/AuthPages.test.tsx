@@ -216,6 +216,23 @@ describe("auth pages", () => {
         "Failed to send reset instructions. Please try again.",
       );
     });
+
+    it("shows the server's reason, such as email not being configured", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        json: async () => ({
+          success: false,
+          errors: ["Email is not configured on this server."],
+        }),
+      });
+      await render("/passwords/new");
+      await fill("#email_address", "alice@example.com");
+      await submit();
+
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "Email is not configured on this server.",
+      );
+    });
   });
 
   describe("ResetPasswordPage", () => {
