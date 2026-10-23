@@ -329,10 +329,6 @@ module Api
 
       private
 
-      def set_channel
-        @channel = current_organization.channels.find(params[:channel_id])
-      end
-
       def message_params
         params.require(:message).permit(:content)
       end
