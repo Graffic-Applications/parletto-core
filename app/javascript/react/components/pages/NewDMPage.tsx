@@ -17,8 +17,9 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
 import {
-  hasPendingAttachments,
+  buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
+  waitForEditorSync,
 } from "../../lib/utils/messageSubmission";
 
 interface Member {
@@ -323,6 +324,9 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   onChannelCreated,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
+  // The editor keeps its content until the DM exists, so a second Enter
+  // meanwhile would create it again
+  const sendingRef = useRef(false);
 
   // If channel exists, use normal MessageForm
   if (existingChannelId) {
@@ -340,24 +344,27 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (disabled) return;
+    if (disabled || sendingRef.current) return;
 
     const form = e.currentTarget;
-    if (hasPendingAttachments(form.querySelector<HTMLElement>("trix-editor"))) {
-      toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
-      return;
-    }
-
-    const formData = new FormData(form);
-    const content = formData.get("message[content]") as string;
-
-    if (!content || !content.trim()) return;
-
+    sendingRef.current = true;
     // Create channel and send message. The editor keeps its content until
     // the DM exists, so leaving meanwhile mustn't delete its uploads.
-    const editorEl = form.querySelector("trix-editor");
-    markSending(editorEl);
+    const editorEl = form.querySelector<HTMLElement>("trix-editor");
     try {
+      await waitForEditorSync();
+
+      const { trimmedHtml: content, isBlank, hasPendingUploads } =
+        buildTrimmedSubmission({ form, contentElement: editorEl });
+
+      if (hasPendingUploads) {
+        toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
+        return;
+      }
+
+      if (isBlank) return;
+
+      markSending(editorEl);
       const memberIds = selectedMembers.map((m) => m.id);
 
       // Create DM with the message content
@@ -387,6 +394,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
       console.error("Failed to create DM and send message:", error);
     } finally {
       unmarkSending(editorEl);
+      sendingRef.current = false;
     }
   };
 
