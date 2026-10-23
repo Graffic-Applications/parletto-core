@@ -84,7 +84,7 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create a poll</DialogTitle>
         </DialogHeader>
