@@ -70,7 +70,7 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
 ### Close sign-up on a public domain
 
-By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and restart the container. Then:
+By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and recreate the container with `docker compose up -d` (`docker compose restart` keeps the old environment, so sign-up stays open). Then:
 
 - The first account can still sign up, so a fresh install can be set up. Do that before you set it, or straight after.
 - Everyone else needs an invitation. An owner invites an email address from Organization Settings → Members, and the invitee signs up from the link in the invitation email with that same address. Without SMTP, the owner shares that link by hand: each pending invitation on the members page has a "Copy link" button. Sign-up without a pending, unexpired invitation for that address is refused, and `/signup` says sign-up is by invitation.
