@@ -1,0 +1,84 @@
+require "test_helper"
+
+class NotificationsChannelTest < ActionCable::Channel::TestCase
+  setup do
+    @user = users(:one)
+    @other = users(:two)
+    @organization = organizations(:one)
+    stub_connection current_user: @user
+  end
+
+  test "subscribes to the user's own stream and sends unread counts" do
+    subscribe
+
+    assert subscription.confirmed?
+    assert_has_stream_for @user
+    assert_equal "unread_counts", transmissions.last["type"]
+  end
+
+  test "mark_as_read resets an existing member's unread count" do
+    membership = channel_memberships(:one)
+    membership.update!(unread_count: 5, last_read_at: 1.day.ago)
+    subscribe
+
+    perform :mark_as_read, channel_id: membership.channel_id
+
+    membership.reload
+    assert_equal 0, membership.unread_count
+    assert_in_delta Time.current, membership.last_read_at, 5.seconds
+    assert_equal "unread_counts", transmissions.last["type"]
+    assert_equal 0, transmissions.last["counts"][membership.channel_id]
+  end
+
+  test "mark_as_read does not join a private channel the user is not in" do
+    channel = @organization.channels.create!(name: "secret", kind: :private_channel)
+    @other.channel_memberships.create!(channel: channel, unread_count: 3)
+
+    assert_no_membership_created_for(channel)
+    assert_equal 3, channel.channel_memberships.find_by(user: @other).unread_count
+  end
+
+  test "mark_as_read does not join a DM the user is not in" do
+    dm = @organization.channels.create!(kind: :dm)
+    @other.channel_memberships.create!(channel: dm, unread_count: 2)
+
+    assert_no_membership_created_for(dm)
+    assert_equal 2, dm.channel_memberships.find_by(user: @other).unread_count
+  end
+
+  test "mark_as_read does not join a channel in another organization" do
+    channel = channels(:two)
+    channel_memberships(:two).update!(unread_count: 4)
+
+    assert_no_membership_created_for(channel)
+    assert_equal 4, channel_memberships(:two).reload.unread_count
+  end
+
+  test "mark_as_read does not auto-join a public channel in the user's organization" do
+    channel = @organization.channels.create!(name: "open", kind: :public_channel)
+
+    assert_no_membership_created_for(channel)
+  end
+
+  test "mark_as_read ignores an unknown channel" do
+    subscribe
+
+    assert_no_difference -> { ChannelMembership.count } do
+      perform :mark_as_read, channel_id: 0
+    end
+    assert subscription.confirmed?
+  end
+
+  private
+
+  def assert_no_membership_created_for(channel)
+    subscribe
+    sent_before = transmissions.size
+
+    assert_no_difference -> { ChannelMembership.count } do
+      perform :mark_as_read, channel_id: channel.id
+    end
+    assert_not @user.channel_memberships.exists?(channel: channel)
+    assert_equal sent_before, transmissions.size, "should not send unread counts"
+  end
+end

@@ -26,6 +26,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 ### Security
 
 - Live updates for messages in private channels and DMs now go only to the channel's members. New-message and mention notifications (with the message text), edits, deletions, reaction changes (with reactor names), thread replies and unread-count pushes used to be sent over the notifications WebSocket to every member of the organization. The UI hid them, but anyone could read them in the WebSocket frames. Public channels still notify the whole organization. Thread participants who have since left a private channel or DM no longer get its replies.
+- Marking a channel as read over the notifications WebSocket no longer adds you to the channel. A client could send `mark_as_read` with any channel ID and become a member of private channels, DMs, or channels in other organizations, and then receive their messages. It now only updates channels you already belong to and ignores everything else. Joining a public channel still goes through the Join button.
 
 ### Fixed
 
