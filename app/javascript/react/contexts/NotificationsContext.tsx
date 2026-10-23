@@ -151,6 +151,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "mention" ||
         data.type === "reaction_update" ||
         data.type === "poll_update" ||
+        data.type === "pin_update" ||
         data.type === "message_edit" ||
         data.type === "message_delete" ||
         data.type === "link_preview" ||

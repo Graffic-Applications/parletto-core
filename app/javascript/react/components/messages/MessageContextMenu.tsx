@@ -11,11 +11,14 @@ import {
   Trash2,
   Clock,
   Link,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
+import { useChannelPins } from "../../contexts/ChannelPinsContext";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -55,6 +58,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
   const copyLink = useCopyMessageLink(message);
+  const channelPins = useChannelPins();
+  const isPinned = channelPins?.isPinned(message.id) ?? false;
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -287,6 +292,26 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             aria-label="Copy link"
           >
             <Link className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Pin or unpin, for any member, inside a channel page */}
+        {channelPins && !message.deleted && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              channelPins.togglePin(message);
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+            title={isPinned ? "Unpin message" : "Pin message"}
+            aria-label={isPinned ? "Unpin message" : "Pin message"}
+          >
+            {isPinned ? (
+              <PinOff className="w-4 h-4" />
+            ) : (
+              <Pin className="w-4 h-4" />
+            )}
           </button>
         )}
 

@@ -14,6 +14,11 @@ import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog"
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
+import { PinnedMessagesDialog } from "../dialogs/PinnedMessagesDialog";
+import {
+  ChannelPinsProvider,
+  useChannelPins,
+} from "../../contexts/ChannelPinsContext";
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
@@ -29,7 +34,17 @@ import {
   parseMessageLinkParam,
 } from "../../lib/utils/messageLinks";
 
+// The channel's pins are shared by the header and every message's menu
 export const ChannelShowPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  return (
+    <ChannelPinsProvider channelId={id ? parseInt(id, 10) : 0}>
+      <ChannelShowPageContent />
+    </ChannelPinsProvider>
+  );
+};
+
+const ChannelShowPageContent: React.FC = () => {
   const { id, rootId, organizationId } = useParams<{
     id: string;
     rootId?: string;
@@ -52,6 +67,8 @@ export const ChannelShowPage: React.FC = () => {
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [showPinnedDialog, setShowPinnedDialog] = useState(false);
+  const channelPins = useChannelPins();
 
   const {
     data: channelData,
@@ -328,11 +345,17 @@ export const ChannelShowPage: React.FC = () => {
         onShowMembers={() => setShowMembersDialog(true)}
         onAddPeople={canAddPeople ? openAddPeople : undefined}
         onRename={canRename ? () => setShowRenameDialog(true) : undefined}
+        onShowPinned={() => setShowPinnedDialog(true)}
+        pinnedCount={channelPins?.pins.length ?? 0}
         isMuted={isMuted}
         canDelete={canDelete}
         onBack={() => {
           navigate(organizationId ? `/organizations/${organizationId}` : "/");
         }}
+      />
+      <PinnedMessagesDialog
+        isOpen={showPinnedDialog}
+        onClose={() => setShowPinnedDialog(false)}
       />
       <ChannelMembersDialog
         isOpen={showMembersDialog}
