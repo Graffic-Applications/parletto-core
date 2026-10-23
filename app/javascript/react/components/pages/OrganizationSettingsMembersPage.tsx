@@ -429,7 +429,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                               dropdownOpen === member.id ? null : member.id
                             );
                           }}
-                          className="text-gray-400 hover:text-gray-600 transition-colors"
+                          aria-label={`Actions for ${member.name}`}
+                          className="p-2 -m-2 text-gray-400 hover:text-gray-600 transition-colors"
                         >
                           <svg
                             className="w-5 h-5"
