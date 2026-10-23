@@ -163,15 +163,22 @@ CI runs on pull requests only (not on pushes to `main`), and every run uses up t
 Maintainers cut releases from `main`. Versions follow [Semantic Versioning](https://semver.org/), and there is no version file to bump: the tag is the version.
 
 1. **Update the changelog.** In a pull request, rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and update the compare links at the bottom. Merge it.
-2. **Tag the merge commit on `main` and push the tag:**
+2. **Run the Compose smoke test on `main`:**
 
    ```bash
    git checkout main && git pull
+   bin/compose-smoke
+   ```
+
+   It builds the image from the checkout with `docker-compose.yml`, starts it as its own Compose project on a free port, waits for `/up`, then signs up the first user, creates an organization, posts a message and sends an invitation with no SMTP configured. It ends with `PASS` and removes its own containers, volume and image, and nothing else. It does not run in CI. Do not tag if it fails.
+3. **Tag the merge commit on `main` and push the tag:**
+
+   ```bash
    git tag -a vX.Y.Z -m "vX.Y.Z"
    git push origin vX.Y.Z
    ```
 
-3. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+4. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
 
 ## Project Structure
 
