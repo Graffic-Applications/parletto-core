@@ -90,3 +90,52 @@ describe("the remove button with a real Trix editor", () => {
     );
   });
 });
+
+// PCORE-118: leaving the composer deletes the uploads still in Trix's document
+describe("PendingUploads#discard with a real Trix editor", () => {
+  let editor: TrixEditorElement;
+  let fetchMock: jest.Mock;
+
+  beforeEach(async () => {
+    fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    global.fetch = fetchMock;
+    editor = document.createElement("trix-editor") as TrixEditorElement;
+    document.body.appendChild(editor);
+    await customElements.whenDefined("trix-editor");
+    await nextTask();
+  });
+
+  afterEach(() => editor.remove());
+
+  const insert = (blobId: number) =>
+    editor.editor!.insertAttachment(
+      new window.Trix!.Attachment!({ content: "<span>a.png</span>", "data-trix-blob-id": blobId })
+    );
+
+  it("deletes its own uploads in the document, and nothing else", () => {
+    const uploads = new PendingUploads("/organizations/1/files/__BLOB_ID__");
+    uploads.add("7");
+    uploads.add("8");
+    insert(7);
+    insert(42);
+
+    uploads.discard(editor);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/organizations/1/files/7",
+      expect.objectContaining({ method: "DELETE" })
+    );
+  });
+
+  it("deletes nothing once the editor was cleared to send", () => {
+    const uploads = new PendingUploads("/organizations/1/files/__BLOB_ID__");
+    uploads.add("7");
+    insert(7);
+    editor.editor!.loadHTML("");
+
+    uploads.discard(editor);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

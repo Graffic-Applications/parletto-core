@@ -104,6 +104,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     uploadUrl,
     deleteUrl,
+    scope: inputId,
     maxFileSize: maxFileSizeBytes,
     maxFileSizeMB,
   });

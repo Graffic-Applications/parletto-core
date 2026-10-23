@@ -15,6 +15,11 @@ export interface UseTrixFileUploadOptions {
   editorRef: RefObject<TrixEditorElement | null>;
   uploadUrl: string;
   deleteUrl: string;
+  /**
+   * The conversation the editor writes to (e.g. its input id). When it
+   * changes, the uploads left in the editor are deleted, as on unmount.
+   */
+  scope?: string;
   maxFileSize?: number; // bytes
   maxFileSizeMB?: number; // for display
 }
@@ -76,6 +81,7 @@ export function useTrixFileUpload(
     editorRef,
     uploadUrl,
     deleteUrl,
+    scope,
     maxFileSize = 5 * 1024 * 1024,
     maxFileSizeMB = 5,
   } = options;
@@ -338,6 +344,25 @@ export function useTrixFileUpload(
       flush();
     };
   }, []);
+
+  // Drafts don't keep attachments, so uploads still in the editor are lost
+  // when it is left: switched to another conversation (before useDraft loads
+  // that draft), unmounted or the page closed. Delete them; whatever this
+  // misses is swept by PurgeAbandonedUploadsJob.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const uploads = ownUploadsRef.current!;
+    const onPageHide = (event: PageTransitionEvent) => {
+      // Kept in the back/forward cache, the page may come back as it was
+      if (!event.persisted) uploads.discard(editor, true);
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      uploads.discard(editor);
+    };
+  }, [editorRef, scope]);
 
   return { isUploading, pendingUploads, progress, progressPosition };
 }

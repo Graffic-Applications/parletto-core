@@ -119,6 +119,22 @@ export class PendingUploads {
     }
   }
 
+  /**
+   * The composer is being left (unmounted, switched to another conversation,
+   * page closed): delete the uploads still in it, since drafts don't keep
+   * attachments. Uploads already sent aren't in the editor any more, and
+   * nothing is deleted while a send is in flight (see markSending). Best
+   * effort only: PurgeAbandonedUploadsJob sweeps whatever this misses.
+   */
+  discard(editor: TrixEditorElement, keepalive = false): void {
+    if (editor.hasAttribute(SENDING_ATTRIBUTE)) return;
+    for (const blobId of blobIdsInEditor(editor)) {
+      if (!this.uploaded.has(blobId)) continue;
+      this.uploaded.delete(blobId);
+      this.deleteNow(blobId, keepalive);
+    }
+  }
+
   private deleteNow(blobId: string, keepalive = false): void {
     const timer = this.scheduled.get(blobId);
     if (timer !== undefined) clearTimeout(timer);
@@ -133,6 +149,33 @@ export function blobIdOfAttachment(attachment: {
 }): string | null {
   const id = attachment.getAttributes?.()["data-trix-blob-id"];
   return id === undefined || id === null || id === "" ? null : String(id);
+}
+
+function blobIdsInEditor(editor: TrixEditorElement): string[] {
+  const attachments = editor.editor?.getDocument().getAttachments?.();
+  const ids = attachments
+    ? attachments.map(blobIdOfAttachment)
+    : Array.from(
+        editor.querySelectorAll<HTMLElement>("figure[data-trix-attachment]"),
+        extractBlobIdFromElement
+      );
+  return ids.filter((id): id is string => id !== null);
+}
+
+const SENDING_ATTRIBUTE = "data-sending";
+
+/**
+ * Marks the editor's content as being sent, for composers that keep their
+ * content until the request is done. Leaving the composer meanwhile then
+ * doesn't delete the uploads being sent (PendingUploads#discard).
+ */
+export function markSending(editor: Element | null | undefined): void {
+  editor?.setAttribute(SENDING_ATTRIBUTE, "");
+}
+
+/** The send failed and the content stays in the composer. */
+export function unmarkSending(editor: Element | null | undefined): void {
+  editor?.removeAttribute(SENDING_ATTRIBUTE);
 }
 
 /**

@@ -17,3 +17,7 @@ production:
   cleanup_expired_sessions:
     class: CleanupExpiredSessionsJob
     schedule: at 3am every day
+
+  purge_abandoned_uploads:
+    class: PurgeAbandonedUploadsJob
+    schedule: every hour at minute 37

@@ -2,6 +2,10 @@ import React, { useRef } from "react";
 import { Message } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
+import {
+  markSending,
+  unmarkSending,
+} from "../../lib/utils/trixAttachmentDelete";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import {
   buildTrimmedSubmission,
@@ -56,6 +60,9 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       return;
     }
 
+    // Closing the dialog while saving mustn't delete the uploads being saved.
+    // Once saved, the dialog closes with its content sent, so the mark stays.
+    markSending(trixEditor);
     try {
       const trimmedContent = formData.get("message[content]") as string;
       const response = await messagesService.update(channelId, message!.id, {
@@ -66,9 +73,11 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
         onSave?.(response.message);
         onClose();
       } else {
+        unmarkSending(trixEditor);
         toast.error("Failed to update message");
       }
     } catch (error) {
+      unmarkSending(trixEditor);
       if (reportChannelNotFound(error, channelId)) {
         onClose();
         return;

@@ -9,6 +9,10 @@ import { channelsService } from "../../lib/services/channels";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { TrixEditor } from "../editor";
+import {
+  markSending,
+  unmarkSending,
+} from "../../lib/utils/trixAttachmentDelete";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
@@ -349,7 +353,10 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
 
     if (!content || !content.trim()) return;
 
-    // Create channel and send message
+    // Create channel and send message. The editor keeps its content until
+    // the DM exists, so leaving meanwhile mustn't delete its uploads.
+    const editorEl = form.querySelector("trix-editor");
+    markSending(editorEl);
     try {
       const memberIds = selectedMembers.map((m) => m.id);
 
@@ -378,6 +385,8 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
       }
     } catch (error) {
       console.error("Failed to create DM and send message:", error);
+    } finally {
+      unmarkSending(editorEl);
     }
   };
 
