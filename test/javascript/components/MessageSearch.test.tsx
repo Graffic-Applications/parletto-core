@@ -1,0 +1,159 @@
+/**
+ * PCORE-124: the sidebar search box opens a panel of matching messages.
+ * Picking one opens its channel, or its thread for a reply.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MessageSearch, SEARCH_DEBOUNCE_MS } from "../../../app/javascript/react/components/search/MessageSearch";
+import { messageSearchService } from "../../../app/javascript/react/lib/services/messageSearch";
+
+jest.mock("../../../app/javascript/react/lib/services/messageSearch", () => ({
+  messageSearchService: { search: jest.fn() },
+}));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const searchMock = messageSearchService.search as jest.Mock;
+
+const results = {
+  query: "launch",
+  messages: [
+    {
+      id: 41,
+      created_at: new Date().toISOString(),
+      thread_root_id: 40,
+      excerpt: "Launch moved to Monday",
+      channel: { id: 3, name: "general", kind: "public_channel" },
+      user: { id: 2, name: "Bea" },
+    },
+    {
+      id: 40,
+      created_at: new Date().toISOString(),
+      thread_root_id: null,
+      excerpt: "Launch plan for Friday",
+      channel: { id: 5, name: "Cai", kind: "direct_message" },
+      user: { id: 3, name: "Cai" },
+    },
+  ],
+};
+
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+const CurrentPath = () => <div data-testid="path">{useLocation().pathname}</div>;
+
+describe("MessageSearch", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const render = async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={["/organizations/7"]}>
+            <MessageSearch organizationId={7} />
+            <Routes>
+              <Route path="*" element={<CurrentPath />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    });
+  };
+
+  const input = () => container.querySelector<HTMLInputElement>('input[aria-label="Search messages"]')!;
+  const panel = () => container.querySelector('[aria-label="Message search results"]');
+  const path = () => container.querySelector('[data-testid="path"]')!.textContent;
+
+  const type = async (value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input(), value);
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 20)); });
+    await flush();
+  };
+
+  const resultButtons = () => Array.from(panel()!.querySelectorAll("button"));
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    searchMock.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("searches after a pause in typing and lists the matches", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+
+    await type("launch");
+
+    expect(searchMock).toHaveBeenCalledTimes(1);
+    expect(searchMock).toHaveBeenCalledWith("launch");
+    expect(panel()!.textContent).toContain("Launch moved to Monday");
+    expect(panel()!.textContent).toContain("in thread");
+    expect(panel()!.textContent).toContain("Launch plan for Friday");
+    expect(resultButtons()).toHaveLength(2);
+  });
+
+  it("does not search for a single character", async () => {
+    await render();
+
+    await type("l");
+
+    expect(searchMock).not.toHaveBeenCalled();
+    expect(panel()).toBeNull();
+  });
+
+  it("opens the thread for a reply", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+    await type("launch");
+
+    await act(async () => resultButtons()[0].click());
+
+    expect(path()).toBe("/organizations/7/channels/3/threads/40");
+    expect(panel()).toBeNull();
+  });
+
+  it("opens the channel for a top-level message", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+    await type("launch");
+
+    await act(async () => resultButtons()[1].click());
+
+    expect(path()).toBe("/organizations/7/channels/5");
+  });
+
+  it("says so when nothing matches", async () => {
+    searchMock.mockResolvedValue({ query: "zebra", messages: [] });
+    await render();
+
+    await type("zebra");
+
+    expect(panel()!.textContent).toContain("No messages match “zebra”.");
+  });
+
+  it("closes the panel on Escape and clears the box", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+    await type("launch");
+
+    await act(async () => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(panel()).toBeNull();
+    expect(input().value).toBe("");
+  });
+});

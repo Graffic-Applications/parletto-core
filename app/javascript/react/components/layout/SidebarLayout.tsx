@@ -25,6 +25,8 @@ export interface SidebarConfig {
     to?: string;
     onClick?: () => void;
   };
+  // Shown above the sections, outside their scroll area so a popover from it isn't clipped
+  header?: ReactNode;
   sections?: SidebarSection[];
   footer?: ReactNode;
 }
@@ -112,7 +114,8 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 
   const sidebar = (
     <aside className="w-full md:w-64 bg-white text-gray-700 flex flex-col shrink-0 border-r border-gray-200 h-full">
-      <div className="flex-1 flex flex-col overflow-y-auto py-4">
+      {config.header && <div className="pt-4">{config.header}</div>}
+      <div className={`flex-1 flex flex-col overflow-y-auto pb-4 ${config.header ? "" : "pt-4"}`}>
         <nav className="flex-1 flex flex-col">
           {config.backButton && (
             <div className="px-4">
@@ -182,9 +185,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   return (
     <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col w-full">
       <div className="flex flex-1 overflow-hidden relative">
-        {/* Sidebar - Full width on mobile, fixed width on desktop */}
+        {/* Sidebar - Full width on mobile, fixed width on desktop. Above the content on
+            desktop, where they sit side by side, so the search panel can overlap it */}
         <motion.div
-          className="md:w-64 md:relative absolute inset-0 w-full h-full shrink-0 z-10"
+          className="md:w-64 md:relative absolute inset-0 w-full h-full shrink-0 z-10 md:z-30"
           animate={{
             x: showContent && !isDesktop ? "-100%" : 0,
           }}
