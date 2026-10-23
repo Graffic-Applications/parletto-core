@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ChannelsControllerTest < ActionDispatch::IntegrationTest
+  include ActionCable::TestHelper
+
   def setup
     @created_objects = []
     @user = create_user("test1-channels@example.com", "Test User One")
@@ -296,5 +298,68 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     json = JSON.parse(response.body)
     assert json["success"]
+  end
+
+  # PCORE-112: users added to a channel or DM hear about it on their
+  # NotificationsChannel stream, so their sidebar updates without a reload.
+  def new_channel_broadcasts_for(user)
+    broadcasts(NotificationsChannel.broadcasting_for(user))
+      .map { |b| JSON.parse(b) }
+      .select { |payload| payload["type"] == "new_channel" }
+  end
+
+  test "creating a channel with members broadcasts new_channel to the added members" do
+    post api_v1_channels_path, params: {
+      channel: { name: "Release Planning", private: "1" },
+      member_ids: [ @user2.id ],
+      format: :json
+    }
+    channel = Channel.last
+    @created_objects << channel
+
+    payloads = new_channel_broadcasts_for(@user2)
+    assert_equal 1, payloads.size
+    assert_equal channel.id, payloads.first["channel_id"]
+    assert_equal "private_channel", payloads.first["channel_kind"]
+    assert_equal @organization.id, payloads.first["organization_id"]
+    assert_empty new_channel_broadcasts_for(@user)
+  end
+
+  test "adding members via PATCH broadcasts new_channel only to newly added members" do
+    channel = create_channel("Test Channel")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel, unread_count: 0)
+
+    patch api_v1_channel_path(channel), params: { member_ids: [ @user.id, @user2.id ], format: :json }
+    assert_response :success
+
+    assert_equal [ channel.id ], new_channel_broadcasts_for(@user2).map { |p| p["channel_id"] }
+    assert_empty new_channel_broadcasts_for(@user)
+
+    # Re-adding an existing member sends nothing new
+    patch api_v1_channel_path(channel), params: { member_ids: [ @user2.id ], format: :json }
+    assert_equal 1, new_channel_broadcasts_for(@user2).size
+  end
+
+  test "joining a public channel broadcasts new_channel to the joiner" do
+    channel = Channel.create!(name: "Public Channel", organization: @organization, kind: :public_channel)
+    @created_objects << channel
+
+    post join_api_v1_channel_path(channel), params: { format: :json }
+    assert_response :success
+
+    assert_equal [ channel.id ], new_channel_broadcasts_for(@user).map { |p| p["channel_id"] }
+  end
+
+  test "creating a DM broadcasts new_channel with the organization to every member" do
+    post create_dm_api_v1_channels_path, params: { member_ids: [ @user2.id ], format: :json }
+    dm = Channel.where(kind: :dm).last
+    @created_objects << dm
+
+    payload = new_channel_broadcasts_for(@user2).last
+    assert_equal dm.id, payload["channel_id"]
+    assert_equal "dm", payload["channel_kind"]
+    assert_equal @organization.id, payload["organization_id"]
+    assert_equal @user.name, payload["dm_display_name"]
+    assert_equal 1, new_channel_broadcasts_for(@user).size
   end
 end
