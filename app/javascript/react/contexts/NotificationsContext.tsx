@@ -11,7 +11,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
-import { useOrganization } from "./OrganizationContext";
 import { LinkPreview } from "../types";
 
 // Types
@@ -81,7 +80,6 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const queryClient = useQueryClient();
-  const { currentOrganization } = useOrganization();
   const { user } = useAuth();
   const userId = user?.id;
   const [isConnected, setIsConnected] = useState(false);
@@ -123,16 +121,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
           setOrganizationCounts(data.organization_counts);
         }
       } else if (data.type === "new_channel") {
-        // Invalidate channels and directMessages queries to refresh the sidebar
-        if (data.channel_kind === "dm") {
-          queryClient.invalidateQueries({
-            queryKey: ["directMessages", currentOrganization?.id],
-          });
-        } else {
-          queryClient.invalidateQueries({
-            queryKey: ["channels", currentOrganization?.id],
-          });
-        }
+        // Refresh the sidebar list. Match on the key prefix rather than the
+        // current organization: this callback is created once, so a captured
+        // organization is stale (often still undefined).
+        queryClient.invalidateQueries({
+          queryKey: [data.channel_kind === "dm" ? "directMessages" : "channels"],
+        });
         // Also notify subscribers
         notifySubscribers(data);
       } else if (

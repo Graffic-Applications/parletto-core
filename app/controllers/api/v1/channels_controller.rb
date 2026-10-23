@@ -136,7 +136,7 @@ module Api
           end
         end
 
-        broadcast_new_dm_to_members(channel)
+        broadcast_new_channel_to(channel, channel.users)
         render json: { success: true, channel_id: channel.id, redirect_url: channel_path(channel) }
       end
 
@@ -172,10 +172,12 @@ module Api
           if params[:member_ids].present?
             member_ids = Array(params[:member_ids]).map(&:to_i).uniq
             validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-            validated_member_ids.each do |user_id|
+            added_user_ids = validated_member_ids.filter_map do |user_id|
               next if user_id == current_user.id
-              ChannelMembership.find_or_create_by(channel: channel, user_id: user_id)
+              membership = ChannelMembership.find_or_create_by(channel: channel, user_id: user_id)
+              user_id if membership.previously_new_record?
             end
+            broadcast_new_channel_to(channel, User.where(id: added_user_ids))
           end
 
           render json: {
@@ -199,9 +201,10 @@ module Api
         if params[:member_ids].present?
           member_ids = Array(params[:member_ids]).map(&:to_i).uniq
           validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-          validated_member_ids.each do |user_id|
-            ChannelMembership.find_or_create_by(channel: @channel, user_id: user_id)
+          added_user_ids = validated_member_ids.select do |user_id|
+            ChannelMembership.find_or_create_by(channel: @channel, user_id: user_id).previously_new_record?
           end
+          broadcast_new_channel_to(@channel, User.where(id: added_user_ids))
         end
 
         if attributes.present? && !@channel.update(attributes)
@@ -251,6 +254,8 @@ module Api
         end
 
         membership = current_user.ensure_membership_in(@channel)
+        # The joining tab refreshes its own sidebar; this reaches the user's other tabs
+        broadcast_new_channel_to(@channel, [ current_user ]) if membership.previously_new_record?
         render json: { success: true, redirect_url: channel_path(@channel) }
       end
 
@@ -408,13 +413,16 @@ module Api
         oldest_id.present? && channel.messages.where(thread_root_id: nil).where("id < ?", oldest_id).exists?
       end
 
-      def broadcast_new_dm_to_members(channel)
-        channel.users.find_each do |user|
+      # Tells each user over their NotificationsChannel stream that they are now
+      # in this channel or DM, so their sidebar picks it up without a reload.
+      def broadcast_new_channel_to(channel, users)
+        users.each do |user|
           payload = {
             type: "new_channel",
             channel_id: channel.id,
             channel_name: channel.name,
             channel_kind: channel.kind,
+            organization_id: channel.organization_id,
             created_at: channel.created_at.iso8601
           }
 
