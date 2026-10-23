@@ -59,7 +59,7 @@ const ChannelShowPageContent: React.FC = () => {
   const { currentOrganization } = useOrganization();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const linkedMessageId = parseMessageLinkParam(
     searchParams.get(MESSAGE_LINK_PARAM)
   );
@@ -433,6 +433,18 @@ const ChannelShowPageContent: React.FC = () => {
         currentUserId={user?.id}
         threadRootId={threadRootId}
         linkedMessageId={linkedMessageId}
+        // Replace the message link in history, so a reload or a copied
+        // address stays on the newest messages
+        onJumpToLatest={() =>
+          setSearchParams(
+            (current) => {
+              const params = new URLSearchParams(current);
+              params.delete(MESSAGE_LINK_PARAM);
+              return params;
+            },
+            { replace: true }
+          )
+        }
       />
       <MessageForm
         channelId={channelId}

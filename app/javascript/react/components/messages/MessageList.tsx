@@ -46,6 +46,9 @@ interface MessageListProps {
   // Message from a message link (?message=:id): the history around it is
   // loaded and it is scrolled to and highlighted
   linkedMessageId?: number;
+  // Called when the list leaves a message link for the newest page, so the
+  // page can drop ?message= from the URL
+  onJumpToLatest?: () => void;
   onMessageClick?: (messageId: number) => void;
 }
 
@@ -65,7 +68,10 @@ interface ThreadPanelState {
 }
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
-  ({ channelId, currentUserId, threadRootId, linkedMessageId }, ref) => {
+  (
+    { channelId, currentUserId, threadRootId, linkedMessageId, onJumpToLatest },
+    ref,
+  ) => {
     const {
       messages,
       setMessages,
@@ -376,7 +382,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         loadMessages();
       }
     };
-    jumpToLatestRef.current = () => reload();
+    const jumpToLatest = () => {
+      reload();
+      onJumpToLatest?.();
+    };
+    jumpToLatestRef.current = jumpToLatest;
 
     useEffect(() => {
       // Closing a linked reply's thread drops ?message= from the URL; keep
@@ -549,7 +559,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             <div className="sticky bottom-0 flex justify-center py-2 pointer-events-none">
               <button
                 type="button"
-                onClick={() => reload()}
+                onClick={jumpToLatest}
                 className="pointer-events-auto rounded-full bg-parletto-plum px-4 py-1.5 text-sm font-medium text-off-white shadow-md hover:bg-parletto-plum/90 cursor-pointer"
               >
                 Jump to latest messages

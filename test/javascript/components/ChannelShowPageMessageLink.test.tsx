@@ -1,10 +1,17 @@
 /**
  * PCORE-127: a message link (?message=:id on the channel or thread URL) loads
  * the history around the message, highlights it, and opens a reply's thread.
+ * PCORE-139: jumping to the latest messages drops ?message= from the URL.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ChannelShowPage } from "../../../app/javascript/react/components/pages/ChannelShowPage";
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
@@ -33,9 +40,12 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 1 } }),
 }));
 
+let mockNotificationHandler: ((data: unknown) => void) | undefined;
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
   useNotifications: () => ({ markAsRead: () => {} }),
-  useNotificationSubscription: () => {},
+  useNotificationSubscription: (handler: (data: unknown) => void) => {
+    mockNotificationHandler = handler;
+  },
 }));
 
 jest.mock("../../../app/javascript/react/contexts/ThreadPanelContext", () => ({
@@ -127,6 +137,19 @@ const highlighted = () =>
     (el) => el.dataset.messageId
   );
 
+// The current address and how it was reached (POP, PUSH or REPLACE)
+const LocationProbe = () => {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  return (
+    <div
+      data-testid="location"
+      data-url={location.pathname + location.search}
+      data-navigation-type={navigationType}
+    />
+  );
+};
+
 describe("ChannelShowPage message link", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -136,6 +159,7 @@ describe("ChannelShowPage message link", () => {
       root.render(
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter initialEntries={[path]}>
+            <LocationProbe />
             <Routes>
               <Route
                 path="/organizations/:organizationId/channels/:id"
@@ -171,6 +195,7 @@ describe("ChannelShowPage message link", () => {
       })
     );
     mockScrollDelayed.mockReset();
+    mockNotificationHandler = undefined;
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -221,6 +246,84 @@ describe("ChannelShowPage message link", () => {
     expect(index).toHaveBeenCalledWith(1, undefined);
     expect(container.querySelector('[data-message-id="85"]')).not.toBeNull();
     expect(container.textContent).not.toContain("Jump to latest messages");
+  });
+
+  const location = () =>
+    container.querySelector<HTMLElement>('[data-testid="location"]')!.dataset;
+
+  it("drops ?message= from the URL, replacing the history entry, when jumping to the newest page", async () => {
+    around.mockResolvedValue({
+      success: true,
+      messages: page([4, 5, 6]),
+      has_more: true,
+      oldest_id: 4,
+      has_newer: true,
+      target_id: 5,
+    });
+    await renderAt("/organizations/1/channels/1?message=5");
+    expect(location().url).toBe("/organizations/1/channels/1?message=5");
+
+    const jump = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "Jump to latest messages"
+    )!;
+    await act(async () => jump.click());
+    await flush();
+
+    expect(location().url).toBe("/organizations/1/channels/1");
+    expect(location().navigationType).toBe("REPLACE");
+    // Only the newest page is loaded, the link isn't opened again
+    expect(around).toHaveBeenCalledTimes(1);
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-message-id="85"]')).not.toBeNull();
+    expect(container.textContent).not.toContain("Jump to latest messages");
+  });
+
+  it("drops ?message= from the URL when sending your own message jumps to the newest page", async () => {
+    around.mockResolvedValue({
+      success: true,
+      messages: page([4, 5, 6]),
+      has_more: true,
+      oldest_id: 4,
+      has_newer: true,
+      target_id: 5,
+    });
+    await renderAt("/organizations/1/channels/1?message=5");
+
+    await act(async () =>
+      mockNotificationHandler!({
+        type: "new_message",
+        channel_id: 1,
+        message: { id: 86, user_id: 1, thread_root_id: null },
+      })
+    );
+    await flush();
+
+    expect(location().url).toBe("/organizations/1/channels/1");
+    expect(location().navigationType).toBe("REPLACE");
+    expect(index).toHaveBeenCalledWith(1, undefined);
+    expect(container.textContent).not.toContain("Jump to latest messages");
+  });
+
+  it("keeps the thread in the URL when jumping to the newest page from a thread link", async () => {
+    around.mockResolvedValue({
+      success: true,
+      messages: page([8, 9, 10]),
+      has_more: true,
+      oldest_id: 8,
+      has_newer: true,
+      target_id: 11,
+      target_thread_root_id: 10,
+    });
+    await renderAt("/organizations/1/channels/1/threads/10?message=11");
+
+    const jump = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === "Jump to latest messages"
+    )!;
+    await act(async () => jump.click());
+    await flush();
+
+    expect(location().url).toBe("/organizations/1/channels/1/threads/10");
+    expect(location().navigationType).toBe("REPLACE");
   });
 
   it("opens a reply's thread and highlights the reply", async () => {
