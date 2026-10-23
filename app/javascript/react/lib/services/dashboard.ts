@@ -38,6 +38,7 @@ export interface Dashboard {
   unread_channels: DashboardUnreadChannel[];
   recent_mentions: DashboardMention[];
   recent_threads: DashboardThread[];
+  invite_team: boolean;
 }
 
 export const dashboardService = {
