@@ -57,6 +57,16 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert_equal @channel.id, mentions.first["channel"]["id"]
   end
 
+  test "keeps the mentioned name in the excerpt" do
+    content = %(<div>Hey <figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Dash Owner</span>","contentType":"text/x-mention"}'></figure> can you review the plan?</div>)
+    message = Message.create!(user: @other, channel: @channel, content: content)
+    Mention.create!(message: message, user: @user)
+
+    get api_v1_dashboard_path, as: :json
+
+    assert_equal "Hey @Dash Owner can you review the plan?", response.parsed_body["recent_mentions"].first["message"]["excerpt"]
+  end
+
   test "hides mentions from deleted messages and channels the user left" do
     deleted = Message.create!(user: @other, channel: @channel, content: "<div>Gone</div>")
     Mention.create!(message: deleted, user: @user)

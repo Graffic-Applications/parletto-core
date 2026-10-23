@@ -115,7 +115,7 @@ module Api
       def message_summary(message)
         {
           id: message.id,
-          excerpt: message.content.to_plain_text.squish.truncate(EXCERPT_LENGTH),
+          excerpt: message.plain_text.squish.truncate(EXCERPT_LENGTH),
           created_at: message.created_at.iso8601,
           user: { id: message.user.id, name: message.user.name }
         }
