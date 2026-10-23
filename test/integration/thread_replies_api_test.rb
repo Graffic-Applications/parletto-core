@@ -110,6 +110,23 @@ class ThreadRepliesApiTest < ActionDispatch::IntegrationTest
     assert_equal replies.last(LIMIT).map(&:id), reply_ids
   end
 
+  # PCORE-138: a deleted root takes no new replies, but its replies stay readable
+  test "a deleted root's replies still page and load around a link" do
+    replies = send_replies(60)
+    @root.update_columns(deleted_at: Time.current)
+
+    thread
+    assert_response :success
+    assert response.parsed_body["root_message"]["deleted"]
+    assert_equal replies.last(LIMIT).map(&:id), reply_ids
+
+    thread(before_id: response.parsed_body["oldest_id"])
+    assert_equal replies.first(60 - LIMIT).map(&:id), reply_ids
+
+    thread({ around: replies[3].id })
+    assert_equal replies.map(&:id), reply_ids
+  end
+
   test "a non-member gets not found, never replies" do
     secret = Channel.create!(name: "thread-replies-secret", kind: :private_channel, organization: @organization, created_by: @other)
     ChannelMembership.create!(user: @other, channel: secret)
