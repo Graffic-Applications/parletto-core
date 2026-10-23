@@ -126,6 +126,9 @@ module Api
       def reactions
         message = @channel.messages.find(params[:id])
 
+        # A deleted message can't be reacted to, and its reactions stay as they were
+        return not_found if message.deleted?
+
         emoji = params[:emoji]
         if emoji.blank?
           return render json: { errors: [ "Emoji is required" ] }, status: :unprocessable_entity
@@ -157,6 +160,8 @@ module Api
 
       def destroy_reaction
         message = @channel.messages.find(params[:id])
+
+        return not_found if message.deleted?
 
         emoji = params[:emoji]
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
