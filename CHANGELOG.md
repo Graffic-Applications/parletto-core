@@ -52,6 +52,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Opening a channel link directly (a shared or stale URL, or a page reload) for a channel that doesn't exist, was deleted, or is private and you're not a member now shows the "Channel not found" page, the same as clicking there inside the app. Before, the link redirected silently to the dashboard. `GET /api/v1/channels/:id` now returns 404 for a deleted channel, even to its members.
 - The Mentions page only lists mentions from the organization you're in. It used to show mentions from every organization you belong to, with links that pointed at the wrong organization. Mentions in deleted messages, and in channels you've left or that were archived or deleted, are hidden too.
 - README: the build-from-source Docker Compose steps now create `.env` from `.env.example` with a `SECRET_KEY_BASE` first. Before, `docker compose up -d --build` in a fresh clone stopped with `env file .env not found`.
 - A request with a missing or invalid CSRF token no longer fails with 500 Internal Server Error. JSON requests get 422 with the usual `{ "success": false, "errors": [...] }` body. HTML requests are redirected to the login page with "Your session expired. Please try again." The failure is logged as a warning, not as a server error.

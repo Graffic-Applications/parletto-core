@@ -26,22 +26,22 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "should not show deleted channel" do
+  test "should render the shell for a deleted channel" do
     channel = create_channel("Test Channel")
     membership = ChannelMembership.create!(user: @user, channel: channel, unread_count: 0)
     @created_objects << membership
     channel.update!(deleted_at: Time.current)
 
     get channel_url(channel)
-    assert_redirected_to channels_path
+    assert_response :success
   end
 
-  test "should not show channel without membership" do
+  test "should render the shell for a channel without membership" do
     channel = Channel.create!(name: "Private Channel", organization: @organization, kind: :private_channel)
     @created_objects << channel
 
     get channel_url(channel)
-    assert_redirected_to channels_path
+    assert_response :success
   end
 
   test "should create public channel" do

@@ -141,6 +141,9 @@ module Api
       end
 
       def show
+        # A deleted channel is gone, even for its members
+        return not_found if @channel.deleted?
+
         membership = @channel.channel_memberships.find_by(user_id: current_user.id)
 
         # Ensure users are loaded for DM channels
