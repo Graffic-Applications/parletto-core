@@ -7,7 +7,11 @@
 import React, { act, useRef } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { useTrixFileUpload } from "../../../app/javascript/react/lib/hooks/useTrixFileUpload";
-import { UNDO_GRACE_MS } from "../../../app/javascript/react/lib/utils/trixAttachmentDelete";
+import {
+  UNDO_GRACE_MS,
+  markSending,
+  unmarkSending,
+} from "../../../app/javascript/react/lib/utils/trixAttachmentDelete";
 import type {
   TrixAttachment,
   TrixEditorElement,
@@ -58,9 +62,9 @@ function fakeAttachment(
   };
 }
 
-function Composer() {
+function Composer({ scope = "message_content_1" }: { scope?: string }) {
   const editorRef = useRef<TrixEditorElement | null>(null);
-  useTrixFileUpload({ editorRef, uploadUrl: "/organizations/1/files", deleteUrl: DELETE_URL });
+  useTrixFileUpload({ editorRef, uploadUrl: "/organizations/1/files", deleteUrl: DELETE_URL, scope });
   return (
     <trix-editor ref={editorRef as unknown as React.Ref<HTMLElement>} />
   );
@@ -232,5 +236,101 @@ describe("useTrixFileUpload removal of pending uploads", () => {
       ["/organizations/1/files/7", expect.objectContaining({ method: "DELETE", keepalive: true })],
     ]);
     root = createRoot(container);
+  });
+
+  describe("when the composer is left", () => {
+    // What Trix's document holds; a send clears it before the request
+    let inEditor: TrixAttachment[];
+
+    beforeEach(() => {
+      inEditor = [];
+      (editor() as TrixEditorElement).editor = {
+        getDocument: () => ({ getAttachments: () => inEditor }),
+      } as unknown as TrixEditorElement["editor"];
+    });
+
+    it("deletes uploads still in the editor when it goes away", () => {
+      inEditor = [upload(7)];
+      act(() => root.unmount());
+
+      expect(deleteCalls()).toEqual([
+        ["/organizations/1/files/7", expect.objectContaining({ method: "DELETE" })],
+      ]);
+      root = createRoot(container);
+    });
+
+    it("deletes uploads still in the editor when it switches conversation", () => {
+      inEditor = [upload(7)];
+      act(() => root.render(<Composer scope="message_content_2" />));
+
+      expect(deleteCalls()).toEqual([
+        ["/organizations/1/files/7", expect.objectContaining({ method: "DELETE" })],
+      ]);
+    });
+
+    it("deletes them with keepalive when the page is closed", () => {
+      inEditor = [upload(7)];
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+
+      expect(deleteCalls()).toEqual([
+        ["/organizations/1/files/7", expect.objectContaining({ method: "DELETE", keepalive: true })],
+      ]);
+    });
+
+    it("keeps them when the page goes to the back/forward cache", () => {
+      inEditor = [upload(7)];
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+
+      expect(deleteCalls()).toHaveLength(0);
+    });
+
+    it("doesn't delete uploads that were sent", () => {
+      const sent = upload(7);
+      // clearEditor before the send request
+      inEditor = [];
+      fire("trix-attachment-remove", sent);
+      act(() => root.render(<Composer scope="message_content_2" />));
+      act(() => root.unmount());
+
+      expect(deleteCalls()).toHaveLength(0);
+      root = createRoot(container);
+    });
+
+    it("never deletes files it didn't upload (an edited message, a restored draft)", () => {
+      const existing = fakeAttachment({ url: "/uploads/old.png", "data-trix-blob-id": 42, sgid: "old" });
+      fire("trix-attachment-add", existing);
+      inEditor = [existing];
+      act(() => root.unmount());
+
+      expect(deleteCalls()).toHaveLength(0);
+      root = createRoot(container);
+    });
+
+    it("doesn't delete anything while a send is in flight", () => {
+      inEditor = [upload(7)];
+      markSending(editor());
+      act(() => root.render(<Composer scope="message_content_2" />));
+
+      expect(deleteCalls()).toHaveLength(0);
+    });
+
+    it("deletes them again once a failed send left them in the editor", () => {
+      inEditor = [upload(7)];
+      markSending(editor());
+      unmarkSending(editor());
+      act(() => root.unmount());
+
+      expect(deleteCalls()).toHaveLength(1);
+      root = createRoot(container);
+    });
+
+    it("deletes each upload only once", () => {
+      inEditor = [upload(7)];
+      act(() => root.render(<Composer scope="message_content_2" />));
+      act(() => root.unmount());
+
+      expect(deleteCalls()).toHaveLength(1);
+      root = createRoot(container);
+    });
   });
 });
