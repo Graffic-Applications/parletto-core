@@ -16,11 +16,19 @@ module Api
         render json: {
           unread_channels: unread_channels,
           recent_mentions: recent_mentions,
-          recent_threads: recent_threads
+          recent_threads: recent_threads,
+          invite_team: invite_team?
         }
       end
 
       private
+
+      # An owner alone in the organization, with nobody invited yet, gets a nudge to invite their team.
+      def invite_team?
+        current_user.owner_of?(current_organization) &&
+          current_organization.organization_memberships.count == 1 &&
+          !current_organization.pending_invitations.exists?
+      end
 
       def member_channels
         current_organization.channels.active.where(id: current_user.channel_memberships.select(:channel_id))

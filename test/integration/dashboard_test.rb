@@ -89,4 +89,30 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert_equal 1, threads.first["reply_count"]
     assert threads.first["last_reply_at"].present?
   end
+
+  test "asks a solo owner to invite their team until someone joins or is invited" do
+    get api_v1_dashboard_path, as: :json
+    assert_equal false, response.parsed_body["invite_team"], "two members already"
+
+    OrganizationMembership.find_by(user: @other, organization: @organization).destroy!
+    get api_v1_dashboard_path, as: :json
+    assert_equal true, response.parsed_body["invite_team"]
+
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "dash-invitee@example.com")
+    get api_v1_dashboard_path, as: :json
+    assert_equal false, response.parsed_body["invite_team"], "pending invitation"
+
+    invitation.update_columns(expires_at: 1.day.ago)
+    get api_v1_dashboard_path, as: :json
+    assert_equal true, response.parsed_body["invite_team"], "expired invitations don't count"
+  end
+
+  test "does not ask a member to invite the team" do
+    OrganizationMembership.find_by(user: @user, organization: @organization).update!(role: "member")
+    OrganizationMembership.find_by(user: @other, organization: @organization).destroy!
+
+    get api_v1_dashboard_path, as: :json
+
+    assert_equal false, response.parsed_body["invite_team"]
+  end
 end

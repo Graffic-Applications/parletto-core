@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 class SessionsControllerTest < ActionDispatch::IntegrationTest
   setup { @user = User.take }
@@ -6,6 +7,14 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   test "new" do
     get new_session_path
     assert_response :success
+  end
+
+  test "new sends a fresh instance with no users to sign-up" do
+    User.stub(:none?, true) do
+      get new_session_path
+    end
+
+    assert_redirected_to signup_path
   end
 
   test "create with valid credentials" do
