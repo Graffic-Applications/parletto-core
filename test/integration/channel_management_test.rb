@@ -26,6 +26,28 @@ class ChannelManagementTest < ActionDispatch::IntegrationTest
     assert channel.channel_memberships.exists?(user: @user2)
   end
 
+  test "adding members with a JSON body of only member_ids succeeds" do
+    channel = create_channel("Add People Channel")
+    @created_objects << ChannelMembership.find_or_create_by!(user: @user, channel: channel)
+
+    patch api_v1_channel_path(channel), params: { member_ids: [ @user2.id ] }, as: :json
+
+    assert_response :success
+    assert response.parsed_body["success"]
+    assert channel.channel_memberships.exists?(user: @user2)
+    assert_equal "Add People Channel", channel.reload.name
+  end
+
+  test "renaming a channel with a JSON body updates the name" do
+    channel = create_channel("Old Name")
+    @created_objects << ChannelMembership.find_or_create_by!(user: @user, channel: channel)
+
+    patch api_v1_channel_path(channel), params: { channel: { name: "New Name" } }, as: :json
+
+    assert_response :success
+    assert_equal "New Name", channel.reload.name
+  end
+
   test "user joins public channel" do
     channel = Channel.create!(name: "Public Channel", organization: @organization, kind: :public_channel)
     @created_objects << channel

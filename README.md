@@ -108,13 +108,40 @@ Email is optional. Without it, Parletto does not send invitation or password-res
 
 ### Upgrade
 
-```bash
-docker compose pull && docker compose up -d
-```
-
-Images are published only for releases. Each one is tagged with its version (for example `v1.2.0`) and `sha-<commit>`, and `latest` points at the newest release, so you can pin `image:` in `docker-compose.yml` to a version. Migrations run when the new container starts.
+Images are published only for releases. Each one is tagged with its version (for example `v1.2.0`) and `sha-<commit>`, and `latest` points at the newest release, so you can pin `image:` in `docker-compose.yml` to a version.
 
 **Versioning:** `vX.Y.Z` tags are stable releases and `latest` is the newest of them. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/grafficmedia/parletto-core/releases) for what changed before you pull.
+
+Run these from the directory that holds `docker-compose.yml`.
+
+1. **Back up the volume.** Stop the app so SQLite finishes writing, then copy the whole storage directory (all databases, plus uploads stored on local disk) out of the container:
+
+   ```bash
+   mkdir -p backups
+   docker compose stop web
+   docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d)
+   ```
+
+   Uploads stored in R2 are not in the volume. Back those up separately.
+
+2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, run `git pull` (or `git checkout vX.Y.Z`) and then `docker compose build`.
+
+3. **Start it.** Run `docker compose up -d`. When the new container starts, `bin/rails db:prepare` applies any pending migrations before the server boots.
+
+4. **Check the logs.** Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<version>)` and then `== <version> <Name>: migrated`, and `Server started` follows once they are done. `docker compose ps` should show the container as `healthy` within a minute. Restarting later does not run them again. If a migration fails, the error is in the same log and the container keeps restarting without serving requests. Roll back as below and open an issue with the log.
+
+   Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members.
+
+**Roll back** by restoring the backup and starting the old version. Replace `storage-20250101` with your backup. Files copied in with `docker compose cp` are owned by root, so the `chown` line is needed or the app cannot write to the databases:
+
+```bash
+docker compose stop web
+docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/*.sqlite3*'
+docker compose cp ./backups/storage-20250101/. web:/rails/storage/
+docker compose run --rm --no-deps --user root web chown -R rails:rails /rails/storage
+```
+
+Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`.
 
 ### Back up and restore
 

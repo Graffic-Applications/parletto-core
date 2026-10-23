@@ -195,7 +195,8 @@ module Api
           end
         end
 
-        if channel_params.present? && !@channel.update(channel_params)
+        attributes = channel_params.compact_blank
+        if attributes.present? && !@channel.update(attributes)
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
         end
 
@@ -276,10 +277,11 @@ module Api
         @channel = current_organization.channels.includes(:users).find(params[:id])
       end
 
+      # JSON params wrapping adds an empty "channel" hash to every JSON body,
+      # so a member-only update has the key but nothing in it. Fetch instead
+      # of require so that case is just "no channel attributes to change".
       def channel_params
-        return {} unless params.key?(:channel)
-
-        params.require(:channel).permit(:name)
+        params.fetch(:channel, {}).permit(:name)
       end
 
       def channel_json(channel, membership: nil, include_dm_display_name: false, include_members: false)
