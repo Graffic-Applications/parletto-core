@@ -110,6 +110,18 @@ class Channel < ApplicationRecord
     user.owner_of?(organization) || created_by_id == user.id
   end
 
+  # Check if user can add members to or rename this channel (the caller
+  # must already be a member). DMs are never edited: a different set of
+  # people is a new DM. Private channels need an organization owner or the
+  # channel creator; public channels are open to any member.
+  def can_be_edited_by?(user)
+    return false unless user
+    return false if dm?
+    return true if public_channel?
+
+    user.owner_of?(organization) || created_by_id == user.id
+  end
+
   # Check if channel is archived
   def archived?
     archived_at.present?
