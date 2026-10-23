@@ -26,11 +26,12 @@ The app started out with Hotwire/Stimulus views. Those Stimulus controllers have
 
 - **Ruby 3.4.7** (the version in `.ruby-version`, used by CI and the Docker image, and the recommended local version). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/), for example `mise use ruby@3.4.7` or `rbenv install 3.4.7`. A newer Ruby, such as Homebrew's current `ruby` (4.0.x), also works for local development: `bundle install` succeeds with the committed `Gemfile.lock`.
   - The `sqlite3` and `nokogiri` gems install precompiled when your platform is listed under `PLATFORMS` in `Gemfile.lock`. If `bundle install` asks you to add your platform, or asks for pkg-config because it is compiling a gem from source, run `bundle lock --add-platform <platform>` (`ruby -e 'puts Gem::Platform.local'` prints it) and include the lockfile change in your pull request.
-- **Node.js 20.19+ or 22.12+** with npm (Vite 8 requires `^20.19.0 || >=22.12.0`; CI uses Node 20 and the Docker image installs Debian's Node 20.19)
+- **Node.js 20.19+ or 22.12+** with npm (Vite 8 requires `^20.19.0 || >=22.12.0`; CI uses Node 20 and the Docker image installs Debian's Node 20.19). Below Node 22.18, `npm ci` prints `EBADENGINE` warnings for the `@babel/*` 8 packages, which only Jest uses. They are harmless, and `npm test` passes on Node 20. Use Node 22.18+ or 24.11+ for a clean install.
 - **SQLite 3** (preinstalled on macOS and most Linux distributions)
+- **libvips**, which Active Storage uses to read image uploads (avatars, organization icons, attachments) and which some tests need: `brew install vips` on macOS
 - **Git**
 
-On Debian/Ubuntu you also need build tools for native gems: `sudo apt-get install build-essential libyaml-dev libsqlite3-dev pkg-config`.
+On Debian/Ubuntu you also need build tools for native gems, and libvips: `sudo apt-get install build-essential libyaml-dev libsqlite3-dev pkg-config libvips`.
 
 ### Set up and start
 
@@ -54,7 +55,7 @@ bin/dev
 
 Open **http://localhost:3000** and sign in with a seeded account: `alice@example.com` / `password123`. Alice owns the "Sample Organization". `bob@`, `charlie@` and `diana@example.com` use the same password. You can also sign up with a new account.
 
-In development, uploads are stored on local disk and served by the app, so avatars, organization icons and attachments display without any extra setup.
+In development, uploads are stored on local disk and served by the app, so avatars, organization icons and attachments display without any extra setup. Background jobs (link previews, poll closes) run inside the web process with Active Job's in-memory `async` adapter, so there is no separate job runner to start. Jobs still waiting when you stop `bin/dev` are dropped. Emails such as password resets and invitations are not sent: each one is written to a file in `tmp/mail/`, named after the recipient, so you can open the reset link from there.
 
 > If `localhost.pem` and `localhost-key.pem` exist in the project root, Puma serves HTTPS on port 3000 instead. This is only needed for the CDN signed-cookie flow. See [DEPLOYMENT.md](DEPLOYMENT.md#local-https-and-cloudflare-tunnel-optional).
 
@@ -98,9 +99,11 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d --build
 ```
 
-Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT` (for example `PARLETTO_PORT=8080 docker compose up -d --build`).
+The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead.
 
-Open http://localhost:3000 and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
+Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
+
+Open http://localhost:3000 (or the `PARLETTO_PORT` you chose) and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
 
 Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite, and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and restart (see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
 
