@@ -22,6 +22,12 @@ module Api
         render json: { error: "Resource not found" }, status: :not_found
       end
 
+      # For routes nested under a channel (/channels/:channel_id/...). A deleted
+      # channel is gone, even for its members, so it 404s like a missing one.
+      def set_channel
+        @channel = current_organization.channels.not_deleted.find(params[:channel_id])
+      end
+
       # Non-members get the same 404 as a missing channel, so a private
       # channel's or DM's existence isn't revealed. Expects @channel.
       def require_channel_membership
