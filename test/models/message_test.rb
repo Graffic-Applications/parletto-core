@@ -86,7 +86,7 @@ class MessageTest < ActiveSupport::TestCase
   end
 
   test "plain_text of a blank message is empty" do
-    assert_equal "", Message.new.plain_text
+    assert_equal "", Message.new.content_plain_text
   end
 
   # Associations

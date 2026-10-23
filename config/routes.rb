@@ -151,6 +151,7 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
+      get "messages/search", to: "message_search#index", as: :message_search
       get "dashboard", to: "dashboard#show"
     end
   end
