@@ -1,8 +1,11 @@
 class User < ApplicationRecord
   has_secure_password
 
+  # The token is signed, not encrypted, so its payload is readable. Embed the
+  # bcrypt salt rather than password_digest: it still changes with every new
+  # password (invalidating old links) but carries no crackable hash.
   generates_token_for :password_reset, expires_in: 15.minutes do
-    password_digest
+    password_salt
   end
 
   # Use r2_user_photos service if configured, otherwise use default service

@@ -211,4 +211,33 @@ class UserTest < ActiveSupport::TestCase
     @created_objects << user
     assert_not user.authenticate("wrongpassword")
   end
+
+  # Password reset tokens
+  test "password reset token does not contain the password digest" do
+    token = @user.password_reset_token
+    payload = Base64.urlsafe_decode64(token.split("--").first)
+
+    assert_not_includes token, @user.password_digest
+    assert_not_includes payload, @user.password_digest
+    assert_not_includes payload, @user.password_digest.delete_prefix(@user.password_salt)
+  end
+
+  test "password reset token finds the user" do
+    assert_equal @user, User.find_by_password_reset_token(@user.password_reset_token)
+  end
+
+  test "changing the password invalidates the password reset token" do
+    token = @user.password_reset_token
+    @user.update!(password: "newpassword456", password_confirmation: "newpassword456")
+
+    assert_nil User.find_by_password_reset_token(token)
+  end
+
+  test "password reset token expires after 15 minutes" do
+    token = @user.password_reset_token
+
+    travel 16.minutes do
+      assert_nil User.find_by_password_reset_token(token)
+    end
+  end
 end

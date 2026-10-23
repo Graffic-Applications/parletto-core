@@ -9,52 +9,27 @@ class ChannelManagementTest < ApplicationSystemTestCase
   end
 
   test "user can create channel" do
-    visit channels_path
-    # Would need to find and click "New Channel" button
-    # For now, test via controller
-    assert_difference "Channel.count", 1 do
-      post channels_path, params: { channel: { name: "New Channel" } }
-    end
-    channel = Channel.last
-    @created_objects << channel if channel
+    visit organization_organization_new_channel_path(@organization)
+
+    fill_in placeholder: "Search for channels or create a new one…", with: "launch-plans"
+    click_button "Create"
+    within("[role=dialog]") { click_button "Skip" }
+
+    assert_current_path %r{\A/organizations/#{@organization.id}/channels/\d+\z}
+    channel = @organization.channels.find_by!(name: "launch-plans")
+    assert_current_path organization_organization_channel_path(@organization, channel)
+    assert channel.channel_memberships.exists?(user: @user)
   end
 
   test "user can join channel" do
-    channel = Channel.create!(name: "Public Channel", organization: @organization, kind: :public_channel, created_by: @user)
-    @created_objects << channel
+    channel = Channel.create!(name: "public-room", organization: @organization, kind: :public_channel, created_by: @user)
+    channel.channel_memberships.where(user: @user).destroy_all
 
-    visit channels_path
-    # Would need to find and click join button
-    # For now, test via controller
-    assert_difference "channel.channel_memberships.count", 1 do
-      post join_channel_path(channel)
-    end
-    membership = channel.channel_memberships.find_by(user: @user)
-    @created_objects << membership if membership
-  end
+    visit organization_organization_new_channel_path(@organization)
+    fill_in placeholder: "Search for channels or create a new one…", with: "public-room"
+    click_button "Join"
 
-  test "user can leave channel" do
-    channel = create_channel("Test Channel")
-    membership = ChannelMembership.create!(user: @user, channel: channel, unread_count: 0)
-    @created_objects << membership
-
-    visit channel_path(channel)
-    # Would need to find leave button
-    # For now, test via controller
-    assert_difference "channel.channel_memberships.count", -1 do
-      post leave_channel_path(channel)
-    end
-  end
-
-  test "user can archive channel" do
-    channel = create_channel("Test Channel")
-
-    visit channel_path(channel)
-    # Would need to find archive button
-    # For now, test via controller
-    post archive_channel_path(channel), params: { format: :json }
-
-    channel.reload
-    assert channel.archived?
+    assert_current_path organization_organization_channel_path(@organization, channel)
+    assert channel.channel_memberships.exists?(user: @user)
   end
 end

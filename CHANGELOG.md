@@ -37,6 +37,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Files in messages are limited to the message's channel. Downloading a file embedded in a message (by id, key or signed id, from the API or the composer endpoint) needs membership of that channel. A file already in a message can no longer be deleted through the files endpoints, which only remove pending composer uploads. Before, any organization member could delete any file in the organization, including other people's attachments.
 - `/api/v1/organizations/:id` endpoints (show, switch, icon, members, invitations, member management) give 404 for organizations you don't belong to. Before, `show` returned any organization's details and `POST /api/v1/organizations/:id/icon` let any signed-in user replace any organization's icon. Changing the icon now needs an organization owner (403 otherwise).
 - `TypingChannel` rejects subscriptions from users who were removed from the channel's organization but still had a channel membership.
+- Password reset links no longer contain the user's bcrypt password hash. The token is signed but not encrypted, so anyone who saw a `/passwords/<token>/edit` link (in mail logs, proxy or access logs, or browser history) could decode it and crack the hash offline. It now holds only the bcrypt salt, which changes with every password change, so a used or outdated link still stops working. Links sent before this release no longer work, so request a new one.
 
 ### Fixed
 
