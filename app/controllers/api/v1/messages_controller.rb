@@ -70,7 +70,7 @@ module Api
         if result.success
           render json: { success: true, message: message_json(result.message) }
         else
-          errors = result.errors || [ result.error ].compact
+          errors = result.errors.presence || [ result.error ].compact
           errors = [ "Message could not be updated." ] if errors.empty?
           status = result.error == "You can only edit your own messages." ? :forbidden : :unprocessable_entity
           render json: { errors: errors }, status: status
@@ -91,7 +91,7 @@ module Api
           message.reload
           render json: { success: true, message: message_json(message) }
         else
-          errors = result.errors || [ result.error ].compact
+          errors = result.errors.presence || [ result.error ].compact
           errors = [ "Message could not be deleted." ] if errors.empty?
           status = result.error == "You can only delete your own messages." ? :forbidden : :unprocessable_entity
           render json: { errors: errors }, status: status
@@ -239,7 +239,7 @@ module Api
             }
           }
         else
-          errors = result.errors || [ result.error ].compact
+          errors = result.errors.presence || [ result.error ].compact
           errors = [ "Reply could not be created." ] if errors.empty?
           status = result.error == "No access" ? :forbidden : :unprocessable_entity
           render json: { errors: errors }, status: status

@@ -7,6 +7,8 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MessageEditDialog } from "../../../app/javascript/react/components/dialogs/MessageEditDialog";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
+import { ApiError } from "../../../app/javascript/react/lib/api";
+import { toast } from "sonner";
 import type { Message } from "../../../app/javascript/react/types";
 
 // Trix does not run in jsdom; render a stand-in <trix-editor> with the same
@@ -40,6 +42,7 @@ describe("MessageEditDialog", () => {
 
   beforeEach(() => {
     update.mockReset();
+    (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -100,5 +103,16 @@ describe("MessageEditDialog", () => {
 
     expect(update).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's specific error when the edit is refused (PCORE-82)", async () => {
+    const errors = ["You can only edit your own messages."];
+    update.mockRejectedValue(new ApiError(errors.join(", "), 403, { errors }));
+    setEditorContent("New text", "<div>New text<br></div>");
+
+    await clickSave();
+
+    expect(toast.error).toHaveBeenCalledWith("You can only edit your own messages.");
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
