@@ -37,6 +37,69 @@ class ChannelTest < ActiveSupport::TestCase
     assert_includes channel.errors[:name], "is too long (maximum is 100 characters)"
   end
 
+  # PCORE-121: names are squished and unique per organization, ignoring case
+  test "squishes whitespace in the name" do
+    channel = Channel.new(name: "  Release \t  planning  ", organization: @organization)
+    assert_equal "Release planning", channel.name
+  end
+
+  test "rejects a name already used in the organization, ignoring case and spacing" do
+    @created_objects << Channel.create!(name: "Release Planning", organization: @organization)
+
+    [ "Release Planning", "release planning", " RELEASE   planning " ].each do |name|
+      channel = Channel.new(name: name, organization: @organization)
+      assert_not channel.valid?, "#{name.inspect} should be taken"
+      assert_includes channel.errors[:name], "is already used by another channel in this organization"
+    end
+  end
+
+  test "rejects renaming to another channel's name, private or archived ones included" do
+    @created_objects << Channel.create!(name: "Secret", organization: @organization, kind: :private_channel)
+    @created_objects << Channel.create!(name: "Old", organization: @organization, archived_at: Time.current)
+    channel = Channel.create!(name: "Mine", organization: @organization)
+    @created_objects << channel
+
+    assert_not channel.update(name: "secret")
+    assert_not channel.update(name: "OLD")
+    assert_equal "Mine", channel.reload.name
+  end
+
+  test "keeping its own name with different case is not a clash" do
+    channel = Channel.create!(name: "Mine", organization: @organization)
+    @created_objects << channel
+    assert channel.update(name: "MINE")
+  end
+
+  test "allows the same name in another organization" do
+    other = create_organization("Other Name Org")
+    @created_objects << Channel.create!(name: "Shared", organization: @organization)
+
+    channel = Channel.create!(name: "shared", organization: other)
+    @created_objects << channel
+    assert channel.persisted?
+  end
+
+  test "a deleted channel frees its name" do
+    @created_objects << Channel.create!(name: "Gone", organization: @organization, deleted_at: Time.current)
+    channel = Channel.create!(name: "Gone", organization: @organization)
+    @created_objects << channel
+    assert channel.persisted?
+  end
+
+  test "DMs are exempt" do
+    @created_objects << Channel.create!(organization: @organization, kind: :dm)
+    channel = Channel.create!(organization: @organization, kind: :dm)
+    @created_objects << channel
+    assert channel.persisted?
+  end
+
+  test "the database index refuses a duplicate that skips validation" do
+    @created_objects << Channel.create!(name: "Indexed", organization: @organization)
+    channel = Channel.new(name: "INDEXED", organization: @organization)
+
+    assert_raises(ActiveRecord::RecordNotUnique) { channel.save!(validate: false) }
+  end
+
   # Associations
   test "should belong to organization" do
     assert_respond_to Channel.new, :organization
@@ -240,8 +303,7 @@ class ChannelTest < ActiveSupport::TestCase
   end
 
   test "general? should return true for General channel" do
-    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
-    @created_objects << channel
+    channel = @organization.channels.find_by!(name: "General")
     assert channel.general?
   end
 
@@ -252,8 +314,7 @@ class ChannelTest < ActiveSupport::TestCase
   end
 
   test "can_be_archived_by? should return false for General channel" do
-    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
-    @created_objects << channel
+    channel = @organization.channels.find_by!(name: "General")
     assert_not channel.can_be_archived_by?(@user)
   end
 
@@ -279,8 +340,7 @@ class ChannelTest < ActiveSupport::TestCase
   end
 
   test "can_be_deleted_by? should return false for General channel" do
-    channel = Channel.create!(name: "General", organization: @organization, created_by: @user)
-    @created_objects << channel
+    channel = @organization.channels.find_by!(name: "General")
     assert_not channel.can_be_deleted_by?(@user)
   end
 

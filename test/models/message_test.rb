@@ -248,7 +248,7 @@ class MessageTest < ActiveSupport::TestCase
 
   # Callbacks
   test "should update channel last_message_at after creation" do
-    channel = Channel.create!(name: "Test Channel", organization: @organization)
+    channel = Channel.create!(name: "Last Message Channel", organization: @organization)
     @created_objects << channel
     old_time = channel.last_message_at || Time.at(0)
 

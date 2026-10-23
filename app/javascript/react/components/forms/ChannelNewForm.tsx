@@ -5,7 +5,10 @@ import { channelsService } from "../../lib/services/channels";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import BackButton from "../ui/BackButton";
 import AddPeopleToChannelDialog from "./AddPeopleToChannelDialog";
-import { handleApiError } from "../../lib/utils/errorHandling";
+import {
+  extractErrorMessage,
+  handleApiError,
+} from "../../lib/utils/errorHandling";
 
 interface SearchChannel {
   id: number;
@@ -27,10 +30,14 @@ export const ChannelNewForm: React.FC = () => {
   const [isPrivate, setIsPrivate] = useState(false);
   const [createdChannelId, setCreatedChannelId] = useState<number | null>(null);
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
+  // Why the server refused the name, e.g. a private channel already has it
+  const [createError, setCreateError] = useState<string | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setCreateError(null);
+
     // Debounce search
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
@@ -65,13 +72,19 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
+  // Same comparison as the server: case and runs of whitespace don't matter.
+  // Search leaves out private channels, so the server can still refuse a name.
+  const normalizeName = (name: string): string =>
+    name.trim().replace(/\s+/g, " ").toLowerCase();
+
   const hasExactMatch = (query: string): boolean => {
     return channels.some(
-      (channel) => channel.name.toLowerCase() === query.toLowerCase(),
+      (channel) => normalizeName(channel.name) === normalizeName(query),
     );
   };
 
   const handleCreateChannel = async (channelName: string) => {
+    setCreateError(null);
     try {
       const response = await channelsService.create({
         name: channelName,
@@ -86,9 +99,11 @@ export const ChannelNewForm: React.FC = () => {
       }
     } catch (error: unknown) {
       console.error("Error creating channel:", error);
-      handleApiError(
-        error,
-        "An error occurred while creating the channel. Please try again.",
+      setCreateError(
+        extractErrorMessage(
+          error,
+          "An error occurred while creating the channel. Please try again.",
+        ),
       );
     }
   };
@@ -231,6 +246,11 @@ export const ChannelNewForm: React.FC = () => {
                   />
                   Make this channel private
                 </label>
+                {createError && (
+                  <p role="alert" className="text-sm text-error mt-2">
+                    {createError}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

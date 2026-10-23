@@ -12,6 +12,7 @@ class RenameChannelTest < ApplicationSystemTestCase
     @created_objects << OrganizationMembership.create!(user: @bruno, organization: @organization, role: "member")
     @channel = create_channel("release-planning")
     [ @user, @bruno ].each { |user| ChannelMembership.create!(user: user, channel: @channel) }
+    create_channel("Roadmap")
   end
 
   test "renaming from the menu updates the header and every member's sidebar live" do
@@ -29,6 +30,10 @@ class RenameChannelTest < ApplicationSystemTestCase
       fill_in "Channel name", with: "General"
       click_button "Rename"
       assert_text "Name can't be General"
+
+      fill_in "Channel name", with: "roadmap"
+      click_button "Rename"
+      assert_text "Name is already used by another channel in this organization"
 
       fill_in "Channel name", with: "launch-planning"
       click_button "Rename"
