@@ -28,10 +28,16 @@ class MessageEditService
     # Update the message
     @message.assign_attributes(@params)
 
-    if @message.save
-      # Create edit history entry with the old content
-      create_edit_history(old_content_html)
+    # Saved together with the edit history: an attachment the edit removes is
+    # purged after commit unless the history entry still embeds it
+    saved = Message.transaction do
+      next false unless @message.save
 
+      create_edit_history(old_content_html)
+      true
+    end
+
+    if saved
       # Re-parse mentions after edit
       MentionParserService.parse_and_create(
         message: @message,
