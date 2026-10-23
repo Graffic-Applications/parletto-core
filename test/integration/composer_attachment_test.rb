@@ -34,8 +34,10 @@ class ComposerAttachmentTest < ActionDispatch::IntegrationTest
     assert_equal [ blob ], message.content.body.attachables
     assert_equal [ @private_channel.id ], blob.attachments.map { |a| a.record.record.channel_id }
 
-    # The rendered message still links to the uploaded file
-    assert_includes message.content.body.to_html, upload["url"]
+    # The message the client renders still shows the uploaded image
+    rendered = response.parsed_body.dig("message", "content")
+    assert_includes rendered, %(<img src="#{upload["url"]}")
+    assert_includes rendered, "avatar.png"
 
     log_in_as @outsider
     get upload["url"]
