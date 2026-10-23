@@ -155,7 +155,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference "ChannelMembership.count" do
       post join_api_v1_channel_path(channel), params: { format: :json }
     end
-    assert_response :forbidden
+    assert_response :not_found
   end
 
   test "should join an archived public channel" do
