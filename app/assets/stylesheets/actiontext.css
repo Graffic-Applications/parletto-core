@@ -377,6 +377,31 @@ trix-editor figure.attachment .attachment-delete:hover {
   color: #111827 !important;
 }
 
+/* Image previews hide their caption, so the remove button sits on the image */
+trix-editor figure.attachment.attachment--preview {
+  position: relative !important;
+  width: fit-content !important;
+  min-width: 2rem !important;
+  min-height: 2rem !important;
+}
+
+trix-editor figure.attachment.attachment--preview .attachment-delete {
+  position: absolute !important;
+  top: 0.25rem !important;
+  right: 0.25rem !important;
+  width: 22px !important;
+  height: 22px !important;
+  margin: 0 !important;
+  border-radius: 9999px !important;
+  background-color: rgb(17 24 39 / 0.7) !important;
+  color: #ffffff !important;
+}
+
+trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
+  background-color: rgb(17 24 39 / 0.9) !important;
+  color: #ffffff !important;
+}
+
 /* Attachment chip styles in rendered content */
 .trix-content figure.attachment,
 .trix-content figure.attachment.attachment--file,
