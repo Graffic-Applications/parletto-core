@@ -1,10 +1,12 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
+import { BarChart3 } from "lucide-react";
 import { TrixEditor } from "../editor";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { TypingIndicator } from "./TypingIndicator";
+import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 
 interface MessageFormProps {
   channelId: number;
@@ -21,6 +23,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [pollDialogOpen, setPollDialogOpen] = useState(false);
 
   const { clearDraft } = useDraft(
     channelArchived ? null : draftKey(organizationId, "channel", channelId),
@@ -89,6 +92,17 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         onSubmit={handleSubmit}
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
       >
+        {!channelArchived && (
+          <button
+            type="button"
+            onClick={() => setPollDialogOpen(true)}
+            className="shrink-0 mb-2 ml-2 p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
+            aria-label="Create poll"
+            title="Create poll"
+          >
+            <BarChart3 className="w-5 h-5" />
+          </button>
+        )}
         <div className="flex-1">
           <TrixEditor
             inputId={`message_content_${channelId}`}
@@ -106,6 +120,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           />
         </div>
       </form>
+      <CreatePollDialog
+        channelId={channelId}
+        isOpen={pollDialogOpen}
+        onClose={() => setPollDialogOpen(false)}
+        onCreated={onMessageSent}
+      />
     </div>
   );
 };

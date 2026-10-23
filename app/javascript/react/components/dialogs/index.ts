@@ -5,3 +5,4 @@ export { DeletedMessageDialog } from "./DeletedMessageDialog";
 export { EditHistoryDialog } from "./EditHistoryDialog";
 export { DeleteChannelChoiceDialog } from "./DeleteChannelChoiceDialog";
 export { DeleteChannelConfirmDialog } from "./DeleteChannelConfirmDialog";
+export { CreatePollDialog } from "./CreatePollDialog";
