@@ -34,7 +34,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
     <div className="relative" ref={dropdownRef}>
       <div onClick={() => setIsOpen(!isOpen)}>{button}</div>
       {isOpen && (
+        // Picking an item closes the menu
         <div
+          onClick={() => setIsOpen(false)}
           className={`absolute mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}

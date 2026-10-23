@@ -1,0 +1,87 @@
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { UserPlus } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
+import { Button } from "../ui/Button";
+import { channelsService } from "../../lib/services/channels";
+import { useAuth } from "../../contexts/AuthContext";
+
+interface ChannelMembersDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  channelId: number;
+  // Shown only where the server would accept PATCH member_ids
+  onAddPeople?: () => void;
+}
+
+interface MemberRowProps {
+  name: string;
+  email: string;
+}
+
+const MemberRow: React.FC<MemberRowProps> = ({ name, email }) => (
+  <li className="flex items-center gap-3 py-2">
+    <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs shrink-0">
+      {name.charAt(0).toUpperCase()}
+    </div>
+    <div className="min-w-0">
+      <div className="text-sm font-medium text-gray-900 truncate">{name}</div>
+      <div className="text-xs text-gray-500 truncate">{email}</div>
+    </div>
+  </li>
+);
+
+export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
+  isOpen,
+  onClose,
+  channelId,
+  onAddPeople,
+}) => {
+  const { user } = useAuth();
+  // The endpoint lists everyone but the current user
+  const { data: members = [], isLoading } = useQuery({
+    queryKey: ["channelMembers", channelId],
+    queryFn: () => channelsService.members(channelId),
+    enabled: isOpen,
+  });
+
+  const count = members.length + (user ? 1 : 0);
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Members</DialogTitle>
+          <DialogDescription>
+            {isLoading
+              ? "Loading members…"
+              : `${count} ${count === 1 ? "member" : "members"}`}
+          </DialogDescription>
+        </DialogHeader>
+
+        {onAddPeople && (
+          <Button variant="outline" onClick={onAddPeople} className="w-full">
+            <UserPlus className="w-4 h-4 mr-2" />
+            Add people
+          </Button>
+        )}
+
+        <ul
+          aria-label="Channel members"
+          className="max-h-80 overflow-y-auto divide-y divide-gray-100"
+        >
+          {user && <MemberRow name={`${user.name} (you)`} email={user.email} />}
+          {members.map((member) => (
+            <MemberRow key={member.id} name={member.name} email={member.email} />
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+};
