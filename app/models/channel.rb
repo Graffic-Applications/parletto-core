@@ -75,6 +75,17 @@ class Channel < ApplicationRecord
     channel
   end
 
+  # Users who may receive live events about this channel and its messages.
+  # Public channels go to the whole organization. Private channels and DMs
+  # go only to their members, so their content never reaches anyone else.
+  # Returns a fresh relation (never a cached association), so it always reflects current memberships.
+  def broadcast_recipients
+    recipients = User.where(id: OrganizationMembership.where(organization_id: organization_id).select(:user_id))
+    return recipients if public_channel?
+
+    recipients.where(id: channel_memberships.select(:user_id))
+  end
+
   # Check if this is the General channel
   def general?
     name == "General"

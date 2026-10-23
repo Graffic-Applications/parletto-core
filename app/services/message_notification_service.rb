@@ -27,7 +27,7 @@ class MessageNotificationService
   attr_reader :message, :organization, :sender, :channel_memberships, :mentioned_user_ids
 
   def broadcast_message_notifications
-    organization.users.find_each do |user|
+    message.channel.broadcast_recipients.find_each do |user|
       if user.id == sender.id
         broadcast_own_message(user)
       else
@@ -82,7 +82,7 @@ class MessageNotificationService
   end
 
   def broadcast_unread_counts
-    organization.users.where.not(id: sender.id).find_each do |user|
+    message.channel.broadcast_recipients.where.not(id: sender.id).find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "unread_counts",
         counts: user.unread_counts_for_channels,

@@ -103,8 +103,13 @@ class ThreadReplyService
     # Track which users we've already notified to avoid duplicates
     notified_user_ids = []
 
+    # Participants who have since left a private channel or DM (or the organization) get nothing
+    recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
+
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
+      next unless recipient_ids.include?(tp.user_id)
+
       notified_user_ids << tp.user_id
 
       if tp.user_id == @message.user_id
@@ -176,6 +181,7 @@ class ThreadReplyService
     @message.channel.channel_memberships.includes(:user).find_each do |membership|
       # Skip if we already notified this user (they're a participant)
       next if notified_user_ids.include?(membership.user_id)
+      next unless recipient_ids.include?(membership.user_id)
 
       # Create ThreadParticipation for non-participants so they can see unread badges
       # The unread count callback already ran, but it only increments for existing participants
