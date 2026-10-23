@@ -1,0 +1,112 @@
+/**
+ * PCORE-114: uploading a profile photo refreshes the current user. That must
+ * not reset the unsaved edits to the rest of the About Me form.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import { UserSettingsForm } from "../../../app/javascript/react/components/forms/UserSettingsForm";
+import { usersService } from "../../../app/javascript/react/lib/services/users";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const mockServerUser = {
+  id: 1,
+  name: "Ana",
+  email: "ana@example.com",
+  description: "",
+  show_link_previews: true,
+  photo_url: null as string | null,
+  created_at: "2026-10-22T10:00:00Z",
+  updated_at: "2026-10-22T10:00:00Z",
+};
+
+// Like the real AuthContext, refreshUser() replaces `user` with a fresh copy
+// of the server's record.
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => {
+  const { useState } = jest.requireActual("react");
+  return {
+    useAuth: () => {
+      const [user, setUser] = useState({ ...mockServerUser });
+      return {
+        user,
+        refreshUser: async () => setUser({ ...mockServerUser }),
+      };
+    },
+  };
+});
+
+jest.mock("../../../app/javascript/react/lib/services/users", () => ({
+  usersService: { update: jest.fn(), uploadPhoto: jest.fn() },
+}));
+
+jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+
+describe("UserSettingsForm", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    (usersService.update as jest.Mock).mockReset().mockResolvedValue({ success: true });
+    (usersService.uploadPhoto as jest.Mock).mockReset().mockImplementation(async () => {
+      mockServerUser.photo_url = "/photos/ana.png";
+      return { success: true, photo_url: "/photos/ana.png" };
+    });
+    mockServerUser.photo_url = null;
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("keeps unsaved edits after a photo upload and saves them", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    const description = container.querySelector<HTMLTextAreaElement>("#user_description")!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      setter.call(description, "I write the docs");
+      description.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    const previews = container.querySelector<HTMLInputElement>("#user_show_link_previews")!;
+    await act(async () => {
+      previews.click();
+    });
+    expect(previews.checked).toBe(false);
+
+    const photoInput = container.querySelector<HTMLInputElement>("#photo-upload")!;
+    const file = new File(["png"], "ana.png", { type: "image/png" });
+    Object.defineProperty(photoInput, "files", { value: [file] });
+    await act(async () => {
+      photoInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(usersService.uploadPhoto).toHaveBeenCalledWith(file);
+    expect(description.value).toBe("I write the docs");
+    expect(previews.checked).toBe(false);
+
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(usersService.update).toHaveBeenCalledWith({
+      name: "Ana",
+      email: "ana@example.com",
+      description: "I write the docs",
+      show_link_previews: false,
+    });
+  });
+});

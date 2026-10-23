@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
@@ -22,14 +22,19 @@ export const UserSettingsForm: React.FC = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Seed the editable fields only once per user. refreshUser() (e.g. after a
+  // photo upload) hands us a new user object, and re-seeding then would wipe
+  // unsaved edits. The photo is saved on upload, so it always follows the server.
+  const seededUserId = useRef<number | null>(null);
   useEffect(() => {
-    if (user) {
-      setName(user.name || "");
-      setEmail(user.email || "");
-      setDescription(user.description || "");
-      setShowLinkPreviews(user.show_link_previews !== false);
-      setPhotoUrl(user.photo_url || null);
-    }
+    if (!user) return;
+    setPhotoUrl(user.photo_url || null);
+    if (seededUserId.current === user.id) return;
+    seededUserId.current = user.id;
+    setName(user.name || "");
+    setEmail(user.email || "");
+    setDescription(user.description || "");
+    setShowLinkPreviews(user.show_link_previews !== false);
   }, [user]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
