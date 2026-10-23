@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   forwardRef,
@@ -33,6 +34,9 @@ import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { highlightMessage } from "../../lib/utils/messageLinks";
+
+// How close to the visible top the sentinel loads the previous page
+const SENTINEL_MARGIN_PX = 80;
 
 interface MessageListProps {
   channelId: number;
@@ -78,6 +82,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [oldestId, setOldestId] = useState<number | undefined>();
     const [loading, setLoading] = useState(true);
     const [loadingOlder, setLoadingOlder] = useState(false);
+    // The list opens at the top until it is scrolled to the bottom or the
+    // linked message, so the sentinel waits for that to not load a page early
+    const [positioned, setPositioned] = useState(false);
     // After opening a message link the loaded history can stop short of the
     // newest message. Live messages aren't appended then, as they would
     // leave a gap; "Jump to latest" loads the newest page instead.
@@ -94,12 +101,29 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       useState<ThreadPanelState | null>(null);
 
     const containerRef = useRef<HTMLDivElement>(null);
+    // Set while an older page is in flight, so the sentinel can't start a second one
+    const loadingOlderRef = useRef(false);
+    // Incremented on every reload so an older page from a previous load is dropped
+    const loadRequestRef = useRef(0);
+    // Scroll height and offset before older messages are prepended, used to
+    // keep the same messages in view afterwards
+    const prependScrollRef = useRef<{ height: number; top: number } | null>(
+      null,
+    );
     // Incremented on every thread open so a slow response can't replace a newer thread
     const threadRequestRef = useRef(0);
     const { ref: topSentinelRef, inView } = useInView({
       threshold: 0,
-      rootMargin: "80px",
+      rootMargin: `${SENTINEL_MARGIN_PX}px`,
     });
+    const sentinelElementRef = useRef<HTMLDivElement | null>(null);
+    const setSentinelRef = useCallback(
+      (el: HTMLDivElement | null) => {
+        sentinelElementRef.current = el;
+        topSentinelRef(el);
+      },
+      [topSentinelRef],
+    );
     const { currentOrganization } = useOrganization();
     const { data: userRole } = useOrganizationRole();
     const isOrganizationOwner = userRole === "owner";
@@ -256,6 +280,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }, [closeThread]);
 
     const loadMessages = async (beforeId?: number) => {
+      const requestId = loadRequestRef.current;
       try {
         // Ensure asset cookie is set before loading messages with attachments
         // This prevents race conditions where images fail to load
@@ -264,8 +289,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           await issueAssetCookie();
         }
         const response = await messagesService.index(channelId, beforeId);
+        if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
           if (beforeId) {
+            const container = containerRef.current;
+            if (container) {
+              prependScrollRef.current = {
+                height: container.scrollHeight,
+                top: container.scrollTop,
+              };
+            }
             // Prepend older messages
             setMessages((prev) => [...response.messages!, ...prev]);
           } else {
@@ -282,17 +315,22 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           console.error("Failed to load messages:", error);
         }
       } finally {
-        setLoading(false);
-        setLoadingOlder(false);
+        if (requestId === loadRequestRef.current) {
+          setLoading(false);
+          loadingOlderRef.current = false;
+          setLoadingOlder(false);
+        }
       }
     };
 
     // Opening a message link: load the history around the message instead
     // of the newest page. A missing message falls back to the newest page.
     const loadAround = async (messageId: number) => {
+      const requestId = loadRequestRef.current;
       try {
         await issueAssetCookie();
         const response = await messagesService.around(channelId, messageId);
+        if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
           setMessages(response.messages);
           setHasMore(response.has_more);
@@ -304,6 +342,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           });
         }
       } catch (error) {
+        if (requestId !== loadRequestRef.current) return;
         if (
           !reportChannelNotFound(
             error,
@@ -315,11 +354,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         }
         await loadMessages();
       } finally {
-        setLoading(false);
+        if (requestId === loadRequestRef.current) setLoading(false);
       }
     };
 
     const reload = (messageId?: number) => {
+      loadRequestRef.current++;
+      loadingOlderRef.current = false;
+      prependScrollRef.current = null;
+      setLoadingOlder(false);
+      setPositioned(false);
       setLoading(true);
       setMessages([]);
       setHasMore(true);
@@ -359,19 +403,70 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       return highlightMessage(id);
     }, [loading, linkTarget]);
 
+    // Position the freshly loaded history before the sentinel is shown: at
+    // the bottom, or at the linked message (the highlight effect then
+    // centers it again once a thread panel has rendered)
+    useLayoutEffect(() => {
+      if (loading || positioned) return;
+      const container = containerRef.current;
+      if (container && linkTarget) {
+        const anchorId = linkTarget.threadRootId ?? linkTarget.id;
+        container
+          .querySelector<HTMLElement>(`[data-message-id="${anchorId}"]`)
+          ?.scrollIntoView?.({ block: "center" });
+      } else if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+      setPositioned(true);
+    }, [loading, positioned, linkTarget]);
+
+    // inView is only updated when the observer next fires, so right after a
+    // page is prepended it is still true; check where the sentinel is now
+    const sentinelNearView = () => {
+      const sentinel = sentinelElementRef.current;
+      const container = containerRef.current;
+      if (!sentinel || !container) return false;
+      return (
+        sentinel.getBoundingClientRect().bottom >=
+        container.getBoundingClientRect().top - SENTINEL_MARGIN_PX
+      );
+    };
+
+    // Load the previous page when the top sentinel scrolls into view
     useEffect(() => {
-      if (inView && hasMore && !loadingOlder && oldestId) {
+      if (
+        inView &&
+        sentinelNearView() &&
+        hasMore &&
+        oldestId &&
+        positioned &&
+        !loading &&
+        !loadingOlderRef.current
+      ) {
+        loadingOlderRef.current = true;
         setLoadingOlder(true);
         loadMessages(oldestId);
       }
-    }, [inView, hasMore, loadingOlder, oldestId, channelId]);
+    }, [inView, hasMore, loadingOlder, oldestId, loading, positioned, channelId]);
 
+    // Keep the same messages in view after older ones are prepended above them
+    useLayoutEffect(() => {
+      const saved = prependScrollRef.current;
+      const container = containerRef.current;
+      if (!saved || !container) return;
+      prependScrollRef.current = null;
+      container.scrollTop = saved.top + container.scrollHeight - saved.height;
+    }, [messages]);
+
+    // Scroll to bottom on initial load and when a message is added at the
+    // bottom, not when older ones are prepended; a message link scrolls to
+    // its message
+    const newestMessageId = messages[messages.length - 1]?.id;
     useEffect(() => {
-      // Scroll to bottom on initial load; a message link scrolls to its message
-      if (messages.length > 0 && !loading && !linkTarget) {
+      if (newestMessageId !== undefined && !loading && !linkTarget) {
         scrollDelayed(100);
       }
-    }, [messages.length, loading, linkTarget, scrollDelayed]);
+    }, [newestMessageId, loading, linkTarget, scrollDelayed]);
 
     if (loading) {
       return (
@@ -400,12 +495,13 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           className="flex-1 overflow-y-auto overflow-x-hidden bg-white"
           id="messages"
         >
-          {loadingOlder && (
+          {hasMore && positioned && (
             <div
-              ref={topSentinelRef}
-              className="py-2 text-center text-xs text-gray-500"
+              ref={setSentinelRef}
+              data-testid="older-messages-sentinel"
+              className="min-h-px py-2 text-center text-xs text-gray-500"
             >
-              Loading older messages...
+              {loadingOlder && "Loading older messages..."}
             </div>
           )}
           <div>
