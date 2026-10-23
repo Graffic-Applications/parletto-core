@@ -7,9 +7,19 @@ class Channel < ApplicationRecord
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
-  normalizes :name, with: ->(name) { name.strip }
+  # Names are free text. Surrounding spaces are dropped and inner runs of
+  # whitespace become one space, so "Release  planning" and "Release planning"
+  # are the same name.
+  normalizes :name, with: ->(name) { name.squish }
 
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }, unless: :dm?
+  # One channel per name in an organization, ignoring case. Deleted channels
+  # can't come back, so they free their name. Matches the partial unique index
+  # on (organization_id, lower(name)).
+  validates :name, uniqueness: { scope: :organization_id, case_sensitive: false,
+                                 conditions: -> { where(deleted_at: nil) },
+                                 message: "is already used by another channel in this organization" },
+                   unless: -> { dm? || deleted? }
   validate :general_name_unchanged, on: :update, if: :name_changed?
 
   scope :for_organization, ->(organization) { where(organization: organization) }
