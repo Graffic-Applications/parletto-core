@@ -10,16 +10,20 @@
 #
 # Authorization:
 #   - organization files and icons: the current user must be a member of that organization
+#   - organization files embedded in a message (or an earlier version of one): the
+#     current user must also be a member of that message's channel
 #   - user photos: the current user is that user or shares an organization with them
 # Anything else, or a missing file, is a 404 so file existence isn't revealed.
 class UploadsController < ApplicationController
   include ActiveStorage::SetCurrent
+  include OrganizationFileAccess
 
   # Signed-out requests get a plain 404 below instead of the login redirect.
   allow_unauthenticated_access
   skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization
 
   ORGANIZATION_KEY = %r{\Aorganizations/(\d+)/(?:files|icons)/[^/]+\z}
+  ORGANIZATION_FILE_KEY = %r{\Aorganizations/\d+/files/}
   USER_PHOTO_KEY = %r{\Ausers/(\d+)/photos/[^/]+\z}
 
   def show
@@ -30,6 +34,7 @@ class UploadsController < ApplicationController
 
     blob = ActiveStorage::Blob.find_by(key: key)
     return head(:not_found) unless blob
+    return head(:not_found) if blob.key.match?(ORGANIZATION_FILE_KEY) && !file_readable_by?(blob, current_user)
 
     storage_key = PresignedUrlService.storage_key_for(blob)
     return head(:not_found) unless blob.service.exist?(storage_key)
