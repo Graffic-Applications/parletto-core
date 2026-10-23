@@ -1,6 +1,7 @@
 /**
  * PCORE-124: the sidebar search box opens a panel of matching messages.
  * Picking one opens its channel, or its thread for a reply.
+ * PCORE-127: and links to the exact message (?message=:id).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -41,7 +42,10 @@ const results = {
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-const CurrentPath = () => <div data-testid="path">{useLocation().pathname}</div>;
+const CurrentPath = () => {
+  const location = useLocation();
+  return <div data-testid="path">{location.pathname + location.search}</div>;
+};
 
 describe("MessageSearch", () => {
   let container: HTMLDivElement;
@@ -114,25 +118,25 @@ describe("MessageSearch", () => {
     expect(panel()).toBeNull();
   });
 
-  it("opens the thread for a reply", async () => {
+  it("opens the thread for a reply, linking to the reply", async () => {
     searchMock.mockResolvedValue(results);
     await render();
     await type("launch");
 
     await act(async () => resultButtons()[0].click());
 
-    expect(path()).toBe("/organizations/7/channels/3/threads/40");
+    expect(path()).toBe("/organizations/7/channels/3/threads/40?message=41");
     expect(panel()).toBeNull();
   });
 
-  it("opens the channel for a top-level message", async () => {
+  it("opens the channel for a top-level message, linking to the message", async () => {
     searchMock.mockResolvedValue(results);
     await render();
     await type("launch");
 
     await act(async () => resultButtons()[1].click());
 
-    expect(path()).toBe("/organizations/7/channels/5");
+    expect(path()).toBe("/organizations/7/channels/5?message=40");
   });
 
   it("says so when nothing matches", async () => {
