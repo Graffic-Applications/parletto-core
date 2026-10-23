@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { mentionsService, Mention } from "../../lib/services/mentions";
-import { LoadingSpinner } from "../ui";
+import { Button, LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { MessageCircle } from "lucide-react";
@@ -12,12 +12,15 @@ export const MentionsPage: React.FC = () => {
   const navigate = useNavigate();
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
     const fetchMentions = async () => {
       try {
         const response = await mentionsService.list();
         setMentions(response.mentions || []);
+        setNextBefore(response.has_more ? response.next_before : null);
       } catch (error) {
         console.error("Failed to fetch mentions:", error);
       } finally {
@@ -28,6 +31,22 @@ export const MentionsPage: React.FC = () => {
     fetchMentions();
   }, []);
 
+  const loadOlder = async () => {
+    if (!nextBefore || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const response = await mentionsService.list(nextBefore);
+      setMentions((current) => {
+        const seen = new Set(current.map((m) => m.id));
+        return [...current, ...(response.mentions || []).filter((m) => !seen.has(m.id))];
+      });
+      setNextBefore(response.has_more ? response.next_before : null);
+    } catch (error) {
+      console.error("Failed to fetch older mentions:", error);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const getChannelDisplayName = (channel: { name: string; kind?: string }) => {
     if (channel.kind === "dm") {
@@ -125,6 +144,13 @@ export const MentionsPage: React.FC = () => {
                 </Link>
               );
             })}
+            {nextBefore && (
+              <div className="flex justify-center p-4">
+                <Button variant="outline" size="sm" onClick={loadOlder} disabled={loadingOlder}>
+                  {loadingOlder ? "Loading..." : "Load older"}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex-1 flex items-center justify-center p-8">
