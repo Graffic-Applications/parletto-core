@@ -13,12 +13,12 @@ class NotificationsChannel < ApplicationCable::Channel
   end
 
   def mark_as_read(data)
-    # Handle mark-as-read events from the client
-    channel_id = data["channel_id"]
+    # Only marks channels the user already belongs to. Never creates a
+    # membership here: that would let any client join private channels, DMs
+    # or other organizations' channels. Joining goes through the join endpoint.
+    membership = current_user.channel_memberships.find_by(channel_id: data["channel_id"])
+    return unless membership
 
-    # Find or create membership and update last_read_at
-    channel = Channel.find(channel_id)
-    membership = current_user.channel_memberships.find_or_create_by(channel: channel)
     membership.mark_as_read!
 
     # Send updated unread counts after marking as read
