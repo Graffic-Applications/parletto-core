@@ -118,6 +118,80 @@ function forbidden(request, reason) {
 // Default cache TTL for assets (1 week)
 const CACHE_TTL_SECONDS = 60 * 60 * 24 * 7;
 
+// ─────────────────────────────────────────────────────────────────────────────
+// File access check (organizations/:id/files/)
+// ─────────────────────────────────────────────────────────────────────────────
+// The cookie only lists the user's organizations. A file embedded in a message
+// also needs membership of that message's channel, which only the app knows,
+// so the Worker asks GET <APP_ORIGIN>/api/v1/auth/asset_access (the same rule
+// as /uploads). Answers are remembered per user + key for a short while, in
+// this isolate only, so a page full of images doesn't hit the app per request.
+const ACCESS_CACHE_TTL_MS = 60 * 1000;
+const ACCESS_CACHE_MAX_ENTRIES = 5000;
+const accessCache = new Map();
+
+export function clearAccessCache() {
+  accessCache.clear();
+}
+
+function cachedAccess(cacheKey) {
+  const entry = accessCache.get(cacheKey);
+  if (!entry) return null;
+  if (entry.expiresAt < Date.now()) {
+    accessCache.delete(cacheKey);
+    return null;
+  }
+  return entry.allowed;
+}
+
+function rememberAccess(cacheKey, allowed) {
+  if (accessCache.size >= ACCESS_CACHE_MAX_ENTRIES) {
+    // Map keeps insertion order: drop the oldest entry
+    accessCache.delete(accessCache.keys().next().value);
+  }
+  accessCache.set(cacheKey, {
+    allowed,
+    expiresAt: Date.now() + ACCESS_CACHE_TTL_MS,
+  });
+}
+
+// Returns true (allowed), false (denied) or null (the app could not answer).
+async function fileAccessAllowed(env, token, userId, key) {
+  const cacheKey = `${userId}:${key}`;
+  const cached = cachedAccess(cacheKey);
+  if (cached !== null) return cached;
+
+  const url = new URL("/api/v1/auth/asset_access", env.APP_ORIGIN);
+  url.searchParams.set("key", key);
+
+  let response;
+  try {
+    response = await fetch(url.toString(), {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    });
+  } catch (error) {
+    console.log(`[ACCESS] App request failed: ${error}`);
+    return null;
+  }
+
+  // 204: allowed. 404: not a member (or no such file). Anything else is an
+  // error and is not cached.
+  if (response.status === 204) {
+    rememberAccess(cacheKey, true);
+    return true;
+  }
+  if (response.status === 404) {
+    rememberAccess(cacheKey, false);
+    return false;
+  }
+
+  console.log(`[ACCESS] Unexpected app response: ${response.status}`);
+  return null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -203,6 +277,38 @@ export default {
             orgIds
           )}`
         );
+      }
+
+      // Files embedded in a private channel or DM: only channel members.
+      // Checked before the edge cache, which is shared by everyone.
+      if (isOrgFilePath(pathname)) {
+        if (!env.APP_ORIGIN) {
+          console.log(`[ERROR] APP_ORIGIN missing`);
+          return addCorsHeaders(
+            new Response("Misconfigured", { status: 500 }),
+            request
+          );
+        }
+
+        const allowed = await fileAccessAllowed(
+          env,
+          token,
+          payload.user_id,
+          pathname.replace(/^\//, "")
+        );
+        if (allowed === null) {
+          return addCorsHeaders(
+            new Response("Service Unavailable", { status: 503 }),
+            request
+          );
+        }
+        if (!allowed) {
+          console.log(`[AUTH] File not readable by user ${payload.user_id}`);
+          return addCorsHeaders(
+            new Response("Not Found", { status: 404 }),
+            request
+          );
+        }
       }
     } else {
       return forbidden(request, `Unknown path pattern: ${pathname}`);

@@ -123,8 +123,8 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
    npx wrangler deploy
    npx wrangler secret put COOKIE_SECRET   # paste asset_cookie.secret
    ```
-   Bind your buckets in `wrangler.toml` (`ORG_BUCKET`, `USER_PHOTOS_BUCKET`). Route `assets.your-domain.com/*` to the Worker. Your app and assets hosts must share a parent domain so the cookie reaches both.
-4. To check the setup, request `https://assets.your-domain.com/<key>`. It should return 401 without the `parletto_assets` cookie and 200 when you are signed in.
+   Bind your buckets in `wrangler.toml` (`ORG_BUCKET`, `USER_PHOTOS_BUCKET`) and set the `APP_ORIGIN` var to your app's URL (e.g. `https://app.your-domain.com`). The Worker asks the app at `APP_ORIGIN/api/v1/auth/asset_access` before serving a message attachment, so files in private channels and DMs reach channel members only. Without `APP_ORIGIN` attachments return 500, and if the app is unreachable they return 503. Icons and avatars do not need it. See [workers/asset-auth/README.md](workers/asset-auth/README.md). Route `assets.your-domain.com/*` to the Worker. Your app and assets hosts must share a parent domain so the cookie reaches both.
+4. To check the setup, request `https://assets.your-domain.com/<key>`. It should return 401 without the `parletto_assets` cookie and 200 when you are signed in. A file posted in a private channel returns 404 for organization members outside that channel.
 
 ## Docker Compose
 
@@ -223,7 +223,7 @@ docker exec -it parletto bin/rails runner \
   'ActionMailer::Base.mail(from: "test@example.com", to: "you@example.com", subject: "Test", body: "Test").deliver_now'
 ```
 
-**Uploads fail or images do not show.** See [File uploads](#file-uploads-local-disk-or-cloudflare-r2). For a 404 from `/uploads/...`, check that you are signed in as a member of the file's organization. For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
+**Uploads fail or images do not show.** See [File uploads](#file-uploads-local-disk-or-cloudflare-r2). For a 404 from `/uploads/...`, check that you are signed in as a member of the file's organization. For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, that `APP_ORIGIN` points at the app (a 500 or 503 for attachments only), and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
 
 **Database locked errors.** Only one container should write to a given volume, apart from an optional `bin/jobs` container. Check free disk space and `bin/rails db:migrate:status`.
 

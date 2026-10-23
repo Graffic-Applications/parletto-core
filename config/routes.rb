@@ -96,6 +96,8 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       post "auth/asset_token", to: "asset_auth#asset_token"
+      # Asked by the asset Worker before serving organizations/:id/files/ from the CDN
+      get "auth/asset_access", to: "asset_access#show"
 
       get "users/current", to: "users#current"
       patch "users/current", to: "users#update"
