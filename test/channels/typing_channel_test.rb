@@ -108,4 +108,74 @@ class TypingChannelTest < ActionCable::Channel::TestCase
       perform :stop
     end
   end
+
+  # ActionCable's test stub records streams but drops their handlers, so this
+  # calls the handler a broadcast on the stream runs for this subscriber
+  def deliver(payload)
+    subscription.send(:relay, payload.as_json)
+  end
+
+  def ping_from_teammate
+    { type: "typing", user_id: users(:two).id, user_name: users(:two).name }
+  end
+
+  test "an open subscription relays teammates' pings to a member" do
+    subscribe channel_id: @channel.id
+
+    deliver ping_from_teammate
+
+    assert_equal [ ping_from_teammate.as_json ], transmissions
+    assert_has_stream TypingChannel.channel_stream(@channel)
+  end
+
+  test "an open subscription stops relaying once the user is removed from the organization" do
+    subscribe channel_id: @channel.id
+    @user.organization_memberships.where(organization: @channel.organization).destroy_all
+
+    deliver ping_from_teammate
+
+    assert_empty transmissions
+    assert_no_streams
+  end
+
+  test "an open subscription stops relaying once the user leaves the channel" do
+    root = messages(:one)
+    subscribe channel_id: @channel.id, thread_root_id: root.id
+    @user.channel_memberships.where(channel: @channel).destroy_all
+
+    deliver ping_from_teammate
+
+    assert_empty transmissions
+    assert_no_streams
+  end
+
+  test "an open subscription stops relaying once the channel is deleted" do
+    subscribe channel_id: @channel.id
+    @channel.update_column(:deleted_at, Time.current)
+
+    deliver ping_from_teammate
+
+    assert_empty transmissions
+    assert_no_streams
+  end
+
+  test "a removed user's pings are not broadcast" do
+    subscribe channel_id: @channel.id
+    @user.organization_memberships.where(organization: @channel.organization).destroy_all
+
+    assert_no_broadcasts(TypingChannel.channel_stream(@channel)) do
+      perform :typing
+      perform :stop
+    end
+    assert_no_streams
+  end
+
+  test "pings of someone who left the channel are not broadcast" do
+    subscribe channel_id: @channel.id
+    @user.channel_memberships.where(channel: @channel).destroy_all
+
+    assert_no_broadcasts(TypingChannel.channel_stream(@channel)) do
+      perform :typing
+    end
+  end
 end
