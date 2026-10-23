@@ -12,6 +12,7 @@ import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
 import { useOrganization } from "./OrganizationContext";
+import { LinkPreview } from "../types";
 
 // Types
 export interface UnreadCounts {
@@ -58,6 +59,7 @@ export interface NotificationData {
     emoji: string;
     users: Array<{ id: number; name: string }>;
   }>;
+  link_preview?: LinkPreview | null;
   [key: string]: unknown;
 }
 
@@ -140,6 +142,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "reaction_update" ||
         data.type === "message_edit" ||
         data.type === "message_delete" ||
+        data.type === "link_preview" ||
         data.type === "own_thread_reply" ||
         data.type === "thread_reply" ||
         data.type === "thread_unread_counts"

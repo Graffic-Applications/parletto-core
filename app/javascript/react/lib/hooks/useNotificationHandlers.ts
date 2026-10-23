@@ -129,6 +129,30 @@ export const useNotificationHandlers = <T extends Message>({
   );
 
   /**
+   * Handle link preview notifications by setting (or clearing) the message's preview
+   */
+  const handleLinkPreview = useCallback(
+    (data: NotificationData) => {
+      if (
+        data.type === "link_preview" &&
+        data.channel_id === channelId &&
+        data.message_id &&
+        (!shouldProcess || shouldProcess(data))
+      ) {
+        setMessages((prev) => {
+          return prev.map((message) => {
+            if (message.id === data.message_id) {
+              return { ...message, link_preview: data.link_preview ?? null };
+            }
+            return message;
+          });
+        });
+      }
+    },
+    [channelId, setMessages, shouldProcess]
+  );
+
+  /**
    * Handle thread reply notifications by updating reply count on root message
    */
   const handleThreadReply = useCallback(
@@ -199,6 +223,7 @@ export const useNotificationHandlers = <T extends Message>({
       handleMessageEdit(data);
       handleMessageDelete(data);
       handleReactionUpdate(data);
+      handleLinkPreview(data);
       handleThreadReply(data);
       handleThreadUnreadCounts(data);
     },
@@ -206,6 +231,7 @@ export const useNotificationHandlers = <T extends Message>({
       handleMessageEdit,
       handleMessageDelete,
       handleReactionUpdate,
+      handleLinkPreview,
       handleThreadReply,
       handleThreadUnreadCounts,
     ]
@@ -215,6 +241,7 @@ export const useNotificationHandlers = <T extends Message>({
     handleMessageEdit,
     handleMessageDelete,
     handleReactionUpdate,
+    handleLinkPreview,
     handleThreadReply,
     handleThreadUnreadCounts,
     handleNotification,
