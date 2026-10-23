@@ -111,7 +111,8 @@ export const UserSettingsForm: React.FC = () => {
       await usersService.update({
         name: name.trim(),
         email: email.trim(),
-        description: description.trim() || undefined,
+        // Always send the description, even when empty, so clearing it saves.
+        description: description.trim(),
         show_link_previews: showLinkPreviews,
       });
       toast.success("Profile updated successfully");
