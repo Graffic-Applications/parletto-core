@@ -113,7 +113,9 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
               Create Organization
             </h2>
             <p className="mt-2 text-sm text-gray-600">
-              Set up your team's workspace
+              {canCreateOrganization
+                ? "Set up your team's workspace"
+                : "Not available on this server"}
             </p>
           </div>
           <div className="p-6">
