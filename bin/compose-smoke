@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# First-run smoke test of the Docker Compose self-host path. Run it before each
+# release tag (see "Releasing" in CONTRIBUTING.md). It is not run in CI.
+#
+# It builds the image from this checkout with the real docker-compose.yml, starts
+# it as its own Compose project on a free port, and then over HTTP:
+#   1. waits for /up to return 200
+#   2. signs up the first user
+#   3. creates the first organization
+#   4. posts a message in its General channel
+#   5. invites a member with no SMTP configured and checks it does not fail
+#
+# It only ever touches its own Compose project: on exit it runs `down -v --rmi all`
+# with its own -p name, which removes its containers, its volume and its image.
+# It never prunes images, volumes or the shared build cache.
+#
+# Usage: bin/compose-smoke
+#   PARLETTO_PORT=3456 bin/compose-smoke    pick the host port (default: first free from 3100)
+#   KEEP=1 bin/compose-smoke                leave it running to poke at (tear down by hand)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+project="pcore77-smoke-$$"
+image="$project:smoke"
+
+for tool in docker curl jq openssl; do
+  command -v "$tool" >/dev/null || { echo "compose-smoke: $tool is required" >&2; exit 1; }
+done
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { printf '\nFAIL: %s\n' "$*" >&2; exit 1; }
+
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+if [ -z "${PARLETTO_PORT:-}" ]; then
+  PARLETTO_PORT=3100
+  while port_in_use "$PARLETTO_PORT"; do
+    PARLETTO_PORT=$((PARLETTO_PORT + 1))
+    [ "$PARLETTO_PORT" -lt 3200 ] || fail "no free port in 3100-3199; set PARLETTO_PORT"
+  done
+elif port_in_use "$PARLETTO_PORT"; then
+  fail "port $PARLETTO_PORT is already in use"
+fi
+export PARLETTO_PORT
+base="http://localhost:$PARLETTO_PORT"
+
+workdir="$(mktemp -d)"
+env_file="$workdir/env"
+override="$workdir/compose.smoke.yml"
+cookies="$workdir/cookies"
+
+compose() { docker compose -p "$project" -f docker-compose.yml -f "$override" "$@"; }
+
+cleanup() {
+  status=$?
+  if [ "${KEEP:-}" = "1" ]; then
+    printf '\nKEEP=1: left %s running on %s. Tear it down with:\n' "$project" "$base"
+    printf '  docker compose -p %s -f docker-compose.yml -f %s down -v --rmi all\n' "$project" "$override"
+    exit "$status"
+  fi
+  step "Tearing down $project"
+  if [ "$status" -ne 0 ]; then
+    compose logs --no-color --tail 80 web || true
+  fi
+  compose down -v --rmi all --remove-orphans || true
+  rm -rf "$workdir"
+  if [ "$status" -eq 0 ]; then
+    printf '\nPASS: compose first-run smoke test\n'
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+step "Writing env file from .env.example (no SMTP)"
+cp .env.example "$env_file"
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> "$env_file"
+if grep -Eq '^[[:space:]]*SMTP_' "$env_file"; then
+  fail ".env.example sets SMTP_* variables; the no-mail check needs them unset"
+fi
+
+# Tag the build with the project name so it never overwrites a pulled
+# ghcr.io/grafficmedia/parletto-core:latest, and read the temp env file
+# instead of a developer's .env.
+cat > "$override" <<YAML
+services:
+  web:
+    image: $image
+    pull_policy: build
+    env_file: !override
+      - $env_file
+YAML
+
+step "Building and starting $project on port $PARLETTO_PORT"
+compose up -d --build
+
+step "Waiting for $base/up"
+for _ in $(seq 1 90); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$base/up" || true)"
+  [ "$code" = "200" ] && break
+  sleep 2
+done
+[ "$code" = "200" ] || fail "/up returned $code after 180s"
+echo "/up returned 200"
+
+# The CSRF token lives in the session, so read it from a page with the same cookie jar.
+csrf_token() {
+  curl -fsS -b "$cookies" -c "$cookies" "$base$1" \
+    | sed -n 's/.*<meta name="csrf-token" content="\([^"]*\)".*/\1/p'
+}
+
+# request METHOD PATH [JSON] [CSRF] -> prints the body, sets $http_status
+request() {
+  local out="$workdir/response"
+  local args=(-sS -o "$out" -w '%{http_code}' -b "$cookies" -c "$cookies"
+    -X "$1" -H 'Accept: application/json' -H 'Content-Type: application/json')
+  [ -n "${3:-}" ] && args+=(--data "$3")
+  [ -n "${4:-}" ] && args+=(-H "X-CSRF-Token: $4")
+  http_status="$(curl "${args[@]}" "$base$2")"
+  body="$(cat "$out")"
+}
+
+expect() {
+  [ "$http_status" = "$1" ] || fail "$2: expected HTTP $1, got $http_status: $body"
+  echo "$2: HTTP $http_status"
+}
+
+step "Signing up the first user"
+email="owner-$$@example.com"
+token="$(csrf_token /signup)"
+[ -n "$token" ] || fail "no CSRF token on /signup"
+request POST /users "$(jq -n --arg email "$email" \
+  '{user: {name: "Smoke Owner", email: $email, password: "smoke-test-password", password_confirmation: "smoke-test-password"}}')" "$token"
+expect 200 "POST /users"
+[ "$(jq -r .success <<<"$body")" = "true" ] || fail "sign-up did not succeed: $body"
+
+step "Creating the first organization"
+token="$(csrf_token /onboarding/organizations/create)"
+[ -n "$token" ] || fail "no CSRF token on /onboarding/organizations/create"
+request POST /onboarding/organizations/create '{"organization": {"name": "Smoke Org"}}' "$token"
+expect 200 "POST /onboarding/organizations/create"
+org_id="$(jq -r .organization.id <<<"$body")"
+[ "$org_id" != "null" ] || fail "no organization id in response: $body"
+echo "organization id $org_id"
+
+step "Posting a message in General"
+request GET /api/v1/channels
+expect 200 "GET /api/v1/channels"
+channel_id="$(jq -r '.channels[] | select(.name == "General") | .id' <<<"$body")"
+[ -n "$channel_id" ] || fail "no General channel: $body"
+request POST "/api/v1/channels/$channel_id/messages" '{"message": {"content": "Hello from compose-smoke"}}'
+expect 200 "POST /api/v1/channels/$channel_id/messages"
+request GET "/api/v1/channels/$channel_id/messages"
+expect 200 "GET /api/v1/channels/$channel_id/messages"
+jq -e 'any(.. | strings; contains("Hello from compose-smoke"))' <<<"$body" >/dev/null \
+  || fail "posted message not listed: $body"
+echo "message is listed in General"
+
+step "Inviting a member with no SMTP configured"
+request POST "/api/v1/organizations/$org_id/invite_member" \
+  '{"organization_invitation": {"email": "invitee@example.com"}}'
+expect 200 "POST /api/v1/organizations/$org_id/invite_member"
+[ "$(jq -r .email_sent <<<"$body")" = "false" ] || fail "expected email_sent false: $body"
+echo "email_sent false: $(jq -r .message <<<"$body")"
