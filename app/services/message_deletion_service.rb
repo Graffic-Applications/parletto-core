@@ -20,6 +20,9 @@ class MessageDeletionService
     @message.update_column(:deleted_at, Time.current)
     @message.reload
 
+    # Its files are already refused by OrganizationFileAccess; this removes them
+    PurgeMessageAttachmentsJob.perform_later(@message)
+
     # Broadcast the deletion
     broadcast_deletion
 
