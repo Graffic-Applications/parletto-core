@@ -40,7 +40,7 @@ class PresignedUrlService
   # Worker reads R2 objects without it (see ActiveStorageUploadService and FilesController).
   # Fall back to the database key for blobs stored under it.
   def self.storage_key_for(blob)
-    stripped = blob.key.sub(%r{\A(?:organizations|users)/}, "")
+    stripped = StrippedStorageKey.for(blob.key)
     return blob.key if stripped == blob.key
 
     blob.service.exist?(stripped) ? stripped : blob.key
