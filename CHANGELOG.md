@@ -14,8 +14,11 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - The browser tab shows your unread message count: the title is prefixed with "(N) " and the favicon gets a red dot. Both clear once everything is read.
 - An organization dashboard on the landing page (`/`, `/channels`, `/organizations/:id`) instead of an automatic jump to #General. It has three widgets: unread channels and DMs (muted ones are left out), your recent mentions, and the threads you're in, newest reply first. Each entry links to its channel or thread, and the widgets refresh when new messages, mentions or thread replies arrive. The data comes from a new `GET /api/v1/dashboard` endpoint. Owner-customizable widgets come later.
 
+- SMTP can be configured with environment variables (`SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTHENTICATION`, `SMTP_FROM`), so docker compose installs no longer need encrypted credentials to send email. Each variable takes precedence over the matching `smtp` credentials key. They are listed, commented out, in `.env.example`.
+
 ### Changed
 
+- Without SMTP configured, production no longer falls back to SendGrid with no login. It logs one warning at boot and sends no email. Inviting a member still creates the invitation and shows the sign-up link to share, and the forgot-password screen says email is not configured instead of failing.
 - Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
 
 ## [0.1.2] - 2026-10-22
