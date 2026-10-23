@@ -290,6 +290,11 @@ module Api
       def edit_history
         message = @channel.messages.find(params[:id])
 
+        # Like show: only the author and organization owners may read a deleted message
+        if message.deleted? && !(message.user_id == current_user.id || current_user.owner_of?(current_organization))
+          return not_found
+        end
+
         edits = message.message_edits.ordered
 
         # Process content using helper (handles attachments and mentions)

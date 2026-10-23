@@ -336,8 +336,8 @@ module Api
       end
 
       def message_json(message)
-        MessagePresenter.present(message, organization: current_organization,
-          include_deleted: false, include_reactions: false)
+        # Keeps the deleted flag so a deleted message's empty content reads as a tombstone
+        MessagePresenter.present(message, organization: current_organization, include_reactions: false)
       end
 
       def load_channel_messages(channel)
