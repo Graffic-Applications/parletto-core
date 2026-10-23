@@ -58,6 +58,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   });
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
+  // A deleted root takes no new replies; its existing replies stay readable
+  const [rootDeleted, setRootDeleted] = useState(!!rootMessage.deleted);
   const isMobile = window.innerWidth < 768;
 
   // useMessages only reads initialMessages on mount; when another thread is
@@ -65,6 +67,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   useEffect(() => {
     setReplies(initialReplies);
   }, [initialReplies, setReplies]);
+
+  useEffect(() => {
+    setRootDeleted(!!rootMessage.deleted);
+  }, [rootMessage.id, rootMessage.deleted]);
 
   const { panelWidth } = useThreadPanelResize({ panelRef, isMobile });
   useThreadPanelUrl({ channelId, rootMessageId: rootMessage.id });
@@ -114,6 +120,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       // Handle reaction updates (for replies and root message)
       handleReactionUpdate(data);
       handleLinkPreview(data);
+
+      if (
+        data.type === "message_delete" &&
+        data.channel_id === channelId &&
+        data.message_id === rootMessage.id
+      ) {
+        setRootDeleted(true);
+      }
 
       // Handle new thread replies (specific to ThreadPanel)
       if (
@@ -195,15 +209,24 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         deleteReply={deleteReply}
       />
 
-      <ThreadReplyForm
-        channelId={channelId}
-        rootMessageId={rootMessage.id}
-        organizationId={organizationId}
-        formRef={formRef}
-        repliesContainerRef={repliesContainerRef}
-        onReplyAdded={onReplyAdded || (() => {})}
-        setReplies={setReplies}
-      />
+      {rootDeleted ? (
+        <p
+          data-testid="thread-closed-note"
+          className="border-t border-gray-200 px-4 py-3 text-sm text-gray-500 shrink-0"
+        >
+          This message was deleted, so the thread is closed to new replies.
+        </p>
+      ) : (
+        <ThreadReplyForm
+          channelId={channelId}
+          rootMessageId={rootMessage.id}
+          organizationId={organizationId}
+          formRef={formRef}
+          repliesContainerRef={repliesContainerRef}
+          onReplyAdded={onReplyAdded || (() => {})}
+          setReplies={setReplies}
+        />
+      )}
 
       <ImageDialog
         imageUrl={selectedImageUrl}

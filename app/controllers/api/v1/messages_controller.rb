@@ -226,6 +226,9 @@ module Api
           root_message = root_message.thread_root_or_self
         end
 
+        # A deleted root can't take new replies; its existing replies stay readable
+        return not_found if root_message.deleted?
+
         message = Message.new(message_params)
         result = ThreadReplyService.create(
           message: message,
