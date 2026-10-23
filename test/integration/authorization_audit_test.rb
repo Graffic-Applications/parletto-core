@@ -198,13 +198,27 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
       content: %(<div>file</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
   end
 
-  test "files of another organization are hidden from the files API" do
+  test "files of another organization are hidden from the files endpoints" do
     blob = upload_file(organization: @other_organization)
 
     log_in_as @outsider
-    get "/api/v1/organizations/#{@organization.id}/files/download", params: { id: blob.id }, as: :json
+    get "/organizations/#{@organization.id}/files/download", params: { key: blob.key }, as: :json
     assert_response :not_found
 
+    delete "/organizations/#{@organization.id}/files/#{blob.id}", as: :json
+    assert_response :not_found
+    assert ActiveStorage::Blob.exists?(blob.id)
+  end
+
+  test "the unused files API is gone" do
+    blob = upload_file
+
+    log_in_as @user
+    post "/api/v1/organizations/#{@organization.id}/files",
+      params: { file: fixture_file_upload("avatar.png", "image/png") }, headers: { "Accept" => "application/json" }
+    assert_response :not_found
+    get "/api/v1/organizations/#{@organization.id}/files/download", params: { id: blob.id }, as: :json
+    assert_response :not_found
     delete "/api/v1/organizations/#{@organization.id}/files/#{blob.id}", as: :json
     assert_response :not_found
     assert ActiveStorage::Blob.exists?(blob.id)
@@ -216,13 +230,7 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
       embed(blob, channel)
 
       assert_hidden do
-        get "/api/v1/organizations/#{@organization.id}/files/download", params: { id: blob.id }, as: :json
-      end
-      assert_hidden do
         get "/organizations/#{@organization.id}/files/download", params: { key: blob.key }, as: :json
-      end
-      assert_hidden do
-        get "/organizations/#{@organization.id}/files/download", params: { sgid: blob.to_sgid.to_s }, as: :json
       end
     end
   end
@@ -234,8 +242,6 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     [ @outsider, @member, @user ].each do |user|
       log_in_as user
       delete "/organizations/#{@organization.id}/files/#{blob.id}", as: :json
-      assert_response :not_found
-      delete "/api/v1/organizations/#{@organization.id}/files/#{blob.id}", as: :json
       assert_response :not_found
     end
     assert ActiveStorage::Blob.exists?(blob.id)
@@ -281,6 +287,20 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
       params: { icon: fixture_file_upload("avatar.png", "image/png") }, headers: { "Accept" => "application/json" }
     assert_response :not_found
     assert_not @other_organization.reload.icon.attached?
+  end
+
+  test "switching to another organization on the web endpoint is not found" do
+    log_in_as @outsider
+    other_name = @other_organization.name
+
+    patch "/organizations/#{@other_organization.id}/switch", as: :json
+    assert_response :not_found
+    assert_not_includes response.body, other_name
+    assert_not_equal @other_organization.id, session[:current_organization_id]
+
+    patch "/organizations/#{@other_organization.id}/switch"
+    assert_response :redirect
+    assert_not_equal @other_organization.id, session[:current_organization_id]
   end
 
   test "only owners can change the organization icon" do

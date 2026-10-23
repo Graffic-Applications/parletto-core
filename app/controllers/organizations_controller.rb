@@ -1,6 +1,7 @@
 class OrganizationsController < ApplicationController
   before_action :require_login
-  before_action :set_organization, only: [ :show, :switch ]
+  before_action :set_organization, only: [ :show ]
+  before_action :set_member_organization, only: [ :switch ]
   before_action :require_organization_membership, only: [ :show ]
 
   def new
@@ -45,13 +46,9 @@ class OrganizationsController < ApplicationController
   end
 
   def switch
-    if current_user.member_of?(@organization)
-      remember_current_organization(@organization)
-      session.delete(:last_channel_id) # Clear last channel when switching organizations
-      flash[:success] = "Switched to #{@organization.name}"
-    else
-      flash[:danger] = "You don't have access to this organization."
-    end
+    remember_current_organization(@organization)
+    session.delete(:last_channel_id) # Clear last channel when switching organizations
+    flash[:success] = "Switched to #{@organization.name}"
 
     respond_to do |format|
       format.html { redirect_to channels_path }
@@ -63,6 +60,12 @@ class OrganizationsController < ApplicationController
 
   def set_organization
     @organization = Organization.find(params[:id])
+  end
+
+  # Organizations the user doesn't belong to are not found, so their details
+  # aren't returned and their existence isn't confirmed
+  def set_member_organization
+    @organization = current_user.organizations.find(params[:id])
   end
 
   def organization_params

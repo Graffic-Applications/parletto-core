@@ -114,11 +114,6 @@ Rails.application.routes.draw do
           delete "members/:user_id", to: "organizations#remove_member", as: "remove_member"
           patch "members/:user_id", to: "organizations#update_member_role", as: "update_member_role"
         end
-        resources :files, only: [ :create, :destroy ] do
-          collection do
-            get :download
-          end
-        end
       end
 
       resources :channels, only: [ :index, :show, :create, :update, :destroy ] do

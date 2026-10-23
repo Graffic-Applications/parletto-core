@@ -95,25 +95,17 @@ class FilesController < ApplicationController
   end
 
   # GET /organizations/:organization_id/files/download
-  # Generates a CDN URL for a file identified by SGID or blob key
+  # Generates a CDN URL for a file identified by its blob key
   def download
-    sgid = params[:sgid]
     blob_key = params[:key]
 
-    unless sgid || blob_key
-      return render_error(errors: "SGID or key parameter is required", status: :unprocessable_entity)
+    unless blob_key
+      return render_error(errors: "Key parameter is required", status: :unprocessable_entity)
     end
 
     begin
-      blob = if sgid
-        # Find blob from SGID (for new attachments)
-        GlobalID::Locator.locate_signed(sgid, for: "ActiveStorage::Blob")
-      else
-        # Find blob by key (for old attachments without SGID)
-        # Try the key as-is first (handles full keys: organizations/{org_id}/files/...)
-        blob = ActiveStorage::Blob.find_by(key: blob_key)
-        blob
-      end
+      # Full keys only: organizations/{org_id}/files/...
+      blob = ActiveStorage::Blob.find_by(key: blob_key)
 
       unless blob
         return render_error(errors: "File not found", status: :not_found)
@@ -133,8 +125,6 @@ class FilesController < ApplicationController
       end
 
       render json: { success: true, url: url[:url] }, status: :ok
-    rescue ActiveSupport::MessageVerifier::InvalidSignature
-      render_error(errors: "Invalid file identifier", status: :bad_request)
     rescue StandardError => e
       Rails.logger.error "File download URL generation failed: #{e.message}"
       Rails.logger.error e.backtrace.join("\n")
