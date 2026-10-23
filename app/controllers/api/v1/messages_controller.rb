@@ -60,6 +60,9 @@ module Api
       def update
         message = @channel.messages.find(params[:id])
 
+        # A deleted message is gone for editing, even for its author
+        return not_found if message.deleted?
+
         result = MessageEditService.update(
           message: message,
           params: message_params,
