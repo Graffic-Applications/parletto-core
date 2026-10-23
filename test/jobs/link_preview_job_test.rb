@@ -114,6 +114,24 @@ class LinkPreviewJobTest < ActiveSupport::TestCase
 
     users, _payload = broadcasts.sole
     assert_equal [ @user ], users
+    assert_not_includes users, @other, "an org member outside the private channel gets no link_preview"
+  end
+
+  test "only broadcasts a DM's preview to its participants" do
+    outsider = create_user("link-preview-outsider@example.com", "Outsider")
+    OrganizationMembership.create!(user: outsider, organization: @organization, role: "member")
+    dm = Channel.create!(organization: @organization, created_by: @user, kind: :dm)
+    @created_objects << dm
+    ChannelMembership.create!(channel: dm, user: @user)
+    ChannelMembership.create!(channel: dm, user: @other)
+    message = create_message(%(<div>https://example.com/post</div>), channel: dm)
+
+    broadcasts, _fetched = perform_job(message)
+
+    users, payload = broadcasts.sole
+    assert_equal "link_preview", payload[:type]
+    assert_equal [ @user, @other ].map(&:id).sort, users.map(&:id).sort
+    assert_not_includes users, outsider, "an org member outside the DM gets no link_preview"
   end
 
   test "creating a message with a link enqueues the job" do
