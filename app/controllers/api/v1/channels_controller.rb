@@ -151,9 +151,10 @@ module Api
         last_read_at = membership.last_read_at
         load_channel_messages(@channel)
 
-        # Lets the UI hide "Add people" where PATCH member_ids would be refused
+        # Lets the UI hide "Add people" and "Rename channel" where PATCH would refuse them
         channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
-          .merge(can_add_members: @channel.can_be_edited_by?(current_user))
+          .merge(can_add_members: @channel.can_be_edited_by?(current_user),
+                 can_rename: @channel.can_be_renamed_by?(current_user))
 
         render json: {
           channel: channel,
@@ -211,6 +212,8 @@ module Api
         if attributes.present? && !@channel.update(attributes)
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
         end
+
+        broadcast_channel_updated(@channel) if @channel.saved_change_to_name?
 
         render json: { success: true, channel: channel_json(@channel) }
       end
@@ -439,6 +442,21 @@ module Api
 
           NotificationBroadcaster.deliver(user: user, payload: payload)
         end
+      end
+
+      # Tells everyone who can see the channel that it was renamed, so their
+      # sidebar and channel header pick up the new name without a reload
+      def broadcast_channel_updated(channel)
+        NotificationBroadcaster.deliver_to_users(
+          users: channel.broadcast_recipients,
+          payload: {
+            type: "channel_updated",
+            channel_id: channel.id,
+            channel_name: channel.name,
+            channel_kind: channel.kind,
+            organization_id: channel.organization_id
+          }
+        )
       end
     end
   end

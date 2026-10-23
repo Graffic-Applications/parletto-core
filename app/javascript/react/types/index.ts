@@ -104,6 +104,8 @@ export interface ChannelWithMembership extends Channel {
   membership?: ChannelMembership;
   // Whether the current user may add members (see Channel#can_be_edited_by?)
   can_add_members?: boolean;
+  // Same, minus the General channel, which keeps its name
+  can_rename?: boolean;
   last_read_at?: string;
   unread_count?: number;
 }

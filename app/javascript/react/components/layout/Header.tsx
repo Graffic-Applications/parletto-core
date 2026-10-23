@@ -10,6 +10,7 @@ import {
   AtSign,
   Users,
   UserPlus,
+  Pencil,
 } from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -23,6 +24,7 @@ interface HeaderProps {
   onDelete?: () => void;
   onShowMembers?: () => void;
   onAddPeople?: () => void;
+  onRename?: () => void;
   isMuted?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
@@ -59,6 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   onDelete,
   onShowMembers,
   onAddPeople,
+  onRename,
   isMuted = false,
   canDelete = false,
   onBack,
@@ -125,6 +128,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <UserPlus className="w-4 h-4" />
               Add people
+            </button>
+          )}
+
+          {/* Rename action - never for DMs, which have no name of their own */}
+          {!isDM && onRename && (
+            <button
+              onClick={onRename}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <Pencil className="w-4 h-4" />
+              Rename channel
             </button>
           )}
 

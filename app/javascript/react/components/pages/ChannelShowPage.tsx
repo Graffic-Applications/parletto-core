@@ -13,6 +13,7 @@ import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
+import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
@@ -42,6 +43,7 @@ export const ChannelShowPage: React.FC = () => {
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
+  const [showRenameDialog, setShowRenameDialog] = useState(false);
 
   const {
     data: channelData,
@@ -154,6 +156,8 @@ export const ChannelShowPage: React.FC = () => {
   const canDelete = channel ? channel.name !== "General" && isOwner : false;
   // The server decides: never for DMs, creator or owner for private channels
   const canAddPeople = !!channel?.can_add_members;
+  // Same, but the General channel keeps its name
+  const canRename = !!channel?.can_rename;
 
   // Only fetched while one of the dialogs needs it (shared with the members
   // dialog's query)
@@ -315,6 +319,7 @@ export const ChannelShowPage: React.FC = () => {
         onDelete={() => setShowChoiceDialog(true)}
         onShowMembers={() => setShowMembersDialog(true)}
         onAddPeople={canAddPeople ? openAddPeople : undefined}
+        onRename={canRename ? () => setShowRenameDialog(true) : undefined}
         isMuted={isMuted}
         canDelete={canDelete}
         onBack={() => {
@@ -327,6 +332,31 @@ export const ChannelShowPage: React.FC = () => {
         channelId={channelId}
         onAddPeople={canAddPeople ? openAddPeople : undefined}
       />
+      {/* Only mounted where renaming is allowed: a DM has no name to edit */}
+      {canRename && (
+        <RenameChannelDialog
+          isOpen={showRenameDialog}
+          onClose={() => setShowRenameDialog(false)}
+          channelId={channelId}
+          currentName={channel.name}
+          onNotFound={(error) => reportChannelNotFound(error, channelId)}
+          onRenamed={(renamed) => {
+            queryClient.setQueryData<typeof channelData>(
+              ["channel", channelId],
+              (current) =>
+                current && {
+                  ...current,
+                  channel: { ...current.channel, name: renamed.name },
+                }
+            );
+            queryClient.invalidateQueries({
+              queryKey: ["channels", currentOrganization?.id],
+            });
+            setShowRenameDialog(false);
+            toast.success(`Channel renamed to ${renamed.name}`);
+          }}
+        />
+      )}
       <AddPeopleToChannelDialog
         showAddMembersDialog={showAddPeopleDialog}
         setShowAddMembersDialog={setShowAddPeopleDialog}
