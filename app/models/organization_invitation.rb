@@ -39,7 +39,6 @@ class OrganizationInvitation < ApplicationRecord
     return false if accepted?
 
     update!(expires_at: 7.days.from_now)
-    OrganizationInvitationMailer.invitation_email(self).deliver_now if ApplicationMailer.configured?
     true
   end
 

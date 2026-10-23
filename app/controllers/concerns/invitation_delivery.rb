@@ -1,8 +1,16 @@
-# Emails organization invitations when mail is configured. Without SMTP the
-# invitation is still saved, and invitees join by signing up (or logging in)
-# with the invited address, so the owner is told to share the sign-up link.
+require "net/smtp"
+
+# Emails organization invitations when mail is configured. Without SMTP, or
+# when the SMTP server refuses the message, the invitation is still saved, and
+# invitees join by signing up (or logging in) with the invited address, so the
+# owner is told to share the sign-up link.
 module InvitationDelivery
   extend ActiveSupport::Concern
+
+  # Failures talking to the SMTP server. Anything else is a bug and still raises.
+  DELIVERY_ERRORS = [
+    Net::SMTPError, Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError
+  ].freeze
 
   private
 
@@ -12,10 +20,15 @@ module InvitationDelivery
 
     OrganizationInvitationMailer.invitation_email(invitation).deliver_now
     true
+  rescue *DELIVERY_ERRORS => e
+    Rails.logger.error("Invitation email for invitation #{invitation.id} could not be sent: #{e.class}")
+    Rails.error.report(e, handled: true, context: { invitation_id: invitation.id })
+    @invitation_delivery_failed = true
+    false
   end
 
   def invitation_not_emailed_message(invitation)
-    "#{ApplicationMailer::NOT_CONFIGURED_MESSAGE} No invitation email was sent. " \
-      "Ask #{invitation.email} to sign up at #{signup_url(invitation_token: invitation.token)} (or log in) with that email address to join."
+    reason = @invitation_delivery_failed ? "The invitation email could not be sent." : "#{ApplicationMailer::NOT_CONFIGURED_MESSAGE} No invitation email was sent."
+    "#{reason} Ask #{invitation.email} to sign up at #{signup_url(invitation_token: invitation.token)} (or log in) with that email address to join."
   end
 end
