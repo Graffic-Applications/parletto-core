@@ -23,7 +23,23 @@ class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
     find("#{UPLOADED_FIGURE} .attachment-delete").click
 
     assert_no_selector "trix-editor figure"
+    # PCORE-120: it must leave Trix's document too, or the next render brings it back
+    sleep 1
+    assert_no_selector "trix-editor figure", wait: 0
+    assert_equal 0, evaluate_script(%(document.querySelector("trix-editor").editor.getDocument().getAttachments().length))
     wait_until { !ActiveStorage::Blob.exists?(blob.id) }
+  end
+
+  test "undo after the x brings the image back and keeps the upload" do
+    blob = insert_image
+    find("#{UPLOADED_FIGURE} .attachment-delete").click
+    assert_no_selector "trix-editor figure"
+
+    page.execute_script(%(document.querySelector("trix-editor").editor.undo()))
+
+    assert_selector UPLOADED_FIGURE
+    sleep 6 # past the undo window
+    assert ActiveStorage::Blob.exists?(blob.id)
   end
 
   test "Backspace removes a pending image and deletes the upload" do
