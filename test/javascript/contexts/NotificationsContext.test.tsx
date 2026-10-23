@@ -15,10 +15,6 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: mockUser }),
 }));
 
-jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
-  useOrganization: () => ({ currentOrganization: { id: 1 } }),
-}));
-
 const create = jest.fn();
 const unsubscribe = jest.fn();
 
@@ -100,5 +96,54 @@ describe("NotificationsProvider", () => {
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(disconnectConsumer).toHaveBeenCalledTimes(1);
+  });
+
+  describe("new_channel (PCORE-112)", () => {
+    const receive = (data: Record<string, unknown>) => {
+      const { received } = create.mock.calls[0][1];
+      act(() => received(data));
+    };
+
+    it("refreshes the DM list for every organization", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      mockUser = { id: 1 };
+      render();
+
+      receive({ type: "new_channel", channel_id: 5, channel_kind: "dm", organization_id: 1 });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["directMessages"] });
+      invalidate.mockRestore();
+    });
+
+    it("refreshes the channel list for a public or private channel", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      mockUser = { id: 1 };
+      render();
+
+      receive({ type: "new_channel", channel_id: 6, channel_kind: "private_channel", organization_id: 1 });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["channels"] });
+      invalidate.mockRestore();
+    });
+
+    it("matches the sidebar's organization-scoped query keys", async () => {
+      const client = new QueryClient();
+      const fetchDMs = jest.fn().mockResolvedValue([]);
+      await client.prefetchQuery({ queryKey: ["directMessages", 1], queryFn: fetchDMs });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <NotificationsProvider>
+              <div />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+
+      receive({ type: "new_channel", channel_id: 5, channel_kind: "dm", organization_id: 1 });
+
+      expect(client.getQueryState(["directMessages", 1])?.isInvalidated).toBe(true);
+    });
   });
 });
