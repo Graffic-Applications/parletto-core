@@ -77,7 +77,7 @@ By default anyone who can reach the server can create an account and an organiza
 - Only users who own an organization, and the first account, can create organizations. Invited members cannot start their own.
 - People who already have an account log in as usual, and existing accounts keep working.
 
-Any value other than `open` or `invite_only` stops the app at boot, so a typo cannot leave sign-up open.
+Any value other than `open` or `invite_only` stops the app at boot, so a typo cannot leave sign-up open. Compose keeps restarting the container, and each attempt logs one line to `docker compose logs web`, for example `PARLETTO_SIGNUP must be open or invite_only, got "closed". Fix it in .env (or -e) and restart.` Fix the value in `.env` and run `docker compose up -d`.
 
 ## Email (SMTP)
 
@@ -251,6 +251,7 @@ If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypa
 
 **Container exits on boot.** Check `docker logs parletto`.
 - `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: with Compose and no credentials, `SECRET_KEY_BASE` is missing from `.env`. With credentials, the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
+- `PARLETTO_SIGNUP must be open or invite_only`: fix the value in `.env` (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)).
 
 **Signed out immediately or sign-in does not stick.** Cookies are `Secure`, so you need HTTPS everywhere except `localhost`, unless `DISABLE_SSL=true`. Check that TLS is set up and that your proxy sends `X-Forwarded-Proto: https`.
 
