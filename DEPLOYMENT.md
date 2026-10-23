@@ -53,7 +53,7 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 Email is used for organization invitations and password resets. The app runs without it. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
 - **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
-- **Password resets** cannot be done by the user. The forgot-password screen says email is not configured. An administrator can set a new password from a console, for example `docker compose exec web bin/rails runner 'User.find_by!(email: "ana@example.com").update!(password: "a-new-password")'`.
+- **Password resets** cannot be done by the user. The forgot-password screen says email is not configured and to ask the person who runs the server. That person runs `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com` (or `docker exec parletto ...` with `docker run`). This signs the user out everywhere and prints a one-time reset link, valid for 15 minutes, to send them. Add `BASE_URL=https://chat.example.com` if `ACTION_MAILER_HOST` is not set. See [Reset a user's password](README.md#reset-a-users-password).
 
 Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.
 
