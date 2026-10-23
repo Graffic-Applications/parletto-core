@@ -315,6 +315,8 @@ describe("ChannelShowPage message link", () => {
       target_thread_root_id: 10,
     });
     await renderAt("/organizations/1/channels/1/threads/10?message=11");
+    // PCORE-131: the thread was opened from the linked reply
+    expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
 
     const jump = Array.from(container.querySelectorAll("button")).find(
       (b) => b.textContent === "Jump to latest messages"
@@ -324,6 +326,11 @@ describe("ChannelShowPage message link", () => {
 
     expect(location().url).toBe("/organizations/1/channels/1/threads/10");
     expect(location().navigationType).toBe("REPLACE");
+    expect(index).toHaveBeenCalledWith(1, undefined);
+    // Dropping ?message= doesn't reload the open thread
+    expect(thread).toHaveBeenCalledTimes(1);
+    const panel = document.querySelector<HTMLElement>('[data-testid="thread-panel"]');
+    expect(panel?.dataset.rootId).toBe("10");
   });
 
   it("opens a reply's thread and highlights the reply", async () => {
@@ -339,7 +346,7 @@ describe("ChannelShowPage message link", () => {
 
     await renderAt("/organizations/1/channels/1?message=12");
 
-    expect(thread).toHaveBeenCalledWith(1, 10);
+    expect(thread).toHaveBeenCalledWith(1, 10, { around: 12 });
     const panel = document.querySelector<HTMLElement>('[data-testid="thread-panel"]');
     expect(panel?.dataset.rootId).toBe("10");
     await waitForHighlight();
@@ -361,6 +368,8 @@ describe("ChannelShowPage message link", () => {
 
     await waitForHighlight();
     expect(thread).toHaveBeenCalledTimes(1);
+    // PCORE-131: the thread loads from the linked reply, wherever it is
+    expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
     expect(highlighted()).toEqual(["11"]);
   });
 

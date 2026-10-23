@@ -65,6 +65,8 @@ interface LinkTarget {
 interface ThreadPanelState {
   rootMessage: MessageType;
   replies: MessageType[];
+  hasMoreReplies: boolean;
+  oldestReplyId: number | null;
 }
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
@@ -206,8 +208,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       openThread: handleViewThread,
     }));
 
-    // Handle opening thread panel
-    const handleViewThread = async (messageId: number) => {
+    // Handle opening thread panel. linkedReplyId (a message link to a reply)
+    // loads the replies from that one onwards, however far back it is.
+    const handleViewThread = async (
+      messageId: number,
+      linkedReplyId?: number,
+    ) => {
       const requestId = ++threadRequestRef.current;
       try {
         // Ensure asset cookie is set before loading thread (which includes root message and replies)
@@ -215,7 +221,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         await issueAssetCookie();
         // The thread endpoint returns the root message itself, so this works even
         // when the root is older than the loaded page of channel messages
-        const response = await messagesService.thread(channelId, messageId);
+        const response = linkedReplyId
+          ? await messagesService.thread(channelId, messageId, {
+              around: linkedReplyId,
+            })
+          : await messagesService.thread(channelId, messageId);
         if (requestId !== threadRequestRef.current) return;
         if (response.success && response.root_message && response.replies) {
           // Update context state
@@ -225,6 +235,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           setThreadPanelState({
             rootMessage: response.root_message,
             replies: response.replies,
+            hasMoreReplies: response.has_more,
+            oldestReplyId: response.oldest_id,
           });
         }
       } catch (error) {
@@ -245,7 +257,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // channel has loaded.
     useEffect(() => {
       if (threadRootId) {
-        handleViewThread(threadRootId);
+        handleViewThread(threadRootId, linkedMessageId);
       }
     }, [channelId, threadRootId]);
 
@@ -408,7 +420,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         ?.querySelector<HTMLElement>(`[data-message-id="${targetRootId}"]`)
         ?.scrollIntoView?.({ block: "center" });
       if (targetRootId !== threadRootId) {
-        handleViewThread(targetRootId);
+        handleViewThread(targetRootId, id);
       }
       return highlightMessage(id);
     }, [loading, linkTarget]);
@@ -599,6 +611,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               channelId={channelId}
               rootMessage={threadPanelState.rootMessage}
               replies={threadPanelState.replies}
+              hasMoreReplies={threadPanelState.hasMoreReplies}
+              oldestReplyId={threadPanelState.oldestReplyId}
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}

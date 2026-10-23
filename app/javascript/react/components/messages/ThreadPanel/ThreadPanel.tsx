@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Message } from "../../../types";
 import { messagesService } from "../../../lib/services/messages";
@@ -19,6 +25,9 @@ interface ThreadPanelProps {
   channelId: number;
   rootMessage: Message;
   replies: Message[];
+  // Older replies remain before oldestReplyId (the thread loads newest first)
+  hasMoreReplies?: boolean;
+  oldestReplyId?: number | null;
   currentUserId?: number;
   currentUserPhotoUrl?: string;
   organizationId: number;
@@ -30,6 +39,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   channelId,
   rootMessage,
   replies: initialReplies,
+  hasMoreReplies = false,
+  oldestReplyId = null,
   currentUserId,
   currentUserPhotoUrl,
   organizationId,
@@ -62,11 +73,61 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const [rootDeleted, setRootDeleted] = useState(!!rootMessage.deleted);
   const isMobile = window.innerWidth < 768;
 
+  const [hasMore, setHasMore] = useState(hasMoreReplies);
+  const [oldestId, setOldestId] = useState(oldestReplyId);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderRequestRef = useRef(0);
+  const prependScrollRef = useRef<{ height: number; top: number } | null>(
+    null
+  );
+
   // useMessages only reads initialMessages on mount; when another thread is
   // opened into this panel, replace the replies with the new thread's
   useEffect(() => {
     setReplies(initialReplies);
-  }, [initialReplies, setReplies]);
+    setHasMore(hasMoreReplies);
+    setOldestId(oldestReplyId);
+    setLoadingOlder(false);
+    olderRequestRef.current++;
+  }, [initialReplies, hasMoreReplies, oldestReplyId, setReplies]);
+
+  const loadOlderReplies = useCallback(async () => {
+    if (!oldestId || loadingOlder) return;
+    const requestId = ++olderRequestRef.current;
+    setLoadingOlder(true);
+    try {
+      const response = await messagesService.thread(channelId, rootMessage.id, {
+        beforeId: oldestId,
+      });
+      if (requestId !== olderRequestRef.current) return;
+      const container = repliesContainerRef.current;
+      if (container) {
+        prependScrollRef.current = {
+          height: container.scrollHeight,
+          top: container.scrollTop,
+        };
+      }
+      setReplies((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        return [...response.replies.filter((m) => !seen.has(m.id)), ...prev];
+      });
+      setHasMore(response.has_more);
+      setOldestId(response.oldest_id);
+    } catch (error) {
+      console.error("Failed to load older replies:", error);
+    } finally {
+      if (requestId === olderRequestRef.current) setLoadingOlder(false);
+    }
+  }, [channelId, rootMessage.id, oldestId, loadingOlder, setReplies]);
+
+  // Keep the replies in view where they were once older ones are prepended
+  useLayoutEffect(() => {
+    const saved = prependScrollRef.current;
+    const container = repliesContainerRef.current;
+    if (!saved || !container) return;
+    prependScrollRef.current = null;
+    container.scrollTop = saved.top + (container.scrollHeight - saved.height);
+  }, [replies]);
 
   useEffect(() => {
     setRootDeleted(!!rootMessage.deleted);
@@ -207,6 +268,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
         onEdit={handleEdit}
         deleteReply={deleteReply}
+        onLoadOlder={hasMore && oldestId ? loadOlderReplies : undefined}
+        loadingOlder={loadingOlder}
       />
 
       {rootDeleted ? (
