@@ -124,10 +124,48 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     channel = Channel.create!(name: "Private Channel", organization: @organization, kind: :private_channel)
     @created_objects << channel
 
-    assert_no_difference "channel.channel_memberships.count" do
+    ChannelMembership.create!(channel: channel, user: @user2)
+
+    assert_no_difference "ChannelMembership.count" do
       post join_api_v1_channel_path(channel), params: { format: :json }
     end
     assert_response :forbidden
+    assert_not ChannelMembership.exists?(channel: channel, user: @user)
+  end
+
+  test "should not join a DM the user is not in" do
+    user3 = create_user("test3-channels@example.com", "Test User Three")
+    @created_objects << OrganizationMembership.create!(user: user3, organization: @organization, role: "member")
+    dm = Channel.create!(organization: @organization, kind: :dm)
+    @created_objects << dm
+    ChannelMembership.create!(channel: dm, user: @user2)
+    ChannelMembership.create!(channel: dm, user: user3)
+
+    assert_no_difference "ChannelMembership.count" do
+      post join_api_v1_channel_path(dm), params: { format: :json }
+    end
+    assert_response :forbidden
+    assert_not ChannelMembership.exists?(channel: dm, user: @user)
+  end
+
+  test "should not join a deleted public channel" do
+    channel = Channel.create!(name: "Deleted Channel", organization: @organization, kind: :public_channel, deleted_at: Time.current)
+    @created_objects << channel
+
+    assert_no_difference "ChannelMembership.count" do
+      post join_api_v1_channel_path(channel), params: { format: :json }
+    end
+    assert_response :forbidden
+  end
+
+  test "should join an archived public channel" do
+    channel = Channel.create!(name: "Archived Channel", organization: @organization, kind: :public_channel, archived_at: Time.current)
+    @created_objects << channel
+
+    assert_difference "channel.channel_memberships.count", 1 do
+      post join_api_v1_channel_path(channel), params: { format: :json }
+    end
+    assert_response :success
   end
 
   test "should leave channel" do
