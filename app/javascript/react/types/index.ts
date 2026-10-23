@@ -173,3 +173,12 @@ export interface MessagesResponse {
   target_id?: number;
   target_thread_root_id?: number | null;
 }
+
+export interface ThreadResponse {
+  success: true;
+  root_message: Message;
+  // Oldest first; has_more says older replies remain before oldest_id
+  replies: Message[];
+  has_more: boolean;
+  oldest_id: number | null;
+}

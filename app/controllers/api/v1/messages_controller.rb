@@ -211,12 +211,21 @@ module Api
         unless root_message.thread_root_id.nil?
           root_message = root_message.thread_root_or_self
         end
-        replies = root_message.replies.includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ]).order(created_at: :asc).limit(THREAD_REPLIES_LIMIT)
+        # Newest first, like the channel index: a page is the newest
+        # THREAD_REPLIES_LIMIT replies, or those before before_id
+        base_scope = root_message.replies
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
+          .order(created_at: :desc, id: :desc)
+
+        page, has_more = thread_replies_page(base_scope)
+        replies = page.reverse
 
         render json: {
           success: true,
           root_message: message_json(root_message),
-          replies: replies.map { |m| message_json(m) }
+          replies: replies.map { |m| message_json(m) },
+          has_more: has_more,
+          oldest_id: replies.first&.id
         }
       end
 
@@ -370,6 +379,28 @@ module Api
           target_id: target.id,
           target_thread_root_id: target.thread_root_id
         }
+      end
+
+      # One page of thread replies, newest first, and whether older ones remain.
+      # around=:reply_id (a message link) runs from a few replies before that
+      # reply through the newest, so the panel stays contiguous with live
+      # replies; a reply outside this thread gets the newest page instead.
+      def thread_replies_page(base_scope)
+        if params[:around].present?
+          target = base_scope.find_by(id: params[:around])
+          if target
+            start = base_scope.where("id < ?", target.id).limit(MESSAGES_AROUND_HALF_PAGE).to_a.last || target
+            page = base_scope.where("id >= ?", start.id).to_a
+            if page.length > THREAD_REPLIES_LIMIT
+              return [ page, base_scope.where("id < ?", start.id).exists? ]
+            end
+          end
+        elsif params[:before_id].present?
+          base_scope = base_scope.where("id < ?", params[:before_id])
+        end
+
+        page = base_scope.limit(THREAD_REPLIES_LIMIT + 1).to_a
+        [ page.first(THREAD_REPLIES_LIMIT), page.length > THREAD_REPLIES_LIMIT ]
       end
 
       def broadcast_reaction_changes(message)
