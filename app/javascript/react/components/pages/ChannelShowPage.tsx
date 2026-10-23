@@ -332,28 +332,31 @@ export const ChannelShowPage: React.FC = () => {
         channelId={channelId}
         onAddPeople={canAddPeople ? openAddPeople : undefined}
       />
-      <RenameChannelDialog
-        isOpen={showRenameDialog}
-        onClose={() => setShowRenameDialog(false)}
-        channelId={channelId}
-        currentName={channel.name}
-        onNotFound={(error) => reportChannelNotFound(error, channelId)}
-        onRenamed={(renamed) => {
-          queryClient.setQueryData<typeof channelData>(
-            ["channel", channelId],
-            (current) =>
-              current && {
-                ...current,
-                channel: { ...current.channel, name: renamed.name },
-              }
-          );
-          queryClient.invalidateQueries({
-            queryKey: ["channels", currentOrganization?.id],
-          });
-          setShowRenameDialog(false);
-          toast.success(`Channel renamed to ${renamed.name}`);
-        }}
-      />
+      {/* Only mounted where renaming is allowed: a DM has no name to edit */}
+      {canRename && (
+        <RenameChannelDialog
+          isOpen={showRenameDialog}
+          onClose={() => setShowRenameDialog(false)}
+          channelId={channelId}
+          currentName={channel.name}
+          onNotFound={(error) => reportChannelNotFound(error, channelId)}
+          onRenamed={(renamed) => {
+            queryClient.setQueryData<typeof channelData>(
+              ["channel", channelId],
+              (current) =>
+                current && {
+                  ...current,
+                  channel: { ...current.channel, name: renamed.name },
+                }
+            );
+            queryClient.invalidateQueries({
+              queryKey: ["channels", currentOrganization?.id],
+            });
+            setShowRenameDialog(false);
+            toast.success(`Channel renamed to ${renamed.name}`);
+          }}
+        />
+      )}
       <AddPeopleToChannelDialog
         showAddMembersDialog={showAddPeopleDialog}
         setShowAddMembersDialog={setShowAddPeopleDialog}
