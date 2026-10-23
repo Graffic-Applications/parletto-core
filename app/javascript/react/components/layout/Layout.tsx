@@ -134,7 +134,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         headerAction: (
           <Link
             to={channelsNewPath}
-            className="text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2"
+            className="text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
             title="Search or create channel"
           >
             <Search className="w-4 h-4" />

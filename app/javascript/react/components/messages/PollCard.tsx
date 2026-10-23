@@ -135,7 +135,7 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
                     {isWinner && (
                       <Trophy className="w-3.5 h-3.5 shrink-0 text-parletto-plum" aria-label="Winner" />
                     )}
-                    {option.text}
+                    <span className="min-w-0">{option.text}</span>
                   </span>
                   <span className="shrink-0 text-xs text-gray-600">
                     {option.votes_count} · {percent}%
