@@ -16,6 +16,11 @@ class MessageEditService
       return Result.new(success: false, error: "You can only edit your own messages.")
     end
 
+    # Its files may already be purged, and re-parsing would notify mentioned users
+    if @message.deleted?
+      return Result.new(success: false, errors: [ "Deleted messages can't be edited." ])
+    end
+
     # The message text mirrors the poll question, so editing it would desync the two
     if @message.poll.present?
       return Result.new(success: false, errors: [ "Polls can't be edited." ])
