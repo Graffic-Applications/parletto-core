@@ -1,8 +1,10 @@
 class MessageCreationService
-  def self.create(params:, user:, channel:, organization:)
+  # Pass +poll+ (an unsaved Poll) to post it with the message in one save.
+  def self.create(params:, user:, channel:, organization:, poll: nil)
     message = Message.new(params)
     message.user = user
     message.channel = channel
+    message.poll = poll if poll
 
     # Verify user has access to this channel
     unless user.channel_memberships.exists?(channel: channel)

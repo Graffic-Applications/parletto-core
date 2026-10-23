@@ -146,6 +146,11 @@ Rails.application.routes.draw do
             get :edit_history
           end
         end
+        resources :polls, only: [ :create ] do
+          member do
+            post :vote
+          end
+        end
       end
 
       get "mentions", to: "mentions#index"
