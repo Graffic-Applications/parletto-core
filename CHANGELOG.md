@@ -54,6 +54,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Uploading a profile photo or organization icon no longer logs an `ActiveStorage::AnalyzeJob` `FileNotFoundError` and a failed Solid Queue job. These files are stored without the `users/` or `organizations/` prefix of their key, and stock Active Storage reads (analysis, `blob.download`, `blob.open`, variants) now look there first and fall back to the full key, on local disk and R2 alike. New uploads get their width and height recorded. The CI test job now installs libvips, which image analysis needs. (PCORE-115)
 - The remove (×) button on a pending image in the composer now really removes it. Before, the image disappeared and came back a moment later while its file was deleted on the server, so sending the message embedded a missing file. Undo brings the image back and keeps the file. (PCORE-120)
 - A deleted channel can no longer be acted on through the API. Listing members, renaming or adding people (`PATCH`), muting, archiving, unarchiving, joining, leaving and deleting it again now answer 404 like `GET /api/v1/channels/:id` does, instead of still changing the channel or its memberships.
 - Being added to a channel (on create, via Add People, or by joining in another tab) or having someone start a DM or group DM with you now adds it to your sidebar live; before, it only appeared after a reload. (PCORE-112)
