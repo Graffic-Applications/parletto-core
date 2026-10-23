@@ -5,6 +5,10 @@
 #
 # Subscribe with { channel_id } for a channel's main composer, or
 # { channel_id, thread_root_id } for a thread's reply composer.
+#
+# Membership is checked again on every ping relayed or sent, so someone
+# removed from the organization or who leaves the channel stops hearing the
+# others at once, even on a subscription opened before the removal.
 class TypingChannel < ApplicationCable::Channel
   # Ignore pings arriving faster than this from one subscription, so a
   # misbehaving client can't flood everyone else's sockets.
@@ -12,8 +16,10 @@ class TypingChannel < ApplicationCable::Channel
 
   def subscribed
     channel = Channel.not_deleted.find_by(id: params[:channel_id])
-    return reject unless channel && current_user.channel_memberships.exists?(channel: channel) &&
-      current_user.member_of?(channel.organization)
+    return reject unless channel
+
+    @channel_id = channel.id
+    return reject unless member?
 
     if params[:thread_root_id].present?
       root = channel.messages.find_by(id: params[:thread_root_id], thread_root_id: nil)
@@ -24,7 +30,7 @@ class TypingChannel < ApplicationCable::Channel
       @stream = self.class.channel_stream(channel)
     end
 
-    stream_from @stream
+    stream_from @stream, ->(message) { relay(message) }, coder: ActiveSupport::JSON
   end
 
   def typing
@@ -49,7 +55,30 @@ class TypingChannel < ApplicationCable::Channel
 
   private
 
+  # Still in the channel, and still in its organization (leaving an
+  # organization keeps the channel memberships)
+  def member?
+    current_user.channel_memberships
+      .joins(:channel)
+      .merge(Channel.not_deleted)
+      .where(channel_id: @channel_id)
+      .where(channels: { organization_id: current_user.organization_memberships.select(:organization_id) })
+      .exists?
+  end
+
+  # Passes a ping on to this subscriber, or stops the stream for good once
+  # they are no longer a member
+  def relay(message)
+    if member?
+      transmit(message)
+    else
+      stop_all_streams
+    end
+  end
+
   def broadcast(type)
+    return stop_all_streams unless member?
+
     ActionCable.server.broadcast(@stream, {
       type: type,
       user_id: current_user.id,

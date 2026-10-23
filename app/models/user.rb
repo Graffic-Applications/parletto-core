@@ -38,7 +38,7 @@ class User < ApplicationRecord
   # Get unread counts for all channels this user is a member of
   # Excludes muted channels (muted channels don't show badges)
   def unread_counts_for_channels
-    channel_memberships.includes(:channel).each_with_object({}) do |membership, counts|
+    current_channel_memberships.includes(:channel).each_with_object({}) do |membership, counts|
       # Only include non-muted channels in the counts
       unless membership.muted
         counts[membership.channel.id] = membership.unread_count
@@ -49,7 +49,7 @@ class User < ApplicationRecord
   # Get unread counts grouped by organization
   # Excludes muted channels (muted channels don't contribute to organization badges)
   def unread_counts_for_organizations
-    channel_memberships
+    current_channel_memberships
       .includes(channel: :organization)
       .each_with_object({}) do |membership, org_counts|
         # Only include non-muted channels in the organization counts
@@ -58,6 +58,14 @@ class User < ApplicationRecord
           org_counts[org_id] = (org_counts[org_id] || 0) + membership.unread_count
         end
       end
+  end
+
+  # Channel memberships in organizations the user still belongs to. Removal
+  # from an organization keeps the channel memberships, so counts and other
+  # per-channel data sent to the user must go through this.
+  def current_channel_memberships
+    channel_memberships.joins(:channel)
+      .where(channels: { organization_id: organization_memberships.select(:organization_id) })
   end
 
   # Ensure user is a member of a channel

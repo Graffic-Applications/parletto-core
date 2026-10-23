@@ -182,4 +182,80 @@ class BroadcastRecipientsTest < ActionDispatch::IntegrationTest
     assert_equal [ @outsider.id ], recipients(deliveries, "thread_reply")
     assert_includes recipients(deliveries, "own_thread_reply"), @member.id
   end
+
+  # --- Removed from the organization (PCORE-133) ------------------------------
+  # Removal deletes only the organization membership; the removed user's
+  # channel memberships stay, so they must not count as recipients.
+
+  def remove_member_from_organization
+    OrganizationMembership.find_by!(user: @member, organization: @organization).destroy!
+  end
+
+  def poll_message(channel)
+    message = Message.new(user: @user, channel: channel, content: "<div>📊 Poll: Lunch?</div>")
+    message.poll = Poll.build_from(question: "Lunch?", option_texts: %w[Pizza Sushi])
+    message.save!
+    message
+  end
+
+  test "a member removed from the organization gets no message, edit, deletion, reaction or thread events" do
+    remove_member_from_organization
+
+    { "public channel" => @public_channel }.merge(private_channels).each do |label, channel|
+      root = post_message(channel)
+      ThreadParticipation.find_or_create_by!(user: @member, root_message: root) { |tp| tp.muted = false }
+      deliveries = record_deliveries do
+        post "/api/v1/channels/#{channel.id}/messages", params: { message: { content: "secret" } }, as: :json
+        patch "/api/v1/channels/#{channel.id}/messages/#{root.id}", params: { message: { content: "edited" } }, as: :json
+        post "/api/v1/channels/#{channel.id}/messages/#{root.id}/reactions", params: { emoji: "👍" }, as: :json
+        post "/api/v1/channels/#{channel.id}/messages/#{root.id}/replies", params: { message: { content: "secret reply" } }, as: :json
+        delete "/api/v1/channels/#{channel.id}/messages/#{root.id}", as: :json
+      end
+      assert_response :success
+
+      assert_not_includes deliveries.map(&:first), @member.id, label
+    end
+  end
+
+  test "poll updates skip a channel member removed from the organization" do
+    { "public channel" => @public_channel }.merge(private_channels).each do |label, channel|
+      message = poll_message(channel)
+      option = message.poll.options.first
+
+      deliveries = record_deliveries do
+        post "/api/v1/channels/#{channel.id}/polls/#{message.poll.id}/vote", params: { option_id: option.id }, as: :json
+      end
+      assert_response :success
+      assert_includes recipients(deliveries, "poll_update"), @member.id, label
+    end
+
+    remove_member_from_organization
+
+    { "public channel" => @public_channel }.merge(private_channels).each do |label, channel|
+      message = poll_message(channel)
+      option = message.poll.options.first
+
+      deliveries = record_deliveries do
+        post "/api/v1/channels/#{channel.id}/polls/#{message.poll.id}/vote", params: { option_id: option.id }, as: :json
+      end
+      assert_response :success
+      assert_equal [ @user.id ], recipients(deliveries, "poll_update"), label
+    end
+  end
+
+  test "unread counts sent to a user leave out the organizations they were removed from" do
+    other_organization = Organization.create!(name: "Broadcast Other Org")
+    OrganizationMembership.create!(user: @member, organization: other_organization, role: "member")
+    other_general = other_organization.channels.find_by!(name: "General")
+    ChannelMembership.find_by!(user: @member, channel: @private_channel).update!(unread_count: 3)
+
+    assert_includes @member.unread_counts_for_channels.keys, @private_channel.id
+    assert_includes @member.unread_counts_for_organizations.keys, @organization.id
+
+    remove_member_from_organization
+    @member.reload
+
+    assert_equal [ other_general.id ], @member.unread_counts_for_channels.keys
+    assert_equal [ other_organization.id ], @member.unread_counts_for_organizations.keys
+  end
 end
