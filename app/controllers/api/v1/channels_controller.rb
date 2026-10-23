@@ -141,9 +141,6 @@ module Api
       end
 
       def show
-        # A deleted channel is gone, even for its members
-        return not_found if @channel.deleted?
-
         membership = @channel.channel_memberships.find_by(user_id: current_user.id)
 
         # Ensure users are loaded for DM channels
@@ -251,9 +248,9 @@ module Api
 
       def join
         # Only public channels are open to self-join. DMs and private channels
-        # need an invite; deleted channels are gone. Archived public channels
-        # stay joinable because channel search offers them.
-        unless @channel.public_channel? && !@channel.deleted?
+        # need an invite. Archived public channels stay joinable because
+        # channel search offers them.
+        unless @channel.public_channel?
           return render json: { error: "Permission denied" }, status: :forbidden
         end
 
@@ -290,8 +287,9 @@ module Api
 
       private
 
+      # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        @channel = current_organization.channels.includes(:users).find(params[:id])
+        @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
 
       # JSON params wrapping adds an empty "channel" hash to every JSON body,
