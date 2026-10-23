@@ -87,6 +87,14 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
 
+On an arm64 host (an Apple Silicon Mac or an ARM server), also run this before `docker compose up -d`:
+
+```bash
+echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
+```
+
+Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown below and leave this line out of `.env`.
+
 This runs the `latest` image, which is the newest release. To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.0`.
 
 To build from source instead (for example on an arm64 host), create the same `.env` in a clone of this repository and build the image there:
