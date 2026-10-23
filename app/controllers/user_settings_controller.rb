@@ -71,6 +71,6 @@ class UserSettingsController < ApplicationController
   private
 
   def user_params
-    params.require(:user).permit(:name, :email, :description)
+    params.require(:user).permit(:name, :email, :description, :show_link_previews)
   end
 end
