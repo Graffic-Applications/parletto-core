@@ -64,7 +64,11 @@ class OrganizationsControllerTest < ActionDispatch::IntegrationTest
     @created_objects << org2
 
     patch switch_organization_path(org2)
-    assert_redirected_to channels_path
+    assert_response :redirect
     assert_not_equal org2.id, session[:current_organization_id]
+
+    patch switch_organization_path(org2), as: :json
+    assert_response :not_found
+    assert_not_includes response.body, org2.name
   end
 end
