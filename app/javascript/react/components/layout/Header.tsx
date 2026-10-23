@@ -76,8 +76,10 @@ export const Header: React.FC<HeaderProps> = ({
   const isPrivate = channel.kind === "private_channel";
 
   return (
-    <div className="bg-white text-gray-900 px-4 py-3 md:p-4 flex justify-between items-center border-b border-gray-200 shrink-0">
-      <div className="flex items-center gap-2">
+    <div className="bg-white text-gray-900 px-4 py-3 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
+      {/* min-w-0 lets a long name truncate, so the controls on the right stay
+          in view when the column is narrow (e.g. next to the thread panel) */}
+      <div className="flex items-center gap-2 min-w-0">
         {/* Back button - only show on mobile when onBack is provided */}
         {onBack && <BackButton onBack={onBack} />}
         {isDM ? (
@@ -102,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
           />
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         {onShowPinned && (
           <button
             type="button"

@@ -6,6 +6,7 @@ import { channelsService } from "../../lib/services/channels";
 import { Header } from "../layout/Header";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
+import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -319,7 +320,7 @@ const ChannelShowPageContent: React.FC = () => {
   }
 
   return (
-    <div className="h-full flex flex-col bg-white">
+    <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
       {channel.archived && (
         <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
