@@ -12,7 +12,7 @@ module Api
       def index
         base_scope = @channel.messages
           .where(thread_root_id: nil)
-          .includes(user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
           .order(created_at: :desc, id: :desc)
 
         if params[:before_id].present?
@@ -215,7 +215,7 @@ module Api
         unless root_message.thread_root_id.nil?
           root_message = root_message.thread_root_or_self
         end
-        replies = root_message.replies.includes(user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ]).order(created_at: :asc).limit(THREAD_REPLIES_LIMIT)
+        replies = root_message.replies.includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ]).order(created_at: :asc).limit(THREAD_REPLIES_LIMIT)
 
         render json: {
           success: true,

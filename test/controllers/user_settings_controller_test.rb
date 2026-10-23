@@ -33,6 +33,27 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Updated Name", @user.name
   end
 
+  test "should turn link previews off and on" do
+    assert @user.show_link_previews
+
+    patch user_settings_path, params: { user: { show_link_previews: "0" } }
+    assert_not @user.reload.show_link_previews
+
+    patch user_settings_path, params: { user: { show_link_previews: "1" } }, as: :json
+    assert @user.reload.show_link_previews
+    assert_equal true, response.parsed_body.dig("user", "show_link_previews")
+  end
+
+  test "the current user API returns and updates show_link_previews" do
+    get "/api/v1/users/current", as: :json
+    assert_equal true, response.parsed_body.dig("user", "show_link_previews")
+
+    patch "/api/v1/users/current", params: { show_link_previews: false }, as: :json
+    assert_response :success
+    assert_equal false, response.parsed_body.dig("user", "show_link_previews")
+    assert_not @user.reload.show_link_previews
+  end
+
   test "should not update with invalid data" do
     patch user_settings_path, params: {
       user: { name: "" }

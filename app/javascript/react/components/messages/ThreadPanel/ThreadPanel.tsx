@@ -113,8 +113,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, []);
 
-  // Use shared notification handler for reaction updates
-  const { handleReactionUpdate } = useNotificationHandlers({
+  // Use shared notification handlers for reaction and link preview updates
+  const { handleReactionUpdate, handleLinkPreview } = useNotificationHandlers({
     channelId,
     setMessages: setReplies,
   });
@@ -124,6 +124,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     (data: NotificationData) => {
       // Handle reaction updates (for replies and root message)
       handleReactionUpdate(data);
+      handleLinkPreview(data);
 
       // Handle new thread replies (specific to ThreadPanel)
       if (
@@ -142,7 +143,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         });
       }
     },
-    [channelId, rootMessage.id, handleReactionUpdate, setReplies]
+    [
+      channelId,
+      rootMessage.id,
+      handleReactionUpdate,
+      handleLinkPreview,
+      setReplies,
+    ]
   );
 
   // Subscribe to notifications via context

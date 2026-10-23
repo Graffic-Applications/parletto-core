@@ -11,6 +11,9 @@ export const UserSettingsForm: React.FC = () => {
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [description, setDescription] = useState(user?.description || "");
+  const [showLinkPreviews, setShowLinkPreviews] = useState(
+    user?.show_link_previews !== false
+  );
   const [photoUrl, setPhotoUrl] = useState<string | null>(
     user?.photo_url || null
   );
@@ -24,6 +27,7 @@ export const UserSettingsForm: React.FC = () => {
       setName(user.name || "");
       setEmail(user.email || "");
       setDescription(user.description || "");
+      setShowLinkPreviews(user.show_link_previews !== false);
       setPhotoUrl(user.photo_url || null);
     }
   }, [user]);
@@ -103,6 +107,7 @@ export const UserSettingsForm: React.FC = () => {
         name: name.trim(),
         email: email.trim(),
         description: description.trim() || undefined,
+        show_link_previews: showLinkPreviews,
       });
       toast.success("Profile updated successfully");
       await refreshUser();
@@ -287,6 +292,27 @@ export const UserSettingsForm: React.FC = () => {
                   {errors.description}
                 </p>
               )}
+            </div>
+
+            {/* Link previews */}
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="user_show_link_previews"
+                name="user[show_link_previews]"
+                checked={showLinkPreviews}
+                onChange={(e) => setShowLinkPreviews(e.target.checked)}
+                className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+              />
+              <label htmlFor="user_show_link_previews" className="text-sm">
+                <span className="block font-medium text-gray-700">
+                  Show link previews
+                </span>
+                <span className="block text-gray-500">
+                  Show a short preview (title and description) under messages
+                  that contain a link.
+                </span>
+              </label>
             </div>
           </div>
 

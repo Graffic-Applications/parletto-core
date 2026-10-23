@@ -8,6 +8,7 @@ export interface User {
   email: string;
   description?: string;
   photo_url?: string;
+  show_link_previews?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -59,6 +60,7 @@ export interface Message {
   edited?: boolean;
   deleted?: boolean;
   deleted_at?: string;
+  link_preview?: LinkPreview | null;
   poll?: Poll | null;
 }
 
@@ -75,6 +77,15 @@ export interface Poll {
   options: PollOption[];
   total_votes: number;
   my_option_id: number | null;
+}
+
+// Compact preview of the first link in a message, unfurled server-side.
+export interface LinkPreview {
+  url: string;
+  title?: string | null;
+  description?: string | null;
+  image_url?: string | null;
+  site_name?: string | null;
 }
 
 // =============================================================================
