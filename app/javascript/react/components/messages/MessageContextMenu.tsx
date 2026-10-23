@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from "react";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import {
   SmilePlus,
   MessageSquareReply,
@@ -80,7 +81,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       }
       onReactionUpdate?.();
     } catch (error) {
-      console.error("Failed to toggle reaction:", error);
+      if (!reportChannelNotFound(error, message.channel_id)) {
+        console.error("Failed to toggle reaction:", error);
+      }
     }
   };
 
@@ -102,7 +105,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       setIsMuted(response.muted);
       onThreadMuteChange?.(response.muted);
     } catch (error) {
-      console.error("Failed to toggle thread mute:", error);
+      if (!reportChannelNotFound(error, message.channel_id)) {
+        console.error("Failed to toggle thread mute:", error);
+      }
       // Revert on error
       setIsMuted(!newMutedState);
       onThreadMuteChange?.(!newMutedState);

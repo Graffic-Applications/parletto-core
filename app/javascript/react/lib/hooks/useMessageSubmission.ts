@@ -13,7 +13,8 @@ export interface UseMessageSubmissionOptions {
     content: string
   ) => Promise<{ success: boolean; redirect_url?: string }>;
   onSuccess?: () => void;
-  onError?: (error: unknown) => void;
+  // Return true when the error has been dealt with, to skip the error toast
+  onError?: (error: unknown) => boolean | void;
   enabled?: boolean;
 }
 
@@ -122,10 +123,11 @@ export function useMessageSubmission({
         onError?.(new Error("Submission failed"));
       }
     } catch (error) {
-      console.error("Error submitting message:", error);
       restoreEditor(storedContent);
-      handleApiError(error, "Failed to send message. Please try again.");
-      onError?.(error);
+      if (onError?.(error) !== true) {
+        console.error("Error submitting message:", error);
+        handleApiError(error, "Failed to send message. Please try again.");
+      }
     }
   }, [
     enabled,

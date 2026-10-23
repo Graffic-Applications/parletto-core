@@ -51,7 +51,7 @@ class MessagePresenter
   def base_attributes
     {
       id: message.id,
-      content: highlight_mentions(message.get_html_content, organization: organization),
+      content: content,
       user_id: message.user_id,
       channel_id: message.channel_id,
       thread_root_id: message.thread_root_id,
@@ -61,6 +61,14 @@ class MessagePresenter
       reply_count: message.replies_count || 0,
       link_preview: message.deleted? ? nil : message.link_preview&.as_client_json
     }
+  end
+
+  # A deleted message keeps its text only for the show endpoint, which limits
+  # it to the author and organization owners
+  def content
+    return "" if message.deleted?
+
+    highlight_mentions(message.get_html_content, organization: organization)
   end
 
   def viewer

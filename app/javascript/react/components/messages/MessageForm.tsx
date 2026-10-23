@@ -1,7 +1,8 @@
 import React, { useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { TrixEditor } from "../editor";
-import { getCSRFToken } from "../../lib/utils/csrf";
+import api from "../../lib/api";
+import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
@@ -43,22 +44,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       const formData = new FormData();
       formData.append("message[content]", content);
 
-      const response = await fetch(`/api/v1/channels/${channelId}/messages`, {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-        headers: {
-          "X-CSRF-Token": getCSRFToken(),
-          Accept: "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      // api throws an ApiError carrying the status, so a 404 (no longer a
+      // member) can be told apart from other failures
+      const data = await api.post<{ success?: boolean; redirect_url?: string }>(
+        `/api/v1/channels/${channelId}/messages`,
+        formData
+      );
       return {
         success: data.success || false,
         redirect_url: data.redirect_url,
@@ -68,6 +59,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       clearDraft();
       onMessageSent?.();
     },
+    onError: (error) => reportChannelNotFound(error, channelId),
   });
 
   const handleSubmit = (event: React.FormEvent) => {
