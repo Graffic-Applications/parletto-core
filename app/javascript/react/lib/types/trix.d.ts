@@ -1,6 +1,8 @@
 // Shared type declarations for the Trix editor
 
 export interface TrixAttachment {
+  /** Matches the data-trix-id of the attachment's figure in the editor. */
+  id?: number;
   file?: File | null;
   getAttributes(): Record<string, unknown>;
   setAttributes(attributes: Record<string, unknown>): void;
@@ -41,6 +43,8 @@ export interface TrixDocument {
   toString(): string;
   getLength?(): number;
   getAttachments?(): TrixAttachment[];
+  getAttachmentById?(id: number): TrixAttachment | undefined;
+  getRangeOfAttachment?(attachment: TrixAttachment): [number, number] | undefined;
 }
 
 export interface TrixEditor {
@@ -51,6 +55,8 @@ export interface TrixEditor {
   insertAttachment(attachment: TrixAttachment): void;
   insertHTML?(html: string): void;
   insertLineBreak(): void;
+  deleteInDirection?(direction: "forward" | "backward"): void;
+  recordUndoEntry?(description: string): void;
   loadHTML(html: string): void;
   attributeIsActive?(attribute: string): boolean;
   activateAttribute?(attribute: string, value?: unknown): void;

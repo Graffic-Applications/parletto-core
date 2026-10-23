@@ -135,6 +135,30 @@ export function blobIdOfAttachment(attachment: {
   return id === undefined || id === null || id === "" ? null : String(id);
 }
 
+/**
+ * Removes the attachment from Trix's document, so it doesn't come back on the
+ * next render and Trix fires trix-attachment-remove (which can be undone).
+ * Returns false if the figure has no attachment in the editor's document.
+ */
+function removeFromDocument(
+  figure: HTMLElement,
+  editorEl: TrixEditorElement | null
+): boolean {
+  const editor = editorEl?.editor;
+  const id = parseInt(figure.dataset.trixId ?? "", 10);
+  if (!editor?.deleteInDirection || Number.isNaN(id)) return false;
+
+  const doc = editor.getDocument();
+  const attachment = doc.getAttachmentById?.(id);
+  const range = attachment && doc.getRangeOfAttachment?.(attachment);
+  if (!range) return false;
+
+  editor.recordUndoEntry?.("Delete Attachment");
+  editor.setSelectedRange(range);
+  editor.deleteInDirection("backward");
+  return true;
+}
+
 /** Removes the attachment from the editor; see PendingUploads for the file. */
 function removeAttachment(
   figure: HTMLElement,
@@ -143,15 +167,10 @@ function removeAttachment(
 ): void {
   const blobId = extractBlobIdFromElement(figure);
   pendingUploads.markUserRemoval();
-  figure.remove();
+  if (!removeFromDocument(figure, editorRef.current)) figure.remove();
 
-  const editorEl = editorRef.current;
-  if (editorEl?.editor) {
-    setTimeout(() => {
-      editorEl.dispatchEvent(new Event("trix-change", { bubbles: true }));
-    }, 10);
-  }
-
+  // Usually done already by the trix-attachment-remove handler, in which case
+  // this does nothing
   if (blobId) pendingUploads.remove(blobId);
 }
 
