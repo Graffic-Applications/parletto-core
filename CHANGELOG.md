@@ -23,6 +23,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Without SMTP configured, production no longer falls back to SendGrid with no login. It logs one warning at boot and sends no email. Inviting a member still creates the invitation and shows the sign-up link to share, and the forgot-password screen says email is not configured instead of failing.
 - Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
 
+### Security
+
+- Live updates for messages in private channels and DMs now go only to the channel's members. New-message and mention notifications (with the message text), edits, deletions, reaction changes (with reactor names), thread replies and unread-count pushes used to be sent over the notifications WebSocket to every member of the organization. The UI hid them, but anyone could read them in the WebSocket frames. Public channels still notify the whole organization. Thread participants who have since left a private channel or DM no longer get its replies.
+
 ### Fixed
 
 - The Mentions page only lists mentions from the organization you're in. It used to show mentions from every organization you belong to, with links that pointed at the wrong organization. Mentions in deleted messages, and in channels you've left or that were archived or deleted, are hidden too.

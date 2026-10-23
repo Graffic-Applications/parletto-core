@@ -351,7 +351,6 @@ module Api
         # Reload message to get fresh reactions
         message.reload
 
-        # Broadcast to all organization members
         reactions = message.reactions_grouped_by_emoji.map do |reaction_data|
           {
             emoji: reaction_data[:emoji],
@@ -359,7 +358,7 @@ module Api
           }
         end
 
-        current_organization.users.find_each do |user|
+        message.channel.broadcast_recipients.find_each do |user|
           NotificationBroadcaster.deliver(user: user, payload: {
             type: "reaction_update",
             message_id: message.id,

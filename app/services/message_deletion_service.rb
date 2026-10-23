@@ -29,9 +29,8 @@ class MessageDeletionService
   private
 
   def broadcast_deletion
-    # Broadcast deletion notification to all organization users
     # Frontend will reload the message from API to get updated deleted state
-    @organization.users.find_each do |user|
+    @message.channel.broadcast_recipients.find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "message_delete",
         message_id: @message.id,
