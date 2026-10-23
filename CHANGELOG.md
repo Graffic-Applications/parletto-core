@@ -28,6 +28,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Changed
 
+- Docs: the README quick starts were rechecked from a fresh clone. Local setup now lists libvips as a prerequisite, explains the `EBADENGINE` warnings `npm ci` prints below Node 22.18, and says that development runs jobs in-process and writes emails to `tmp/mail/`. The Compose section explains that a source build is tagged as the published image (so `docker compose pull` replaces it), and `PARLETTO_PORT` can be set in `.env` (now listed in `.env.example`). `Procfile.dev` runs the Tailwind watcher with `[always]`, so `bin/dev` no longer shuts down when started without a terminal.
 - Docs: the job runner is now documented as required, not recommended. The README and a new "Background jobs (required)" section in DEPLOYMENT.md say to set `SOLID_QUEUE_IN_PUMA=true` (Docker Compose already does) or run `bin/jobs`, list what breaks without it, and give a `bin/rails runner` check for the recurring tasks and scheduler.
 - Without SMTP configured, production no longer falls back to SendGrid with no login. It logs one warning at boot and sends no email. Inviting a member still creates the invitation and shows the sign-up link to share, and the forgot-password screen says email is not configured instead of failing.
 - Redesigned login, sign-up, forgot password and reset password screens. On large screens they show a plum brand panel beside the form. On phones they are a single column with the logo above the form card. Fields, links and behavior are unchanged.
