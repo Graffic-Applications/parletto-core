@@ -109,4 +109,37 @@ describe("UserSettingsForm", () => {
       show_link_previews: false,
     });
   });
+
+  // PCORE-122: an emptied description must be sent, not dropped from the payload.
+  it("submits an empty description when the field is cleared", async () => {
+    mockServerUser.description = "Old bio";
+    try {
+      await act(async () => {
+        root.render(
+          <MemoryRouter>
+            <UserSettingsForm />
+          </MemoryRouter>,
+        );
+      });
+
+      const description = container.querySelector<HTMLTextAreaElement>("#user_description")!;
+      expect(description.value).toBe("Old bio");
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+        setter.call(description, "   ");
+        description.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+      await act(async () => {
+        container.querySelector("form")!.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+      });
+
+      const payload = (usersService.update as jest.Mock).mock.calls[0][0];
+      expect(payload).toHaveProperty("description", "");
+    } finally {
+      mockServerUser.description = "";
+    }
+  });
 });
