@@ -4,6 +4,7 @@ import { Message as MessageComponent } from "../Message";
 import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { handleApiError } from "../../../lib/utils/errorHandling";
+import { Button } from "../../ui";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -16,6 +17,9 @@ interface ThreadRepliesListProps {
   onImageClick: (imageUrl: string) => void;
   onEdit: (messageId: number) => void;
   deleteReply: (messageId: number) => Promise<void>;
+  // Shown as a "Load older replies" button while older replies remain
+  onLoadOlder?: () => void;
+  loadingOlder?: boolean;
 }
 
 export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
@@ -29,6 +33,8 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   onImageClick,
   onEdit,
   deleteReply,
+  onLoadOlder,
+  loadingOlder = false,
 }) => {
   return (
     <div
@@ -69,6 +75,18 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
           }}
         />
       </div>
+      {onLoadOlder && (
+        <div className="flex justify-center p-3 border-b border-gray-100">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onLoadOlder}
+            disabled={loadingOlder}
+          >
+            {loadingOlder ? "Loading..." : "Load older replies"}
+          </Button>
+        </div>
+      )}
       {replies.map((reply) => (
         <MessageComponent
           key={reply.id}

@@ -1,5 +1,5 @@
 import api from "../api";
-import { Message, MessagesResponse } from "../../types";
+import { Message, MessagesResponse, ThreadResponse } from "../../types";
 
 export const messagesService = {
   index: (channelId: number, beforeId?: number) =>
@@ -33,9 +33,20 @@ export const messagesService = {
       `/api/v1/channels/${channelId}/messages/${messageId}`
     ),
 
-  thread: (channelId: number, messageId: number) =>
-    api.get<{ success: true; root_message: Message; replies: Message[] }>(
-      `/api/v1/channels/${channelId}/messages/${messageId}/thread`
+  // The newest page of a thread's replies, the page before beforeId, or (for
+  // a message link) everything from just before the reply `around` onwards
+  thread: (
+    channelId: number,
+    messageId: number,
+    options: { beforeId?: number; around?: number } = {}
+  ) =>
+    api.get<ThreadResponse>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/thread`,
+      options.beforeId !== undefined
+        ? { before_id: options.beforeId }
+        : options.around !== undefined
+          ? { around: options.around }
+          : undefined
     ),
 
   replies: (channelId: number, messageId: number, data: { content: string }) =>

@@ -236,7 +236,7 @@ describe("ChannelShowPage message link", () => {
 
     await renderAt("/organizations/1/channels/1?message=12");
 
-    expect(thread).toHaveBeenCalledWith(1, 10);
+    expect(thread).toHaveBeenCalledWith(1, 10, { around: 12 });
     const panel = document.querySelector<HTMLElement>('[data-testid="thread-panel"]');
     expect(panel?.dataset.rootId).toBe("10");
     await waitForHighlight();
@@ -258,6 +258,8 @@ describe("ChannelShowPage message link", () => {
 
     await waitForHighlight();
     expect(thread).toHaveBeenCalledTimes(1);
+    // PCORE-131: the thread loads from the linked reply, wherever it is
+    expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
     expect(highlighted()).toEqual(["11"]);
   });
 

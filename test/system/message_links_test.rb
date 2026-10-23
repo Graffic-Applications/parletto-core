@@ -40,4 +40,36 @@ class MessageLinksSystemTest < ApplicationSystemTestCase
     assert_selector "[data-message-id='#{reply.id}'][data-link-highlight]", text: "Linked reply text"
     within("#messages") { assert_text "History line 3" }
   end
+
+  # PCORE-131: the thread panel loads the newest replies first, so a link to
+  # a reply past the 50th still finds it, and older replies load on demand
+  test "a link to a late reply in a long thread highlights it, and older replies load" do
+    root = @messages[3]
+    replies = Array.new(60) do |i|
+      Message.create!(user: @user, channel: @channel, thread_root: root, content: "<div>Thread reply #{i}</div>")
+    end
+    late = replies[55]
+
+    visit organization_organization_channel_thread_path(@organization, @channel, root, message: late.id)
+
+    assert_selector "[data-message-id='#{late.id}'][data-link-highlight]", text: "Thread reply 55"
+    assert_no_selector "[data-message-id='#{replies[0].id}']"
+
+    click_on "Load older replies"
+
+    assert_selector "[data-message-id='#{replies[0].id}']", text: "Thread reply 0"
+    assert_no_button "Load older replies"
+  end
+
+  test "a link to an early reply in a long thread loads back to it" do
+    root = @messages[3]
+    replies = Array.new(60) do |i|
+      Message.create!(user: @user, channel: @channel, thread_root: root, content: "<div>Thread reply #{i}</div>")
+    end
+
+    visit organization_organization_channel_path(@organization, @channel, message: replies[2].id)
+
+    assert_selector "[data-message-id='#{replies[2].id}'][data-link-highlight]", text: "Thread reply 2"
+    assert_selector "[data-message-id='#{replies[59].id}']", text: "Thread reply 59"
+  end
 end
