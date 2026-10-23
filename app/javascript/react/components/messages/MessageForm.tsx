@@ -95,7 +95,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             <BarChart3 className="w-5 h-5" />
           </button>
         )}
-        <div className="flex-1">
+        {/* min-w-0 so the composer can narrow with the channel column, e.g.
+            next to the thread panel, instead of pushing it wider */}
+        <div className="flex-1 min-w-0">
           <TrixEditor
             inputId={`message_content_${channelId}`}
             inputName="message[content]"

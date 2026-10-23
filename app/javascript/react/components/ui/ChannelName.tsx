@@ -7,8 +7,8 @@ export default function ChannelName({
 }) {
   return (
     <>
-      <span className="text-parletto-plum font-semibold text-xl">{icon}</span>
-      <h2 className="text-lg font-semibold text-parletto-plum">{text}</h2>
+      <span className="text-parletto-plum font-semibold text-xl shrink-0">{icon}</span>
+      <h2 className="text-lg font-semibold text-parletto-plum min-w-0 truncate">{text}</h2>
     </>
   );
 }

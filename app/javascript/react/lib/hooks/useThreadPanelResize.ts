@@ -1,8 +1,27 @@
-import { useEffect, useState, RefObject } from "react";
+import { useEffect, useLayoutEffect, useState, RefObject } from "react";
 
 const DEFAULT_WIDTH = 480;
 const MAX_WIDTH = 1124;
 const MIN_WIDTH = 320;
+// Narrowest the channel column may get while a thread is open, so its header
+// (Pinned button, channel menu) stays visible next to the panel
+export const MIN_CHANNEL_WIDTH = 240;
+// Floor for the panel when the viewport is too narrow for both at full width
+const MIN_FIT_WIDTH = 200;
+export const CHANNEL_COLUMN_ID = "channel-column";
+
+/**
+ * Width the panel can take without squeezing the channel column below
+ * MIN_CHANNEL_WIDTH, given the column's left edge and the viewport width
+ */
+export function fitPanelWidth(
+  desired: number,
+  columnLeft: number,
+  viewportWidth: number
+): number {
+  const available = viewportWidth - columnLeft - MIN_CHANNEL_WIDTH;
+  return Math.max(MIN_FIT_WIDTH, Math.min(desired, available));
+}
 
 export interface UseThreadPanelResizeOptions {
   panelRef: RefObject<HTMLDivElement | null>;
@@ -21,7 +40,33 @@ export function useThreadPanelResize({
   panelRef,
   isMobile,
 }: UseThreadPanelResizeOptions): UseThreadPanelResizeReturn {
-  const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
+  const [desiredWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
+  const [viewport, setViewport] = useState({
+    width: window.innerWidth,
+    columnLeft: 0,
+  });
+
+  // Measure after mount, when the channel column is in the DOM, and on every
+  // resize. Its left edge doesn't move when its right margin changes.
+  useLayoutEffect(() => {
+    if (isMobile) return;
+    const measure = () => {
+      const column = document.getElementById(CHANNEL_COLUMN_ID);
+      setViewport({
+        width: window.innerWidth,
+        columnLeft: column ? column.getBoundingClientRect().left : 0,
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [isMobile]);
+
+  const panelWidth = fitPanelWidth(
+    desiredWidth,
+    viewport.columnLeft,
+    viewport.width
+  );
 
   // Update panel width styles when panelWidth changes (desktop only)
   useEffect(() => {
@@ -29,26 +74,22 @@ export function useThreadPanelResize({
     if (!panel || isMobile) return;
     panel.style.width = `${panelWidth}px`;
     panel.style.maxWidth = `${MAX_WIDTH}px`;
-    panel.style.minWidth = `${MIN_WIDTH}px`;
     panel.style.overflowX = "hidden";
     panel.style.boxSizing = "border-box";
   }, [panelWidth, panelRef, isMobile]);
 
-  // Adjust main messages area margin when panel width changes (desktop only)
+  // Shrink the whole channel column (header, messages, composer) so nothing
+  // in it sits under the fixed panel (desktop only)
   useEffect(() => {
     if (isMobile) return;
-    const messages = document.getElementById("messages");
-    if (messages) {
-      messages.style.marginRight = `${panelWidth}px`;
-      messages.style.transition = "margin-right 0.2s ease-out";
-    }
+    const column = document.getElementById(CHANNEL_COLUMN_ID);
+    if (!column) return;
+    column.style.marginRight = `${panelWidth}px`;
+    column.style.transition = "margin-right 0.2s ease-out";
 
     return () => {
-      const messages = document.getElementById("messages");
-      if (messages) {
-        messages.style.marginRight = "";
-        messages.style.transition = "";
-      }
+      column.style.marginRight = "";
+      column.style.transition = "";
     };
   }, [panelWidth, isMobile]);
 

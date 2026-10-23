@@ -102,17 +102,6 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     };
   }, [rootMessage.id]);
 
-  // Ensure margin is reset when component unmounts (panel closes)
-  useEffect(() => {
-    return () => {
-      const messages = document.getElementById("messages");
-      if (messages) {
-        messages.style.marginRight = "";
-        messages.style.transition = "";
-      }
-    };
-  }, []);
-
   // Use shared notification handlers for reaction and link preview updates
   const { handleReactionUpdate, handleLinkPreview } = useNotificationHandlers({
     channelId,
