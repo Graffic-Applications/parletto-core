@@ -46,7 +46,10 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
   test "the toolbar buttons keep their full width on a desktop screen" do
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Mobile root text"
-    assert_selector "form trix-toolbar .trix-button--icon-bold"
+    # Trix renders its stock 14-button toolbar first; useTrixToolbar strips it
+    # down to our 8 in a timeout after trix-initialize. Wait for that before
+    # measuring, or a slow machine measures the stock toolbar (PCORE-148).
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
 
     widths = page.evaluate_script(<<~JS)
       [...document.querySelectorAll("form trix-toolbar .trix-button-row .trix-button")]

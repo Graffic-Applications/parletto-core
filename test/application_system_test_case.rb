@@ -14,6 +14,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_option("goog:loggingPrefs", { browser: "ALL" })
   end
 
+  # Every visit boots the React app: the session check, the organization
+  # guard (list, then switch), and the page's own fetch all run one after
+  # another before a page's first control renders. That takes about 0.1s on
+  # an idle machine but passed Capybara's default 2s on a loaded one, and
+  # find/fill_in failed on a page still showing "Loading..." (PCORE-148).
+  # Matchers return as soon as the element shows up, so this only lengthens
+  # how long a real failure takes to report.
+  Capybara.default_max_wait_time = 5
+
   # Console errors and failed requests (e.g. a 401) the page logged since the
   # last call. Reading the log clears it.
   def browser_console_errors
