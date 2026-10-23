@@ -76,6 +76,19 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     }
   };
 
+  // Without SMTP the invitation is saved but not emailed; the message says
+  // how to share it instead, so keep it on screen until dismissed.
+  const showInvitationResult = (response: {
+    email_sent: boolean;
+    message: string;
+  }) => {
+    if (response.email_sent) {
+      toast.success(response.message);
+    } else {
+      toast.warning(response.message, { duration: Infinity, closeButton: true });
+    }
+  };
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors([]);
@@ -91,7 +104,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         orgId,
         inviteEmail.trim()
       );
-      toast.success(response.message);
+      showInvitationResult(response);
       setInviteEmail("");
       await fetchMembers();
     } catch (err: unknown) {
@@ -198,7 +211,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
         orgId,
         invitationId
       );
-      toast.success(response.message);
+      showInvitationResult(response);
       await fetchMembers();
     } catch (err: unknown) {
       const maybeErr = err as { errors?: unknown; message?: string };

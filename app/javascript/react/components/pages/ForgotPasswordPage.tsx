@@ -33,7 +33,18 @@ export const ForgotPasswordPage: React.FC = () => {
       if (response.ok) {
         setSuccess(true);
       } else {
-        setError("Failed to send reset instructions. Please try again.");
+        // The server explains failures it knows about, such as email not
+        // being configured.
+        let errors: string[] | undefined;
+        try {
+          errors = ((await response.json()) as { errors?: string[] }).errors;
+        } catch {
+          // No JSON body; fall back to the generic message.
+        }
+        setError(
+          errors?.join(" ") ||
+            "Failed to send reset instructions. Please try again."
+        );
       }
     } catch (err: unknown) {
       const maybeErr = err as { message?: string };

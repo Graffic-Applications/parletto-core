@@ -18,7 +18,8 @@ services:
     volumes:
       # SQLite databases and uploaded files (when R2 is not configured) live here.
       - parletto_storage:/rails/storage
-      # Optional encrypted credentials for SMTP and R2 (also set RAILS_MASTER_KEY in .env):
+      # Optional encrypted credentials for R2 or SMTP (also set RAILS_MASTER_KEY in .env).
+      # SMTP can instead be set with the SMTP_* variables in .env.
       # - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost/up"]

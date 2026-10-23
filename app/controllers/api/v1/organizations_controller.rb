@@ -1,6 +1,8 @@
 module Api
   module V1
     class OrganizationsController < BaseController
+      include InvitationDelivery
+
       before_action :require_login
       before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role ]
 
@@ -115,10 +117,11 @@ module Api
         invitation.invited_by = current_user
 
         if invitation.save
-          OrganizationInvitationMailer.invitation_email(invitation).deliver_now
+          email_sent = deliver_invitation_email(invitation)
           render json: {
             success: true,
-            message: "Invitation sent to #{invitation.email}!",
+            email_sent: email_sent,
+            message: email_sent ? "Invitation sent to #{invitation.email}!" : invitation_not_emailed_message(invitation),
             invitation: invitation_json(invitation)
           }
         else
@@ -176,9 +179,11 @@ module Api
         invitation = @organization.organization_invitations.find(params[:invitation_id])
 
         if invitation.resend!
+          email_sent = ApplicationMailer.configured?
           render json: {
             success: true,
-            message: "Invitation resent to #{invitation.email}!"
+            email_sent: email_sent,
+            message: email_sent ? "Invitation resent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
           }
         else
           render json: {

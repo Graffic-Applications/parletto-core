@@ -49,6 +49,52 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to organization_organization_settings_members_path(@organization)
   end
 
+  test "invite member without SMTP configured saves the invitation and explains how to share it" do
+    assert_no_emails do
+      with_mail_not_configured do
+        assert_difference "@organization.organization_invitations.count", 1 do
+          post organization_organization_settings_members_invite_path(@organization), params: {
+            organization_invitation: { email: "new@example.com" }
+          }, as: :json
+        end
+      end
+    end
+    @created_objects << @organization.organization_invitations.last
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal false, body["email_sent"]
+    assert_match "Email is not configured on this server", body["message"]
+    assert_match signup_url, body["message"]
+  end
+
+  test "invite member with SMTP configured emails the invitation" do
+    assert_emails 1 do
+      post organization_organization_settings_members_invite_path(@organization), params: {
+        organization_invitation: { email: "new@example.com" }
+      }, as: :json
+    end
+    @created_objects << @organization.organization_invitations.last
+
+    body = JSON.parse(response.body)
+    assert_equal true, body["email_sent"]
+    assert_equal "Invitation sent to new@example.com!", body["message"]
+  end
+
+  test "resend invitation without SMTP configured explains how to share it" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "test@example.com")
+    @created_objects << invitation
+
+    assert_no_emails do
+      with_mail_not_configured do
+        post organization_organization_settings_resend_invitation_path(@organization, invitation_id: invitation.id), as: :json
+      end
+    end
+
+    assert_response :success
+    assert_equal false, JSON.parse(response.body)["email_sent"]
+  end
+
   test "should remove member" do
     assert_difference "@organization.organization_memberships.count", -1 do
       delete organization_organization_settings_remove_member_path(@organization, user_id: @user2.id)

@@ -33,9 +33,9 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`.
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
-- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then does not work, and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
-The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, SMTP, the asset cookie) go in the credentials. `config/credentials.example.yml` lists every key.
+The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place. `config/credentials.example.yml` lists every key.
 
 ## TLS
 
@@ -50,9 +50,32 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
 ## Email (SMTP)
 
-Email is used for organization invitations and password resets. The app runs without it, but those emails will fail to send.
+Email is used for organization invitations and password resets. The app runs without it. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
-SMTP settings are read from the production credentials. Add an `smtp` section to the `production.yml` you write in [README step 2](README.md#2-create-production-credentials), and rerun the encryption command there:
+- **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
+- **Password resets** cannot be done by the user. The forgot-password screen says email is not configured. An administrator can set a new password from a console, for example `docker compose exec web bin/rails runner 'User.find_by!(email: "ana@example.com").update!(password: "a-new-password")'`.
+
+Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.
+
+### With environment variables
+
+Set these in `.env` (Docker Compose, where `.env.example` has them commented out) or with `-e` on `docker run`:
+
+```bash
+SMTP_ADDRESS=smtp.example.com
+SMTP_PORT=587                     # default 587; STARTTLS is used when offered
+SMTP_USERNAME=your-smtp-user
+SMTP_PASSWORD=your-smtp-password
+SMTP_AUTHENTICATION=plain         # default plain when SMTP_USERNAME is set; also login, cram_md5
+SMTP_FROM=chat@your-domain.com    # sender address, default noreply@example.com
+ACTION_MAILER_HOST=chat.your-domain.com
+```
+
+`SMTP_ADDRESS` is what turns email on. Leave `SMTP_USERNAME` and `SMTP_PASSWORD` unset for a relay that needs no login. Restart the container after changing them (`docker compose up -d`).
+
+### With credentials
+
+Add an `smtp` section to the `production.yml` you write in [README step 2](README.md#2-create-production-credentials), and rerun the encryption command there:
 
 ```yaml
 smtp:
@@ -66,7 +89,7 @@ smtp:
 
 Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.7 locally, `bin/rails credentials:edit --environment production` does the same job. `.dockerignore` keeps the resulting `config/credentials/production.key` out of any image you build, but move it out of the repo directory anyway.
 
-`config/credentials.example.yml` shows every supported key.
+`config/credentials.example.yml` shows every supported key. When the credentials have a `user_name` but no `address`, `port` or `authentication`, they default to `smtp.sendgrid.net`, `587` and `plain`. Without a user name or address there is no default server.
 
 ## File uploads: local disk or Cloudflare R2
 
@@ -109,7 +132,8 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
 2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
-3. For SMTP and R2, create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
+3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)).
+4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
 
 To upgrade, run `docker compose pull && docker compose up -d`. If you build from source, `git pull` and run `docker compose up -d --build` instead. Migrations run when the container starts.
 
@@ -192,7 +216,7 @@ If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypa
 
 **Real-time updates not arriving.** Production uses Solid Cable, which stores messages in `production_cable.sqlite3`. Check that the volume is mounted and writable. If a reverse proxy sits in front of the app, it must pass WebSocket upgrades for `/cable`.
 
-**Emails not sending.** Check the `smtp` credentials and `ACTION_MAILER_HOST`, and that background jobs are running (`SOLID_QUEUE_IN_PUMA=true` or a `bin/jobs` container). To test from a console:
+**Emails not sending.** If the boot log says `SMTP not configured`, set `SMTP_ADDRESS` (or the `smtp` credentials). Otherwise check the `SMTP_*` variables or `smtp` credentials, `ACTION_MAILER_HOST`, and that background jobs are running (`SOLID_QUEUE_IN_PUMA=true` or a `bin/jobs` container). To test from a console:
 
 ```bash
 docker exec -it parletto bin/rails runner \
