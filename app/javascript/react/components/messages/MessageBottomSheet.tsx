@@ -65,7 +65,9 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const sheetRef = useRef<HTMLDivElement>(null);
   const openedAtRef = useRef(0);
 
-  const canEdit = currentUserId === message.user_id;
+  const isOwnMessage = currentUserId === message.user_id;
+  // Poll messages can't be edited (the text mirrors the question)
+  const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
 
   // Check if user has reacted with a specific emoji
@@ -524,7 +526,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
               />
             )}
 
-            {canEdit && !message.deleted && (
+            {isOwnMessage && !message.deleted && (
               <MenuItem
                 icon={Trash2}
                 label="Delete message"

@@ -13,6 +13,7 @@ class Message < ApplicationRecord
   has_many :thread_participations, foreign_key: :root_message_id, dependent: :destroy
   has_many :reactions, dependent: :destroy
   has_many :message_edits, dependent: :destroy
+  has_one :poll, dependent: :destroy, autosave: true
 
   validate :content_presence_and_length
   validate :attachments_finished_uploading

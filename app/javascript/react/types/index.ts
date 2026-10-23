@@ -59,6 +59,22 @@ export interface Message {
   edited?: boolean;
   deleted?: boolean;
   deleted_at?: string;
+  poll?: Poll | null;
+}
+
+export interface PollOption {
+  id: number;
+  text: string;
+  votes_count: number;
+}
+
+export interface Poll {
+  id: number;
+  message_id: number;
+  question: string;
+  options: PollOption[];
+  total_votes: number;
+  my_option_id: number | null;
 }
 
 // =============================================================================

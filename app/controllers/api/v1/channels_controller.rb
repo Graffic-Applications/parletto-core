@@ -338,7 +338,7 @@ module Api
       def load_channel_messages(channel)
         base_scope = channel.messages
           .where(thread_root_id: nil)
-          .includes(user: { photo_attachment: :blob })
+          .includes(user: { photo_attachment: :blob }, poll: [ :options, :votes ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
@@ -383,7 +383,7 @@ module Api
       def load_dm_messages(channel)
         channel.messages
           .where(thread_root_id: nil)
-          .includes(user: { photo_attachment: :blob })
+          .includes(user: { photo_attachment: :blob }, poll: [ :options, :votes ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
           .reverse
