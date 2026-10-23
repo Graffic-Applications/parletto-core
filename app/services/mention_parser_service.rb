@@ -4,9 +4,9 @@ class MentionParserService
   # @param message [Message] The message to parse mentions from
   # @param organization [Organization] The organization to search for users in
   # @param sender_user [User] The user who sent the message (to skip self-mentions)
-  # @param parsers [Array<Symbol>] Parsing strategies to use (default: [:html, :plain_text])
+  # @param parsers [Array<Symbol>] Parsing strategies to use (default: [:html])
   # @return [Array<Mention>] Array of created or found mention records
-  def self.parse_and_create(message:, organization:, sender_user:, parsers: [ :html, :plain_text ])
+  def self.parse_and_create(message:, organization:, sender_user:, parsers: [ :html ])
     new(
       message: message,
       organization: organization,
@@ -17,7 +17,7 @@ class MentionParserService
 
   attr_reader :message, :organization, :sender_user, :parsers
 
-  def initialize(message:, organization:, sender_user:, parsers: [ :html, :plain_text ])
+  def initialize(message:, organization:, sender_user:, parsers: [ :html ])
     @message = message
     @organization = organization
     @sender_user = sender_user
