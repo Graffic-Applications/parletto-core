@@ -42,6 +42,9 @@ class MessageEditService
       # Update edited_at timestamp
       @message.update_column(:edited_at, Time.current)
 
+      # Unfurl a new link, or drop the preview of a removed one
+      LinkPreviewJob.enqueue_for(@message)
+
       # Broadcast the update
       broadcast_edit_update
 

@@ -47,7 +47,7 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :password, :password_confirmation)
+        params.require(:user).permit(:name, :email, :description, :show_link_previews, :password, :password_confirmation)
       end
 
       def user_json(user)
@@ -56,6 +56,7 @@ module Api
           name: user.name,
           email: user.email,
           description: user.description,
+          show_link_previews: user.show_link_previews,
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
           created_at: user.created_at.iso8601,
           updated_at: user.updated_at.iso8601

@@ -14,6 +14,7 @@ class Message < ApplicationRecord
   has_many :reactions, dependent: :destroy
   has_many :message_edits, dependent: :destroy
   has_one :poll, dependent: :destroy, autosave: true
+  has_one :link_preview, dependent: :destroy
 
   validate :content_presence_and_length
   validate :attachments_finished_uploading

@@ -6,6 +6,7 @@ export interface User {
   email: string;
   description?: string;
   photo_url?: string;
+  show_link_previews?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -13,7 +14,12 @@ export interface User {
 export const usersService = {
   current: () => api.get<{ user: User }>('/api/v1/users/current'),
 
-  update: (data: { name?: string; email?: string; description?: string }) =>
+  update: (data: {
+    name?: string;
+    email?: string;
+    description?: string;
+    show_link_previews?: boolean;
+  }) =>
     api.patch<{ success: true; user: User }>('/api/v1/users/current', data),
 
   uploadPhoto: (file: File) => {

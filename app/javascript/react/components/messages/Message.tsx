@@ -5,6 +5,7 @@ import { MessageContextMenu } from "./MessageContextMenu";
 import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
+import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
@@ -55,6 +56,11 @@ export const Message: React.FC<MessageProps> = ({
       setShowBottomSheet(true);
     },
   });
+
+  const showLinkPreview =
+    !message.deleted &&
+    !!message.link_preview &&
+    contextUser?.show_link_previews !== false;
 
   const hasThread =
     message.thread_root_id === null && (message.reply_count || 0) > 0;
@@ -200,6 +206,9 @@ export const Message: React.FC<MessageProps> = ({
               />
             )}
           </div>
+          {showLinkPreview && message.link_preview && (
+            <LinkPreviewCard preview={message.link_preview} />
+          )}
           {message.deleted && isOrganizationOwner && (
             <DeletedMessageDialog
               isOpen={showDeletedDialog}

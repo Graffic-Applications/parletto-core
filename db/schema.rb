@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_23_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_23_090300) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -80,6 +80,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_090000) do
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
+  end
+
+  create_table "link_previews", force: :cascade do |t|
+    t.integer "message_id", null: false
+    t.string "url", null: false
+    t.string "title"
+    t.text "description"
+    t.string "image_url"
+    t.string "site_name"
+    t.datetime "fetched_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id"], name: "index_link_previews_on_message_id", unique: true
   end
 
   create_table "mentions", force: :cascade do |t|
@@ -224,6 +237,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_090000) do
     t.string "password_digest"
     t.datetime "updated_at", null: false
     t.integer "last_organization_id"
+    t.boolean "show_link_previews", default: true, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end
@@ -234,6 +248,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_23_090000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
+  add_foreign_key "link_previews", "messages"
   add_foreign_key "mentions", "messages"
   add_foreign_key "mentions", "users"
   add_foreign_key "message_edits", "messages"

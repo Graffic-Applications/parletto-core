@@ -58,7 +58,8 @@ class MessagePresenter
       created_at: message.created_at.iso8601,
       updated_at: message.updated_at.iso8601,
       edited: message.edited?,
-      reply_count: message.replies_count || 0
+      reply_count: message.replies_count || 0,
+      link_preview: message.deleted? ? nil : message.link_preview&.as_client_json
     }
   end
 
