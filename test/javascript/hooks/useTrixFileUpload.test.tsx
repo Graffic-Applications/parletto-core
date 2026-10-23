@@ -172,6 +172,41 @@ describe("useTrixFileUpload removal of pending uploads", () => {
     expect(deleteCalls()).toHaveLength(0);
   });
 
+  it("doesn't delete anything when a message is loaded to edit and then saved", () => {
+    // The edit dialog loads the message with loadHTML: its attachments are
+    // added without an upload, then removed again when the dialog clears
+    const existing = fakeAttachment({ url: "/uploads/old.png", "data-trix-blob-id": 42, sgid: "old" });
+    fire("trix-attachment-add", existing);
+    const added = upload(7);
+    fire("trix-attachment-remove", existing);
+    fire("trix-attachment-remove", added);
+    jest.advanceTimersByTime(UNDO_GRACE_MS * 2);
+
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
+  it("doesn't delete an upload when a draft is restored over it", () => {
+    const attachment = upload();
+    // useDraft's loadHTML(draft) on a channel switch, with no user input
+    fire("trix-attachment-remove", attachment);
+    act(() => root.unmount());
+    jest.advanceTimersByTime(UNDO_GRACE_MS * 2);
+
+    expect(deleteCalls()).toHaveLength(0);
+    root = createRoot(container);
+  });
+
+  it("doesn't count a Backspace from an earlier task as the user removing", () => {
+    const attachment = upload();
+    pressBackspace();
+    jest.advanceTimersByTime(0);
+    // e.g. clearEditor on send, after the keystroke has been handled
+    fire("trix-attachment-remove", attachment);
+    jest.advanceTimersByTime(UNDO_GRACE_MS * 2);
+
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
   it("deletes an upload removed before it finished, once it finishes", () => {
     const attachment = fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" }));
     fire("trix-attachment-add", attachment);
