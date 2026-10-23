@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { channelsService } from "../../lib/services/channels";
@@ -24,6 +24,10 @@ import {
   isNotFoundError,
   reportChannelNotFound,
 } from "../../lib/utils/channelAccess";
+import {
+  MESSAGE_LINK_PARAM,
+  parseMessageLinkParam,
+} from "../../lib/utils/messageLinks";
 
 export const ChannelShowPage: React.FC = () => {
   const { id, rootId, organizationId } = useParams<{
@@ -39,6 +43,10 @@ export const ChannelShowPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
   const channelId = id ? parseInt(id, 10) : 0;
   const threadRootId = rootId ? parseInt(rootId, 10) : undefined;
+  const [searchParams] = useSearchParams();
+  const linkedMessageId = parseMessageLinkParam(
+    searchParams.get(MESSAGE_LINK_PARAM)
+  );
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
   const [showMembersDialog, setShowMembersDialog] = useState(false);
@@ -400,6 +408,7 @@ export const ChannelShowPage: React.FC = () => {
         channelId={channelId}
         currentUserId={user?.id}
         threadRootId={threadRootId}
+        linkedMessageId={linkedMessageId}
       />
       <MessageForm
         channelId={channelId}

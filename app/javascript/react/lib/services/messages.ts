@@ -8,6 +8,12 @@ export const messagesService = {
       beforeId !== undefined ? { before_id: beforeId } : undefined
     ),
 
+  // The page of history around one message, for message links
+  around: (channelId: number, messageId: number) =>
+    api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {
+      around: messageId,
+    }),
+
   create: (channelId: number, data: { content: string }) =>
     api.post<{
       success: true;

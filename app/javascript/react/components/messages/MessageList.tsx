@@ -32,17 +32,27 @@ import { LoadingSpinner } from "../ui";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
+import { highlightMessage } from "../../lib/utils/messageLinks";
 
 interface MessageListProps {
   channelId: number;
   currentUserId?: number;
   // Thread root from the URL; its panel is opened on mount and whenever it changes
   threadRootId?: number;
+  // Message from a message link (?message=:id): the history around it is
+  // loaded and it is scrolled to and highlighted
+  linkedMessageId?: number;
   onMessageClick?: (messageId: number) => void;
 }
 
 export interface MessageListHandle {
   openThread: (messageId: number) => void;
+}
+
+interface LinkTarget {
+  id: number;
+  // Set when the linked message is a reply
+  threadRootId?: number;
 }
 
 interface ThreadPanelState {
@@ -51,7 +61,7 @@ interface ThreadPanelState {
 }
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
-  ({ channelId, currentUserId, threadRootId }, ref) => {
+  ({ channelId, currentUserId, threadRootId, linkedMessageId }, ref) => {
     const {
       messages,
       setMessages,
@@ -68,6 +78,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [oldestId, setOldestId] = useState<number | undefined>();
     const [loading, setLoading] = useState(true);
     const [loadingOlder, setLoadingOlder] = useState(false);
+    // After opening a message link the loaded history can stop short of the
+    // newest message. Live messages aren't appended then, as they would
+    // leave a gap; "Jump to latest" loads the newest page instead.
+    const [hasNewer, setHasNewer] = useState(false);
+    const hasNewerRef = useRef(false);
+    hasNewerRef.current = hasNewer;
+    const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+    const loadedChannelRef = useRef<number | undefined>(undefined);
+    const jumpToLatestRef = useRef<() => void>(() => {});
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
       null,
     );
@@ -114,6 +133,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           data.message &&
           !data.message.thread_root_id
         ) {
+          if (hasNewerRef.current) {
+            // Your own message should be in view, so go to the newest page
+            if (data.message.user_id === currentUserId) {
+              jumpToLatestRef.current();
+            }
+            markAsRead(channelId);
+            return;
+          }
           // Check if message already exists (avoid duplicates)
           setMessages((prev) => {
             const exists = prev.some((m) => m.id === data.message!.id);
@@ -137,6 +164,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         scrollDelayed,
         markAsRead,
         setMessages,
+        currentUserId,
       ],
     );
 
@@ -259,13 +287,77 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
 
-    useEffect(() => {
+    // Opening a message link: load the history around the message instead
+    // of the newest page. A missing message falls back to the newest page.
+    const loadAround = async (messageId: number) => {
+      try {
+        await issueAssetCookie();
+        const response = await messagesService.around(channelId, messageId);
+        if (response.messages) {
+          setMessages(response.messages);
+          setHasMore(response.has_more);
+          setOldestId(response.oldest_id);
+          setHasNewer(!!response.has_newer);
+          setLinkTarget({
+            id: response.target_id ?? messageId,
+            threadRootId: response.target_thread_root_id ?? undefined,
+          });
+        }
+      } catch (error) {
+        if (
+          !reportChannelNotFound(
+            error,
+            channelId,
+            "That message is no longer available.",
+          )
+        ) {
+          console.error("Failed to load the linked message:", error);
+        }
+        await loadMessages();
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const reload = (messageId?: number) => {
       setLoading(true);
       setMessages([]);
       setHasMore(true);
       setOldestId(undefined);
-      loadMessages();
-    }, [channelId]);
+      setHasNewer(false);
+      setLinkTarget(null);
+      if (messageId) {
+        loadAround(messageId);
+      } else {
+        loadMessages();
+      }
+    };
+    jumpToLatestRef.current = () => reload();
+
+    useEffect(() => {
+      // Closing a linked reply's thread drops ?message= from the URL; keep
+      // the history that is in view rather than jumping to the newest page
+      if (loadedChannelRef.current === channelId && !linkedMessageId) return;
+      loadedChannelRef.current = channelId;
+      reload(linkedMessageId);
+    }, [channelId, linkedMessageId]);
+
+    // Scroll to the linked message and highlight it. A reply is highlighted
+    // in its thread, which opens here unless the thread URL already opened it.
+    useEffect(() => {
+      if (loading || !linkTarget) return;
+      const { id, threadRootId: targetRootId } = linkTarget;
+      if (!targetRootId) {
+        return highlightMessage(id, () => containerRef.current);
+      }
+      containerRef.current
+        ?.querySelector<HTMLElement>(`[data-message-id="${targetRootId}"]`)
+        ?.scrollIntoView?.({ block: "center" });
+      if (targetRootId !== threadRootId) {
+        handleViewThread(targetRootId);
+      }
+      return highlightMessage(id);
+    }, [loading, linkTarget]);
 
     useEffect(() => {
       if (inView && hasMore && !loadingOlder && oldestId) {
@@ -275,11 +367,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }, [inView, hasMore, loadingOlder, oldestId, channelId]);
 
     useEffect(() => {
-      // Scroll to bottom on initial load
-      if (messages.length > 0 && !loading) {
+      // Scroll to bottom on initial load; a message link scrolls to its message
+      if (messages.length > 0 && !loading && !linkTarget) {
         scrollDelayed(100);
       }
-    }, [messages.length, loading, scrollDelayed]);
+    }, [messages.length, loading, linkTarget, scrollDelayed]);
 
     if (loading) {
       return (
@@ -357,6 +449,17 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               />
             ))}
           </div>
+          {hasNewer && (
+            <div className="sticky bottom-0 flex justify-center py-2 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => reload()}
+                className="pointer-events-auto rounded-full bg-parletto-plum px-4 py-1.5 text-sm font-medium text-off-white shadow-md hover:bg-parletto-plum/90 cursor-pointer"
+              >
+                Jump to latest messages
+              </button>
+            </div>
+          )}
           {editingMessage && currentOrganization && (
             <MessageEditDialog
               message={editingMessage}

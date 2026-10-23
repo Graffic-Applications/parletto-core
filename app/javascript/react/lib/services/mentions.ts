@@ -8,6 +8,7 @@ export interface Mention {
   created_at: string;
   message?: {
     id: number;
+    thread_root_id: number | null;
     content: string;
     created_at: string;
     channel: {

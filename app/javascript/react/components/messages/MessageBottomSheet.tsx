@@ -11,12 +11,14 @@ import {
   Pencil,
   Trash2,
   Clock,
+  Link,
   X,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
+import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 
 interface MessageBottomSheetProps {
   message: Message;
@@ -70,6 +72,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   // Poll messages can't be edited (the text mirrors the question)
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
+  const copyLink = useCopyMessageLink(message);
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -130,6 +133,20 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   };
 
   // Open thread panel
+  // Copy straight away, while the tap still counts as a user gesture for
+  // the clipboard, then close the sheet
+  const handleCopyLink = () => {
+    copyLink?.();
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
   const handleOpenThread = () => {
     if (inThreadPanel) return;
     // Start closing animation, then open thread
@@ -520,6 +537,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     : "Turn off thread notifications"
                 }
                 onClick={handleToggleThreadMute}
+              />
+            )}
+
+            {copyLink && (
+              <MenuItem
+                icon={Link}
+                label="Copy link"
+                onClick={handleCopyLink}
               />
             )}
 
