@@ -16,6 +16,8 @@ module Api
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
           .order(created_at: :desc, id: :desc)
 
+        return render_messages_around(base_scope) if params[:around].present?
+
         if params[:before_id].present?
           base_scope = base_scope.where("id < ?", params[:before_id])
         end
@@ -335,6 +337,36 @@ module Api
 
       def message_json(message)
         MessagePresenter.present(message, organization: current_organization)
+      end
+
+      # A page of channel history centred on one message, for message links.
+      # A reply is centred on its thread root, and target_thread_root_id tells
+      # the client to open that thread. A deleted or unknown message 404s like
+      # any other message action.
+      def render_messages_around(base_scope)
+        target = @channel.messages.find_by(id: params[:around])
+        return not_found if target.nil? || target.deleted?
+
+        anchor = base_scope.find_by(id: target.thread_root_id || target.id)
+        return not_found if anchor.nil?
+
+        older = base_scope.where("id < ?", anchor.id).limit(MESSAGES_AROUND_HALF_PAGE + 1).to_a
+        has_more = older.length > MESSAGES_AROUND_HALF_PAGE
+        newer = base_scope.reorder(created_at: :asc, id: :asc).where("id > ?", anchor.id)
+          .limit(MESSAGES_AROUND_HALF_PAGE + 1).to_a
+        has_newer = newer.length > MESSAGES_AROUND_HALF_PAGE
+
+        messages = older.first(MESSAGES_AROUND_HALF_PAGE).reverse + [ anchor ] + newer.first(MESSAGES_AROUND_HALF_PAGE)
+
+        render json: {
+          success: true,
+          messages: messages.map { |m| message_json(m) },
+          has_more: has_more,
+          oldest_id: messages.first.id,
+          has_newer: has_newer,
+          target_id: target.id,
+          target_thread_root_id: target.thread_root_id
+        }
       end
 
       def broadcast_reaction_changes(message)

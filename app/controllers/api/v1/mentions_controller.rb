@@ -34,6 +34,7 @@ module Api
           created_at: mention.created_at.iso8601,
           message: {
             id: mention.message.id,
+            thread_root_id: mention.message.thread_root_id,
             content: highlight_mentions(mention.message.get_html_content, organization: current_organization),
             created_at: mention.message.created_at.iso8601,
             channel: {
