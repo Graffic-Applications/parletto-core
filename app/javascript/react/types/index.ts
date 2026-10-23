@@ -152,4 +152,8 @@ export interface MessagesResponse {
   messages?: Message[];
   has_more: boolean;
   oldest_id?: number;
+  // Only for an around= request
+  has_newer?: boolean;
+  target_id?: number;
+  target_thread_root_id?: number | null;
 }

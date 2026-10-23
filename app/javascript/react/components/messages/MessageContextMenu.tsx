@@ -10,10 +10,12 @@ import {
   Pencil,
   Trash2,
   Clock,
+  Link,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -52,6 +54,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   // Poll messages can't be edited (the text mirrors the question)
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
+  const copyLink = useCopyMessageLink(message);
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -268,6 +271,22 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             ) : (
               <Bell className="w-4 h-4" />
             )}
+          </button>
+        )}
+
+        {/* Copy a link to this message */}
+        {copyLink && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              copyLink();
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+            title="Copy link"
+            aria-label="Copy link"
+          >
+            <Link className="w-4 h-4" />
           </button>
         )}
 

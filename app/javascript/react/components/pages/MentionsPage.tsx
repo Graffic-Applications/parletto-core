@@ -6,6 +6,7 @@ import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { MessageCircle } from "lucide-react";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
+import { messagePath } from "../../lib/utils/messageLinks";
 
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -104,17 +105,18 @@ export const MentionsPage: React.FC = () => {
               const message = mention.message;
               if (!message) return null;
 
-              const rootMessageId = message.id; // Simplified - would need thread_root_id from API
               const channel = message.channel;
 
               return (
                 <Link
                   key={mention.id}
-                  to={
-                    organizationId
-                      ? `/organizations/${organizationId}/channels/${channel.id}/threads/${rootMessageId}`
-                      : `/channels/${channel.id}/threads/${rootMessageId}`
-                  }
+                  // The mentions route always has the organization
+                  to={messagePath(
+                    organizationId as string,
+                    channel.id,
+                    message.id,
+                    message.thread_root_id
+                  )}
                   className="flex gap-3 p-4 hover:bg-gray-100 transition-colors border-b border-gray-200"
                 >
                   <div className="flex-shrink-0">

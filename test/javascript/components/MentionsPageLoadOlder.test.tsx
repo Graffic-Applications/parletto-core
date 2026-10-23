@@ -24,6 +24,7 @@ const mention = (id: number): Mention => ({
   created_at: new Date().toISOString(),
   message: {
     id: 1000 + id,
+    thread_root_id: null,
     content: `Mention number ${id}`,
     created_at: new Date().toISOString(),
     channel: { id: 3, name: "general" },
@@ -55,7 +56,7 @@ describe("MentionsPage load older", () => {
 
   const loadOlderButton = () =>
     Array.from(container.querySelectorAll("button")).find((b) => /Load older|Loading/.test(b.textContent || ""));
-  const rows = () => container.querySelectorAll("a[href*='/threads/']");
+  const rows = () => container.querySelectorAll("a[href*='?message=']");
 
   beforeEach(() => {
     container = document.createElement("div");

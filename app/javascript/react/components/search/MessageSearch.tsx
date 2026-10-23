@@ -7,6 +7,7 @@ import {
   MessageSearchResult,
 } from "../../lib/services/messageSearch";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
+import { messagePath } from "../../lib/utils/messageLinks";
 import { LoadingSpinner } from "../ui";
 
 // Wait for a pause in typing before asking the server
@@ -28,7 +29,7 @@ interface MessageSearchProps {
 }
 
 // Search box for the sidebar. Typing opens a panel of matching messages from
-// the user's channels and DMs; picking one opens its channel, or its thread
+// the user's channels and DMs; picking one opens that message, in its thread
 // when it is a reply.
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
@@ -61,11 +62,13 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   });
 
   const openResult = (result: MessageSearchResult) => {
-    const channelPath = `/organizations/${organizationId}/channels/${result.channel.id}`;
     navigate(
-      result.thread_root_id
-        ? `${channelPath}/threads/${result.thread_root_id}`
-        : channelPath
+      messagePath(
+        organizationId,
+        result.channel.id,
+        result.id,
+        result.thread_root_id
+      )
     );
     setOpen(false);
   };

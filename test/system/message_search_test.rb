@@ -23,7 +23,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
       click_on "Offsite moved to Thursday"
     end
 
-    assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root, message: @reply.id)
     assert_no_selector "[aria-label='Message search results']"
     assert_text "Offsite moved to Thursday"
   end
@@ -34,7 +34,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     fill_in "Search messages", with: "kickoff"
     within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
 
-    assert_current_path organization_organization_channel_path(@organization, @channel)
+    assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("#messages") { assert_text "Kickoff agenda for the offsite" }
   end
 end

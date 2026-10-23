@@ -3,6 +3,7 @@ module ApplicationConstants
   # Pagination
   MESSAGE_PAGE_SIZE = 20
   MESSAGE_PAGE_SIZE_WITH_EXTRA = 21 # For pagination detection (fetch one extra)
+  MESSAGES_AROUND_HALF_PAGE = 10 # Messages each side of a linked message
 
   # File uploads
   MAX_FILE_SIZE_MB = 5
