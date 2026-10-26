@@ -1,4 +1,6 @@
 class UserSettingsController < ApplicationController
+  include CurrentPasswordConfirmation
+
   before_action :require_login
 
   def index
@@ -15,7 +17,20 @@ class UserSettingsController < ApplicationController
   end
 
   def update
-    if current_user.update(user_params)
+    attributes = user_params
+    if credential_change?(attributes) && !current_password_confirmed?
+      respond_to do |format|
+        format.html do
+          flash.now[:alert] = CURRENT_PASSWORD_INCORRECT
+          render html: "", status: :unprocessable_entity, layout: "react"
+        end
+        format.json { render json: { success: false, errors: [ CURRENT_PASSWORD_INCORRECT ] }, status: :unprocessable_entity }
+      end
+      return
+    end
+
+    if update_current_user(attributes)
+      sign_out_other_sessions if attributes[:password].present?
       respond_to do |format|
         format.html do
           flash[:notice] = "Profile updated successfully."
@@ -71,6 +86,6 @@ class UserSettingsController < ApplicationController
   private
 
   def user_params
-    params.require(:user).permit(:name, :email, :description, :show_link_previews)
+    params.require(:user).permit(:name, :email, :description, :show_link_previews, :password, :password_confirmation)
   end
 end

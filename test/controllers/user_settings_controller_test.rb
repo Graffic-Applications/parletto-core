@@ -62,6 +62,58 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  # PCORE-167: email and password changes need the current password.
+  test "an email change without the current password is refused and changes nothing" do
+    patch user_settings_path, params: { user: { name: "Updated Name", email: "taken-over@example.com" } }
+
+    assert_response :unprocessable_entity
+    assert_equal "Current password is incorrect", flash[:alert]
+    @user.reload
+    assert_equal "test1-user-settings@example.com", @user.email
+    assert_equal "Test User One", @user.name
+  end
+
+  test "an email change with a wrong current password is refused" do
+    patch user_settings_path, params: { current_password: "wrong-password", user: { email: "taken-over@example.com" } }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    assert_equal "test1-user-settings@example.com", @user.reload.email
+  end
+
+  test "an email change with the current password saves" do
+    patch user_settings_path, params: { user: { email: "new-address@example.com", current_password: "password123" } }
+
+    assert_redirected_to user_settings_path
+    assert_equal "new-address@example.com", @user.reload.email
+  end
+
+  test "a password change without or with a wrong current password is refused" do
+    other_session = @user.sessions.create!(user_agent: "Other browser", last_seen_at: Time.current)
+
+    [ nil, "wrong-password" ].each do |current_password|
+      patch user_settings_path,
+        params: { current_password: current_password, user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }, as: :json
+
+      assert_response :unprocessable_entity
+      assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    end
+    assert @user.reload.authenticate("password123")
+    assert Session.exists?(other_session.id)
+  end
+
+  test "a password change with the current password saves and signs out other sessions" do
+    other_session = @user.sessions.create!(user_agent: "Other browser", last_seen_at: Time.current)
+
+    patch user_settings_path,
+      params: { current_password: "password123", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }
+
+    assert_redirected_to user_settings_path
+    assert @user.reload.authenticate("new-secret-1")
+    assert_not Session.exists?(other_session.id)
+    assert_equal 1, @user.sessions.count
+  end
+
   test "should upload photo" do
     skip "Requires file fixture setup"
     # Would need actual file upload test
