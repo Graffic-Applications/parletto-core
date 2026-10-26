@@ -183,6 +183,56 @@ describe("auth pages", () => {
       expect(path()).toBe("/onboarding/organizations/create");
     });
 
+    describe.each([
+      ["open", "false"],
+      ["invite_only", "true"],
+    ])("from a pending invitation link (%s)", (_mode, inviteOnly) => {
+      const mismatch =
+        "This invitation is for dan@example.com and only works with that address. Sign up with it to join Acme.";
+
+      beforeEach(() => {
+        document.body.dataset.signupInviteOnly = inviteOnly;
+        document.body.dataset.signupInvitationEmail = "dan@example.com";
+        document.body.dataset.signupInvitationOrganization = "Acme";
+      });
+
+      afterEach(() => {
+        delete document.body.dataset.signupInviteOnly;
+        delete document.body.dataset.signupInvitationEmail;
+        delete document.body.dataset.signupInvitationOrganization;
+      });
+
+      const emailInput = () => container.querySelector<HTMLInputElement>("#email")!;
+
+      it("prefills the invited email and names the organization", async () => {
+        await render("/signup?invitation_token=tok123");
+
+        expect(emailInput().value).toBe("dan@example.com");
+        expect(container.textContent).toContain("You're signing up to join Acme.");
+        expect(container.textContent).not.toContain(mismatch);
+      });
+
+      it("says the invitation only works for its email when another is typed", async () => {
+        await render("/signup?invitation_token=tok123");
+
+        await fill("#email", "dan.smith@example.com");
+        expect(container.querySelector("#email-error")?.textContent).toBe(mismatch);
+        expect(emailInput().getAttribute("aria-invalid")).toBe("true");
+
+        await fill("#email", " DAN@example.com ");
+        expect(container.textContent).not.toContain(mismatch);
+      });
+
+      it("ignores invitation details without an invitation token", async () => {
+        await render("/signup");
+
+        expect(container.textContent).not.toContain("signing up to join");
+        if (inviteOnly === "false") {
+          expect(emailInput().value).toBe("");
+        }
+      });
+    });
+
     describe("when the server only accepts invited sign-ups", () => {
       beforeEach(() => {
         document.body.dataset.signupInviteOnly = "true";

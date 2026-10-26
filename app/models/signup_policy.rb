@@ -24,12 +24,25 @@ module SignupPolicy
     invite_only? && User.exists?
   end
 
+  # The pending, unexpired invitation a token is for, whatever email signs up, or nil.
+  def self.active_invitation(token)
+    return if token.blank?
+
+    OrganizationInvitation.active.find_by(token: token.to_s)
+  end
+
   # The invitation that lets this email sign up, or nil.
   def self.invitation_for(token, email)
-    return if token.blank? || email.blank?
+    return if email.blank?
 
-    invitation = OrganizationInvitation.active.find_by(token: token.to_s)
+    invitation = active_invitation(token)
     invitation if invitation&.email.to_s.strip.casecmp?(email.to_s.strip)
+  end
+
+  # Shown when a valid invitation link is used with another email address.
+  def self.invitation_email_mismatch_message(invitation)
+    "This invitation is for #{invitation.email} and only works with that address. " \
+      "Sign up with it to join #{invitation.organization.name}."
   end
 
   def self.can_create_organization?(user)

@@ -11,16 +11,27 @@ export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { refreshUser } = useAuth();
+  const invitationToken = searchParams.get("invitation_token");
+  // Set by the server when invitation_token is for a pending invitation
+  const invitedEmail = invitationToken
+    ? document.body.dataset.signupInvitationEmail
+    : undefined;
+  const invitedOrganization = invitedEmail
+    ? document.body.dataset.signupInvitationOrganization
+    : undefined;
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(invitedEmail ?? "");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const { errors, setErrors, submitting, setSubmitting, handleError } =
     useFormErrors("Failed to create account. Please try again.");
-  const invitationToken = searchParams.get("invitation_token");
   // PARLETTO_SIGNUP=invite_only: the server only accepts invited sign-ups
   const inviteOnly = document.body.dataset.signupInviteOnly === "true";
   const closed = inviteOnly && !invitationToken;
+  const emailMismatch =
+    !!invitedEmail &&
+    email.trim() !== "" &&
+    email.trim().toLowerCase() !== invitedEmail.trim().toLowerCase();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,10 +93,18 @@ export const SignUpPage: React.FC = () => {
             className="mt-0.5 h-5 w-5 shrink-0 text-info"
             aria-hidden="true"
           />
-          <p className="text-sm">
-            You're signing up to join an organization. After creating your
-            account, you'll automatically be added to the organization.
-          </p>
+          {invitedOrganization ? (
+            <p className="text-sm">
+              You're signing up to join <strong>{invitedOrganization}</strong>.
+              After creating your account with {invitedEmail}, you'll
+              automatically be added to {invitedOrganization}.
+            </p>
+          ) : (
+            <p className="text-sm">
+              You're signing up to join an organization. After creating your
+              account, you'll automatically be added to the organization.
+            </p>
+          )}
         </div>
       )}
 
@@ -131,6 +150,11 @@ export const SignUpPage: React.FC = () => {
             required
             autoComplete="username"
             maxLength={72}
+            error={
+              emailMismatch
+                ? `This invitation is for ${invitedEmail} and only works with that address. Sign up with it to join ${invitedOrganization}.`
+                : undefined
+            }
           />
 
           <div className="grid gap-5 sm:grid-cols-2">
