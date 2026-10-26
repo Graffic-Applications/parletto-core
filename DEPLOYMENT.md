@@ -2,6 +2,8 @@
 
 This guide is for running Parletto in production on your own server. Start with the [Self-host with Docker](README.md#self-host-with-docker) section of the README, which covers building the image, creating production credentials, the storage volume, the environment variables and a first run. This file covers what comes after that: email, file uploads, backups, upgrades and troubleshooting.
 
+This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, the v0.1.2 image: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see the [README](README.md#quick-start-with-docker-compose)).
+
 Sections marked **(hosted deployment)** describe how the hosted version at app.parletto.com is deployed. They are kept for reference, and you do not need them to self-host.
 
 ## Table of Contents
@@ -33,9 +35,9 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`. One of the two is required (see [Background jobs](#background-jobs-required)).
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
-- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (not in v0.1.2, which has no email without credentials; see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
-The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place. `config/credentials.example.yml` lists every key.
+The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place (on v0.1.2, only in the credentials). `config/credentials.example.yml` lists every key.
 
 ## Background jobs (required)
 
@@ -70,6 +72,8 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
 ### Close sign-up on a public domain
 
+**Not in v0.1.2.** `PARLETTO_SIGNUP` is on `main` and ships in the next release. v0.1.2 ignores it without any warning, so sign-up stays open to anyone who can reach the server. On v0.1.2, keep the server off the public internet (for example behind a VPN or a proxy that requires a login), or build from source on `main`.
+
 By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and recreate the container with `docker compose up -d` (`docker compose restart` keeps the old environment, so sign-up stays open). Then:
 
 - The first account can still sign up, so a fresh install can be set up. Do that before you set it, or straight after.
@@ -81,7 +85,11 @@ Any value other than `open` or `invite_only` stops the app at boot, so a typo ca
 
 ## Email (SMTP)
 
-Email is used for organization invitations and password resets. The app runs without it. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
+Email is used for organization invitations and password resets.
+
+**Not in v0.1.2.** The no-email behavior below, the `SMTP_*` variables and `parletto:reset_password` are on `main` and ship in the next release. On v0.1.2, email works only [with credentials](#with-credentials). Without them, v0.1.2 tries to send through SendGrid with no login, so sending an invitation fails with an error and password-reset emails are not delivered.
+
+On `main`, the app runs without email. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
 - **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The link stays available afterwards: each row under Pending Invitations has a "Copy link" button, shown only to owners. On a server reached over plain HTTP the browser does not allow copying, so the link is shown in a message to copy by hand. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
 - **Password resets** cannot be done by the user. The forgot-password screen says email is not configured and to ask the person who runs the server. That person runs `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com` (or `docker exec parletto ...` with `docker run`). This signs the user out everywhere and prints a one-time reset link, valid for 15 minutes, to send them. Add `BASE_URL=https://chat.example.com` if `ACTION_MAILER_HOST` is not set. See [Reset a user's password](README.md#reset-a-users-password).
@@ -89,6 +97,8 @@ Email is used for organization invitations and password resets. The app runs wit
 Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.
 
 ### With environment variables
+
+**Not in v0.1.2.** On v0.1.2 these variables are ignored. Use [credentials](#with-credentials) instead.
 
 Set these in `.env` (Docker Compose, where `.env.example` has them commented out) or with `-e` on `docker run`:
 
@@ -163,9 +173,9 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
 2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
-3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)).
+3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Not in v0.1.2: there, put SMTP in the credentials as in step 4.
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
-5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)).
+5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
 
 To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
 
@@ -275,4 +285,4 @@ docker exec -it parletto bin/rails runner \
 3. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
 4. Back up `production.sqlite3` regularly and store the backups off the server.
 5. Rebuild regularly to pick up Ruby, gem and npm security updates.
-6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up.
+6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up. Not in v0.1.2: that release ignores the setting, so keep a v0.1.2 server off the public internet or build from `main`.
