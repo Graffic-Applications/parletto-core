@@ -77,12 +77,12 @@ The `Dockerfile` builds a production image. The image runs Rails behind [Thruste
 
 ### Quick start with Docker Compose
 
-A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings:
+A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Fetch both from the release tag, so they match the image:
 
 ```bash
 mkdir parletto && cd parletto
-curl -fsSL -O https://raw.githubusercontent.com/grafficmedia/parletto-core/main/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/grafficmedia/parletto-core/main/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.2/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.2/.env.example
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
@@ -95,9 +95,11 @@ echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 
 Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown below and leave this line out of `.env`.
 
-This runs the `latest` image, which is the newest release. To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.0`.
+This runs the `latest` image, which is the newest release (v0.1.2). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.2`.
 
-To build from source instead (for example on an arm64 host), create the same `.env` in a clone of this repository and build the image there:
+> **Release or `main`?** This README is from `main`, which has features that v0.1.2 does not have yet: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Sections that describe them are marked **Not in v0.1.2**. The v0.1.2 image ignores those variables without any warning and does not have the command. To use them before the next release, build from source on `main` as shown below. To read the docs for exactly the version you run, open the [README at that tag](https://github.com/grafficmedia/parletto-core/blob/v0.1.2/README.md).
+
+To build from source instead (for example on an arm64 host, or to get the features that are on `main` but not yet released), create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
 
 ```bash
 git clone https://github.com/grafficmedia/parletto-core.git
@@ -112,6 +114,8 @@ The image you build is tagged with the `image:` name from `docker-compose.yml` (
 Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
 
 Open http://localhost:3000 (or the `PARLETTO_PORT` you chose) and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below).
+
+**Not in v0.1.2.** The rest of this paragraph describes `main`. On v0.1.2, email works only through an `smtp` section in encrypted credentials (see [step 2](#2-create-production-credentials)). The `SMTP_*` variables are ignored, and without credentials sending an invitation fails with an error. There is no "Copy link" button and no command to reset a password.
 
 Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite ("Copy link" on each pending invitation copies it again later), and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and run `docker compose up -d` (`docker compose restart` does not reload `.env`; see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
 
@@ -198,6 +202,8 @@ docker compose start web
 
 ### Reset a user's password
 
+**Not in v0.1.2.** This command is on `main` and ships in the next release. On v0.1.2 it fails with `Don't know how to build task 'parletto:reset_password'`.
+
 Without SMTP, people who forget their password cannot reset it themselves. Run this from the directory that holds `docker-compose.yml`, with their email address:
 
 ```bash
@@ -248,7 +254,7 @@ docker run --rm --user 0 -v ~/parletto-secrets:/secrets \
 rm ~/parletto-secrets/production.yml   # remove the plaintext copy
 ```
 
-You now have `production.yml.enc`, the encrypted settings, and `production.key`, the master key. Back up both and keep the key private. To change settings later, write a new `production.yml` and rerun the `docker run` command. You can add SMTP settings for invitation and password-reset emails the same way, or set the `SMTP_*` environment variables instead (see [DEPLOYMENT.md](DEPLOYMENT.md#email-smtp)). `config/credentials.example.yml` lists every key.
+You now have `production.yml.enc`, the encrypted settings, and `production.key`, the master key. Back up both and keep the key private. To change settings later, write a new `production.yml` and rerun the `docker run` command. You can add SMTP settings for invitation and password-reset emails the same way, or, on `main` (not in v0.1.2), set the `SMTP_*` environment variables instead (see [DEPLOYMENT.md](DEPLOYMENT.md#email-smtp)). `config/credentials.example.yml` lists every key.
 
 Keep these files out of the repository directory. `.dockerignore` excludes `config/master.key` and `config/credentials/*.key`, so a key left there is not copied into images you build, but it is still easy to leak by other means, such as a backup or a copied directory.
 
@@ -308,16 +314,16 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
 | `SOLID_QUEUE_IN_PUMA` | Yes, or run `bin/jobs` | Set to `true` to run the job runner inside the web process, as `docker-compose.yml` already does. Otherwise run `bin/jobs` in a second container with the same volume. Without a job runner, polls never close or post results, link previews never appear, password-reset emails are not sent, and abandoned uploads are never deleted. See [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required). |
 | `ACTION_MAILER_HOST` | For email | Host used in links in invitation and password-reset emails. Defaults to `example.com`. |
-| `SMTP_ADDRESS` | For email | SMTP server, for example `smtp.example.com`. Without it (or an `smtp` section in the credentials), no email is sent. |
-| `SMTP_PORT` | No | Defaults to `587`. STARTTLS is used when the server offers it. |
-| `SMTP_USERNAME` / `SMTP_PASSWORD` | For email | SMTP login. Leave unset for a relay that needs none. |
-| `SMTP_AUTHENTICATION` | No | `plain` (default when a user name is set), `login` or `cram_md5`. |
-| `SMTP_FROM` | For email | Sender address for all emails. Defaults to `noreply@example.com`. |
-| `PARLETTO_SIGNUP` | No | `open` (default) lets anyone sign up and create organizations. `invite_only` allows the first account, then only people with a pending invitation for their email (from the link in the invitation). Only organization owners and the first account can then create organizations. Set it on any server on a public domain. See [DEPLOYMENT.md](DEPLOYMENT.md#close-sign-up-on-a-public-domain). |
+| `SMTP_ADDRESS` | For email | **Not in v0.1.2** (on v0.1.2, use the `smtp` credentials). SMTP server, for example `smtp.example.com`. Without it (or an `smtp` section in the credentials), no email is sent. |
+| `SMTP_PORT` | No | **Not in v0.1.2.** Defaults to `587`. STARTTLS is used when the server offers it. |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | For email | **Not in v0.1.2.** SMTP login. Leave unset for a relay that needs none. |
+| `SMTP_AUTHENTICATION` | No | **Not in v0.1.2.** `plain` (default when a user name is set), `login` or `cram_md5`. |
+| `SMTP_FROM` | For email | **Not in v0.1.2.** Sender address for all emails. Defaults to `noreply@example.com`. |
+| `PARLETTO_SIGNUP` | No | **Not in v0.1.2**, which ignores it and leaves sign-up open. `open` (default) lets anyone sign up and create organizations. `invite_only` allows the first account, then only people with a pending invitation for their email (from the link in the invitation). Only organization owners and the first account can then create organizations. Set it on any server on a public domain. See [DEPLOYMENT.md](DEPLOYMENT.md#close-sign-up-on-a-public-domain). |
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
-No Redis or external database is needed. R2 and CDN settings live in the credentials. SMTP can be set with the `SMTP_*` variables above or in the credentials; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
+No Redis or external database is needed. R2 and CDN settings live in the credentials. SMTP can be set in the credentials or, on `main` (not in v0.1.2), with the `SMTP_*` variables above; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
 
 ## Contributing
 
