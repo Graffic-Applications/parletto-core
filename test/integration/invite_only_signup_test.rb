@@ -139,7 +139,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
         sign_up("someone-else@example.com", token: invitation.token)
       end
     end
-    assert_invitation_required_html(token: invitation.token)
+    assert_redirected_to signup_path(invitation_token: invitation.token)
     assert_nil invitation.reload.accepted_at
   end
 
@@ -186,6 +186,59 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
       end
       assert_select "body[data-signup-invite-only=false]"
     end
+  end
+
+  # PCORE-161: an invitation link prefills the invited email and names the
+  # organization, and a valid link used with another email says so.
+
+  def mismatch_message
+    "This invitation is for invited@example.com and only works with that address. " \
+      "Sign up with it to join #{@organization.name}."
+  end
+
+  test "the sign-up page from a pending invitation link carries its email and organization" do
+    invitation = invite("invited@example.com")
+
+    [ "open", "invite_only" ].each do |mode|
+      with_signup(mode) { get signup_path(invitation_token: invitation.token) }
+      assert_select "body[data-signup-invitation-email=?]", "invited@example.com"
+      assert_select "body[data-signup-invitation-organization=?]", @organization.name
+    end
+  end
+
+  test "the sign-up page carries no invitation details for an expired, accepted or unknown token" do
+    expired = invite("expired@example.com", expires_at: 1.day.ago)
+    accepted = invite("accepted@example.com", accepted_at: 1.hour.ago)
+
+    [ expired.token, accepted.token, "not-a-real-token", nil ].each do |token|
+      get signup_path(invitation_token: token)
+      assert_select "body[data-signup-invitation-email]", false
+      assert_select "body[data-signup-invitation-organization]", false
+    end
+  end
+
+  test "invite_only: a valid invitation used with another email names the invited address (HTML)" do
+    invitation = invite("invited@example.com")
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("dan.smith@example.com", token: invitation.token)
+      end
+    end
+    assert_redirected_to signup_path(invitation_token: invitation.token)
+    assert_equal mismatch_message, flash[:alert]
+  end
+
+  test "invite_only: a valid invitation used with another email names the invited address (JSON)" do
+    invitation = invite("invited@example.com")
+
+    with_signup("invite_only") do
+      assert_no_difference "User.count" do
+        sign_up("dan.smith@example.com", token: invitation.token, as: :json)
+      end
+    end
+    assert_response :forbidden
+    assert_equal [ mismatch_message ], response.parsed_body["errors"]
   end
 
   # invite_only: creating organizations

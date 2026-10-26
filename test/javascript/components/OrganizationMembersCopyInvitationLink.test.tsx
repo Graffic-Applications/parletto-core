@@ -1,6 +1,10 @@
 /**
  * PCORE-156: without SMTP, each pending invitation row has "Copy link", so the
- * owner can share the sign-up link after the invite toast is gone.
+ * owner can share the sign-up link after the invite notice is gone.
+ *
+ * PCORE-160: when an invitation is not emailed, how to share it is shown in
+ * the page rather than in a toast that stays open over the new row's Copy
+ * link and Rescind buttons.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -14,7 +18,7 @@ jest.mock("sonner", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
-  organizationsService: { getMembers: jest.fn() },
+  organizationsService: { getMembers: jest.fn(), inviteMember: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
@@ -28,6 +32,7 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const getMembersMock = organizationsService.getMembers as jest.Mock;
+const inviteMemberMock = organizationsService.inviteMember as jest.Mock;
 const signupUrl = "http://localhost/signup?invitation_token=abc123";
 
 const invitation = (overrides = {}) => ({
@@ -99,10 +104,53 @@ describe("pending invitation Copy link", () => {
 
     await act(async () => copyButton()!.click());
 
-    expect(toast.warning).toHaveBeenCalledWith(
-      `Copy this invitation link: ${signupUrl}`,
-      expect.objectContaining({ duration: Infinity })
+    expect(container.querySelector("[role=status]")!.textContent).toContain(
+      `Copy this invitation link: ${signupUrl}`
     );
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  describe("after Send Invitation", () => {
+    const notEmailed = `Email is not configured on this server. No invitation email was sent. Ask invitee@example.com to sign up at ${signupUrl} (or log in) with that email address to join.`;
+
+    const invite = async (response: object) => {
+      await render([]);
+      inviteMemberMock.mockResolvedValue(response);
+      getMembersMock.mockResolvedValue({
+        members: [{ id: 1, name: "Owner", email: "owner@example.com", photo_url: null, role: "owner", joined_at: "2026-10-01T10:00:00Z" }],
+        pending_invitations: [invitation({ signup_url: signupUrl })],
+        expired_invitations: [],
+      });
+      const input = container.querySelector<HTMLInputElement>("#email")!;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "invitee@example.com");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        container.querySelector("form")!.requestSubmit();
+      });
+      await flush();
+    };
+
+    const notice = () => container.querySelector("[role=status]");
+
+    it("shows how to share an invitation that was not emailed in the page, not in a toast", async () => {
+      await invite({ success: true, email_sent: false, message: notEmailed });
+
+      expect(notice()!.textContent).toContain(notEmailed);
+      expect(toast.warning).not.toHaveBeenCalled();
+      expect(copyButton()).toBeDefined();
+
+      act(() => (container.querySelector("button[aria-label=Dismiss]") as HTMLButtonElement).click());
+      expect(notice()).toBeNull();
+    });
+
+    it("toasts success when the invitation was emailed", async () => {
+      await invite({ success: true, email_sent: true, message: "Invitation sent to invitee@example.com" });
+
+      expect(toast.success).toHaveBeenCalledWith("Invitation sent to invitee@example.com");
+      expect(notice()).toBeNull();
+    });
   });
 
   it("has no Copy link when the API sends no sign-up link (email configured)", async () => {

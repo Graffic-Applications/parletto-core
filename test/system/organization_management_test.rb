@@ -31,6 +31,39 @@ class OrganizationManagementTest < ApplicationSystemTestCase
     assert organization.organization_invitations.exists?(email: "new@example.com")
   end
 
+  # PCORE-160: the notice about an invitation that was not emailed used to be a
+  # toast that stayed open over the new row's Copy link and Rescind buttons.
+  [ [ 1200, 800, false ], [ 390, 844, true ] ].each do |width, height, mobile|
+    test "without email, the new invitation's Copy link works straight away at #{width}px" do
+      organization = create_organization("Test Organization")
+      log_in_as(@user)
+      cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 1, mobile: mobile)
+      cdp("Browser.grantPermissions", permissions: %w[clipboardReadWrite clipboardSanitizedWrite])
+
+      with_mail_not_configured do
+        visit organization_organization_settings_members_path(organization)
+        fill_in "email", with: "ben@example.com"
+        click_button "Send Invitation"
+        assert_text "Email is not configured on this server."
+      end
+
+      invitation = organization.organization_invitations.find_by!(email: "ben@example.com")
+      signup_url = "#{Capybara.current_session.server.base_url}/signup?invitation_token=#{invitation.token}"
+      assert_selector "[role=status]", text: signup_url
+
+      copy_link = find("button[aria-label='Copy invitation link for ben@example.com']")
+      rescind = find("button", text: "Rescind", exact_text: true)
+      assert_on_top copy_link
+      assert_on_top rescind
+
+      copy_link.click
+      assert_text "Invitation link copied"
+      assert_equal signup_url, page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+    ensure
+      cdp("Emulation.clearDeviceMetricsOverride")
+    end
+  end
+
   test "user can manage settings" do
     organization = create_organization("Test Organization")
     log_in_as(@user)
@@ -41,5 +74,24 @@ class OrganizationManagementTest < ApplicationSystemTestCase
 
     assert_text "Organization settings updated successfully!"
     assert_equal "Updated Name", organization.reload.name
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
+  end
+
+  # Nothing, such as a toast, covers the middle of the element.
+  def assert_on_top(element)
+    covered_by = page.evaluate_script(<<~JS, element)
+      ((el) => {
+        el.scrollIntoView({ block: "center" });
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return el.contains(hit) ? null : hit && hit.outerHTML.slice(0, 120);
+      })(arguments[0])
+    JS
+    assert_nil covered_by, "#{element.text} is covered"
   end
 end

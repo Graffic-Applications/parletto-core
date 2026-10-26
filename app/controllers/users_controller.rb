@@ -5,12 +5,14 @@ class UsersController < ApplicationController
   def new
     @user = User.new
     @invitation_token = params[:invitation_token]
+    @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
     render html: "", layout: "react"
   end
 
   def create
     @user = User.new(user_params)
     @invitation_token = params[:invitation_token]
+    @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
 
     if SignupPolicy.invitation_required? && !SignupPolicy.invitation_for(@invitation_token, @user.email)
       return invitation_required
@@ -59,9 +61,16 @@ class UsersController < ApplicationController
   private
 
   def invitation_required
+    # The visitor used a valid invitation link with another email: say so
+    message = if @signup_invitation
+      SignupPolicy.invitation_email_mismatch_message(@signup_invitation)
+    else
+      SignupPolicy::INVITATION_REQUIRED_MESSAGE
+    end
+
     respond_to do |format|
-      format.html { redirect_to signup_path(invitation_token: @invitation_token.presence), alert: SignupPolicy::INVITATION_REQUIRED_MESSAGE }
-      format.json { render json: { success: false, errors: [ SignupPolicy::INVITATION_REQUIRED_MESSAGE ] }, status: :forbidden }
+      format.html { redirect_to signup_path(invitation_token: @invitation_token.presence), alert: message }
+      format.json { render json: { success: false, errors: [ message ] }, status: :forbidden }
     end
   end
 
