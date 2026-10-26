@@ -25,6 +25,12 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // How to share an invitation that was not emailed. Shown in the page, not
+  // in a toast: a toast that stays open sits over the new row's Copy link
+  // and Rescind buttons (PCORE-160).
+  const [invitationNotice, setInvitationNotice] = useState<string | null>(
+    null
+  );
   const [dropdownOpen, setDropdownOpen] = useState<number | null>(null);
   const [rescindDialogOpen, setRescindDialogOpen] = useState(false);
   const [invitationToRescind, setInvitationToRescind] = useState<{
@@ -84,15 +90,17 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     message: string;
   }) => {
     if (response.email_sent) {
+      setInvitationNotice(null);
       toast.success(response.message);
     } else {
-      toast.warning(response.message, { duration: Infinity, closeButton: true });
+      setInvitationNotice(response.message);
     }
   };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors([]);
+    setInvitationNotice(null);
     setInviting(true);
 
     try {
@@ -232,16 +240,13 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
   // Without SMTP the owner shares each invitation's sign-up link by hand.
   // The clipboard API needs HTTPS (or localhost), so on a plain-HTTP server
-  // the link is shown in a toast to copy from instead.
+  // the link is shown in the page to copy from instead.
   const handleCopyInvitationLink = async (signupUrl: string) => {
     try {
       await navigator.clipboard.writeText(signupUrl);
       toast.success("Invitation link copied");
     } catch {
-      toast.warning(`Copy this invitation link: ${signupUrl}`, {
-        duration: Infinity,
-        closeButton: true,
-      });
+      setInvitationNotice(`Copy this invitation link: ${signupUrl}`);
     }
   };
 
@@ -363,6 +368,35 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                 </div>
               </div>
             </form>
+
+            {invitationNotice && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-3 bg-yellow-50 border border-yellow-200 text-yellow-900 px-4 py-3 rounded text-sm"
+              >
+                <p className="flex-1 min-w-0 break-words">{invitationNotice}</p>
+                <button
+                  type="button"
+                  onClick={() => setInvitationNotice(null)}
+                  aria-label="Dismiss"
+                  className="shrink-0 p-1 -m-1 text-yellow-700 hover:text-yellow-900 transition-colors"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M6 18L18 6M6 6l12 12"
+                    ></path>
+                  </svg>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
