@@ -1,6 +1,8 @@
 /**
  * PCORE-157: with PARLETTO_SIGNUP=invite_only, "Create new organization" is
  * hidden from users the server would refuse, on desktop and in the mobile menu.
+ *
+ * PCORE-169: every member gets the organization settings link.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -109,5 +111,18 @@ describe("OrganizationsSidebar", () => {
     expect(container.textContent).toContain("Alpha");
     expect(createLinks()).toHaveLength(0);
     expect(container.textContent).not.toContain("Create new organization");
+  });
+
+  // PCORE-169: members open the settings too, to leave the organization
+  it("links a member to the organization settings, on desktop to Membership", async () => {
+    mockUser = { id: 2, name: "Member" };
+    await render();
+
+    const links = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>('a[title="Organization Settings"]'),
+    ).map((a) => a.getAttribute("href"));
+    expect(links).toEqual(
+      expect.arrayContaining(["/organizations/1/settings", "/organizations/1/settings/membership"]),
+    );
   });
 });

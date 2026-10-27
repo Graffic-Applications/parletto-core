@@ -1,7 +1,8 @@
 import React, { ReactNode, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
-import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
-import { Cog, Users } from "lucide-react";
+import { SidebarLayout, SidebarConfig, SidebarNavItem } from "./SidebarLayout";
+import { Cog, LogOut, Users } from "lucide-react";
+import { useOrganization } from "../../contexts/OrganizationContext";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 
 interface OrganizationSettingsLayoutProps {
@@ -14,68 +15,66 @@ export const OrganizationSettingsLayout: React.FC<
   const { organizationId } = useParams<{ organizationId: string }>();
   const location = useLocation();
 
+  const { currentOrganization } = useOrganization();
+  const isOwner = currentOrganization?.user_role === "owner";
+
   const detailsPath = `/organizations/${organizationId}/settings/details`;
   const membersPath = `/organizations/${organizationId}/settings/members`;
+  const membershipPath = `/organizations/${organizationId}/settings/membership`;
 
   // On mobile, only show content when on a specific settings sub-page
   // This matches the pattern used in Layout.tsx for channels
-  // The base /settings route redirects to /settings/details, so we check for sub-pages
+  // The base /settings route lists the sub-pages, so we check for sub-pages
   const shouldShowContent = () => {
     const pathname = location.pathname;
-    // Return true for sub-pages (details, members), false for base route
+    // Return true for sub-pages (details, members, membership), false for base route
     return (
       pathname.includes("/settings/details") ||
-      pathname.includes("/settings/members")
+      pathname.includes("/settings/members") ||
+      pathname.includes("/settings/membership")
     );
   };
 
   const config: SidebarConfig = useMemo(() => {
-    if (!organizationId) {
-      return {
-        sections: [
-          {
-            title: "Settings",
-            items: [
-              {
-                icon: Cog,
-                label: "Organization Details",
-                to: detailsPath,
-                isActive: (pathname) => pathname.includes("/settings/details"),
-              },
-              {
-                icon: Users,
-                label: "Members",
-                to: membersPath,
-                isActive: (pathname) => pathname.includes("/settings/members"),
-              },
-            ],
-          },
-        ],
-      };
-    }
-    return {
-      ...createBackButtonConfig(`/organizations/${organizationId}`),
-      sections: [
-        {
-          title: "Settings",
-          items: [
+    // Details and Members are for owners; every member can leave (PCORE-169)
+    const items: SidebarNavItem[] = [
+      ...(isOwner
+        ? [
             {
               icon: Cog,
               label: "Organization Details",
               to: detailsPath,
-              isActive: (pathname) => pathname.includes("/settings/details"),
+              isActive: (pathname: string) =>
+                pathname.includes("/settings/details"),
             },
             {
               icon: Users,
               label: "Members",
               to: membersPath,
-              isActive: (pathname) => pathname.includes("/settings/members"),
+              // Not includes: "/settings/membership" starts the same way
+              isActive: (pathname: string) =>
+                /\/settings\/members\/?$/.test(pathname),
             },
-          ],
-        },
-      ],
+          ]
+        : []),
+      {
+        icon: LogOut,
+        label: "Membership",
+        to: membershipPath,
+        isActive: (pathname: string) =>
+          pathname.includes("/settings/membership"),
+      },
+    ];
+    const sections = [{ title: "Settings", items }];
+
+    if (!organizationId) {
+      return { sections };
+    }
+    return {
+      ...createBackButtonConfig(`/organizations/${organizationId}`),
+      sections,
     };
-  }, [organizationId, detailsPath, membersPath]);
+  }, [organizationId, isOwner, detailsPath, membersPath, membershipPath]);
 
   return (
     <SidebarLayout config={config} shouldShowContent={shouldShowContent}>

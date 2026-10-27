@@ -33,6 +33,13 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Updated Name", @organization.name
   end
 
+  # PCORE-169: the page with "Leave organization" is for every member
+  test "a member can open the membership settings page" do
+    log_in_as(@user2)
+    get organization_organization_settings_membership_path(@organization)
+    assert_response :success
+  end
+
   test "should get members" do
     get organization_organization_settings_members_path(@organization)
     assert_response :success

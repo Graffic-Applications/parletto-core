@@ -3,25 +3,29 @@ import { Navigate, useParams } from "react-router-dom";
 import { ProtectedRoute } from "../components/ProtectedRoute";
 import { OrganizationRouteGuard } from "../components/OrganizationRouteGuard";
 import { OrganizationOwnerRoute } from "../components/OrganizationOwnerRoute";
+import { useOrganization } from "../contexts/OrganizationContext";
 import { OrganizationSettingsLayout } from "../components/layout/OrganizationSettingsLayout";
 import { OrganizationSettingsDetailsPage } from "../components/pages/OrganizationSettingsDetailsPage";
 import { OrganizationSettingsMembersPage } from "../components/pages/OrganizationSettingsMembersPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
-// Redirect component for organization settings index
+// Organization settings index. Every member gets here: on mobile it is the
+// list of settings pages; on desktop it opens the first one they can use.
 const OrganizationSettingsRedirect: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
+  const { currentOrganization } = useOrganization();
   const isMobile = window.innerWidth < 768;
   if (isMobile) {
-    return (
-      <OrganizationSettingsLayout>
-        <OrganizationSettingsIndexPage />
-      </OrganizationSettingsLayout>
-    );
+    return <OrganizationSettingsLayout>{null}</OrganizationSettingsLayout>;
   }
+  if (!currentOrganization) {
+    return null;
+  }
+  const page =
+    currentOrganization.user_role === "owner" ? "details" : "membership";
   return (
     <Navigate
-      to={`/organizations/${organizationId}/settings/details`}
+      to={`/organizations/${organizationId}/settings/${page}`}
       replace
     />
   );
@@ -33,9 +37,19 @@ export default [
     element: (
       <ProtectedRoute>
         <OrganizationRouteGuard>
-          <OrganizationOwnerRoute>
-            <OrganizationSettingsRedirect />
-          </OrganizationOwnerRoute>
+          <OrganizationSettingsRedirect />
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/membership",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationSettingsLayout>
+            <OrganizationSettingsIndexPage />
+          </OrganizationSettingsLayout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
     ),

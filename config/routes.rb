@@ -51,6 +51,8 @@ Rails.application.routes.draw do
     patch "settings/details", to: "organization_settings#update_server_settings"
     delete "settings/details", to: "organization_settings#destroy", as: "organization_settings_destroy"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
+    # Any member: the page to leave the organization (PCORE-169)
+    get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
     patch "settings/members/:user_id", to: "organization_settings#update_member_role", as: "organization_settings_update_member_role"
@@ -114,6 +116,7 @@ Rails.application.routes.draw do
           post "invitations/:invitation_id/resend", to: "organizations#resend_invitation", as: "resend_invitation"
           delete "members/:user_id", to: "organizations#remove_member", as: "remove_member"
           patch "members/:user_id", to: "organizations#update_member_role", as: "update_member_role"
+          delete :leave
         end
       end
 
