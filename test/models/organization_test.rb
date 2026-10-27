@@ -150,6 +150,24 @@ class OrganizationTest < ActiveSupport::TestCase
     assert_includes members, user2
   end
 
+  test "owners and members count each user once when they belong to several organizations" do
+    owner = create_user("multi-owner-organization@example.com", "Multi Owner")
+    member = create_user("multi-member-organization@example.com", "Multi Member")
+    orgs = 3.times.map do |i|
+      org = Organization.create!(name: "Multi Org #{i}")
+      @created_objects << org
+      @created_objects << OrganizationMembership.create!(user: owner, organization: org, role: "owner")
+      @created_objects << OrganizationMembership.create!(user: member, organization: org, role: "member")
+      org
+    end
+
+    org = orgs.first
+    assert_equal 1, org.owners.count
+    assert_equal [ owner ], org.owners.to_a
+    assert_equal 1, org.members.count
+    assert_equal [ member ], org.members.to_a
+  end
+
   test "pending_invitations should return non-expired, unaccepted invitations" do
     org = Organization.create!(name: "Test Org")
     @created_objects << org
