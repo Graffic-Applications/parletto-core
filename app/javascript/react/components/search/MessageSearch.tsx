@@ -108,14 +108,14 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           maxLength={MAX_QUERY_LENGTH}
           placeholder="Search messages"
           aria-label="Search messages"
-          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-10 md:pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {input && (
           <button
             type="button"
             onClick={clear}
             aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            className="absolute right-2 top-1/2 -translate-y-1/2 -mr-3.5 p-3.5 md:mr-0 md:p-0 text-gray-400 hover:text-gray-600"
           >
             <X className="w-4 h-4" />
           </button>

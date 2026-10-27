@@ -2,7 +2,8 @@ require "application_system_test_case"
 
 # PCORE-174: on a phone the channel header, thread header, "View thread" link
 # and composer toolbar controls each give a finger at least a 44x44px target,
-# and the composer still fits the screen.
+# and the composer still fits the screen. PCORE-175: so do the Pinned dialog
+# Close, the search Clear and the composer's Remove attachment.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -56,7 +57,52 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets("button[aria-label='Back to channel']")
   end
 
+  test "Pinned dialog Close, search Clear and composer Remove attachment are 44px on a 390px phone" do
+    Pin.create!(message: @root, channel: @channel, pinned_by: @user)
+    emulate_phone
+
+    visit organization_organization_root_path(@organization)
+    fill_in "Search messages", with: "tap"
+    assert_tap_targets("button[aria-label='Clear search']")
+
+    visit organization_organization_channel_path(@organization, @channel)
+    find("button[aria-label='Pinned messages (1)']").click
+    assert_selector "[role='dialog'] ul[aria-label='Pinned messages']"
+    assert_tap_targets("[role='dialog'] > button", text: "Close")
+    find("[role='dialog'] > button", text: "Close").click
+    assert_no_selector "[role='dialog']"
+
+    insert_image
+    assert_tap_targets("trix-editor figure.attachment--preview .attachment-delete")
+    # A rounded border would round off the hit area too
+    assert_corners_hit("trix-editor figure.attachment--preview .attachment-delete")
+    find("trix-editor figure.attachment--preview .attachment-delete").click
+    assert_no_selector "trix-editor figure"
+  end
+
+  test "Pinned dialog Close and search Clear keep their 16px size on desktop" do
+    Pin.create!(message: @root, channel: @channel, pinned_by: @user)
+    visit organization_organization_channel_path(@organization, @channel)
+
+    fill_in "Search messages", with: "tap"
+    assert_equal [ [ 16, 16 ] ], element_sizes("button[aria-label='Clear search']")
+
+    find("button[aria-label='Pinned messages (1)']").click
+    assert_equal [ [ 16, 16 ] ], element_sizes("[role='dialog'] > button", text: "Close")
+  end
+
   private
+
+  def insert_image
+    png = Base64.strict_encode64(file_fixture("avatar.png").binread)
+    find("trix-editor").click
+    page.execute_script(<<~JS)
+      const bytes = Uint8Array.from(atob("#{png}"), (c) => c.charCodeAt(0));
+      const file = new File([bytes], "avatar.png", { type: "image/png" });
+      document.querySelector("trix-editor").editor.insertFile(file);
+    JS
+    assert_selector "trix-editor figure.attachment--preview[data-trix-attachment*='data-trix-blob-id'] .attachment-delete"
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
@@ -72,17 +118,35 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   # at least MIN x MIN.
   def assert_tap_targets(*selectors, text: nil)
     selectors.each do |selector|
-      sizes = page.evaluate_script(<<~JS, selector, text)
-        [...document.querySelectorAll(arguments[0])]
-          .filter((el) => !arguments[1] || el.textContent.includes(arguments[1]))
-          .map((el) => {
-            const rect = el.getBoundingClientRect();
-            return [Math.round(rect.width), Math.round(rect.height)];
-          })
-      JS
+      sizes = element_sizes(selector, text: text)
       assert sizes.any?, "nothing matched #{selector} #{text}"
       small = sizes.reject { |width, height| width >= MIN && height >= MIN }
       assert_empty small, "#{selector} under #{MIN}x#{MIN}: #{sizes.inspect}"
     end
+  end
+
+  # A tap just inside each corner of the element's box lands on the element.
+  def assert_corners_hit(selector)
+    hits = page.evaluate_script(<<~JS, selector)
+      (() => {
+        const el = document.querySelector(arguments[0]);
+        const r = el.getBoundingClientRect();
+        return [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1]]
+          .map(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+      })()
+    JS
+    assert_equal [ true ] * 4, hits, "#{selector} corners miss the element"
+  end
+
+  # [width, height] of every element matching selector (and containing text)
+  def element_sizes(selector, text: nil)
+    page.evaluate_script(<<~JS, selector, text)
+      [...document.querySelectorAll(arguments[0])]
+        .filter((el) => !arguments[1] || el.textContent.includes(arguments[1]))
+        .map((el) => {
+          const rect = el.getBoundingClientRect();
+          return [Math.round(rect.width), Math.round(rect.height)];
+        })
+    JS
   end
 end
