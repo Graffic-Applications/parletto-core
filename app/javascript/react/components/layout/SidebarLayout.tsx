@@ -9,6 +9,8 @@ export interface SidebarNavItem {
   to: string;
   isActive: (pathname: string) => boolean;
   badge?: number | string;
+  // Only on phones (hidden from md up)
+  mobileOnly?: boolean;
 }
 
 export interface SidebarSection {
@@ -212,7 +214,7 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
       {items.map((item) => {
         const isActive = item.isActive(location.pathname);
         return (
-          <li key={item.to}>
+          <li key={item.to} className={item.mobileOnly ? "md:hidden" : undefined}>
             <Link
               to={item.to}
               className={`flex items-center px-4 py-2 text-sm transition-colors ${

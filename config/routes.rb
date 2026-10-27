@@ -71,6 +71,8 @@ Rails.application.routes.draw do
 
     # Organization-scoped React routes (renders React app, React Router handles routing)
     get "", to: "channels#index", as: "organization_root"
+    # The dashboard as a content page, opened from the phone sidebar's Home row (PCORE-180)
+    get "home", to: "channels#index", as: "organization_home"
     get "channels/new", to: "channels#index", as: "organization_new_channel"
     get "channels/:id", to: "channels#show", as: "organization_channel"
     get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
