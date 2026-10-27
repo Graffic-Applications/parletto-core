@@ -13,6 +13,8 @@ interface MessageFormProps {
   channelId: number;
   organizationId: number;
   channelArchived?: boolean;
+  /** Accessible name for the editor, e.g. "Message #General". */
+  ariaLabel?: string;
   onMessageSent?: () => void;
 }
 
@@ -20,6 +22,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   channelId,
   organizationId,
   channelArchived = false,
+  ariaLabel = "Message",
   onMessageSent,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
@@ -102,6 +105,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             inputId={`message_content_${channelId}`}
             inputName="message[content]"
             placeholder="Type a message…"
+            ariaLabel={ariaLabel}
             channelId={channelId}
             disabled={channelArchived}
             uploadUrl={uploadUrl}

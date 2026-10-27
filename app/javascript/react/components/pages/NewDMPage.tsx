@@ -9,6 +9,7 @@ import { channelsService } from "../../lib/services/channels";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { TrixEditor } from "../editor";
+import { dmComposerLabel } from "../../lib/utils/composerLabel";
 import {
   markSending,
   unmarkSending,
@@ -335,6 +336,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         channelId={existingChannelId}
         organizationId={organizationId}
         channelArchived={false}
+        ariaLabel={dmComposerLabel(selectedMembers)}
         onMessageSent={onMessageSent}
       />
     );
@@ -427,6 +429,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
                 ? "Select recipients to start a conversation"
                 : "Type a message…"
             }
+            ariaLabel={dmComposerLabel(selectedMembers)}
             uploadUrl={`/organizations/${organizationId}/files`}
             deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
             maxFileSizeBytes={5 * 1024 * 1024}

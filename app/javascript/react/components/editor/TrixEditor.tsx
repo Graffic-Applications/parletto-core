@@ -17,6 +17,11 @@ interface TrixEditorProps {
   inputId: string;
   inputName: string;
   placeholder?: string;
+  /**
+   * Accessible name for the editor (e.g. "Message #General"). The placeholder
+   * disappears once text is typed, so it is only the fallback.
+   */
+  ariaLabel?: string;
   initialContent?: string;
   autoFocus?: boolean;
   channelId?: number;
@@ -56,6 +61,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   inputId,
   inputName,
   placeholder,
+  ariaLabel,
   initialContent,
   autoFocus,
   channelId,
@@ -160,6 +166,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       <trix-editor
         input={inputId}
         placeholder={placeholder}
+        aria-label={ariaLabel || placeholder}
         className={className || "chat-trix-editor"}
         contentEditable={!disabled}
         ref={editorRef as React.RefObject<TrixEditorElement | null>}

@@ -24,6 +24,7 @@ import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
+import { composerLabel } from "../../lib/utils/composerLabel";
 import {
   CHANNEL_NOT_FOUND_EVENT,
   ChannelNotFoundDetail,
@@ -450,6 +451,7 @@ const ChannelShowPageContent: React.FC = () => {
         channelId={channelId}
         organizationId={channel.organization_id}
         channelArchived={channel.archived}
+        ariaLabel={composerLabel(channel)}
         onMessageSent={() => {
           // Refresh messages or scroll to bottom
         }}
