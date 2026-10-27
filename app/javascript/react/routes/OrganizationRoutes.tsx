@@ -21,6 +21,19 @@ export default [
     ),
   },
   {
+    // The same dashboard, as a page phones can slide in from the sidebar (PCORE-180)
+    path: "/organizations/:organizationId/home",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <ChannelsIndexPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
     path: "/organizations/:organizationId/channels/:id",
     element: (
       <ProtectedRoute>
