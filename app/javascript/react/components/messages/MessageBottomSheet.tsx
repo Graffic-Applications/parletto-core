@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useState, useId } from "react";
 import { createPortal } from "react-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
@@ -70,6 +70,8 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const dragStartY = useRef(0);
   const sheetRef = useRef<HTMLDivElement>(null);
   const openedAtRef = useRef(0);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
 
   const isOwnMessage = currentUserId === message.user_id;
   // Poll messages can't be edited (the text mirrors the question)
@@ -296,6 +298,61 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
     }
   }, [isOpen, isVisible]);
 
+  // Start the closing animation, then tell the parent
+  const closeSheet = () => {
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
+  // Move focus into the sheet when it opens, and give it back on close
+  // unless something else (an edit or delete dialog) has taken it
+  useEffect(() => {
+    if (isVisible) {
+      const active = document.activeElement;
+      returnFocusRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+      sheetRef.current?.focus();
+      return;
+    }
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    const focusLost =
+      !document.activeElement || document.activeElement === document.body;
+    if (target && target.isConnected && focusLost) {
+      target.focus();
+    }
+  }, [isVisible]);
+
+  // Escape closes the emoji picker first, then the sheet. It is left alone
+  // while another dialog (edit history) has focus, so that one closes alone.
+  useEffect(() => {
+    if (!isVisible || isClosing) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (pickerOpen) {
+        event.preventDefault();
+        setPickerOpen(false);
+        return;
+      }
+      const active = document.activeElement;
+      const focusInSheet =
+        !active ||
+        active === document.body ||
+        !!sheetRef.current?.contains(active);
+      if (!focusInSheet) return;
+      event.preventDefault();
+      closeSheet();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  });
+
   // Handle drag gestures
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!isOpen) return;
@@ -417,22 +474,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
           if (Date.now() - openedAtRef.current < BACKDROP_CLICK_GUARD_MS) {
             return;
           }
-          // Start closing animation
-          setIsClosing(true);
-          setIsAnimating(false);
-          setTimeout(() => {
-            setIsVisible(false);
-            setIsClosing(false);
-            document.body.style.overflow = "";
-            onClose();
-          }, 300);
+          closeSheet();
         }}
       />
 
       {/* Bottom Sheet */}
       <div
         ref={sheetRef}
-        className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] flex flex-col ${
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] flex flex-col outline-none ${
           isDragging ? "" : "transition-transform duration-300 ease-out"
         }`}
         style={{
@@ -459,21 +512,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
           {/* Header */}
           <div className="flex items-center justify-between px-4 pb-2 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">
+            <h3 id={titleId} className="text-lg font-semibold text-gray-900">
               Message options
             </h3>
             <button
-              onClick={() => {
-                // Start closing animation
-                setIsClosing(true);
-                setIsAnimating(false);
-                setTimeout(() => {
-                  setIsVisible(false);
-                  setIsClosing(false);
-                  document.body.style.overflow = "";
-                  onClose();
-                }, 300);
-              }}
+              onClick={closeSheet}
               className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
               aria-label="Close"
             >
@@ -498,6 +541,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                   <button
                     key={emoji}
                     onClick={() => handleToggleReaction(emoji)}
+                    aria-label={`React with ${emoji}`}
                     className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
                       hasReacted
                         ? "bg-parletto-plum/10 border-2 border-parletto-plum"
@@ -511,6 +555,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
               <div ref={emojiPickerRef} className="relative">
                 <button
                   onClick={handleToggleEmojiPicker}
+                  aria-label="More reactions"
                   className="flex items-center justify-center w-12 h-12 rounded-lg bg-gray-50 border-2 border-transparent hover:bg-gray-100 transition-colors"
                 >
                   <SmilePlus className="w-5 h-5 text-gray-600" />
