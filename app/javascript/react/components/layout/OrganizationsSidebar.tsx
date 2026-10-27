@@ -99,13 +99,13 @@ export const OrganizationsSidebar: React.FC = () => {
     <>
       {/* Mobile Top Bar */}
       <div
-        className="flex md:hidden bg-gray-50 border-b border-gray-200 px-4 py-2 items-center justify-between"
+        className="flex md:hidden bg-gray-50 border-b border-gray-200 px-4 py-0.5 items-center justify-between"
         data-mobile-org-menu
       >
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <button
             onClick={() => setShowMobileMenu(!showMobileMenu)}
-            className="flex items-center gap-2 flex-1 min-w-0"
+            className="flex items-center gap-2 flex-1 min-w-0 min-h-11"
           >
             {currentOrganization && (
               <>
