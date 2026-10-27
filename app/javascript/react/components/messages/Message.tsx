@@ -252,25 +252,31 @@ export const Message: React.FC<MessageProps> = ({
                     currentUserId &&
                     reaction.users.some((u) => u.id === currentUserId);
                   return (
+                    // The button is the 44x44 hit area on phones; the inner
+                    // span is the pill, so it looks the same at every width.
                     <button
                       key={idx}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors cursor-pointer ${
-                        userHasReacted
-                          ? "bg-parletto-plum/10 border-parletto-plum"
-                          : "border-gray-300 hover:border-parletto-plum hover:bg-parletto-plum/10"
-                      }`}
+                      className="group inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 cursor-pointer"
                       onClick={() => onReact?.(message.id, reaction.emoji)}
                       title={reaction.users.map((u) => u.name).join(", ")}
                     >
-                      <span className="text-xs">{reaction.emoji}</span>
                       <span
-                        className={`text-xs ${
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors ${
                           userHasReacted
-                            ? "text-parletto-plum font-medium"
-                            : "text-gray-600"
+                            ? "bg-parletto-plum/10 border-parletto-plum"
+                            : "border-gray-300 group-hover:border-parletto-plum group-hover:bg-parletto-plum/10"
                         }`}
                       >
-                        {reaction.users.length}
+                        <span className="text-xs">{reaction.emoji}</span>
+                        <span
+                          className={`text-xs ${
+                            userHasReacted
+                              ? "text-parletto-plum font-medium"
+                              : "text-gray-600"
+                          }`}
+                        >
+                          {reaction.users.length}
+                        </span>
                       </span>
                     </button>
                   );
