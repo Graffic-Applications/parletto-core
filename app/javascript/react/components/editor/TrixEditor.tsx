@@ -9,7 +9,10 @@ import {
   useTrixToolbar,
 } from "../../lib/hooks";
 import type { TrixEditorElement } from "../../lib/types/trix";
-import { MentionAutocompleteDropdown } from "../messages/MentionAutocompleteDropdown";
+import {
+  MentionAutocompleteDropdown,
+  mentionOptionId,
+} from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 
@@ -148,6 +151,25 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     enabled: !disabled && !!(mentionMembersUrl || channelId),
   });
 
+  // The editor acts as the combobox for the suggestion list: while the list
+  // is shown it points at it and at the highlighted option; otherwise these
+  // attributes are left off. aria-expanded is a string because React writes a
+  // boolean true as an empty attribute on custom elements.
+  const mentionListboxId = `${inputId}-mention-suggestions`;
+  const mentionListShown =
+    mentionAutocomplete.isOpen && !!mentionAutocomplete.position;
+  const activeMention =
+    mentionAutocomplete.filteredMembers[mentionAutocomplete.selectedIndex];
+  const mentionAriaProps = mentionListShown
+    ? {
+        "aria-expanded": "true" as const,
+        "aria-controls": mentionListboxId,
+        "aria-activedescendant": activeMention
+          ? mentionOptionId(mentionListboxId, activeMention)
+          : undefined,
+      }
+    : {};
+
   // Keyboard shortcuts (Enter to submit, Shift+Enter for list items)
   useTrixShortcuts({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
@@ -167,6 +189,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         input={inputId}
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
+        {...mentionAriaProps}
         className={className || "chat-trix-editor"}
         contentEditable={!disabled}
         ref={editorRef as React.RefObject<TrixEditorElement | null>}
@@ -176,6 +199,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       {/* Mention autocomplete dropdown */}
       <MentionAutocompleteDropdown
         isOpen={mentionAutocomplete.isOpen}
+        listboxId={mentionListboxId}
         members={mentionAutocomplete.filteredMembers}
         selectedIndex={mentionAutocomplete.selectedIndex}
         position={mentionAutocomplete.position}
