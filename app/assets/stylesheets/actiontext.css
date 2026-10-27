@@ -409,6 +409,24 @@ trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
   color: #ffffff !important;
 }
 
+/* 44px tap target on a phone (PCORE-175). The button grows to a 44px square
+   around the same center; the visible 22px circle is drawn as a gradient,
+   since a rounded border would round off the hit area too. */
+@media (max-width: 767px) {
+  trix-editor figure.attachment.attachment--preview .attachment-delete {
+    top: calc(0.25rem - 11px) !important;
+    right: calc(0.25rem - 11px) !important;
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 0 !important;
+    background: radial-gradient(circle, rgb(17 24 39 / 0.7) 10.5px, transparent 11px) !important;
+  }
+
+  trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
+    background: radial-gradient(circle, rgb(17 24 39 / 0.9) 10.5px, transparent 11px) !important;
+  }
+}
+
 /* Attachment chip styles in rendered content */
 .trix-content figure.attachment,
 .trix-content figure.attachment.attachment--file,
