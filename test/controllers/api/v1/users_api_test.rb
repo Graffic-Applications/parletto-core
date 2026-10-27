@@ -19,6 +19,7 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal "Bio", @user.description
     assert_not @user.show_link_previews
     assert Session.exists?(@other_session.id)
+    assert_not_includes response.parsed_body["user"].keys, "password_digest"
   end
 
   test "resending the unchanged email does not need the current password" do

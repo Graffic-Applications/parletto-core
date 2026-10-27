@@ -46,6 +46,8 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Security
 
+- `PATCH /user/settings` with a JSON response no longer sends back the user's `password_digest`. It now returns `id`, `name`, `email`, `description`, `show_link_previews`, `created_at` and `updated_at`.
+
 - Changing your email or password now needs your current password, so someone at an unlocked session can't take the account over. `PATCH /api/v1/users/current` and `PATCH /user/settings` answer 422 with "Current password is incorrect" when `email` changes or `password` is set and `current_password` is missing or wrong, and nothing is saved. Name, description and "Show link previews" save without it, and so does resending the unchanged email. In Settings → About Me a "Current password" field appears when you edit your email.
 
 - Removing someone from an organization, or leaving a private channel, now cuts their live updates at once. Before, someone removed from an organization kept getting live poll updates (question, options and counts) in channels they had been in, and their unread counts still listed the old organization's channels. A typing-indicator subscription opened before the removal (or before leaving a channel) also kept relaying who was typing, and the removed user could still send typing pings. `TypingChannel` now checks membership again for every ping it relays or sends and stops the stream once it fails. REST endpoints, `/uploads` and the asset Worker's `GET /api/v1/auth/asset_access` already refused a removed member on their next request; new tests cover them.

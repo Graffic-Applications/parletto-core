@@ -114,6 +114,18 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @user.sessions.count
   end
 
+  # PCORE-172
+  test "the JSON update response leaves out password_digest" do
+    patch user_settings_path, params: { user: { name: "Updated Name" } }, as: :json
+
+    assert_response :success
+    user = response.parsed_body["user"]
+    assert_equal "Updated Name", user["name"]
+    assert_equal @user.email, user["email"]
+    assert_not_includes user.keys, "password_digest"
+    assert_not_includes response.body, @user.reload.password_digest
+  end
+
   test "should upload photo" do
     skip "Requires file fixture setup"
     # Would need actual file upload test

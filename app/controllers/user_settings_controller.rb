@@ -36,7 +36,7 @@ class UserSettingsController < ApplicationController
           flash[:notice] = "Profile updated successfully."
           redirect_to user_settings_path
         end
-        format.json { render json: { success: true, user: current_user, message: "Profile updated successfully." } }
+        format.json { render json: { success: true, user: user_json(current_user), message: "Profile updated successfully." } }
       end
     else
       # Reload photo URL for the view
@@ -84,6 +84,11 @@ class UserSettingsController < ApplicationController
   end
 
   private
+
+  # An explicit list, so password_digest never reaches the browser.
+  def user_json(user)
+    user.as_json(only: %i[id name email description show_link_previews created_at updated_at])
+  end
 
   def user_params
     params.require(:user).permit(:name, :email, :description, :show_link_previews, :password, :password_confirmation)
