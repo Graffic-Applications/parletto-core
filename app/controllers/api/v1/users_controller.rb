@@ -7,7 +7,7 @@ module Api
       # name the virtual password attributes too.
       wrap_parameters :user, include: %i[name email description show_link_previews password password_confirmation]
 
-      before_action :require_login, only: [ :current, :update, :upload_photo ]
+      before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
 
       def current
         render json: { user: user_json(current_user) }
@@ -26,6 +26,23 @@ module Api
         else
           render json: { errors: current_user.errors.full_messages }, status: :unprocessable_entity
         end
+      end
+
+      # "Delete account": anonymizes the user rather than destroying the row,
+      # so their messages stay in the conversations. See User#anonymize!.
+      def destroy
+        unless current_password_confirmed?
+          return render json: { errors: [ CURRENT_PASSWORD_INCORRECT ] }, status: :unprocessable_entity
+        end
+
+        current_user.anonymize!
+        Current.session = nil
+        cookies.delete(:session_id)
+        reset_session
+        flash[:notice] = "Your account has been deleted."
+        render json: { success: true, redirect_url: login_path }
+      rescue User::SoleOwnerError => e
+        render json: { errors: [ e.message ] }, status: :unprocessable_entity
       end
 
       def upload_photo

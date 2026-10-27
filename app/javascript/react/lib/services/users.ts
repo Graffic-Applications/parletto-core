@@ -35,6 +35,12 @@ export const usersService = {
       data
     ),
 
+  // Anonymizes the account and signs out. See User#anonymize!.
+  deleteAccount: (data: { current_password: string }) =>
+    api.delete<{ success: true; redirect_url: string }>('/api/v1/users/current', {
+      body: JSON.stringify(data),
+    }),
+
   uploadPhoto: (file: File) => {
     const formData = new FormData();
     formData.append('photo', file);

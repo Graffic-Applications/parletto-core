@@ -240,4 +240,40 @@ class UserTest < ActiveSupport::TestCase
       assert_nil User.find_by_password_reset_token(token)
     end
   end
+
+  # PCORE-168: Delete account
+  test "anonymize! keeps the user's messages, pins and DMs and blanks out who they were" do
+    teammate = create_user("anonymize-teammate@example.com", "Teammate")
+    OrganizationMembership.create!(user: teammate, organization: @organization, role: "owner")
+    channel = @organization.channels.find_by!(name: "General")
+    @user.ensure_membership_in(channel)
+    message = channel.messages.create!(user: @user, content: "<div>Still here</div>")
+    Pin.create!(message: message, channel: channel, pinned_by: @user)
+    dm = Channel.find_or_create_dm([ @user.id, teammate.id ], @organization)
+    @user.photo.attach(io: StringIO.new("fake"), filename: "me.png", content_type: "image/png")
+    @user.update!(description: "About me")
+
+    @user.anonymize!
+    @user.reload
+
+    assert @user.deleted?
+    assert_equal "Deleted user", @user.name
+    assert_nil @user.description
+    assert_not @user.photo.attached?
+    assert_equal "Deleted user", message.reload.user.name
+    assert Pin.exists?(message: message)
+    assert dm.channel_memberships.exists?(user: @user)
+    assert_not channel.channel_memberships.exists?(user: @user)
+    assert_not_includes User.active, @user
+    assert_nil User.authenticate_by(email: @user.email, password: "password123")
+  end
+
+  test "anonymize! refuses the sole owner of an organization with other members" do
+    teammate = create_user("anonymize-member@example.com", "Member")
+    OrganizationMembership.create!(user: teammate, organization: @organization, role: "member")
+
+    error = assert_raises(User::SoleOwnerError) { @user.anonymize! }
+    assert_match "Test Organization, which still has other members", error.message
+    assert_not @user.reload.deleted?
+  end
 end
