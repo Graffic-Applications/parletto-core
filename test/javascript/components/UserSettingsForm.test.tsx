@@ -37,7 +37,7 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => {
 });
 
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
-  usersService: { update: jest.fn(), uploadPhoto: jest.fn() },
+  usersService: { update: jest.fn(), uploadPhoto: jest.fn(), changePassword: jest.fn() },
 }));
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -141,5 +141,45 @@ describe("UserSettingsForm", () => {
     } finally {
       mockServerUser.description = "";
     }
+  });
+
+  // PCORE-167: an email change asks for the current password and shows the
+  // server's refusal next to it.
+  it("asks for the current password only when the email changes", async () => {
+    (usersService.update as jest.Mock).mockRejectedValue({
+      status: 422,
+      data: { errors: ["Current password is incorrect"] },
+    });
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+    expect(container.querySelector("#user_current_password")).toBeNull();
+
+    const email = container.querySelector<HTMLInputElement>("#user_email")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(email, "ana@new.example.com");
+      email.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const currentPassword = container.querySelector<HTMLInputElement>("#user_current_password")!;
+    await act(async () => {
+      setter.call(currentPassword, "wrong-password");
+      currentPassword.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(usersService.update).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "ana@new.example.com", current_password: "wrong-password" }),
+    );
+    expect(currentPassword.parentElement!.textContent).toContain("Current password is incorrect");
   });
 });

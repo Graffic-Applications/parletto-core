@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
 import { PageHeader } from "../layout/PageHeader";
+import { ChangePasswordForm } from "./ChangePasswordForm";
 
 export const UserSettingsForm: React.FC = () => {
   const navigate = useNavigate();
@@ -11,6 +12,8 @@ export const UserSettingsForm: React.FC = () => {
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [description, setDescription] = useState(user?.description || "");
+  // Only asked for (and sent) when the email is being changed.
+  const [currentPassword, setCurrentPassword] = useState("");
   const [showLinkPreviews, setShowLinkPreviews] = useState(
     user?.show_link_previews !== false
   );
@@ -102,6 +105,9 @@ export const UserSettingsForm: React.FC = () => {
     }
   };
 
+  const emailChanged =
+    !!user && email.trim().toLowerCase() !== (user.email || "").toLowerCase();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
@@ -114,7 +120,9 @@ export const UserSettingsForm: React.FC = () => {
         // Always send the description, even when empty, so clearing it saves.
         description: description.trim(),
         show_link_previews: showLinkPreviews,
+        ...(emailChanged ? { current_password: currentPassword } : {}),
       });
+      setCurrentPassword("");
       toast.success("Profile updated successfully");
       await refreshUser();
     } catch (err: unknown) {
@@ -125,7 +133,9 @@ export const UserSettingsForm: React.FC = () => {
         if (Array.isArray(maybeErr.data.errors)) {
           (maybeErr.data.errors as string[]).forEach((error: string) => {
             // Try to extract field name from error message
-            if (error.includes("name")) errorObj.name = error;
+            if (error.startsWith("Current password"))
+              errorObj.current_password = error;
+            else if (error.includes("name")) errorObj.name = error;
             else if (error.includes("email")) errorObj.email = error;
             else if (error.includes("description"))
               errorObj.description = error;
@@ -276,6 +286,35 @@ export const UserSettingsForm: React.FC = () => {
               )}
             </div>
 
+            {/* Current password, to confirm an email change */}
+            {emailChanged && (
+              <div>
+                <label
+                  htmlFor="user_current_password"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  Current password
+                </label>
+                <input
+                  type="password"
+                  id="user_current_password"
+                  name="current_password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                />
+                <p className="text-xs text-gray-500 mt-2">
+                  Enter your current password to change your email.
+                </p>
+                {errors.current_password && (
+                  <p className="mt-2 text-sm text-error">
+                    {errors.current_password}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Description */}
             <div>
               <label
@@ -333,6 +372,8 @@ export const UserSettingsForm: React.FC = () => {
             </button>
           </div>
         </form>
+
+        <ChangePasswordForm />
       </div>
     </div>
   );

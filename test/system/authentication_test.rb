@@ -68,6 +68,27 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_current_path login_path
   end
 
+  # PCORE-167
+  test "user can change their password in settings and sign in with it" do
+    log_in_as(@user)
+
+    visit user_settings_about_path
+    fill_in "Current password", with: "password123"
+    fill_in "New password", with: "changed-secret-1"
+    fill_in "Confirm new password", with: "changed-secret-1"
+    click_button "Change password"
+
+    assert_text "You've been signed out on your other devices and browsers."
+    assert @user.reload.authenticate("changed-secret-1")
+
+    click_button "Logout"
+    assert_current_path login_path
+
+    log_in_as(@user, password: "changed-secret-1")
+    visit user_settings_path
+    assert_no_current_path login_path
+  end
+
   test "user can reset password" do
     visit new_password_path
 

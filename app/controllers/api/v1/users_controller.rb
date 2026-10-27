@@ -1,6 +1,12 @@
 module Api
   module V1
     class UsersController < BaseController
+      include CurrentPasswordConfirmation
+
+      # JSON bodies are flat. The default wrapper only picks up columns, so
+      # name the virtual password attributes too.
+      wrap_parameters :user, include: %i[name email description show_link_previews password password_confirmation]
+
       before_action :require_login, only: [ :current, :update, :upload_photo ]
 
       def current
@@ -8,8 +14,15 @@ module Api
       end
 
       def update
-        if current_user.update(user_params)
-          render json: { success: true, user: user_json(current_user) }
+        attributes = user_params
+        if credential_change?(attributes) && !current_password_confirmed?
+          return render json: { errors: [ CURRENT_PASSWORD_INCORRECT ] }, status: :unprocessable_entity
+        end
+
+        if update_current_user(attributes)
+          password_changed = attributes[:password].present?
+          sign_out_other_sessions if password_changed
+          render json: { success: true, user: user_json(current_user), password_changed: password_changed }
         else
           render json: { errors: current_user.errors.full_messages }, status: :unprocessable_entity
         end

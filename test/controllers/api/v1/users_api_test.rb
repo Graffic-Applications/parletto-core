@@ -1,0 +1,119 @@
+require "test_helper"
+
+# PCORE-167: PATCH /api/v1/users/current needs the current password to change
+# the email or password. Other fields save without it.
+class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("test-users-api@example.com", "Test User")
+    log_in_as(@user)
+    @other_session = @user.sessions.create!(user_agent: "Other browser", ip_address: "10.0.0.2", last_seen_at: Time.current)
+  end
+
+  test "name, description and link previews save without the current password" do
+    patch "/api/v1/users/current", params: { name: "Renamed", description: "Bio", show_link_previews: false }, as: :json
+
+    assert_response :success
+    @user.reload
+    assert_equal "Renamed", @user.name
+    assert_equal "Bio", @user.description
+    assert_not @user.show_link_previews
+    assert Session.exists?(@other_session.id)
+    assert_not_includes response.parsed_body["user"].keys, "password_digest"
+  end
+
+  test "resending the unchanged email does not need the current password" do
+    patch "/api/v1/users/current", params: { name: "Renamed", email: " Test-Users-API@example.com " }, as: :json
+
+    assert_response :success
+    assert_equal "Renamed", @user.reload.name
+  end
+
+  test "an email change without the current password is refused and changes nothing" do
+    patch "/api/v1/users/current", params: { name: "Renamed", email: "taken-over@example.com" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    @user.reload
+    assert_equal "test-users-api@example.com", @user.email
+    assert_equal "Test User", @user.name
+  end
+
+  test "an email change with a wrong current password is refused" do
+    patch "/api/v1/users/current", params: { email: "taken-over@example.com", current_password: "wrong-password" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    assert_equal "test-users-api@example.com", @user.reload.email
+  end
+
+  test "an email change with the current password saves" do
+    patch "/api/v1/users/current", params: { email: "new-address@example.com", current_password: "password123" }, as: :json
+
+    assert_response :success
+    assert_equal "new-address@example.com", @user.reload.email
+    assert Session.exists?(@other_session.id)
+  end
+
+  test "a password change without the current password is refused and changes nothing" do
+    patch "/api/v1/users/current", params: { password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    assert @user.reload.authenticate("password123")
+    assert Session.exists?(@other_session.id)
+  end
+
+  test "a password change with a wrong current password is refused" do
+    patch "/api/v1/users/current",
+      params: { current_password: "wrong-password", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
+    assert @user.reload.authenticate("password123")
+    assert_not @user.authenticate("new-secret-1")
+    assert Session.exists?(@other_session.id)
+  end
+
+  test "a password change with the current password saves and signs out other sessions" do
+    patch "/api/v1/users/current",
+      params: { current_password: "password123", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+
+    assert_response :success
+    assert_equal true, response.parsed_body["password_changed"]
+    assert @user.reload.authenticate("new-secret-1")
+    assert_not Session.exists?(@other_session.id)
+    assert_equal 1, @user.sessions.count
+
+    # This session stays signed in.
+    get "/api/v1/users/current", as: :json
+    assert_response :success
+  end
+
+  test "a password change also works with the fields nested under user" do
+    patch "/api/v1/users/current",
+      params: { current_password: "password123", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }, as: :json
+
+    assert_response :success
+    assert @user.reload.authenticate("new-secret-1")
+  end
+
+  test "a mismatched confirmation is refused and keeps other sessions" do
+    patch "/api/v1/users/current",
+      params: { current_password: "password123", password: "new-secret-1", password_confirmation: "different-1" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Password confirmation doesn't match Password"
+    assert @user.reload.authenticate("password123")
+    assert Session.exists?(@other_session.id)
+  end
+
+  test "a new password shorter than 6 characters is refused" do
+    patch "/api/v1/users/current",
+      params: { current_password: "password123", password: "abc", password_confirmation: "abc" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Password is too short (minimum is 6 characters)"
+    assert @user.reload.authenticate("password123")
+  end
+end
