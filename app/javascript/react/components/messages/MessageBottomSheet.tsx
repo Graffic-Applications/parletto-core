@@ -198,10 +198,16 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   };
 
   // Handle emoji selection
-  const handleEmojiClick = async (emojiData: EmojiClickData) => {
+  const handleEmojiClick = (emojiData: EmojiClickData) => {
     const emoji = emojiData.emoji;
     setPickerOpen(false);
-    await handleToggleReaction(emoji);
+    handleReactAndClose(emoji);
+  };
+
+  // Close the sheet while the reaction saves, so the pill is seen landing
+  const handleReactAndClose = (emoji: string) => {
+    void handleToggleReaction(emoji);
+    closeSheet();
   };
 
   // Close emoji picker when clicking outside (only for inline picker on desktop)
@@ -540,7 +546,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 return (
                   <button
                     key={emoji}
-                    onClick={() => handleToggleReaction(emoji)}
+                    onClick={() => handleReactAndClose(emoji)}
                     aria-label={`React with ${emoji}`}
                     className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
                       hasReacted
