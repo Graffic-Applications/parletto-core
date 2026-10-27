@@ -57,6 +57,22 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets("button[aria-label='Back to channel']")
   end
 
+  # PCORE-176
+  test "sidebar section actions and rows are 44px on a 390px phone" do
+    emulate_phone
+    visit organization_path(@organization)
+    assert_selector "aside nav a", text: "mobile-tap-room"
+    assert_selector "a[aria-label='Search or create channel']", text: "Browse"
+
+    assert_tap_targets(
+      "a[aria-label='Search or create channel']",
+      "a[aria-label='New direct message']",
+      "aside nav li a"
+    )
+    assert_tap_targets("[data-mobile-org-menu] button", text: @organization.name)
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+  end
+
   test "Pinned dialog Close, search Clear and composer Remove attachment are 44px on a 390px phone" do
     Pin.create!(message: @root, channel: @channel, pinned_by: @user)
     emulate_phone

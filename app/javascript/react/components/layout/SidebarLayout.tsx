@@ -217,7 +217,7 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
           <li key={item.to} className={item.mobileOnly ? "md:hidden" : undefined}>
             <Link
               to={item.to}
-              className={`flex items-center px-4 py-2 text-sm transition-colors ${
+              className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
                 isActive
                   ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
                   : "text-gray-700 hover:bg-gray-50"

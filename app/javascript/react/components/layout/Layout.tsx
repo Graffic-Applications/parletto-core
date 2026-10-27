@@ -157,9 +157,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         headerAction: (
           <Link
             to={channelsNewPath}
-            className="text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
+            className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
             title="Search or create channel"
+            aria-label="Search or create channel"
           >
+            {/* A bare magnifier doesn't say "other channels" to a newcomer (PCORE-176) */}
+            <span className="md:hidden text-xs font-medium">Browse</span>
             <Search className="w-4 h-4" />
           </Link>
         ),
@@ -187,8 +190,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         headerAction: (
           <Link
             to={dmsNewPath}
-            className="text-gray-400 hover:text-parletto-plum px-2 py-1 rounded cursor-pointer"
+            className="inline-flex items-center justify-center min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum px-2 py-1 rounded cursor-pointer"
             title="New direct message"
+            aria-label="New direct message"
           >
             <Plus className="w-4 h-4" />
           </Link>
