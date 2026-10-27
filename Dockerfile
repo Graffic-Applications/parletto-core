@@ -44,8 +44,11 @@ RUN bundle install && \
 COPY . .
 
 # Install Node.js dependencies used by Vite and frontend tooling
-# This must happen AFTER COPY to avoid node_modules being affected by the copy
-RUN npm ci
+# This must happen AFTER COPY to avoid node_modules being affected by the copy.
+# Vite and its plugins are devDependencies, so --omit=dev is not an option.
+# --loglevel=error hides the EBADENGINE and ERESOLVE warnings for the Jest-only
+# @babel/* 8 packages on Debian's Node 20; real failures still print.
+RUN npm ci --no-audit --no-fund --loglevel=error
 
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
