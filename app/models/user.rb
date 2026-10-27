@@ -37,6 +37,76 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(e) { e.strip.downcase }
 
+  DELETED_NAME = "Deleted user".freeze
+
+  # Raised by anonymize! when the user is the only owner of an organization
+  # that still has other members.
+  class SoleOwnerError < StandardError
+    def initialize(organizations)
+      super("You're the only owner of #{organizations.map(&:name).to_sentence}, which still #{organizations.one? ? "has" : "have"} other members. " \
+            "Make another member an owner or remove the other members first, then delete your account.")
+    end
+  end
+
+  scope :active, -> { where(deleted_at: nil) }
+
+  # Login only finds people who haven't deleted their account.
+  def self.authenticate_by(attributes)
+    user = super
+    user unless user&.deleted?
+  end
+
+  def deleted?
+    deleted_at.present?
+  end
+
+  # Organizations that would be left without an owner but still have other
+  # members. Deleting the account is refused while there are any.
+  def organizations_blocking_deletion
+    organization_memberships.where(role: "owner").includes(:organization).map(&:organization).select do |organization|
+      organization.owners.where.not(id: id).none? && organization.users.where.not(id: id).exists?
+    end
+  end
+
+  # Organizations this user owns and is the only member of. They go away with
+  # the account.
+  def organizations_deleted_with_account
+    organization_memberships.where(role: "owner").includes(:organization).map(&:organization).select do |organization|
+      organization.users.where.not(id: id).none?
+    end
+  end
+
+  # "Delete account": the row stays so the messages, reactions, polls, pins and
+  # files the person posted keep an author and conversations stay readable,
+  # but everything that identifies them or lets them back in is removed.
+  # DM channel memberships are kept so a DM still shows "Deleted user"
+  # instead of an empty name; non-DM channel memberships go.
+  def anonymize!
+    blocking = organizations_blocking_deletion
+    raise SoleOwnerError.new(blocking) if blocking.any?
+
+    transaction do
+      organizations_deleted_with_account.each(&:destroy!)
+      sessions.destroy_all
+      organization_memberships.destroy_all
+      channel_memberships.joins(:channel).where.not(channels: { kind: Channel.kinds[:dm] }).destroy_all
+      sent_invitations.pending.destroy_all
+      mentions.destroy_all
+      photo.purge if photo.attached?
+
+      random_password = SecureRandom.base58(48)
+      update!(
+        name: DELETED_NAME,
+        email: "deleted-#{id}@parletto.invalid",
+        description: nil,
+        password: random_password,
+        password_confirmation: random_password,
+        last_organization: nil,
+        deleted_at: Time.current
+      )
+    end
+  end
+
   # Get unread counts for all channels this user is a member of
   # Excludes muted channels (muted channels don't show badges)
   def unread_counts_for_channels

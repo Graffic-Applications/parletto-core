@@ -101,6 +101,7 @@ Rails.application.routes.draw do
 
       get "users/current", to: "users#current"
       patch "users/current", to: "users#update"
+      delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"
 
       resources :organizations, only: [ :index, :show, :create ] do
