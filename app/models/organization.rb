@@ -14,12 +14,14 @@ class Organization < ApplicationRecord
 
   scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
 
+  # Only this organization's memberships count, so a user who owns several
+  # organizations is still one owner here (PCORE-183)
   def owners
-    users.joins(:organization_memberships).where(organization_memberships: { role: "owner" })
+    User.where(id: organization_memberships.owners.select(:user_id))
   end
 
   def members
-    users.joins(:organization_memberships).where(organization_memberships: { role: "member" })
+    User.where(id: organization_memberships.members.select(:user_id))
   end
 
   def pending_invitations

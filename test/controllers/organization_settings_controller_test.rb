@@ -147,6 +147,21 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert @user.organization_membership_for(@organization).owner?
   end
 
+  # PCORE-183: owning another organization used to make the owner count 2
+  test "should not remove last owner who also owns another organization" do
+    other_org = Organization.create!(name: "Second Organization")
+    @created_objects << other_org
+    @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+
+    patch organization_organization_settings_update_member_role_path(@organization, user_id: @user.id), params: {
+      role: "member"
+    }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Cannot remove the last owner from the organization." ], JSON.parse(response.body)["errors"]
+    assert @user.organization_membership_for(@organization).reload.owner?
+  end
+
   test "should resend invitation" do
     invitation = OrganizationInvitation.create!(
       organization: @organization,
