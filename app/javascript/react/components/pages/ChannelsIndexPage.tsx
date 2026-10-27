@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AtSign, Hash, Lock, MessageSquare, MessagesSquare, User, UserPlus } from 'lucide-react';
 import { useOrganization } from '../../contexts/OrganizationContext';
@@ -7,6 +7,7 @@ import { useNotificationSubscription } from '../../contexts/NotificationsContext
 import { dashboardService, Dashboard, DashboardChannel } from '../../lib/services/dashboard';
 import { formatRelativeTime } from '../../lib/utils/dateFormatting';
 import { LoadingSpinner } from '../ui';
+import BackButton from '../ui/BackButton';
 
 // Notifications that can change what the dashboard widgets show.
 const REFRESH_ON = new Set(['new_message', 'mention', 'thread_reply', 'thread_unread_counts']);
@@ -46,6 +47,9 @@ export const ChannelsIndexPage: React.FC = () => {
   const organizationId = currentOrganization?.id;
   const queryClient = useQueryClient();
   const queryKey = ['dashboard', organizationId];
+  const navigate = useNavigate();
+  // Opened from the phone sidebar's Home row, so phones need a way back (PCORE-180)
+  const isHomePage = useLocation().pathname.endsWith('/home');
 
   const { data, isLoading, isError } = useQuery<Dashboard>({
     queryKey,
@@ -79,9 +83,12 @@ export const ChannelsIndexPage: React.FC = () => {
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50">
       <div className="max-w-5xl mx-auto p-6">
-        <h1 className="text-2xl font-bold text-gray-900">
-          {currentOrganization?.name ? `Welcome to ${currentOrganization.name}` : 'Welcome to Parletto'}
-        </h1>
+        <div className="flex items-center gap-2">
+          {isHomePage && <BackButton onBack={() => navigate(base || '/')} />}
+          <h1 className="text-2xl font-bold text-gray-900">
+            {currentOrganization?.name ? `Welcome to ${currentOrganization.name}` : 'Welcome to Parletto'}
+          </h1>
+        </div>
         <p className="text-gray-600 mt-1 mb-6">
           Here&apos;s what&apos;s waiting for you. Pick a channel from the sidebar to start chatting.
         </p>

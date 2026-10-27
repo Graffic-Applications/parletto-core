@@ -9,7 +9,7 @@ import { useNotifications } from "../../contexts/NotificationsContext";
 import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
-import { AtSign, Hash, Lock, Plus, Search } from "lucide-react";
+import { AtSign, Hash, House, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
   children: ReactNode;
@@ -36,6 +36,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.match(/\/channels\/(\d+)/)?.[1] ||
     location.pathname.match(/\/organizations\/\d+\/channels\/(\d+)/)?.[2];
 
+  const homePath = `/organizations/${organizationId}/home`;
+  const isHome = location.pathname.endsWith("/home");
   const mentionsPath = organizationId
     ? `/organizations/${organizationId}/mentions`
     : "/mentions";
@@ -111,6 +113,27 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       {
         title: "Activity",
         items: [
+          // On phones the org root shows only this sidebar, so Home opens the
+          // dashboard. Desktop already shows it beside the sidebar (PCORE-180).
+          ...(organizationId
+            ? [
+                {
+                  icon: (
+                    <span
+                      className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                        isHome ? "text-parletto-plum font-semibold" : "text-gray-400"
+                      }`}
+                    >
+                      <House className="w-4 h-4" />
+                    </span>
+                  ),
+                  label: "Home",
+                  to: homePath,
+                  isActive: (pathname: string) => pathname.endsWith("/home"),
+                  mobileOnly: true,
+                },
+              ]
+            : []),
           {
             icon: (
               <span
@@ -219,6 +242,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.includes("/channels/") ||
     location.pathname.includes("/dms/") ||
     location.pathname.includes("/mentions") ||
+    isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
 
