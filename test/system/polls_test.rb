@@ -25,9 +25,7 @@ class PollsTest < ApplicationSystemTestCase
     log_in_as(@user)
     visit organization_organization_channel_path(@organization, @channel)
 
-    find("button[aria-label='Create poll']").click
-    within("[role='dialog']") do
-      assert_text "Create a poll"
+    within(open_create_poll_dialog) do
       fill_in "Question", with: "Where should we eat?"
       fill_in "Option 1", with: "Pizza"
       fill_in "Option 2", with: "Sushi"
@@ -102,6 +100,21 @@ class PollsTest < ApplicationSystemTestCase
   end
 
   private
+
+  # Clicks land where Selenium measured the button. On a full page load the
+  # channel pane first slides in from the right (PCORE-192), so a click made
+  # mid-slide hits the composer instead of "Create poll" and no dialog opens
+  # (PCORE-186). Click once Trix has built its toolbar and the pane is at
+  # rest, then wait for the dialog's own open animation before "Add option".
+  def open_create_poll_dialog
+    assert_selector "trix-toolbar"
+    assert_selector "main", style: { transform: "none" }
+    find("button[aria-label='Create poll']:not(:disabled)").click
+
+    find("[role='dialog']", text: "Create a poll") do |dialog|
+      dialog.evaluate_script("this.getAnimations().length").zero?
+    end
+  end
 
   def poll_card
     find("[data-testid='poll-card']")
