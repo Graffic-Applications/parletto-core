@@ -76,6 +76,25 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
   end
 
+  # PCORE-184
+  test "top bar Organization Settings and user avatar links are 44px on a 390px phone" do
+    emulate_phone
+    visit organization_path(@organization)
+    gear = "[data-mobile-org-menu] a[title='Organization Settings']"
+    avatar = "[data-mobile-org-menu] a[href='/user/settings']"
+    assert_selector gear
+    assert_selector avatar
+
+    assert_tap_targets(gear, avatar)
+    # The visible 32px gear and avatar keep their place: side by side, the
+    # avatar 16px from the right edge. The links don't overlap, and the bar
+    # stays 48px plus its border.
+    assert_equal [ [ 310, 342, 8, 40 ] ], element_rects("#{gear} > span")
+    assert_equal [ [ 342, 374, 8, 40 ] ], element_rects("#{avatar} > span")
+    assert_operator element_rects(gear).first[1], :<=, element_rects(avatar).first[0]
+    assert_equal [ [ WIDTH, 49 ] ], element_sizes("div.md\\:hidden[data-mobile-org-menu]")
+  end
+
   test "Pinned dialog Close, search Clear and composer Remove attachment are 44px on a 390px phone" do
     Pin.create!(message: @root, channel: @channel, pinned_by: @user)
     emulate_phone
@@ -189,6 +208,16 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
       })()
     JS
     assert_equal [ true ] * 4, hits, "#{selector} corners miss the element"
+  end
+
+  # [left, right, top, bottom] of every element matching selector
+  def element_rects(selector)
+    page.evaluate_script(<<~JS, selector)
+      [...document.querySelectorAll(arguments[0])].map((el) => {
+        const rect = el.getBoundingClientRect();
+        return [rect.left, rect.right, rect.top, rect.bottom].map(Math.round);
+      })
+    JS
   end
 
   # [width, height] of every element matching selector (and containing text)
