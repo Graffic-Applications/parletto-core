@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
 import { PageHeader } from "../layout/PageHeader";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { DeleteAccountSection } from "./DeleteAccountSection";
 
 export const UserSettingsForm: React.FC = () => {
   const navigate = useNavigate();
@@ -374,6 +375,8 @@ export const UserSettingsForm: React.FC = () => {
         </form>
 
         <ChangePasswordForm />
+
+        <DeleteAccountSection />
       </div>
     </div>
   );

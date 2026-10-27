@@ -6,6 +6,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
+import { FlashToasts } from "./components/layout/FlashToasts";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
 import LegacyRoutes from "./routes/LegacyRoutes";
@@ -31,6 +32,7 @@ const App = () => {
             <NotificationsProvider>
               <ThreadPanelProvider>
                 <Toaster position="bottom-right" />
+                <FlashToasts />
                 <Routes>
                   {PublicRoutes.map((props) => (
                     <Route key={props.path} {...props} />
