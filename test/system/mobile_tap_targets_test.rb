@@ -1,7 +1,9 @@
 require "application_system_test_case"
 
-# PCORE-175: on a phone the Pinned dialog Close, the search Clear and the
-# composer's Remove attachment each give a finger at least a 44x44px target.
+# PCORE-174: on a phone the channel header, thread header, "View thread" link
+# and composer toolbar controls each give a finger at least a 44x44px target,
+# and the composer still fits the screen. PCORE-175: so do the Pinned dialog
+# Close, the search Clear and the composer's Remove attachment.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -24,6 +26,35 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     cdp("Emulation.setTouchEmulationEnabled", enabled: false)
     cdp("Emulation.setUserAgentOverride", userAgent: "")
     super
+  end
+
+  test "channel header, View thread and composer controls are 44px on a 390px phone" do
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Tap root text"
+    # Wait for useTrixToolbar to strip the stock toolbar down to our 8 buttons
+    # and add the send button (PCORE-148).
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    assert_selector "form button[aria-label='Send message']"
+
+    assert_tap_targets(
+      "button[aria-label='Back to channels']",
+      "button[aria-label^='Pinned messages']",
+      "button[aria-label='Channel actions']",
+      "form trix-toolbar .trix-button-row .trix-button",
+      "form button[aria-label='Send message']",
+      "form button[aria-label='Create poll']"
+    )
+    assert_tap_targets("button", text: "View thread (1)")
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+  end
+
+  test "thread header back button is 44px on a 390px phone" do
+    emulate_phone
+    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_text "Tap reply text"
+
+    assert_tap_targets("button[aria-label='Back to channel']")
   end
 
   test "Pinned dialog Close, search Clear and composer Remove attachment are 44px on a 390px phone" do

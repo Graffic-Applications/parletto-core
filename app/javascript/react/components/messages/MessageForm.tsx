@@ -88,7 +88,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           <button
             type="button"
             onClick={() => setPollDialogOpen(true)}
-            className="shrink-0 mb-2 ml-2 p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
+            className="shrink-0 mb-2 ml-2 p-3 md:p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
             aria-label="Create poll"
             title="Create poll"
           >
