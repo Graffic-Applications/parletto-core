@@ -5,7 +5,7 @@ module Api
 
       before_action :require_login
       before_action :require_organization_creation_allowed, only: [ :create ]
-      before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role ]
+      before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role, :leave ]
 
       def index
         organizations = current_user.organizations.order(:name)
@@ -225,6 +225,33 @@ module Api
             errors: [ "Failed to remove member." ]
           }, status: :unprocessable_entity
         end
+      end
+
+      # The current user leaves: their organization membership and every
+      # channel membership they hold in it, DMs included, go together
+      def leave
+        membership = current_user.organization_membership_for(@organization)
+
+        if membership.owner? && @organization.owners.count <= 1
+          return render json: {
+            errors: [ "You are the last owner. Make someone else an owner or delete the organization first." ]
+          }, status: :unprocessable_entity
+        end
+
+        ActiveRecord::Base.transaction do
+          current_user.channel_memberships.where(channel: @organization.channels).destroy_all
+          membership.destroy!
+        end
+
+        if session[:current_organization_id] == @organization.id
+          session.delete(:current_organization_id)
+          session.delete(:last_channel_id)
+        end
+
+        render json: {
+          success: true,
+          message: "You've left #{@organization.name}."
+        }
       end
 
       def update_member_role
