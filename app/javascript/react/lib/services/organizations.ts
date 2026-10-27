@@ -74,6 +74,12 @@ export const organizationsService = {
       message: string;
     }>(`/api/v1/organizations/${id}/members/${userId}`),
 
+  leave: (id: number) =>
+    api.delete<{
+      success: true;
+      message: string;
+    }>(`/api/v1/organizations/${id}/leave`),
+
   updateMemberRole: (id: number, userId: number, role: "owner" | "member") => {
     const formData = new FormData();
     formData.append("role", role);

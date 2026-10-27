@@ -143,8 +143,8 @@ export const OrganizationsSidebar: React.FC = () => {
               />
             </svg>
           </button>
-          {/* Organization Settings Button - Only show if user is owner */}
-          {currentOrganization && isOwner && (
+          {/* Organization Settings Button - every member can open it to leave (PCORE-169) */}
+          {currentOrganization && (
             <Link
               to={`/organizations/${currentOrganization.id}/settings`}
               onClick={(e) => e.stopPropagation()}
@@ -340,11 +340,13 @@ export const OrganizationsSidebar: React.FC = () => {
 
         {/* Bottom section with user menu and settings */}
         <div className="border-t border-gray-200 p-2 space-y-2">
-          {/* Organization Settings Link - Only show if user is owner */}
-          {currentOrganization && isOwner && (
+          {/* Organization Settings Link - every member can open it to leave (PCORE-169) */}
+          {currentOrganization && (
             <div className="relative group">
               <Link
-                to={`/organizations/${currentOrganization.id}/settings/details`}
+                to={`/organizations/${currentOrganization.id}/settings/${
+                  isOwner ? "details" : "membership"
+                }`}
                 className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105"
                 title="Organization Settings"
               >
