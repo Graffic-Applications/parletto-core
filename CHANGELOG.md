@@ -75,6 +75,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- `docker compose up --build` no longer prints about 1300 `npm WARN` lines (`EBADENGINE` and `ERESOLVE` for the Jest-only `@babel/*` 8 packages on Debian's Node 20). The Dockerfile runs `npm ci --no-audit --no-fund --loglevel=error`, so npm prints only errors. The image is unchanged. (PCORE-162)
 - On a phone (below 768px), the reaction pills under a message (such as "❤️ 1") now have a hit area of at least 44x44px, up from 44x26. The pills look the same, they line up with the 44px "View thread" link in the same row, and many reactions still wrap inside the message column. Desktop is unchanged. (PCORE-182)
 - On a phone (below 768px), the Organization Settings gear and your avatar (the link to your settings) in the top bar now have 44x44px hit areas, up from 32x32. The gear and the 32px avatar circle keep their size and place, the top bar keeps its height, and desktop is unchanged. (PCORE-184)
 - Screen readers now name the message composer. A channel's is "Message #General", a DM's "Message Alice" (or "Message Alice and Bob"), a thread's "Reply in thread" and the edit dialog's "Edit message". Before, the editor was an unnamed textbox with only a placeholder ("Type a message…"), which disappears once you type. The placeholder is unchanged. (PCORE-179)
