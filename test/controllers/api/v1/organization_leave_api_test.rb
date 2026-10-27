@@ -64,6 +64,63 @@ class Api::V1::OrganizationLeaveApiTest < ActionDispatch::IntegrationTest
     assert @member.owner_of?(@organization)
   end
 
+  # PCORE-183: owning another organization used to make the owner count 2
+  test "the only owner is refused even when they own another organization" do
+    @created_objects << (other_org = Organization.create!(name: "Second Org"))
+    @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+
+    log_in_as(@user)
+    assert_no_difference -> { OrganizationMembership.count } do
+      delete leave_api_v1_organization_path(@organization), as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert_equal [ "You are the last owner. Make someone else an owner or delete the organization first." ],
+      JSON.parse(response.body)["errors"]
+    assert @user.owner_of?(@organization)
+  end
+
+  test "the only owner is refused when they are the only member and own another organization" do
+    @member.organization_membership_for(@organization).destroy!
+    @created_objects << (other_org = Organization.create!(name: "Second Org"))
+    @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+
+    log_in_as(@user)
+    assert_no_difference -> { OrganizationMembership.count } do
+      delete leave_api_v1_organization_path(@organization), as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert @user.owner_of?(@organization)
+  end
+
+  test "the only owner cannot demote themselves through the API when they own another organization" do
+    @created_objects << (other_org = Organization.create!(name: "Second Org"))
+    @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+
+    log_in_as(@user)
+    patch update_member_role_api_v1_organization_path(@organization, user_id: @user.id),
+      params: { role: "member" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal [ "Cannot remove the last owner from the organization." ], JSON.parse(response.body)["errors"]
+    assert @user.owner_of?(@organization)
+  end
+
+  test "an owner can leave when there is another owner and both own other organizations" do
+    @member.organization_membership_for(@organization).update!(role: "owner")
+    @created_objects << (other_org = Organization.create!(name: "Second Org"))
+    @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+    @created_objects << OrganizationMembership.create!(user: @member, organization: other_org, role: "owner")
+
+    log_in_as(@user)
+    delete leave_api_v1_organization_path(@organization), as: :json
+
+    assert_response :success
+    assert_not @user.member_of?(@organization)
+    assert @member.owner_of?(@organization)
+  end
+
   test "a non-member gets 404" do
     outsider = create_user("leave-outsider@example.com", "Outsider")
     log_in_as(outsider)
