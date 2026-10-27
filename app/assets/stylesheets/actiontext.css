@@ -109,7 +109,41 @@ trix-editor {
   }
 
   trix-toolbar {
-    padding: 0.25rem 0.5rem;
+    padding: 0 0.5rem;
+  }
+
+  /* 44px tap targets (PCORE-174). Nine of them don't fit beside the composer
+     on a phone, so the row scrolls sideways instead of overflowing the screen,
+     with the send button pinned at its right edge. */
+  trix-toolbar .trix-button-row {
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  trix-toolbar .trix-button-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  trix-toolbar .trix-button-group {
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  trix-toolbar .trix-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  trix-toolbar .trix-button-row [data-trix-send-button] {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    width: 2.75rem;
+    height: 2.75rem;
+    /* gray-50 ring, the toolbar background, over buttons scrolled beneath */
+    box-shadow: 0 0 0 0.25rem oklch(98.5% 0.002 247.839);
   }
 }
 

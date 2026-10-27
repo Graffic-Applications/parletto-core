@@ -76,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isPrivate = channel.kind === "private_channel";
 
   return (
-    <div className="bg-white text-gray-900 px-4 py-3 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
+    <div className="bg-white text-gray-900 px-4 py-1.5 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
       {/* min-w-0 lets a long name truncate, so the controls on the right stay
           in view when the column is narrow (e.g. next to the thread panel) */}
       <div className="flex items-center gap-2 min-w-0">
@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onShowPinned}
-            className="inline-flex items-center gap-1 rounded px-2 py-1.5 text-sm text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1 rounded px-2 py-1.5 min-h-11 min-w-11 md:min-h-0 md:min-w-0 text-sm text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
             title="Pinned messages"
             aria-label={`Pinned messages (${pinnedCount})`}
           >
@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
           button={
             <button
               type="button"
-              className="inline-flex items-center justify-center rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center rounded p-3 md:p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
               aria-label="Channel actions"
             >
               <MoreVertical className="w-5 h-5" />

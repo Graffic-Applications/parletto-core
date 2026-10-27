@@ -13,13 +13,13 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
   isMobile,
 }) => {
   return (
-    <div className="p-3 border-b border-gray-200 flex items-center justify-between shrink-0">
+    <div className="px-3 py-1.5 md:p-3 border-b border-gray-200 flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2">
         {/* Back arrow - mobile only */}
         {isMobile && (
           <button
             onClick={onBack}
-            className="inline-flex md:hidden items-center justify-center rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors -ml-1 mr-1"
+            className="inline-flex md:hidden items-center justify-center rounded p-3 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors -ml-2.5 -mr-0.5"
             aria-label="Back to channel"
             type="button"
           >

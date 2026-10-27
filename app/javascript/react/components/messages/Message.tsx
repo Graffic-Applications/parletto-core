@@ -220,7 +220,7 @@ export const Message: React.FC<MessageProps> = ({
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             {hasThread && !inThreadPanel && (
               <button
-                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex items-center gap-1 min-h-11 md:min-h-0 cursor-pointer"
                 onClick={() => onViewThread?.(message.id)}
               >
                 <svg
