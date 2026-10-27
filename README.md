@@ -109,7 +109,7 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d --build
 ```
 
-The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead.
+The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
 Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
 
