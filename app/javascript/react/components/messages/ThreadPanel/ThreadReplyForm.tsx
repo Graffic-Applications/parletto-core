@@ -137,6 +137,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           inputId={`thread_message_content_${rootMessageId}`}
           inputName="message[content]"
           placeholder="Reply in thread"
+          ariaLabel="Reply in thread"
           channelId={channelId}
           uploadUrl={uploadUrl}
           deleteUrl={deleteUrl}
