@@ -4,8 +4,7 @@
  * tap on a sidebar row, so a search result, the channel browser or New DM
  * changed the URL but left the sidebar on screen.
  */
-import React from "react";
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Link, useLocation, useNavigate } from "react-router-dom";
 import { SidebarLayout, SidebarConfig } from "../../../app/javascript/react/components/layout/SidebarLayout";
