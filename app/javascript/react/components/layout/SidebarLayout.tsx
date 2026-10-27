@@ -1,4 +1,4 @@
-import React, { ReactNode, useState, useEffect, useRef } from "react";
+import React, { ReactNode, useState, useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
@@ -35,7 +35,8 @@ interface SidebarLayoutProps {
   config: SidebarConfig;
   children: ReactNode;
   /**
-   * Function that determines if we should show the main content on mobile.
+   * Function that determines, from the current location, if we should show
+   * the main content on mobile.
    * When true, the sidebar slides out and content slides in.
    * When false, the sidebar is shown.
    * Default: always show content (sidebar slides out immediately)
@@ -50,9 +51,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 }) => {
   const location = useLocation();
   const [isDesktop, setIsDesktop] = useState(false);
-  const prevLocationRef = useRef<string>("");
   const [direction, setDirection] = useState<"forward" | "back">("forward");
-  const [hasNavigated, setHasNavigated] = useState(false);
 
   useEffect(() => {
     const checkScreenSize = () => {
@@ -64,34 +63,18 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
     return () => window.removeEventListener("resize", checkScreenSize);
   }, []);
 
-  // Track navigation direction for animation and user navigation
-  useEffect(() => {
-    const prevPath = prevLocationRef.current;
-    const currentPath = location.pathname;
+  // Whether the content pane shows follows the current location alone, so any
+  // navigation (a search result, a header link, a redirect) slides it in on
+  // mobile, not only a tap on a sidebar row (PCORE-173)
+  const showContent = shouldShowContent();
 
-    // Use a ref to track previous shouldShow state
-    const prevShouldShow = prevPath ? shouldShowContent() : false;
-    const currentShouldShow = shouldShowContent();
-
-    // Detect navigation when shouldShowContent changes from false to true
-    if (!prevShouldShow && currentShouldShow) {
-      setHasNavigated(true);
-    }
-
-    if (!prevShouldShow && currentShouldShow) {
-      setDirection("forward");
-    } else if (prevShouldShow && !currentShouldShow) {
-      setDirection("back");
-    }
-
-    prevLocationRef.current = currentPath;
-  }, [location.pathname, shouldShowContent]);
-
-  // On mobile, only show content if user has explicitly navigated to a page
-  // On desktop, always show content if shouldShowContent returns true
-  const showContent = isDesktop
-    ? shouldShowContent()
-    : hasNavigated && shouldShowContent();
+  // Slide forward when the content appears, back when the sidebar returns.
+  // Set while rendering so the first frame of the slide already uses it.
+  const [prevShowContent, setPrevShowContent] = useState(showContent);
+  if (showContent !== prevShowContent) {
+    setPrevShowContent(showContent);
+    setDirection(showContent ? "forward" : "back");
+  }
 
   // Animation variants for React Navigation-like slide
   const slideVariants = {
@@ -155,15 +138,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
                   {section.loading ? (
                     section.loading
                   ) : section.items && section.items.length > 0 ? (
-                    <SectionItems
-                      items={section.items}
-                      onClick={() => {
-                        // Mark as navigated when user clicks a nav item (mobile only)
-                        if (!isDesktop) {
-                          setHasNavigated(true);
-                        }
-                      }}
-                    />
+                    <SectionItems items={section.items} />
                   ) : section.empty ? (
                     section.empty
                   ) : null}
@@ -221,13 +196,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   );
 };
 
-function SectionItems({
-  items,
-  onClick,
-}: {
-  items: SidebarNavItem[];
-  onClick: () => void;
-}) {
+function SectionItems({ items }: { items: SidebarNavItem[] }) {
   const location = useLocation();
 
   const renderIcon = (icon: SidebarNavItem["icon"], className: string) => {
@@ -246,7 +215,6 @@ function SectionItems({
           <li key={item.to}>
             <Link
               to={item.to}
-              onClick={onClick}
               className={`flex items-center px-4 py-2 text-sm transition-colors ${
                 isActive
                   ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
