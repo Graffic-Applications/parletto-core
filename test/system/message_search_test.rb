@@ -37,4 +37,38 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("#messages") { assert_text "Kickoff agenda for the offsite" }
   end
+
+  # PCORE-173: on a phone the org home shows only the sidebar, and opening a
+  # result used to change the URL while the sidebar stayed on screen.
+  test "on a phone, opening a result from a freshly loaded org home slides the channel in" do
+    emulate_phone
+    visit organization_organization_root_path(@organization)
+    assert_no_selector "main"
+
+    fill_in "Search messages", with: "kickoff"
+    within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
+
+    assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
+    within("main #messages") do
+      assert_selector "[data-message-id='#{@root.id}'][data-link-highlight]", text: "Kickoff agenda for the offsite"
+    end
+  ensure
+    clear_phone_emulation
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
+  end
+
+  def emulate_phone
+    cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+  end
+
+  def clear_phone_emulation
+    cdp("Emulation.clearDeviceMetricsOverride")
+    cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
 end
