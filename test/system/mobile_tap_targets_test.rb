@@ -9,6 +9,9 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
   WIDTH = 390
   MIN = 44
+  # Each pill's title lists who reacted
+  REACTION_PILL = "button[title='Mobile Tap Targets']".freeze
+  REACTION_EMOJIS = %w[❤️ 👍 😂 🎉 👀 🙏 🔥 ✅].freeze
 
   def setup
     @created_objects = []
@@ -115,6 +118,36 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_no_selector "trix-editor figure"
   end
 
+  # PCORE-182: the pills share a flex-wrap row with the 44px "View thread"
+  test "reaction pills are 44px on a 390px phone and wrap inside the message column" do
+    add_reactions
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector REACTION_PILL, count: REACTION_EMOJIS.size
+
+    assert_tap_targets(REACTION_PILL)
+    assert_tap_targets("button", text: "View thread (1)")
+    overflow = page.evaluate_script(<<~JS, REACTION_PILL)
+      [...document.querySelectorAll(arguments[0])].filter((pill) => {
+        const row = pill.parentElement.parentElement.getBoundingClientRect();
+        const r = pill.getBoundingClientRect();
+        return r.left < row.left || r.right > row.right;
+      }).length
+    JS
+    assert_equal 0, overflow, "reaction pills spill out of the message column"
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+  end
+
+  test "reaction pills keep their size on desktop" do
+    add_reactions
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector REACTION_PILL, count: REACTION_EMOJIS.size
+
+    heights = element_sizes(REACTION_PILL).map(&:last).uniq
+    assert_equal 1, heights.size, "pills differ in height: #{heights.inspect}"
+    assert_operator heights.first, :<, MIN
+  end
+
   test "Pinned dialog Close and search Clear keep their 16px size on desktop" do
     Pin.create!(message: @root, channel: @channel, pinned_by: @user)
     visit organization_organization_channel_path(@organization, @channel)
@@ -127,6 +160,10 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   end
 
   private
+
+  def add_reactions
+    REACTION_EMOJIS.each { |emoji| Reaction.create!(message: @root, user: @user, emoji: emoji) }
+  end
 
   def insert_image
     png = Base64.strict_encode64(file_fixture("avatar.png").binread)
