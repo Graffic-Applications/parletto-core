@@ -18,7 +18,7 @@ class PasswordsController < ApplicationController
       return
     end
 
-    if user = User.find_by(email: params[:email_address])
+    if user = User.active.find_by(email: params[:email_address])
       PasswordsMailer.reset(user).deliver_later
     end
 

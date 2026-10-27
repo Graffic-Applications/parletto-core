@@ -286,3 +286,4 @@ docker exec -it parletto bin/rails runner \
 4. Back up `production.sqlite3` regularly and store the backups off the server.
 5. Rebuild regularly to pick up Ruby, gem and npm security updates.
 6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up. Not in v0.1.2: that release ignores the setting, so keep a v0.1.2 server off the public internet or build from `main`.
+7. People can delete their own account (Settings → About Me, not in v0.1.2). It anonymizes the user, and their messages stay, shown as "Deleted user". See [Deleting an account](README.md#deleting-an-account) for what is removed and what stays. Backups made before the deletion still hold their old name and email, so expire old backups if you need to honor erasure requests.

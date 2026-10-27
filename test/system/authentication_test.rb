@@ -89,6 +89,29 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_no_current_path login_path
   end
 
+  # PCORE-168
+  test "user can delete their account and can no longer sign in" do
+    log_in_as(@user)
+
+    visit user_settings_about_path
+    click_button "Delete account"
+    within "[role=dialog]" do
+      assert_text "Delete your account?"
+      fill_in "Current password", with: "password123"
+      click_button "Delete my account"
+    end
+
+    assert_current_path login_path
+    assert_text "Your account has been deleted."
+    assert @user.reload.deleted?
+    assert_equal "Deleted user", @user.name
+
+    fill_in "email", with: "test1-authentication@example.com"
+    fill_in "password", with: "password123"
+    click_button "Login"
+    assert_text "Try another email address or password."
+  end
+
   test "user can reset password" do
     visit new_password_path
 
