@@ -1,0 +1,58 @@
+require "application_system_test_case"
+
+# PCORE-215: right click on a sidebar channel with unread messages, choose
+# "Mark as read", and its badge goes away and stays gone after a reload,
+# while the other channel keeps its badge.
+class MarkAsReadSystemTest < ApplicationSystemTestCase
+  def setup
+    @created_objects = []
+    @user = create_user("mark-one-system@example.com", "Mark One")
+    @organization = create_organization("Mark One Org")
+    @other = create_user("mark-one-sender@example.com", "Sender")
+    OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+
+    @channels = %w[gamma-room delta-room].map do |name|
+      channel = create_channel(name)
+      ChannelMembership.find_or_create_by!(user: @user, channel: channel).update!(last_read_at: 1.hour.ago)
+      ChannelMembership.find_or_create_by!(user: @other, channel: channel)
+      channel
+    end
+    # Unread from another user: two in gamma, one in delta
+    [ @channels[0], @channels[0], @channels[1] ].each_with_index do |channel, i|
+      Message.create!(user: @other, channel: channel, content: "<div>Unread #{i}</div>")
+    end
+    log_in_as(@user)
+  end
+
+  def channel_link(channel)
+    find("nav a[href='#{organization_organization_channel_path(@organization, channel)}']")
+  end
+
+  test "clears one channel's badge, and a reload stays clean" do
+    visit organization_organization_home_path(@organization)
+    # The desktop pane slides in after a page load; wait before clicking
+    assert_selector "main", style: { transform: "none" }
+
+    assert_match(/gamma-room\s*2/, channel_link(@channels[0]).text)
+    assert_match(/delta-room\s*1/, channel_link(@channels[1]).text)
+
+    channel_link(@channels[0]).right_click
+    within("[data-sidebar-row-menu]") { click_button "Mark as read" }
+
+    assert_no_selector "[data-sidebar-row-menu]"
+    within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
+    assert_match(/delta-room\s*1/, channel_link(@channels[1]).text)
+    # Still on the home page: marking read doesn't open the channel
+    assert_current_path organization_organization_home_path(@organization)
+    assert_equal [ 0, 1 ], @channels.map { |c| c.channel_memberships.find_by(user: @user).unread_count }
+
+    visit organization_organization_home_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+    within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
+    assert_match(/delta-room\s*1/, channel_link(@channels[1]).text)
+
+    # Without unread the row keeps the browser's own menu
+    channel_link(@channels[0]).right_click
+    assert_no_selector "[data-sidebar-row-menu]"
+  end
+end
