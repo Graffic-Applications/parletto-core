@@ -39,6 +39,13 @@ class SavedMessagesSystemTest < ApplicationSystemTestCase
 
     assert_selector "#messages [data-message-id='#{@messages.last.id}'][data-link-highlight]", text: "History line 59"
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @messages.last.id)
+    # The link loads only the ten messages before this one, which don't fill
+    # the list, so it then loads the page before them (lines 29-48). Until
+    # that lands, the sentinel and "Loading older messages..." push the
+    # message down by more than half its height, and a hover aimed at it ends
+    # up on the message above, whose menu then shows instead
+    assert_selector "#messages [data-message-id='#{@messages[29].id}']", text: "History line 29"
+    assert_no_text "Loading older messages..."
 
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
     latest.hover
