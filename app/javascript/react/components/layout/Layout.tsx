@@ -7,7 +7,10 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
-import { useQuickSwitcherShortcut } from "../../lib/hooks/useQuickSwitcherShortcut";
+import {
+  useQuickSwitcherShortcut,
+  useQuickSwitcherShortcutHint,
+} from "../../lib/hooks/useQuickSwitcherShortcut";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
@@ -72,6 +75,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     : "/dms/new";
   // Ctrl/Cmd+K opens the same page as the magnifier below (PCORE-190)
   useQuickSwitcherShortcut(channelsNewPath);
+  const shortcut = useQuickSwitcherShortcutHint();
+  const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
 
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
@@ -202,12 +207,20 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           <Link
             to={channelsNewPath}
             className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
-            title="Search or create channel"
-            aria-label="Search or create channel"
+            title={switcherLabel}
+            aria-label={switcherLabel}
+            aria-keyshortcuts={shortcut.ariaKeyShortcuts}
           >
             {/* A bare magnifier doesn't say "other channels" to a newcomer (PCORE-176) */}
             <span className="md:hidden text-xs font-medium">Browse</span>
             <Search className="w-4 h-4" />
+            {/* Phones have no keyboard shortcut to advertise (PCORE-196) */}
+            <kbd
+              aria-hidden="true"
+              className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
+            >
+              {shortcut.kbd}
+            </kbd>
           </Link>
         ),
         loading: channelsLoading ? (

@@ -11,7 +11,7 @@ class ChannelManagementTest < ApplicationSystemTestCase
   test "user can create channel" do
     visit organization_organization_new_channel_path(@organization)
 
-    fill_in placeholder: "Search for channels or create a new one…", with: "launch-plans"
+    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "launch-plans"
     click_button "Create"
     within("[role=dialog]") { click_button "Skip" }
 
@@ -24,7 +24,7 @@ class ChannelManagementTest < ApplicationSystemTestCase
   test "user can create a private channel that other members can't find" do
     visit organization_organization_new_channel_path(@organization)
 
-    fill_in placeholder: "Search for channels or create a new one…", with: "roadmap-secret"
+    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "roadmap-secret"
     check "Make this channel private"
     click_button "Create"
     within("[role=dialog]") { click_button "Skip" }
@@ -45,7 +45,7 @@ class ChannelManagementTest < ApplicationSystemTestCase
     Capybara.reset_session!
     log_in_as(other)
     visit organization_organization_new_channel_path(@organization)
-    fill_in placeholder: "Search for channels or create a new one…", with: "roadmap"
+    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "roadmap"
 
     # The public match proves the search ran; the private one is left out.
     assert_text "roadmap-open"
@@ -57,7 +57,7 @@ class ChannelManagementTest < ApplicationSystemTestCase
     channel.channel_memberships.where(user: @user).destroy_all
 
     visit organization_organization_new_channel_path(@organization)
-    fill_in placeholder: "Search for channels or create a new one…", with: "public-room"
+    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "public-room"
     click_button "Join"
 
     assert_current_path organization_organization_channel_path(@organization, channel)

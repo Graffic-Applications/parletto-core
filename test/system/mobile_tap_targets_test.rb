@@ -65,10 +65,10 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     emulate_phone
     visit organization_path(@organization)
     assert_selector "aside nav a", text: "mobile-tap-room"
-    assert_selector "a[aria-label='Search or create channel']", text: "Browse"
+    assert_selector "a[aria-label^='Search channels and direct messages']", text: "Browse"
 
     assert_tap_targets(
-      "a[aria-label='Search or create channel']",
+      "a[aria-label^='Search channels and direct messages']",
       "a[aria-label='New direct message']",
       "aside nav li a"
     )
