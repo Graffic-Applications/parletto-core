@@ -102,8 +102,8 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_empty search("   ")
   end
 
-  def search_page(query, before: nil)
-    get api_v1_message_search_path(q: query, before: before), as: :json
+  def search_page(query, before: nil, tz: nil)
+    get api_v1_message_search_path(q: query, before: before, tz: tz), as: :json
     assert_response :success
     response.parsed_body
   end
@@ -177,14 +177,17 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     body = search_page(%(in:#SEARCH-API-MINE from:"searcher o" deploy))
 
     assert_equal %(in:#SEARCH-API-MINE from:"searcher o" deploy), body["query"]
-    assert_equal({ "channel" => { "id" => @channel.id, "name" => "search-api-mine" }, "from" => "searcher o" }, body["filters"])
+    assert_equal({ "id" => @channel.id, "name" => "search-api-mine" }, body["filters"]["channel"])
+    assert_equal "searcher o", body["filters"]["from"]
     assert_equal [ hit.id ], body["messages"].map { |r| r["id"] }
     assert_equal "deploy from the API", body["messages"].first["excerpt"]
   end
 
-  test "filters are null without in: or from:, and for a blank query" do
-    assert_equal({ "channel" => nil, "from" => nil }, search_page("deploy")["filters"])
-    assert_equal({ "channel" => nil, "from" => nil }, search_page("  ")["filters"])
+  NO_FILTERS = { "channel" => nil, "dm" => nil, "from" => nil, "before" => nil, "after" => nil, "has_link" => false }.freeze
+
+  test "filters are empty without any, and for a blank query" do
+    assert_equal NO_FILTERS, search_page("deploy")["filters"]
+    assert_equal NO_FILTERS, search_page("  ")["filters"]
   end
 
   test "a channel the user can't search comes back with a null id and no results" do
@@ -194,7 +197,7 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
 
     body = search_page("in:search-api-hidden")
 
-    assert_equal({ "channel" => { "id" => nil, "name" => "search-api-hidden" }, "from" => nil }, body["filters"])
+    assert_equal NO_FILTERS.merge("channel" => { "id" => nil, "name" => "search-api-hidden" }), body["filters"]
     assert_empty body["messages"]
   end
 
@@ -205,5 +208,29 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
 
     assert excerpt.start_with?("…")
     assert_includes excerpt, "needle at the end"
+  end
+
+  # PCORE-205
+  test "returns in:@, date and has:link filters, and applies them" do
+    dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    hit = send_message(dm, "deploy https://example.com", created_at: Time.utc(2026, 10, 10, 12))
+    send_message(dm, "deploy without a link", created_at: Time.utc(2026, 10, 10, 13))
+    send_message(dm, "deploy https://example.com later", created_at: Time.utc(2026, 10, 20, 12))
+    send_message(@channel, "deploy https://example.com in a channel", created_at: Time.utc(2026, 10, 10, 12))
+
+    body = search_page(%(in:@"searcher o" after:2026-10-01 before:2026-10-15 has:link deploy))
+
+    assert_equal NO_FILTERS.merge("dm" => "searcher o", "after" => "2026-10-01", "before" => "2026-10-15", "has_link" => true),
+                 body["filters"]
+    assert_equal [ hit.id ], body["messages"].map { |r| r["id"] }
+  end
+
+  test "date filters use the tz param, and fall back to UTC for an unknown zone" do
+    # The 14th in Chicago, the 15th in UTC
+    late = send_message(@channel, "deploy late", created_at: Time.utc(2026, 10, 15, 3))
+
+    assert_equal [ late.id ], search_page("before:2026-10-15", tz: "America/Chicago")["messages"].map { |r| r["id"] }
+    assert_empty search_page("before:2026-10-15")["messages"]
+    assert_empty search_page("before:2026-10-15", tz: "Mars/Olympus")["messages"]
   end
 end

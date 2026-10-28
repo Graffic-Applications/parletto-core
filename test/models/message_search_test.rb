@@ -117,10 +117,12 @@ class MessageSearchTest < ActiveSupport::TestCase
   end
 
   # PCORE-200
-  def filtered(raw, user: @user)
+  def filtered(raw, user: @user, time_zone: nil, before: nil)
     query = Message::SearchQuery.new(raw)
     Message.search(query.text, user: user, organization: @organization,
-                   channel_name: query.channel_name, author_prefix: query.author_prefix).to_a
+                   channel_name: query.channel_name, dm_member_prefix: query.dm_member_prefix,
+                   author_prefix: query.author_prefix, sent_before: query.before, sent_after: query.after,
+                   has_link: query.has_link, time_zone: time_zone, before: before).to_a
   end
 
   def filter_fixture
@@ -238,5 +240,103 @@ class MessageSearchTest < ActiveSupport::TestCase
     out, = capture_io { migration.up }
 
     assert_match(/Backfilled plain text for 1 message$/, out)
+  end
+
+  # PCORE-205
+  test "before: and after: leave out the named day, in UTC by default" do
+    on_14th = send_message(@channel, "deploy a", created_at: Time.utc(2026, 10, 14, 23, 59))
+    on_15th_start = send_message(@channel, "deploy b", created_at: Time.utc(2026, 10, 15, 0, 0))
+    on_15th_end = send_message(@channel, "deploy c", created_at: Time.utc(2026, 10, 15, 23, 59))
+    on_16th = send_message(@channel, "deploy d", created_at: Time.utc(2026, 10, 16, 0, 0))
+
+    assert_equal [ on_14th ], filtered("before:2026-10-15 deploy")
+    assert_equal [ on_16th ], filtered("after:2026-10-15 deploy")
+    assert_equal [ on_15th_end, on_15th_start ], filtered("after:2026-10-14 before:2026-10-16")
+    assert_empty filtered("after:2026-10-16 before:2026-10-14")
+  end
+
+  test "before: and after: days start at midnight in the given time zone" do
+    chicago = ActiveSupport::TimeZone["America/Chicago"]
+    # 2026-10-15 03:00 UTC is still the 14th in Chicago (UTC-5)
+    late_on_14th = send_message(@channel, "deploy late", created_at: Time.utc(2026, 10, 15, 3, 0))
+    on_15th = send_message(@channel, "deploy next", created_at: Time.utc(2026, 10, 15, 6, 0))
+
+    assert_equal [ late_on_14th ], filtered("before:2026-10-15", time_zone: chicago)
+    assert_empty filtered("before:2026-10-15")
+    assert_equal [ on_15th ], filtered("after:2026-10-14", time_zone: chicago)
+    assert_equal [ on_15th, late_on_14th ], filtered("after:2026-10-14")
+  end
+
+  test "dates keep cursor paging" do
+    at = Time.utc(2026, 10, 10, 12)
+    tied = 3.times.map { |i| send_message(@channel, "tie #{i}", created_at: at) }
+    send_message(@channel, "too new", created_at: Time.utc(2026, 10, 20))
+
+    assert_equal [ tied[1], tied[0] ], filtered("before:2026-10-15", before: { created_at: at, id: tied[2].id })
+  end
+
+  test "has:link keeps messages with a link, typed or behind a label" do
+    typed = send_message(@channel, "deploy docs at https://example.com/docs", created_at: 3.minutes.ago)
+    labelled = send_message(@channel, %(deploy <a href="http://example.com/x">notes</a>), created_at: 2.minutes.ago)
+    send_message(@channel, "deploy notes, no link", created_at: 1.minute.ago)
+    send_message(@channel, "deploy notes at ftp://example.com")
+
+    assert_equal [ labelled, typed ], filtered("has:link deploy")
+    assert_equal [ labelled ], filtered("has:link notes")
+  end
+
+  test "has_link follows edits" do
+    message = send_message(@channel, "no link yet")
+    assert_not message.reload.has_link
+
+    message.update!(content: "<div>now https://example.com</div>")
+    assert message.reload.has_link
+
+    message.update!(content: "<div>gone again</div>")
+    assert_not message.reload.has_link
+  end
+
+  test "the has_link migration flags messages with a link" do
+    require Rails.root.join("db/migrate/20261028223000_add_has_link_to_messages")
+    linked = send_message(@channel, %(see <a href="https://example.com">this</a>))
+    plain = send_message(@channel, "mentions http but has no url")
+    Message.where(id: [ linked.id, plain.id ]).update_all(has_link: false)
+
+    migration = AddHasLinkToMessages.new
+    migration.verbose = false
+
+    assert_equal 1, migration.backfill
+    assert linked.reload.has_link
+    assert_not plain.reload.has_link
+  end
+
+  test "in:@ finds DMs with someone whose name starts with it" do
+    filter_fixture
+    with_ana = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    with_anabel = Channel.find_or_create_dm([ @user.id, @anabel.id ], @organization)
+    group = Channel.find_or_create_dm([ @user.id, @ana.id, @other.id ], @organization)
+    with_other = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    in_ana_dm = send_message(with_ana, "deploy", user: @user, created_at: 4.minutes.ago)
+    in_anabel_dm = send_message(with_anabel, "deploy", user: @anabel, created_at: 3.minutes.ago)
+    in_group = send_message(group, "deploy", user: @other, created_at: 2.minutes.ago)
+    send_message(with_other, "deploy", user: @other, created_at: 1.minute.ago)
+    send_message(@general, "deploy", user: @ana)
+
+    assert_equal [ in_group, in_anabel_dm, in_ana_dm ], filtered("in:@ana deploy")
+    assert_equal [ in_group, in_ana_dm ], filtered(%(in:@"ana lopez"))
+    assert_empty filtered("in:@zed")
+  end
+
+  test "in:@ never reaches other people's DMs, and only matches you in a DM with yourself" do
+    filter_fixture
+    theirs = Channel.find_or_create_dm([ @other.id, @ana.id ], @organization)
+    send_message(theirs, "deploy secret", user: @ana)
+    with_ana = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    send_message(with_ana, "deploy shared", user: @ana)
+    solo = Channel.find_or_create_dm([ @user.id ], @organization)
+    note = send_message(solo, "deploy note to self", user: @user)
+
+    assert_equal [ note ], filtered(%(in:@"search me"))
+    assert_empty filtered(%(in:@"search other"))
   end
 end

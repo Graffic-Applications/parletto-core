@@ -18,7 +18,7 @@ module Api
       def index
         query = params[:q].to_s.squish.first(MAX_QUERY_LENGTH)
         if query.empty?
-          return render json: { query: query, filters: { channel: nil, from: nil }, messages: [], has_more: false, next_before: nil }
+          return render json: { query: query, filters: filters_json(Message::SearchQuery.new("")), messages: [], has_more: false, next_before: nil }
         end
         search = Message::SearchQuery.new(query)
 
@@ -29,7 +29,9 @@ module Api
         end
 
         page = Message.search(search.text, user: current_user, organization: current_organization,
-          channel_name: search.channel_name, author_prefix: search.author_prefix, before: before)
+          channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
+          author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
+          has_link: search.has_link, time_zone: search_time_zone, before: before)
           .includes(:user, channel: :users)
           .limit(Message::SEARCH_LIMIT + 1)
           .to_a
@@ -62,16 +64,29 @@ module Api
         nil
       end
 
-      # The parsed in:/from: filters, so the client can show them without
-      # parsing again. A channel name that matches none of the user's channels
-      # comes back with a null id (and the search finds nothing).
+      # The browser's IANA time zone (`tz`), so before:/after: dates start at
+      # the user's midnight. Unknown or missing means UTC.
+      def search_time_zone
+        ActiveSupport::TimeZone[params[:tz].to_s] if params[:tz].present?
+      end
+
+      # The parsed filters, so the client can show them without parsing again.
+      # A channel name that matches none of the user's channels comes back with
+      # a null id (and the search finds nothing). Dates are YYYY-MM-DD.
       def filters_json(search)
         channel = nil
         if search.channel_name
           found = Message.search_channel(search.channel_name, user: current_user, organization: current_organization)
           channel = { id: found&.id, name: found&.name || search.channel_name }
         end
-        { channel: channel, from: search.author_prefix }
+        {
+          channel: channel,
+          dm: search.dm_member_prefix,
+          from: search.author_prefix,
+          before: search.before&.iso8601,
+          after: search.after&.iso8601,
+          has_link: search.has_link
+        }
       end
 
       def result_json(message, query)

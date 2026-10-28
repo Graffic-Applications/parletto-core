@@ -2,8 +2,9 @@ require "test_helper"
 
 # PCORE-200: in: and from: filters in the message search box
 class Message::SearchQueryTest < ActiveSupport::TestCase
+  # The PCORE-200 keys; PCORE-205's filters are tested on their own below
   def parse(raw)
-    Message::SearchQuery.new(raw).to_h
+    Message::SearchQuery.new(raw).to_h.slice(:text, :channel_name, :author_prefix)
   end
 
   test "plain text has no filters" do
@@ -33,5 +34,46 @@ class Message::SearchQueryTest < ActiveSupport::TestCase
   test "an empty filter or one inside a word stays text" do
     assert_equal({ text: "in:# from:\"\" login:ana", channel_name: nil, author_prefix: nil },
                  parse("in:# from:\"\" login:ana"))
+  end
+
+  # PCORE-205
+  test "plain text has none of the new filters either" do
+    query = Message::SearchQuery.new("deploy")
+    assert_equal [ nil, nil, nil, false ], [ query.dm_member_prefix, query.before, query.after, query.has_link ]
+  end
+
+  test "in:@ names a DM by a person's name, and replaces an in: channel" do
+    query = Message::SearchQuery.new(%(in:general in:@"Ana L" notes))
+    assert_equal [ "notes", nil, "Ana L" ], [ query.text, query.channel_name, query.dm_member_prefix ]
+    assert query.filtered?
+
+    query = Message::SearchQuery.new("in:@ana in:#general")
+    assert_equal [ "general", nil ], [ query.channel_name, query.dm_member_prefix ]
+  end
+
+  test "before: and after: take a YYYY-MM-DD date" do
+    query = Message::SearchQuery.new("AFTER:2026-09-30 deploy before:2026-10-15")
+    assert_equal [ "deploy", Date.new(2026, 10, 15), Date.new(2026, 9, 30) ], [ query.text, query.before, query.after ]
+    assert Message::SearchQuery.new("before:2026-10-15").filtered?
+  end
+
+  test "a date that isn't one stays text" do
+    query = Message::SearchQuery.new("before:2026-13-01 after:yesterday after:2026-2-3 before:")
+    assert_equal "before:2026-13-01 after:yesterday after:2026-2-3 before:", query.text
+    assert_nil query.before
+    assert_nil query.after
+    assert_not query.filtered?
+  end
+
+  test "has:link, any case; other has: values stay text" do
+    query = Message::SearchQuery.new("has:LINK deploy has:pizza")
+    assert_equal [ "deploy has:pizza", true ], [ query.text, query.has_link ]
+    assert query.filtered?
+  end
+
+  test "an empty in:@ stays text" do
+    query = Message::SearchQuery.new(%(in:@ in:"@ "))
+    assert_equal %(in:@ in:"@ "), query.text
+    assert_nil query.dm_member_prefix
   end
 end
