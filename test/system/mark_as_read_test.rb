@@ -51,8 +51,11 @@ class MarkAsReadSystemTest < ApplicationSystemTestCase
     within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
     assert_match(/delta-room\s*1/, channel_link(@channels[1]).text)
 
-    # Without unread the row keeps the browser's own menu
+    # Without unread the menu only offers to star it (PCORE-221)
     channel_link(@channels[0]).right_click
-    assert_no_selector "[data-sidebar-row-menu]"
+    within("[data-sidebar-row-menu]") do
+      assert_button "Star"
+      assert_no_button "Mark as read"
+    end
   end
 end

@@ -6,9 +6,9 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :members ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :star, :members ]
       before_action :require_channel_membership, only: [ :show, :update, :members ]
-      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute ]
+      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :star ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -24,13 +24,17 @@ module Api
 
       def direct_messages
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
-        direct_messages = current_organization.channels
+        dms = current_organization.channels
           .direct_messages
           .active
           .where(id: member_channel_ids)
           .includes(:channel_memberships, :users)
           .order(Arel.sql("last_message_at DESC NULLS LAST"))
-          .limit(5)
+        # Starred DMs sit in the sidebar's Starred section (PCORE-221), so they
+        # come on top of the 5 most recent others and never drop off
+        starred_channel_ids = current_user.channel_memberships.where.not(starred_at: nil).select(:channel_id)
+        recent_ids = dms.where.not(id: starred_channel_ids).limit(5).pluck(:id)
+        direct_messages = dms.where(id: starred_channel_ids).or(dms.where(id: recent_ids))
 
         render json: {
           channels: direct_messages.map { |c| channel_json(c, include_dm_display_name: true) }
@@ -307,6 +311,23 @@ module Api
         render json: { success: true, muted: membership.muted }
       end
 
+      # Stars or unstars the channel or DM for the current user only (PCORE-221).
+      # Idempotent: starred=true keeps an existing star's time.
+      def star
+        membership = current_user.channel_memberships.find_by(channel: @channel)
+        unless membership
+          return render json: { error: "Not a member" }, status: :forbidden
+        end
+
+        starred = ActiveModel::Type::Boolean.new.cast(params[:starred])
+        if starred
+          membership.update!(starred_at: Time.current) unless membership.starred_at
+        else
+          membership.update!(starred_at: nil)
+        end
+        render json: { success: true, starred: membership.starred_at.present? }
+      end
+
       def members
         members = @channel.users.where.not(id: current_user.id).select(:id, :name, :email).order(:name)
         render json: members
@@ -351,7 +372,9 @@ module Api
             id: membership.id,
             muted: membership.muted,
             last_read_at: membership.last_read_at&.iso8601
-          } : nil
+          } : nil,
+          # Starred by the current user, shown in the sidebar's Starred section
+          starred: (membership || own_membership(channel))&.starred_at.present? || false
         }
 
         # For DM channels, compute display name
@@ -380,6 +403,15 @@ module Api
         end
 
         json
+      end
+
+      # From the preloaded memberships when there are some
+      def own_membership(channel)
+        if channel.channel_memberships.loaded?
+          channel.channel_memberships.find { |m| m.user_id == current_user.id }
+        else
+          channel.channel_memberships.find_by(user_id: current_user.id)
+        end
       end
 
       def message_json(message)

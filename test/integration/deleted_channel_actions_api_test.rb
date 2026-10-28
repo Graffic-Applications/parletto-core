@@ -27,6 +27,7 @@ class DeletedChannelActionsApiTest < ActionDispatch::IntegrationTest
       "rename" => [ :patch, base, { channel: { name: "renamed" } } ],
       "add members" => [ :patch, base, { member_ids: [ @other.id ] } ],
       "toggle mute" => [ :patch, "#{base}/toggle_mute" ],
+      "star" => [ :patch, "#{base}/star", { starred: true } ],
       "archive" => [ :patch, "#{base}/archive" ],
       "unarchive" => [ :patch, "#{base}/unarchive" ],
       "join" => [ :post, "#{base}/join" ],

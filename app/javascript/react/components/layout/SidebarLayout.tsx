@@ -148,8 +148,8 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 
           {config.sections && config.sections.length > 0 && (
             <div className="flex-1 flex flex-col gap-4">
-              {config.sections.map((section, index) => (
-                <div key={index}>
+              {config.sections.map((section) => (
+                <div key={section.title}>
                   <div className="flex items-center justify-between px-4 py-2">
                     <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                       {section.title}

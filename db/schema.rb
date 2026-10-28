@@ -57,6 +57,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_020000) do
     t.integer "unread_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.datetime "starred_at"
     t.index ["channel_id"], name: "index_channel_memberships_on_channel_id"
     t.index ["last_read_at"], name: "index_channel_memberships_on_last_read_at"
     t.index ["unread_count"], name: "index_channel_memberships_on_unread_count"
