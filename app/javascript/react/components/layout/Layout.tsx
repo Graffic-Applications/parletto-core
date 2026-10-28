@@ -7,6 +7,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
+import { useQuickSwitcherShortcut } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import { AtSign, Hash, House, Lock, Plus, Search } from "lucide-react";
@@ -47,6 +48,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const dmsNewPath = organizationId
     ? `/organizations/${organizationId}/dms/new`
     : "/dms/new";
+  // Ctrl/Cmd+K opens the same page as the magnifier below (PCORE-190)
+  useQuickSwitcherShortcut(channelsNewPath);
 
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);

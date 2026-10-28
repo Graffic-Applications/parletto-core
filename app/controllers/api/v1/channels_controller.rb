@@ -56,7 +56,22 @@ module Api
         channels_with_scores.sort_by! { |item| [ -item[:score], item[:channel].name.downcase ] }
         channels_with_scores = channels_with_scores.first(20)
 
+        # The quick switcher (PCORE-190) jumps to DMs too, named after the other members
+        dms_with_scores = current_organization.channels
+          .direct_messages
+          .active
+          .where(id: user_member_channel_ids.to_a)
+          .includes(:users)
+          .map do |dm|
+            name = dm_display_name(dm)
+            score = query.present? ? calculate_channel_score(name, query) : 50
+            { id: dm.id, name: name, score: score }
+          end
+        dms_with_scores = dms_with_scores.select { |item| item[:score] > 0 } if query.present?
+        dms_with_scores.sort_by! { |item| [ -item[:score], item[:name].downcase ] }
+
         render json: {
+          direct_messages: dms_with_scores.first(10).map { |item| item.slice(:id, :name, :score) },
           channels: channels_with_scores.map do |item|
             {
               id: item[:channel].id,
@@ -64,7 +79,8 @@ module Api
               member_count: item[:channel].channel_memberships.count,
               is_member: item[:is_member],
               archived: item[:channel].archived?,
-              archived_at: item[:channel].archived_at&.iso8601
+              archived_at: item[:channel].archived_at&.iso8601,
+              score: item[:score]
             }
           end
         }
@@ -368,6 +384,14 @@ module Api
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
         @messages = base_scope.reverse
+      end
+
+      # Same naming as channel_json's include_dm_display_name, from preloaded users
+      def dm_display_name(channel)
+        others = channel.users.reject { |u| u.id == current_user.id }.sort_by(&:id)
+        return others.first.name.to_s if others.size == 1
+
+        others.first(3).map(&:name).join(", ") + (others.size > 3 ? ", …" : "")
       end
 
       def calculate_channel_score(channel_name, query)

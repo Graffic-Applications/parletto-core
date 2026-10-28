@@ -7,6 +7,7 @@ export type { UseDraftReturn } from "./useDraft";
 export { useFormErrors } from "./useFormErrors";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
 export { useOrganizationRole } from "./useOrganizationRole";
+export { useQuickSwitcherShortcut } from "./useQuickSwitcherShortcut";
 export { useUnreadIndicator } from "./useUnreadIndicator";
 export { useTrixEditor } from "./useTrixEditor";
 export type {
