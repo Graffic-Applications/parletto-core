@@ -99,7 +99,12 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent
+        className="max-w-2xl"
+        // The editor focuses itself with the caret after the loaded text
+        // (autoFocus); Radix's own focus would land before the text loads
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Edit Message</DialogTitle>
         </DialogHeader>
@@ -116,6 +121,8 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
               placeholder="Edit your message…"
               ariaLabel="Edit message"
               initialContent={message.content}
+              // Focused with the caret after the text, ready to type
+              autoFocus
               channelId={channelId}
               uploadUrl={uploadUrl}
               deleteUrl={deleteUrl}

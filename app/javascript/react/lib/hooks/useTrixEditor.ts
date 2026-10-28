@@ -53,7 +53,10 @@ export const useTrixEditor = (
           const doc = editor.editor?.getDocument();
           const length =
             typeof doc?.getLength === "function" ? doc.getLength() : 0;
-          editor.editor?.setSelectedRange([length, length]);
+          // The length counts Trix's trailing newline; a range past the
+          // text leaves the caret where it was
+          const end = Math.max(length - 1, 0);
+          editor.editor?.setSelectedRange([end, end]);
         } catch (_) {
           // Ignore focus errors
         }
