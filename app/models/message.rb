@@ -92,17 +92,41 @@ class Message < ApplicationRecord
 
   SEARCH_LIMIT = 50
 
-  # Messages matching the query in the channels and DMs the user is a member of
-  # in this organization, newest first. Deleted messages and channels are left
-  # out; archived channels stay in, since members can still read them.
-  # `before` ({ created_at:, id: }) continues after that message, for paging.
-  # Callers set the limit (SEARCH_LIMIT per page).
-  def self.search(query, user:, organization:, before: nil)
-    channels = organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
+  # The channels and DMs search reaches: the user's own, in this organization,
+  # not deleted. Archived channels stay in, since members can still read them.
+  def self.searchable_channels(user:, organization:)
+    organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
+  end
+
+  # The channel `in:<name>` picks (Message::SearchQuery), among the user's
+  # searchable channels only, so naming any other channel finds nothing. DMs
+  # are not matched by name. Case-insensitive.
+  def self.search_channel(name, user:, organization:)
+    searchable_channels(user: user, organization: organization)
+      .where.not(kind: :dm)
+      .find_by("LOWER(channels.name) = LOWER(?)", name.to_s.squish)
+  end
+
+  # Messages matching the text in the channels and DMs the user is a member of
+  # in this organization, newest first. Deleted messages are left out. Blank
+  # text matches every message, so a filter alone lists the newest ones.
+  # `channel_name` narrows to that channel (search_channel; none found means no
+  # results) and `author_prefix` to authors whose name starts with it, both
+  # case-insensitive. `before` ({ created_at:, id: }) continues after that
+  # message, for paging. Callers set the limit (SEARCH_LIMIT per page).
+  def self.search(text, user:, organization:, channel_name: nil, author_prefix: nil, before: nil)
+    channels = searchable_channels(user: user, organization: organization)
+    if channel_name.present?
+      channels = channels.where(id: search_channel(channel_name, user: user, organization: organization)&.id)
+    end
     results = not_deleted
       .where(channel_id: channels.select(:id))
-      .matching_text(query)
       .order(created_at: :desc, id: :desc)
+    results = results.matching_text(text) if text.present?
+    if author_prefix.present?
+      results = results.joins(:user)
+        .where("LOWER(users.name) LIKE LOWER(?) ESCAPE '\\'", "#{sanitize_sql_like(author_prefix)}%")
+    end
     return results unless before
 
     results.where(
