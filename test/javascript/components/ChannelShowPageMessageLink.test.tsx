@@ -42,7 +42,7 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 
 let mockNotificationHandler: ((data: unknown) => void) | undefined;
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
-  useNotifications: () => ({ markAsRead: () => {} }),
+  useNotifications: () => ({ markAsRead: () => {}, releaseUnreadHold: () => {} }),
   useNotificationSubscription: (handler: (data: unknown) => void) => {
     mockNotificationHandler = handler;
   },

@@ -29,8 +29,9 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 }));
 
 let mockNotificationHandler: ((data: NotificationData) => void) | null = null;
+const mockMarkUnread = jest.fn();
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
-  useNotifications: () => ({ markAsRead: () => {} }),
+  useNotifications: () => ({ markAsRead: () => {}, markUnread: mockMarkUnread }),
   useNotificationSubscription: (handler: (data: NotificationData) => void) => {
     mockNotificationHandler = handler;
   },
@@ -62,8 +63,16 @@ jest.mock("react-intersection-observer", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/components/messages/Message", () => ({
-  Message: ({ message }: { message: Message }) => (
-    <div data-message-id={message.id} />
+  Message: ({
+    message,
+    onMarkUnread,
+  }: {
+    message: Message;
+    onMarkUnread?: (messageId: number) => void;
+  }) => (
+    <div data-message-id={message.id}>
+      <button onClick={() => onMarkUnread?.(message.id)}>Mark unread</button>
+    </div>
   ),
 }));
 
@@ -141,6 +150,7 @@ describe("MessageList unread divider", () => {
       Promise.resolve(pageBefore(beforeId ?? NEWEST + 1))
     );
     mockScrollDelayed.mockReset();
+    mockMarkUnread.mockReset().mockResolvedValue(undefined);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -252,5 +262,36 @@ describe("MessageList unread divider", () => {
     expect(dividerBefore()).toBe(991);
     // The live message scrolls to the bottom as before
     expect(mockScrollDelayed).toHaveBeenCalled();
+  });
+
+  // PCORE-225
+  it("moves the separator above a message marked unread, without scrolling", async () => {
+    render({ lastReadAt: readAfter(NEWEST) });
+    await flush();
+    expect(dividers()).toHaveLength(0);
+    mockScrollDelayed.mockReset();
+
+    const markButton = container
+      .querySelector('[data-message-id="990"]')!
+      .querySelector("button")!;
+    await act(async () => markButton.click());
+
+    expect(mockMarkUnread).toHaveBeenCalledWith(1, 990);
+    expect(dividers()).toHaveLength(1);
+    expect(dividerBefore()).toBe(990);
+    expect(mockScrollDelayed).not.toHaveBeenCalled();
+  });
+
+  it("leaves the separator where it was when marking unread fails", async () => {
+    mockMarkUnread.mockRejectedValue(new Error("nope"));
+    render({ lastReadAt: readAfter(995) });
+    await flush();
+
+    const markButton = container
+      .querySelector('[data-message-id="990"]')!
+      .querySelector("button")!;
+    await act(async () => markButton.click());
+
+    expect(dividerBefore()).toBe(996);
   });
 });

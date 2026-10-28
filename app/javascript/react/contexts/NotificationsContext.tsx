@@ -12,6 +12,7 @@ import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
 import { LinkPreview } from "../types";
+import { messagesService } from "../lib/services/messages";
 
 // Types
 export interface UnreadCounts {
@@ -70,6 +71,8 @@ interface NotificationsContextType {
   unreadCounts: UnreadCounts;
   organizationCounts: OrganizationCounts;
   markAsRead: (channelId: number) => void;
+  markUnread: (channelId: number, messageId: number) => Promise<void>;
+  releaseUnreadHold: (channelId: number) => void;
   markOrganizationRead: (organizationId: number, channelIds: number[]) => void;
   subscribe: (handler: NotificationHandler) => () => void;
 }
@@ -95,6 +98,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   const connectedRef = useRef(false);
   // Channels to mark read once the subscription is confirmed (PCORE-216)
   const pendingReadsRef = useRef<Set<number>>(new Set());
+  // Channels marked unread while open (PCORE-225): markAsRead leaves them
+  // alone until the user leaves the channel, or the read would undo it
+  const heldUnreadRef = useRef<Set<number>>(new Set());
 
   // Subscribe to notifications - returns unsubscribe function
   const subscribe = useCallback((handler: NotificationHandler) => {
@@ -185,6 +191,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   // is open, and a channel opened on page load is often fetched before the
   // cable connects, so hold it until the subscription is confirmed.
   const markAsRead = useCallback((channelId: number) => {
+    if (heldUnreadRef.current.has(channelId)) return;
     if (subscriptionRef.current && connectedRef.current) {
       subscriptionRef.current.perform("mark_as_read", {
         channel_id: channelId,
@@ -194,10 +201,33 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
+  // "Mark unread" from a message on (PCORE-225). A read still queued for
+  // the channel is dropped, and later automatic reads are held, so it stays
+  // unread while the user is on it. The unread_counts broadcast sets the badge.
+  const markUnread = useCallback(
+    async (channelId: number, messageId: number) => {
+      heldUnreadRef.current.add(channelId);
+      pendingReadsRef.current.delete(channelId);
+      try {
+        await messagesService.markUnread(channelId, messageId);
+      } catch (error) {
+        heldUnreadRef.current.delete(channelId);
+        throw error;
+      }
+    },
+    []
+  );
+
+  // Leaving the channel, or marking it read on purpose, ends the hold
+  const releaseUnreadHold = useCallback((channelId: number) => {
+    heldUnreadRef.current.delete(channelId);
+  }, []);
+
   // Clear an organization's badges once the server has marked it all read
   // (PCORE-207). The unread_counts broadcast that follows agrees with this.
   const markOrganizationRead = useCallback(
     (organizationId: number, channelIds: number[]) => {
+      channelIds.forEach((id) => heldUnreadRef.current.delete(id));
       setUnreadCounts((counts) => {
         const next = { ...counts };
         channelIds.forEach((id) => {
@@ -275,6 +305,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         unreadCounts,
         organizationCounts,
         markAsRead,
+        markUnread,
+        releaseUnreadHold,
         markOrganizationRead,
         subscribe,
       }}

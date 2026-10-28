@@ -16,6 +16,7 @@ import {
   Bookmark,
   BookmarkMinus,
   AlarmClock,
+  MailOpen,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
@@ -36,6 +37,7 @@ interface MessageContextMenuProps {
   onDelete?: (messageId: number) => Promise<void>;
   onViewThread?: (messageId: number) => Promise<void>;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
+  onMarkUnread?: (messageId: number) => void;
 }
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂"];
@@ -50,6 +52,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onDelete,
   onViewThread,
   onThreadMuteChange,
+  onMarkUnread,
 }) => {
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
@@ -406,6 +409,22 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* Mark the channel unread from this message on (PCORE-225) */}
+        {onMarkUnread && isRootMessage && !inThreadPanel && !message.deleted && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onMarkUnread(message.id);
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+            title="Mark unread"
+            aria-label="Mark unread"
+          >
+            <MailOpen className="w-4 h-4" />
+          </button>
         )}
 
         {/* Edit message button (only show for message owner) */}

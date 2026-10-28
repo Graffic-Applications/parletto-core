@@ -38,7 +38,7 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
-  useNotifications: () => ({ markAsRead: () => {} }),
+  useNotifications: () => ({ markAsRead: () => {}, releaseUnreadHold: () => {} }),
   useNotificationSubscription: () => {},
 }));
 
