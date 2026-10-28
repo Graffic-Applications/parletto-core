@@ -21,6 +21,7 @@ export const UserSettingsPage: React.FC = () => {
   const shouldShowContent = location.pathname !== "/user/settings";
 
   const config: SidebarConfig = {
+    navLabel: "Account settings",
     ...createBackButtonConfig("/"),
     sections: [
       {

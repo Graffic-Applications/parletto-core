@@ -30,7 +30,17 @@ class LiveSidebarTest < ApplicationSystemTestCase
       assert_text "release-planning"
       assert_text "Olive Owner"
       assert_no_text "No recent DMs"
+
+      # PCORE-195: a named navigation, and the unread badge reads as a count
+      nav = "nav[aria-label='Channels and direct messages']"
+      assert_selector "#{nav} a", text: "Olive Owner"
+      assert_selector "#{nav} a span.sr-only", text: "unread message", visible: :all
     end
+
+    channel = @organization.channels.find_by!(name: "release-planning")
+    visit "/organizations/#{@organization.id}/channels/#{channel.id}"
+    assert_selector "nav[aria-label='Channels and direct messages'] a[aria-current='page']", text: "release-planning"
+    assert_selector "main"
   ensure
     @created_objects.concat(@organization.channels.where.not(name: "General").to_a) if @organization
   end

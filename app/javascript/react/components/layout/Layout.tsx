@@ -109,6 +109,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   });
 
   const config: SidebarConfig = {
+    navLabel: "Channels and direct messages",
     header: currentOrganization ? (
       <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
     ) : undefined,
