@@ -22,6 +22,16 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_not_includes response.parsed_body["user"].keys, "password_digest"
   end
 
+  test "presence visibility saves without the current password" do
+    assert @user.presence_visible
+
+    patch "/api/v1/users/current", params: { presence_visible: false }, as: :json
+
+    assert_response :success
+    assert_not @user.reload.presence_visible
+    assert_equal false, response.parsed_body.dig("user", "presence_visible")
+  end
+
   test "resending the unchanged email does not need the current password" do
     patch "/api/v1/users/current", params: { name: "Renamed", email: " Test-Users-API@example.com " }, as: :json
 

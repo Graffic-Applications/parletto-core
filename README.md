@@ -4,7 +4,7 @@
 
 # Parletto
 
-Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
+Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
 ## How it is built
 

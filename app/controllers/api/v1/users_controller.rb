@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews password password_confirmation]
+      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
 
@@ -77,7 +77,7 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :show_link_previews, :password, :password_confirmation)
+        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :password, :password_confirmation)
       end
 
       def user_json(user)
@@ -87,6 +87,7 @@ module Api
           email: user.email,
           description: user.description,
           show_link_previews: user.show_link_previews,
+          presence_visible: user.presence_visible,
           can_create_organization: SignupPolicy.can_create_organization?(user),
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
           created_at: user.created_at.iso8601,

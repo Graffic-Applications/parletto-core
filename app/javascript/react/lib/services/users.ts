@@ -7,6 +7,7 @@ export interface User {
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
+  presence_visible?: boolean;
   can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
@@ -20,6 +21,7 @@ export const usersService = {
     email?: string;
     description?: string;
     show_link_previews?: boolean;
+    presence_visible?: boolean;
     // Required when the email changes.
     current_password?: string;
   }) =>

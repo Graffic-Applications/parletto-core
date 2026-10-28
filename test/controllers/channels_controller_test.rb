@@ -286,6 +286,19 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [], JSON.parse(response.body)["direct_messages"]
   end
 
+  test "the direct message list names the other members' ids for their online dot" do
+    dm = Channel.create!(organization: @organization, kind: :dm)
+    @created_objects << dm
+    @created_objects << ChannelMembership.create!(channel: dm, user: @user)
+    @created_objects << ChannelMembership.create!(channel: dm, user: @user2)
+
+    get direct_messages_api_v1_channels_path, params: { format: :json }
+    assert_response :success
+
+    listed = JSON.parse(response.body)["channels"].find { |c| c["id"] == dm.id }
+    assert_equal [ @user2.id ], listed["dm_user_ids"]
+  end
+
   test "should check existing DM" do
     dm = Channel.create!(organization: @organization, kind: :dm)
     @created_objects << dm
