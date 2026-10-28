@@ -82,7 +82,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const userId = user?.id;
   const [isConnected, setIsConnected] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
@@ -153,6 +153,15 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             : current
         );
         notifySubscribers(data);
+      } else if (data.type === "notifications_paused") {
+        // Paused or resumed in another tab or on another device (PCORE-220)
+        const pausedUntil =
+          typeof data.paused_until === "string" ? data.paused_until : null;
+        setUser((current) =>
+          current
+            ? { ...current, notifications_paused_until: pausedUntil }
+            : current
+        );
       } else if (
         data.type === "own_message" ||
         data.type === "new_message" ||
@@ -175,7 +184,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         console.log("Received notification:", data);
       }
     },
-    [queryClient, notifySubscribers]
+    [queryClient, notifySubscribers, setUser]
   );
 
   // Mark channel as read
