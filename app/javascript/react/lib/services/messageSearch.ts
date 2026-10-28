@@ -14,8 +14,16 @@ export interface MessageSearchResult {
   user: { id: number; name: string };
 }
 
+// The in:/from: filters the server found in the query (PCORE-200). A channel
+// that matches none of the user's channels has a null id.
+export interface MessageSearchFilters {
+  channel: { id: number | null; name: string } | null;
+  from: string | null;
+}
+
 export interface MessageSearchResponse {
   query: string;
+  filters: MessageSearchFilters;
   messages: MessageSearchResult[];
   has_more: boolean;
   // Cursor for the next (older) page, null on the last page

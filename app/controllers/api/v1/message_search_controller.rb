@@ -17,7 +17,10 @@ module Api
 
       def index
         query = params[:q].to_s.squish.first(MAX_QUERY_LENGTH)
-        return render json: { query: query, messages: [], has_more: false, next_before: nil } if query.empty?
+        if query.empty?
+          return render json: { query: query, filters: { channel: nil, from: nil }, messages: [], has_more: false, next_before: nil }
+        end
+        search = Message::SearchQuery.new(query)
 
         before = nil
         if params[:before].present?
@@ -25,7 +28,8 @@ module Api
           return render(json: { error: "Invalid cursor" }, status: :bad_request) unless before
         end
 
-        page = Message.search(query, user: current_user, organization: current_organization, before: before)
+        page = Message.search(search.text, user: current_user, organization: current_organization,
+          channel_name: search.channel_name, author_prefix: search.author_prefix, before: before)
           .includes(:user, channel: :users)
           .limit(Message::SEARCH_LIMIT + 1)
           .to_a
@@ -34,7 +38,8 @@ module Api
 
         render json: {
           query: query,
-          messages: page.map { |message| result_json(message, query) },
+          filters: filters_json(search),
+          messages: page.map { |message| result_json(message, search.text) },
           has_more: has_more,
           next_before: has_more ? cursor_for(page.last) : nil
         }
@@ -55,6 +60,18 @@ module Api
         { created_at: Time.iso8601(time), id: id.to_i }
       rescue ArgumentError
         nil
+      end
+
+      # The parsed in:/from: filters, so the client can show them without
+      # parsing again. A channel name that matches none of the user's channels
+      # comes back with a null id (and the search finds nothing).
+      def filters_json(search)
+        channel = nil
+        if search.channel_name
+          found = Message.search_channel(search.channel_name, user: current_user, organization: current_organization)
+          channel = { id: found&.id, name: found&.name || search.channel_name }
+        end
+        { channel: channel, from: search.author_prefix }
       end
 
       def result_json(message, query)

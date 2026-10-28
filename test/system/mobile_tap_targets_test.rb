@@ -100,7 +100,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     emulate_phone
 
     visit organization_organization_root_path(@organization)
-    fill_in "Search messages", with: "tap"
+    fill_in "Search messages (in:, from:)", with: "tap"
     assert_tap_targets("button[aria-label='Clear search']")
 
     visit organization_organization_channel_path(@organization, @channel)
@@ -152,7 +152,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     Pin.create!(message: @root, channel: @channel, pinned_by: @user)
     visit organization_organization_channel_path(@organization, @channel)
 
-    fill_in "Search messages", with: "tap"
+    fill_in "Search messages (in:, from:)", with: "tap"
     assert_equal [ [ 16, 16 ] ], element_sizes("button[aria-label='Clear search']")
 
     find("button[aria-label='Pinned messages (1)']").click

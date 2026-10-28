@@ -168,4 +168,42 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert excerpt.start_with?("…")
     assert_includes excerpt, "needle at the end"
   end
+
+  # PCORE-200
+  test "returns the parsed filters next to the query" do
+    hit = send_message(@channel, "deploy from the API")
+    send_message(@channel, "deploy by me", user: @user)
+
+    body = search_page(%(in:#SEARCH-API-MINE from:"searcher o" deploy))
+
+    assert_equal %(in:#SEARCH-API-MINE from:"searcher o" deploy), body["query"]
+    assert_equal({ "channel" => { "id" => @channel.id, "name" => "search-api-mine" }, "from" => "searcher o" }, body["filters"])
+    assert_equal [ hit.id ], body["messages"].map { |r| r["id"] }
+    assert_equal "deploy from the API", body["messages"].first["excerpt"]
+  end
+
+  test "filters are null without in: or from:, and for a blank query" do
+    assert_equal({ "channel" => nil, "from" => nil }, search_page("deploy")["filters"])
+    assert_equal({ "channel" => nil, "from" => nil }, search_page("  ")["filters"])
+  end
+
+  test "a channel the user can't search comes back with a null id and no results" do
+    secret = Channel.create!(name: "search-api-hidden", organization: @organization, kind: :private_channel, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: secret)
+    send_message(secret, "deploy secret")
+
+    body = search_page("in:search-api-hidden")
+
+    assert_equal({ "channel" => { "id" => nil, "name" => "search-api-hidden" }, "from" => nil }, body["filters"])
+    assert_empty body["messages"]
+  end
+
+  test "the excerpt starts near the text match, not the filter" do
+    send_message(@channel, "#{'filler ' * 60}needle at the end")
+
+    excerpt = search("from:searcher needle").first["excerpt"]
+
+    assert excerpt.start_with?("…")
+    assert_includes excerpt, "needle at the end"
+  end
 end
