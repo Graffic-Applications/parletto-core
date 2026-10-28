@@ -493,4 +493,106 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_empty channel_updated_broadcasts_for(@user)
     assert_empty channel_updated_broadcasts_for(@user2)
   end
+
+  def set_topic(channel, description)
+    patch api_v1_channel_path(channel), params: { channel: { description: description } }, as: :json
+  end
+
+  test "index, show and search include the description" do
+    channel = create_channel("release-planning")
+    channel.update!(description: "Shipping the next release")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    get api_v1_channels_path, as: :json
+    listed = response.parsed_body["channels"].find { |c| c["id"] == channel.id }
+    assert_equal "Shipping the next release", listed["description"]
+
+    get api_v1_channel_path(channel), as: :json
+    assert_equal "Shipping the next release", response.parsed_body.dig("channel", "description")
+    assert_equal true, response.parsed_body.dig("channel", "can_edit_description")
+
+    get search_api_v1_channels_path, params: { q: "release" }, as: :json
+    found = response.parsed_body["channels"].find { |c| c["id"] == channel.id }
+    assert_equal "Shipping the next release", found["description"]
+  end
+
+  test "create accepts a description" do
+    post api_v1_channels_path, params: { channel: { name: "launch", description: "  Launch day  " } }, as: :json
+    assert_response :success
+    channel = Channel.find(response.parsed_body.dig("channel", "id"))
+    @created_objects << channel
+    assert_equal "Launch day", channel.description
+    assert_equal "Launch day", response.parsed_body.dig("channel", "description")
+  end
+
+  test "a member sets, changes and clears a public channel's topic, and it broadcasts" do
+    channel = Channel.create!(name: "release-planning", organization: @organization, created_by: @user2)
+    @created_objects << channel
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    set_topic(channel, "Shipping the next release")
+    assert_response :success
+    assert_equal "Shipping the next release", response.parsed_body.dig("channel", "description")
+    assert_equal "Shipping the next release", channel.reload.description
+
+    payloads = channel_updated_broadcasts_for(@user2)
+    assert_equal 1, payloads.size
+    assert_equal "Shipping the next release", payloads.first["channel_description"]
+    assert_equal "release-planning", payloads.first["channel_name"]
+
+    set_topic(channel, "")
+    assert_response :success
+    assert_nil channel.reload.description
+    assert_equal 2, channel_updated_broadcasts_for(@user2).size
+  end
+
+  test "the General channel can have a topic" do
+    general = @organization.channels.find_by!(name: "General")
+    ChannelMembership.find_or_create_by!(user: @user2, channel: general)
+    log_in_as(@user2)
+
+    set_topic(general, "Everyone is here")
+    assert_response :success
+    assert_equal "Everyone is here", general.reload.description
+  end
+
+  test "a topic over 250 characters is refused" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    set_topic(channel, "a" * 251)
+    assert_response :unprocessable_entity
+    assert_nil channel.reload.description
+    assert_empty channel_updated_broadcasts_for(@user)
+  end
+
+  test "private channel topics follow the rename rule and DMs have none" do
+    channel = Channel.create!(name: "secret-plans", kind: :private_channel, organization: @organization, created_by: @user)
+    @created_objects << channel
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    # A non-member doesn't learn the channel exists
+    log_in_as(@user2)
+    set_topic(channel, "Not mine to set")
+    assert_response :not_found
+
+    # A member who neither created it nor owns the organization
+    @created_objects << ChannelMembership.create!(user: @user2, channel: channel)
+    set_topic(channel, "Not mine to set")
+    assert_response :forbidden
+    assert_nil channel.reload.description
+    get api_v1_channel_path(channel), as: :json
+    assert_equal false, response.parsed_body.dig("channel", "can_edit_description")
+
+    log_in_as(@user)
+    set_topic(channel, "Ours")
+    assert_response :success
+    assert_equal "Ours", channel.reload.description
+
+    dm = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+    @created_objects << dm
+    set_topic(dm, "A DM topic")
+    assert_response :forbidden
+    assert_nil dm.reload.description
+  end
 end

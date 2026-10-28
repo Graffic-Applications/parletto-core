@@ -76,6 +76,7 @@ module Api
             {
               id: item[:channel].id,
               name: item[:channel].name,
+              description: item[:channel].description,
               member_count: item[:channel].channel_memberships.count,
               is_member: item[:is_member],
               archived: item[:channel].archived?,
@@ -167,10 +168,11 @@ module Api
         last_read_at = membership.last_read_at
         load_channel_messages(@channel)
 
-        # Lets the UI hide "Add people" and "Rename channel" where PATCH would refuse them
+        # Lets the UI hide "Add people", "Rename channel" and topic editing where PATCH would refuse them
         channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
           .merge(can_add_members: @channel.can_be_edited_by?(current_user),
-                 can_rename: @channel.can_be_renamed_by?(current_user))
+                 can_rename: @channel.can_be_renamed_by?(current_user),
+                 can_edit_description: @channel.can_be_edited_by?(current_user))
 
         render json: {
           channel: channel,
@@ -209,7 +211,9 @@ module Api
       end
 
       def update
+        # A blank description clears the topic, so it is kept when compacting
         attributes = channel_params.compact_blank
+        attributes[:description] = channel_params[:description] if channel_params.key?(:description)
 
         if (params[:member_ids].present? || attributes.present?) && !@channel.can_be_edited_by?(current_user)
           return render json: { error: "Permission denied" }, status: :forbidden
@@ -229,7 +233,7 @@ module Api
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
         end
 
-        broadcast_channel_updated(@channel) if @channel.saved_change_to_name?
+        broadcast_channel_updated(@channel) if @channel.saved_change_to_name? || @channel.saved_change_to_description?
 
         render json: { success: true, channel: channel_json(@channel) }
       end
@@ -315,7 +319,7 @@ module Api
       # so a member-only update has the key but nothing in it. Fetch instead
       # of require so that case is just "no channel attributes to change".
       def channel_params
-        params.fetch(:channel, {}).permit(:name)
+        params.fetch(:channel, {}).permit(:name, :description)
       end
 
       def channel_json(channel, membership: nil, include_dm_display_name: false, include_members: false)
@@ -330,6 +334,7 @@ module Api
         json = {
           id: channel.id,
           name: channel.name,
+          description: channel.description,
           kind: kind_string,
           organization_id: channel.organization_id,
           archived: channel.archived?,
@@ -468,8 +473,8 @@ module Api
         end
       end
 
-      # Tells everyone who can see the channel that it was renamed, so their
-      # sidebar and channel header pick up the new name without a reload
+      # Tells everyone who can see the channel that it was renamed or got a new
+      # topic, so their sidebar and channel header update without a reload
       def broadcast_channel_updated(channel)
         NotificationBroadcaster.deliver_to_users(
           users: channel.broadcast_recipients,
@@ -477,6 +482,7 @@ module Api
             type: "channel_updated",
             channel_id: channel.id,
             channel_name: channel.name,
+            channel_description: channel.description,
             channel_kind: channel.kind,
             organization_id: channel.organization_id
           }
