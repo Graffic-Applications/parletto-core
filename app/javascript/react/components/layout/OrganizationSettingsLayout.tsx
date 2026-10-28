@@ -66,12 +66,14 @@ export const OrganizationSettingsLayout: React.FC<
       },
     ];
     const sections = [{ title: "Settings", items }];
+    const navLabel = "Organization settings";
 
     if (!organizationId) {
-      return { sections };
+      return { navLabel, sections };
     }
     return {
       ...createBackButtonConfig(`/organizations/${organizationId}`),
+      navLabel,
       sections,
     };
   }, [organizationId, isOwner, detailsPath, membersPath, membershipPath]);
