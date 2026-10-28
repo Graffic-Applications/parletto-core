@@ -52,5 +52,26 @@ namespace :parletto do
       puts import.summary
       abort "Some channels were not imported, see above." if import.channel_errors.any?
     end
+
+    # PCORE-209. All the work is in OrganizationImport.
+    desc "Import a Parletto organization export (JSON) into an organization: parletto:import:parletto[ORG_SLUG,/path/to/export.json] (IMPORT_KEEP_OWNERS=1 keeps exported owners as owners)"
+    task :parletto, [ :org_slug, :path ] => :environment do |_task, args|
+      usage = 'Usage: bin/rails "parletto:import:parletto[ORG_SLUG,/path/to/parletto-<slug>-<date>.json]"'
+      abort usage if args[:org_slug].blank? || args[:path].blank?
+
+      organization = Organization.find_by(slug: args[:org_slug])
+      abort "No organization with slug #{args[:org_slug]}." unless organization
+
+      begin
+        import = OrganizationImport.new(organization: organization, path: args[:path],
+                                        keep_owners: ENV["IMPORT_KEEP_OWNERS"] == "1").run
+      rescue OrganizationImport::Error => e
+        abort e.message
+      end
+
+      puts "Imported #{args[:path]} into #{organization.name}."
+      puts import.summary
+      abort "Some channels were not imported, see above." if import.channel_errors.any?
+    end
   end
 end

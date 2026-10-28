@@ -1,0 +1,36 @@
+# Shared by SlackImport (PCORE-208) and OrganizationImport (PCORE-209)
+module ImportSupport
+  private
+
+  # An account for someone who arrives through an import. Nobody knows its
+  # random password, so they sign in after a reset link or an invitation.
+  # Returns the unsaved user when it is invalid, so the caller can count it.
+  def build_imported_user(name:, email:)
+    password = SecureRandom.base58(32)
+    user = User.new(name: name.to_s.truncate(50, omission: ""), email: email, password: password,
+                    password_confirmation: password)
+    user.save
+    user
+  end
+
+  # Posts what nobody in the organization can be found for. Not an organization
+  # member, so it can't be mentioned. Marked deleted so it can't sign in or ask
+  # for a password reset; its name still shows.
+  def find_or_create_placeholder(name:, email:)
+    User.find_by(email: email) || begin
+      password = SecureRandom.base58(48)
+      User.create!(name: name, email: email, password: password,
+                   password_confirmation: password, deleted_at: Time.current)
+    end
+  end
+
+  # Creating messages bumped unread counts as they committed. Nobody should
+  # open Parletto to thousands of unread imported messages.
+  def mark_read(channel)
+    now = Time.current
+    channel.channel_memberships.update_all(last_read_at: now, unread_count: 0, updated_at: now)
+    ThreadParticipation.where(root_message_id: channel.messages.where.not(import_ref: nil).select(:id))
+      .update_all(unread_count: 0)
+    channel.update_column(:last_message_at, channel.messages.maximum(:created_at))
+  end
+end

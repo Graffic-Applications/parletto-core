@@ -222,6 +222,16 @@ The link uses `ACTION_MAILER_HOST` from `.env`. If that is not set, the command 
 
 **Not in v0.1.2.** Teams moving from Slack can import a workspace export's public channels, members, messages, threads and reactions into an existing organization with `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"`. See [docs/slack-import.md](docs/slack-import.md).
 
+### Import a Parletto export
+
+**Not in v0.1.2.** To move an organization between servers, for example from app.parletto.com to your own, download its export as an owner (Settings → Details → "Download export (JSON)"), create the organization on the new server, copy the file there (with Docker, `docker compose cp parletto-acme-2026-10-28.json web:/tmp/`) and run:
+
+```bash
+docker compose exec web bin/rails "parletto:import:parletto[acme,/tmp/parletto-acme-2026-10-28.json]"
+```
+
+Members are matched by email. Anyone without an account gets one with their exported name and a random password, no email is sent, and the command lists them so you can invite them or send a link from `parletto:reset_password`. Exported owners join as members unless you add `IMPORT_KEEP_OWNERS=1`; the command lists them either way. Someone who is already a member keeps their role. Channels are reused by name (ignoring case) or created as public or private with their description, private channels and DMs keep their members, and messages keep their text, author, time, thread, reactions and pin. Messages by people who are no longer members post as one "Parletto import" user that can't sign in. Uploads are not in the export, so attachments are counted and skipped. Nobody is notified, imported channels are marked read, and running it again creates nothing new. An export from a newer Parletto version than the server is refused: upgrade first.
+
 ### Deleting an account
 
 **Not in v0.1.2.** People delete their own account from Settings → About Me → "Delete account", after entering their password. The account is anonymized rather than removed, so conversations stay readable. Their name becomes "Deleted user", and their email, photo and description are removed. They are signed out everywhere, removed from every organization and channel, and the invitations they sent that are still pending are rescinded. Their messages, thread replies, reactions, polls, pins and files stay, shown as "Deleted user", and existing DMs with them stay open. They can no longer sign in, and the email address is free to sign up again. Someone who is the only owner of an organization with other members must first make another member an owner or remove the other members. An organization they are the only member of is deleted with the account.
