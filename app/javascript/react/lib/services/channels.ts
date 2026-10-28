@@ -4,6 +4,14 @@ import { Channel, ChannelWithMembership, Message } from "../../types";
 export type ChannelSearchResult = Channel & {
   member_count: number;
   is_member: boolean;
+  score: number;
+};
+
+/** A DM of the current user, named after the other members. */
+export type DirectMessageSearchResult = {
+  id: number;
+  name: string;
+  score: number;
 };
 
 export const channelsService = {
@@ -66,7 +74,10 @@ export const channelsService = {
     ),
 
   search: (query: string) =>
-    api.get<{ channels: ChannelSearchResult[] }>("/api/v1/channels/search", {
+    api.get<{
+      channels: ChannelSearchResult[];
+      direct_messages: DirectMessageSearchResult[];
+    }>("/api/v1/channels/search", {
       q: query,
     }),
 

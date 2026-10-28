@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { channelsService } from "../../lib/services/channels";
+import {
+  channelsService,
+  DirectMessageSearchResult,
+} from "../../lib/services/channels";
+import {
+  QUICK_SWITCHER_INPUT_ID,
+  QuickSwitcherState,
+} from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import BackButton from "../ui/BackButton";
 import AddPeopleToChannelDialog from "./AddPeopleToChannelDialog";
@@ -16,15 +23,47 @@ interface SearchChannel {
   member_count: number;
   is_member: boolean;
   archived: boolean;
+  score?: number;
 }
+
+// One row of the quick switcher (PCORE-190): a channel or one of the user's DMs
+type SearchResult =
+  | { kind: "channel"; channel: SearchChannel }
+  | { kind: "dm"; dm: DirectMessageSearchResult };
+
+const RESULTS_LISTBOX_ID = "quick-switcher-results";
+
+const resultOptionId = (result: SearchResult) =>
+  result.kind === "channel"
+    ? `${RESULTS_LISTBOX_ID}-channel-${result.channel.id}`
+    : `${RESULTS_LISTBOX_ID}-dm-${result.dm.id}`;
+
+const resultScore = (result: SearchResult) =>
+  (result.kind === "channel" ? result.channel.score : result.dm.score) ?? 0;
+
+// Best match first; sort is stable, so channels lead DMs on equal scores.
+const mergeResults = (
+  channels: SearchChannel[],
+  directMessages: DirectMessageSearchResult[],
+): SearchResult[] =>
+  [
+    ...channels.map((channel) => ({ kind: "channel" as const, channel })),
+    ...directMessages.map((dm) => ({ kind: "dm" as const, dm })),
+  ].sort((a, b) => resultScore(b) - resultScore(a));
 
 export const ChannelNewForm: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { organizationId } = useParams<{ organizationId?: string }>();
   const queryClient = useQueryClient();
   const { currentOrganization } = useOrganization();
   const [searchQuery, setSearchQuery] = useState("");
   const [channels, setChannels] = useState<SearchChannel[]>([]);
+  const [directMessages, setDirectMessages] = useState<
+    DirectMessageSearchResult[]
+  >([]);
+  // Highlighted result; Enter opens it, so the first match by default
+  const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
@@ -34,6 +73,10 @@ export const ChannelNewForm: React.FC = () => {
   const [createError, setCreateError] = useState<string | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // The query the shown results answer, and the latest request, so an older
+  // response can't replace a newer one
+  const searchedQueryRef = useRef<string | null>(null);
+  const searchRequestRef = useRef(0);
 
   useEffect(() => {
     setCreateError(null);
@@ -54,23 +97,38 @@ export const ChannelNewForm: React.FC = () => {
     };
   }, [searchQuery]);
 
-  const performSearch = async () => {
+  const performSearch = async (): Promise<SearchResult[]> => {
     const query = searchQuery.trim();
+    const request = ++searchRequestRef.current;
     setLoading(true);
     setShowEmpty(false);
 
     try {
       const response = await channelsService.search(query);
-      setChannels(response.channels || []);
-      setShowEmpty(query === "" && response.channels.length === 0);
+      const found = response.channels || [];
+      const foundDms = response.direct_messages || [];
+      if (request !== searchRequestRef.current) return [];
+      searchedQueryRef.current = query;
+      setChannels(found);
+      setDirectMessages(foundDms);
+      setActiveIndex(0);
+      setShowEmpty(query === "" && found.length === 0 && foundDms.length === 0);
+      return mergeResults(found, foundDms);
     } catch (error) {
       console.error("Error searching channels:", error);
+      if (request !== searchRequestRef.current) return [];
+      searchedQueryRef.current = query;
       setChannels([]);
+      setDirectMessages([]);
       setShowEmpty(true);
+      return [];
     } finally {
-      setLoading(false);
+      if (request === searchRequestRef.current) setLoading(false);
     }
   };
+
+  const results = mergeResults(channels, directMessages);
+  const activeResult = results[activeIndex];
 
   // Same comparison as the server: case and runs of whitespace don't matter.
   // Search leaves out private channels, so the server can still refuse a name.
@@ -186,6 +244,46 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
+  const openResult = (result: SearchResult) => {
+    if (result.kind === "channel") {
+      handleSelectChannel(result.channel);
+    } else if (currentOrganization) {
+      navigate(`/organizations/${currentOrganization.id}/channels/${result.dm.id}`);
+    } else {
+      navigate(`/channels/${result.dm.id}`);
+    }
+  };
+
+  const closeSearch = () => {
+    const from = (location.state as QuickSwitcherState | null)
+      ?.quickSwitcherFrom;
+    navigate(from ?? (organizationId ? `/organizations/${organizationId}` : "/"));
+  };
+
+  const handleSearchKeyDown = async (
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (results.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex((index) => (index + step + results.length) % results.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (searchedQueryRef.current === searchQuery.trim()) {
+        if (activeResult) openResult(activeResult);
+        return;
+      }
+      // Typed faster than the debounce: search now and open the best match
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+      const fresh = await performSearch();
+      if (fresh[0]) openResult(fresh[0]);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeSearch();
+    }
+  };
+
   const shouldShowCreateOption = (): boolean => {
     const query = searchQuery.trim();
     return query.length >= 2 && !hasExactMatch(query);
@@ -204,6 +302,16 @@ export const ChannelNewForm: React.FC = () => {
           <input
             type="text"
             ref={searchInputRef}
+            id={QUICK_SWITCHER_INPUT_ID}
+            role="combobox"
+            aria-label="Search channels and direct messages"
+            aria-autocomplete="list"
+            aria-expanded={results.length > 0}
+            aria-controls={RESULTS_LISTBOX_ID}
+            aria-activedescendant={
+              activeResult ? resultOptionId(activeResult) : undefined
+            }
+            onKeyDown={handleSearchKeyDown}
             placeholder="Search for channels or create a new one…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -265,45 +373,93 @@ export const ChannelNewForm: React.FC = () => {
             </div>
           )}
 
-          {/* Existing Channels */}
-          {channels.map((channel) => (
-            <div
-              key={channel.id}
-              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-50 transition-colors cursor-pointer"
-              onClick={() => handleSelectChannel(channel)}
-            >
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-parletto-plum font-bold text-sm">
-                    #
-                  </span>
-                  <span className="text-gray-900 font-medium">
-                    {channel.name}
-                  </span>
-                </div>
-                <div className="text-xs text-gray-500 mt-1">
-                  {channel.member_count || 0} member
-                  {channel.member_count !== 1 ? "s" : ""}
-                </div>
-              </div>
-              {channel.is_member ? (
-                <span className="text-parletto-plum text-sm font-medium">
-                  Open
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleJoinChannel(channel.id);
-                  }}
-                  className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+          {/* Channels and DMs; the input points at the highlighted one */}
+          <div
+            id={RESULTS_LISTBOX_ID}
+            role="listbox"
+            aria-label="Channels and direct messages"
+          >
+            {results.map((result, index) => {
+              const isActive = index === activeIndex;
+              const rowClass = `flex items-center justify-between p-3 border-b border-gray-200 transition-colors cursor-pointer ${
+                isActive ? "bg-gray-100" : "hover:bg-gray-50"
+              }`;
+
+              if (result.kind === "dm") {
+                const { dm } = result;
+                return (
+                  <div
+                    key={`dm-${dm.id}`}
+                    id={resultOptionId(result)}
+                    role="option"
+                    aria-selected={isActive}
+                    className={rowClass}
+                    onClick={() => openResult(result)}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-parletto-plum font-bold text-sm">
+                          @
+                        </span>
+                        <span className="text-gray-900 font-medium">
+                          {dm.name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        Direct message
+                      </div>
+                    </div>
+                    <span className="text-parletto-plum text-sm font-medium">
+                      Open
+                    </span>
+                  </div>
+                );
+              }
+
+              const { channel } = result;
+              return (
+                <div
+                  key={`channel-${channel.id}`}
+                  id={resultOptionId(result)}
+                  role="option"
+                  aria-selected={isActive}
+                  className={rowClass}
+                  onClick={() => handleSelectChannel(channel)}
                 >
-                  Join
-                </button>
-              )}
-            </div>
-          ))}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-parletto-plum font-bold text-sm">
+                        #
+                      </span>
+                      <span className="text-gray-900 font-medium">
+                        {channel.name}
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      {channel.member_count || 0} member
+                      {channel.member_count !== 1 ? "s" : ""}
+                    </div>
+                  </div>
+                  {channel.is_member ? (
+                    <span className="text-parletto-plum text-sm font-medium">
+                      Open
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleJoinChannel(channel.id);
+                      }}
+                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+                    >
+                      Join
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {loading && (

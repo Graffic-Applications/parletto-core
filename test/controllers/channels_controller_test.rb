@@ -267,6 +267,25 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert json["channels"].any? { |c| c["name"] == "Test Channel" }
   end
 
+  test "search includes the user's DMs named after the other members" do
+    dm = Channel.create!(organization: @organization, kind: :dm)
+    other_dm = Channel.create!(organization: @organization, kind: :dm)
+    @created_objects << dm << other_dm
+    @created_objects << ChannelMembership.create!(channel: dm, user: @user)
+    @created_objects << ChannelMembership.create!(channel: dm, user: @user2)
+    # A DM the user isn't in stays out
+    @created_objects << ChannelMembership.create!(channel: other_dm, user: @user2)
+
+    get search_api_v1_channels_path, params: { q: @user2.name, format: :json }
+    assert_response :success
+
+    json = JSON.parse(response.body)
+    assert_equal [ [ dm.id, @user2.name ] ], json["direct_messages"].map { |d| [ d["id"], d["name"] ] }
+
+    get search_api_v1_channels_path, params: { q: "zzzz-no-match", format: :json }
+    assert_equal [], JSON.parse(response.body)["direct_messages"]
+  end
+
   test "should check existing DM" do
     dm = Channel.create!(organization: @organization, kind: :dm)
     @created_objects << dm
