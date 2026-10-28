@@ -26,6 +26,7 @@ class User < ApplicationRecord
   has_many :sent_invitations, class_name: "OrganizationInvitation", foreign_key: "invited_by_id", dependent: :destroy
   has_many :mentions, dependent: :destroy
   has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
+  has_many :saved_messages, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
@@ -92,6 +93,7 @@ class User < ApplicationRecord
       channel_memberships.joins(:channel).where.not(channels: { kind: Channel.kinds[:dm] }).destroy_all
       sent_invitations.pending.destroy_all
       mentions.destroy_all
+      saved_messages.destroy_all
       photo.purge if photo.attached?
 
       random_password = SecureRandom.base58(48)

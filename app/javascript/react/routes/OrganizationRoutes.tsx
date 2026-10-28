@@ -6,6 +6,7 @@ import { ChannelShowPage } from "../components/pages/ChannelShowPage";
 import { ChannelNewPage } from "../components/pages/ChannelNewPage";
 import { NewDMPage } from "../components/pages/NewDMPage";
 import { MentionsPage } from "../components/pages/MentionsPage";
+import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 
 export default [
   {
@@ -88,6 +89,18 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <MentionsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/saved",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <SavedMessagesPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
