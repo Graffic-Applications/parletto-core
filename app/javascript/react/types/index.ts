@@ -83,7 +83,23 @@ export interface Message {
   deleted_at?: string;
   link_preview?: LinkPreview | null;
   poll?: Poll | null;
+  forwarded?: ForwardedMessage | null;
 }
+
+// The card of a forwarded message (PCORE-222). The server only fills it in
+// for viewers who can still read the original.
+export type ForwardedMessage =
+  | { available: false }
+  | {
+      available: true;
+      id: number;
+      channel_id: number;
+      thread_root_id: number | null;
+      channel: { id: number; name: string; kind: string };
+      created_at: string;
+      excerpt: string;
+      user: { id: number; name: string };
+    };
 
 // A message pinned in its channel (PCORE-128)
 export interface Pin {

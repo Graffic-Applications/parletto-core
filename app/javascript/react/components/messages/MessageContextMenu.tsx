@@ -17,9 +17,11 @@ import {
   BookmarkMinus,
   AlarmClock,
   MailOpen,
+  Forward,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
+import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
@@ -61,6 +63,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+  const [showForwardDialog, setShowForwardDialog] = useState(false);
   const reminderMenuRef = useRef<HTMLDivElement>(null);
   const [reminderMenuOpen, setReminderMenuOpen] = useState(false);
 
@@ -326,6 +329,29 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           >
             <Link className="w-4 h-4" />
           </button>
+        )}
+
+        {/* Forward to another channel or DM (PCORE-222) */}
+        {!message.deleted && (
+          <>
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowForwardDialog(true);
+              }}
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+              title="Forward"
+              aria-label="Forward"
+            >
+              <Forward className="w-4 h-4" />
+            </button>
+            <ForwardMessageDialog
+              isOpen={showForwardDialog}
+              onClose={() => setShowForwardDialog(false)}
+              message={message}
+            />
+          </>
         )}
 
         {/* Pin or unpin, for any member, inside a channel page */}

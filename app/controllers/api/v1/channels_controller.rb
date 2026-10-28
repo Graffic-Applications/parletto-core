@@ -79,6 +79,7 @@ module Api
             {
               id: item[:channel].id,
               name: item[:channel].name,
+              kind: item[:channel].kind,
               description: item[:channel].description,
               member_count: item[:channel].channel_memberships.count,
               is_member: item[:is_member],

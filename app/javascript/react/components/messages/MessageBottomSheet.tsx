@@ -18,12 +18,14 @@ import {
   BookmarkMinus,
   AlarmClock,
   MailOpen,
+  Forward,
   ChevronDown,
   ChevronRight,
   X,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
+import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
@@ -76,6 +78,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+  const [showForwardDialog, setShowForwardDialog] = useState(false);
   const [reminderTimesOpen, setReminderTimesOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -204,6 +207,12 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const handleMarkUnread = () => {
     onMarkUnread?.(message.id);
     closeSheet();
+  };
+
+  // The forward dialog opens once the sheet has slid away
+  const handleForward = () => {
+    closeSheet();
+    setTimeout(() => setShowForwardDialog(true), 300);
   };
 
   const handleOpenThread = () => {
@@ -491,6 +500,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
         messageId={message.id}
         channelId={message.channel_id}
       />
+      <ForwardMessageDialog
+        isOpen={showForwardDialog}
+        onClose={() => setShowForwardDialog(false)}
+        message={message}
+      />
     </>
   );
 
@@ -654,6 +668,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Link}
                 label="Copy link"
                 onClick={handleCopyLink}
+              />
+            )}
+
+            {!message.deleted && (
+              <MenuItem
+                icon={Forward}
+                label="Forward"
+                onClick={handleForward}
               />
             )}
 

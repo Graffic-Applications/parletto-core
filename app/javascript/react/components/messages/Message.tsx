@@ -9,6 +9,7 @@ import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
+import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { Bookmark } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
@@ -232,6 +233,9 @@ export const Message: React.FC<MessageProps> = ({
               />
             )}
           </div>
+          {!message.deleted && message.forwarded && (
+            <ForwardedMessageCard forwarded={message.forwarded} />
+          )}
           {showLinkPreview && message.link_preview && (
             <LinkPreviewCard preview={message.link_preview} />
           )}
