@@ -107,6 +107,20 @@ describe("useDraft", () => {
     expect(editor().editor.setSelectedRange).toHaveBeenCalled();
   });
 
+  it("puts the caret after the restored text, before Trix's trailing newline", () => {
+    const focus = jest.spyOn(HTMLElement.prototype, "focus");
+    window.localStorage.setItem(KEY, "<div>Unsent</div>");
+    render();
+
+    // "Unsent\n" has length 7; the end of the text is offset 6
+    expect(editor().editor.setSelectedRange).toHaveBeenLastCalledWith([6, 6]);
+    // Focused before the range is set, so the browser doesn't move the caret
+    expect(focus.mock.invocationCallOrder[0]).toBeLessThan(
+      editor().editor.setSelectedRange.mock.invocationCallOrder[0]
+    );
+    focus.mockRestore();
+  });
+
   it("removes the draft once the message is sent", () => {
     window.localStorage.setItem(KEY, "<div>Unsent</div>");
     render();
