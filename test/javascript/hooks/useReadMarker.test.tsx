@@ -16,6 +16,9 @@ const channel = (id: number, lastReadAt: string | undefined) =>
     membership: { id: 1, channel_id: id, user_id: 1, muted: false, last_read_at: lastReadAt },
   }) as ChannelWithMembership;
 
+// A response fetched after the channel was opened
+const fresh = (offset = 0) => Date.now() + 60_000 + offset;
+
 describe("useReadMarker", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -54,7 +57,7 @@ describe("useReadMarker", () => {
     expect(result).toEqual({ lastReadAt: null, ready: false });
     expect(markAsRead).not.toHaveBeenCalled();
 
-    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: Date.now() });
+    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: fresh() });
 
     expect(result).toEqual({ lastReadAt: "2026-10-02T00:00:00Z", ready: true });
     expect(markAsRead).toHaveBeenCalledTimes(1);
@@ -62,20 +65,20 @@ describe("useReadMarker", () => {
   });
 
   it("keeps the captured value when the channel is refetched after being marked read", () => {
-    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: Date.now() });
-    render({ channelId: 5, channel: channel(5, "2026-10-03T00:00:00Z"), dataUpdatedAt: Date.now() + 1 });
+    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: fresh() });
+    render({ channelId: 5, channel: channel(5, "2026-10-03T00:00:00Z"), dataUpdatedAt: fresh(1) });
 
     expect(result.lastReadAt).toBe("2026-10-02T00:00:00Z");
     expect(markAsRead).toHaveBeenCalledTimes(1);
   });
 
   it("starts over when another channel is opened", () => {
-    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: Date.now() });
+    render({ channelId: 5, channel: channel(5, "2026-10-02T00:00:00Z"), dataUpdatedAt: fresh() });
     render({ channelId: 6, channel: undefined, dataUpdatedAt: 0 });
 
     expect(result).toEqual({ lastReadAt: null, ready: false });
 
-    render({ channelId: 6, channel: channel(6, undefined), dataUpdatedAt: Date.now() });
+    render({ channelId: 6, channel: channel(6, undefined), dataUpdatedAt: fresh() });
 
     expect(result).toEqual({ lastReadAt: null, ready: true });
     expect(markAsRead).toHaveBeenLastCalledWith(6);
