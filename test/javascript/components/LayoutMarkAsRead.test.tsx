@@ -1,6 +1,7 @@
 /**
  * PCORE-215: right click (desktop) or long press (phone) on a sidebar row
- * with unread messages offers "Mark as read" for that channel or DM.
+ * with unread messages offers "Mark as read" for that channel or DM. Since
+ * PCORE-221 every channel and DM row has the menu, for "Star" or "Unstar".
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -151,7 +152,7 @@ describe("Mark as read from a sidebar row", () => {
     expect(rightClick(row("general"))).toBe(false);
     expect(menu()?.getAttribute("role")).toBe("menu");
     expect(menu()?.getAttribute("aria-label")).toBe("general options");
-    expect(menuItems()).toEqual(["Mark as read"]);
+    expect(menuItems()).toEqual(["Mark as read", "Star"]);
     expect(document.activeElement?.textContent).toBe("Mark as read");
 
     await act(async () => menu()!.querySelector<HTMLButtonElement>("[role='menuitem']")!.click());
@@ -161,11 +162,11 @@ describe("Mark as read from a sidebar row", () => {
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(row("general"));
 
-    // The server's answer clears the badge, and the row has no menu any more
+    // The server's answer clears the badge, and the menu drops Mark as read
     receive({ type: "unread_counts", counts: { 11: 0, 12: 0, 21: 0 }, organization_counts: { 7: 0 } });
     expect(row("general").querySelector(".bg-parletto-plum")).toBeNull();
-    expect(rightClick(row("general"))).toBe(true);
-    expect(menu()).toBeNull();
+    expect(rightClick(row("general"))).toBe(false);
+    expect(menuItems()).toEqual(["Star"]);
   });
 
   it("works on a DM too", async () => {
@@ -178,12 +179,21 @@ describe("Mark as read from a sidebar row", () => {
     expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 21 });
   });
 
-  it("rows without unread keep the browser's menu", async () => {
+  it("rows without unread offer only Star, and other rows keep the browser's menu", async () => {
     await render();
     receive({ type: "unread_counts", counts: { 11: 3, 12: 0, 21: 0 }, organization_counts: { 7: 3 } });
 
-    expect(rightClick(row("random"))).toBe(true);
-    expect(rightClick(row("Grace"))).toBe(true);
+    expect(rightClick(row("random"))).toBe(false);
+    expect(menuItems()).toEqual(["Star"]);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(rightClick(row("Grace"))).toBe(false);
+    expect(menuItems()).toEqual(["Star"]);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
     expect(rightClick(row("Your Mentions"))).toBe(true);
     expect(menu()).toBeNull();
   });
@@ -205,7 +215,7 @@ describe("Mark as read from a sidebar row", () => {
         );
       });
       act(() => jest.advanceTimersByTime(600));
-      expect(menuItems()).toEqual(["Mark as read"]);
+      expect(menuItems()).toEqual(["Mark as read", "Star"]);
 
       let notPrevented = true;
       act(() => {
@@ -219,7 +229,7 @@ describe("Mark as read from a sidebar row", () => {
       // No compatibility click, so the channel doesn't open under the menu
       expect(notPrevented).toBe(false);
       expect(perform).not.toHaveBeenCalled();
-      expect(menuItems()).toEqual(["Mark as read"]);
+      expect(menuItems()).toEqual(["Mark as read", "Star"]);
     } finally {
       jest.useRealTimers();
     }

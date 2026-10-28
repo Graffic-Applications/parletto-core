@@ -154,7 +154,7 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "non-members can't archive, unarchive, delete, leave or mute a private channel or DM" do
+  test "non-members can't archive, unarchive, delete, leave, mute or star a private channel or DM" do
     owner = create_user("audit-org-owner@example.com", "Org Owner")
     OrganizationMembership.create!(user: owner, organization: @organization, role: "owner")
     users = [ @outsider, @stranger, owner ]
@@ -164,6 +164,7 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
       assert_hidden(users: users) { delete "/api/v1/channels/#{channel.id}", as: :json }
       assert_hidden(users: users) { delete "/api/v1/channels/#{channel.id}/leave", as: :json }
       assert_hidden(users: users) { patch "/api/v1/channels/#{channel.id}/toggle_mute", as: :json }
+      assert_hidden(users: users) { patch "/api/v1/channels/#{channel.id}/star", params: { starred: true }, as: :json }
     end
 
     @private_channel.update_column(:archived_at, Time.current)

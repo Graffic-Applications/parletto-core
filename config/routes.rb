@@ -139,6 +139,7 @@ Rails.application.routes.draw do
           post :join
           delete :leave
           patch :toggle_mute
+          patch :star
           get :members
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do

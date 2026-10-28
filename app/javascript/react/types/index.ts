@@ -54,6 +54,8 @@ export interface Channel {
   deleted_at?: string;
   created_at: string;
   updated_at: string;
+  // Starred by the current user: listed under Starred in the sidebar
+  starred?: boolean;
   // Direct messages only: the other members, for their online dot
   dm_user_ids?: number[];
   members?: Array<{
