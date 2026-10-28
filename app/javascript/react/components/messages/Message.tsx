@@ -27,6 +27,8 @@ interface MessageProps {
   onViewThread?: (messageId: number) => Promise<void>;
   onImageClick?: (imageUrl: string) => void;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
+  // "Mark unread" from here on; only channel messages in the list get it
+  onMarkUnread?: (messageId: number) => void;
 }
 
 export const Message: React.FC<MessageProps> = ({
@@ -43,6 +45,7 @@ export const Message: React.FC<MessageProps> = ({
   onViewThread,
   onImageClick,
   onThreadMuteChange,
+  onMarkUnread,
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
@@ -195,6 +198,7 @@ export const Message: React.FC<MessageProps> = ({
                 onDelete={onDelete}
                 onViewThread={onViewThread}
                 onThreadMuteChange={onThreadMuteChange}
+                onMarkUnread={onMarkUnread}
               />
             </span>
           </div>
@@ -325,6 +329,7 @@ export const Message: React.FC<MessageProps> = ({
         onDelete={onDelete}
         onViewThread={onViewThread}
         onThreadMuteChange={onThreadMuteChange}
+        onMarkUnread={onMarkUnread}
       />
     </>
   );

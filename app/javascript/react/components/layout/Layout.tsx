@@ -73,7 +73,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
-  const { unreadCounts, organizationCounts, markAsRead } = useNotifications();
+  const { unreadCounts, organizationCounts, markAsRead, releaseUnreadHold } =
+    useNotifications();
   const { isOnline, statusFor } = usePresence();
   const totalUnread = Object.values(organizationCounts).reduce(
     (sum, count) => sum + count,
@@ -120,7 +121,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           {
             label: "Mark as read",
             icon: CheckCheck,
-            onSelect: () => markAsRead(channel.id),
+            onSelect: () => {
+              releaseUnreadHold(channel.id);
+              markAsRead(channel.id);
+            },
           },
         ]
       : []),

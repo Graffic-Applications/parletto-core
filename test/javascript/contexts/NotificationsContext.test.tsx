@@ -8,11 +8,13 @@ import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationsProvider, useNotifications } from "../../../app/javascript/react/contexts/NotificationsContext";
 import { getConsumer, disconnectConsumer } from "../../../app/javascript/react/lib/actioncable";
+import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 
 let mockUser: { id: number } | null = null;
+const mockSetUser = jest.fn();
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: mockUser }),
+  useAuth: () => ({ user: mockUser, setUser: mockSetUser }),
 }));
 
 const create = jest.fn();
@@ -21,6 +23,10 @@ const unsubscribe = jest.fn();
 jest.mock("../../../app/javascript/react/lib/actioncable", () => ({
   getConsumer: jest.fn(),
   disconnectConsumer: jest.fn(),
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
+  messagesService: { markUnread: jest.fn() },
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,6 +62,38 @@ describe("NotificationsProvider", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  // PCORE-220: a pause set in another tab or on another device
+  it("applies a notifications_paused broadcast to the signed-in user", () => {
+    mockUser = { id: 1 };
+    render();
+    const handlers = create.mock.calls[0][1] as {
+      received: (data: unknown) => void;
+    };
+    mockSetUser.mockReset();
+
+    act(() => {
+      handlers.received({
+        type: "notifications_paused",
+        paused_until: "2026-10-28T16:00:00Z",
+      });
+    });
+
+    const update = mockSetUser.mock.calls[0][0];
+    expect(update({ id: 1, name: "Me" })).toEqual({
+      id: 1,
+      name: "Me",
+      notifications_paused_until: "2026-10-28T16:00:00Z",
+    });
+
+    act(() => {
+      handlers.received({ type: "notifications_paused", paused_until: null });
+    });
+    expect(mockSetUser.mock.calls[1][0]({ id: 1 })).toEqual({
+      id: 1,
+      notifications_paused_until: null,
+    });
   });
 
   it("does not open a cable connection while signed out", () => {
@@ -272,6 +310,75 @@ describe("NotificationsProvider", () => {
       expect(perform).toHaveBeenCalledTimes(1);
       act(() => connected());
       expect(perform).toHaveBeenLastCalledWith("mark_as_read", { channel_id: 8 });
+    });
+  });
+
+  describe("markUnread (PCORE-225)", () => {
+    let notifications: ReturnType<typeof useNotifications>;
+    const Grab = () => {
+      notifications = useNotifications();
+      return null;
+    };
+    const perform = jest.fn();
+    const markUnread = messagesService.markUnread as jest.Mock;
+
+    beforeEach(() => {
+      perform.mockReset();
+      markUnread.mockReset().mockResolvedValue({ success: true });
+      create.mockReturnValue({ unsubscribe, perform });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <NotificationsProvider>
+              <Grab />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+    });
+
+    it("drops a read still queued for the channel, so the cable connecting doesn't undo it", async () => {
+      notifications.markAsRead(7);
+      await act(() => notifications.markUnread(7, 42));
+      expect(markUnread).toHaveBeenCalledWith(7, 42);
+
+      act(() => create.mock.calls[0][1].connected());
+
+      expect(perform).not.toHaveBeenCalled();
+    });
+
+    it("holds automatic reads of that channel until the hold is released", async () => {
+      act(() => create.mock.calls[0][1].connected());
+      await act(() => notifications.markUnread(7, 42));
+
+      notifications.markAsRead(7);
+      notifications.markAsRead(8);
+      expect(perform).toHaveBeenCalledTimes(1);
+      expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 8 });
+
+      notifications.releaseUnreadHold(7);
+      notifications.markAsRead(7);
+      expect(perform).toHaveBeenLastCalledWith("mark_as_read", { channel_id: 7 });
+    });
+
+    it("marking the organization read ends the hold", async () => {
+      act(() => create.mock.calls[0][1].connected());
+      await act(() => notifications.markUnread(7, 42));
+
+      act(() => notifications.markOrganizationRead(3, [7]));
+      notifications.markAsRead(7);
+
+      expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 7 });
+    });
+
+    it("doesn't hold reads when the request fails", async () => {
+      act(() => create.mock.calls[0][1].connected());
+      markUnread.mockRejectedValue(new Error("nope"));
+      await act(() => expect(notifications.markUnread(7, 42)).rejects.toThrow("nope"));
+
+      notifications.markAsRead(7);
+      expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 7 });
     });
   });
 });

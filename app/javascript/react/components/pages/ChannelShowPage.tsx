@@ -65,7 +65,7 @@ const ChannelShowPageContent: React.FC = () => {
   }>();
   const navigate = useNavigate();
   const { user, issueAssetCookie } = useAuth();
-  const { markAsRead } = useNotifications();
+  const { markAsRead, releaseUnreadHold } = useNotifications();
   const queryClient = useQueryClient();
   const { data: userRole } = useOrganizationRole();
   const { currentOrganization } = useOrganization();
@@ -307,6 +307,13 @@ const ChannelShowPageContent: React.FC = () => {
     channel,
     channelUpdatedAt,
     markAsRead
+  );
+
+  // "Mark unread" holds the channel's reads while the user stays on it;
+  // opening it again marks it read as usual (PCORE-225)
+  useEffect(
+    () => () => releaseUnreadHold(channelId),
+    [channelId, releaseUnreadHold]
   );
 
   if (isLoading) {

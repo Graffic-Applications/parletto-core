@@ -301,6 +301,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_013000) do
     t.string "status_emoji"
     t.string "status_text"
     t.datetime "status_expires_at"
+    t.datetime "notifications_paused_until"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

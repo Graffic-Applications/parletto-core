@@ -17,6 +17,7 @@ import {
   Bookmark,
   BookmarkMinus,
   AlarmClock,
+  MailOpen,
   ChevronDown,
   ChevronRight,
   X,
@@ -46,6 +47,7 @@ interface MessageBottomSheetProps {
   onDelete?: (messageId: number) => Promise<void>;
   onViewThread?: (messageId: number) => Promise<void>;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
+  onMarkUnread?: (messageId: number) => void;
 }
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂"];
@@ -65,6 +67,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onDelete,
   onViewThread,
   onThreadMuteChange,
+  onMarkUnread,
 }) => {
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
@@ -195,6 +198,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleRemind = (preset: ReminderPreset) => {
     void messageReminders?.remind(message, preset);
+    closeSheet();
+  };
+
+  const handleMarkUnread = () => {
+    onMarkUnread?.(message.id);
     closeSheet();
   };
 
@@ -694,6 +702,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                   </div>
                 )}
               </>
+            )}
+
+            {onMarkUnread && isRootMessage && !inThreadPanel && !message.deleted && (
+              <MenuItem
+                icon={MailOpen}
+                label="Mark unread"
+                onClick={handleMarkUnread}
+              />
             )}
 
             {canEdit && !message.deleted && (

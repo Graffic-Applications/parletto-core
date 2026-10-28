@@ -11,6 +11,7 @@ export interface User {
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
+  notifications_paused_until?: string | null;
   can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
@@ -29,6 +30,8 @@ export const usersService = {
     status_emoji?: string | null;
     status_text?: string | null;
     status_expires_at?: string | null;
+    // Pause notifications (PCORE-220); null resumes
+    notifications_paused_until?: string | null;
     // Required when the email changes.
     current_password?: string;
   }) =>

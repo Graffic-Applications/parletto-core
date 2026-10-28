@@ -96,11 +96,12 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     assert_hidden(users: [ owner ]) { delete message_path(@dm, @dm_message), as: :json }
   end
 
-  test "non-members can't react, mark threads read or mute threads" do
+  test "non-members can't react, mark threads read or unread, or mute threads" do
     hidden_channels.each do |channel, message|
       assert_hidden { post message_path(channel, message, "reactions"), params: { emoji: "🎉" }, as: :json }
       assert_hidden { delete message_path(channel, message, "reactions/#{ERB::Util.url_encode("👍")}"), as: :json }
       assert_hidden { post message_path(channel, message, "mark_read"), as: :json }
+      assert_hidden { post message_path(channel, message, "mark_unread"), as: :json }
       assert_hidden { patch message_path(channel, message, "thread/mute"), as: :json }
     end
   end
