@@ -8,6 +8,8 @@ import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
+import { useSlashCommands } from "../../lib/hooks/useSlashCommands";
+import type { Channel } from "../../types";
 import { TypingIndicator } from "./TypingIndicator";
 import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 import { ScheduledMessagesDialog } from "../dialogs/ScheduledMessagesDialog";
@@ -28,6 +30,11 @@ interface MessageFormProps {
   onMessageSent?: () => void;
   /** ArrowUp in the empty composer: edit your last message, true if one opened */
   onEditLast?: () => boolean;
+  /** Slash commands (PCORE-224): /topic is refused in DMs */
+  isDirectMessage?: boolean;
+  /** /topic is offered and allowed */
+  canEditTopic?: boolean;
+  onTopicChanged?: (channel: Channel) => void;
 }
 
 export const MessageForm: React.FC<MessageFormProps> = ({
@@ -37,6 +44,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   ariaLabel = "Message",
   onMessageSent,
   onEditLast,
+  isDirectMessage = false,
+  canEditTopic = false,
+  onTopicChanged,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -61,9 +71,17 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     enabled: !channelArchived,
   });
 
+  const slashCommands = useSlashCommands({
+    channelId,
+    isDirectMessage,
+    canEditTopic,
+    onTopicChanged,
+  });
+
   const { submitForm } = useMessageSubmission({
     formRef,
     enabled: !channelArchived,
+    intercept: slashCommands.intercept,
     onSubmit: async (content: string) => {
       const formData = new FormData();
       formData.append("message[content]", content);
@@ -216,6 +234,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             maxFileSizeMB={maxFileSizeMB}
             showSendButton
             onSubmit={() => submitForm()}
+            slashCommands={slashCommands.commands}
             className="chat-trix-editor"
           />
         </div>

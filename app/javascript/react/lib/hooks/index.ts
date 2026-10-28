@@ -7,6 +7,7 @@ export type { UseDraftReturn } from "./useDraft";
 export { useFormErrors } from "./useFormErrors";
 export { useMarkAllRead } from "./useMarkAllRead";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
+export { useSlashCommandAutocomplete } from "./useSlashCommandAutocomplete";
 export { useOrganizationRole } from "./useOrganizationRole";
 export { useQuickSwitcherShortcut } from "./useQuickSwitcherShortcut";
 export { useUnreadIndicator } from "./useUnreadIndicator";

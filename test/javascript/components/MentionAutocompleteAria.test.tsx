@@ -13,6 +13,9 @@ import { TrixEditor } from "../../../app/javascript/react/components/editor/Trix
 const mockEditorRef = { current: null as HTMLElement | null };
 
 jest.mock("../../../app/javascript/react/lib/hooks", () => ({
+  useSlashCommandAutocomplete: jest.requireActual(
+    "../../../app/javascript/react/lib/hooks/useSlashCommandAutocomplete"
+  ).useSlashCommandAutocomplete,
   useTrixEditor: () => ({ editorRef: mockEditorRef, loadContent: jest.fn() }),
   useTrixToolbar: jest.fn(),
   useTrixFileUpload: () => ({

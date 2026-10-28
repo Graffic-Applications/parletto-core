@@ -1,6 +1,7 @@
 import React, { useContext, useRef } from "react";
 import {
   useMentionAutocomplete,
+  useSlashCommandAutocomplete,
   useTrixAutoResize,
   useTrixEditor,
   useTrixFileUpload,
@@ -16,6 +17,13 @@ import {
 import { UploadProgress } from "./UploadProgress";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
+import {
+  SLASH_COMMANDS,
+  type SlashCommand,
+} from "../../lib/utils/slashCommands";
+
+// Stable option ids for the command list
+const SLASH_COMMAND_IDS = SLASH_COMMANDS.map((command) => command.name);
 
 interface TrixEditorProps {
   inputId: string;
@@ -59,6 +67,11 @@ interface TrixEditorProps {
    * Callback when Enter key is pressed (without Shift) to submit the form.
    */
   onSubmit?: () => void;
+  /**
+   * Slash commands suggested when "/" starts the message (PCORE-224). The
+   * form that owns the editor runs them on submit.
+   */
+  slashCommands?: SlashCommand[];
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -79,6 +92,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   trixEditorDataAttributes,
   className,
   onSubmit,
+  slashCommands,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -154,15 +168,33 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     offerKeywords: offerMentionKeywords,
   });
 
-  // The editor acts as the combobox for the suggestion list: while the list
+  const slashAutocomplete = useSlashCommandAutocomplete({
+    editorRef: editorRef as React.RefObject<HTMLElement | null>,
+    commands: slashCommands,
+    enabled: !disabled,
+  });
+  const commandItems = React.useMemo(
+    () =>
+      slashAutocomplete.filteredCommands.map((command) => ({
+        id: SLASH_COMMAND_IDS.indexOf(command.name),
+        ...command,
+      })),
+    [slashAutocomplete.filteredCommands]
+  );
+
+  // The editor acts as the combobox for the suggestion list: while a list
   // is shown it points at it and at the highlighted option; otherwise these
   // attributes are left off. aria-expanded is a string because React writes a
   // boolean true as an empty attribute on custom elements.
   const mentionListboxId = `${inputId}-mention-suggestions`;
+  const commandListboxId = `${inputId}-command-suggestions`;
   const mentionListShown =
     mentionAutocomplete.isOpen && !!mentionAutocomplete.position;
+  const commandListShown =
+    slashAutocomplete.isOpen && !!slashAutocomplete.position;
   const activeMention =
     mentionAutocomplete.filteredMembers[mentionAutocomplete.selectedIndex];
+  const activeCommand = commandItems[slashAutocomplete.selectedIndex];
   const mentionAriaProps = mentionListShown
     ? {
         "aria-expanded": "true" as const,
@@ -171,13 +203,21 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
           ? mentionOptionId(mentionListboxId, activeMention)
           : undefined,
       }
-    : {};
+    : commandListShown
+      ? {
+          "aria-expanded": "true" as const,
+          "aria-controls": commandListboxId,
+          "aria-activedescendant": activeCommand
+            ? mentionOptionId(commandListboxId, activeCommand)
+            : undefined,
+        }
+      : {};
 
   // Keyboard shortcuts (Enter to submit, Shift+Enter for list items)
   useTrixShortcuts({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     onSubmit,
-    isAutocompleteOpen: mentionAutocomplete.isOpen,
+    isAutocompleteOpen: mentionAutocomplete.isOpen || slashAutocomplete.isOpen,
     disabled,
   });
 
@@ -207,6 +247,17 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         selectedIndex={mentionAutocomplete.selectedIndex}
         position={mentionAutocomplete.position}
         onSelectMember={mentionAutocomplete.selectMember}
+      />
+
+      <MentionAutocompleteDropdown
+        isOpen={slashAutocomplete.isOpen}
+        listboxId={commandListboxId}
+        members={commandItems}
+        selectedIndex={slashAutocomplete.selectedIndex}
+        position={slashAutocomplete.position}
+        onSelectMember={slashAutocomplete.selectCommand}
+        trigger="/"
+        ariaLabel="Command suggestions"
       />
 
       {shouldShowSendButton && (
