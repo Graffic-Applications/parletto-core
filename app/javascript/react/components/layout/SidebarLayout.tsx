@@ -6,6 +6,8 @@ import { ArrowLeft } from "lucide-react";
 export interface SidebarNavItem {
   icon: React.ComponentType<{ className?: string }> | ReactNode;
   label: string;
+  // Shown right after the label, e.g. a DM partner's status emoji
+  afterLabel?: ReactNode;
   to: string;
   isActive: (pathname: string) => boolean;
   badge?: number | string;
@@ -238,6 +240,7 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
             >
               {renderIcon(item.icon, "w-5 h-5 mr-3")}
               {item.label}
+              {item.afterLabel}
               {item.badge !== undefined && (
                 <span
                   className={`${

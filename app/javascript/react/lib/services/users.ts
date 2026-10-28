@@ -8,6 +8,9 @@ export interface User {
   photo_url?: string;
   show_link_previews?: boolean;
   presence_visible?: boolean;
+  status_emoji?: string | null;
+  status_text?: string | null;
+  status_expires_at?: string | null;
   can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
@@ -22,6 +25,10 @@ export const usersService = {
     description?: string;
     show_link_previews?: boolean;
     presence_visible?: boolean;
+    // Custom status (PCORE-213); null clears
+    status_emoji?: string | null;
+    status_text?: string | null;
+    status_expires_at?: string | null;
     // Required when the email changes.
     current_password?: string;
   }) =>

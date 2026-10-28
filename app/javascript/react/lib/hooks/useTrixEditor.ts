@@ -64,12 +64,19 @@ export const useTrixEditor = (
     }
   }, [getEditor]);
 
+  const loadedContentRef = useRef<string | null>(null);
+
   const loadContent = useCallback(
     (content: string) => {
       const editor = getEditor();
       if (editor?.editor) {
+        // Both TrixEditor and the readiness check below load the initial
+        // content. Loading it again would put the caret back at the start,
+        // and lose anything typed, after focusEditor moved it to the end
+        if (loadedContentRef.current === content) return;
         try {
           editor.editor.loadHTML(content);
+          loadedContentRef.current = content;
           if (autoFocus) {
             setTimeout(() => focusEditor(), 50);
           }

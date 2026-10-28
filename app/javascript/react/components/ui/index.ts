@@ -12,3 +12,4 @@ export { ConfirmDialog } from "./ConfirmDialog";
 export type { ConfirmDialogProps } from "./ConfirmDialog";
 export { UserPopover } from "./UserPopover";
 export { OnlineDot } from "./OnlineDot";
+export { StatusEmoji } from "./StatusEmoji";

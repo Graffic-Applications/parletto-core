@@ -5,6 +5,8 @@
 # On subscribe the client gets { type: "online", user_ids } with everyone
 # online, then { type: "presence", user_id, online } as members come and go.
 # Users who turned presence_visible off still see others but never show up.
+# The first message also has statuses: { user_id => status } with everyone's
+# custom status, and { type: "status", user_id, status } follows each change.
 #
 # Membership is checked again on every update relayed and every heartbeat, so
 # someone removed from the organization stops hearing about it and drops out.
@@ -20,7 +22,7 @@ class PresenceChannel < ApplicationCable::Channel
 
     came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
     Presence.broadcast(@organization.id, current_user, true) if came_online
-    transmit({ type: "online", user_ids: Presence.online_user_ids(@organization) })
+    transmit({ type: "online", user_ids: Presence.online_user_ids(@organization), statuses: Presence.statuses(@organization) })
   end
 
   def unsubscribed
