@@ -16,10 +16,12 @@ import {
   extractErrorMessage,
   handleApiError,
 } from "../../lib/utils/errorHandling";
+import { CHANNEL_TOPIC_MAX_LENGTH } from "../dialogs/ChannelTopicDialog";
 
 interface SearchChannel {
   id: number;
   name: string;
+  description?: string | null;
   member_count: number;
   is_member: boolean;
   archived: boolean;
@@ -67,6 +69,8 @@ export const ChannelNewForm: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
+  // Optional topic for the channel being created
+  const [newDescription, setNewDescription] = useState("");
   const [createdChannelId, setCreatedChannelId] = useState<number | null>(null);
   const [showAddMembersDialog, setShowAddMembersDialog] = useState(false);
   // Why the server refused the name, e.g. a private channel already has it
@@ -146,6 +150,7 @@ export const ChannelNewForm: React.FC = () => {
     try {
       const response = await channelsService.create({
         name: channelName,
+        description: newDescription.trim() || undefined,
         private: isPrivate,
       });
 
@@ -354,6 +359,29 @@ export const ChannelNewForm: React.FC = () => {
                   />
                   Make this channel private
                 </label>
+                <div onClick={(e) => e.stopPropagation()} className="mt-2">
+                  <label
+                    htmlFor="new-channel-description"
+                    className="block text-sm text-gray-700"
+                  >
+                    Description (optional)
+                  </label>
+                  <input
+                    id="new-channel-description"
+                    type="text"
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleCreateChannel(searchQuery.trim());
+                      }
+                    }}
+                    maxLength={CHANNEL_TOPIC_MAX_LENGTH}
+                    placeholder="What is this channel for?"
+                    className="mt-1 w-full max-w-md px-2 py-1 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                  />
+                </div>
                 {createError && (
                   <p role="alert" className="text-sm text-error mt-2">
                     {createError}
@@ -426,7 +454,7 @@ export const ChannelNewForm: React.FC = () => {
                   className={rowClass}
                   onClick={() => handleSelectChannel(channel)}
                 >
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-parletto-plum font-bold text-sm">
                         #
@@ -435,6 +463,14 @@ export const ChannelNewForm: React.FC = () => {
                         {channel.name}
                       </span>
                     </div>
+                    {channel.description && (
+                      <div
+                        className="text-sm text-gray-600 mt-0.5 truncate"
+                        title={channel.description}
+                      >
+                        {channel.description}
+                      </div>
+                    )}
                     <div className="text-xs text-gray-500 mt-1">
                       {channel.member_count || 0} member
                       {channel.member_count !== 1 ? "s" : ""}

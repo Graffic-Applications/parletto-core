@@ -3,6 +3,7 @@
  * Picking one opens its channel, or its thread for a reply.
  * PCORE-127: and links to the exact message (?message=:id).
  * PCORE-132: past the newest 50 matches, "Load older" fetches the next page by cursor.
+ * PCORE-200: in:/from: filters show as removable chips; the channel header can open the box.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -10,6 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MessageSearch, SEARCH_DEBOUNCE_MS } from "../../../app/javascript/react/components/search/MessageSearch";
 import { messageSearchService } from "../../../app/javascript/react/lib/services/messageSearch";
+import { openMessageSearch } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
 
 jest.mock("../../../app/javascript/react/lib/services/messageSearch", () => ({
   messageSearchService: { search: jest.fn() },
@@ -96,7 +98,9 @@ describe("MessageSearch", () => {
     await flush();
   };
 
-  const resultButtons = () => Array.from(panel()!.querySelectorAll("button"));
+  // The matches and "Load older", not the filter chips
+  const resultButtons = () =>
+    Array.from(panel()!.querySelectorAll('ul:not([aria-label="Search filters"]) button'));
 
   beforeEach(() => {
     container = document.createElement("div");
@@ -229,5 +233,65 @@ describe("MessageSearch", () => {
 
     expect(resultRows()).toHaveLength(60);
     expect(loadOlderButton()).toBeUndefined();
+  });
+
+  const filtered = (query: string, filters: object) => ({ ...results, query, filters });
+  const chips = () =>
+    Array.from(container.querySelectorAll('[aria-label="Search filters"] li')).map((li) => li.textContent);
+  const removeButton = (label: string) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="Remove filter ${label}"]`)!;
+
+  it("shows the filters the server found as chips, and none without filters", async () => {
+    searchMock.mockResolvedValue(
+      filtered("in:General from:ana launch", { channel: { id: 3, name: "general" }, from: "ana" })
+    );
+    await render();
+
+    await type("in:General from:ana launch");
+
+    expect(chips()).toEqual(["in #general", "from ana"]);
+    expect(resultRows()).toHaveLength(2);
+
+    searchMock.mockResolvedValue(filtered("launch", { channel: null, from: null }));
+    await type("launch");
+
+    expect(container.querySelector('[aria-label="Search filters"]')).toBeNull();
+  });
+
+  it("removing a chip takes the filter out of the box and searches again", async () => {
+    searchMock
+      .mockResolvedValueOnce(filtered("launch in:general from:ana", { channel: { id: 3, name: "general" }, from: "ana" }))
+      .mockResolvedValueOnce(filtered("launch from:ana", { channel: null, from: "ana" }));
+    await render();
+    await type("launch in:general from:ana");
+
+    await act(async () => removeButton("in #general").click());
+    expect(input().value).toBe("launch from:ana");
+    expect(document.activeElement).toBe(input());
+    await act(async () => { await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 20)); });
+    await flush();
+
+    expect(searchMock).toHaveBeenLastCalledWith("launch from:ana");
+    expect(chips()).toEqual(["from ana"]);
+  });
+
+  it("opens with the text another component asks for, focused", async () => {
+    searchMock.mockResolvedValue(filtered("in:general", { channel: { id: 3, name: "general" }, from: null }));
+    await render();
+
+    await act(async () => openMessageSearch("in:general "));
+    expect(input().value).toBe("in:general ");
+    expect(document.activeElement).toBe(input());
+    await act(async () => { await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 20)); });
+    await flush();
+
+    expect(searchMock).toHaveBeenCalledWith("in:general");
+    expect(chips()).toEqual(["in #general"]);
+  });
+
+  it("mentions the filters in the placeholder", async () => {
+    await render();
+
+    expect(input().placeholder).toBe("Search messages (in:, from:)");
   });
 });

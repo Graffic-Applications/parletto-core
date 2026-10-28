@@ -29,6 +29,8 @@ export interface Organization {
 export interface Channel {
   id: number;
   name: string;
+  // The channel's topic: optional plain text, at most 250 characters
+  description?: string | null;
   kind: "public_channel" | "private_channel" | "direct_message";
   organization_id: number;
   archived: boolean;
@@ -127,6 +129,8 @@ export interface ChannelWithMembership extends Channel {
   can_add_members?: boolean;
   // Same, minus the General channel, which keeps its name
   can_rename?: boolean;
+  // Whether the current user may set the topic (same rule as adding members)
+  can_edit_description?: boolean;
   last_read_at?: string;
   unread_count?: number;
 }

@@ -8,6 +8,12 @@ import {
 } from "../../lib/services/messageSearch";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { messagePath } from "../../lib/utils/messageLinks";
+import {
+  OPEN_MESSAGE_SEARCH_EVENT,
+  OpenMessageSearchDetail,
+  removeSearchFilter,
+  SearchFilterKey,
+} from "../../lib/utils/messageSearchFilters";
 import { Button, LoadingSpinner } from "../ui";
 
 // Wait for a pause in typing before asking the server
@@ -30,10 +36,12 @@ interface MessageSearchProps {
 
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
-// when it is a reply.
+// when it is a reply. `in:` and `from:` filters show as removable chips above
+// the matches (PCORE-200).
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -42,6 +50,23 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
     const timer = setTimeout(() => setQuery(normalize(input)), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [input]);
+
+  // "Search in this channel" in a channel header fills in the box (PCORE-200)
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const { query: text } = (event as CustomEvent<OpenMessageSearchDetail>).detail;
+      setInput(text);
+      setOpen(true);
+      const box = inputRef.current;
+      if (!box) return;
+      // On a phone the sidebar may still be sliding in; don't scroll to it
+      box.focus({ preventScroll: true });
+      // After React has put the text in, so the caret lands at its end
+      requestAnimationFrame(() => box.setSelectionRange(text.length, text.length));
+    };
+    window.addEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen);
+  }, []);
 
   // Close when clicking anywhere outside the box and its panel
   useEffect(() => {
@@ -84,17 +109,27 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
     setOpen(false);
   };
 
+  const removeFilter = (key: SearchFilterKey) => {
+    setInput((current) => removeSearchFilter(current, key));
+    inputRef.current?.focus();
+  };
+
   const showPanel = open && normalize(input).length >= MIN_QUERY_LENGTH;
   const results = data?.pages.flatMap((page) => page.messages) ?? [];
   const resultsQuery = data?.pages[0]?.query;
   // Hide results for an older query while the new one is debouncing or loading
   const resultsCurrent = enabled && resultsQuery === normalize(input);
+  const filters = resultsCurrent ? data?.pages[0]?.filters : undefined;
+  const chips: { key: SearchFilterKey; label: string }[] = [];
+  if (filters?.channel) chips.push({ key: "in", label: `in #${filters.channel.name}` });
+  if (filters?.from) chips.push({ key: "from", label: `from ${filters.from}` });
 
   return (
     <div ref={containerRef} className="relative px-4 pb-3">
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         <input
+          ref={inputRef}
           type="search"
           value={input}
           onChange={(event) => {
@@ -106,7 +141,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
             if (event.key === "Escape") clear();
           }}
           maxLength={MAX_QUERY_LENGTH}
-          placeholder="Search messages"
+          placeholder="Search messages (in:, from:)"
           aria-label="Search messages"
           className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-10 md:pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
@@ -128,6 +163,26 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           aria-label="Message search results"
           className="absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
         >
+          {chips.length > 0 && (
+            <ul aria-label="Search filters" className="flex flex-wrap gap-1.5 px-4 pt-3 pb-1">
+              {chips.map((chip) => (
+                <li
+                  key={chip.key}
+                  className="inline-flex items-center gap-1 rounded-full bg-parletto-plum/10 pl-2.5 pr-1 py-0.5 text-xs font-medium text-parletto-plum"
+                >
+                  {chip.label}
+                  <button
+                    type="button"
+                    onClick={() => removeFilter(chip.key)}
+                    aria-label={`Remove filter ${chip.label}`}
+                    className="rounded-full p-0.5 hover:bg-parletto-plum/20"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {isError && !isFetchNextPageError ? (
             <p className="px-4 py-6 text-sm text-gray-600 text-center">
               Search failed. Try again.

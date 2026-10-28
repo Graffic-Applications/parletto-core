@@ -12,7 +12,8 @@ class OrganizationExportTest < ActiveSupport::TestCase
     OrganizationMembership.create!(user: @ana, organization: @organization, role: "member")
     OrganizationMembership.create!(user: @ben, organization: @organization, role: "member")
 
-    @public = Channel.create!(name: "export-public", organization: @organization, created_by: @ana)
+    @public = Channel.create!(name: "export-public", organization: @organization, created_by: @ana,
+                              description: "Everything public")
     @private_in = private_channel("export-private-in", @user, @ana)
     @private_out = private_channel("export-private-out", @ana, @ben)
     @own_dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
@@ -76,6 +77,9 @@ class OrganizationExportTest < ActiveSupport::TestCase
     dm = export[:channels].find { |channel| channel[:id] == @own_dm.id }
 
     assert_equal "export-public", public_channel[:name]
+    assert_equal "Everything public", public_channel[:description]
+    assert public_channel.key?(:description)
+    assert_nil private_channel[:description]
     assert_equal false, public_channel[:private]
     assert_not public_channel.key?(:member_ids)
     assert public_channel[:created_at]

@@ -379,4 +379,28 @@ class ChannelTest < ActiveSupport::TestCase
     @created_objects << channel
     assert_not channel.deleted?
   end
+
+  # Description (topic, PCORE-203)
+  test "description is optional" do
+    channel = Channel.new(name: "Topicless", organization: @organization)
+    assert channel.valid?
+    assert_nil channel.description
+  end
+
+  test "description strips surrounding whitespace and stores blank as nil" do
+    channel = Channel.new(name: "Topic", organization: @organization, description: "  Release planning\n and  launch  ")
+    assert_equal "Release planning and launch", channel.description
+
+    channel.description = "   "
+    assert_nil channel.description
+  end
+
+  test "description is at most 250 characters" do
+    channel = Channel.new(name: "Topic", organization: @organization, description: "a" * 250)
+    assert channel.valid?
+
+    channel.description = "a" * 251
+    assert_not channel.valid?
+    assert_includes channel.errors[:description], "is too long (maximum is 250 characters)"
+  end
 end
