@@ -12,8 +12,12 @@ class Channel < ApplicationRecord
   # whitespace become one space, so "Release  planning" and "Release planning"
   # are the same name.
   normalizes :name, with: ->(name) { name.squish }
+  # The topic is optional plain text shown on one line. It is squished like the
+  # name (so line breaks become spaces), and an empty topic is stored as nil.
+  normalizes :description, with: ->(description) { description.squish.presence }
 
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }, unless: :dm?
+  validates :description, length: { maximum: 250 }, allow_nil: true
   # One channel per name in an organization, ignoring case. Deleted channels
   # can't come back, so they free their name. Matches the partial unique index
   # on (organization_id, lower(name)).

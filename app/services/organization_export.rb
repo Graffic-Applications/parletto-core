@@ -58,6 +58,7 @@ class OrganizationExport
       data = {
         id: channel.id,
         name: channel.name,
+        description: channel.description,
         kind: channel.kind,
         private: !channel.public_channel?,
         archived_at: channel.archived_at,

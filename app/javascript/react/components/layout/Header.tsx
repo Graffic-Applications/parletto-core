@@ -27,6 +27,8 @@ interface HeaderProps {
   onShowMembers?: () => void;
   onAddPeople?: () => void;
   onRename?: () => void;
+  // Opens the topic dialog; without it the topic is shown read-only
+  onEditTopic?: () => void;
   // Opens the Pinned messages list; pinnedCount is shown on the button
   onShowPinned?: () => void;
   pinnedCount?: number;
@@ -69,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
   onShowMembers,
   onAddPeople,
   onRename,
+  onEditTopic,
   onShowPinned,
   pinnedCount = 0,
   onSearchInChannel,
@@ -78,6 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const isDM = channel.kind === "direct_message";
   const isPrivate = channel.kind === "private_channel";
+  const topic = channel.description ?? "";
 
   return (
     <div className="bg-white text-gray-900 px-4 py-1.5 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
@@ -107,6 +111,35 @@ export const Header: React.FC<HeaderProps> = ({
             text={channel.name}
           />
         )}
+        {/* The topic, on one line next to the name; the title holds the full
+            text when it is cut off. DMs have no topic. */}
+        {!isDM &&
+          (onEditTopic ? (
+            <button
+              type="button"
+              onClick={onEditTopic}
+              title={topic || undefined}
+              aria-label={topic ? `Topic: ${topic}. Edit topic` : undefined}
+              data-testid="channel-topic"
+              className={`min-w-0 truncate text-left text-sm rounded px-1 py-0.5 hover:bg-gray-50 cursor-pointer transition-colors ${
+                topic
+                  ? "text-gray-500 hover:text-gray-700"
+                  : "text-gray-400 hover:text-parletto-plum"
+              }`}
+            >
+              {topic || "Set a topic"}
+            </button>
+          ) : (
+            topic && (
+              <span
+                title={topic}
+                data-testid="channel-topic"
+                className="min-w-0 truncate text-sm text-gray-500 px-1"
+              >
+                {topic}
+              </span>
+            )
+          ))}
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {onShowPinned && (
