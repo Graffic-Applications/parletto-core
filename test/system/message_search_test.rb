@@ -16,7 +16,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   test "searching lists matches and opening a reply opens its thread" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages", with: "offsite"
+    fill_in "Search messages (in:, from:)", with: "offsite"
 
     within("[aria-label='Message search results']") do
       assert_text "Kickoff agenda for the offsite"
@@ -31,7 +31,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   test "opening a top-level message opens its channel" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages", with: "kickoff"
+    fill_in "Search messages (in:, from:)", with: "kickoff"
     within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
@@ -45,13 +45,75 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_root_path(@organization)
     assert_no_selector "main"
 
-    fill_in "Search messages", with: "kickoff"
+    fill_in "Search messages (in:, from:)", with: "kickoff"
     within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("main #messages") do
       assert_selector "[data-message-id='#{@root.id}'][data-link-highlight]", text: "Kickoff agenda for the offsite"
     end
+  ensure
+    clear_phone_emulation
+  end
+
+  # PCORE-200
+  def filter_fixture
+    @general = @organization.channels.find_by!(name: "General")
+    ChannelMembership.find_or_create_by!(user: @user, channel: @general)
+    Message.create!(user: @user, channel: @general, content: "<div>hello from general</div>")
+    Message.create!(user: @user, channel: @channel, content: "<div>hello from the room</div>")
+  end
+
+  test "an in: filter shows as a chip, and removing it searches every channel again" do
+    filter_fixture
+    visit organization_organization_root_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    fill_in "Search messages (in:, from:)", with: "in:general hello"
+
+    within("[aria-label='Message search results']") do
+      within("[aria-label='Search filters']") { assert_text "in #General" }
+      assert_text "hello from general"
+      assert_no_text "hello from the room"
+
+      find("button[aria-label='Remove filter in #General']").click
+
+      assert_text "hello from the room"
+      assert_text "hello from general"
+      assert_no_selector "[aria-label='Search filters']"
+    end
+    assert_field "Search messages (in:, from:)", with: "hello"
+  end
+
+  test "Search in this channel from the channel header fills in the search box" do
+    filter_fixture
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+
+    find("button[aria-label='Channel actions']").click
+    click_on "Search in this channel"
+
+    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Message search results']") do
+      within("[aria-label='Search filters']") { assert_text "in #General" }
+      assert_text "hello from general"
+      assert_no_text "hello from the room"
+    end
+  end
+
+  test "on a phone, Search in this channel goes back to the sidebar with the box filled in" do
+    filter_fixture
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+
+    find("button[aria-label='Channel actions']").click
+    click_on "Search in this channel"
+
+    assert_current_path organization_organization_root_path(@organization)
+    assert_no_selector "main"
+    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Message search results']") { assert_text "hello from general" }
   ensure
     clear_phone_emulation
   end

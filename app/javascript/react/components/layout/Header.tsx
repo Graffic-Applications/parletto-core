@@ -12,6 +12,7 @@ import {
   UserPlus,
   Pencil,
   Pin,
+  Search,
 } from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -29,6 +30,8 @@ interface HeaderProps {
   // Opens the Pinned messages list; pinnedCount is shown on the button
   onShowPinned?: () => void;
   pinnedCount?: number;
+  // Opens the sidebar message search with in:<channel> filled in
+  onSearchInChannel?: () => void;
   isMuted?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
@@ -68,6 +71,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRename,
   onShowPinned,
   pinnedCount = 0,
+  onSearchInChannel,
   isMuted = false,
   canDelete = false,
   onBack,
@@ -138,6 +142,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Users className="w-4 h-4" />
               Members
+            </button>
+          )}
+
+          {/* Search in channel - never for DMs, which in: can't name */}
+          {!isDM && onSearchInChannel && (
+            <button
+              onClick={onSearchInChannel}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <Search className="w-4 h-4" />
+              Search in this channel
             </button>
           )}
 

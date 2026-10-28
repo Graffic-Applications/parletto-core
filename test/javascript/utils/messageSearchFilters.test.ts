@@ -1,0 +1,43 @@
+/**
+ * PCORE-200: building and removing in:/from: tokens in the search box.
+ */
+import {
+  OPEN_MESSAGE_SEARCH_EVENT,
+  openMessageSearch,
+  removeSearchFilter,
+  searchInChannelQuery,
+} from "../../../app/javascript/react/lib/utils/messageSearchFilters";
+
+describe("searchInChannelQuery", () => {
+  it("prefixes the channel name, quoting a name with spaces", () => {
+    expect(searchInChannelQuery("general")).toBe("in:general ");
+    expect(searchInChannelQuery("Release planning")).toBe('in:"Release planning" ');
+  });
+});
+
+describe("removeSearchFilter", () => {
+  it("takes out the token wherever it is", () => {
+    expect(removeSearchFilter("in:general deploy", "in")).toBe("deploy");
+    expect(removeSearchFilter("deploy in:#general notes", "in")).toBe("deploy notes");
+    expect(removeSearchFilter("deploy from:ana", "from")).toBe("deploy");
+  });
+
+  it("handles quotes, case and repeats, and leaves the other filter alone", () => {
+    expect(removeSearchFilter('IN:"release planning" from:ana x in:random', "in")).toBe("from:ana x");
+  });
+
+  it("leaves a filter-like word inside another word", () => {
+    expect(removeSearchFilter("login:ana from:bo", "in")).toBe("login:ana from:bo");
+  });
+});
+
+describe("openMessageSearch", () => {
+  it("dispatches the query for the sidebar search", () => {
+    const listener = jest.fn();
+    window.addEventListener(OPEN_MESSAGE_SEARCH_EVENT, listener);
+    openMessageSearch("in:general ");
+    window.removeEventListener(OPEN_MESSAGE_SEARCH_EVENT, listener);
+
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ query: "in:general " });
+  });
+});

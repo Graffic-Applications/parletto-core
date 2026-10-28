@@ -38,6 +38,10 @@ import {
   MESSAGE_LINK_PARAM,
   parseMessageLinkParam,
 } from "../../lib/utils/messageLinks";
+import {
+  openMessageSearch,
+  searchInChannelQuery,
+} from "../../lib/utils/messageSearchFilters";
 
 // The channel's pins are shared by the header and every message's menu
 export const ChannelShowPage: React.FC = () => {
@@ -351,6 +355,14 @@ const ChannelShowPageContent: React.FC = () => {
         onAddPeople={canAddPeople ? openAddPeople : undefined}
         onRename={canRename ? () => setShowRenameDialog(true) : undefined}
         onShowPinned={() => setShowPinnedDialog(true)}
+        onSearchInChannel={() => {
+          // The search box is in the sidebar, which a phone only shows on the
+          // organization root
+          if (window.innerWidth < 768) {
+            navigate(organizationId ? `/organizations/${organizationId}` : "/");
+          }
+          openMessageSearch(searchInChannelQuery(channel.name));
+        }}
         pinnedCount={channelPins?.pins.length ?? 0}
         isMuted={isMuted}
         canDelete={canDelete}
