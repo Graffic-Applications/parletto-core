@@ -114,7 +114,14 @@ export function useDraft(
       if (draft && (isEmpty || switching)) {
         trix.loadHTML(draft);
         const length = trix.getDocument().getLength?.() ?? 0;
-        trix.setSelectedRange([length, length]);
+        // The length counts Trix's trailing newline; a range past the
+        // text leaves the caret where it was
+        const end = Math.max(length - 1, 0);
+        // Setting the range focuses the editor, and the browser puts the
+        // caret of a newly focused editor at the start; focusing first
+        // keeps the range
+        editor.focus();
+        trix.setSelectedRange([end, end]);
       } else if (switching) {
         trix.loadHTML("");
       }
