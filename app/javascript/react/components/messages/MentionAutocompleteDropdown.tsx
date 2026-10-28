@@ -53,8 +53,9 @@ export const MentionAutocompleteDropdown: React.FC<
               }`}
               onClick={() => onSelectMember(member)}
               data-mention-keyword={member.keyword}
+              data-mention-group={member.group}
             >
-              {member.keyword ? (
+              {member.keyword || member.group ? (
                 <>
                   <span>@{member.name}</span>
                   <span

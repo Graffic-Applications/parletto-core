@@ -17,6 +17,7 @@ class OrganizationExport
     {
       organization: organization_data,
       members: members_data,
+      user_groups: user_groups_data,
       channels: channels_data,
       messages: messages_data
     }
@@ -46,6 +47,13 @@ class OrganizationExport
     @organization.organization_memberships.includes(:user).order(:id).map do |membership|
       user = membership.user
       { id: user.id, name: user.name, email: user.email, role: membership.role, joined_at: membership.created_at }
+    end
+  end
+
+  # PCORE-223; members by user id, as in members
+  def user_groups_data
+    @organization.user_groups.includes(:user_group_memberships).order(:handle).map do |group|
+      { handle: group.handle, name: group.name, member_ids: group.user_group_memberships.map(&:user_id).sort }
     end
   end
 

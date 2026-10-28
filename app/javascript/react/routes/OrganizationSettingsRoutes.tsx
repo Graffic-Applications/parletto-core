@@ -7,6 +7,7 @@ import { useOrganization } from "../contexts/OrganizationContext";
 import { OrganizationSettingsLayout } from "../components/layout/OrganizationSettingsLayout";
 import { OrganizationSettingsDetailsPage } from "../components/pages/OrganizationSettingsDetailsPage";
 import { OrganizationSettingsMembersPage } from "../components/pages/OrganizationSettingsMembersPage";
+import { OrganizationSettingsGroupsPage } from "../components/pages/OrganizationSettingsGroupsPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
 // Organization settings index. Every member gets here: on mobile it is the
@@ -76,6 +77,20 @@ export default [
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
               <OrganizationSettingsMembersPage />
+            </OrganizationSettingsLayout>
+          </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/groups",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationOwnerRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsGroupsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>

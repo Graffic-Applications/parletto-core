@@ -52,6 +52,8 @@ Rails.application.routes.draw do
     delete "settings/details", to: "organization_settings#destroy", as: "organization_settings_destroy"
     get "settings/export", to: "organization_settings#export", as: "organization_settings_export"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
+    # Owners: user groups, managed through /api/v1/user_groups (PCORE-223)
+    get "settings/groups", to: "organization_settings#groups", as: "organization_settings_groups"
     # Any member: the page to leave the organization (PCORE-169)
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
@@ -176,6 +178,8 @@ Rails.application.routes.draw do
         post :send_now, on: :member
       end
       get "messages/search", to: "message_search#index", as: :message_search
+      # "@designers" (PCORE-223); the organization is the current one
+      resources :user_groups, only: [ :index, :create, :update, :destroy ]
       get "dashboard", to: "dashboard#show"
     end
   end
