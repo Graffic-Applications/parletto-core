@@ -46,18 +46,25 @@ interface SidebarLayoutProps {
   shouldShowContent?: () => boolean;
 }
 
+// md breakpoint. Phone layout when there is no window (e.g. server rendering).
+function isDesktopWidth() {
+  return typeof window !== "undefined" && window.innerWidth >= 768;
+}
+
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   config,
   children,
   shouldShowContent = () => true,
 }) => {
   const location = useLocation();
-  const [isDesktop, setIsDesktop] = useState(false);
+  // Known on the first render, so on desktop the content pane mounts at rest
+  // instead of starting the phone slide-in from the right (PCORE-192)
+  const [isDesktop, setIsDesktop] = useState(isDesktopWidth);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
 
   useEffect(() => {
     const checkScreenSize = () => {
-      setIsDesktop(window.innerWidth >= 768); // md breakpoint
+      setIsDesktop(isDesktopWidth());
     };
 
     checkScreenSize();
