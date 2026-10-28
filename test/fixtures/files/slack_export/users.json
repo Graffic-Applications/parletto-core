@@ -1,0 +1,23 @@
+[
+  {
+    "id": "U001",
+    "name": "olive",
+    "real_name": "Olive Existing",
+    "is_bot": false,
+    "profile": { "real_name": "Olive Existing", "email": "test1@example.com" }
+  },
+  {
+    "id": "U002",
+    "name": "ben",
+    "real_name": "Ben Slack",
+    "is_bot": false,
+    "profile": { "real_name": "Ben Slack", "email": "ben.slack@example.com" }
+  },
+  {
+    "id": "B001",
+    "name": "deploybot",
+    "real_name": "Deploy Bot",
+    "is_bot": true,
+    "profile": { "real_name": "Deploy Bot" }
+  }
+]
