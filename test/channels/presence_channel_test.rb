@@ -168,4 +168,30 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
       @user.update!(presence_visible: false)
     end
   end
+
+  # PCORE-213: custom statuses ride the presence stream, online or not
+  test "subscribing sends everyone's unexpired status" do
+    @teammate.update!(status_emoji: "🌴", status_text: "On vacation")
+    @user.update!(status_emoji: "📅", status_text: "In a meeting", status_expires_at: 1.minute.ago)
+
+    subscribe organization_id: @organization.id
+
+    statuses = transmissions.last["statuses"].as_json
+    assert_equal({ "emoji" => "🌴", "text" => "On vacation", "expires_at" => nil }, statuses[@teammate.id.to_s])
+    assert_not statuses.key?(@user.id.to_s)
+  end
+
+  test "setting or clearing a status broadcasts it, connected or not" do
+    expires_at = 1.hour.from_now.change(usec: 0)
+    status = { emoji: "📅", text: "In a meeting", expires_at: expires_at.iso8601 }
+    assert_broadcast_on(@stream, { type: "status", user_id: @user.id, status: status }) do
+      @user.update!(status_emoji: "📅", status_text: "In a meeting", status_expires_at: expires_at)
+    end
+
+    assert_broadcast_on(@stream, { type: "status", user_id: @user.id, status: nil }) do
+      @user.update!(status_emoji: nil, status_text: nil, status_expires_at: nil)
+    end
+
+    assert_no_broadcasts(@stream) { @user.update!(name: "Renamed") }
+  end
 end

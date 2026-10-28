@@ -36,9 +36,19 @@ class User < ApplicationRecord
   validates :password, length: { minimum: 6 }, allow_nil: true, on: :settings
   validates :password_confirmation, presence: true, on: :create
 
+  # Custom status (PCORE-213): one emoji and a short text, cleared when
+  # status_expires_at passes. Nothing clears the columns; readers go through
+  # custom_status, which ignores an expired one.
+  STATUS_TEXT_MAX = 100
+  validates :status_text, length: { maximum: STATUS_TEXT_MAX }
+  # Room for ZWJ sequences and skin tones, but not a second sentence
+  validates :status_emoji, length: { maximum: 32 }
+  normalizes :status_emoji, :status_text, with: ->(value) { value.strip.presence }
+
   normalizes :email, with: ->(e) { e.strip.downcase }
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
+  after_update_commit :broadcast_custom_status, if: -> { saved_change_to_status_emoji? || saved_change_to_status_text? || saved_change_to_status_expires_at? }
 
   DELETED_NAME = "Deleted user".freeze
 
@@ -61,6 +71,14 @@ class User < ApplicationRecord
 
   def deleted?
     deleted_at.present?
+  end
+
+  # { emoji:, text:, expires_at: }, or nil when there is none or it expired
+  def custom_status
+    return if status_emoji.blank? && status_text.blank?
+    return if status_expires_at&.past?
+
+    { emoji: status_emoji, text: status_text, expires_at: status_expires_at&.iso8601 }
   end
 
   # Organizations that would be left without an owner but still have other
@@ -106,6 +124,9 @@ class User < ApplicationRecord
         password: random_password,
         password_confirmation: random_password,
         last_organization: nil,
+        status_emoji: nil,
+        status_text: nil,
+        status_expires_at: nil,
         deleted_at: Time.current
       )
     end
@@ -174,5 +195,9 @@ class User < ApplicationRecord
 
   def broadcast_presence_visibility
     Presence.visibility_changed(self)
+  end
+
+  def broadcast_custom_status
+    Presence.status_changed(self)
   end
 end
