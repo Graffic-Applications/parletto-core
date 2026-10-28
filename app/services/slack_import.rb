@@ -17,6 +17,8 @@
 # nobody is notified and no link previews are fetched. Mentions still go
 # through MentionParserService. Imported channels end up read for everyone.
 class SlackImport
+  include ImportSupport
+
   class Error < StandardError; end
 
   PLACEHOLDER_NAME = "Slack import".freeze
@@ -109,9 +111,8 @@ class SlackImport
   def create_user(slack_user, email)
     name = [ slack_user["real_name"], slack_user.dig("profile", "real_name"), slack_user["name"] ]
       .map { |candidate| candidate.to_s.squish }.find { |candidate| candidate.length >= 2 } || email.split("@").first
-    password = SecureRandom.base58(32)
-    user = User.new(name: name.truncate(50, omission: ""), email: email, password: password, password_confirmation: password)
-    if user.save
+    user = build_imported_user(name: name, email: email)
+    if user.persisted?
       @created_users << user
       user
     else
@@ -124,14 +125,8 @@ class SlackImport
     @users_by_slack_id[slack_id] || placeholder
   end
 
-  # Not an organization member, so it can't be mentioned. Marked deleted so it
-  # can't sign in or ask for a password reset; its name still shows.
   def placeholder
-    @placeholder ||= User.find_by(email: placeholder_email) || begin
-      password = SecureRandom.base58(48)
-      User.create!(name: PLACEHOLDER_NAME, email: placeholder_email, password: password,
-                   password_confirmation: password, deleted_at: Time.current)
-    end
+    @placeholder ||= find_or_create_placeholder(name: PLACEHOLDER_NAME, email: placeholder_email)
   end
 
   def placeholder_email
@@ -268,15 +263,5 @@ class SlackImport
         @reactions += 1 if reaction.previously_new_record?
       end
     end
-  end
-
-  # Creating messages bumped unread counts as they committed. Nobody should
-  # open Parletto to thousands of unread imported messages.
-  def mark_read(channel)
-    now = Time.current
-    channel.channel_memberships.update_all(last_read_at: now, unread_count: 0, updated_at: now)
-    ThreadParticipation.where(root_message_id: channel.messages.where.not(import_ref: nil).select(:id))
-      .update_all(unread_count: 0)
-    channel.update_column(:last_message_at, channel.messages.maximum(:created_at))
   end
 end

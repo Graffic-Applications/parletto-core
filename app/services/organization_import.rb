@@ -1,0 +1,323 @@
+# PCORE-209: reads an OrganizationExport (PCORE-199) JSON file back into an
+# existing organization, for example to move from app.parletto.com to your own
+# server. Run by the operator with `parletto:import:parletto`.
+#
+# Members are matched by email; missing ones get an account with the exported
+# name and a random password. Exported owners join as members unless
+# keep_owners is set, and both lists are in the summary. Someone who is already
+# a member keeps their role. Messages by people who are not in the export's
+# member list (deleted accounts, people who left) post as one "Parletto import"
+# placeholder per organization, which can't sign in.
+#
+# Channels are matched by name ignoring case, DMs by their exact set of members.
+# Messages keep their plain text, author, time, thread, reactions and pin.
+# Attachments are only URLs in the export, so they are counted and skipped, and
+# a message with nothing but attachments is skipped.
+#
+# Running it again with the same export creates nothing new: each imported
+# message stores "parletto:<exported id>" in messages.import_ref, unique per
+# channel. Each channel is imported in its own transaction, so a bad channel
+# aborts only itself.
+#
+# Messages are created directly rather than through MessageCreationService, so
+# nobody is notified and no link previews are fetched. Imported channels end up
+# read for everyone.
+class OrganizationImport
+  include ImportSupport
+
+  class Error < StandardError; end
+
+  PLACEHOLDER_NAME = "Parletto import".freeze
+  REF_PREFIX = "parletto:".freeze
+  KINDS = %w[public_channel private_channel dm].freeze
+
+  attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
+              :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors
+
+  def initialize(organization:, path:, keep_owners: false)
+    @organization = organization
+    @path = Pathname.new(path.to_s)
+    @keep_owners = keep_owners
+    @created_users = []
+    @users_reused = 0
+    @owners_kept = []
+    @owners_demoted = []
+    @channels_created = 0
+    @channels_reused = 0
+    @messages = 0
+    @replies = 0
+    @reactions = 0
+    @pins = 0
+    @already_imported = 0
+    @skipped = Hash.new(0)
+    @channel_errors = {}
+  end
+
+  def run
+    export = read_export
+    check_version(export.dig("organization", "parletto_version"))
+    import_members(list(export, "members"))
+    messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
+    list(export, "channels").each do |exported_channel|
+      import_channel(exported_channel, messages_by_channel.fetch(exported_channel["id"], []))
+    end
+    self
+  end
+
+  def summary
+    lines = []
+    lines << "Users: #{@created_users.size} created, #{@users_reused} reused"
+    lines << "Channels: #{@channels_created} created, #{@channels_reused} reused"
+    lines << "Messages: #{@messages} (#{@replies} of them thread replies), #{@already_imported} already imported"
+    lines << "Reactions: #{@reactions}"
+    lines << "Pins: #{@pins}"
+    @skipped.sort.each { |reason, count| lines << "Skipped #{reason}: #{count}" }
+    @channel_errors.each { |name, error| lines << "Channel #{name} not imported: #{error}" }
+    if @owners_kept.any?
+      lines << "Owners in the export, kept as owners (IMPORT_KEEP_OWNERS=1):"
+      @owners_kept.each { |user| lines << "  #{user.name} <#{user.email}>" }
+    end
+    if @owners_demoted.any?
+      lines << "Owners in the export, added as members (run again with IMPORT_KEEP_OWNERS=1 to keep them owners):"
+      @owners_demoted.each { |user| lines << "  #{user.name} <#{user.email}>" }
+    end
+    if @created_users.any?
+      lines << "Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):"
+      @created_users.each { |user| lines << "  #{user.name} <#{user.email}>" }
+    end
+    lines.join("\n")
+  end
+
+  private
+
+  def read_export
+    raise Error, "#{@path} is not a file. Pass the parletto-<slug>-<date>.json file from Settings → Details." unless @path.file?
+
+    export = JSON.parse(@path.read)
+    raise Error, "#{@path} is not a Parletto organization export" unless export.is_a?(Hash) && export["organization"].is_a?(Hash)
+    export
+  rescue JSON::ParserError => e
+    raise Error, "#{@path} is not valid JSON: #{e.message.lines.first&.strip}"
+  end
+
+  def list(export, key)
+    entries = export.fetch(key, [])
+    raise Error, "#{@path}: #{key} is not a list" unless entries.is_a?(Array) && entries.all?(Hash)
+    entries
+  end
+
+  def check_version(version)
+    unless version.is_a?(String) && Gem::Version.correct?(version)
+      raise Error, "#{@path} has no valid parletto_version, so it is not a Parletto organization export"
+    end
+    return if Gem::Version.new(version) <= Gem::Version.new(Parletto::VERSION)
+
+    raise Error, "#{@path} was exported by Parletto #{version}, which is newer than this server " \
+      "(#{Parletto::VERSION}). Upgrade this server to #{version} or later and import again."
+  end
+
+  # Maps every exported user id to a Parletto user
+  def import_members(members)
+    @users_by_export_id = {}
+    members.each do |member|
+      email = member["email"].to_s.strip.downcase
+      next if email.empty?
+
+      user = User.find_by(email: email)
+      if user
+        @users_reused += 1
+      else
+        user = build_imported_user(name: member["name"].to_s.squish.presence || email.split("@").first, email: email)
+        unless user.persisted?
+          @skipped["members with an invalid email or name (their messages are posted by #{PLACEHOLDER_NAME})"] += 1
+          next
+        end
+        @created_users << user
+      end
+      add_to_organization(user, member["role"])
+      @users_by_export_id[member["id"]] = user
+    end
+  end
+
+  def add_to_organization(user, exported_role)
+    owner = exported_role == "owner"
+    role = owner && @keep_owners ? "owner" : "member"
+    membership = @organization.organization_memberships.find_or_create_by!(user: user) { |m| m.role = role }
+    return unless owner
+
+    (membership.owner? ? @owners_kept : @owners_demoted) << user
+  end
+
+  def user_for(export_id)
+    @users_by_export_id[export_id] || placeholder
+  end
+
+  def placeholder
+    @placeholder ||= find_or_create_placeholder(name: PLACEHOLDER_NAME, email: "parletto-import-#{@organization.id}@parletto.invalid")
+  end
+
+  def import_channel(exported_channel, exported_messages)
+    label = exported_channel["kind"] == "dm" ? "DM #{exported_channel["id"]}" : "##{exported_channel["name"]}"
+    channel = nil
+    ActiveRecord::Base.transaction do
+      channel = find_or_create_channel(exported_channel)
+      next unless channel
+
+      join_members(channel, exported_channel, exported_messages)
+      import_messages(channel, exported_messages)
+    end
+    mark_read(channel) if channel
+  rescue Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
+    @channel_errors[label] = e.message
+  end
+
+  def find_or_create_channel(exported_channel)
+    kind = exported_channel["kind"].to_s
+    raise Error, "unknown kind #{kind.inspect}" unless KINDS.include?(kind)
+    return find_or_create_dm(exported_channel) if kind == "dm"
+
+    name = exported_channel["name"].to_s.squish
+    existing = @organization.channels.not_deleted.where.not(kind: :dm).find_by("LOWER(name) = LOWER(?)", name)
+    if existing
+      @channels_reused += 1
+      return existing
+    end
+
+    channel = @organization.channels.create!(
+      name: name,
+      kind: kind,
+      description: exported_channel["description"].to_s.truncate(250).presence,
+      archived_at: time(exported_channel["archived_at"]),
+      created_at: time(exported_channel["created_at"]) || Time.current
+    )
+    @channels_created += 1
+    channel
+  end
+
+  # A DM is the conversation between exactly these people, so it can only be
+  # recreated when all of them are in the export's member list
+  def find_or_create_dm(exported_channel)
+    export_ids = Array(exported_channel["member_ids"])
+    users = export_ids.filter_map { |id| @users_by_export_id[id] }
+    if users.empty? || users.size < export_ids.size
+      @skipped["DMs with someone who is not in the export's member list"] += 1
+      return
+    end
+
+    user_ids = users.map(&:id)
+    existing = @organization.channels.direct_messages.not_deleted.with_exact_members(user_ids).first
+    if existing
+      @channels_reused += 1
+      return existing
+    end
+
+    channel = @organization.channels.create!(kind: :dm, created_at: time(exported_channel["created_at"]) || Time.current)
+    users.each { |user| user.ensure_membership_in(channel) }
+    @channels_created += 1
+    channel
+  end
+
+  # Private channels list their members. Public channels don't, so the people
+  # who posted in them join, which puts the channel in their sidebar.
+  def join_members(channel, exported_channel, exported_messages)
+    return if channel.dm?
+
+    export_ids = channel.public_channel? ? exported_messages.map { |m| m["user_id"] } : Array(exported_channel["member_ids"])
+    export_ids.uniq.each { |id| @users_by_export_id[id]&.ensure_membership_in(channel) }
+  end
+
+  def import_messages(channel, exported_messages)
+    by_id = {}
+    exported_messages.sort_by { |entry| entry["id"].to_i }.each do |entry|
+      ref = "#{REF_PREFIX}#{entry["id"]}"
+      existing = channel.messages.find_by(import_ref: ref)
+      if existing
+        @already_imported += 1
+        by_id[entry["id"]] = existing
+        next
+      end
+
+      root = nil
+      if entry["thread_parent_id"].present?
+        root = by_id[entry["thread_parent_id"]] || channel.messages.find_by(import_ref: "#{REF_PREFIX}#{entry["thread_parent_id"]}")
+        unless root&.root?
+          @skipped["thread replies without their parent message"] += 1
+          next
+        end
+      end
+
+      message = create_message(channel, entry, ref, root)
+      by_id[entry["id"]] = message if message
+    end
+  end
+
+  def create_message(channel, entry, ref, root)
+    @skipped["attachments (uploads are not in the export)"] += Array(entry["attachments"]).size
+    html = html_for(entry["plain_text"].to_s)
+    unless html
+      @skipped["messages with no text (attachments only)"] += 1
+      return
+    end
+
+    author = user_for(entry["user_id"])
+    created_at = time(entry["created_at"]) || Time.current
+    message = channel.messages.new(user: author, thread_root: root, content: html, import_ref: ref,
+                                   created_at: created_at, updated_at: created_at, edited_at: time(entry["edited_at"]))
+    unless message.save
+      @skipped["messages Parletto can't store (#{message.errors.full_messages.to_sentence})"] += 1
+      return
+    end
+
+    ThreadParticipation.find_or_create_by!(user: author, root_message: root || message)
+    ThreadParticipation.find_or_create_by!(user: root.user, root_message: root) if root
+    @replies += 1 if root
+    @messages += 1
+    import_reactions(message, entry["reactions"])
+    import_pin(message, entry["pin"])
+    message
+  end
+
+  # Plain text back into the composer's HTML: one div, a <br> per line break
+  def html_for(text)
+    return nil if text.strip.empty?
+
+    "<div>#{text.strip.split("\n", -1).map { |line| ERB::Util.html_escape(line) }.join("<br>")}</div>"
+  end
+
+  def import_reactions(message, exported_reactions)
+    return unless exported_reactions.is_a?(Hash)
+
+    exported_reactions.each do |emoji, export_ids|
+      Array(export_ids).each do |export_id|
+        user = @users_by_export_id[export_id]
+        unless user
+          @skipped["reactions by someone who is not in the export's member list"] += 1
+          next
+        end
+
+        reaction = message.reactions.find_or_initialize_by(user: user, emoji: emoji)
+        next if reaction.persisted?
+
+        reaction.created_at = message.created_at
+        if reaction.save
+          @reactions += 1
+        else
+          @skipped["reactions Parletto can't store"] += 1
+        end
+      end
+    end
+  end
+
+  def import_pin(message, exported_pin)
+    return unless exported_pin.is_a?(Hash)
+
+    pinned_at = time(exported_pin["pinned_at"]) || message.created_at
+    message.create_pin!(channel: message.channel, pinned_by: user_for(exported_pin["pinned_by_id"]),
+                        created_at: pinned_at, updated_at: pinned_at)
+    @pins += 1
+  end
+
+  def time(value)
+    value.present? ? Time.zone.parse(value.to_s) : nil
+  end
+end
