@@ -24,7 +24,10 @@ import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
-import { composerLabel } from "../../lib/utils/composerLabel";
+import {
+  composerLabel,
+  messageListLabel,
+} from "../../lib/utils/composerLabel";
 import {
   CHANNEL_NOT_FOUND_EVENT,
   ChannelNotFoundDetail,
@@ -434,6 +437,7 @@ const ChannelShowPageContent: React.FC = () => {
         currentUserId={user?.id}
         threadRootId={threadRootId}
         linkedMessageId={linkedMessageId}
+        ariaLabel={messageListLabel(channel)}
         // Replace the message link in history, so a reload or a copied
         // address stays on the newest messages
         onJumpToLatest={() =>
