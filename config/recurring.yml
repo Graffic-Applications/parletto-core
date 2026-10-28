@@ -25,3 +25,11 @@ production:
   close_due_polls:
     class: ClosePollsJob
     schedule: every 5 minutes
+
+  deliver_due_message_reminders:
+    class: DeliverMessageRemindersJob
+    schedule: every minute
+
+  send_due_scheduled_messages:
+    class: SendScheduledMessagesJob
+    schedule: every minute

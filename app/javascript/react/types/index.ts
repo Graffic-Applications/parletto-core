@@ -115,6 +115,35 @@ export interface SavedMessage {
   };
 }
 
+// "Remind me about this" on a message (PCORE-217): a pending one in the
+// Reminders list, or a delivered one in its "message_reminder" notification
+export interface MessageReminder {
+  id: number;
+  message_id: number;
+  channel_id: number;
+  thread_root_id: number | null;
+  organization_id: number;
+  remind_at: string;
+  channel: { id: number; name: string; kind: string };
+  message: {
+    id: number;
+    excerpt: string;
+    created_at: string;
+    user: { id: number; name: string };
+  };
+}
+
+// A "Send later" message waiting to post (PCORE-219), private to its author
+export interface ScheduledMessage {
+  id: number;
+  channel_id: number;
+  organization_id: number;
+  // The composer HTML it will post
+  content: string;
+  excerpt: string;
+  send_at: string;
+}
+
 export interface PollOption {
   id: number;
   text: string;

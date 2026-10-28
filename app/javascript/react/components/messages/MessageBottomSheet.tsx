@@ -16,6 +16,9 @@ import {
   PinOff,
   Bookmark,
   BookmarkMinus,
+  AlarmClock,
+  ChevronDown,
+  ChevronRight,
   X,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
@@ -25,6 +28,11 @@ import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import { useMessageReminders } from "../../contexts/MessageRemindersContext";
+import {
+  REMINDER_PRESETS,
+  ReminderPreset,
+} from "../../lib/utils/reminderPresets";
 
 interface MessageBottomSheetProps {
   message: Message;
@@ -65,6 +73,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+  const [reminderTimesOpen, setReminderTimesOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -85,6 +94,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
+  const messageReminders = useMessageReminders();
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -181,6 +191,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       document.body.style.overflow = "";
       onClose();
     }, 300);
+  };
+
+  const handleRemind = (preset: ReminderPreset) => {
+    void messageReminders?.remind(message, preset);
+    closeSheet();
   };
 
   const handleOpenThread = () => {
@@ -294,6 +309,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       // Opening: reset closing state, make visible, and start opening animation
       setIsClosing(false);
       setIsVisible(true);
+      setReminderTimesOpen(false);
       openedAtRef.current = Date.now();
       document.body.style.overflow = "hidden";
       // Trigger animation after DOM is ready
@@ -647,6 +663,37 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 label={isSaved ? "Unsave message" : "Save message"}
                 onClick={handleToggleSave}
               />
+            )}
+
+            {messageReminders && !message.deleted && (
+              <>
+                <button
+                  onClick={() => setReminderTimesOpen(!reminderTimesOpen)}
+                  aria-expanded={reminderTimesOpen}
+                  className="flex items-center gap-3 w-full px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors text-gray-900"
+                >
+                  <AlarmClock className="w-5 h-5" />
+                  <span className="text-base flex-1">Remind me</span>
+                  {reminderTimesOpen ? (
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  )}
+                </button>
+                {reminderTimesOpen && (
+                  <div role="group" aria-label="Remind me">
+                    {REMINDER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        onClick={() => handleRemind(preset)}
+                        className="block w-full pl-12 pr-4 py-2.5 text-left text-base text-gray-700 hover:bg-gray-50 active:bg-gray-100"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
             {canEdit && !message.deleted && (

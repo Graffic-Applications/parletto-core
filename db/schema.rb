@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_28_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_000000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -114,6 +114,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_230000) do
     t.datetime "updated_at", null: false
     t.index ["message_id", "edited_at"], name: "index_message_edits_on_message_id_and_edited_at"
     t.index ["message_id"], name: "index_message_edits_on_message_id"
+  end
+
+  create_table "message_reminders", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "message_id", null: false
+    t.datetime "remind_at", null: false
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivered_at", "remind_at"], name: "index_message_reminders_on_delivered_at_and_remind_at"
+    t.index ["message_id"], name: "index_message_reminders_on_message_id"
+    t.index ["user_id", "delivered_at", "remind_at"], name: "idx_on_user_id_delivered_at_remind_at_fa5463b7c3"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -234,6 +246,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_230000) do
     t.index ["user_id", "message_id"], name: "index_saved_messages_on_user_id_and_message_id", unique: true
   end
 
+  create_table "scheduled_messages", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "channel_id", null: false
+    t.text "content", null: false
+    t.datetime "send_at", null: false
+    t.datetime "sent_at"
+    t.datetime "cancelled_at"
+    t.integer "message_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id"], name: "index_scheduled_messages_on_channel_id"
+    t.index ["message_id"], name: "index_scheduled_messages_on_message_id"
+    t.index ["sent_at", "cancelled_at", "send_at"], name: "index_scheduled_messages_on_pending"
+    t.index ["user_id", "sent_at", "cancelled_at", "send_at"], name: "index_scheduled_messages_on_user_pending"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -286,6 +314,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_230000) do
   add_foreign_key "mentions", "messages"
   add_foreign_key "mentions", "users"
   add_foreign_key "message_edits", "messages"
+  add_foreign_key "message_reminders", "messages"
+  add_foreign_key "message_reminders", "users"
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"
@@ -304,6 +334,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_230000) do
   add_foreign_key "reactions", "users"
   add_foreign_key "saved_messages", "messages"
   add_foreign_key "saved_messages", "users"
+  add_foreign_key "scheduled_messages", "channels"
+  add_foreign_key "scheduled_messages", "messages", on_delete: :nullify
+  add_foreign_key "scheduled_messages", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"

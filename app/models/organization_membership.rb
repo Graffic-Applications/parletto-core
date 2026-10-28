@@ -6,6 +6,8 @@ class OrganizationMembership < ApplicationRecord
   validates :role, presence: true, inclusion: { in: %w[owner member] }
 
   after_create :add_to_general_channel
+  # Leaving the organization cancels the messages they scheduled in it (PCORE-219)
+  after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: Channel.where(organization_id: organization_id).select(:id)) }
 
   scope :owners, -> { where(role: "owner") }
   scope :members, -> { where(role: "member") }

@@ -12,6 +12,7 @@ export interface NotificationOptions {
   data?: {
     channelId?: number;
     rootMessageId?: number;
+    url?: string;
     [key: string]: unknown;
   };
   badge?: string;
@@ -104,10 +105,13 @@ export class BrowserNotifications {
         // Focus the window
         window.focus();
 
-        // Navigate to the channel/thread if data is provided
+        // Navigate to the given page (a message link, PCORE-217) or to the
+        // channel/thread if data is provided
         if (options.data) {
-          const { channelId, rootMessageId } = options.data;
-          if (channelId) {
+          const { channelId, rootMessageId, url: pageUrl } = options.data;
+          if (typeof pageUrl === "string") {
+            window.location.href = pageUrl;
+          } else if (channelId) {
             let url = `/channels/${channelId}`;
             if (rootMessageId) {
               url += `/threads/${rootMessageId}`;

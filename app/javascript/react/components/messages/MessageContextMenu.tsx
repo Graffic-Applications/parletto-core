@@ -15,6 +15,7 @@ import {
   PinOff,
   Bookmark,
   BookmarkMinus,
+  AlarmClock,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
@@ -22,6 +23,8 @@ import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import { useMessageReminders } from "../../contexts/MessageRemindersContext";
+import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -55,6 +58,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
+  const reminderMenuRef = useRef<HTMLDivElement>(null);
+  const [reminderMenuOpen, setReminderMenuOpen] = useState(false);
 
   const isOwnMessage = currentUserId === message.user_id;
   // Poll messages can't be edited (the text mirrors the question)
@@ -65,6 +70,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
+  const messageReminders = useMessageReminders();
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -174,6 +180,25 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       };
     }
   }, [pickerOpen]);
+
+  // Close the reminder times when clicking outside them or pressing Escape
+  useEffect(() => {
+    if (!reminderMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!reminderMenuRef.current?.contains(event.target as Node)) {
+        setReminderMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReminderMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [reminderMenuOpen]);
 
   // Handle edit history
   const handleEditHistory = () => {
@@ -338,6 +363,49 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               <Bookmark className="w-4 h-4" />
             )}
           </button>
+        )}
+
+        {/* Remind me about this later, private to the user (PCORE-217) */}
+        {messageReminders && !message.deleted && (
+          <div ref={reminderMenuRef} className="inline-flex relative">
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setReminderMenuOpen(!reminderMenuOpen);
+              }}
+              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+              title="Remind me"
+              aria-label="Remind me"
+              aria-haspopup="menu"
+              aria-expanded={reminderMenuOpen}
+            >
+              <AlarmClock className="w-4 h-4" />
+            </button>
+            {reminderMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Remind me"
+                className="absolute top-full right-0 mt-2 z-[9999] w-48 bg-white rounded-md shadow-lg border border-gray-200 py-1 pointer-events-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {REMINDER_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    role="menuitem"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setReminderMenuOpen(false);
+                      void messageReminders.remind(message, preset);
+                    }}
+                    className="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Edit message button (only show for message owner) */}

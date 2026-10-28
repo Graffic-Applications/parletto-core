@@ -168,7 +168,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "link_preview" ||
         data.type === "own_thread_reply" ||
         data.type === "thread_reply" ||
-        data.type === "thread_unread_counts"
+        data.type === "thread_unread_counts" ||
+        data.type === "message_reminder"
       ) {
         // Forward to all subscribers
         notifySubscribers(data);

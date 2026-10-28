@@ -23,6 +23,12 @@ jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
   savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/lib/services/messageReminders", () => ({
+  messageRemindersService: {
+    list: jest.fn().mockResolvedValue({ success: true, reminders: [] }),
+  },
+}));
+
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Ada" } }),
 }));

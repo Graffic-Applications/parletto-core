@@ -46,7 +46,8 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
       "button[aria-label='Channel actions']",
       "form trix-toolbar .trix-button-row .trix-button",
       "form button[aria-label='Send message']",
-      "form button[aria-label='Create poll']"
+      "form button[aria-label='Create poll']",
+      "form button[aria-label='Send later']"
     )
     assert_tap_targets("button", text: "View thread (1)")
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH

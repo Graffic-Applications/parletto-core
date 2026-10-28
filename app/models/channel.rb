@@ -4,6 +4,7 @@ class Channel < ApplicationRecord
   has_many :messages, dependent: :destroy
   has_many :pins
   has_many :channel_memberships, dependent: :destroy
+  has_many :scheduled_messages, dependent: :destroy
   has_many :users, through: :channel_memberships
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
