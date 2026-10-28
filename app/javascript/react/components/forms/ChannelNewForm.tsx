@@ -8,6 +8,7 @@ import {
 import {
   QUICK_SWITCHER_INPUT_ID,
   QuickSwitcherState,
+  useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import BackButton from "../ui/BackButton";
@@ -77,6 +78,7 @@ export const ChannelNewForm: React.FC = () => {
   const [createError, setCreateError] = useState<string | null>(null);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const shortcut = useQuickSwitcherShortcutHint();
   // The query the shown results answer, and the latest request, so an older
   // response can't replace a newer one
   const searchedQueryRef = useRef<string | null>(null);
@@ -303,13 +305,14 @@ export const ChannelNewForm: React.FC = () => {
             navigate(organizationId ? `/organizations/${organizationId}` : "/");
           }}
         />
-        <div className="flex-1">
+        <div className="flex-1 relative">
           <input
             type="text"
             ref={searchInputRef}
             id={QUICK_SWITCHER_INPUT_ID}
             role="combobox"
             aria-label="Search channels and direct messages"
+            aria-keyshortcuts={shortcut.ariaKeyShortcuts}
             aria-autocomplete="list"
             aria-expanded={results.length > 0}
             aria-controls={RESULTS_LISTBOX_ID}
@@ -317,12 +320,19 @@ export const ChannelNewForm: React.FC = () => {
               activeResult ? resultOptionId(activeResult) : undefined
             }
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search for channels or create a new one…"
+            placeholder="Search channels and direct messages, or create a channel…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+            className="w-full px-3 py-2 md:pr-16 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
             autoFocus
           />
+          {/* The shortcut that brings you back here, desktop only (PCORE-196) */}
+          <kbd
+            aria-hidden="true"
+            className="hidden md:inline absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[10px] font-mono border rounded px-1 text-gray-400"
+          >
+            {shortcut.kbd}
+          </kbd>
         </div>
       </div>
 
