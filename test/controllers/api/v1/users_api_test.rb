@@ -3,6 +3,8 @@ require "test_helper"
 # PCORE-167: PATCH /api/v1/users/current needs the current password to change
 # the email or password. Other fields save without it.
 class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
+  include ActionCable::TestHelper
+
   def setup
     @created_objects = []
     @user = create_user("test-users-api@example.com", "Test User")
@@ -52,6 +54,40 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_nil @user.reload.custom_status
     assert_nil response.parsed_body.dig("user", "status_text")
+  end
+
+  # PCORE-220
+  test "pausing notifications is set, read back, reads as null once expired and cleared" do
+    paused_until = 30.minutes.from_now.change(usec: 0)
+    patch "/api/v1/users/current", params: { notifications_paused_until: paused_until.iso8601 }, as: :json
+
+    assert_response :success
+    assert_equal paused_until, @user.reload.notifications_paused_until
+    assert_equal paused_until.iso8601, response.parsed_body.dig("user", "notifications_paused_until")
+    get "/api/v1/users/current", as: :json
+    assert_equal paused_until.iso8601, response.parsed_body.dig("user", "notifications_paused_until")
+
+    # Travelling would outlive the login session, so the time moves instead
+    @user.update_columns(notifications_paused_until: 1.minute.ago)
+    get "/api/v1/users/current", as: :json
+    assert_nil response.parsed_body.dig("user", "notifications_paused_until")
+    assert_nil @user.reload.notifications_paused_until_active
+
+    @user.update_columns(notifications_paused_until: paused_until)
+    patch "/api/v1/users/current", params: { notifications_paused_until: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.notifications_paused_until
+    assert_nil response.parsed_body.dig("user", "notifications_paused_until")
+  end
+
+  test "pausing and resuming notifications is broadcast on the user's notifications stream" do
+    paused_until = 1.hour.from_now.change(usec: 0)
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: paused_until.iso8601 }) do
+      patch "/api/v1/users/current", params: { notifications_paused_until: paused_until.iso8601 }, as: :json
+    end
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: nil }) do
+      patch "/api/v1/users/current", params: { notifications_paused_until: nil }, as: :json
+    end
   end
 
   test "a status without an expiry has none, and its text is at most 100 characters" do
