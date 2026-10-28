@@ -31,6 +31,19 @@ describe("removeSearchFilter", () => {
   });
 });
 
+describe("removeSearchFilter, PCORE-205 filters", () => {
+  it("takes out in:@ with quotes, dates and has:link", () => {
+    expect(removeSearchFilter('in:@"ana l" deploy', "in")).toBe("deploy");
+    expect(removeSearchFilter('in:#"release planning" deploy', "in")).toBe("deploy");
+    expect(removeSearchFilter("after:2026-10-01 deploy before:2026-10-15", "after")).toBe("deploy before:2026-10-15");
+    expect(removeSearchFilter("after:2026-10-01 deploy before:2026-10-15", "before")).toBe("after:2026-10-01 deploy");
+  });
+
+  it("only takes out has:link, since other has: values are text", () => {
+    expect(removeSearchFilter('has:LINK deploy has:pizza has:"link"', "has")).toBe("deploy has:pizza");
+  });
+});
+
 describe("openMessageSearch", () => {
   it("dispatches the query for the sidebar search", () => {
     const listener = jest.fn();

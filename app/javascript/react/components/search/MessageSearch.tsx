@@ -34,10 +34,21 @@ interface MessageSearchProps {
   organizationId: number | string;
 }
 
+// The filters the box understands, listed while it is focused and (nearly)
+// empty (PCORE-205)
+const FILTER_HELP: { syntax: string; meaning: string }[] = [
+  { syntax: "in:#channel", meaning: "in a channel" },
+  { syntax: "in:@name", meaning: "in your DMs with someone" },
+  { syntax: "from:name", meaning: "sent by someone" },
+  { syntax: "after:YYYY-MM-DD", meaning: "sent after that day" },
+  { syntax: "before:YYYY-MM-DD", meaning: "sent before that day" },
+  { syntax: "has:link", meaning: "messages with a link" },
+];
+
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
-// when it is a reply. `in:` and `from:` filters show as removable chips above
-// the matches (PCORE-200).
+// when it is a reply. Filters show as removable chips above the matches
+// (PCORE-200, PCORE-205).
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -115,6 +126,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   };
 
   const showPanel = open && normalize(input).length >= MIN_QUERY_LENGTH;
+  const showHelp = open && !showPanel;
   const results = data?.pages.flatMap((page) => page.messages) ?? [];
   const resultsQuery = data?.pages[0]?.query;
   // Hide results for an older query while the new one is debouncing or loading
@@ -122,7 +134,11 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   const filters = resultsCurrent ? data?.pages[0]?.filters : undefined;
   const chips: { key: SearchFilterKey; label: string }[] = [];
   if (filters?.channel) chips.push({ key: "in", label: `in #${filters.channel.name}` });
+  if (filters?.dm) chips.push({ key: "in", label: `in @${filters.dm}` });
   if (filters?.from) chips.push({ key: "from", label: `from ${filters.from}` });
+  if (filters?.after) chips.push({ key: "after", label: `after ${filters.after}` });
+  if (filters?.before) chips.push({ key: "before", label: `before ${filters.before}` });
+  if (filters?.has_link) chips.push({ key: "has", label: "has link" });
 
   return (
     <div ref={containerRef} className="relative px-4 pb-3">
@@ -156,6 +172,24 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           </button>
         )}
       </div>
+
+      {showHelp && (
+        <div
+          role="note"
+          aria-label="Search filters help"
+          className="absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg"
+        >
+          <p className="pb-1.5 text-xs font-medium text-gray-500">Narrow your search</p>
+          <dl className="space-y-1 text-xs">
+            {FILTER_HELP.map((item) => (
+              <div key={item.syntax} className="flex gap-2">
+                <dt className="font-mono text-gray-900">{item.syntax}</dt>
+                <dd className="text-gray-500">{item.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       {showPanel && (
         <div

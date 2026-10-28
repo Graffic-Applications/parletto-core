@@ -294,4 +294,43 @@ describe("MessageSearch", () => {
 
     expect(input().placeholder).toBe("Search messages (in:, from:)");
   });
+
+  // PCORE-205
+  it("shows chips for in:@, dates and has:link, and removing one takes it out of the box", async () => {
+    const query = "in:@ana after:2026-10-01 before:2026-10-15 has:link launch";
+    searchMock
+      .mockResolvedValueOnce(
+        filtered(query, { channel: null, dm: "ana", from: null, after: "2026-10-01", before: "2026-10-15", has_link: true })
+      )
+      .mockResolvedValue(filtered("launch", { channel: null, from: null }));
+    await render();
+    await type(query);
+
+    expect(searchMock).toHaveBeenCalledWith(query);
+
+    expect(chips()).toEqual(["in @ana", "after 2026-10-01", "before 2026-10-15", "has link"]);
+
+    await act(async () => removeButton("has link").click());
+    expect(input().value).toBe("in:@ana after:2026-10-01 before:2026-10-15 launch");
+  });
+
+  const help = () => container.querySelector('[aria-label="Search filters help"]');
+
+  it("lists the filters while the box is focused and nearly empty", async () => {
+    searchMock.mockResolvedValue(results);
+    await render();
+    expect(help()).toBeNull();
+
+    await act(async () => input().focus());
+    expect(help()!.textContent).toContain("in:@namein your DMs with someone");
+    expect(help()!.textContent).toContain("before:YYYY-MM-DDsent before that day");
+    expect(help()!.textContent).toContain("has:linkmessages with a link");
+
+    await type("l");
+    expect(help()).not.toBeNull();
+
+    await type("launch");
+    expect(help()).toBeNull();
+    expect(panel()).not.toBeNull();
+  });
 });

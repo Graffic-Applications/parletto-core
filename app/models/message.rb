@@ -101,24 +101,46 @@ class Message < ApplicationRecord
 
   # The channel `in:<name>` picks (Message::SearchQuery), among the user's
   # searchable channels only, so naming any other channel finds nothing. DMs
-  # are not matched by name. Case-insensitive.
+  # are not matched by name (see search_dms). Case-insensitive.
   def self.search_channel(name, user:, organization:)
     searchable_channels(user: user, organization: organization)
       .where.not(kind: :dm)
       .find_by("LOWER(channels.name) = LOWER(?)", name.to_s.squish)
   end
 
+  # The DMs `in:@<name>` picks (PCORE-205): the user's DMs, group DMs too, with
+  # someone else whose name starts with the prefix, case-insensitive. A DM
+  # with yourself counts when your own name matches.
+  def self.search_dms(name_prefix, user:, organization:)
+    pattern = "#{sanitize_sql_like(name_prefix.to_s.squish)}%"
+    solo_dms = ChannelMembership.group(:channel_id).having("COUNT(*) = 1").select(:channel_id)
+    matching = ChannelMembership.joins(:user)
+      .where("LOWER(users.name) LIKE LOWER(?) ESCAPE '\\'", pattern)
+      .where("channel_memberships.user_id <> :me OR channel_memberships.channel_id IN (:solo)",
+        me: user.id, solo: solo_dms)
+      .select(:channel_id)
+    searchable_channels(user: user, organization: organization).dm.where(id: matching)
+  end
+
   # Messages matching the text in the channels and DMs the user is a member of
   # in this organization, newest first. Deleted messages are left out. Blank
   # text matches every message, so a filter alone lists the newest ones.
   # `channel_name` narrows to that channel (search_channel; none found means no
-  # results) and `author_prefix` to authors whose name starts with it, both
-  # case-insensitive. `before` ({ created_at:, id: }) continues after that
-  # message, for paging. Callers set the limit (SEARCH_LIMIT per page).
-  def self.search(text, user:, organization:, channel_name: nil, author_prefix: nil, before: nil)
+  # results), `dm_member_prefix` to the DMs search_dms finds, and
+  # `author_prefix` to authors whose name starts with it, all
+  # case-insensitive. `sent_before` and `sent_after` (dates) leave out that day
+  # and everything after or before it, with days in `time_zone` (UTC when
+  # nil). `has_link` keeps messages with a link. `before` ({ created_at:, id: })
+  # continues after that message, for paging. Callers set the limit
+  # (SEARCH_LIMIT per page).
+  def self.search(text, user:, organization:, channel_name: nil, dm_member_prefix: nil, author_prefix: nil,
+                  sent_before: nil, sent_after: nil, has_link: false, time_zone: nil, before: nil)
     channels = searchable_channels(user: user, organization: organization)
     if channel_name.present?
       channels = channels.where(id: search_channel(channel_name, user: user, organization: organization)&.id)
+    end
+    if dm_member_prefix.present?
+      channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization).select(:id))
     end
     results = not_deleted
       .where(channel_id: channels.select(:id))
@@ -128,6 +150,10 @@ class Message < ApplicationRecord
       results = results.joins(:user)
         .where("LOWER(users.name) LIKE LOWER(?) ESCAPE '\\'", "#{sanitize_sql_like(author_prefix)}%")
     end
+    zone = time_zone || ActiveSupport::TimeZone["UTC"]
+    results = results.where(messages: { created_at: ...sent_before.in_time_zone(zone) }) if sent_before
+    results = results.where(messages: { created_at: sent_after.next_day.in_time_zone(zone).. }) if sent_after
+    results = results.where(has_link: true) if has_link
     return results unless before
 
     results.where(
@@ -249,6 +275,7 @@ class Message < ApplicationRecord
 
   def store_plain_text
     self.plain_text = content_plain_text
+    self.has_link = LinkPreview.first_url_in(content.body&.to_html).present?
   end
 
   def update_channel_last_message_at
