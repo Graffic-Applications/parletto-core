@@ -20,6 +20,7 @@ import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
+import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
 
 interface ThreadPanelProps {
   channelId: number;
@@ -232,6 +233,17 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     [rootMessage, replies, setEditingMessage]
   );
 
+  // ArrowUp in the empty reply form: edit your newest loaded reply
+  const handleEditLast = useCallback(() => {
+    const reply = findLastEditableMessage(replies, currentUserId);
+    if (!reply) return false;
+    repliesContainerRef.current
+      ?.querySelector<HTMLElement>(`[data-message-id="${reply.id}"]`)
+      ?.scrollIntoView?.({ block: "nearest" });
+    setEditingMessage(reply);
+    return true;
+  }, [replies, currentUserId, setEditingMessage]);
+
   return (
     <div
       ref={panelRef}
@@ -288,6 +300,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           repliesContainerRef={repliesContainerRef}
           onReplyAdded={onReplyAdded || (() => {})}
           setReplies={setReplies}
+          onEditLast={handleEditLast}
         />
       )}
 

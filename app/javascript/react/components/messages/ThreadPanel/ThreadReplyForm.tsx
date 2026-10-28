@@ -7,6 +7,7 @@ import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
 import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
+import { useEditLastOnArrowUp } from "../../../lib/hooks/useEditLastOnArrowUp";
 import { TypingIndicator } from "../TypingIndicator";
 
 interface ThreadReplyFormProps {
@@ -17,6 +18,8 @@ interface ThreadReplyFormProps {
   repliesContainerRef: React.RefObject<HTMLDivElement | null>;
   onReplyAdded: (message: Message) => void;
   setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
+  /** ArrowUp in the empty composer: edit your last reply, true if one opened */
+  onEditLast?: () => boolean;
 }
 
 export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
@@ -27,12 +30,14 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   repliesContainerRef,
   onReplyAdded,
   setReplies,
+  onEditLast,
 }) => {
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
   const { clearDraft } = useDraft(
     draftKey(organizationId, "thread", rootMessageId),
     formRef
   );
+  useEditLastOnArrowUp(formRef, onEditLast);
   const typingUsers = useTypingIndicator({
     channelId,
     threadRootId: rootMessageId,

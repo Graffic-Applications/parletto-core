@@ -40,6 +40,7 @@ import {
   findFirstUnread,
   UNREAD_LOAD_CAP,
 } from "../../lib/utils/unreadDivider";
+import { findLastEditableMessage } from "../../lib/utils/editLastMessage";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
@@ -70,6 +71,9 @@ interface MessageListProps {
 
 export interface MessageListHandle {
   openThread: (messageId: number) => void;
+  // Opens the edit dialog for your newest loaded message you can edit;
+  // false when there is none
+  editLastOwnMessage: () => boolean;
 }
 
 interface LinkTarget {
@@ -245,9 +249,20 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Subscribe to notifications
     useNotificationSubscription(handleNotification);
 
-    // Expose openThread method via ref
+    const editLastOwnMessage = () => {
+      const message = findLastEditableMessage(messages, currentUserId);
+      if (!message) return false;
+      containerRef.current
+        ?.querySelector<HTMLElement>(`[data-message-id="${message.id}"]`)
+        ?.scrollIntoView?.({ block: "nearest" });
+      setEditingMessage(message);
+      return true;
+    };
+
+    // Expose openThread and editLastOwnMessage via ref
     useImperativeHandle(ref, () => ({
       openThread: handleViewThread,
+      editLastOwnMessage,
     }));
 
     // Handle opening thread panel. linkedReplyId (a message link to a reply)

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { channelsService } from "../../lib/services/channels";
-import { MessageList } from "../messages/MessageList";
+import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { TrixEditor } from "../editor";
 import {
@@ -48,9 +48,7 @@ export const NewDMPage: React.FC = () => {
     null,
   );
   const [initialMessages, setInitialMessages] = useState<Message[]>([]);
-  const messageListRef = useRef<{ openThread: (id: number) => void } | null>(
-    null,
-  );
+  const messageListRef = useRef<MessageListHandle | null>(null);
 
   useEffect(() => {
     const fetchMembers = async () => {
@@ -293,6 +291,9 @@ export const NewDMPage: React.FC = () => {
           organizationId={currentOrganization.id}
           disabled={editorDisabled}
           onMessageSent={handleMessageSent}
+          onEditLast={() =>
+            messageListRef.current?.editLastOwnMessage() ?? false
+          }
           onChannelCreated={(channelId) => {
             // Invalidate direct messages query to refresh sidebar
             queryClient.invalidateQueries({ queryKey: ["directMessages"] });
@@ -316,6 +317,7 @@ interface NewDMMessageFormProps {
   organizationId: number;
   disabled: boolean;
   onMessageSent: () => void;
+  onEditLast?: () => boolean;
   onChannelCreated?: (channelId: number) => void;
 }
 
@@ -326,6 +328,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   organizationId,
   disabled,
   onMessageSent,
+  onEditLast,
   onChannelCreated,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
@@ -342,6 +345,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         channelArchived={false}
         ariaLabel={dmComposerLabel(selectedMembers)}
         onMessageSent={onMessageSent}
+        onEditLast={onEditLast}
       />
     );
   }
