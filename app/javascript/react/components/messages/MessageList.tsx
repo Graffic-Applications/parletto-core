@@ -33,6 +33,7 @@ import { LoadingSpinner } from "../ui";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
+import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
 
 // How close to the visible top the sentinel loads the previous page
@@ -50,6 +51,8 @@ interface MessageListProps {
   // page can drop ?message= from the URL
   onJumpToLatest?: () => void;
   onMessageClick?: (messageId: number) => void;
+  // Accessible name of the message log, from messageListLabel
+  ariaLabel: string;
 }
 
 export interface MessageListHandle {
@@ -71,7 +74,14 @@ interface ThreadPanelState {
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
   (
-    { channelId, currentUserId, threadRootId, linkedMessageId, onJumpToLatest },
+    {
+      channelId,
+      currentUserId,
+      threadRootId,
+      linkedMessageId,
+      onJumpToLatest,
+      ariaLabel,
+    },
     ref,
   ) => {
     const {
@@ -139,6 +149,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
+    // The log mounts with its first page already in it, so only messages
+    // added afterwards are announced; older pages are kept quiet
+    const ariaLive = useLogLive(loadingOlder);
 
     // Handle browser notifications
     const { handleBrowserNotification } = useBrowserNotifications();
@@ -516,6 +529,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           ref={containerRef}
           className="flex-1 overflow-y-auto overflow-x-hidden bg-white"
           id="messages"
+          role="log"
+          aria-label={ariaLabel}
+          aria-live={ariaLive}
         >
           {hasMore && positioned && (
             <div
