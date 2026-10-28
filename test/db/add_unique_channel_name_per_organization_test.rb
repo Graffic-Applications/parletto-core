@@ -64,6 +64,7 @@ class AddUniqueChannelNamePerOrganizationTest < ActiveSupport::TestCase
     insert_channel("Design")
 
     migration = AddUniqueChannelNamePerOrganization.new
+    migration.verbose = true
     out, = capture_io { migration.up }
 
     assert_match(/Renamed 1 duplicate channel name$/, out)

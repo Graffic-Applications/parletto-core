@@ -141,6 +141,7 @@ class MessageSearchTest < ActiveSupport::TestCase
   test "the migration logs how many messages it backfilled, in the singular for one" do
     require Rails.root.join("db/migrate/20261023170000_add_plain_text_to_messages")
     migration = AddPlainTextToMessages.new
+    migration.verbose = true
     # The column already exists in the test schema
     migration.define_singleton_method(:add_column) { |*| }
     migration.define_singleton_method(:backfill) { 1 }
