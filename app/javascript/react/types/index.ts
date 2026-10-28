@@ -133,6 +133,17 @@ export interface MessageReminder {
   };
 }
 
+// A "Send later" message waiting to post (PCORE-219), private to its author
+export interface ScheduledMessage {
+  id: number;
+  channel_id: number;
+  organization_id: number;
+  // The composer HTML it will post
+  content: string;
+  excerpt: string;
+  send_at: string;
+}
+
 export interface PollOption {
   id: number;
   text: string;

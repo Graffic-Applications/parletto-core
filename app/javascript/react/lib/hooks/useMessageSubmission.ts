@@ -19,8 +19,15 @@ export interface UseMessageSubmissionOptions {
   enabled?: boolean;
 }
 
+export interface SubmitOverrides {
+  // Sends the content another way, e.g. "Send later"; defaults to onSubmit
+  onSubmit?: UseMessageSubmissionOptions["onSubmit"];
+  // Runs instead of onSuccess
+  onSuccess?: () => void;
+}
+
 export interface UseMessageSubmissionReturn {
-  submitForm: () => Promise<void>;
+  submitForm: (overrides?: SubmitOverrides) => Promise<void>;
   clearEditor: () => void;
   restoreEditor: (content: string) => void;
 }
@@ -76,7 +83,7 @@ export function useMessageSubmission({
   // frame doesn't send the message twice
   const syncingRef = useRef(false);
 
-  const submitForm = useCallback(async () => {
+  const submitForm = useCallback(async (overrides?: SubmitOverrides) => {
     if (!enabled || !formRef.current || syncingRef.current) return;
 
     syncingRef.current = true;
@@ -122,13 +129,13 @@ export function useMessageSubmission({
     clearEditor();
 
     try {
-      const result = await onSubmit(trimmedHtml);
+      const result = await (overrides?.onSubmit ?? onSubmit)(trimmedHtml);
 
       if (result.success) {
         if (result.redirect_url) {
           window.location.href = result.redirect_url;
         } else {
-          onSuccess?.();
+          (overrides?.onSuccess ?? onSuccess)?.();
         }
       } else {
         // Restore content on failure

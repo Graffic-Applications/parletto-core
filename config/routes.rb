@@ -153,6 +153,8 @@ Rails.application.routes.draw do
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id
+        # "Send later", private to the author (PCORE-219)
+        resources :scheduled_messages, only: [ :index, :create ]
         resources :polls, only: [ :create ] do
           member do
             post :vote
@@ -168,6 +170,9 @@ Rails.application.routes.draw do
       # "Remind me about this", private to the current user (PCORE-217)
       resources :message_reminders, only: [ :index, :destroy ]
       post "messages/:message_id/reminders", to: "message_reminders#create", as: :remind_message
+      resources :scheduled_messages, only: [ :update, :destroy ] do
+        post :send_now, on: :member
+      end
       get "messages/search", to: "message_search#index", as: :message_search
       get "dashboard", to: "dashboard#show"
     end

@@ -18,6 +18,8 @@ class Message < ApplicationRecord
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
+  # The "Send later" row that posted it, if any (PCORE-219)
+  has_one :scheduled_message, dependent: :nullify
 
   validate :content_presence_and_length
   validate :attachments_finished_uploading
