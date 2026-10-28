@@ -24,17 +24,56 @@ class MentionParserService
     @parsers = parsers
   end
 
+  # @channel notifies every member of the channel, @here only those online
+  # (PCORE-218). Both win over a user named "channel" or "here".
+  KEYWORDS = %w[channel here].freeze
+  KEYWORD_PATTERN = /(?<![\w@.])@(channel|here)(?![\w-])/i
+
   def parse_and_create
     return [] if message.content.body.blank?
 
     usernames = extract_usernames
-    return [] if usernames.empty?
+    keywords = extract_keywords(usernames)
+    usernames = usernames.reject { |name| KEYWORDS.include?(name.downcase) }
 
-    users = resolve_users(usernames)
-    create_mentions(users)
+    mentions = usernames.empty? ? [] : create_mentions(resolve_users(usernames))
+    mentions + create_keyword_mentions(keywords)
   end
 
   private
+
+  # The keywords in the message: typed as text, or picked from the
+  # suggestions (a mention chip named after the keyword). DMs have none.
+  def extract_keywords(usernames)
+    return [] if message.channel.dm?
+
+    chips = usernames.map(&:downcase) & KEYWORDS
+    # Other mention chips are left out of the text, so "@Channel Team" is not @channel
+    text = ActionText::Content.new(message.content.body.to_html).fragment
+      .replace(Message::MENTION_ATTACHMENT_SELECTOR) { " " }
+    typed = ActionText::Content.new(text).to_plain_text.scan(KEYWORD_PATTERN).flatten.map(&:downcase)
+    (chips + typed).uniq
+  end
+
+  # One Mention per recipient, and nothing else: unlike @name nobody is added
+  # to the channel or to a thread. Members who muted the channel, or the
+  # thread for a reply, are left out, so mute keeps working as before.
+  def create_keyword_mentions(keywords)
+    return [] if keywords.empty?
+
+    memberships = message.channel.channel_memberships.where(muted: false).where.not(user_id: sender_user.id)
+    user_ids = memberships.pluck(:user_id)
+    unless keywords.include?("channel")
+      user_ids &= Presence.online_user_ids(organization)
+    end
+    if message.thread_root_id
+      user_ids -= ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
+    end
+
+    organization.users.active.where(id: user_ids).map do |user|
+      message.mentions.find_or_create_by(user: user)
+    end
+  end
 
   # Step 1: Extract usernames from message content using configured parsers
   def extract_usernames

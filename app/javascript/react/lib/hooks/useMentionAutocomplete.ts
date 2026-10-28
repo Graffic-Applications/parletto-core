@@ -1,16 +1,42 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 
-interface Member {
+export interface Member {
   id: number;
   name: string;
   email: string;
+  /** Set on the @channel and @here suggestions (PCORE-218) */
+  keyword?: "channel" | "here";
+  hint?: string;
 }
+
+/**
+ * @channel and @here, offered above the members in channels (not DMs). Their
+ * negative ids keep them apart from members in option ids.
+ */
+export const MENTION_KEYWORDS: Member[] = [
+  {
+    id: -1,
+    name: "channel",
+    email: "",
+    keyword: "channel",
+    hint: "Notify everyone in this channel",
+  },
+  {
+    id: -2,
+    name: "here",
+    email: "",
+    keyword: "here",
+    hint: "Notify everyone online",
+  },
+];
 
 interface UseMentionAutocompleteOptions {
   membersUrl: string;
   editorRef: React.RefObject<HTMLElement | null>;
   enabled?: boolean;
+  /** Offer @channel and @here above the members */
+  offerKeywords?: boolean;
 }
 
 interface UseMentionAutocompleteReturn {
@@ -28,7 +54,12 @@ interface UseMentionAutocompleteReturn {
 export const useMentionAutocomplete = (
   options: UseMentionAutocompleteOptions
 ): UseMentionAutocompleteReturn => {
-  const { membersUrl, editorRef, enabled = true } = options;
+  const {
+    membersUrl,
+    editorRef,
+    enabled = true,
+    offerKeywords = false,
+  } = options;
 
   const [members, setMembers] = useState<Member[]>([]);
   const [filteredMembers, setFilteredMembers] = useState<Member[]>([]);
@@ -126,18 +157,18 @@ export const useMentionAutocomplete = (
 
   const filterMembers = useCallback(
     (searchQuery: string) => {
-      if (!searchQuery) {
-        setFilteredMembers(members);
-        setSelectedIndex(members.length > 0 ? 0 : -1);
-      } else {
-        const filtered = members.filter((member) =>
-          member.name.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-        setFilteredMembers(filtered);
-        setSelectedIndex(filtered.length > 0 ? 0 : -1);
-      }
+      const candidates = offerKeywords
+        ? [...MENTION_KEYWORDS, ...members]
+        : members;
+      const filtered = searchQuery
+        ? candidates.filter((member) =>
+            member.name.toLowerCase().includes(searchQuery.toLowerCase())
+          )
+        : candidates;
+      setFilteredMembers(filtered);
+      setSelectedIndex(filtered.length > 0 ? 0 : -1);
     },
-    [members]
+    [members, offerKeywords]
   );
 
   const handleEditorChange = useCallback(() => {
