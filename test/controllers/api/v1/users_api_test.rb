@@ -32,6 +32,38 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal false, response.parsed_body.dig("user", "presence_visible")
   end
 
+  # PCORE-213
+  test "a custom status is set, read back, hidden once expired and cleared" do
+    expires_at = 1.hour.from_now.change(usec: 0)
+    patch "/api/v1/users/current", params: { status_emoji: "📅", status_text: "  In a meeting ", status_expires_at: expires_at.iso8601 }, as: :json
+
+    assert_response :success
+    assert_equal "In a meeting", @user.reload.status_text
+    get "/api/v1/users/current", as: :json
+    user = response.parsed_body["user"]
+    assert_equal [ "📅", "In a meeting", expires_at.iso8601 ], user.values_at("status_emoji", "status_text", "status_expires_at")
+
+    # Travelling would outlive the login session, so the expiry moves instead
+    @user.update_columns(status_expires_at: 1.minute.ago)
+    get "/api/v1/users/current", as: :json
+    assert_equal [ nil, nil, nil ], response.parsed_body["user"].values_at("status_emoji", "status_text", "status_expires_at")
+
+    patch "/api/v1/users/current", params: { status_emoji: nil, status_text: nil, status_expires_at: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.custom_status
+    assert_nil response.parsed_body.dig("user", "status_text")
+  end
+
+  test "a status without an expiry has none, and its text is at most 100 characters" do
+    patch "/api/v1/users/current", params: { status_emoji: "🌴", status_text: "On vacation" }, as: :json
+    assert_nil @user.reload.status_expires_at
+    assert_equal "On vacation", response.parsed_body.dig("user", "status_text")
+
+    patch "/api/v1/users/current", params: { status_text: "x" * 101 }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "On vacation", @user.reload.status_text
+  end
+
   test "resending the unchanged email does not need the current password" do
     patch "/api/v1/users/current", params: { name: "Renamed", email: " Test-Users-API@example.com " }, as: :json
 

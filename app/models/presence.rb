@@ -11,6 +11,9 @@
 #
 # Entries are kept for every user, but only users with presence_visible are
 # ever reported online.
+#
+# The same stream carries custom statuses (PCORE-213), which are not tied to
+# being online: they come from the users table and are sent to everyone.
 module Presence
   HEARTBEAT = 60.seconds
   # Survives one missed heartbeat
@@ -54,6 +57,21 @@ module Presence
     def visibility_changed(user)
       user.organization_memberships.pluck(:organization_id).each do |organization_id|
         announce(organization_id, user.id, user.presence_visible?) if connected?(organization_id, user.id)
+      end
+    end
+
+    # { user_id => User#custom_status } for the members who have one
+    def statuses(organization)
+      organization.users.active
+        .where("users.status_emoji IS NOT NULL OR users.status_text IS NOT NULL")
+        .where("users.status_expires_at IS NULL OR users.status_expires_at > ?", Time.current)
+        .each_with_object({}) { |user, statuses| statuses[user.id] = user.custom_status }
+    end
+
+    # Tells every organization of the user about a new or cleared status
+    def status_changed(user)
+      user.organization_memberships.pluck(:organization_id).each do |organization_id|
+        ActionCable.server.broadcast(stream(organization_id), { type: "status", user_id: user.id, status: user.custom_status })
       end
     end
 

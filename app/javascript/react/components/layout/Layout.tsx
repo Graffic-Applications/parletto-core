@@ -20,6 +20,7 @@ import {
 } from "../../contexts/SavedMessagesContext";
 import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
 import { OnlineDot } from "../ui/OnlineDot";
+import { StatusEmoji } from "../ui/StatusEmoji";
 import { AtSign, Bookmark, Hash, House, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
@@ -55,7 +56,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
   const { unreadCounts, organizationCounts } = useNotifications();
-  const { isOnline } = usePresence();
+  const { isOnline, statusFor } = usePresence();
   const totalUnread = Object.values(organizationCounts).reduce(
     (sum, count) => sum + count,
     0
@@ -127,7 +128,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const dmItems = directMessages.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
-    // Only a one-to-one DM has a single person to show as online
+    // Only a one-to-one DM has a single person to show as online, or whose
+    // status to show
     const otherUserId =
       channel.dm_user_ids?.length === 1 ? channel.dm_user_ids[0] : null;
 
@@ -145,6 +147,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         </span>
       ),
       label: channel.name,
+      afterLabel:
+        otherUserId !== null ? (
+          <StatusEmoji status={statusFor(otherUserId)} className="ml-1.5" />
+        ) : undefined,
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),

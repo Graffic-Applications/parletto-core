@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
 import { PageHeader } from "../layout/PageHeader";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { CustomStatusSection } from "./CustomStatusSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 
 export const UserSettingsForm: React.FC = () => {
@@ -373,6 +374,8 @@ export const UserSettingsForm: React.FC = () => {
             </button>
           </div>
         </form>
+
+        <CustomStatusSection />
 
         <ChangePasswordForm />
 
