@@ -9,7 +9,10 @@ import { channelsService } from "../../lib/services/channels";
 import { MessageList } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { TrixEditor } from "../editor";
-import { dmComposerLabel } from "../../lib/utils/composerLabel";
+import {
+  dmComposerLabel,
+  dmMessageListLabel,
+} from "../../lib/utils/composerLabel";
 import {
   markSending,
   unmarkSending,
@@ -269,6 +272,7 @@ export const NewDMPage: React.FC = () => {
             ref={messageListRef}
             channelId={existingChannelId}
             currentUserId={user?.id}
+            ariaLabel={dmMessageListLabel(selectedMembers)}
           />
         ) : (
           <div className="flex items-center justify-center h-full text-gray-400">

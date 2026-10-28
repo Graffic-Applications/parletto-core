@@ -73,6 +73,9 @@ export const Message: React.FC<MessageProps> = ({
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
 
+  const authorName = message.user?.name || "Unknown User";
+  const time = formatMessageTime(message.created_at);
+
   // Set up image click handlers
   useEffect(() => {
     if (!onImageClick || !messageContentRef.current) return;
@@ -117,7 +120,10 @@ export const Message: React.FC<MessageProps> = ({
     <>
       {/* On touch, a long press opens the bottom sheet, so stop it from also
           starting native text selection or the iOS callout */}
-      <div
+      {/* Each message is an article named by its author and time, so a
+          screen reader can step through the log one message at a time */}
+      <article
+        aria-label={`${authorName}, ${time}`}
         className={`flex gap-3 p-4 group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
           isHighlighted ? "bg-gray-100" : ""
         }`}
@@ -150,10 +156,10 @@ export const Message: React.FC<MessageProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <strong className="text-gray-900 text-sm font-semibold">
-              {message.user?.name || "Unknown User"}
+              {authorName}
             </strong>
             <span className="text-gray-500 text-xs relative inline-flex items-center">
-              {formatMessageTime(message.created_at)}
+              {time}
               {message.edited && (
                 <span className="ml-1 text-gray-400" title="Edited">
                   (edited)
@@ -285,7 +291,7 @@ export const Message: React.FC<MessageProps> = ({
             )}
           </div>
         </div>
-      </div>
+      </article>
 
       {/* Mobile bottom sheet */}
       <MessageBottomSheet

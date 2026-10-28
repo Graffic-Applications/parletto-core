@@ -9,6 +9,7 @@ import { createRoot, Root } from "react-dom/client";
 import { MessageList } from "../../../app/javascript/react/components/messages/MessageList";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import type { Message } from "../../../app/javascript/react/types";
+import { LOG_QUIET_MS } from "../../../app/javascript/react/lib/hooks/useLogLive";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -98,7 +99,14 @@ describe("MessageList older messages", () => {
 
   const render = (props: { linkedMessageId?: number } = {}) =>
     act(() => {
-      root.render(<MessageList channelId={1} currentUserId={1} {...props} />);
+      root.render(
+        <MessageList
+          channelId={1}
+          currentUserId={1}
+          ariaLabel="Messages in #General"
+          {...props}
+        />
+      );
     });
 
   const sentinel = () =>
@@ -217,6 +225,44 @@ describe("MessageList older messages", () => {
     expect(index).toHaveBeenCalledTimes(2);
     expect(ids()).toEqual(range(21, 60));
     expect(sentinel()?.textContent).toBe("");
+  });
+
+  // PCORE-189: the list is a role="log" live region; only live messages
+  // should be read out, not a page of history scrolled into view
+  it("is a log named after the conversation that stays quiet while an older page loads", async () => {
+    render();
+    await flush();
+    const list = container.querySelector<HTMLElement>("#messages")!;
+
+    expect(list.getAttribute("role")).toBe("log");
+    expect(list.getAttribute("aria-label")).toBe("Messages in #General");
+    expect(list.getAttribute("aria-live")).toBe("polite");
+
+    const older = deferred<unknown>();
+    index.mockImplementationOnce(() => older.promise);
+    await scrollToTop();
+
+    expect(list.getAttribute("aria-live")).toBe("off");
+
+    await act(async () =>
+      older.resolve({
+        success: true,
+        messages: page(range(21, 40)),
+        has_more: true,
+        oldest_id: 21,
+      })
+    );
+    await flush();
+
+    // Still off once the page is in the DOM, so it isn't announced
+    expect(ids()).toEqual(range(21, 60));
+    expect(list.getAttribute("aria-live")).toBe("off");
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, LOG_QUIET_MS + 50));
+    });
+
+    expect(list.getAttribute("aria-live")).toBe("polite");
   });
 
   it("keeps the scroll position when older messages are prepended", async () => {

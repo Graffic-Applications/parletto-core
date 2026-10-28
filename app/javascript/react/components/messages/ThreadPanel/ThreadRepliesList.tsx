@@ -5,6 +5,8 @@ import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { handleApiError } from "../../../lib/utils/errorHandling";
 import { Button } from "../../ui";
+import { THREAD_LIST_LABEL } from "../../../lib/utils/composerLabel";
+import { useLogLive } from "../../../lib/hooks/useLogLive";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -36,10 +38,16 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   onLoadOlder,
   loadingOlder = false,
 }) => {
+  // Opening another thread into the panel swaps the whole log, which is
+  // kept quiet like a page of older replies
+  const ariaLive = useLogLive(loadingOlder, rootMessage.id);
   return (
     <div
       ref={repliesContainerRef}
       className="flex-1 overflow-y-auto"
+      role="log"
+      aria-label={THREAD_LIST_LABEL}
+      aria-live={ariaLive}
       style={{
         WebkitOverflowScrolling: "touch",
         minHeight: 0,
