@@ -20,6 +20,9 @@ export const UserSettingsPage: React.FC = () => {
   // This matches the pattern used in Layout.tsx for channels
   const shouldShowContent = location.pathname !== "/user/settings";
 
+  // Parletto::VERSION, rendered on <body> by the React layout.
+  const version = document.body.dataset.parlettoVersion;
+
   const config: SidebarConfig = {
     navLabel: "Account settings",
     ...createBackButtonConfig("/"),
@@ -45,33 +48,38 @@ export const UserSettingsPage: React.FC = () => {
       },
     ],
     footer: (
-      <form
-        action="/logout"
-        method="post"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const formData = new FormData();
-          formData.append("_method", "delete");
-          formData.append("authenticity_token", getCSRFToken());
+      <>
+        <form
+          action="/logout"
+          method="post"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append("_method", "delete");
+            formData.append("authenticity_token", getCSRFToken());
 
-          await fetch("/logout", {
-            method: "POST",
-            body: formData,
-            credentials: "same-origin",
-          });
+            await fetch("/logout", {
+              method: "POST",
+              body: formData,
+              credentials: "same-origin",
+            });
 
-          window.location.href = "/login";
-        }}
-        className="w-full"
-      >
-        <button
-          type="submit"
-          className="w-full flex items-center py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors border-0 bg-transparent cursor-pointer"
+            window.location.href = "/login";
+          }}
+          className="w-full"
         >
-          <LogOut className="w-5 h-5 mr-3" />
-          Logout
-        </button>
-      </form>
+          <button
+            type="submit"
+            className="w-full flex items-center py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors border-0 bg-transparent cursor-pointer"
+          >
+            <LogOut className="w-5 h-5 mr-3" />
+            Logout
+          </button>
+        </form>
+        {version && (
+          <p className="py-2 text-xs text-gray-500">Parletto v{version}</p>
+        )}
+      </>
     ),
   };
 

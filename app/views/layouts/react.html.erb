@@ -50,6 +50,7 @@
   <body
     class="h-screen overflow-hidden bg-white"
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
+    data-parletto-version="<%= Parletto::VERSION %>"
     data-signup-invite-only="<%= SignupPolicy.invitation_required? ? "true" : "false" %>"
     <% if @signup_invitation %>
     data-signup-invitation-email="<%= @signup_invitation.email %>"
