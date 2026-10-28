@@ -1,0 +1,29 @@
+[
+  {
+    "type": "message",
+    "subtype": "channel_join",
+    "ts": "1709290000.000050",
+    "user": "U002",
+    "text": "<@U002> has joined the channel"
+  },
+  {
+    "type": "message",
+    "ts": "1709290000.000100",
+    "user": "U001",
+    "text": "Hi <@U002>, the *plan* is at <https://example.com/plan|the plan> &amp; it's _final_",
+    "thread_ts": "1709290000.000100",
+    "reply_count": 1,
+    "reactions": [
+      { "name": "+1", "users": ["U002"], "count": 1 },
+      { "name": "custom_party_parrot", "users": ["U001"], "count": 1 }
+    ]
+  },
+  {
+    "type": "message",
+    "ts": "1709290060.000200",
+    "user": "U002",
+    "text": "Looks good to me",
+    "thread_ts": "1709290000.000100",
+    "parent_user_id": "U001"
+  }
+]

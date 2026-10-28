@@ -218,6 +218,10 @@ It signs that user out of every session and prints a one-time link to choose a n
 
 The link uses `ACTION_MAILER_HOST` from `.env`. If that is not set, the command warns you. In that case set the address people open in their browser, for example `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com BASE_URL=http://localhost:3000`. With `docker run`, use `docker exec parletto bin/rails parletto:reset_password EMAIL=...`.
 
+### Import from Slack
+
+**Not in v0.1.2.** Teams moving from Slack can import a workspace export's public channels, members, messages, threads and reactions into an existing organization with `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"`. See [docs/slack-import.md](docs/slack-import.md).
+
 ### Deleting an account
 
 **Not in v0.1.2.** People delete their own account from Settings → About Me → "Delete account", after entering their password. The account is anonymized rather than removed, so conversations stay readable. Their name becomes "Deleted user", and their email, photo and description are removed. They are signed out everywhere, removed from every organization and channel, and the invitations they sent that are still pending are rescinded. Their messages, thread replies, reactions, polls, pins and files stay, shown as "Deleted user", and existing DMs with them stay open. They can no longer sign in, and the email address is free to sign up again. Someone who is the only owner of an organization with other members must first make another member an owner or remove the other members. An organization they are the only member of is deleted with the account.

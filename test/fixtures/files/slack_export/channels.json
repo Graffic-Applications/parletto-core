@@ -1,0 +1,13 @@
+[
+  {
+    "id": "C001",
+    "name": "release-planning",
+    "created": 1709280000,
+    "creator": "U001",
+    "is_archived": true,
+    "is_general": false,
+    "members": ["U001", "U002"],
+    "topic": { "value": "", "creator": "", "last_set": 0 },
+    "purpose": { "value": "Planning the next release", "creator": "U001", "last_set": 1709280000 }
+  }
+]
