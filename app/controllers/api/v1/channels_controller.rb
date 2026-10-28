@@ -39,12 +39,15 @@ module Api
 
       def search
         query = params[:q].to_s.strip
-        all_channels = current_organization.channels
-          .non_direct
-          .not_deleted
-          .where.not(kind: Channel.kinds[:private_channel])
-
         user_member_channel_ids = current_user.channel_memberships.pluck(:channel_id).to_set
+        all_channels = current_organization.channels.non_direct.not_deleted
+        all_channels = if params[:postable] == "true"
+          # The forward dialog (PCORE-222): only channels the user can post
+          # in, private ones included, and no archived ones
+          all_channels.not_archived.where(id: user_member_channel_ids.to_a)
+        else
+          all_channels.where.not(kind: Channel.kinds[:private_channel])
+        end
 
         channels_with_scores = all_channels.map do |channel|
           is_member = user_member_channel_ids.include?(channel.id)
@@ -386,7 +389,8 @@ module Api
       def load_channel_messages(channel)
         base_scope = channel.messages
           .where(thread_root_id: nil)
-          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ])
+          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
+            forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
@@ -439,7 +443,8 @@ module Api
       def load_dm_messages(channel)
         channel.messages
           .where(thread_root_id: nil)
-          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ])
+          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
+            forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
           .reverse

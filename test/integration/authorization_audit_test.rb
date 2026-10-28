@@ -89,6 +89,24 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "non-members can't forward from or into private channels and DMs" do
+    public_channel = create_channel("audit-public")
+    [ @outsider, @user ].each { |user| ChannelMembership.create!(user: user, channel: public_channel) }
+    public_message = Message.create!(user: @outsider, channel: public_channel, content: "<div>public note</div>")
+
+    hidden_channels.each do |channel, message|
+      assert_hidden(users: [ @outsider ]) do
+        post "/api/v1/messages/#{message.id}/forward", params: { channel_id: public_channel.id }, as: :json
+      end
+      assert_hidden(users: [ @outsider ]) do
+        post "/api/v1/messages/#{public_message.id}/forward", params: { channel_id: channel.id }, as: :json
+      end
+      assert_hidden(users: [ @stranger ]) do
+        post "/api/v1/messages/#{message.id}/forward", params: { channel_id: channel.id }, as: :json
+      end
+    end
+  end
+
   test "an organization owner can't delete messages in a DM they aren't in" do
     owner = create_user("audit-other-owner@example.com", "Other Owner")
     OrganizationMembership.create!(user: owner, organization: @organization, role: "owner")

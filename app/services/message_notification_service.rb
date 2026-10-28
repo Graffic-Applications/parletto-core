@@ -49,7 +49,7 @@ class MessageNotificationService
       sender_name: sender.name,
       timestamp: message.created_at.iso8601,
       message_html: render_message,
-      message: message_json
+      message: message_json(user)
     })
   end
 
@@ -68,7 +68,7 @@ class MessageNotificationService
       timestamp: message.created_at.iso8601,
       message_html: render_message,
       is_mention: is_mentioned,
-      message: message_json
+      message: message_json(user)
     })
   end
 
@@ -104,8 +104,9 @@ class MessageNotificationService
     Time.zone ||= "UTC"
   end
 
-  def message_json
-    MessagePresenter.present(message, organization: organization,
+  # Per recipient: a forwarded card shows only to those who can read the original
+  def message_json(user)
+    MessagePresenter.present(message, organization: organization, viewer: user,
       include_deleted: false, include_reactions: false, include_photo_url: false)
   end
 end
