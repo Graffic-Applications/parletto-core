@@ -309,6 +309,29 @@ module Api
         render json: { success: true }
       end
 
+      # "Mark unread" from a channel message on (PCORE-225). Replies and
+      # deleted messages can't be marked: the read point is the channel's.
+      def mark_unread
+        message = @channel.messages.find(params[:id])
+        return not_found if message.deleted? || message.thread_root_id.present?
+
+        membership = current_user.channel_memberships.find_by!(channel: @channel)
+        membership.mark_unread_from!(message)
+
+        # Other tabs update their badges from this
+        NotificationBroadcaster.deliver(user: current_user, payload: {
+          type: "unread_counts",
+          counts: current_user.unread_counts_for_channels,
+          organization_counts: current_user.unread_counts_for_organizations
+        })
+
+        render json: {
+          success: true,
+          unread_count: membership.unread_count,
+          last_read_at: membership.last_read_at.iso8601
+        }
+      end
+
       def edit_history
         message = @channel.messages.find(params[:id])
 

@@ -34,6 +34,7 @@ class DeletedChannelApiTest < ActionDispatch::IntegrationTest
       "read a thread" => [ :get, "#{msg}/thread" ],
       "reply in a thread" => [ :post, "#{msg}/replies", { message: { content: "<div>reply</div>" } } ],
       "mark a thread read" => [ :post, "#{msg}/mark_read" ],
+      "mark unread from a message" => [ :post, "#{msg}/mark_unread" ],
       "mute a thread" => [ :patch, "#{msg}/thread/mute" ],
       "react to a message" => [ :post, "#{msg}/reactions", { emoji: "🎉" } ],
       "remove a reaction" => [ :delete, "#{msg}/reactions/#{ERB::Util.url_encode("👍")}" ],
