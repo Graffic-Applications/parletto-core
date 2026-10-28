@@ -5,7 +5,9 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { organizationsService } from "../../lib/services/organizations";
 import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
-import { CheckCheck } from "lucide-react";
+import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
+import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
+import { BellOff, CheckCheck } from "lucide-react";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread (PCORE-207). */
@@ -25,6 +27,11 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   const { organizationCounts } = useNotifications();
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  // Pause notifications (PCORE-220)
+  const { pausedUntil, resume: resumeNotifications } = useNotificationsPause();
+  const pausedLabel = pausedUntil
+    ? formatNotificationsPausedUntil(pausedUntil)
+    : null;
   // With PARLETTO_SIGNUP=invite_only the server refuses new organizations from members
   const canCreateOrganization = user?.can_create_organization !== false;
 
@@ -138,6 +145,13 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
               </>
             )}
+            {pausedLabel && (
+              <BellOff
+                className="w-4 h-4 text-gray-500 shrink-0"
+                aria-label={pausedLabel}
+                role="img"
+              />
+            )}
             <svg
               className={`w-5 h-5 text-gray-500 transition-transform shrink-0 ${
                 showMobileMenu ? "rotate-180" : ""
@@ -214,6 +228,26 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
           data-mobile-org-menu
         >
           <div className="p-2 space-y-1">
+            {pausedLabel && (
+              <div className="flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700">
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <BellOff className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  {pausedLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resumeNotifications();
+                    setShowMobileMenu(false);
+                  }}
+                  className="min-h-11 px-3 rounded-lg text-sm font-medium text-parletto-plum hover:bg-parletto-plum/10 transition-colors"
+                >
+                  Resume
+                </button>
+              </div>
+            )}
             {onMarkAllRead && (
               <button
                 type="button"
@@ -393,6 +427,21 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 >
                   {markAllReadShortcutHint.kbd}
                 </kbd>
+              </button>
+            </div>
+          )}
+          {/* Notifications paused (PCORE-220): click to resume */}
+          {pausedLabel && (
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={resumeNotifications}
+                className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105 cursor-pointer"
+                title={`${pausedLabel}. Click to resume.`}
+                aria-label={`${pausedLabel}. Resume`}
+                data-notifications-paused
+              >
+                <BellOff className="w-6 h-6" />
               </button>
             </div>
           )}

@@ -11,9 +11,10 @@ import { getConsumer, disconnectConsumer } from "../../../app/javascript/react/l
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 
 let mockUser: { id: number } | null = null;
+const mockSetUser = jest.fn();
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: mockUser }),
+  useAuth: () => ({ user: mockUser, setUser: mockSetUser }),
 }));
 
 const create = jest.fn();
@@ -61,6 +62,38 @@ describe("NotificationsProvider", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  // PCORE-220: a pause set in another tab or on another device
+  it("applies a notifications_paused broadcast to the signed-in user", () => {
+    mockUser = { id: 1 };
+    render();
+    const handlers = create.mock.calls[0][1] as {
+      received: (data: unknown) => void;
+    };
+    mockSetUser.mockReset();
+
+    act(() => {
+      handlers.received({
+        type: "notifications_paused",
+        paused_until: "2026-10-28T16:00:00Z",
+      });
+    });
+
+    const update = mockSetUser.mock.calls[0][0];
+    expect(update({ id: 1, name: "Me" })).toEqual({
+      id: 1,
+      name: "Me",
+      notifications_paused_until: "2026-10-28T16:00:00Z",
+    });
+
+    act(() => {
+      handlers.received({ type: "notifications_paused", paused_until: null });
+    });
+    expect(mockSetUser.mock.calls[1][0]({ id: 1 })).toEqual({
+      id: 1,
+      notifications_paused_until: null,
+    });
   });
 
   it("does not open a cable connection while signed out", () => {

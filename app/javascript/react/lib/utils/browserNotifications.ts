@@ -24,6 +24,23 @@ export interface NotificationOptions {
  * Handles browser notification API interactions.
  */
 export class BrowserNotifications {
+  // Pause notifications (PCORE-220): the signed-in user's
+  // notifications_paused_until, kept in sync by AuthContext and the
+  // notifications_paused broadcast
+  private static pausedUntil: Date | null = null;
+
+  static setPausedUntil(value: string | Date | null | undefined): void {
+    this.pausedUntil = value ? new Date(value) : null;
+  }
+
+  /**
+   * True while notifications are paused. A pause that has run out counts
+   * as none.
+   */
+  static isPaused(now: Date = new Date()): boolean {
+    return this.pausedUntil !== null && this.pausedUntil > now;
+  }
+
   /**
    * Check if browser supports notifications
    * @returns True if notifications are supported
@@ -84,6 +101,10 @@ export class BrowserNotifications {
     }
 
     if (Notification.permission !== "granted") {
+      return null;
+    }
+
+    if (this.isPaused()) {
       return null;
     }
 

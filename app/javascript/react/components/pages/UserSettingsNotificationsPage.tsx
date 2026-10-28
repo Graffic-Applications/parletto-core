@@ -5,6 +5,11 @@ import { PageHeader } from "../layout/PageHeader";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
+import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
+import {
+  NOTIFICATION_PAUSE_PRESETS,
+  formatNotificationsPausedUntil,
+} from "../../lib/utils/notificationPausePresets";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,6 +20,12 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const [showHelpLinks, setShowHelpLinks] = useState(false);
   const { user, refreshUser } = useAuth();
   const [savingPresence, setSavingPresence] = useState(false);
+  const {
+    pausedUntil,
+    pause,
+    resume,
+    saving: savingPause,
+  } = useNotificationsPause();
 
   useEffect(() => {
     checkNotificationPermission();
@@ -231,6 +242,54 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Pause notifications (PCORE-220) */}
+        <section
+          aria-labelledby="pause-notifications-heading"
+          className="bg-white border border-gray-200 rounded-lg p-6 mt-6"
+        >
+          <h3
+            id="pause-notifications-heading"
+            className="text-lg font-semibold text-gray-900 mb-2"
+          >
+            Pause notifications
+          </h3>
+          {pausedUntil ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-gray-700" role="status">
+                {formatNotificationsPausedUntil(pausedUntil)}
+              </p>
+              <button
+                type="button"
+                onClick={resume}
+                disabled={savingPause}
+                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+              >
+                Resume
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-gray-600 mb-4">
+                No browser notifications for a while, on any of your devices.
+                Unread badges still count as usual.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {NOTIFICATION_PAUSE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => pause(preset.until(new Date()))}
+                    disabled={!user || savingPause}
+                    className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
 
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Presence</h3>

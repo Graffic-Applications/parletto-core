@@ -4,17 +4,20 @@ import {
   useState,
   useEffect,
   useRef,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { User } from "../types";
 import { usersService } from "../lib/services/users";
 import { assetAuthService } from "../lib/services/assetAuth";
 import { ApiError } from "../lib/api";
+import { BrowserNotifications } from "../lib/utils/browserNotifications";
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  setUser: (user: User | null) => void;
+  setUser: Dispatch<SetStateAction<User | null>>;
   refreshUser: () => Promise<void>;
   issueAssetCookie: () => Promise<void>;
 }
@@ -64,6 +67,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
     refreshUser();
   }, []);
+
+  // Browser notifications stay quiet while the user has paused them (PCORE-220)
+  const notificationsPausedUntil = user?.notifications_paused_until ?? null;
+  useEffect(() => {
+    BrowserNotifications.setPausedUntil(notificationsPausedUntil);
+  }, [notificationsPausedUntil]);
 
   useEffect(() => {
     if (!user) return;

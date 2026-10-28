@@ -22,6 +22,8 @@ export interface User {
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
+  // Pause notifications (PCORE-220), null unless paused and unexpired
+  notifications_paused_until?: string | null;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
   created_at: string;
