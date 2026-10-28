@@ -1,0 +1,154 @@
+import React, { useEffect, useRef, useState } from "react";
+import { addHours, startOfHour } from "date-fns";
+import { Clock } from "lucide-react";
+import { Button } from "../ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+  fromDateTimeLocal,
+  SEND_LATER_PRESETS,
+  toDateTimeLocal,
+} from "../../lib/utils/sendLaterPresets";
+
+interface SendLaterMenuProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  // Schedules the composer's message for this time
+  onSchedule: (at: Date) => void;
+}
+
+// "Send later" next to the composer (PCORE-219): in 1 hour, tomorrow at
+// 9 AM, or a custom date and time, all in the browser's time zone. On a
+// phone a long press on the send button opens the same menu.
+export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
+  open,
+  onOpenChange,
+  onSchedule,
+}) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customValue, setCustomValue] = useState("");
+
+  // Close when clicking outside the menu or pressing Escape
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) onOpenChange(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  const openCustom = () => {
+    onOpenChange(false);
+    // The next whole hour after an hour from now
+    setCustomValue(toDateTimeLocal(startOfHour(addHours(new Date(), 2))));
+    setCustomOpen(true);
+  };
+
+  const customAt = fromDateTimeLocal(customValue);
+  const customInFuture = !!customAt && customAt.getTime() > Date.now();
+
+  const handleCustomSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    // The dialog is portalled, but React still bubbles this submit to the
+    // composer's form, which would send the message now
+    event.stopPropagation();
+    if (!customAt || !customInFuture) return;
+    setCustomOpen(false);
+    onSchedule(customAt);
+  };
+
+  return (
+    <div ref={menuRef} className="relative shrink-0 mb-2">
+      <button
+        type="button"
+        onClick={() => onOpenChange(!open)}
+        className="p-3 md:p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
+        aria-label="Send later"
+        title="Send later"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <Clock className="w-5 h-5" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Send later"
+          className="absolute bottom-full left-0 mb-2 z-50 w-48 whitespace-nowrap bg-white rounded-md shadow-lg border border-gray-200 py-1"
+        >
+          <div className="px-3 py-1.5 text-xs font-semibold text-gray-500">
+            Send later
+          </div>
+          {SEND_LATER_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onOpenChange(false);
+                onSchedule(preset.at(new Date()));
+              }}
+              className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+            >
+              {preset.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={openCustom}
+            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+          >
+            Custom time…
+          </button>
+        </div>
+      )}
+      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Send later</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCustomSubmit} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1 text-sm text-gray-700">
+              Date and time
+              <input
+                type="datetime-local"
+                value={customValue}
+                min={toDateTimeLocal(new Date())}
+                onChange={(e) => setCustomValue(e.target.value)}
+                className="border border-gray-300 rounded-md px-3 py-2"
+                required
+              />
+            </label>
+            {customAt && !customInFuture && (
+              <p className="text-sm text-error">Pick a time in the future.</p>
+            )}
+            <div className="flex gap-2 justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCustomOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={!customInFuture}>
+                Schedule
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
