@@ -141,10 +141,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_023100) do
     t.text "plain_text", default: "", null: false
     t.string "import_ref"
     t.boolean "has_link", default: false, null: false
+    t.integer "forwarded_message_id"
     t.index ["channel_id", "import_ref"], name: "index_messages_on_channel_id_and_import_ref", unique: true, where: "import_ref IS NOT NULL"
     t.index ["channel_id"], name: "index_messages_on_channel_id"
     t.index ["deleted_at"], name: "index_messages_on_deleted_at"
     t.index ["edited_at"], name: "index_messages_on_edited_at"
+    t.index ["forwarded_message_id"], name: "index_messages_on_forwarded_message_id"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
   end
@@ -337,6 +339,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_023100) do
   add_foreign_key "message_reminders", "messages"
   add_foreign_key "message_reminders", "users"
   add_foreign_key "messages", "channels"
+  add_foreign_key "messages", "messages", column: "forwarded_message_id", on_delete: :nullify
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"

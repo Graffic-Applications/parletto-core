@@ -174,6 +174,8 @@ Rails.application.routes.draw do
       # "Remind me about this", private to the current user (PCORE-217)
       resources :message_reminders, only: [ :index, :destroy ]
       post "messages/:message_id/reminders", to: "message_reminders#create", as: :remind_message
+      # Forward to another channel or DM the user is in (PCORE-222)
+      post "messages/:message_id/forward", to: "message_forwards#create", as: :forward_message
       resources :scheduled_messages, only: [ :update, :destroy ] do
         post :send_now, on: :member
       end

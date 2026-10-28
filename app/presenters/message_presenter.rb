@@ -7,6 +7,9 @@
 #
 class MessagePresenter
   include MessagesHelper
+  include ChannelSummaries
+
+  FORWARD_EXCERPT_LENGTH = 300
 
   attr_reader :message, :organization, :options
 
@@ -16,7 +19,8 @@ class MessagePresenter
   # @option options [Boolean] :include_deleted (true) Include deleted/deleted_at fields
   # @option options [Boolean] :include_reactions (true) Include reactions data
   # @option options [Boolean] :include_photo_url (true) Include user photo URL
-  # @option options [User] :viewer (Current.user) Whose own poll vote to include
+  # @option options [User] :viewer (Current.user) Whose own poll vote to
+  #   include, and who must be able to read a forwarded message to see its card
   def initialize(message, organization:, **options)
     @message = message
     @organization = organization
@@ -33,6 +37,7 @@ class MessagePresenter
     result[:user] = user_attributes
     result[:reactions] = reactions_attributes if options[:include_reactions]
     result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
+    result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
     result
   end
 
@@ -73,6 +78,25 @@ class MessagePresenter
 
   def viewer
     options.fetch(:viewer) { Current.user }
+  end
+
+  # The card of a forwarded message (PCORE-222). It is shown only to a viewer
+  # who can still read the original, so a forward never leaks a private
+  # channel or DM; everyone else gets just available: false.
+  def forwarded_attributes
+    original = message.forwarded_message
+    return { available: false } unless original&.readable_by?(viewer)
+
+    {
+      available: true,
+      id: original.id,
+      channel_id: original.channel_id,
+      thread_root_id: original.thread_root_id,
+      channel: channel_summary(original.channel, viewer: viewer),
+      created_at: original.created_at.iso8601,
+      excerpt: original.plain_text.to_s.squish.truncate(FORWARD_EXCERPT_LENGTH),
+      user: { id: original.user.id, name: original.user.name }
+    }
   end
 
   def deleted_attributes

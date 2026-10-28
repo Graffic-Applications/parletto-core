@@ -93,12 +93,15 @@ export const channelsService = {
       `/api/v1/channels/${id}/members`
     ),
 
-  search: (query: string) =>
+  // `postable` (the forward dialog, PCORE-222) keeps only the channels the
+  // user can post in: theirs, private ones too, and none archived
+  search: (query: string, options?: { postable?: boolean }) =>
     api.get<{
       channels: ChannelSearchResult[];
       direct_messages: DirectMessageSearchResult[];
     }>("/api/v1/channels/search", {
       q: query,
+      ...(options?.postable ? { postable: "true" } : {}),
     }),
 
   checkExistingDM: (memberIds: number[]) => {
