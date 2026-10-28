@@ -121,6 +121,7 @@ Rails.application.routes.draw do
           delete "members/:user_id", to: "organizations#remove_member", as: "remove_member"
           patch "members/:user_id", to: "organizations#update_member_role", as: "update_member_role"
           delete :leave
+          post :mark_all_read
         end
       end
 

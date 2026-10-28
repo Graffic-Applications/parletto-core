@@ -5,6 +5,7 @@ export { useChannels, useDirectMessages } from "./useChannels";
 export { draftKey, useDraft } from "./useDraft";
 export type { UseDraftReturn } from "./useDraft";
 export { useFormErrors } from "./useFormErrors";
+export { useMarkAllRead } from "./useMarkAllRead";
 export { useMentionAutocomplete } from "./useMentionAutocomplete";
 export { useOrganizationRole } from "./useOrganizationRole";
 export { useQuickSwitcherShortcut } from "./useQuickSwitcherShortcut";

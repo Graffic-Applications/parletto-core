@@ -4,8 +4,19 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { organizationsService } from "../../lib/services/organizations";
+import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
+import { CheckCheck } from "lucide-react";
 
-export const OrganizationsSidebar: React.FC = () => {
+interface OrganizationsSidebarProps {
+  /** Set only while the current organization has something unread (PCORE-207). */
+  onMarkAllRead?: () => void;
+}
+
+const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
+
+export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
+  onMarkAllRead,
+}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -203,6 +214,24 @@ export const OrganizationsSidebar: React.FC = () => {
           data-mobile-org-menu
         >
           <div className="p-2 space-y-1">
+            {onMarkAllRead && (
+              <button
+                type="button"
+                onClick={() => {
+                  onMarkAllRead();
+                  setShowMobileMenu(false);
+                }}
+                aria-keyshortcuts={markAllReadShortcutHint.ariaKeyShortcuts}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <CheckCheck className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  Mark all as read
+                </span>
+              </button>
+            )}
             {organizations.map((org) => {
               const isActive = currentOrganization?.id === org.id;
               const unreadCount = organizationCounts[org.id] || 0;
@@ -346,6 +375,27 @@ export const OrganizationsSidebar: React.FC = () => {
 
         {/* Bottom section with user menu and settings */}
         <div className="border-t border-gray-200 p-2 space-y-2">
+          {/* Mark all as read, beside the settings link (PCORE-207) */}
+          {onMarkAllRead && (
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={onMarkAllRead}
+                className="w-12 h-12 mx-auto rounded-lg flex flex-col items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105 cursor-pointer"
+                title={markAllReadTitle}
+                aria-label="Mark all as read"
+                aria-keyshortcuts={markAllReadShortcutHint.ariaKeyShortcuts}
+              >
+                <CheckCheck className="w-6 h-6" />
+                <kbd
+                  aria-hidden="true"
+                  className="text-[9px] leading-none font-mono text-gray-400"
+                >
+                  {markAllReadShortcutHint.kbd}
+                </kbd>
+              </button>
+            </div>
+          )}
           {/* Organization Settings Link - every member can open it to leave (PCORE-169) */}
           {currentOrganization && (
             <div className="relative group">
