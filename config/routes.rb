@@ -50,6 +50,7 @@ Rails.application.routes.draw do
     get "settings/details", to: "organization_settings#server_settings", as: "organization_settings_details"
     patch "settings/details", to: "organization_settings#update_server_settings"
     delete "settings/details", to: "organization_settings#destroy", as: "organization_settings_destroy"
+    get "settings/export", to: "organization_settings#export", as: "organization_settings_export"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
     # Any member: the page to leave the organization (PCORE-169)
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"

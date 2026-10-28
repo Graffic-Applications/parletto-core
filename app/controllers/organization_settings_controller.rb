@@ -4,7 +4,9 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy, :export ]
+
+  rate_limit to: 3, within: 10.minutes, only: :export, with: -> { export_rate_limited }
 
   def index
     # Render React layout so React Router can handle routing logic
@@ -281,7 +283,23 @@ class OrganizationSettingsController < ApplicationController
     end
   end
 
+  # PCORE-199: JSON archive of what the owner can read (see OrganizationExport)
+  def export
+    export = OrganizationExport.new(organization: @organization, user: current_user, base_url: request.base_url)
+    send_data export.to_json, type: :json, disposition: "attachment", filename: export.filename
+  end
+
   private
+
+  def export_rate_limited
+    respond_to do |format|
+      format.html do
+        flash[:alert] = "Too many exports. Try again in a few minutes."
+        redirect_to organization_organization_settings_details_path(@organization)
+      end
+      format.json { render json: { success: false, errors: [ "Too many exports. Try again in a few minutes." ] }, status: :too_many_requests }
+    end
+  end
 
   def set_organization
     @organization = Organization.find(params[:organization_id])

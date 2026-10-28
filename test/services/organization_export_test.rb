@@ -1,0 +1,157 @@
+require "test_helper"
+
+# PCORE-199: an owner's export holds what they can read, and nothing from the
+# private channels and DMs they are not a member of.
+class OrganizationExportTest < ActiveSupport::TestCase
+  def setup
+    @created_objects = []
+    @user = create_user("export-owner@example.com", "Export Owner")
+    @ana = create_user("export-ana@example.com", "Ana")
+    @ben = create_user("export-ben@example.com", "Ben")
+    @organization = create_organization("Export Org")
+    OrganizationMembership.create!(user: @ana, organization: @organization, role: "member")
+    OrganizationMembership.create!(user: @ben, organization: @organization, role: "member")
+
+    @public = Channel.create!(name: "export-public", organization: @organization, created_by: @ana)
+    @private_in = private_channel("export-private-in", @user, @ana)
+    @private_out = private_channel("export-private-out", @ana, @ben)
+    @own_dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    @foreign_dm = Channel.find_or_create_dm([ @ana.id, @ben.id ], @organization)
+
+    @public_message = Message.create!(user: @ana, channel: @public, content: "<div>Hello public</div>")
+    @reply = Message.create!(user: @user, channel: @public, thread_root: @public_message, content: "<div>A reply</div>")
+    @private_in_message = Message.create!(user: @user, channel: @private_in, content: "<div>Inner circle</div>")
+    @private_out_message = Message.create!(user: @ana, channel: @private_out, content: "<div>Secret plans</div>")
+    @own_dm_message = Message.create!(user: @ana, channel: @own_dm, content: "<div>Hi owner</div>")
+    @foreign_dm_message = Message.create!(user: @ben, channel: @foreign_dm, content: "<div>Just us two</div>")
+    @deleted_message = Message.create!(user: @ana, channel: @public, content: "<div>Gone</div>", deleted_at: Time.current)
+  end
+
+  test "includes public channels, private channels the owner is in and their own DMs" do
+    channel_ids = export[:channels].map { |channel| channel[:id] }
+
+    assert_includes channel_ids, @public.id
+    assert_includes channel_ids, @private_in.id
+    assert_includes channel_ids, @own_dm.id
+  end
+
+  test "leaves out private channels and DMs the owner is not a member of, with their messages" do
+    channel_ids = export[:channels].map { |channel| channel[:id] }
+    message_ids = export[:messages].map { |message| message[:id] }
+
+    assert_not_includes channel_ids, @private_out.id
+    assert_not_includes channel_ids, @foreign_dm.id
+    assert_not_includes message_ids, @private_out_message.id
+    assert_not_includes message_ids, @foreign_dm_message.id
+    json = export_json
+    assert_not_includes json, "Secret plans"
+    assert_not_includes json, "Just us two"
+    assert_not_includes json, "export-private-out"
+  end
+
+  test "messages from readable channels are present and deleted ones are not" do
+    message_ids = export[:messages].map { |message| message[:id] }
+
+    assert_equal [ @public_message, @reply, @private_in_message, @own_dm_message ].map(&:id).sort, message_ids.sort
+    assert_not_includes message_ids, @deleted_message.id
+  end
+
+  test "organization and members carry the listed fields" do
+    organization = export[:organization]
+    assert_equal "Export Org", organization[:name]
+    assert_equal @organization.slug, organization[:slug]
+    assert_equal Parletto::VERSION, organization[:parletto_version]
+    assert organization[:created_at]
+    assert organization[:exported_at]
+
+    ana = export[:members].find { |member| member[:id] == @ana.id }
+    assert_equal({ id: @ana.id, name: "Ana", email: "export-ana@example.com", role: "member",
+                   joined_at: @organization.organization_memberships.find_by!(user: @ana).created_at }, ana)
+    assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
+  end
+
+  test "channels say whether they are private and list members only for private ones" do
+    public_channel = export[:channels].find { |channel| channel[:id] == @public.id }
+    private_channel = export[:channels].find { |channel| channel[:id] == @private_in.id }
+    dm = export[:channels].find { |channel| channel[:id] == @own_dm.id }
+
+    assert_equal "export-public", public_channel[:name]
+    assert_equal false, public_channel[:private]
+    assert_not public_channel.key?(:member_ids)
+    assert public_channel[:created_at]
+
+    assert_equal true, private_channel[:private]
+    assert_equal [ @user.id, @ana.id ].sort, private_channel[:member_ids]
+
+    assert_equal "dm", dm[:kind]
+    assert_equal true, dm[:private]
+    assert_equal [ @user.id, @ana.id ].sort, dm[:member_ids]
+  end
+
+  test "messages carry text, thread parent, reactions as emoji to user ids, and pins" do
+    Reaction.create!(message: @public_message, user: @ana, emoji: "👍")
+    Reaction.create!(message: @public_message, user: @user, emoji: "👍")
+    Reaction.create!(message: @public_message, user: @ben, emoji: "🎉")
+    Pin.create!(message: @public_message, channel: @public, pinned_by: @user)
+
+    message = export[:messages].find { |m| m[:id] == @public_message.id }
+    assert_equal @public.id, message[:channel_id]
+    assert_equal @ana.id, message[:user_id]
+    assert_equal "Hello public", message[:plain_text]
+    assert_nil message[:thread_parent_id]
+    assert message[:created_at]
+    assert message.key?(:edited_at)
+    assert_equal({ "👍" => [ @ana.id, @user.id ], "🎉" => [ @ben.id ] }, message[:reactions])
+    assert_equal @user.id, message[:pin][:pinned_by_id]
+    assert_equal [], message[:attachments]
+
+    reply = export[:messages].find { |m| m[:id] == @reply.id }
+    assert_equal @public_message.id, reply[:thread_parent_id]
+    assert_equal({}, reply[:reactions])
+    assert_nil reply[:pin]
+  end
+
+  test "attachments are listed with an absolute download url, not their bytes" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png bytes"), filename: "photo.png",
+      content_type: "image/png", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.png")
+    message = Message.create!(user: @user, channel: @private_in,
+      content: %(<div>photo</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+
+    attachments = export[:messages].find { |m| m[:id] == message.id }[:attachments]
+
+    assert_equal 1, attachments.size
+    attachment = attachments.first
+    assert_equal "photo.png", attachment[:filename]
+    assert_equal "image/png", attachment[:content_type]
+    assert_equal 9, attachment[:byte_size]
+    assert_match %r{\Ahttps?://}, attachment[:download_url]
+    assert_includes attachment[:download_url], blob.key
+    assert_not_includes export_json, "png bytes"
+  end
+
+  test "filename has the slug and today's date" do
+    travel_to Time.zone.local(2026, 10, 28, 12) do
+      assert_equal "parletto-#{@organization.slug}-2026-10-28.json", exporter.filename
+    end
+  end
+
+  private
+
+  def exporter
+    OrganizationExport.new(organization: @organization, user: @user, base_url: "https://chat.example.com")
+  end
+
+  def export
+    @export ||= exporter.as_json
+  end
+
+  def export_json
+    exporter.to_json
+  end
+
+  def private_channel(name, *members)
+    channel = Channel.create!(name: name, kind: :private_channel, organization: @organization, created_by: members.first)
+    members.each { |member| ChannelMembership.create!(user: member, channel: channel) }
+    channel
+  end
+end
