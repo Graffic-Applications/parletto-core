@@ -27,6 +27,8 @@ export interface SidebarConfig {
     to?: string;
     onClick?: () => void;
   };
+  // Accessible name of the sidebar's <nav>, so screen readers list it by name
+  navLabel?: string;
   // Shown above the sections, outside their scroll area so a popover from it isn't clipped
   header?: ReactNode;
   sections?: SidebarSection[];
@@ -108,7 +110,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
     <aside className="w-full md:w-64 bg-white text-gray-700 flex flex-col shrink-0 border-r border-gray-200 h-full">
       {config.header && <div className="pt-4">{config.header}</div>}
       <div className={`flex-1 flex flex-col overflow-y-auto pb-4 ${config.header ? "" : "pt-4"}`}>
-        <nav className="flex-1 flex flex-col">
+        <nav className="flex-1 flex flex-col" aria-label={config.navLabel}>
           {config.backButton && (
             <div className="px-4">
               {config.backButton.type === "link" && config.backButton.to ? (
@@ -224,6 +226,7 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
           <li key={item.to} className={item.mobileOnly ? "md:hidden" : undefined}>
             <Link
               to={item.to}
+              aria-current={isActive ? "page" : undefined}
               className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
                 isActive
                   ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
@@ -239,6 +242,9 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
                   {typeof item.badge === "number" && item.badge > 99
                     ? "99+"
                     : item.badge}
+                  <span className="sr-only">
+                    {item.badge === 1 ? " unread message" : " unread messages"}
+                  </span>
                 </span>
               )}
             </Link>

@@ -77,3 +77,70 @@ describe("SidebarLayout on a first render", () => {
     expect(mainRenders[0].transition).toMatchObject({ type: "tween", duration: 0.3 });
   });
 });
+
+/**
+ * PCORE-195: screen readers get the sidebar as a named navigation, the open
+ * channel as the current page, and an unread badge as "3 unread messages".
+ */
+describe("SidebarLayout for screen readers", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/organizations/1/channels/5"]}>
+          <SidebarLayout
+            config={{
+              navLabel: "Channels and direct messages",
+              sections: [
+                {
+                  title: "Channels",
+                  items: [
+                    { icon: <span />, label: "general", to: "/organizations/1/channels/5", isActive: (p) => p.includes("/channels/5"), badge: 3 },
+                    { icon: <span />, label: "random", to: "/organizations/1/channels/6", isActive: (p) => p.includes("/channels/6"), badge: 1 },
+                    { icon: <span />, label: "busy", to: "/organizations/1/channels/7", isActive: (p) => p.includes("/channels/7"), badge: "99+" },
+                  ],
+                },
+              ],
+            }}
+          >
+            <span>channel</span>
+          </SidebarLayout>
+        </MemoryRouter>
+      );
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const link = (label: string) =>
+    [...container.querySelectorAll("nav a")].find((a) => a.textContent?.startsWith(label))!;
+
+  it("names the navigation", () => {
+    expect(container.querySelector("nav")?.getAttribute("aria-label")).toBe("Channels and direct messages");
+  });
+
+  it("marks only the open channel as the current page", () => {
+    expect(link("general").getAttribute("aria-current")).toBe("page");
+    expect(link("random").hasAttribute("aria-current")).toBe(false);
+  });
+
+  it("reads the unread badge as a count of unread messages", () => {
+    expect(link("general").textContent).toBe("general3 unread messages");
+    expect(link("random").textContent).toBe("random1 unread message");
+    expect(link("busy").textContent).toBe("busy99+ unread messages");
+    expect(link("general").querySelector(".sr-only")?.textContent).toBe(" unread messages");
+  });
+
+  it("puts the content pane in the main landmark", () => {
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(container.querySelector("main")?.textContent).toBe("channel");
+  });
+});
