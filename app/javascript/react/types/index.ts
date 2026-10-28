@@ -84,6 +84,22 @@ export interface Pin {
   };
 }
 
+// A message the current user saved for later (PCORE-206)
+export interface SavedMessage {
+  id: number;
+  message_id: number;
+  channel_id: number;
+  thread_root_id: number | null;
+  saved_at: string;
+  channel: { id: number; name: string; kind: string };
+  message: {
+    id: number;
+    excerpt: string;
+    created_at: string;
+    user: { id: number; name: string };
+  };
+}
+
 export interface PollOption {
   id: number;
   text: string;

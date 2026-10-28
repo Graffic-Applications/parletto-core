@@ -13,12 +13,15 @@ import {
   Link,
   Pin,
   PinOff,
+  Bookmark,
+  BookmarkMinus,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
+import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -60,6 +63,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const copyLink = useCopyMessageLink(message);
   const channelPins = useChannelPins();
   const isPinned = channelPins?.isPinned(message.id) ?? false;
+  const savedMessages = useSavedMessages();
+  const isSaved = savedMessages?.isSaved(message.id) ?? false;
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -311,6 +316,26 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               <PinOff className="w-4 h-4" />
             ) : (
               <Pin className="w-4 h-4" />
+            )}
+          </button>
+        )}
+
+        {/* Save for later or unsave, private to the user (PCORE-206) */}
+        {savedMessages && !message.deleted && (
+          <button
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              savedMessages.toggleSave(message);
+            }}
+            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+            title={isSaved ? "Unsave message" : "Save message"}
+            aria-label={isSaved ? "Unsave message" : "Save message"}
+          >
+            {isSaved ? (
+              <BookmarkMinus className="w-4 h-4" />
+            ) : (
+              <Bookmark className="w-4 h-4" />
             )}
           </button>
         )}
