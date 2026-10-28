@@ -37,6 +37,15 @@ export const useStarChannel = () => {
 
   return useCallback(
     async (channelId: number, starred: boolean) => {
+      // A refetch already on its way (e.g. after the previous star) would
+      // otherwise land after this change and undo it. Cancelling drops its
+      // result at once, so the change needn't wait.
+      for (const queryKey of [
+        ["channels", organizationId],
+        ["directMessages", organizationId],
+      ]) {
+        void queryClient.cancelQueries({ queryKey });
+      }
       setStarred(channelId, starred);
       try {
         await channelsService.star(channelId, starred);

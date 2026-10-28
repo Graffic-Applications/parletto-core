@@ -166,6 +166,8 @@ describe("Starred sidebar section", () => {
     ).find((b) => b.textContent === item);
     expect(button).toBeDefined();
     await act(async () => button!.click());
+    // Let the request and the refetch after it land
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   };
 
   it("has no Starred section until something is starred", async () => {
