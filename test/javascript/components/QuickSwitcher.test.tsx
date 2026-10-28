@@ -159,4 +159,13 @@ describe("quick switcher results", () => {
 
     expect(pathname).toBe("/organizations/7/channels/1");
   });
+
+  // PCORE-196; jsdom's navigator.platform is "" so this is the non-Mac hint
+  it("mentions DMs in the placeholder and shows the shortcut", () => {
+    expect(input().placeholder).toBe("Search channels and direct messages, or create a channel…");
+    expect(input().getAttribute("aria-keyshortcuts")).toBe("Control+K");
+    const kbd = input().parentElement!.querySelector("kbd")!;
+    expect(kbd.textContent).toBe("Ctrl K");
+    expect(kbd.getAttribute("aria-hidden")).toBe("true");
+  });
 });

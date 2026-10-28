@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /** id of the channel search input, so the shortcut can focus it in place. */
@@ -15,6 +15,31 @@ export const isQuickSwitcherShortcut = (event: KeyboardEvent): boolean =>
   !event.shiftKey &&
   !event.altKey &&
   event.key.toLowerCase() === "k";
+
+/** How the shortcut is shown: the kbd text, the label text, aria-keyshortcuts. */
+export interface QuickSwitcherShortcutHint {
+  kbd: string;
+  label: string;
+  ariaKeyShortcuts: string;
+}
+
+const isMacPlatform = (): boolean => {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const platform = nav.userAgentData?.platform || nav.platform || "";
+  return /mac|iphone|ipad|ipod/i.test(platform);
+};
+
+/** Cmd on macOS, Ctrl elsewhere, matching the key each platform expects (PCORE-196). */
+export const getQuickSwitcherShortcutHint = (): QuickSwitcherShortcutHint =>
+  isMacPlatform()
+    ? { kbd: "⌘K", label: "⌘K", ariaKeyShortcuts: "Meta+K" }
+    : { kbd: "Ctrl K", label: "Ctrl+K", ariaKeyShortcuts: "Control+K" };
+
+/** The platform is read once per mount. */
+export const useQuickSwitcherShortcutHint = (): QuickSwitcherShortcutHint => {
+  const [hint] = useState(getQuickSwitcherShortcutHint);
+  return hint;
+};
 
 /**
  * The shortcut is left alone inside the composer, where Trix binds Cmd+K to
