@@ -92,6 +92,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   // Store subscribers in a ref to avoid re-renders when subscribers change
   const subscribersRef = useRef<Set<NotificationHandler>>(new Set());
   const subscriptionRef = useRef<Subscription | null>(null);
+  const connectedRef = useRef(false);
+  // Channels to mark read once the subscription is confirmed (PCORE-216)
+  const pendingReadsRef = useRef<Set<number>>(new Set());
 
   // Subscribe to notifications - returns unsubscribe function
   const subscribe = useCallback((handler: NotificationHandler) => {
@@ -187,12 +190,16 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     [queryClient, notifySubscribers, setUser]
   );
 
-  // Mark channel as read
+  // Mark channel as read. ActionCable drops a perform sent before the socket
+  // is open, and a channel opened on page load is often fetched before the
+  // cable connects, so hold it until the subscription is confirmed.
   const markAsRead = useCallback((channelId: number) => {
-    if (subscriptionRef.current) {
+    if (subscriptionRef.current && connectedRef.current) {
       subscriptionRef.current.perform("mark_as_read", {
         channel_id: channelId,
       });
+    } else {
+      pendingReadsRef.current.add(channelId);
     }
   }, []);
 
@@ -229,6 +236,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
       {
         connected: () => {
           console.log("WebSocket connected to NotificationsChannel");
+          connectedRef.current = true;
+          pendingReadsRef.current.forEach((channelId) =>
+            subscription.perform("mark_as_read", { channel_id: channelId })
+          );
+          pendingReadsRef.current.clear();
           setIsConnected(true);
           // Dispatch event for backward compatibility during migration
           document.dispatchEvent(
@@ -239,6 +251,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         },
         disconnected: () => {
           console.log("WebSocket disconnected from NotificationsChannel");
+          connectedRef.current = false;
           setIsConnected(false);
         },
         rejected: () => {
@@ -257,6 +270,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         subscription.unsubscribe();
       }
       subscriptionRef.current = null;
+      connectedRef.current = false;
+      pendingReadsRef.current.clear();
       setIsConnected(false);
       disconnectConsumer();
     };

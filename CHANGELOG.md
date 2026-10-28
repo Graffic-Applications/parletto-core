@@ -97,6 +97,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Opening a channel on page load marks it read even when the live connection is slow to open (PCORE-216). The mark-read went out as soon as the channel loaded, and Action Cable silently drops anything sent before the socket is open, so the channel stayed unread, its badge came back and its "New messages" divider showed again on the next visit. Mark-reads now wait for the `NotificationsChannel` subscription to be confirmed.
 - Typing right after the edit dialog opens adds to the end of the message (PCORE-214). The dialog loaded the message text twice, and on a busy machine the second load moved the caret back to the start for a moment, so the first keys went before the text.
 - A composer draft restored after a reload, or after switching channels, now has the caret after its text, so typing adds to the end of the draft (PCORE-210). Before, the caret stayed at the start and new text landed in front of the draft.
 - The upgrade backfill log lines use the singular for a count of one (PCORE-171): `Relinked 1 attachment in 1 rich text (0 attachments matched no file)`, `Renamed 1 duplicate channel name` and `Backfilled plain text for 1 message`. Other counts read as before.
