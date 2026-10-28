@@ -30,8 +30,14 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
 
   private
 
+  # The page loads in steps: the channel with its header ("Loading
+  # channel..."), then its messages ("Loading messages...") and the thread side
+  # by side. Under load the whole chain can take longer than one wait, so wait
+  # for each step in turn (PCORE-212).
   def open_thread
     visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_selector "button[aria-label='Channel actions']"
+    assert_selector "#messages[role='log']", text: "Thread root text"
     assert_text "Thread reply text"
   end
 
