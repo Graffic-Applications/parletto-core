@@ -137,4 +137,16 @@ class MessageSearchTest < ActiveSupport::TestCase
 
     assert_equal "backfill me", message.reload.plain_text.squish
   end
+
+  test "the migration logs how many messages it backfilled, in the singular for one" do
+    require Rails.root.join("db/migrate/20261023170000_add_plain_text_to_messages")
+    migration = AddPlainTextToMessages.new
+    migration.verbose = true
+    # The column already exists in the test schema
+    migration.define_singleton_method(:add_column) { |*| }
+    migration.define_singleton_method(:backfill) { 1 }
+    out, = capture_io { migration.up }
+
+    assert_match(/Backfilled plain text for 1 message$/, out)
+  end
 end

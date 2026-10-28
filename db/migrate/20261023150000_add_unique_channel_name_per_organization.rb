@@ -41,7 +41,7 @@ class AddUniqueChannelNamePerOrganization < ActiveRecord::Migration[8.1]
         end
       end
     end
-    say "Renamed #{renamed} duplicate channel names"
+    say "Renamed #{renamed} #{"duplicate channel name".pluralize(renamed)}"
 
     add_index :channels, "organization_id, lower(name)", unique: true, name: INDEX_NAME,
       where: "name IS NOT NULL AND deleted_at IS NULL"

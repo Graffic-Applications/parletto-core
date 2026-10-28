@@ -7,7 +7,8 @@ class AddPlainTextToMessages < ActiveRecord::Migration[8.1]
   def up
     add_column :messages, :plain_text, :text, null: false, default: ""
     Message.reset_column_information
-    say "Backfilled plain text for #{backfill} messages"
+    backfilled = backfill
+    say "Backfilled plain text for #{backfilled} #{"message".pluralize(backfilled)}"
   end
 
   def down
