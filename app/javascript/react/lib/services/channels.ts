@@ -25,16 +25,29 @@ export const channelsService = {
   // Sent nested under "channel" because the API reads channel[private], and
   // "private" is not a Channel attribute, so JSON params wrapping would leave
   // it out.
-  create: (data: { name: string; private?: boolean; member_ids?: number[] }) =>
+  create: (data: {
+    name: string;
+    description?: string;
+    private?: boolean;
+    member_ids?: number[];
+  }) =>
     api.post<{ success: true; channel: Channel; redirect_url: string }>(
       "/api/v1/channels",
       {
-        channel: { name: data.name, private: data.private ? "1" : "0" },
+        channel: {
+          name: data.name,
+          description: data.description,
+          private: data.private ? "1" : "0",
+        },
         member_ids: data.member_ids,
       }
     ),
 
-  update: (id: number, data: { name?: string; member_ids?: number[] }) =>
+  // An empty description clears the topic
+  update: (
+    id: number,
+    data: { name?: string; description?: string; member_ids?: number[] }
+  ) =>
     api.patch<{ success: true; channel: Channel }>(
       `/api/v1/channels/${id}`,
       data

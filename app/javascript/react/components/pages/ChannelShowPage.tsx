@@ -15,6 +15,7 @@ import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog"
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
+import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
 import { PinnedMessagesDialog } from "../dialogs/PinnedMessagesDialog";
 import {
   ChannelPinsProvider,
@@ -76,6 +77,7 @@ const ChannelShowPageContent: React.FC = () => {
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [showTopicDialog, setShowTopicDialog] = useState(false);
   const [showPinnedDialog, setShowPinnedDialog] = useState(false);
   const channelPins = useChannelPins();
 
@@ -192,6 +194,8 @@ const ChannelShowPageContent: React.FC = () => {
   const canAddPeople = !!channel?.can_add_members;
   // Same, but the General channel keeps its name
   const canRename = !!channel?.can_rename;
+  // Any member of a public channel, creator or owner for a private one
+  const canEditTopic = !!channel?.can_edit_description;
 
   // Only fetched while one of the dialogs needs it (shared with the members
   // dialog's query)
@@ -354,6 +358,7 @@ const ChannelShowPageContent: React.FC = () => {
         onShowMembers={() => setShowMembersDialog(true)}
         onAddPeople={canAddPeople ? openAddPeople : undefined}
         onRename={canRename ? () => setShowRenameDialog(true) : undefined}
+        onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
         onShowPinned={() => setShowPinnedDialog(true)}
         onSearchInChannel={() => {
           // The search box is in the sidebar, which a phone only shows on the
@@ -402,6 +407,35 @@ const ChannelShowPageContent: React.FC = () => {
             });
             setShowRenameDialog(false);
             toast.success(`Channel renamed to ${renamed.name}`);
+          }}
+        />
+      )}
+      {canEditTopic && (
+        <ChannelTopicDialog
+          isOpen={showTopicDialog}
+          onClose={() => setShowTopicDialog(false)}
+          channelId={channelId}
+          currentTopic={channel.description ?? ""}
+          onNotFound={(error) => reportChannelNotFound(error, channelId)}
+          onSaved={(saved) => {
+            queryClient.setQueryData<typeof channelData>(
+              ["channel", channelId],
+              (current) =>
+                current && {
+                  ...current,
+                  channel: {
+                    ...current.channel,
+                    description: saved.description ?? null,
+                  },
+                }
+            );
+            queryClient.invalidateQueries({
+              queryKey: ["channels", currentOrganization?.id],
+            });
+            setShowTopicDialog(false);
+            toast.success(
+              saved.description ? "Topic updated" : "Topic removed"
+            );
           }}
         />
       )}

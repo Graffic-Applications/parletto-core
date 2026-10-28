@@ -183,5 +183,48 @@ describe("NotificationsProvider", () => {
         messages: [{ id: 1 }],
       });
     });
+
+    it("patches a new or cleared topic into an open channel header (PCORE-203)", () => {
+      const client = new QueryClient();
+      client.setQueryData(["channel", 7], {
+        channel: { id: 7, name: "planning", description: "Old topic" },
+        messages: [{ id: 1 }],
+      });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <NotificationsProvider>
+              <div />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+
+      const { received } = create.mock.calls[0][1];
+      const update = (channel_description: string | null) =>
+        act(() =>
+          received({
+            type: "channel_updated",
+            channel_id: 7,
+            channel_name: "planning",
+            channel_description,
+            channel_kind: "public_channel",
+            organization_id: 1,
+          })
+        );
+
+      update("Shipping the next release");
+      expect(client.getQueryData(["channel", 7])).toEqual({
+        channel: { id: 7, name: "planning", description: "Shipping the next release" },
+        messages: [{ id: 1 }],
+      });
+
+      update(null);
+      expect(client.getQueryData(["channel", 7])).toEqual({
+        channel: { id: 7, name: "planning", description: null },
+        messages: [{ id: 1 }],
+      });
+    });
   });
 });

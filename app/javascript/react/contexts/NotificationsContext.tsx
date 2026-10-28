@@ -43,6 +43,7 @@ export interface NotificationData {
   type: string;
   channel_id?: number;
   channel_name?: string;
+  channel_description?: string | null;
   channel_kind?: string;
   message_preview?: string;
   sender_name?: string;
@@ -130,19 +131,25 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // Also notify subscribers
         notifySubscribers(data);
       } else if (data.type === "channel_updated") {
-        // A channel was renamed: refresh the sidebar and patch the name into
-        // an open channel header (patched rather than refetched, so its
-        // messages aren't reloaded)
+        // A channel was renamed or got a new topic: refresh the sidebar and
+        // patch both into an open channel header (patched rather than
+        // refetched, so its messages aren't reloaded)
         queryClient.invalidateQueries({ queryKey: ["channels"] });
-        queryClient.setQueryData<{ channel: { name: string } }>(
-          ["channel", data.channel_id],
-          (current) =>
-            current && data.channel_name
-              ? {
-                  ...current,
-                  channel: { ...current.channel, name: data.channel_name },
-                }
-              : current
+        queryClient.setQueryData<{
+          channel: { name: string; description?: string | null };
+        }>(["channel", data.channel_id], (current) =>
+          current && data.channel_name
+            ? {
+                ...current,
+                channel: {
+                  ...current.channel,
+                  name: data.channel_name,
+                  ...("channel_description" in data && {
+                    description: data.channel_description ?? null,
+                  }),
+                },
+              }
+            : current
         );
         notifySubscribers(data);
       } else if (
