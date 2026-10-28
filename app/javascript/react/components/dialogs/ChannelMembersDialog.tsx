@@ -13,6 +13,8 @@ import { channelsService } from "../../lib/services/channels";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
 import { OnlineDot } from "../ui/OnlineDot";
+import { StatusEmoji } from "../ui/StatusEmoji";
+import { CustomStatus } from "../../types";
 
 interface ChannelMembersDialogProps {
   isOpen: boolean;
@@ -26,16 +28,20 @@ interface MemberRowProps {
   name: string;
   email: string;
   online?: boolean;
+  status?: CustomStatus | null;
 }
 
-const MemberRow: React.FC<MemberRowProps> = ({ name, email, online }) => (
+const MemberRow: React.FC<MemberRowProps> = ({ name, email, online, status }) => (
   <li className="flex items-center gap-3 py-2">
     <div className="relative w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs shrink-0">
       {name.charAt(0).toUpperCase()}
       {online && <OnlineDot className="absolute -bottom-0.5 -right-0.5" />}
     </div>
     <div className="min-w-0">
-      <div className="text-sm font-medium text-gray-900 truncate">{name}</div>
+      <div className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
+        <span className="truncate">{name}</span>
+        <StatusEmoji status={status ?? null} />
+      </div>
       <div className="text-xs text-gray-500 truncate">{email}</div>
     </div>
   </li>
@@ -48,7 +54,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   onAddPeople,
 }) => {
   const { user } = useAuth();
-  const { isOnline } = usePresence();
+  const { isOnline, statusFor } = usePresence();
   // The endpoint lists everyone but the current user
   const { data: members = [], isLoading } = useQuery({
     queryKey: ["channelMembers", channelId],
@@ -86,6 +92,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
               name={`${user.name} (you)`}
               email={user.email}
               online={isOnline(user.id)}
+              status={statusFor(user.id)}
             />
           )}
           {members.map((member) => (
@@ -94,6 +101,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
               name={member.name}
               email={member.email}
               online={isOnline(member.id)}
+              status={statusFor(member.id)}
             />
           ))}
         </ul>

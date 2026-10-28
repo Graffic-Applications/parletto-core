@@ -6,6 +6,7 @@ import { usePresence } from "../../contexts/PresenceContext";
 import { User } from "../../types";
 import { Button } from "./Button";
 import { OnlineDot } from "./OnlineDot";
+import { StatusEmoji } from "./StatusEmoji";
 import { channelsService } from "../../lib/services/channels";
 
 interface UserPopoverProps {
@@ -21,7 +22,8 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
   const navigate = useNavigate();
   const { currentOrganization } = useOrganization();
   const { user: currentUser } = useAuth();
-  const { isOnline } = usePresence();
+  const { isOnline, statusFor } = usePresence();
+  const status = statusFor(user.id);
 
   // Don't show popover for current user
   const isCurrentUser = currentUser?.id === user.id;
@@ -194,9 +196,20 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="font-semibold text-gray-900 text-sm truncate">
-                {user.name}
+              <div className="flex items-center gap-1.5 font-semibold text-gray-900 text-sm">
+                <span className="truncate">{user.name}</span>
+                <StatusEmoji status={status} />
               </div>
+              {/* Screen readers already hear it from StatusEmoji */}
+              {status?.text && (
+                <div
+                  aria-hidden="true"
+                  className="text-gray-700 text-xs mt-1 break-words"
+                  data-testid="user-popover-status"
+                >
+                  {status.text}
+                </div>
+              )}
               {user.description && (
                 <div className="text-gray-600 text-xs mt-1 line-clamp-2">
                   {user.description}
