@@ -160,4 +160,3 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     assert linked.reload.has_link
   end
 end
-
