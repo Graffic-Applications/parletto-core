@@ -11,6 +11,7 @@ import {
   useQuickSwitcherShortcut,
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
+import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
@@ -83,6 +84,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   useQuickSwitcherShortcut(channelsNewPath);
   const shortcut = useQuickSwitcherShortcutHint();
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
+  // Shift+Esc or the organization menu clears every badge here (PCORE-207)
+  const markAllRead = useMarkAllRead(currentOrganization?.id, [
+    ...channels.map((channel) => channel.id),
+    ...directMessages.map((channel) => channel.id),
+  ]);
 
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
@@ -327,7 +333,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col md:flex-row">
-      <OrganizationsSidebar />
+      <OrganizationsSidebar
+        onMarkAllRead={
+          markAllRead.hasUnread ? markAllRead.markAllRead : undefined
+        }
+      />
+      <div role="status" className="sr-only">
+        {markAllRead.announcement}
+      </div>
       <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
         {/* Hide channel view on mobile when viewing thread */}
         <div

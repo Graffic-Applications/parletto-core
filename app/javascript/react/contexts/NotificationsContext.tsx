@@ -70,6 +70,7 @@ interface NotificationsContextType {
   unreadCounts: UnreadCounts;
   organizationCounts: OrganizationCounts;
   markAsRead: (channelId: number) => void;
+  markOrganizationRead: (organizationId: number, channelIds: number[]) => void;
   subscribe: (handler: NotificationHandler) => () => void;
 }
 
@@ -185,6 +186,24 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
+  // Clear an organization's badges once the server has marked it all read
+  // (PCORE-207). The unread_counts broadcast that follows agrees with this.
+  const markOrganizationRead = useCallback(
+    (organizationId: number, channelIds: number[]) => {
+      setUnreadCounts((counts) => {
+        const next = { ...counts };
+        channelIds.forEach((id) => {
+          if (next[id]) next[id] = 0;
+        });
+        return next;
+      });
+      setOrganizationCounts((counts) =>
+        counts[organizationId] ? { ...counts, [organizationId]: 0 } : counts
+      );
+    },
+    []
+  );
+
   // Set up single WebSocket subscription for the signed-in user.
   // The server rejects cable connections without a session, and a rejected
   // ActionCable consumer never reconnects. So only connect once a user is
@@ -240,6 +259,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         unreadCounts,
         organizationCounts,
         markAsRead,
+        markOrganizationRead,
         subscribe,
       }}
     >

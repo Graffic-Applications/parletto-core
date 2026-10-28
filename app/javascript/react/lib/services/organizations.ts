@@ -23,6 +23,10 @@ export const organizationsService = {
       }
     ),
 
+  // 204 No Content (PCORE-207)
+  markAllRead: (id: number) =>
+    api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
+
   switch: (id: number) =>
     api.patch<{ success: true; organization: Organization }>(
       `/api/v1/organizations/${id}/switch`
