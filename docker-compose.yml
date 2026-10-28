@@ -4,7 +4,9 @@
 services:
   web:
     # Prebuilt image of the newest release. `docker compose pull` upgrades it.
-    image: ghcr.io/grafficmedia/parletto-core:latest
+    # PARLETTO_IMAGE in .env changes it, e.g. parletto-core:staging so a source
+    # build doesn't take over the tag another install on this host uses.
+    image: ${PARLETTO_IMAGE:-ghcr.io/grafficmedia/parletto-core:latest}
     # In a checkout, `docker compose up --build` builds from source instead.
     build: .
     restart: unless-stopped
