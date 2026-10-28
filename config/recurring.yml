@@ -29,3 +29,7 @@ production:
   deliver_due_message_reminders:
     class: DeliverMessageRemindersJob
     schedule: every minute
+
+  send_due_scheduled_messages:
+    class: SendScheduledMessagesJob
+    schedule: every minute
