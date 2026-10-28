@@ -103,6 +103,8 @@ class AuthenticationTest < ApplicationSystemTestCase
 
     assert_current_path login_path
     assert_text "Your account has been deleted."
+    # Screen readers get the flash from a polite live region (PCORE-188).
+    assert_selector "[role=status]", text: "Your account has been deleted.", visible: :all
     assert @user.reload.deleted?
     assert_equal "Deleted user", @user.name
 
