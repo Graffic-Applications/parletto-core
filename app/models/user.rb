@@ -27,6 +27,7 @@ class User < ApplicationRecord
   has_many :mentions, dependent: :destroy
   has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
+  has_many :message_reminders, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
@@ -114,6 +115,7 @@ class User < ApplicationRecord
       sent_invitations.pending.destroy_all
       mentions.destroy_all
       saved_messages.destroy_all
+      message_reminders.destroy_all
       photo.purge if photo.attached?
 
       random_password = SecureRandom.base58(48)
