@@ -111,11 +111,15 @@ describe("Mark as read from a sidebar row", () => {
         </QueryClientProvider>
       );
     });
+    // Mark-reads wait for the subscription to be confirmed (PCORE-216)
+    act(() => notificationsCallbacks().connected());
   };
 
+  const notificationsCallbacks = () =>
+    create.mock.calls.find(([params]) => params.channel === "NotificationsChannel")[1];
+
   const receive = (data: Record<string, unknown>) => {
-    const call = create.mock.calls.find(([params]) => params.channel === "NotificationsChannel");
-    act(() => call[1].received(data));
+    act(() => notificationsCallbacks().received(data));
   };
 
   const row = (name: string) =>

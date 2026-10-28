@@ -6,7 +6,7 @@
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NotificationsProvider } from "../../../app/javascript/react/contexts/NotificationsContext";
+import { NotificationsProvider, useNotifications } from "../../../app/javascript/react/contexts/NotificationsContext";
 import { getConsumer, disconnectConsumer } from "../../../app/javascript/react/lib/actioncable";
 
 let mockUser: { id: number } | null = null;
@@ -225,6 +225,53 @@ describe("NotificationsProvider", () => {
         channel: { id: 7, name: "planning", description: null },
         messages: [{ id: 1 }],
       });
+    });
+  });
+
+  describe("markAsRead (PCORE-216)", () => {
+    let markAsRead: (channelId: number) => void;
+    const Grab = () => {
+      markAsRead = useNotifications().markAsRead;
+      return null;
+    };
+    const perform = jest.fn();
+
+    beforeEach(() => {
+      perform.mockReset();
+      create.mockReturnValue({ unsubscribe, perform });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <NotificationsProvider>
+              <Grab />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+    });
+
+    it("holds a mark-read sent before the subscription is confirmed until it is", () => {
+      markAsRead(7);
+      expect(perform).not.toHaveBeenCalled();
+
+      act(() => create.mock.calls[0][1].connected());
+
+      expect(perform).toHaveBeenCalledTimes(1);
+      expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 7 });
+    });
+
+    it("sends straight away once connected, and holds it again after a disconnect", () => {
+      const { connected, disconnected } = create.mock.calls[0][1];
+      act(() => connected());
+      markAsRead(7);
+      expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 7 });
+
+      act(() => disconnected());
+      markAsRead(8);
+      expect(perform).toHaveBeenCalledTimes(1);
+      act(() => connected());
+      expect(perform).toHaveBeenLastCalledWith("mark_as_read", { channel_id: 8 });
     });
   });
 });
