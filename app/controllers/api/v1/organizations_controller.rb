@@ -5,7 +5,7 @@ module Api
 
       before_action :require_login
       before_action :require_organization_creation_allowed, only: [ :create ]
-      before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role, :leave ]
+      before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role, :leave, :mark_all_read ]
 
       def index
         organizations = current_user.organizations.order(:name)
@@ -252,6 +252,27 @@ module Api
           success: true,
           message: "You've left #{@organization.name}."
         }
+      end
+
+      # Clears every unread badge the current user has in the organization:
+      # channels and DMs, and the threads in them (PCORE-207)
+      def mark_all_read
+        now = Time.current
+        channels = @organization.channels
+        current_user.channel_memberships.where(channel: channels)
+          .update_all(unread_count: 0, last_read_at: now, updated_at: now)
+        ThreadParticipation.where(user: current_user)
+          .where(root_message_id: Message.where(channel: channels).select(:id))
+          .update_all(unread_count: 0, last_read_at: now, updated_at: now)
+
+        # The same payload as marking one channel read, so every tab's badges follow
+        NotificationBroadcaster.deliver(user: current_user, payload: {
+          type: "unread_counts",
+          counts: current_user.unread_counts_for_channels,
+          organization_counts: current_user.unread_counts_for_organizations
+        })
+
+        head :no_content
       end
 
       def update_member_role
