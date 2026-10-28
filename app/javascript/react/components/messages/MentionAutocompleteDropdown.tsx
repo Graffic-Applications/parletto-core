@@ -2,23 +2,43 @@ import React from "react";
 import { createPortal } from "react-dom";
 import type { Member } from "../../lib/hooks/useMentionAutocomplete";
 
-interface MentionAutocompleteDropdownProps {
+/**
+ * A suggestion: a member, @channel/@here, a user group (PCORE-223) or a
+ * slash command (PCORE-224). Those with a hint show it after the name.
+ */
+export type SuggestionItem = Pick<Member, "id" | "name" | "hint" | "group"> & {
+  keyword?: string;
+  /** Shown after the name, e.g. "[text]" for a slash command */
+  args?: string;
+};
+
+interface MentionAutocompleteDropdownProps<T extends SuggestionItem> {
   isOpen: boolean;
   /** id of the listbox; the editor points aria-controls at it. */
   listboxId: string;
-  members: Member[];
+  members: T[];
   selectedIndex: number;
   position: { top: number; bottom: number; left: number; width: number } | null;
-  onSelectMember: (member: Member) => void;
+  onSelectMember: (member: T) => void;
+  /** Typed before each name with a hint: "@" or "/" */
+  trigger?: string;
+  ariaLabel?: string;
 }
 
 /** Stable id of a suggestion, for the editor's aria-activedescendant. */
-export const mentionOptionId = (listboxId: string, member: Member) =>
+export const mentionOptionId = (listboxId: string, member: SuggestionItem) =>
   `${listboxId}-option-${member.id}`;
 
-export const MentionAutocompleteDropdown: React.FC<
-  MentionAutocompleteDropdownProps
-> = ({ isOpen, listboxId, members, selectedIndex, position, onSelectMember }) => {
+export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
+  isOpen,
+  listboxId,
+  members,
+  selectedIndex,
+  position,
+  onSelectMember,
+  trigger = "@",
+  ariaLabel = "Mention suggestions",
+}: MentionAutocompleteDropdownProps<T>) => {
   if (!isOpen || !position) {
     return null;
   }
@@ -27,7 +47,7 @@ export const MentionAutocompleteDropdown: React.FC<
     <div
       id={listboxId}
       role="listbox"
-      aria-label="Mention suggestions"
+      aria-label={ariaLabel}
       className="fixed z-[9999] bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
       style={{
         bottom: `${position.bottom}px`,
@@ -55,9 +75,13 @@ export const MentionAutocompleteDropdown: React.FC<
               data-mention-keyword={member.keyword}
               data-mention-group={member.group}
             >
-              {member.keyword || member.group ? (
+              {member.hint ? (
                 <>
-                  <span>@{member.name}</span>
+                  <span>
+                    {trigger}
+                    {member.name}
+                    {member.args && ` ${member.args}`}
+                  </span>
                   <span
                     className={`ml-2 text-xs ${
                       isSelected ? "text-off-white/80" : "text-gray-500"

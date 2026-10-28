@@ -17,7 +17,20 @@ export interface UseMessageSubmissionOptions {
   // Return true when the error has been dealt with, to skip the error toast
   onError?: (error: unknown) => boolean | void;
   enabled?: boolean;
+  /**
+   * Sees the message before it is sent, for slash commands (PCORE-224): return
+   * { send } with the HTML to send instead, or { handled } when there is
+   * nothing to send. A handled command clears the composer and runs onSuccess
+   * when it worked, and leaves the text in place when it didn't.
+   */
+  intercept?: (message: {
+    html: string;
+    /** The editor's plain text, untrimmed */
+    text: string;
+  }) => Promise<InterceptResult> | InterceptResult;
 }
+
+export type InterceptResult = { send: string } | { handled: boolean };
 
 export interface SubmitOverrides {
   // Sends the content another way, e.g. "Send later"; defaults to onSubmit
@@ -45,6 +58,7 @@ export function useMessageSubmission({
   onSuccess,
   onError,
   enabled = true,
+  intercept,
 }: UseMessageSubmissionOptions): UseMessageSubmissionReturn {
   const clearEditor = useCallback(() => {
     const editor = formRef.current?.querySelector(
@@ -119,6 +133,30 @@ export function useMessageSubmission({
       return;
     }
 
+    // Slash commands apply to sending now, not to "Send later"
+    let content = trimmedHtml;
+    if (intercept && !overrides?.onSubmit) {
+      // A command may wait on the API; a second Enter meanwhile is ignored
+      syncingRef.current = true;
+      let outcome: InterceptResult;
+      try {
+        outcome = await intercept({
+          html: trimmedHtml,
+          text: editor.editor.getDocument().toString(),
+        });
+      } finally {
+        syncingRef.current = false;
+      }
+      if ("handled" in outcome) {
+        if (outcome.handled) {
+          clearEditor();
+          onSuccess?.();
+        }
+        return;
+      }
+      content = outcome.send;
+    }
+
     // Store content before clearing in case we need to restore on error
     const hiddenInput = form.querySelector(
       'input[name="message[content]"]'
@@ -129,7 +167,7 @@ export function useMessageSubmission({
     clearEditor();
 
     try {
-      const result = await (overrides?.onSubmit ?? onSubmit)(trimmedHtml);
+      const result = await (overrides?.onSubmit ?? onSubmit)(content);
 
       if (result.success) {
         if (result.redirect_url) {
@@ -155,6 +193,7 @@ export function useMessageSubmission({
     onSubmit,
     onSuccess,
     onError,
+    intercept,
     clearEditor,
     restoreEditor,
   ]);

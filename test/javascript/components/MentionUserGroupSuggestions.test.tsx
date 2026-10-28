@@ -23,6 +23,9 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => ({
   }),
   useTrixAutoResize: jest.fn(),
   useTrixMobileKeyboard: jest.fn(),
+  useSlashCommandAutocomplete: jest.requireActual(
+    "../../../app/javascript/react/lib/hooks/useSlashCommandAutocomplete"
+  ).useSlashCommandAutocomplete,
   useMentionAutocomplete: jest.requireActual(
     "../../../app/javascript/react/lib/hooks/useMentionAutocomplete"
   ).useMentionAutocomplete,

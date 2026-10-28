@@ -4,12 +4,12 @@ import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { isStatusActive } from "../../contexts/PresenceContext";
 import { usersService } from "../../lib/services/users";
+import { DEFAULT_STATUS_EMOJI as DEFAULT_EMOJI } from "../../lib/utils/slashCommands";
 
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
 export const STATUS_TEXT_MAX = 100;
-const DEFAULT_EMOJI = "💬";
 
 export type StatusExpiry =
   | "never"

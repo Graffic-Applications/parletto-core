@@ -344,6 +344,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         organizationId={organizationId}
         channelArchived={false}
         ariaLabel={dmComposerLabel(selectedMembers)}
+        isDirectMessage
         onMessageSent={onMessageSent}
         onEditLast={onEditLast}
       />
