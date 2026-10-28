@@ -17,6 +17,7 @@ class Message < ApplicationRecord
   has_one :link_preview, dependent: :destroy
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
+  has_many :message_reminders, dependent: :destroy
 
   validate :content_presence_and_length
   validate :attachments_finished_uploading

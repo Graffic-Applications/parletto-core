@@ -165,6 +165,9 @@ Rails.application.routes.draw do
       get "saved_messages", to: "saved_messages#index"
       post "messages/:message_id/save", to: "saved_messages#create", as: :save_message
       delete "messages/:message_id/save", to: "saved_messages#destroy"
+      # "Remind me about this", private to the current user (PCORE-217)
+      resources :message_reminders, only: [ :index, :destroy ]
+      post "messages/:message_id/reminders", to: "message_reminders#create", as: :remind_message
       get "messages/search", to: "message_search#index", as: :message_search
       get "dashboard", to: "dashboard#show"
     end

@@ -18,6 +18,7 @@ import {
   SavedMessagesProvider,
   useSavedMessages,
 } from "../../contexts/SavedMessagesContext";
+import { MessageRemindersProvider } from "../../contexts/MessageRemindersContext";
 import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
@@ -39,6 +40,8 @@ interface LayoutProps {
 // The saved messages belong to the organization's pages: the sidebar counts
 // them and every message's menu can save one (PCORE-206). So does presence:
 // the sidebar, members dialog and user popovers show who is online (PCORE-201).
+// And reminders: set from a message's menu, listed on the Saved page and shown
+// as a toast when due, on any of its pages (PCORE-217).
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization } = useOrganization();
 
@@ -46,9 +49,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <SavedMessagesProvider organizationId={currentOrganization.id}>
-      <PresenceProvider organizationId={currentOrganization.id}>
-        <LayoutContent>{children}</LayoutContent>
-      </PresenceProvider>
+      <MessageRemindersProvider organizationId={currentOrganization.id}>
+        <PresenceProvider organizationId={currentOrganization.id}>
+          <LayoutContent>{children}</LayoutContent>
+        </PresenceProvider>
+      </MessageRemindersProvider>
     </SavedMessagesProvider>
   );
 };
