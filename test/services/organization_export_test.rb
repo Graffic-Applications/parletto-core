@@ -133,6 +133,13 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_not_includes export_json, "png bytes"
   end
 
+  # PCORE-206: saved messages are private to each user
+  test "leaves out saved messages" do
+    SavedMessage.create!(user: @user, message: @public_message)
+
+    assert_not_includes export_json, "saved"
+  end
+
   test "filename has the slug and today's date" do
     travel_to Time.zone.local(2026, 10, 28, 12) do
       assert_equal "parletto-#{@organization.slug}-2026-10-28.json", exporter.filename

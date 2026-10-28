@@ -79,6 +79,7 @@ Rails.application.routes.draw do
     get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
     get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
     get "mentions", to: "mentions#index", as: "organization_mentions"
+    get "saved", to: "saved_messages#index", as: "organization_saved_messages"
   end
 
   # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
@@ -159,6 +160,10 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
+      # Saved messages, private to the current user (PCORE-206)
+      get "saved_messages", to: "saved_messages#index"
+      post "messages/:message_id/save", to: "saved_messages#create", as: :save_message
+      delete "messages/:message_id/save", to: "saved_messages#destroy"
       get "messages/search", to: "message_search#index", as: :message_search
       get "dashboard", to: "dashboard#show"
     end

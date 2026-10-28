@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_28_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_28_180000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -222,6 +222,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_120000) do
     t.index ["user_id"], name: "index_reactions_on_user_id"
   end
 
+  create_table "saved_messages", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "message_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id"], name: "index_saved_messages_on_message_id"
+    t.index ["user_id", "message_id"], name: "index_saved_messages_on_user_id_and_message_id", unique: true
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -286,6 +295,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_120000) do
   add_foreign_key "polls", "messages", on_delete: :cascade
   add_foreign_key "reactions", "messages"
   add_foreign_key "reactions", "users"
+  add_foreign_key "saved_messages", "messages"
+  add_foreign_key "saved_messages", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
