@@ -14,11 +14,16 @@ export interface MessageSearchResult {
   user: { id: number; name: string };
 }
 
-// The in:/from: filters the server found in the query (PCORE-200). A channel
-// that matches none of the user's channels has a null id.
+// The filters the server found in the query (PCORE-200, PCORE-205). A channel
+// that matches none of the user's channels has a null id. `dm` is the name
+// from `in:@name`; dates are YYYY-MM-DD.
 export interface MessageSearchFilters {
   channel: { id: number | null; name: string } | null;
+  dm?: string | null;
   from: string | null;
+  before?: string | null;
+  after?: string | null;
+  has_link?: boolean;
 }
 
 export interface MessageSearchResponse {
@@ -30,10 +35,21 @@ export interface MessageSearchResponse {
   next_before: string | null;
 }
 
+// The browser's time zone, so before:/after: days start at local midnight
+const timeZone = (): string | undefined => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export const messageSearchService = {
-  search: (query: string, before?: string) =>
-    api.get<MessageSearchResponse>(
-      '/api/v1/messages/search',
-      before ? { q: query, before } : { q: query }
-    ),
+  search: (query: string, before?: string) => {
+    const params: Record<string, string> = { q: query };
+    if (before) params.before = before;
+    const tz = timeZone();
+    if (tz) params.tz = tz;
+    return api.get<MessageSearchResponse>('/api/v1/messages/search', params);
+  },
 };

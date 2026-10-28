@@ -133,4 +133,31 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     cdp("Emulation.clearDeviceMetricsOverride")
     cdp("Emulation.setTouchEmulationEnabled", enabled: false)
   end
+
+  # PCORE-205
+  test "the focused box lists the filters, and has:link with a date narrows the matches" do
+    linked = Message.create!(user: @user, channel: @channel, content: %(<div>Offsite venue <a href="https://example.com/venue">map</a></div>))
+    visit organization_organization_root_path(@organization)
+
+    find_field("Search messages (in:, from:)").click
+    within("[aria-label='Search filters help']") do
+      assert_text "has:link"
+      assert_text "messages with a link"
+      assert_text "in your DMs with someone"
+    end
+
+    fill_in "Search messages (in:, from:)", with: "offsite has:link after:2020-01-01"
+    assert_no_selector "[aria-label='Search filters help']"
+    within("[aria-label='Message search results']") do
+      within("[aria-label='Search filters']") do
+        assert_text "has link"
+        assert_text "after 2020-01-01"
+      end
+      assert_text "Offsite venue map"
+      assert_no_text "Kickoff agenda for the offsite"
+      assert_no_text "Offsite moved to Thursday"
+    end
+    assert linked.reload.has_link
+  end
 end
+
