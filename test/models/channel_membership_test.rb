@@ -55,4 +55,39 @@ class ChannelMembershipTest < ActiveSupport::TestCase
     assert_equal 0, membership.unread_count
     assert_not_nil membership.last_read_at
   end
+
+  test "mark_unread_from! moves the read point before the message and counts it and the later ones from others" do
+    other = create_user("test2-channel-membership@example.com", "Test User Two")
+    membership = ChannelMembership.create!(user: @user, channel: @channel)
+    @created_objects << membership
+    ChannelMembership.create!(user: other, channel: @channel)
+
+    first = travel_to(3.minutes.ago) { Message.create!(user: other, channel: @channel, content: "<div>first</div>") }
+    middle = travel_to(2.minutes.ago) { Message.create!(user: other, channel: @channel, content: "<div>middle</div>") }
+    travel_to(1.minute.ago) do
+      Message.create!(user: other, channel: @channel, content: "<div>reply</div>", thread_root: middle)
+      Message.create!(user: @user, channel: @channel, content: "<div>mine</div>")
+      Message.create!(user: other, channel: @channel, content: "<div>gone</div>", deleted_at: Time.current)
+      Message.create!(user: other, channel: @channel, content: "<div>last</div>")
+    end
+    membership.reload.mark_as_read!
+
+    membership.mark_unread_from!(middle)
+
+    membership.reload
+    # middle and last: not the reply, your own message or the deleted one
+    assert_equal 2, membership.unread_count
+    assert_operator membership.last_read_at, :<, middle.created_at.change(usec: 0)
+    assert_operator membership.last_read_at, :>=, first.created_at.change(usec: 0)
+  end
+
+  test "mark_unread_from! counts your own message when it is the one marked" do
+    membership = ChannelMembership.create!(user: @user, channel: @channel)
+    @created_objects << membership
+    mine = Message.create!(user: @user, channel: @channel, content: "<div>mine</div>")
+
+    membership.mark_unread_from!(mine)
+
+    assert_equal 1, membership.reload.unread_count
+  end
 end

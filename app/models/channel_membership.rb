@@ -14,4 +14,17 @@ class ChannelMembership < ApplicationRecord
       unread_count: 0
     )
   end
+
+  # "Mark unread" on a message (PCORE-225): the read point moves to just
+  # before it, and the count is that message plus the later ones from
+  # others. Read points are sent to the client to the second, so it goes
+  # back to the second before the message for the divider to land on it.
+  def mark_unread_from!(message)
+    later = channel.messages.not_deleted.where(thread_root_id: nil)
+      .where("messages.id > ?", message.id).where.not(user_id: user_id)
+    update!(
+      last_read_at: message.created_at.change(usec: 0) - 1.second,
+      unread_count: later.count + 1
+    )
+  end
 end

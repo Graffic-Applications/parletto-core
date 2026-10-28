@@ -180,7 +180,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const isOrganizationOwner = userRole === "owner";
     const { user: currentUser, issueAssetCookie } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
-    const { markAsRead } = useNotifications();
+    const { markAsRead, markUnread } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
     // The log mounts with its first page already in it, so only messages
     // added afterwards are announced; older pages are kept quiet
@@ -248,6 +248,23 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Subscribe to notifications
     useNotificationSubscription(handleNotification);
+
+    // "Mark unread" (PCORE-225): the divider moves above the message, and
+    // the channel stays unread while it is open
+    const handleMarkUnread = async (messageId: number) => {
+      try {
+        await markUnread(channelId, messageId);
+        setUnreadDivider({
+          messageId,
+          above: false,
+          newestId: messages[messages.length - 1]?.id,
+        });
+      } catch (error) {
+        if (!reportChannelNotFound(error, channelId)) {
+          handleApiError(error, "Failed to mark unread. Please try again.");
+        }
+      }
+    };
 
     const editLastOwnMessage = () => {
       const message = findLastEditableMessage(messages, currentUserId);
@@ -665,6 +682,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                       }
                     }
                   }}
+                  onMarkUnread={handleMarkUnread}
                   onReact={async (messageId, emoji) => {
                     try {
                       await toggleReaction(messageId, emoji);

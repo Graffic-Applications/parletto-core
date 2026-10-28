@@ -146,6 +146,7 @@ Rails.application.routes.draw do
             get :thread
             post :replies
             post :mark_read
+            post :mark_unread
             patch "thread/mute", to: "messages#toggle_thread_mute"
             post :reactions
             delete "reactions/:emoji", to: "messages#destroy_reaction", constraints: { emoji: /[^\/]+/ }

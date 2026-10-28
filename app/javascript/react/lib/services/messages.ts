@@ -71,6 +71,12 @@ export const messagesService = {
       `/api/v1/channels/${channelId}/messages/${messageId}/mark_read`
     ),
 
+  // "Mark unread" from a channel message on (PCORE-225)
+  markUnread: (channelId: number, messageId: number) =>
+    api.post<{ success: true; unread_count: number; last_read_at: string }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/mark_unread`
+    ),
+
   toggleThreadMute: (channelId: number, messageId: number) =>
     api.patch<{ success: true; muted: boolean }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/thread/mute`
