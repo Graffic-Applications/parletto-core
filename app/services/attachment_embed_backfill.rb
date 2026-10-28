@@ -35,8 +35,9 @@ class AttachmentEmbedBackfill
       result.rich_texts += 1 if relinked
     end
 
-    log "Relinked #{result.attachments} attachments in #{result.rich_texts} rich texts " \
-      "(#{result.unmatched} attachments matched no file)"
+    log "Relinked #{result.attachments} #{"attachment".pluralize(result.attachments)} " \
+      "in #{result.rich_texts} #{"rich text".pluralize(result.rich_texts)} " \
+      "(#{result.unmatched} #{"attachment".pluralize(result.unmatched)} matched no file)"
     result
   end
 

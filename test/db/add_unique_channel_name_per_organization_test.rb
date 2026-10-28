@@ -59,6 +59,16 @@ class AddUniqueChannelNamePerOrganizationTest < ActiveSupport::TestCase
     assert_equal "Release planning (2)", second.reload.name
   end
 
+  test "logs how many names it renamed, in the singular for one" do
+    insert_channel("Design")
+    insert_channel("Design")
+
+    migration = AddUniqueChannelNamePerOrganization.new
+    out, = capture_io { migration.up }
+
+    assert_match(/Renamed 1 duplicate channel name$/, out)
+  end
+
   test "keeps a suffixed name within 100 characters" do
     insert_channel("a" * 100)
     long = insert_channel("A" * 100)

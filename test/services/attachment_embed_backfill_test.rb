@@ -17,11 +17,13 @@ class AttachmentEmbedBackfillTest < ActiveSupport::TestCase
     message = post_old_attachment(blob, sgid: blob.to_sgid.to_s)
     assert_empty message.content.embeds
 
-    AttachmentEmbedBackfill.run
+    logged = []
+    AttachmentEmbedBackfill.run(logger: ->(line) { logged << line })
 
     rich_text = message.reload.content
     assert_equal [ blob ], rich_text.embeds.map(&:blob)
     assert_equal [ blob ], rich_text.body.attachables
+    assert_equal [ "Relinked 1 attachment in 1 rich text (0 attachments matched no file)" ], logged
   end
 
   test "relinks an attachment by its url once the old sgid has expired" do
