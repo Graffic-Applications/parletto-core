@@ -31,4 +31,26 @@ namespace :parletto do
     puts "Send them this link to choose a new password. It works once and expires in #{expires_in}:"
     puts link
   end
+
+  namespace :import do
+    # PCORE-208. All the work is in SlackImport; see docs/slack-import.md.
+    desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export]"
+    task :slack, [ :org_slug, :path ] => :environment do |_task, args|
+      usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"'
+      abort usage if args[:org_slug].blank? || args[:path].blank?
+
+      organization = Organization.find_by(slug: args[:org_slug])
+      abort "No organization with slug #{args[:org_slug]}." unless organization
+
+      begin
+        import = SlackImport.new(organization: organization, path: args[:path]).run
+      rescue SlackImport::Error => e
+        abort e.message
+      end
+
+      puts "Imported #{args[:path]} into #{organization.name}."
+      puts import.summary
+      abort "Some channels were not imported, see above." if import.channel_errors.any?
+    end
+  end
 end

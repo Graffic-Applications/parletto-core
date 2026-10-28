@@ -1,0 +1,23 @@
+[
+  {
+    "type": "message",
+    "ts": "1709380000.000300",
+    "user": "U002",
+    "text": "Shipping `v1.2` today"
+  },
+  {
+    "type": "message",
+    "subtype": "bot_message",
+    "ts": "1709380100.000400",
+    "bot_id": "B001",
+    "username": "deploybot",
+    "text": "Deployed v1.2 to production"
+  },
+  {
+    "type": "message",
+    "ts": "1709380200.000500",
+    "user": "U001",
+    "text": "",
+    "files": [{ "id": "F001", "name": "notes.pdf" }]
+  }
+]
