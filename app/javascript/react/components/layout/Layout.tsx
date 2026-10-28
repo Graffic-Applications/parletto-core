@@ -12,6 +12,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
@@ -31,7 +32,10 @@ import {
   Lock,
   Plus,
   Search,
+  Star,
+  StarOff,
 } from "lucide-react";
+import { Channel } from "../../types";
 
 interface LayoutProps {
   children: ReactNode;
@@ -105,18 +109,33 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...directMessages.map((channel) => channel.id),
   ]);
 
-  // Right click or long press on a row with unread offers "Mark as read",
-  // the same mark_as_read as opening the channel (PCORE-215)
-  const markAsReadMenu = (channelId: number, unreadCount: number) =>
-    unreadCount > 0
+  const starChannel = useStarChannel();
+
+  // Right click or long press on a row offers "Mark as read" while it has
+  // unread, the same mark_as_read as opening the channel (PCORE-215), and
+  // "Star" or "Unstar" (PCORE-221)
+  const rowMenu = (channel: Channel, unreadCount: number) => [
+    ...(unreadCount > 0
       ? [
           {
             label: "Mark as read",
             icon: CheckCheck,
-            onSelect: () => markAsRead(channelId),
+            onSelect: () => markAsRead(channel.id),
           },
         ]
-      : undefined;
+      : []),
+    channel.starred
+      ? {
+          label: "Unstar",
+          icon: StarOff,
+          onSelect: () => starChannel(channel.id, false),
+        }
+      : {
+          label: "Star",
+          icon: Star,
+          onSelect: () => starChannel(channel.id, true),
+        },
+  ];
 
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
@@ -149,7 +168,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
-      menuItems: markAsReadMenu(channel.id, unreadCount),
+      menuItems: rowMenu(channel, unreadCount),
     };
   });
 
@@ -184,9 +203,20 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
-      menuItems: markAsReadMenu(channel.id, unreadCount),
+      menuItems: rowMenu(channel, unreadCount),
     };
   });
+
+  // Starred rows move to their own section above Channels and Direct
+  // messages, channels first, each keeping its badge and menu (PCORE-221)
+  const starredItems = [
+    ...channelItems.filter((_, i) => channels[i].starred),
+    ...dmItems.filter((_, i) => directMessages[i].starred),
+  ];
+  const unstarredChannelItems = channelItems.filter(
+    (_, i) => !channels[i].starred
+  );
+  const unstarredDmItems = dmItems.filter((_, i) => !directMessages[i].starred);
 
   const config: SidebarConfig = {
     navLabel: "Channels and direct messages",
@@ -254,6 +284,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           },
         ],
       },
+      ...(starredItems.length > 0
+        ? [{ title: "Starred", items: starredItems }]
+        : []),
       {
         title: "Channels",
         headerAction: (
@@ -281,7 +314,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             <LoadingSpinner text="Loading..." size="sm" />
           </div>
         ) : undefined,
-        items: channelsLoading ? undefined : channelItems,
+        items: channelsLoading ? undefined : unstarredChannelItems,
         empty:
           !channelsLoading && channels.length === 0 ? (
             <div className="px-4 py-2 text-center text-gray-500">
@@ -310,7 +343,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         loading: dmsLoading ? (
           <div className="px-4 py-2 text-gray-500 text-sm">Loading...</div>
         ) : undefined,
-        items: dmsLoading ? undefined : dmItems,
+        items: dmsLoading ? undefined : unstarredDmItems,
         empty:
           !dmsLoading && directMessages.length === 0 ? (
             <div className="px-4 py-2 text-gray-400 text-sm">No recent DMs</div>

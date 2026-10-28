@@ -12,6 +12,7 @@ import { useNotifications } from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { useReadMarker } from "../../lib/hooks/useReadMarker";
+import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
@@ -109,6 +110,8 @@ const ChannelShowPageContent: React.FC = () => {
   const channelNotFound = isNotFoundError(channelError);
   const channel = channelNotFound ? undefined : channelData?.channel;
   const isMuted = channel?.membership?.muted ?? false;
+  const isStarred = channel?.starred ?? false;
+  const starChannel = useStarChannel();
 
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
@@ -380,6 +383,8 @@ const ChannelShowPageContent: React.FC = () => {
           }}
           pinnedCount={channelPins?.pins.length ?? 0}
           isMuted={isMuted}
+          onToggleStar={() => starChannel(channelId, !isStarred)}
+          isStarred={isStarred}
           canDelete={canDelete}
           onBack={() => {
             navigate(organizationId ? `/organizations/${organizationId}` : "/");

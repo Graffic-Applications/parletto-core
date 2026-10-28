@@ -81,6 +81,13 @@ export const channelsService = {
       `/api/v1/channels/${id}/toggle_mute`
     ),
 
+  // Stars or unstars it for the current user only (PCORE-221)
+  star: (id: number, starred: boolean) =>
+    api.patch<{ success: true; starred: boolean }>(
+      `/api/v1/channels/${id}/star`,
+      { starred }
+    ),
+
   members: (id: number) =>
     api.get<Array<{ id: number; name: string; email: string }>>(
       `/api/v1/channels/${id}/members`

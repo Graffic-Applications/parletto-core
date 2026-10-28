@@ -13,6 +13,7 @@ import {
   Pencil,
   Pin,
   Search,
+  Star,
 } from "lucide-react";
 import { Channel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -35,6 +36,9 @@ interface HeaderProps {
   // Opens the sidebar message search with in:<channel> filled in
   onSearchInChannel?: () => void;
   isMuted?: boolean;
+  // Stars or unstars it for the current user; isStarred fills the star
+  onToggleStar?: () => void;
+  isStarred?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
 }
@@ -76,12 +80,17 @@ export const Header: React.FC<HeaderProps> = ({
   pinnedCount = 0,
   onSearchInChannel,
   isMuted = false,
+  onToggleStar,
+  isStarred = false,
   canDelete = false,
   onBack,
 }) => {
   const isDM = channel.kind === "direct_message";
   const isPrivate = channel.kind === "private_channel";
   const topic = channel.description ?? "";
+  const starLabel = `${isStarred ? "Unstar" : "Star"} ${
+    isDM ? "direct message" : "channel"
+  }`;
 
   return (
     <div className="bg-white text-gray-900 px-4 py-1.5 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
@@ -142,6 +151,23 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
       </div>
       <div className="flex items-center gap-2 shrink-0">
+        {onToggleStar && (
+          <button
+            type="button"
+            onClick={onToggleStar}
+            aria-pressed={isStarred}
+            className={`inline-flex items-center justify-center rounded px-2 py-1.5 min-h-11 min-w-11 md:min-h-0 md:min-w-0 hover:bg-gray-50 cursor-pointer transition-colors ${
+              isStarred
+                ? "text-parletto-plum"
+                : "text-gray-500 hover:text-parletto-plum"
+            }`}
+            title={starLabel}
+            aria-label={starLabel}
+            data-testid="channel-star"
+          >
+            <Star className={`w-4 h-4 ${isStarred ? "fill-current" : ""}`} />
+          </button>
+        )}
         {onShowPinned && (
           <button
             type="button"
