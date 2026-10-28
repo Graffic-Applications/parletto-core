@@ -21,7 +21,16 @@ import {
 import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
-import { AtSign, Bookmark, Hash, House, Lock, Plus, Search } from "lucide-react";
+import {
+  AtSign,
+  Bookmark,
+  CheckCheck,
+  Hash,
+  House,
+  Lock,
+  Plus,
+  Search,
+} from "lucide-react";
 
 interface LayoutProps {
   children: ReactNode;
@@ -55,7 +64,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
-  const { unreadCounts, organizationCounts } = useNotifications();
+  const { unreadCounts, organizationCounts, markAsRead } = useNotifications();
   const { isOnline, statusFor } = usePresence();
   const totalUnread = Object.values(organizationCounts).reduce(
     (sum, count) => sum + count,
@@ -91,6 +100,19 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...directMessages.map((channel) => channel.id),
   ]);
 
+  // Right click or long press on a row with unread offers "Mark as read",
+  // the same mark_as_read as opening the channel (PCORE-215)
+  const markAsReadMenu = (channelId: number, unreadCount: number) =>
+    unreadCount > 0
+      ? [
+          {
+            label: "Mark as read",
+            icon: CheckCheck,
+            onSelect: () => markAsRead(channelId),
+          },
+        ]
+      : undefined;
+
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
@@ -122,6 +144,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+      menuItems: markAsReadMenu(channel.id, unreadCount),
     };
   });
 
@@ -156,6 +179,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+      menuItems: markAsReadMenu(channel.id, unreadCount),
     };
   });
 

@@ -1,7 +1,9 @@
-import React, { ReactNode, useState, useEffect } from "react";
+import React, { ReactNode, useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
+import { useLongPress } from "../../lib/hooks/useLongPress";
+import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
 
 export interface SidebarNavItem {
   icon: React.ComponentType<{ className?: string }> | ReactNode;
@@ -16,6 +18,9 @@ export interface SidebarNavItem {
   badgeLabel?: { one: string; other: string };
   // Only on phones (hidden from md up)
   mobileOnly?: boolean;
+  // Opened by a right click or a long press on the row, e.g. "Mark as read"
+  // (PCORE-215). Without items the row keeps the browser's own menu.
+  menuItems?: SidebarRowMenuItem[];
 }
 
 export interface SidebarSection {
@@ -215,55 +220,117 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 function SectionItems({ items }: { items: SidebarNavItem[] }) {
   const location = useLocation();
 
-  const renderIcon = (icon: SidebarNavItem["icon"], className: string) => {
-    if (React.isValidElement(icon)) {
-      return icon;
-    }
-    // It's a component type
-    const IconComponent = icon as React.ComponentType<{ className?: string }>;
-    return <IconComponent className={className} />;
-  };
   return (
     <ul className="space-y-1 flex-1">
-      {items.map((item) => {
-        const isActive = item.isActive(location.pathname);
-        return (
-          <li key={item.to} className={item.mobileOnly ? "md:hidden" : undefined}>
-            <Link
-              to={item.to}
-              aria-current={isActive ? "page" : undefined}
-              className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
-                isActive
-                  ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
-                  : "text-gray-700 hover:bg-gray-50"
-              }`}
-            >
-              {renderIcon(item.icon, "w-5 h-5 mr-3")}
-              {item.label}
-              {item.afterLabel}
-              {item.badge !== undefined && (
-                <span
-                  className={`${
-                    item.badgeLabel
-                      ? "bg-gray-200 text-gray-700"
-                      : "bg-parletto-plum text-off-white"
-                  } text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2`}
-                >
-                  {typeof item.badge === "number" && item.badge > 99
-                    ? "99+"
-                    : item.badge}
-                  <span className="sr-only">
-                    {" "}
-                    {item.badge === 1
-                      ? item.badgeLabel?.one ?? "unread message"
-                      : item.badgeLabel?.other ?? "unread messages"}
-                  </span>
-                </span>
-              )}
-            </Link>
-          </li>
-        );
-      })}
+      {items.map((item) => (
+        <SidebarRow
+          key={item.to}
+          item={item}
+          isActive={item.isActive(location.pathname)}
+        />
+      ))}
     </ul>
+  );
+}
+
+const renderIcon = (icon: SidebarNavItem["icon"], className: string) => {
+  if (React.isValidElement(icon)) {
+    return icon;
+  }
+  // It's a component type
+  const IconComponent = icon as React.ComponentType<{ className?: string }>;
+  return <IconComponent className={className} />;
+};
+
+function SidebarRow({
+  item,
+  isActive,
+}: {
+  item: SidebarNavItem;
+  isActive: boolean;
+}) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const hasMenu = !!item.menuItems?.length;
+
+  // Phones: a long press opens the menu, and the tap that follows is swallowed
+  // so it doesn't also open the channel
+  const longPress = useLongPress({
+    onLongPress: (e) => {
+      const point = "touches" in e ? e.touches[0] : e;
+      if (point) setMenuAt({ x: point.clientX, y: point.clientY });
+    },
+  });
+
+  const menuHandlers = hasMenu
+    ? {
+        onTouchStart: longPress.onTouchStart,
+        onTouchEnd: longPress.onTouchEnd,
+        onTouchCancel: longPress.onTouchCancel,
+        onTouchMove: longPress.onTouchMove,
+        onContextMenu: (e: React.MouseEvent) => {
+          e.preventDefault();
+          // The context menu key (or Shift+F10) has no pointer: open below the row
+          if (e.clientX === 0 && e.clientY === 0 && linkRef.current) {
+            const rect = linkRef.current.getBoundingClientRect();
+            setMenuAt({ x: rect.left + 16, y: rect.bottom });
+          } else {
+            setMenuAt({ x: e.clientX, y: e.clientY });
+          }
+        },
+      }
+    : {};
+
+  return (
+    <li className={item.mobileOnly ? "md:hidden" : undefined}>
+      <Link
+        ref={linkRef}
+        to={item.to}
+        aria-current={isActive ? "page" : undefined}
+        className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
+          isActive
+            ? "bg-parletto-plum/10 text-parletto-plum border-r-2 border-parletto-plum font-semibold"
+            : "text-gray-700 hover:bg-gray-50"
+        } ${
+          // Keep a long press from selecting text or opening the iOS link preview
+          hasMenu ? "pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]" : ""
+        }`}
+        {...menuHandlers}
+      >
+        {renderIcon(item.icon, "w-5 h-5 mr-3")}
+        {item.label}
+        {item.afterLabel}
+        {item.badge !== undefined && (
+          <span
+            className={`${
+              item.badgeLabel
+                ? "bg-gray-200 text-gray-700"
+                : "bg-parletto-plum text-off-white"
+            } text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2`}
+          >
+            {typeof item.badge === "number" && item.badge > 99
+              ? "99+"
+              : item.badge}
+            <span className="sr-only">
+              {" "}
+              {item.badge === 1
+                ? item.badgeLabel?.one ?? "unread message"
+                : item.badgeLabel?.other ?? "unread messages"}
+            </span>
+          </span>
+        )}
+      </Link>
+      {hasMenu && menuAt && (
+        <SidebarRowMenu
+          label={`${item.label} options`}
+          items={item.menuItems!}
+          position={menuAt}
+          onClose={(restoreFocus) => {
+            setMenuAt(null);
+            if (restoreFocus) linkRef.current?.focus();
+          }}
+        />
+      )}
+    </li>
   );
 }

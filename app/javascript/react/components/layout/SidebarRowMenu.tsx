@@ -1,0 +1,116 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+export interface SidebarRowMenuItem {
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  onSelect: () => void;
+}
+
+interface SidebarRowMenuProps {
+  // Accessible name of the menu, e.g. "general options"
+  label: string;
+  items: SidebarRowMenuItem[];
+  // Where the right click or long press happened, in viewport pixels
+  position: { x: number; y: number };
+  // restoreFocus: put focus back on the row (Escape or an item chosen)
+  onClose: (restoreFocus: boolean) => void;
+}
+
+// Keeps the menu this far from the viewport edges
+const EDGE = 8;
+
+// The menu a sidebar row opens on right click or long press (PCORE-215).
+// Rendered into <body>: the sidebar is transformed while it slides, which
+// would make a fixed element inside it position relative to the sidebar.
+export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
+  label,
+  items,
+  position,
+  onClose,
+}) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<React.CSSProperties>({
+    left: position.x,
+    top: position.y,
+  });
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Keep the whole menu on screen, e.g. a long press near the bottom of a phone
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    const { width, height } = menu.getBoundingClientRect();
+    setStyle({
+      left: Math.max(EDGE, Math.min(position.x, window.innerWidth - width - EDGE)),
+      top: Math.max(EDGE, Math.min(position.y, window.innerHeight - height - EDGE)),
+    });
+  }, [position.x, position.y]);
+
+  useEffect(() => {
+    menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
+
+    const isOutside = (e: Event) =>
+      !menuRef.current?.contains(e.target as Node | null);
+    const closeOnOutside = (e: Event) => {
+      if (isOutside(e)) onCloseRef.current(false);
+    };
+    const closeOnKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current(true);
+      } else if (e.key === "Tab") {
+        onCloseRef.current(false);
+      }
+    };
+    const close = () => onCloseRef.current(false);
+
+    document.addEventListener("mousedown", closeOnOutside, true);
+    document.addEventListener("touchstart", closeOnOutside, true);
+    document.addEventListener("keydown", closeOnKey, true);
+    // A scroll would leave the menu behind its row
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside, true);
+      document.removeEventListener("touchstart", closeOnOutside, true);
+      document.removeEventListener("keydown", closeOnKey, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={label}
+      data-sidebar-row-menu
+      style={style}
+      className="fixed z-50 min-w-48 py-1 bg-white border border-gray-200 rounded-lg shadow-lg"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              item.onSelect();
+              onClose(true);
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm text-gray-700 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+          >
+            {Icon && <Icon className="w-4 h-4 text-gray-500" />}
+            {item.label}
+          </button>
+        );
+      })}
+    </div>,
+    document.body
+  );
+};
