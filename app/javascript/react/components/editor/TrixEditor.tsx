@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useContext, useRef } from "react";
 import {
   useMentionAutocomplete,
   useTrixAutoResize,
@@ -14,6 +14,7 @@ import {
   mentionOptionId,
 } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
+import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 
 interface TrixEditorProps {
@@ -143,12 +144,14 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   });
 
   // Mention autocomplete
+  const offerMentionKeywords = useContext(ChannelMentionKeywordsContext);
   const mentionAutocomplete = useMentionAutocomplete({
     membersUrl:
       mentionMembersUrl ||
       (channelId ? `/api/v1/channels/${channelId}/members` : ""),
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     enabled: !disabled && !!(mentionMembersUrl || channelId),
+    offerKeywords: offerMentionKeywords,
   });
 
   // The editor acts as the combobox for the suggestion list: while the list

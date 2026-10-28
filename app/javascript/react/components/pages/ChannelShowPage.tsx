@@ -22,6 +22,7 @@ import {
   ChannelPinsProvider,
   useChannelPins,
 } from "../../contexts/ChannelPinsContext";
+import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
@@ -338,186 +339,190 @@ const ChannelShowPageContent: React.FC = () => {
   }
 
   return (
-    <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
-      {channel.archived && (
-        <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-yellow-600">📦</span>
-            <span className="text-sm text-yellow-800">
-              This channel was archived
-            </span>
+    <ChannelMentionKeywordsContext.Provider
+      value={channel.kind !== "direct_message"}
+    >
+      <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
+        {channel.archived && (
+          <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="text-yellow-600">📦</span>
+              <span className="text-sm text-yellow-800">
+                This channel was archived
+              </span>
+            </div>
+            <button
+              onClick={() => unarchiveMutation.mutate()}
+              disabled={unarchiveMutation.isPending}
+              className="text-sm font-medium text-yellow-800 hover:text-yellow-900 underline disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {unarchiveMutation.isPending ? "Unarchiving..." : "Undo"}
+            </button>
           </div>
-          <button
-            onClick={() => unarchiveMutation.mutate()}
-            disabled={unarchiveMutation.isPending}
-            className="text-sm font-medium text-yellow-800 hover:text-yellow-900 underline disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {unarchiveMutation.isPending ? "Unarchiving..." : "Undo"}
-          </button>
-        </div>
-      )}
-      <Header
-        channel={channel}
-        onToggleMute={() => toggleMuteMutation.mutate()}
-        onLeave={() => leaveMutation.mutate()}
-        onDelete={() => setShowChoiceDialog(true)}
-        onShowMembers={() => setShowMembersDialog(true)}
-        onAddPeople={canAddPeople ? openAddPeople : undefined}
-        onRename={canRename ? () => setShowRenameDialog(true) : undefined}
-        onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
-        onShowPinned={() => setShowPinnedDialog(true)}
-        onSearchInChannel={() => {
-          // The search box is in the sidebar, which a phone only shows on the
-          // organization root
-          if (window.innerWidth < 768) {
+        )}
+        <Header
+          channel={channel}
+          onToggleMute={() => toggleMuteMutation.mutate()}
+          onLeave={() => leaveMutation.mutate()}
+          onDelete={() => setShowChoiceDialog(true)}
+          onShowMembers={() => setShowMembersDialog(true)}
+          onAddPeople={canAddPeople ? openAddPeople : undefined}
+          onRename={canRename ? () => setShowRenameDialog(true) : undefined}
+          onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
+          onShowPinned={() => setShowPinnedDialog(true)}
+          onSearchInChannel={() => {
+            // The search box is in the sidebar, which a phone only shows on the
+            // organization root
+            if (window.innerWidth < 768) {
+              navigate(organizationId ? `/organizations/${organizationId}` : "/");
+            }
+            openMessageSearch(searchInChannelQuery(channel.name));
+          }}
+          pinnedCount={channelPins?.pins.length ?? 0}
+          isMuted={isMuted}
+          canDelete={canDelete}
+          onBack={() => {
             navigate(organizationId ? `/organizations/${organizationId}` : "/");
+          }}
+        />
+        <PinnedMessagesDialog
+          isOpen={showPinnedDialog}
+          onClose={() => setShowPinnedDialog(false)}
+        />
+        <ChannelMembersDialog
+          isOpen={showMembersDialog}
+          onClose={() => setShowMembersDialog(false)}
+          channelId={channelId}
+          onAddPeople={canAddPeople ? openAddPeople : undefined}
+        />
+        {/* Only mounted where renaming is allowed: a DM has no name to edit */}
+        {canRename && (
+          <RenameChannelDialog
+            isOpen={showRenameDialog}
+            onClose={() => setShowRenameDialog(false)}
+            channelId={channelId}
+            currentName={channel.name}
+            onNotFound={(error) => reportChannelNotFound(error, channelId)}
+            onRenamed={(renamed) => {
+              queryClient.setQueryData<typeof channelData>(
+                ["channel", channelId],
+                (current) =>
+                  current && {
+                    ...current,
+                    channel: { ...current.channel, name: renamed.name },
+                  }
+              );
+              queryClient.invalidateQueries({
+                queryKey: ["channels", currentOrganization?.id],
+              });
+              setShowRenameDialog(false);
+              toast.success(`Channel renamed to ${renamed.name}`);
+            }}
+          />
+        )}
+        {canEditTopic && (
+          <ChannelTopicDialog
+            isOpen={showTopicDialog}
+            onClose={() => setShowTopicDialog(false)}
+            channelId={channelId}
+            currentTopic={channel.description ?? ""}
+            onNotFound={(error) => reportChannelNotFound(error, channelId)}
+            onSaved={(saved) => {
+              queryClient.setQueryData<typeof channelData>(
+                ["channel", channelId],
+                (current) =>
+                  current && {
+                    ...current,
+                    channel: {
+                      ...current.channel,
+                      description: saved.description ?? null,
+                    },
+                  }
+              );
+              queryClient.invalidateQueries({
+                queryKey: ["channels", currentOrganization?.id],
+              });
+              setShowTopicDialog(false);
+              toast.success(
+                saved.description ? "Topic updated" : "Topic removed"
+              );
+            }}
+          />
+        )}
+        <AddPeopleToChannelDialog
+          showAddMembersDialog={showAddPeopleDialog}
+          setShowAddMembersDialog={setShowAddPeopleDialog}
+          createdChannelId={channelId}
+          currentOrganizationId={currentOrganization?.id}
+          existingMemberIds={[
+            ...channelMembers.map((m) => m.id),
+            ...(user ? [user.id] : []),
+          ]}
+          onMembersAdded={() => {
+            queryClient.invalidateQueries({
+              queryKey: ["channelMembers", channelId],
+            });
+            toast.success("People added to the channel");
+            setShowMembersDialog(true);
+          }}
+        />
+        <DeleteChannelChoiceDialog
+          isOpen={showChoiceDialog}
+          onClose={() => setShowChoiceDialog(false)}
+          onArchive={() => archiveMutation.mutate()}
+          onDelete={() => {
+            setShowChoiceDialog(false);
+            setShowDeleteConfirmDialog(true);
+          }}
+          channelName={channel.name}
+          isArchiving={archiveMutation.isPending}
+        />
+        <DeleteChannelConfirmDialog
+          isOpen={showDeleteConfirmDialog}
+          onClose={() => setShowDeleteConfirmDialog(false)}
+          onConfirm={() => deleteMutation.mutate()}
+          onBack={() => {
+            setShowDeleteConfirmDialog(false);
+            setShowChoiceDialog(true);
+          }}
+          channelName={channel.name}
+          isDeleting={deleteMutation.isPending}
+        />
+        <MessageList
+          ref={messageListRef}
+          channelId={channelId}
+          currentUserId={user?.id}
+          threadRootId={threadRootId}
+          linkedMessageId={linkedMessageId}
+          ariaLabel={messageListLabel(channel)}
+          lastReadAt={readMarker.lastReadAt}
+          readStateReady={readMarker.ready}
+          // Replace the message link in history, so a reload or a copied
+          // address stays on the newest messages
+          onJumpToLatest={() =>
+            setSearchParams(
+              (current) => {
+                const params = new URLSearchParams(current);
+                params.delete(MESSAGE_LINK_PARAM);
+                return params;
+              },
+              { replace: true }
+            )
           }
-          openMessageSearch(searchInChannelQuery(channel.name));
-        }}
-        pinnedCount={channelPins?.pins.length ?? 0}
-        isMuted={isMuted}
-        canDelete={canDelete}
-        onBack={() => {
-          navigate(organizationId ? `/organizations/${organizationId}` : "/");
-        }}
-      />
-      <PinnedMessagesDialog
-        isOpen={showPinnedDialog}
-        onClose={() => setShowPinnedDialog(false)}
-      />
-      <ChannelMembersDialog
-        isOpen={showMembersDialog}
-        onClose={() => setShowMembersDialog(false)}
-        channelId={channelId}
-        onAddPeople={canAddPeople ? openAddPeople : undefined}
-      />
-      {/* Only mounted where renaming is allowed: a DM has no name to edit */}
-      {canRename && (
-        <RenameChannelDialog
-          isOpen={showRenameDialog}
-          onClose={() => setShowRenameDialog(false)}
-          channelId={channelId}
-          currentName={channel.name}
-          onNotFound={(error) => reportChannelNotFound(error, channelId)}
-          onRenamed={(renamed) => {
-            queryClient.setQueryData<typeof channelData>(
-              ["channel", channelId],
-              (current) =>
-                current && {
-                  ...current,
-                  channel: { ...current.channel, name: renamed.name },
-                }
-            );
-            queryClient.invalidateQueries({
-              queryKey: ["channels", currentOrganization?.id],
-            });
-            setShowRenameDialog(false);
-            toast.success(`Channel renamed to ${renamed.name}`);
-          }}
         />
-      )}
-      {canEditTopic && (
-        <ChannelTopicDialog
-          isOpen={showTopicDialog}
-          onClose={() => setShowTopicDialog(false)}
+        <MessageForm
           channelId={channelId}
-          currentTopic={channel.description ?? ""}
-          onNotFound={(error) => reportChannelNotFound(error, channelId)}
-          onSaved={(saved) => {
-            queryClient.setQueryData<typeof channelData>(
-              ["channel", channelId],
-              (current) =>
-                current && {
-                  ...current,
-                  channel: {
-                    ...current.channel,
-                    description: saved.description ?? null,
-                  },
-                }
-            );
-            queryClient.invalidateQueries({
-              queryKey: ["channels", currentOrganization?.id],
-            });
-            setShowTopicDialog(false);
-            toast.success(
-              saved.description ? "Topic updated" : "Topic removed"
-            );
+          organizationId={channel.organization_id}
+          channelArchived={channel.archived}
+          ariaLabel={composerLabel(channel)}
+          onMessageSent={() => {
+            // Refresh messages or scroll to bottom
           }}
+          onEditLast={() =>
+            messageListRef.current?.editLastOwnMessage() ?? false
+          }
         />
-      )}
-      <AddPeopleToChannelDialog
-        showAddMembersDialog={showAddPeopleDialog}
-        setShowAddMembersDialog={setShowAddPeopleDialog}
-        createdChannelId={channelId}
-        currentOrganizationId={currentOrganization?.id}
-        existingMemberIds={[
-          ...channelMembers.map((m) => m.id),
-          ...(user ? [user.id] : []),
-        ]}
-        onMembersAdded={() => {
-          queryClient.invalidateQueries({
-            queryKey: ["channelMembers", channelId],
-          });
-          toast.success("People added to the channel");
-          setShowMembersDialog(true);
-        }}
-      />
-      <DeleteChannelChoiceDialog
-        isOpen={showChoiceDialog}
-        onClose={() => setShowChoiceDialog(false)}
-        onArchive={() => archiveMutation.mutate()}
-        onDelete={() => {
-          setShowChoiceDialog(false);
-          setShowDeleteConfirmDialog(true);
-        }}
-        channelName={channel.name}
-        isArchiving={archiveMutation.isPending}
-      />
-      <DeleteChannelConfirmDialog
-        isOpen={showDeleteConfirmDialog}
-        onClose={() => setShowDeleteConfirmDialog(false)}
-        onConfirm={() => deleteMutation.mutate()}
-        onBack={() => {
-          setShowDeleteConfirmDialog(false);
-          setShowChoiceDialog(true);
-        }}
-        channelName={channel.name}
-        isDeleting={deleteMutation.isPending}
-      />
-      <MessageList
-        ref={messageListRef}
-        channelId={channelId}
-        currentUserId={user?.id}
-        threadRootId={threadRootId}
-        linkedMessageId={linkedMessageId}
-        ariaLabel={messageListLabel(channel)}
-        lastReadAt={readMarker.lastReadAt}
-        readStateReady={readMarker.ready}
-        // Replace the message link in history, so a reload or a copied
-        // address stays on the newest messages
-        onJumpToLatest={() =>
-          setSearchParams(
-            (current) => {
-              const params = new URLSearchParams(current);
-              params.delete(MESSAGE_LINK_PARAM);
-              return params;
-            },
-            { replace: true }
-          )
-        }
-      />
-      <MessageForm
-        channelId={channelId}
-        organizationId={channel.organization_id}
-        channelArchived={channel.archived}
-        ariaLabel={composerLabel(channel)}
-        onMessageSent={() => {
-          // Refresh messages or scroll to bottom
-        }}
-        onEditLast={() =>
-          messageListRef.current?.editLastOwnMessage() ?? false
-        }
-      />
-    </div>
+      </div>
+    </ChannelMentionKeywordsContext.Provider>
   );
 };

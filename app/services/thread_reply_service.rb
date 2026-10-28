@@ -102,6 +102,7 @@ class ThreadReplyService
 
     # Track which users we've already notified to avoid duplicates
     notified_user_ids = []
+    mentioned_user_ids = @message.mentions.pluck(:user_id).to_set
 
     # Participants who have since left a private channel or DM (or the organization) get nothing
     recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
@@ -212,11 +213,15 @@ class ThreadReplyService
       end
 
       # Notify all channel members about the thread count update
-      # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button
+      # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button.
+      # A member mentioned by @channel or @here gets "thread_reply", which also updates
+      # the count and shows a browser notification
+      mentioned = membership.user_id != @message.user_id && mentioned_user_ids.include?(membership.user_id)
       NotificationBroadcaster.deliver(user: membership.user, payload: {
-        type: "own_thread_reply",
+        type: mentioned ? "thread_reply" : "own_thread_reply",
         organization_id: @organization.id,
         channel_id: @message.channel.id,
+        channel_name: @message.channel.name,
         root_message_id: root_id,
         message_preview: @message.plain_text.truncate(50),
         sender_name: @message.user.name,
