@@ -9,6 +9,8 @@ import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
+import { Bookmark } from "lucide-react";
+import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
 interface MessageProps {
   message: MessageType;
@@ -48,6 +50,9 @@ export const Message: React.FC<MessageProps> = ({
 
   // Always call hooks - ThreadPanel is wrapped with providers
   const { user: contextUser } = useAuth();
+  const savedMessages = useSavedMessages();
+  const isSaved =
+    !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
 
   // Long press handler for mobile
   const longPressHandlers = useLongPress({
@@ -163,6 +168,17 @@ export const Message: React.FC<MessageProps> = ({
               {message.edited && (
                 <span className="ml-1 text-gray-400" title="Edited">
                   (edited)
+                </span>
+              )}
+              {/* Only the user who saved it sees this (PCORE-206) */}
+              {isSaved && (
+                <span
+                  className="ml-1 inline-flex items-center text-parletto-plum"
+                  title="Saved"
+                  data-testid="saved-marker"
+                >
+                  <Bookmark className="w-3 h-3 fill-current" aria-hidden="true" />
+                  <span className="sr-only">Saved</span>
                 </span>
               )}
               {/* Context menu - show for all messages */}

@@ -14,6 +14,8 @@ import {
   Link,
   Pin,
   PinOff,
+  Bookmark,
+  BookmarkMinus,
   X,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
@@ -22,6 +24,7 @@ import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
+import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
 interface MessageBottomSheetProps {
   message: Message;
@@ -80,6 +83,8 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const copyLink = useCopyMessageLink(message);
   const channelPins = useChannelPins();
   const isPinned = channelPins?.isPinned(message.id) ?? false;
+  const savedMessages = useSavedMessages();
+  const isSaved = savedMessages?.isSaved(message.id) ?? false;
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -156,6 +161,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleTogglePin = () => {
     channelPins?.togglePin(message);
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
+  const handleToggleSave = () => {
+    savedMessages?.toggleSave(message);
     setIsClosing(true);
     setIsAnimating(false);
     setTimeout(() => {
@@ -621,6 +638,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={isPinned ? PinOff : Pin}
                 label={isPinned ? "Unpin message" : "Pin message"}
                 onClick={handleTogglePin}
+              />
+            )}
+
+            {savedMessages && !message.deleted && (
+              <MenuItem
+                icon={isSaved ? BookmarkMinus : Bookmark}
+                label={isSaved ? "Unsave message" : "Save message"}
+                onClick={handleToggleSave}
               />
             )}
 

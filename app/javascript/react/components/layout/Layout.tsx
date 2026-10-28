@@ -10,15 +10,35 @@ import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
 import { useQuickSwitcherShortcut } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
-import { AtSign, Hash, House, Lock, Plus, Search } from "lucide-react";
+import {
+  SavedMessagesProvider,
+  useSavedMessages,
+} from "../../contexts/SavedMessagesContext";
+import { AtSign, Bookmark, Hash, House, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
   children: ReactNode;
 }
 
+// The saved messages belong to the organization's pages: the sidebar counts
+// them and every message's menu can save one (PCORE-206)
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
+  const { currentOrganization } = useOrganization();
+
+  if (!currentOrganization) return <LayoutContent>{children}</LayoutContent>;
+
+  return (
+    <SavedMessagesProvider organizationId={currentOrganization.id}>
+      <LayoutContent>{children}</LayoutContent>
+    </SavedMessagesProvider>
+  );
+};
+
+const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { user } = useAuth();
   const { currentOrganization, loading } = useOrganization();
+  const savedMessages = useSavedMessages();
+  const savedCount = savedMessages?.count ?? 0;
   const location = useLocation();
   const { organizationId } = useParams<{ organizationId: string }>();
   const [isDesktop, setIsDesktop] = useState(false);
@@ -42,6 +62,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const mentionsPath = organizationId
     ? `/organizations/${organizationId}/mentions`
     : "/mentions";
+  // There is no legacy /saved route
+  const savedPath = `/organizations/${organizationId ?? currentOrganization?.id}/saved`;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -154,6 +176,24 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             to: mentionsPath,
             isActive: (pathname: string) => pathname.includes("/mentions"),
           },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/saved")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <Bookmark className="w-4 h-4" />
+              </span>
+            ),
+            label: "Saved",
+            to: savedPath,
+            isActive: (pathname: string) => pathname.endsWith("/saved"),
+            badge: savedCount > 0 ? savedCount : undefined,
+            badgeLabel: { one: "saved message", other: "saved messages" },
+          },
         ],
       },
       {
@@ -246,6 +286,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.includes("/channels/") ||
     location.pathname.includes("/dms/") ||
     location.pathname.includes("/mentions") ||
+    location.pathname.endsWith("/saved") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");

@@ -25,6 +25,9 @@ class MessageDeletionService
       Pin.broadcast_change(channel: @message.channel, message_id: @message.id, pinned: false)
     end
 
+    # Nor saved by anyone (PCORE-206)
+    @message.saved_messages.destroy_all
+
     # Its files are already refused by OrganizationFileAccess; this removes them
     PurgeMessageAttachmentsJob.perform_later(@message)
 

@@ -9,6 +9,9 @@ export interface SidebarNavItem {
   to: string;
   isActive: (pathname: string) => boolean;
   badge?: number | string;
+  // What the badge counts, read after the number by screen readers. Unread
+  // messages by default; any other count is a gray badge, not an unread one.
+  badgeLabel?: { one: string; other: string };
   // Only on phones (hidden from md up)
   mobileOnly?: boolean;
 }
@@ -237,13 +240,20 @@ function SectionItems({ items }: { items: SidebarNavItem[] }) {
               {item.label}
               {item.badge !== undefined && (
                 <span
-                  className="bg-parletto-plum text-off-white text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2"
+                  className={`${
+                    item.badgeLabel
+                      ? "bg-gray-200 text-gray-700"
+                      : "bg-parletto-plum text-off-white"
+                  } text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2`}
                 >
                   {typeof item.badge === "number" && item.badge > 99
                     ? "99+"
                     : item.badge}
                   <span className="sr-only">
-                    {item.badge === 1 ? " unread message" : " unread messages"}
+                    {" "}
+                    {item.badge === 1
+                      ? item.badgeLabel?.one ?? "unread message"
+                      : item.badgeLabel?.other ?? "unread messages"}
                   </span>
                 </span>
               )}
