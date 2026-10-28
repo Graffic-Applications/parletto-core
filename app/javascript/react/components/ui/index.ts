@@ -11,3 +11,4 @@ export type { ErrorMessageProps } from "./ErrorMessage";
 export { ConfirmDialog } from "./ConfirmDialog";
 export type { ConfirmDialogProps } from "./ConfirmDialog";
 export { UserPopover } from "./UserPopover";
+export { OnlineDot } from "./OnlineDot";

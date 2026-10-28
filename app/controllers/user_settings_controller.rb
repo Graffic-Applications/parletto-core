@@ -87,10 +87,10 @@ class UserSettingsController < ApplicationController
 
   # An explicit list, so password_digest never reaches the browser.
   def user_json(user)
-    user.as_json(only: %i[id name email description show_link_previews created_at updated_at])
+    user.as_json(only: %i[id name email description show_link_previews presence_visible created_at updated_at])
   end
 
   def user_params
-    params.require(:user).permit(:name, :email, :description, :show_link_previews, :password, :password_confirmation)
+    params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :password, :password_confirmation)
   end
 end

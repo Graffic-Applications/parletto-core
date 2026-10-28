@@ -353,6 +353,8 @@ module Api
         # For DM channels, compute display name
         if include_dm_display_name && channel.dm?
           other_users = channel.users.where.not(id: current_user.id)
+          # The sidebar shows the other member's presence (PCORE-201)
+          json[:dm_user_ids] = other_users.ids
           if other_users.size == 1
             json[:name] = other_users.first.name
           else

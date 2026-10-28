@@ -2,8 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { usePresence } from "../../contexts/PresenceContext";
 import { User } from "../../types";
 import { Button } from "./Button";
+import { OnlineDot } from "./OnlineDot";
 import { channelsService } from "../../lib/services/channels";
 
 interface UserPopoverProps {
@@ -19,6 +21,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
   const navigate = useNavigate();
   const { currentOrganization } = useOrganization();
   const { user: currentUser } = useAuth();
+  const { isOnline } = usePresence();
 
   // Don't show popover for current user
   const isCurrentUser = currentUser?.id === user.id;
@@ -174,15 +177,20 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
           style={{ position: "fixed" }}
         >
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-12 h-12 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm shrink-0 overflow-hidden">
-              {user.photo_url ? (
-                <img
-                  src={user.photo_url}
-                  alt={user.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+            <div className="relative shrink-0">
+              <div className="w-12 h-12 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
+                {user.photo_url ? (
+                  <img
+                    src={user.photo_url}
+                    alt={user.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+                )}
+              </div>
+              {isOnline(user.id) && (
+                <OnlineDot className="absolute bottom-0 right-0" />
               )}
             </div>
             <div className="flex-1 min-w-0">

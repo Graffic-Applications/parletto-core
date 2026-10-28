@@ -1,0 +1,60 @@
+# Tells the members of an organization who of them is connected right now
+# (PCORE-201). Subscribe with { organization_id }; the subscription itself is
+# what makes the current user online there (see Presence).
+#
+# On subscribe the client gets { type: "online", user_ids } with everyone
+# online, then { type: "presence", user_id, online } as members come and go.
+# Users who turned presence_visible off still see others but never show up.
+#
+# Membership is checked again on every update relayed and every heartbeat, so
+# someone removed from the organization stops hearing about it and drops out.
+class PresenceChannel < ApplicationCable::Channel
+  periodically :heartbeat, every: Presence::HEARTBEAT
+
+  def subscribed
+    @organization = current_user.organizations.find_by(id: params[:organization_id])
+    return reject unless @organization
+
+    @subscription_id = SecureRandom.uuid
+    stream_from Presence.stream(@organization.id), ->(message) { relay(message) }, coder: ActiveSupport::JSON
+
+    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
+    Presence.broadcast(@organization.id, current_user, true) if came_online
+    transmit({ type: "online", user_ids: Presence.online_user_ids(@organization) })
+  end
+
+  def unsubscribed
+    leave
+  end
+
+  def heartbeat
+    return unless @subscription_id
+    return leave unless member?
+
+    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
+    Presence.broadcast(@organization.id, current_user, true) if came_online
+  end
+
+  private
+
+  def member?
+    current_user.organization_memberships.exists?(organization_id: @organization.id)
+  end
+
+  def relay(message)
+    if member?
+      transmit(message)
+    else
+      leave
+    end
+  end
+
+  def leave
+    return unless @subscription_id
+
+    went_offline = Presence.disconnect(@organization.id, current_user.id, @subscription_id)
+    Presence.broadcast(@organization.id, current_user, false) if went_offline
+    @subscription_id = nil
+    stop_all_streams
+  end
+end
