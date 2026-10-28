@@ -6,6 +6,7 @@ import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
+import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
 import { TypingIndicator } from "./TypingIndicator";
 import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 
@@ -16,6 +17,8 @@ interface MessageFormProps {
   /** Accessible name for the editor, e.g. "Message #General". */
   ariaLabel?: string;
   onMessageSent?: () => void;
+  /** ArrowUp in the empty composer: edit your last message, true if one opened */
+  onEditLast?: () => boolean;
 }
 
 export const MessageForm: React.FC<MessageFormProps> = ({
@@ -24,6 +27,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   channelArchived = false,
   ariaLabel = "Message",
   onMessageSent,
+  onEditLast,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -33,6 +37,8 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     channelArchived ? null : draftKey(organizationId, "channel", channelId),
     formRef
   );
+
+  useEditLastOnArrowUp(formRef, channelArchived ? undefined : onEditLast);
 
   const typingUsers = useTypingIndicator({
     channelId,

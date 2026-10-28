@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { channelsService } from "../../lib/services/channels";
 import { Header } from "../layout/Header";
-import { MessageList } from "../messages/MessageList";
+import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
@@ -80,6 +80,7 @@ const ChannelShowPageContent: React.FC = () => {
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
   const [showPinnedDialog, setShowPinnedDialog] = useState(false);
+  const messageListRef = useRef<MessageListHandle>(null);
   const channelPins = useChannelPins();
 
   const {
@@ -484,6 +485,7 @@ const ChannelShowPageContent: React.FC = () => {
         isDeleting={deleteMutation.isPending}
       />
       <MessageList
+        ref={messageListRef}
         channelId={channelId}
         currentUserId={user?.id}
         threadRootId={threadRootId}
@@ -512,6 +514,9 @@ const ChannelShowPageContent: React.FC = () => {
         onMessageSent={() => {
           // Refresh messages or scroll to bottom
         }}
+        onEditLast={() =>
+          messageListRef.current?.editLastOwnMessage() ?? false
+        }
       />
     </div>
   );
