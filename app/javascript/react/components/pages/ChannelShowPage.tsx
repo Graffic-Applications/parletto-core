@@ -27,6 +27,7 @@ import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeyw
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
+import type { Channel } from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   composerLabel,
@@ -203,6 +204,24 @@ const ChannelShowPageContent: React.FC = () => {
   const canRename = !!channel?.can_rename;
   // Any member of a public channel, creator or owner for a private one
   const canEditTopic = !!channel?.can_edit_description;
+
+  // Shows a topic saved from the dialog or with /topic (PCORE-224)
+  const applyTopic = (saved: Channel) => {
+    queryClient.setQueryData<typeof channelData>(
+      ["channel", channelId],
+      (current) =>
+        current && {
+          ...current,
+          channel: {
+            ...current.channel,
+            description: saved.description ?? null,
+          },
+        }
+    );
+    queryClient.invalidateQueries({
+      queryKey: ["channels", currentOrganization?.id],
+    });
+  };
 
   // Only fetched while one of the dialogs needs it (shared with the members
   // dialog's query)
@@ -440,20 +459,7 @@ const ChannelShowPageContent: React.FC = () => {
             currentTopic={channel.description ?? ""}
             onNotFound={(error) => reportChannelNotFound(error, channelId)}
             onSaved={(saved) => {
-              queryClient.setQueryData<typeof channelData>(
-                ["channel", channelId],
-                (current) =>
-                  current && {
-                    ...current,
-                    channel: {
-                      ...current.channel,
-                      description: saved.description ?? null,
-                    },
-                  }
-              );
-              queryClient.invalidateQueries({
-                queryKey: ["channels", currentOrganization?.id],
-              });
+              applyTopic(saved);
               setShowTopicDialog(false);
               toast.success(
                 saved.description ? "Topic updated" : "Topic removed"
@@ -527,6 +533,9 @@ const ChannelShowPageContent: React.FC = () => {
           organizationId={channel.organization_id}
           channelArchived={channel.archived}
           ariaLabel={composerLabel(channel)}
+          isDirectMessage={channel.kind === "direct_message"}
+          canEditTopic={canEditTopic}
+          onTopicChanged={applyTopic}
           onMessageSent={() => {
             // Refresh messages or scroll to bottom
           }}

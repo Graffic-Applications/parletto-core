@@ -15,7 +15,15 @@ import {
 
 // Trix does not run in jsdom; the editor hooks are stubbed so the real
 // TrixEditor markup renders.
+// Slash commands read the signed-in user; not needed here
+jest.mock("../../../app/javascript/react/lib/hooks/useSlashCommands", () => ({
+  useSlashCommands: () => ({ commands: [], intercept: undefined }),
+}));
+
 jest.mock("../../../app/javascript/react/lib/hooks", () => ({
+  useSlashCommandAutocomplete: jest.requireActual(
+    "../../../app/javascript/react/lib/hooks/useSlashCommandAutocomplete"
+  ).useSlashCommandAutocomplete,
   useTrixEditor: () => ({ editorRef: { current: null }, loadContent: jest.fn() }),
   useTrixToolbar: jest.fn(),
   useTrixFileUpload: () => ({

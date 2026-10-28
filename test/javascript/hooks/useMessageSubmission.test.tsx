@@ -20,12 +20,20 @@ describe("useMessageSubmission", () => {
   let api: UseMessageSubmissionReturn;
   let onSubmit: jest.Mock;
   let onError: jest.Mock | undefined;
+  let onSuccess: jest.Mock;
+  let intercept: jest.Mock | undefined;
   let pending: boolean;
   let loadHTML: jest.Mock;
 
   const Harness = () => {
     const formRef = useRef<HTMLFormElement>(null);
-    api = useMessageSubmission({ formRef, onSubmit, onError });
+    api = useMessageSubmission({
+      formRef,
+      onSubmit,
+      onSuccess,
+      onError,
+      intercept,
+    });
     return (
       <form ref={formRef}>
         <input type="hidden" name="message[content]" defaultValue="<div>Look</div>" />
@@ -39,6 +47,8 @@ describe("useMessageSubmission", () => {
     loadHTML = jest.fn();
     onSubmit = jest.fn().mockResolvedValue({ success: true });
     onError = undefined;
+    onSuccess = jest.fn();
+    intercept = undefined;
     (toast.info as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
@@ -160,6 +170,64 @@ describe("useMessageSubmission", () => {
       expect(loadHTML).toHaveBeenLastCalledWith("<div>Look</div>");
       expect(toast.error).not.toHaveBeenCalled();
       expect(consoleError).not.toHaveBeenCalled();
+    });
+  });
+
+  // PCORE-224: slash commands see the message before it is sent
+  describe("with an intercept", () => {
+    const rerender = (result: unknown) => {
+      intercept = jest.fn().mockResolvedValue(result);
+      act(() => root.render(<Harness />));
+    };
+
+    beforeEach(() => {
+      pending = false;
+    });
+
+    it("sends the HTML it returns, given the HTML and the plain text", async () => {
+      rerender({ send: "<div>Look ¯\\_(ツ)_/¯</div>" });
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(intercept).toHaveBeenCalledWith({
+        html: "<div>Look</div>",
+        text: "Look\n",
+      });
+      expect(onSubmit).toHaveBeenCalledWith("<div>Look ¯\\_(ツ)_/¯</div>");
+    });
+
+    it("clears the composer without sending when a command ran", async () => {
+      rerender({ handled: true });
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(loadHTML).toHaveBeenCalledWith("");
+      expect(onSuccess).toHaveBeenCalled();
+    });
+
+    it("keeps the text when a command failed", async () => {
+      rerender({ handled: false });
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(loadHTML).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it("is skipped for Send later", async () => {
+      rerender({ handled: true });
+      const schedule = jest.fn().mockResolvedValue({ success: true });
+      await act(async () => {
+        await api.submitForm({ onSubmit: schedule });
+      });
+
+      expect(intercept).not.toHaveBeenCalled();
+      expect(schedule).toHaveBeenCalledWith("<div>Look</div>");
     });
   });
 });
