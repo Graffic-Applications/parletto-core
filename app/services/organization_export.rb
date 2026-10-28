@@ -1,0 +1,121 @@
+# PCORE-199: an owner's JSON export of an organization (Settings → Details).
+#
+# Holds what the exporting user can read: public channels, plus private channels
+# and DMs they are a member of. Private channels and DMs they are not in are left
+# out entirely, messages included. Deleted channels and messages are left out too.
+#
+# Attachments are listed with an absolute download URL; the file bytes are not in
+# the export. Polls are not exported yet.
+class OrganizationExport
+  def initialize(organization:, user:, base_url:)
+    @organization = organization
+    @user = user
+    @base_url = base_url.to_s.chomp("/")
+  end
+
+  def as_json(*)
+    {
+      organization: organization_data,
+      members: members_data,
+      channels: channels_data,
+      messages: messages_data
+    }
+  end
+
+  def to_json(*)
+    JSON.generate(as_json)
+  end
+
+  def filename
+    "parletto-#{@organization.slug}-#{Date.current.iso8601}.json"
+  end
+
+  private
+
+  def organization_data
+    {
+      name: @organization.name,
+      slug: @organization.slug,
+      created_at: @organization.created_at,
+      exported_at: Time.current,
+      parletto_version: Parletto::VERSION
+    }
+  end
+
+  def members_data
+    @organization.organization_memberships.includes(:user).order(:id).map do |membership|
+      user = membership.user
+      { id: user.id, name: user.name, email: user.email, role: membership.role, joined_at: membership.created_at }
+    end
+  end
+
+  def channels_data
+    member_ids = ChannelMembership.where(channel_id: readable_channels.where.not(kind: :public_channel).select(:id))
+      .order(:user_id).pluck(:channel_id, :user_id)
+      .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+
+    readable_channels.order(:id).map do |channel|
+      data = {
+        id: channel.id,
+        name: channel.name,
+        kind: channel.kind,
+        private: !channel.public_channel?,
+        archived_at: channel.archived_at,
+        created_at: channel.created_at
+      }
+      data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?
+      data
+    end
+  end
+
+  def messages_data
+    messages = Message.not_deleted.where(channel_id: readable_channels.select(:id))
+      .includes(:reactions, :pin, rich_text_content: { embeds_attachments: :blob })
+
+    messages.find_each.map do |message|
+      {
+        id: message.id,
+        channel_id: message.channel_id,
+        user_id: message.user_id,
+        created_at: message.created_at,
+        edited_at: message.edited_at,
+        plain_text: message.plain_text,
+        thread_parent_id: message.thread_root_id,
+        reactions: reactions_for(message),
+        pin: message.pin && { pinned_by_id: message.pin.pinned_by_id, pinned_at: message.pin.created_at },
+        attachments: attachments_for(message)
+      }
+    end
+  end
+
+  # Public channels, and private channels and DMs the user is a member of
+  def readable_channels
+    @readable_channels ||= @organization.channels.not_deleted
+      .where(kind: :public_channel)
+      .or(@organization.channels.not_deleted.where(id: @user.channel_memberships.select(:channel_id)))
+  end
+
+  def reactions_for(message)
+    message.reactions.sort_by(&:id).each_with_object({}) do |reaction, by_emoji|
+      (by_emoji[reaction.emoji] ||= []) << reaction.user_id
+    end
+  end
+
+  def attachments_for(message)
+    return [] unless message.rich_text_content
+
+    message.rich_text_content.embeds.map do |attachment|
+      blob = attachment.blob
+      {
+        filename: blob.filename.to_s,
+        content_type: blob.content_type,
+        byte_size: blob.byte_size,
+        download_url: absolute_url(PresignedUrlService.url_for_blob(blob))
+      }
+    end
+  end
+
+  def absolute_url(url)
+    url.start_with?("/") ? "#{@base_url}#{url}" : url
+  end
+end

@@ -76,6 +76,36 @@ class OrganizationManagementTest < ApplicationSystemTestCase
     assert_equal "Updated Name", organization.reload.name
   end
 
+  # PCORE-199
+  test "an owner sees the Export data section on Details and a member does not" do
+    organization = create_organization("Test Organization")
+    member = create_user("member-organization-management@example.com", "Test Member")
+    @created_objects << OrganizationMembership.create!(user: member, organization: organization, role: "member")
+
+    log_in_as(@user)
+    visit organization_organization_settings_details_path(organization)
+    assert_selector "main", style: { transform: "none" }
+    within("section", text: "Export data") do
+      link = find_link("Download export (JSON)")
+      assert_equal "#{Capybara.current_session.server.base_url}/organizations/#{organization.id}/settings/export", link[:href]
+      assert link[:download]
+      assert_text "Includes channels, members and messages you can read as an owner. Uploaded files are linked, not included."
+    end
+
+    Capybara.reset_session!
+    log_in_as(member)
+    visit organization_organization_settings_path(organization)
+    assert_current_path organization_organization_settings_membership_path(organization)
+    assert_selector "main", style: { transform: "none" }
+    assert_text "Leave organization"
+    assert_no_text "Export data"
+    assert_no_link "Download export (JSON)"
+
+    visit organization_organization_settings_details_path(organization)
+    assert_no_current_path organization_organization_settings_details_path(organization)
+    assert_no_text "Export data"
+  end
+
   private
 
   def cdp(command, **params)

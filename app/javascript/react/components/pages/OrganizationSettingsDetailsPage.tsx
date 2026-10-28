@@ -7,7 +7,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
-import { Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { PageHeader } from "../layout/PageHeader";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { getCSRFToken } from "../../lib/utils/csrf";
@@ -289,6 +289,34 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {isOwner && (
+          <section
+            aria-labelledby="export-data-heading"
+            className="mt-8 border border-gray-200 rounded-lg"
+          >
+            <div className="max-w-2xl p-4">
+              <h3
+                id="export-data-heading"
+                className="text-lg font-semibold text-gray-900 mb-2"
+              >
+                Export data
+              </h3>
+              <a
+                href={`/organizations/${organization.id}/settings/export`}
+                download
+                className="inline-flex items-center px-4 py-2 border border-parletto-plum text-parletto-plum font-medium rounded-md transition-colors text-sm hover:bg-parletto-plum/10"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Download export (JSON)
+              </a>
+              <p className="text-xs text-gray-500 mt-2">
+                Includes channels, members and messages you can read as an
+                owner. Uploaded files are linked, not included.
+              </p>
+            </div>
+          </section>
+        )}
 
         {isOwner && (
           <div className="mt-8 border-error/30 border-solid border rounded-lg bg-error/10">

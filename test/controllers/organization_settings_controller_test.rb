@@ -40,6 +40,44 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # PCORE-199
+  test "an owner downloads the export as a JSON attachment named after the slug" do
+    get organization_organization_settings_export_path(@organization)
+
+    assert_response :success
+    assert_equal "application/json", response.media_type
+    assert_match(/\Aattachment;/, response.headers["Content-Disposition"])
+    assert_includes response.headers["Content-Disposition"],
+      %(filename="parletto-#{@organization.slug}-#{Date.current.iso8601}.json")
+    body = JSON.parse(response.body)
+    assert_equal @organization.slug, body["organization"]["slug"]
+    assert_equal %w[channels members messages organization], body.keys.sort
+  end
+
+  test "a member who is not an owner can't download the export" do
+    log_in_as(@user2)
+
+    get organization_organization_settings_export_path(@organization)
+    assert_redirected_to channels_path
+
+    get organization_organization_settings_export_path(@organization), as: :json
+    assert_response :forbidden
+  end
+
+  test "the export is limited to 3 every 10 minutes" do
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    OrganizationSettingsController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
+      3.times do
+        get organization_organization_settings_export_path(@organization)
+        assert_response :success
+      end
+
+      get organization_organization_settings_export_path(@organization)
+      assert_redirected_to organization_organization_settings_details_path(@organization)
+      assert_equal "Too many exports. Try again in a few minutes.", flash[:alert]
+    end
+  end
+
   test "should get members" do
     get organization_organization_settings_members_path(@organization)
     assert_response :success

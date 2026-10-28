@@ -202,6 +202,8 @@ docker compose start web
 
 [DEPLOYMENT.md](DEPLOYMENT.md#backups) covers what else to back up.
 
+Organization owners can also export an organization as JSON from Settings → Details: its members, its channels, and the messages the owner can read (public channels, plus private channels and DMs they are in), with uploads linked by URL rather than included and polls left out.
+
 ### Reset a user's password
 
 **Not in v0.1.2.** This command is on `main` and ships in the next release. On v0.1.2 it fails with `Don't know how to build task 'parletto:reset_password'`.
