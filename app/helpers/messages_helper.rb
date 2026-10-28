@@ -221,6 +221,12 @@ module MessagesHelper
       end
     end
 
+    # Mark @channel and @here (PCORE-218), so they can be told apart from a person
+    doc.css("span.mention").each do |span|
+      keyword = span.text.strip[/\A@(channel|here)(?![\w-])/i, 1]
+      span["data-mention-keyword"] = keyword.downcase if keyword
+    end
+
     # Ensure links in message content open in a new tab.
     # This affects both channel view and thread panel since they render the same HTML.
     doc.css("a[href]").each do |a|

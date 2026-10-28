@@ -1,11 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-
-interface Member {
-  id: number;
-  name: string;
-  email: string;
-}
+import type { Member } from "../../lib/hooks/useMentionAutocomplete";
 
 interface MentionAutocompleteDropdownProps {
   isOpen: boolean;
@@ -57,8 +52,22 @@ export const MentionAutocompleteDropdown: React.FC<
                   : "hover:bg-gray-100 text-gray-700"
               }`}
               onClick={() => onSelectMember(member)}
+              data-mention-keyword={member.keyword}
             >
-              {member.name}
+              {member.keyword ? (
+                <>
+                  <span>@{member.name}</span>
+                  <span
+                    className={`ml-2 text-xs ${
+                      isSelected ? "text-off-white/80" : "text-gray-500"
+                    }`}
+                  >
+                    {member.hint}
+                  </span>
+                </>
+              ) : (
+                member.name
+              )}
             </div>
           );
         })
