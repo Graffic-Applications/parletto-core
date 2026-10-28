@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -35,9 +36,15 @@ import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
+import {
+  findFirstUnread,
+  UNREAD_LOAD_CAP,
+} from "../../lib/utils/unreadDivider";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
+// Space left above the "New messages" divider when the channel opens on it
+const UNREAD_DIVIDER_OFFSET_PX = 8;
 
 interface MessageListProps {
   channelId: number;
@@ -53,6 +60,12 @@ interface MessageListProps {
   onMessageClick?: (messageId: number) => void;
   // Accessible name of the message log, from messageListLabel
   ariaLabel: string;
+  // The channel's last_read_at from before it was opened: the "New messages"
+  // divider goes before the first message from someone else after it
+  lastReadAt?: string | null;
+  // False while lastReadAt is still being fetched; the list waits for it
+  // before it picks the scroll position
+  readStateReady?: boolean;
 }
 
 export interface MessageListHandle {
@@ -63,6 +76,15 @@ interface LinkTarget {
   id: number;
   // Set when the linked message is a reply
   threadRootId?: number;
+}
+
+interface UnreadDivider {
+  messageId: number;
+  // The first unread message is older than the loaded history
+  above: boolean;
+  // Newest message when the channel was opened: the list stays on the
+  // divider until a newer one arrives
+  newestId: number;
 }
 
 interface ThreadPanelState {
@@ -81,6 +103,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       linkedMessageId,
       onJumpToLatest,
       ariaLabel,
+      lastReadAt,
+      readStateReady = true,
     },
     ref,
   ) => {
@@ -110,6 +134,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const hasNewerRef = useRef(false);
     hasNewerRef.current = hasNewer;
     const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+    // Placed once per load, so it stays put while the channel is open
+    const [unreadDivider, setUnreadDivider] = useState<UnreadDivider | null>(
+      null,
+    );
+    const [unreadPlaced, setUnreadPlaced] = useState(false);
     const loadedChannelRef = useRef<number | undefined>(undefined);
     const jumpToLatestRef = useRef<() => void>(() => {});
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
@@ -401,6 +430,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setOldestId(undefined);
       setHasNewer(false);
       setLinkTarget(null);
+      setUnreadDivider(null);
+      setUnreadPlaced(false);
       if (messageId) {
         loadAround(messageId);
       } else {
@@ -438,22 +469,60 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       return highlightMessage(id);
     }, [loading, linkTarget]);
 
-    // Position the freshly loaded history before the sentinel is shown: at
-    // the bottom, or at the linked message (the highlight effect then
-    // centers it again once a thread panel has rendered)
+    // Place the "New messages" divider before the first unread message,
+    // loading older pages up to it (UNREAD_LOAD_CAP at most). A message link
+    // opens on its message instead. A layout effect, so the list is
+    // positioned before it is first painted.
     useLayoutEffect(() => {
-      if (loading || positioned) return;
+      if (loading || unreadPlaced || !readStateReady) return;
+      if (loadingOlderRef.current) return;
+      const newestId = messages[messages.length - 1]?.id;
+      const firstUnread = linkTarget
+        ? ({ kind: "none" } as const)
+        : findFirstUnread(messages, lastReadAt, currentUserId, hasMore);
+      if (firstUnread.kind === "older" && messages.length < UNREAD_LOAD_CAP) {
+        loadingOlderRef.current = true;
+        setLoadingOlder(true);
+        loadMessages(oldestId);
+        return;
+      }
+      if (firstUnread.kind === "older") {
+        setUnreadDivider({ messageId: messages[0].id, above: true, newestId });
+      } else if (firstUnread.kind === "found") {
+        setUnreadDivider({
+          messageId: firstUnread.messageId,
+          above: false,
+          newestId,
+        });
+      }
+      setUnreadPlaced(true);
+    }, [loading, unreadPlaced, readStateReady, loadingOlder, messages]);
+
+    // Position the freshly loaded history before the sentinel is shown: at
+    // the bottom, at the "New messages" divider, or at the linked message
+    // (the highlight effect then centers it again once a thread panel has
+    // rendered)
+    useLayoutEffect(() => {
+      if (loading || positioned || !unreadPlaced) return;
       const container = containerRef.current;
+      const divider = container?.querySelector<HTMLElement>(
+        "[data-unread-divider]",
+      );
       if (container && linkTarget) {
         const anchorId = linkTarget.threadRootId ?? linkTarget.id;
         container
           .querySelector<HTMLElement>(`[data-message-id="${anchorId}"]`)
           ?.scrollIntoView?.({ block: "center" });
+      } else if (container && divider) {
+        container.scrollTop +=
+          divider.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          UNREAD_DIVIDER_OFFSET_PX;
       } else if (container) {
         container.scrollTop = container.scrollHeight;
       }
       setPositioned(true);
-    }, [loading, positioned, linkTarget]);
+    }, [loading, positioned, unreadPlaced, linkTarget]);
 
     // inView is only updated when the observer next fires, so right after a
     // page is prepended it is still true; check where the sentinel is now
@@ -495,13 +564,20 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Scroll to bottom on initial load and when a message is added at the
     // bottom, not when older ones are prepended; a message link scrolls to
-    // its message
+    // its message, and unread messages open on the divider
     const newestMessageId = messages[messages.length - 1]?.id;
     useEffect(() => {
-      if (newestMessageId !== undefined && !loading && !linkTarget) {
-        scrollDelayed(100);
-      }
-    }, [newestMessageId, loading, linkTarget, scrollDelayed]);
+      if (newestMessageId === undefined || loading || linkTarget) return;
+      if (!unreadPlaced || unreadDivider?.newestId === newestMessageId) return;
+      scrollDelayed(100);
+    }, [
+      newestMessageId,
+      loading,
+      linkTarget,
+      unreadPlaced,
+      unreadDivider,
+      scrollDelayed,
+    ]);
 
     if (loading) {
       return (
@@ -544,43 +620,47 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           )}
           <div>
             {messages.map((message) => (
-              <Message
-                key={message.id}
-                message={message}
-                currentUserId={currentUserId}
-                isOrganizationOwner={isOrganizationOwner}
-                onViewThread={handleViewThread}
-                onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
-                onEdit={(messageId) => {
-                  const messageToEdit = messages.find(
-                    (m) => m.id === messageId,
-                  );
-                  if (messageToEdit) {
-                    setEditingMessage(messageToEdit);
-                  }
-                }}
-                onDelete={async (messageId) => {
-                  try {
-                    await deleteMessage(messageId);
-                  } catch (error) {
-                    if (!reportChannelNotFound(error, channelId)) {
-                      handleApiError(
-                        error,
-                        "Failed to delete message. Please try again.",
-                      );
+              <Fragment key={message.id}>
+                {unreadDivider?.messageId === message.id && (
+                  <UnreadDividerLine above={unreadDivider.above} />
+                )}
+                <Message
+                  message={message}
+                  currentUserId={currentUserId}
+                  isOrganizationOwner={isOrganizationOwner}
+                  onViewThread={handleViewThread}
+                  onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
+                  onEdit={(messageId) => {
+                    const messageToEdit = messages.find(
+                      (m) => m.id === messageId,
+                    );
+                    if (messageToEdit) {
+                      setEditingMessage(messageToEdit);
                     }
-                  }
-                }}
-                onReact={async (messageId, emoji) => {
-                  try {
-                    await toggleReaction(messageId, emoji);
-                  } catch (error) {
-                    if (!reportChannelNotFound(error, channelId)) {
-                      console.error("Failed to toggle reaction:", error);
+                  }}
+                  onDelete={async (messageId) => {
+                    try {
+                      await deleteMessage(messageId);
+                    } catch (error) {
+                      if (!reportChannelNotFound(error, channelId)) {
+                        handleApiError(
+                          error,
+                          "Failed to delete message. Please try again.",
+                        );
+                      }
                     }
-                  }
-                }}
-              />
+                  }}
+                  onReact={async (messageId, emoji) => {
+                    try {
+                      await toggleReaction(messageId, emoji);
+                    } catch (error) {
+                      if (!reportChannelNotFound(error, channelId)) {
+                        console.error("Failed to toggle reaction:", error);
+                      }
+                    }
+                  }}
+                />
+              </Fragment>
             ))}
           </div>
           {hasNewer && (
@@ -645,3 +725,21 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     );
   },
 );
+
+// A separator, so the log's live region has nothing to read out when it
+// appears; its name comes from aria-label
+const UnreadDividerLine = ({ above }: { above: boolean }) => {
+  const label = above ? "New messages above" : "New messages";
+  return (
+    <div
+      role="separator"
+      aria-label={label}
+      data-unread-divider
+      className="flex items-center gap-2 px-4 py-1 text-xs font-medium text-parletto-plum"
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-parletto-plum/40" />
+      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true" className="h-px flex-1 bg-parletto-plum/40" />
+    </div>
+  );
+};

@@ -11,6 +11,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
+import { useReadMarker } from "../../lib/hooks/useReadMarker";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
@@ -80,6 +81,7 @@ const ChannelShowPageContent: React.FC = () => {
     isLoading,
     error: channelError,
     refetch: refetchChannel,
+    dataUpdatedAt: channelUpdatedAt,
   } = useQuery({
     queryKey: ["channel", channelId],
     queryFn: async () => {
@@ -285,11 +287,14 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError("Failed to delete channel"),
   });
 
-  useEffect(() => {
-    if (channelId) {
-      markAsRead(channelId);
-    }
-  }, [channelId, markAsRead]);
+  // Marks the channel read once its read state from before has been kept
+  // for the "New messages" divider
+  const readMarker = useReadMarker(
+    channelId,
+    channel,
+    channelUpdatedAt,
+    markAsRead
+  );
 
   if (isLoading) {
     return <LoadingSpinner text="Loading channel..." fullScreen />;
@@ -438,6 +443,8 @@ const ChannelShowPageContent: React.FC = () => {
         threadRootId={threadRootId}
         linkedMessageId={linkedMessageId}
         ariaLabel={messageListLabel(channel)}
+        lastReadAt={readMarker.lastReadAt}
+        readStateReady={readMarker.ready}
         // Replace the message link in history, so a reload or a copied
         // address stays on the newest messages
         onJumpToLatest={() =>
