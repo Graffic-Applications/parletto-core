@@ -49,6 +49,8 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(e) { e.strip.downcase }
 
+  after_update_commit :broadcast_notifications_paused, if: :saved_change_to_notifications_paused_until?
+
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
   after_update_commit :broadcast_custom_status, if: -> { saved_change_to_status_emoji? || saved_change_to_status_text? || saved_change_to_status_expires_at? }
 
@@ -81,6 +83,12 @@ class User < ApplicationRecord
     return if status_expires_at&.past?
 
     { emoji: status_emoji, text: status_text, expires_at: status_expires_at&.iso8601 }
+  end
+
+  # Pause notifications (PCORE-220): no browser notifications until this time.
+  # Like custom_status, nothing clears the column; a past time reads as nil.
+  def notifications_paused_until_active
+    notifications_paused_until if notifications_paused_until&.future?
   end
 
   # Organizations that would be left without an owner but still have other
@@ -131,6 +139,7 @@ class User < ApplicationRecord
         status_emoji: nil,
         status_text: nil,
         status_expires_at: nil,
+        notifications_paused_until: nil,
         deleted_at: Time.current
       )
     end
@@ -203,5 +212,13 @@ class User < ApplicationRecord
 
   def broadcast_custom_status
     Presence.status_changed(self)
+  end
+
+  # Other open tabs and devices stop or resume notifications at once
+  def broadcast_notifications_paused
+    NotificationsChannel.broadcast_to(self, {
+      type: "notifications_paused",
+      paused_until: notifications_paused_until_active&.iso8601
+    })
   end
 end
