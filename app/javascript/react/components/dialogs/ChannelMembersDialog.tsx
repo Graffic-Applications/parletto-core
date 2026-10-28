@@ -11,6 +11,8 @@ import {
 import { Button } from "../ui/Button";
 import { channelsService } from "../../lib/services/channels";
 import { useAuth } from "../../contexts/AuthContext";
+import { usePresence } from "../../contexts/PresenceContext";
+import { OnlineDot } from "../ui/OnlineDot";
 
 interface ChannelMembersDialogProps {
   isOpen: boolean;
@@ -23,12 +25,14 @@ interface ChannelMembersDialogProps {
 interface MemberRowProps {
   name: string;
   email: string;
+  online?: boolean;
 }
 
-const MemberRow: React.FC<MemberRowProps> = ({ name, email }) => (
+const MemberRow: React.FC<MemberRowProps> = ({ name, email, online }) => (
   <li className="flex items-center gap-3 py-2">
-    <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs shrink-0">
+    <div className="relative w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs shrink-0">
       {name.charAt(0).toUpperCase()}
+      {online && <OnlineDot className="absolute -bottom-0.5 -right-0.5" />}
     </div>
     <div className="min-w-0">
       <div className="text-sm font-medium text-gray-900 truncate">{name}</div>
@@ -44,6 +48,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   onAddPeople,
 }) => {
   const { user } = useAuth();
+  const { isOnline } = usePresence();
   // The endpoint lists everyone but the current user
   const { data: members = [], isLoading } = useQuery({
     queryKey: ["channelMembers", channelId],
@@ -76,9 +81,20 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
           aria-label="Channel members"
           className="max-h-80 overflow-y-auto divide-y divide-gray-100"
         >
-          {user && <MemberRow name={`${user.name} (you)`} email={user.email} />}
+          {user && (
+            <MemberRow
+              name={`${user.name} (you)`}
+              email={user.email}
+              online={isOnline(user.id)}
+            />
+          )}
           {members.map((member) => (
-            <MemberRow key={member.id} name={member.name} email={member.email} />
+            <MemberRow
+              key={member.id}
+              name={member.name}
+              email={member.email}
+              online={isOnline(member.id)}
+            />
           ))}
         </ul>
       </DialogContent>

@@ -1,0 +1,92 @@
+# Who is connected right now, per organization (PCORE-201). Nothing touches
+# the database: each open PresenceChannel subscription keeps an entry in
+# Rails.cache, under one key per organization and user:
+#
+#   { subscription_id => expires_at (epoch seconds) }
+#
+# A user is online in an organization while any of their entries is live, so
+# closing one of several tabs leaves them online. Subscriptions renew their
+# entry every HEARTBEAT; one whose process died without unsubscribing simply
+# expires after TTL.
+#
+# Entries are kept for every user, but only users with presence_visible are
+# ever reported online.
+module Presence
+  HEARTBEAT = 60.seconds
+  # Survives one missed heartbeat
+  TTL = 150.seconds
+
+  class << self
+    def stream(organization_id)
+      "presence:organization:#{organization_id}"
+    end
+
+    # Adds or renews a subscription's entry. Returns true when the user has
+    # just come online in the organization.
+    def connect(organization_id, user_id, subscription_id)
+      update(organization_id, user_id) { |entries| entries[subscription_id] = TTL.from_now.to_i }
+    end
+
+    # Drops a subscription's entry. Returns true when the user has just gone
+    # offline in the organization.
+    def disconnect(organization_id, user_id, subscription_id)
+      update(organization_id, user_id) { |entries| entries.delete(subscription_id) }
+    end
+
+    def connected?(organization_id, user_id)
+      live(Rails.cache.read(key(organization_id, user_id))).any?
+    end
+
+    # The visible members of the organization who are connected
+    def online_user_ids(organization)
+      user_ids = organization.users.active.where(presence_visible: true).pluck(:id)
+      keys = user_ids.index_by { |id| key(organization.id, id) }
+      return [] if keys.empty?
+
+      Rails.cache.read_multi(*keys.keys).filter_map { |k, entries| keys[k] if live(entries).any? }
+    end
+
+    def broadcast(organization_id, user, online)
+      announce(organization_id, user.id, online) if user.presence_visible?
+    end
+
+    # Shows or hides a connected user at once when they change presence_visible
+    def visibility_changed(user)
+      user.organization_memberships.pluck(:organization_id).each do |organization_id|
+        announce(organization_id, user.id, user.presence_visible?) if connected?(organization_id, user.id)
+      end
+    end
+
+    private
+
+    def announce(organization_id, user_id, online)
+      ActionCable.server.broadcast(stream(organization_id), { type: "presence", user_id: user_id, online: online })
+    end
+
+    def key(organization_id, user_id)
+      "presence/#{organization_id}/#{user_id}"
+    end
+
+    def live(entries)
+      now = Time.current.to_i
+      (entries || {}).select { |_, expires_at| expires_at > now }
+    end
+
+    # Read-modify-write without a lock: two tabs of one user subscribing at
+    # the same instant can lose an entry, which its next heartbeat restores
+    def update(organization_id, user_id)
+      cache_key = key(organization_id, user_id)
+      before = live(Rails.cache.read(cache_key))
+      after = before.dup
+      yield after
+
+      if after.empty?
+        Rails.cache.delete(cache_key)
+      else
+        Rails.cache.write(cache_key, after, expires_in: TTL)
+      end
+
+      before.empty? != after.empty?
+    end
+  end
+end

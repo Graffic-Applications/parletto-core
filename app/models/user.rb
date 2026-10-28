@@ -38,6 +38,8 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(e) { e.strip.downcase }
 
+  after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
+
   DELETED_NAME = "Deleted user".freeze
 
   # Raised by anonymize! when the user is the only owner of an organization
@@ -166,5 +168,11 @@ class User < ApplicationRecord
 
   def member_of?(organization)
     organization_memberships.exists?(organization: organization)
+  end
+
+  private
+
+  def broadcast_presence_visibility
+    Presence.visibility_changed(self)
   end
 end

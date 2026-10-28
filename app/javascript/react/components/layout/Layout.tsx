@@ -17,6 +17,8 @@ import {
   SavedMessagesProvider,
   useSavedMessages,
 } from "../../contexts/SavedMessagesContext";
+import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
+import { OnlineDot } from "../ui/OnlineDot";
 import { AtSign, Bookmark, Hash, House, Lock, Plus, Search } from "lucide-react";
 
 interface LayoutProps {
@@ -24,7 +26,8 @@ interface LayoutProps {
 }
 
 // The saved messages belong to the organization's pages: the sidebar counts
-// them and every message's menu can save one (PCORE-206)
+// them and every message's menu can save one (PCORE-206). So does presence:
+// the sidebar, members dialog and user popovers show who is online (PCORE-201).
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization } = useOrganization();
 
@@ -32,7 +35,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <SavedMessagesProvider organizationId={currentOrganization.id}>
-      <LayoutContent>{children}</LayoutContent>
+      <PresenceProvider organizationId={currentOrganization.id}>
+        <LayoutContent>{children}</LayoutContent>
+      </PresenceProvider>
     </SavedMessagesProvider>
   );
 };
@@ -49,6 +54,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
   const { unreadCounts, organizationCounts } = useNotifications();
+  const { isOnline } = usePresence();
   const totalUnread = Object.values(organizationCounts).reduce(
     (sum, count) => sum + count,
     0
@@ -115,15 +121,21 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const dmItems = directMessages.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
+    // Only a one-to-one DM has a single person to show as online
+    const otherUserId =
+      channel.dm_user_ids?.length === 1 ? channel.dm_user_ids[0] : null;
 
     return {
       icon: (
         <span
-          className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+          className={`relative mr-2 text-sm h-4 w-4 flex items-center justify-center ${
             isActive ? "text-parletto-plum font-semibold" : "text-gray-400"
           }`}
         >
           <AtSign className="w-4 h-4" />
+          {otherUserId !== null && isOnline(otherUserId) && (
+            <OnlineDot className="absolute -bottom-1 -right-1" />
+          )}
         </span>
       ),
       label: channel.name,

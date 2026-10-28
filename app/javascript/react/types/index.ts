@@ -9,6 +9,8 @@ export interface User {
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
+  // False hides the user from everyone's online dots (PCORE-201)
+  presence_visible?: boolean;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
   created_at: string;
@@ -39,6 +41,8 @@ export interface Channel {
   deleted_at?: string;
   created_at: string;
   updated_at: string;
+  // Direct messages only: the other members, for their online dot
+  dm_user_ids?: number[];
   members?: Array<{
     id: number;
     name: string;

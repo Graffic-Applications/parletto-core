@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { getHelpLinks } from "../../lib/utils/browser_detection";
 import { PageHeader } from "../layout/PageHeader";
 import { toast } from "sonner";
+import { useAuth } from "../../contexts/AuthContext";
+import { usersService } from "../../lib/services/users";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -11,6 +13,8 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [showRequestButton, setShowRequestButton] = useState(false);
   const [showHelpLinks, setShowHelpLinks] = useState(false);
+  const { user, refreshUser } = useAuth();
+  const [savingPresence, setSavingPresence] = useState(false);
 
   useEffect(() => {
     checkNotificationPermission();
@@ -77,6 +81,25 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   };
 
   const helpLinks = useMemo(() => getHelpLinks(), []);
+
+  // Saved as soon as it is ticked: other members see the change at once
+  const updatePresenceVisible = async (presenceVisible: boolean) => {
+    setSavingPresence(true);
+    try {
+      await usersService.update({ presence_visible: presenceVisible });
+      await refreshUser();
+      toast.success(
+        presenceVisible
+          ? "Others can see when you're online"
+          : "Others no longer see when you're online"
+      );
+    } catch (error) {
+      console.error("Error updating presence setting:", error);
+      toast.error("Failed to update the setting. Please try again.");
+    } finally {
+      setSavingPresence(false);
+    }
+  };
 
   return (
     <div className="p-6">
@@ -206,6 +229,30 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Presence</h3>
+          <div className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="user_presence_visible"
+              name="user[presence_visible]"
+              checked={user?.presence_visible !== false}
+              disabled={!user || savingPresence}
+              onChange={(e) => updatePresenceVisible(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+            />
+            <label htmlFor="user_presence_visible" className="text-sm">
+              <span className="block font-medium text-gray-700">
+                Show when I'm online
+              </span>
+              <span className="block text-gray-500">
+                Members of your organizations see a green dot next to your
+                name while you have Parletto open.
+              </span>
+            </label>
           </div>
         </div>
       </div>

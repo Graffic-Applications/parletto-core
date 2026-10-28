@@ -106,4 +106,25 @@ class ChannelMembersTest < ApplicationSystemTestCase
       assert_no_button "Add people"
     end
   end
+
+  # PCORE-201: the page's own PresenceChannel subscription makes the viewer
+  # online, and the dot says so in text, not only in colour
+  test "members who are online have a green dot with a text alternative" do
+    cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    channel = channel_with("members-presence", :public_channel, [ @olive, @bruno ])
+    log_in_as(@bruno)
+    visit organization_organization_channel_path(@organization, channel)
+
+    open_channel_actions
+    click_button "Members"
+    within("ul[aria-label='Channel members']") do
+      bruno = find("li", text: "Bruno Member (you)")
+      assert bruno.has_css?(".bg-green-500 .sr-only", text: "Online", visible: :all)
+      olive = find("li", text: "Olive Creator")
+      assert olive.has_no_css?(".bg-green-500", visible: :all)
+    end
+  ensure
+    Rails.cache = cache
+  end
 end
