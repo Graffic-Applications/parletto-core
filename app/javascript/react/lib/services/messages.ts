@@ -77,6 +77,14 @@ export const messagesService = {
       `/api/v1/channels/${channelId}/messages/${messageId}/mark_unread`
     ),
 
+  // Forward to a channel or DM the user is in, with an optional comment
+  // (PCORE-222)
+  forward: (messageId: number, channelId: number, comment: string) =>
+    api.post<{ success: true; message: Message }>(
+      `/api/v1/messages/${messageId}/forward`,
+      { channel_id: channelId, comment }
+    ),
+
   toggleThreadMute: (channelId: number, messageId: number) =>
     api.patch<{ success: true; muted: boolean }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/thread/mute`

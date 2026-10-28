@@ -20,6 +20,11 @@ class Message < ApplicationRecord
   has_many :message_reminders, dependent: :destroy
   # The "Send later" row that posted it, if any (PCORE-219)
   has_one :scheduled_message, dependent: :nullify
+  # The message this one forwards (PCORE-222), shown as a card under the
+  # comment to viewers who can still read it (see readable_by?)
+  belongs_to :forwarded_message, class_name: "Message", optional: true
+  has_many :forwards, class_name: "Message", foreign_key: :forwarded_message_id,
+    inverse_of: :forwarded_message, dependent: :nullify
 
   validate :content_presence_and_length
   validate :attachments_finished_uploading
@@ -178,6 +183,18 @@ class Message < ApplicationRecord
     deleted_at.present?
   end
 
+  def forward?
+    forwarded_message_id.present?
+  end
+
+  # Whether +user+ can read this message: it isn't deleted and they are a
+  # member of its channel, which isn't deleted. Nobody (nil) can.
+  def readable_by?(user)
+    return false if user.nil? || deleted? || channel.deleted?
+
+    user.channel_memberships.exists?(channel_id: channel_id)
+  end
+
   def thread_root_or_self
     thread_root || self
   end
@@ -206,6 +223,8 @@ class Message < ApplicationRecord
   def content_presence_and_length
     html = get_html_content
 
+    # A forward's comment is optional: the forwarded card is the message
+    return if forward? && content.body.blank?
     return if validate_html_presence(html)
 
     # Check for both Trix attachments (data-trix-attachment) and ActionText attachments (action-text-attachment)

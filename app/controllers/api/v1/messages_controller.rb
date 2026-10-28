@@ -13,7 +13,8 @@ module Api
       def index
         base_scope = @channel.messages
           .where(thread_root_id: nil)
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+            forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
 
         return render_messages_around(base_scope) if params[:around].present?
@@ -214,7 +215,8 @@ module Api
         # Newest first, like the channel index: a page is the newest
         # THREAD_REPLIES_LIMIT replies, or those before before_id
         base_scope = root_message.replies
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ])
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+            forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
 
         page, has_more = thread_replies_page(base_scope)
