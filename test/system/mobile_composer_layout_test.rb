@@ -50,6 +50,10 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     # down to our 8 in a timeout after trix-initialize. Wait for that before
     # measuring, or a slow machine measures the stock toolbar (PCORE-148).
     assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    # The channel pane also slides in on a full page load (PCORE-192). Mid-slide
+    # the fractional translateX makes a 32px button measure 31.99997 (PCORE-187),
+    # so measure once the pane is at rest.
+    assert_selector "main", style: { transform: "none" }
 
     widths = page.evaluate_script(<<~JS)
       [...document.querySelectorAll("form trix-toolbar .trix-button-row .trix-button")]
