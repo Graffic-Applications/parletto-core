@@ -91,6 +91,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Typing right after the edit dialog opens adds to the end of the message (PCORE-214). The dialog loaded the message text twice, and on a busy machine the second load moved the caret back to the start for a moment, so the first keys went before the text.
 - A composer draft restored after a reload, or after switching channels, now has the caret after its text, so typing adds to the end of the draft (PCORE-210). Before, the caret stayed at the start and new text landed in front of the draft.
 - The upgrade backfill log lines use the singular for a count of one (PCORE-171): `Relinked 1 attachment in 1 rich text (0 attachments matched no file)`, `Renamed 1 duplicate channel name` and `Backfilled plain text for 1 message`. Other counts read as before.
 - Screen readers now get the sidebar as a named navigation (PCORE-195). It is "Channels and direct messages" in an organization, "Organization settings" in Organization Settings and "Account settings" in your settings. The open channel, DM or settings page is marked as the current page (`aria-current="page"`), and an unread badge is read as "3 unread messages" (or "1 unread message", "99+ unread messages") instead of a bare number. The content pane was already the page's `main` landmark. Nothing looks different.
