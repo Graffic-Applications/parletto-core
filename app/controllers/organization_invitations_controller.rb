@@ -78,6 +78,8 @@ class OrganizationInvitationsController < ApplicationController
   end
 
   def invitation_params
-    params.require(:organization_invitation).permit(:email, :role, channel_ids: [])
+    # The role is validated against OrganizationInvitation::ROLES (PCORE-264)
+    params.require(:organization_invitation).permit(:email, channel_ids: [])
+      .merge(role: params.dig(:organization_invitation, :role).to_s)
   end
 end
