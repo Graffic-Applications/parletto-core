@@ -30,7 +30,8 @@ module Api
         else
           errors = message.errors.full_messages
           errors = [ "Poll could not be created." ] if errors.empty?
-          render json: { errors: errors }, status: :unprocessable_entity
+          status = MessageCreationService.forbidden?(message) ? :forbidden : :unprocessable_entity
+          render json: { errors: errors }, status: status
         end
       end
 

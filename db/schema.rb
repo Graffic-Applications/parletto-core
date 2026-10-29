@@ -103,6 +103,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_174512) do
     t.datetime "updated_at", null: false
     t.text "description"
     t.boolean "default_for_new_members", default: false, null: false
+    t.boolean "only_owners_can_post", default: false, null: false
     t.index "organization_id, lower(name)", name: "index_channels_on_organization_id_and_lower_name", unique: true, where: "name IS NOT NULL AND deleted_at IS NULL"
     t.index ["archived_at"], name: "index_channels_on_archived_at"
     t.index ["created_by_id"], name: "index_channels_on_created_by_id"

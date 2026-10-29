@@ -25,6 +25,7 @@ module Api
       # POST /channels/:channel_id/scheduled_messages with { content, send_at }
       def create
         return render_archived if @channel.archived_at.present?
+        return render_only_owners_can_post unless @channel.postable_by?(current_user)
 
         scheduled = current_user.scheduled_messages.create!(
           channel: @channel, content: params[:content].to_s, send_at: parse_time(params[:send_at])
@@ -51,6 +52,8 @@ module Api
 
       # POST /scheduled_messages/:id/send_now posts it the way its job would
       def send_now
+        return render_only_owners_can_post unless @scheduled.channel.postable_by?(current_user)
+
         @scheduled.update_columns(send_at: Time.current, updated_at: Time.current)
         SendScheduledMessagesJob.perform_now(@scheduled)
         @scheduled.reload
@@ -78,6 +81,11 @@ module Api
 
       def render_archived
         render json: { errors: [ "This channel is archived." ] }, status: :unprocessable_entity
+      end
+
+      # Announcement channels (PCORE-248)
+      def render_only_owners_can_post
+        render json: { errors: [ Channel::ONLY_OWNERS_CAN_POST_ERROR ] }, status: :forbidden
       end
 
       def parse_time(value)

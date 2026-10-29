@@ -56,6 +56,9 @@ export interface Channel {
   // The channel's topic: optional plain text, at most 250 characters
   description?: string | null;
   kind: "public_channel" | "private_channel" | "direct_message";
+  // Announcement channel (PCORE-248): only organization owners post, others
+  // react and reply in threads
+  only_owners_can_post?: boolean;
   organization_id: number;
   archived: boolean;
   archived_at?: string;

@@ -68,6 +68,15 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal [], export[:channels].find { |channel| channel[:id] == @private_in.id }[:bookmarks]
   end
 
+  test "channels say whether only owners can post (PCORE-248)" do
+    @public.update!(only_owners_can_post: true)
+
+    flags = export[:channels].to_h { |channel| [ channel[:id], channel[:only_owners_can_post] ] }
+
+    assert_equal true, flags[@public.id]
+    assert_equal false, flags[@private_in.id]
+  end
+
   test "organization and members carry the listed fields" do
     @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her")
     organization = export[:organization]

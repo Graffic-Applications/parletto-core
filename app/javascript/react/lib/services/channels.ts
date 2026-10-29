@@ -51,7 +51,12 @@ export const channelsService = {
   // An empty description clears the topic
   update: (
     id: number,
-    data: { name?: string; description?: string; member_ids?: number[] }
+    data: {
+      name?: string;
+      description?: string;
+      member_ids?: number[];
+      only_owners_can_post?: boolean;
+    }
   ) =>
     api.patch<{ success: true; channel: Channel }>(
       `/api/v1/channels/${id}`,

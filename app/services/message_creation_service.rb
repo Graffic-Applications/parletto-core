@@ -1,6 +1,8 @@
 class MessageCreationService
   # Pass +poll+ (an unsaved Poll) to post it with the message in one save.
-  def self.create(params:, user:, channel:, organization:, poll: nil)
+  # Pass +enforce_posting_restriction: false+ for a message that follows up one
+  # already posted (a poll's results), which an announcement channel allows.
+  def self.create(params:, user:, channel:, organization:, poll: nil, enforce_posting_restriction: true)
     message = Message.new(params)
     message.user = user
     message.channel = channel
@@ -9,6 +11,11 @@ class MessageCreationService
     # Verify user has access to this channel
     unless user.channel_memberships.exists?(channel: channel)
       return message.tap { |m| m.errors.add(:base, "You don't have access to this channel.") }
+    end
+
+    # Announcement channels (PCORE-248): check forbidden? for a 403
+    if enforce_posting_restriction && !channel.postable_by?(user)
+      return message.tap { |m| m.errors.add(:base, :only_owners_can_post, message: Channel::ONLY_OWNERS_CAN_POST_ERROR) }
     end
 
     if message.save
@@ -28,5 +35,10 @@ class MessageCreationService
     else
       message
     end
+  end
+
+  # True for a message refused because the channel only lets owners post
+  def self.forbidden?(message)
+    message.errors.of_kind?(:base, :only_owners_can_post)
   end
 end
