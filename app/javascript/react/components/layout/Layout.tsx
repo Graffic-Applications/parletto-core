@@ -14,6 +14,7 @@ import {
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useDrafts } from "../../lib/hooks/useDrafts";
+import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
@@ -32,6 +33,7 @@ import {
   House,
   Inbox,
   Lock,
+  MessagesSquare,
   Pencil,
   Plus,
   Search,
@@ -108,6 +110,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const organizationUnread = currentOrganization
     ? organizationCounts[currentOrganization.id] || 0
     : 0;
+  const threadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/threads`;
+  // Threads the user is in with replies they haven't seen (PCORE-234)
+  const threadsWithNewReplies = useThreadsUnread(currentOrganization?.id);
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -358,6 +363,32 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             badge: drafts.length > 0 ? drafts.length : undefined,
             badgeLabel: { one: "draft", other: "drafts" },
           },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/threads")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <MessagesSquare className="w-4 h-4" />
+              </span>
+            ),
+            label: "Threads",
+            // A dot, not a count: "N new replies" is per thread on the page
+            afterLabel:
+              threadsWithNewReplies > 0 ? (
+                <span
+                  data-threads-dot
+                  className="ml-2 w-2 h-2 rounded-full bg-parletto-plum shrink-0"
+                >
+                  <span className="sr-only"> (new replies)</span>
+                </span>
+              ) : undefined,
+            to: threadsPath,
+            isActive: (pathname: string) => pathname.endsWith("/threads"),
+          },
         ],
       },
       ...(starredItems.length > 0
@@ -464,6 +495,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.endsWith("/saved") ||
     location.pathname.endsWith("/drafts") ||
     location.pathname.endsWith("/unreads") ||
+    location.pathname.endsWith("/threads") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
@@ -485,6 +517,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         }
         drafts={{ to: draftsPath, count: drafts.length }}
         unreads={{ to: unreadsPath, count: organizationUnread }}
+        threads={{ to: threadsPath, hasNew: threadsWithNewReplies > 0 }}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}
