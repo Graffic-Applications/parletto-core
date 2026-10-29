@@ -1,0 +1,172 @@
+import React, { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
+import { isMacPlatform } from "../../lib/hooks/useQuickSwitcherShortcut";
+import { SLASH_COMMANDS } from "../../lib/utils/slashCommands";
+
+/** "Mod" is Cmd on macOS and Ctrl elsewhere */
+export type ShortcutKey = string;
+
+export interface KeyboardShortcut {
+  /** Each entry is one way to press it; its keys are held together */
+  combos: ShortcutKey[][];
+  description: string;
+}
+
+export interface KeyboardShortcutSection {
+  title: string;
+  shortcuts: KeyboardShortcut[];
+}
+
+/** Every shortcut the app has. Add a line here with a new one (PCORE-226). */
+export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
+  {
+    title: "General",
+    shortcuts: [
+      {
+        combos: [["Mod", "K"]],
+        description: "Jump to a channel or direct message",
+      },
+      { combos: [["Shift", "Esc"]], description: "Mark all as read" },
+      {
+        combos: [["?"], ["Mod", "/"]],
+        description: "Show keyboard shortcuts",
+      },
+      { combos: [["Esc"]], description: "Close a dialog or menu" },
+    ],
+  },
+  {
+    title: "Composer",
+    shortcuts: [
+      { combos: [["Enter"]], description: "Send the message" },
+      { combos: [["Shift", "Enter"]], description: "Start a new line" },
+      {
+        combos: [["↑"]],
+        description: "Edit your last message, when the composer is empty",
+      },
+      { combos: [["@"]], description: "Mention someone" },
+      {
+        combos: [["/"]],
+        description: "Use a slash command, at the start of a message",
+      },
+    ],
+  },
+  {
+    title: "Suggestions and channel search",
+    shortcuts: [
+      { combos: [["↑"], ["↓"]], description: "Move through the list" },
+      { combos: [["Enter"], ["Tab"]], description: "Pick the highlighted one" },
+      { combos: [["Esc"]], description: "Close the list" },
+    ],
+  },
+];
+
+/** How a key is shown: ⌘ on macOS, Ctrl elsewhere */
+export const formatShortcutKey = (key: ShortcutKey, isMac: boolean): string => {
+  if (key !== "Mod") return key;
+  return isMac ? "⌘" : "Ctrl";
+};
+
+const kbdClass =
+  "inline-flex min-w-6 items-center justify-center rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 font-mono text-xs text-gray-700";
+
+const Combo: React.FC<{ keys: ShortcutKey[]; isMac: boolean }> = ({
+  keys,
+  isMac,
+}) => (
+  <kbd className="inline-flex items-center gap-1">
+    {keys.map((key, i) => (
+      <React.Fragment key={key}>
+        {i > 0 && (
+          <span className="text-xs text-gray-400" aria-hidden="true">
+            +
+          </span>
+        )}
+        <kbd className={kbdClass}>{formatShortcutKey(key, isMac)}</kbd>
+      </React.Fragment>
+    ))}
+  </kbd>
+);
+
+const Row: React.FC<{ keys: React.ReactNode; description: React.ReactNode }> = ({
+  keys,
+  description,
+}) => (
+  <div className="flex items-center justify-between gap-4 py-1.5">
+    <dt className="text-sm text-gray-700">{description}</dt>
+    <dd className="flex shrink-0 items-center gap-1.5">{keys}</dd>
+  </div>
+);
+
+interface KeyboardShortcutsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = ({
+  open,
+  onOpenChange,
+}) => {
+  const [isMac] = useState(isMacPlatform);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[85vh] supports-[height:100dvh]:max-h-[85dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogDescription>
+            Press ? or {formatShortcutKey("Mod", isMac)}+/ to open this list.
+          </DialogDescription>
+        </DialogHeader>
+        {KEYBOARD_SHORTCUTS.map((section) => (
+          <section key={section.title} aria-label={section.title}>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              {section.title}
+            </h3>
+            <dl className="divide-y divide-gray-100">
+              {section.shortcuts.map((shortcut) => (
+                <Row
+                  key={shortcut.description}
+                  description={shortcut.description}
+                  keys={shortcut.combos.map((combo, i) => (
+                    <React.Fragment key={combo.join("+")}>
+                      {i > 0 && (
+                        <span className="text-xs text-gray-400">or</span>
+                      )}
+                      <Combo keys={combo} isMac={isMac} />
+                    </React.Fragment>
+                  ))}
+                />
+              ))}
+            </dl>
+          </section>
+        ))}
+        {/* From the composer's own list, so the two can't drift (PCORE-224) */}
+        <section aria-label="Slash commands">
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Slash commands
+          </h3>
+          <dl className="divide-y divide-gray-100">
+            {SLASH_COMMANDS.map((command) => (
+              <Row
+                key={command.name}
+                description={command.hint}
+                keys={
+                  <code className="font-mono text-xs text-gray-700">
+                    /{command.name}
+                    {command.args ? ` ${command.args}` : ""}
+                  </code>
+                }
+              />
+            ))}
+          </dl>
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+};
