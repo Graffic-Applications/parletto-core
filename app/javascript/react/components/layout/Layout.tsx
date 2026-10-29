@@ -30,6 +30,7 @@ import {
   CheckCheck,
   Hash,
   House,
+  Inbox,
   Lock,
   Pencil,
   Plus,
@@ -102,6 +103,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // There is no legacy /saved route
   const savedPath = `/organizations/${organizationId ?? currentOrganization?.id}/saved`;
   const draftsPath = `/organizations/${organizationId ?? currentOrganization?.id}/drafts`;
+  const unreadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/unreads`;
+  // The badge of every unmuted channel and DM here (PCORE-235)
+  const organizationUnread = currentOrganization
+    ? organizationCounts[currentOrganization.id] || 0
+    : 0;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -282,6 +288,28 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             icon: (
               <span
                 className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/unreads")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <Inbox className="w-4 h-4" />
+              </span>
+            ),
+            label: "Unreads",
+            to: unreadsPath,
+            isActive: (pathname: string) => pathname.endsWith("/unreads"),
+            badge:
+              organizationUnread > 0
+                ? organizationUnread > 99
+                  ? "99+"
+                  : organizationUnread
+                : undefined,
+          },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
                   location.pathname.includes("/mentions")
                     ? "text-parletto-plum font-semibold"
                     : "text-gray-400"
@@ -435,6 +463,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.includes("/mentions") ||
     location.pathname.endsWith("/saved") ||
     location.pathname.endsWith("/drafts") ||
+    location.pathname.endsWith("/unreads") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
@@ -455,6 +484,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
         }
         drafts={{ to: draftsPath, count: drafts.length }}
+        unreads={{ to: unreadsPath, count: organizationUnread }}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}

@@ -139,4 +139,16 @@ describe("OrganizationsSidebar", () => {
     );
     expect(link?.textContent).toBe("Drafts2 drafts");
   });
+
+  // PCORE-235: and the Unreads page, with the organization's unread count
+  it("links to Unreads with its count in the mobile menu", async () => {
+    mockUser = { id: 2, name: "Member" };
+    await render({ unreads: { to: "/organizations/1/unreads", count: 4 } });
+    await openMobileMenu();
+
+    const link = container.querySelector<HTMLAnchorElement>(
+      '[data-mobile-org-menu] a[href="/organizations/1/unreads"]',
+    );
+    expect(link?.textContent).toBe("Unreads4 unread");
+  });
 });
