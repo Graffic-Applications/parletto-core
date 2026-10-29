@@ -71,6 +71,9 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                   ? "bg-parletto-plum text-off-white font-medium"
                   : "hover:bg-gray-100 text-gray-700"
               }`}
+              // Keep the focus (and caret) in the editor: a blurred Trix
+              // editor can lose the caret when the pick sets its range
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => onSelectMember(member)}
               data-mention-keyword={member.keyword}
               data-mention-group={member.group}

@@ -225,6 +225,12 @@ export const useMentionAutocomplete = (
     [members, groups, offerKeywords]
   );
 
+  // Members or groups that arrive after the list opened join it: "@desi"
+  // typed before the groups loaded showed "No members found" (PCORE-238)
+  useEffect(() => {
+    if (isOpen) filterMembers(query);
+  }, [isOpen, query, filterMembers]);
+
   const handleEditorChange = useCallback(() => {
     const editor = editorRef.current as TrixEditorElement | null;
     if (!editor || !editor.editor) return;
@@ -297,17 +303,10 @@ export const useMentionAutocomplete = (
 
         editor.editor.insertAttachment(attachment);
 
-        // Add a space after the mention
-        setTimeout(() => {
-          const trixEditor = editor.editor;
-          if (!trixEditor) return;
-          const currentSelection = trixEditor.getSelectedRange();
-          trixEditor.insertString(" ");
-          trixEditor.setSelectedRange([
-            currentSelection[0] + 1,
-            currentSelection[0] + 1,
-          ]);
-        }, 10);
+        // Add a space after the mention, in the same task: a key typed
+        // before a deferred insert landed between the mention and the space
+        // (PCORE-238). insertString leaves the caret after the space.
+        editor.editor.insertString(" ");
       }
 
       setIsOpen(false);
