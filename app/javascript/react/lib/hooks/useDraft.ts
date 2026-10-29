@@ -48,8 +48,8 @@ export function useDraft(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<TrixEditorElement | null>(null);
   const keyRef = useRef<string | null>(null);
-  const channelIdRef = useRef(channelId);
-  channelIdRef.current = channelId;
+  // Set with the key, so a save on leaving keeps the pair it was typed for
+  const channelIdRef = useRef<number | undefined>(undefined);
 
   const cancelPendingSave = useCallback(() => {
     if (timerRef.current) {
@@ -81,6 +81,7 @@ export function useDraft(
     const switching = editorRef.current === editor;
     editorRef.current = editor;
     keyRef.current = key;
+    channelIdRef.current = channelId;
 
     const restore = () => {
       const trix = editor.editor;
@@ -127,7 +128,7 @@ export function useDraft(
       // Write out any pending change under the key it was typed for.
       if (timerRef.current) saveNow();
     };
-  }, [key, containerRef, cancelPendingSave, saveNow]);
+  }, [key, channelId, containerRef, cancelPendingSave, saveNow]);
 
   return { clearDraft: saveNow };
 }

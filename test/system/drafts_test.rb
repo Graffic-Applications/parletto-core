@@ -12,7 +12,7 @@ class DraftsSystemTest < ApplicationSystemTestCase
     @organization = create_organization("Drafts Org")
     @first = create_channel("drafts-first")
     @second = create_channel("drafts-second")
-    [@first, @second].each { |channel| ChannelMembership.find_or_create_by!(user: @user, channel: channel) }
+    [ @first, @second ].each { |channel| ChannelMembership.find_or_create_by!(user: @user, channel: channel) }
     log_in_as(@user)
   end
 
