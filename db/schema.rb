@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_203117) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_213254) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -59,6 +59,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_203117) do
     t.datetime "created_at", null: false
     t.index ["actor_id"], name: "index_audit_events_on_actor_id"
     t.index ["organization_id", "created_at", "id"], name: "index_audit_events_on_organization_id_and_created_at_and_id"
+  end
+
+  create_table "bots", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "user_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.string "token_prefix", null: false
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_bots_on_created_by_id"
+    t.index ["organization_id"], name: "index_bots_on_organization_id"
+    t.index ["token_digest"], name: "index_bots_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_bots_on_user_id", unique: true
   end
 
   create_table "channel_bookmarks", force: :cascade do |t|
@@ -422,6 +439,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_203117) do
     t.string "time_zone"
     t.string "title", limit: 80
     t.string "pronouns", limit: 30
+    t.boolean "bot", default: false, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end
@@ -430,6 +448,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_203117) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "audit_events", "organizations"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "bots", "organizations"
+  add_foreign_key "bots", "users"
+  add_foreign_key "bots", "users", column: "created_by_id"
   add_foreign_key "channel_bookmarks", "channels"
   add_foreign_key "channel_bookmarks", "users", column: "created_by_id"
   add_foreign_key "channel_memberships", "channels"

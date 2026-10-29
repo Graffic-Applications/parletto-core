@@ -205,6 +205,15 @@ export const Message: React.FC<MessageProps> = ({
                 APP
               </span>
             )}
+            {/* Posted with a bot token (PCORE-254) */}
+            {!app && message.user?.bot && (
+              <span
+                className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                data-testid="bot-badge"
+              >
+                BOT
+              </span>
+            )}
             <span className="text-gray-500 text-xs relative inline-flex items-center">
               {time}
               {message.edited && (

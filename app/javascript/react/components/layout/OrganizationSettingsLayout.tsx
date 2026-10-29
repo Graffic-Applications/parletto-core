@@ -124,7 +124,7 @@ export const OrganizationSettingsLayout: React.FC<
         items: [
           {
             icon: Webhook,
-            label: "Incoming webhooks",
+            label: "Webhooks and bots",
             to: integrationsPath,
             isActive: (pathname: string) =>
               pathname.includes("/settings/integrations"),

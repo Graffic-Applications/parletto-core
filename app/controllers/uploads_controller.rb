@@ -12,7 +12,8 @@
 #   - organization files and icons: the current user must be a member of that organization
 #   - organization files embedded in a message (or an earlier version of one): the
 #     current user must also be a member of that message's channel
-#   - user photos: the current user is that user or shares an organization with them
+#   - user photos: the current user is that user or shares an organization with
+#     them, or the user is a bot of one of the current user's organizations (PCORE-254)
 # Anything else, or a missing file, is a 404 so file existence isn't revealed.
 class UploadsController < ApplicationController
   include ActiveStorage::SetCurrent
@@ -49,8 +50,10 @@ class UploadsController < ApplicationController
       current_user.organization_memberships.exists?(organization_id: match[1].to_i)
     elsif (match = key.match(USER_PHOTO_KEY))
       user_id = match[1].to_i
+      organization_ids = current_user.organization_memberships.select(:organization_id)
       user_id == current_user.id ||
-        OrganizationMembership.where(user_id: user_id, organization_id: current_user.organization_memberships.select(:organization_id)).exists?
+        OrganizationMembership.where(user_id: user_id, organization_id: organization_ids).exists? ||
+        Bot.where(user_id: user_id, organization_id: organization_ids).exists?
     else
       false
     end

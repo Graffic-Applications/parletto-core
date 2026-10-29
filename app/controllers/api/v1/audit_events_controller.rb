@@ -72,6 +72,7 @@ module Api
         name = case event.target
         when User then event.target.name
         when Channel then event.metadata["name"] || event.target.name
+        when Bot then event.metadata["name"] || event.target.name
         end
         { type: event.target_type, id: event.target_id, name: name }
       end

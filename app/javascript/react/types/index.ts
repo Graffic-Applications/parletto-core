@@ -38,6 +38,8 @@ export interface User {
   notifications_paused_until?: string | null;
   // Words that notify the user like a mention (PCORE-253), lowercase
   notification_keywords?: string[];
+  // A bot's user (PCORE-254), shown with a BOT badge on its messages
+  bot?: boolean;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
   created_at: string;
@@ -312,6 +314,23 @@ export interface IncomingWebhook {
   url?: string;
 }
 
+// A bot of the organization (PCORE-254). It posts through /api/v1 with its
+// token, as its own user (user_id), in the channels it was added to.
+export interface Bot {
+  id: number;
+  name: string;
+  user_id: number;
+  // The token's first characters, to tell tokens apart
+  token_prefix: string;
+  photo_url: string | null;
+  channels: Array<{ id: number; name: string }>;
+  created_by: { id: number; name: string };
+  created_at: string;
+  last_used_at: string | null;
+  // Only in the create response: the token isn't stored
+  token?: string;
+}
+
 // An organization's own emoji (PCORE-239), used as :name: in messages and
 // as ":name:" in reactions. url is served to members of the organization only.
 // A public channel in Organization settings → Default channels (PCORE-247).
@@ -344,7 +363,9 @@ export type AuditEventAction =
   | "channel_created"
   | "channel_archived"
   | "channel_deleted"
-  | "message_retention_changed";
+  | "message_retention_changed"
+  | "bot_created"
+  | "bot_revoked";
 
 export interface AuditEvent {
   id: number;
