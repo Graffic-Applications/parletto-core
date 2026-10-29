@@ -120,6 +120,17 @@ export type ForwardedMessage =
     };
 
 // A message pinned in its channel (PCORE-128)
+// A link in the bar under a channel's header (PCORE-246)
+export interface ChannelBookmark {
+  id: number;
+  channel_id: number;
+  title: string;
+  url: string;
+  position: number;
+  created_at: string;
+  created_by: { id: number; name: string };
+}
+
 export interface Pin {
   id: number;
   message_id: number;

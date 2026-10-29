@@ -30,6 +30,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     shipit.store_image!(Rack::Test::UploadedFile.new(file_fixture("avatar.png"), "image/png"))
     @shipping = post_message(@general, @owner, "Shipping :shipit:", at: 1.day.ago)
     @shipping.reactions.create!(user: @ana, emoji: ":shipit:")
+    @general.channel_bookmarks.create!(title: "Runbook", url: "https://example.com/runbook", created_by: @ana)
+    @general.channel_bookmarks.create!(title: "Board", url: "https://example.com/board", created_by: @owner)
 
     @dir = Dir.mktmpdir
     @path = File.join(@dir, "parletto-test-organization-one.json")
@@ -161,7 +163,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
     result = nil
     counts = [ User, Channel, Message, Reaction, Pin, ChannelMembership, OrganizationMembership, ThreadParticipation,
-               CustomEmoji, ActiveStorage::Blob ]
+               CustomEmoji, ActiveStorage::Blob, ChannelBookmark ]
     assert_no_difference counts.map { |model| -> { model.count } } do
       result = import
     end
@@ -172,6 +174,30 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal 5, result.already_imported
     assert_equal 0, result.emojis_created
     assert_equal 1, result.emojis_existing
+  end
+
+  test "channel bookmarks come across in order, by their new accounts (PCORE-246)" do
+    result = import
+
+    bookmarks = target_channel("General").channel_bookmarks.ordered
+    assert_equal [ [ "Runbook", "https://example.com/runbook" ], [ "Board", "https://example.com/board" ] ],
+      bookmarks.map { |b| [ b.title, b.url ] }
+    assert_equal new_ana, bookmarks.first.created_by
+    assert_equal 2, result.bookmarks
+    assert_includes result.summary, "Bookmarks: 2"
+  end
+
+  test "a bookmark with a javascript: URL in the file is skipped without failing the import" do
+    write_export do |export|
+      general = export["channels"].find { |c| c["name"] == "General" }
+      general["bookmarks"] << { "title" => "Evil", "url" => "javascript:alert(1)", "position" => 9 }
+      export
+    end
+
+    result = import
+
+    assert_equal %w[Runbook Board], target_channel("General").channel_bookmarks.ordered.map(&:title)
+    assert_equal 1, result.skipped.select { |reason, _| reason.start_with?("bookmarks") }.values.sum
   end
 
   test "imported channels are read for everyone" do

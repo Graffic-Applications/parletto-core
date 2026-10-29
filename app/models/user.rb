@@ -26,6 +26,7 @@ class User < ApplicationRecord
   has_many :sent_invitations, class_name: "OrganizationInvitation", foreign_key: "invited_by_id", dependent: :destroy
   has_many :mentions, dependent: :destroy
   has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
+  has_many :created_channel_bookmarks, class_name: "ChannelBookmark", foreign_key: :created_by_id, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy

@@ -108,6 +108,8 @@ class OrganizationExport
       .order(:user_id).pluck(:channel_id, :user_id)
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
 
+    bookmarks = ChannelBookmark.where(channel_id: readable_channels.select(:id)).ordered.group_by(&:channel_id)
+
     readable_channels.order(:id).map do |channel|
       data = {
         id: channel.id,
@@ -121,8 +123,15 @@ class OrganizationExport
         created_at: channel.created_at
       }
       data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?
+      data[:bookmarks] = bookmarks.fetch(channel.id, []).map { |bookmark| bookmark_data(bookmark) }
       data
     end
+  end
+
+  # PCORE-246, in bar order; created_by_id is a user id, as in members
+  def bookmark_data(bookmark)
+    { title: bookmark.title, url: bookmark.url, position: bookmark.position,
+      created_by_id: bookmark.created_by_id, created_at: bookmark.created_at }
   end
 
   def messages_data

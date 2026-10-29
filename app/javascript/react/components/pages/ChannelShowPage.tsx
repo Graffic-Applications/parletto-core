@@ -19,6 +19,11 @@ import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
 import { PinnedMessagesDialog } from "../dialogs/PinnedMessagesDialog";
+import { ChannelBookmarkDialog } from "../dialogs/ChannelBookmarkDialog";
+import {
+  ChannelBookmarksBar,
+  channelBookmarksQueryKey,
+} from "../layout/ChannelBookmarksBar";
 import {
   ChannelPinsProvider,
   useChannelPins,
@@ -27,7 +32,11 @@ import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeyw
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
-import type { Channel, NotificationLevel } from "../../types";
+import type {
+  Channel,
+  ChannelBookmark,
+  NotificationLevel,
+} from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   composerLabel,
@@ -91,6 +100,10 @@ const ChannelShowPageContent: React.FC = () => {
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
   const [showPinnedDialog, setShowPinnedDialog] = useState(false);
+  // Open with null to add a bookmark, or with the one being edited
+  const [bookmarkDialog, setBookmarkDialog] = useState<{
+    bookmark: ChannelBookmark | null;
+  } | null>(null);
   const messageListRef = useRef<MessageListHandle>(null);
   const channelPins = useChannelPins();
 
@@ -412,6 +425,11 @@ const ChannelShowPageContent: React.FC = () => {
           onRename={canRename ? () => setShowRenameDialog(true) : undefined}
           onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
           onShowPinned={() => setShowPinnedDialog(true)}
+          onAddBookmark={
+            channel.archived
+              ? undefined
+              : () => setBookmarkDialog({ bookmark: null })
+          }
           onSearchInChannel={() => {
             // The search box is in the sidebar, which a phone only shows on the
             // organization root
@@ -427,6 +445,27 @@ const ChannelShowPageContent: React.FC = () => {
           canDelete={canDelete}
           onBack={() => {
             navigate(organizationId ? `/organizations/${organizationId}` : "/");
+          }}
+        />
+        <ChannelBookmarksBar
+          channelId={channelId}
+          readOnly={channel.archived}
+          onAdd={() => setBookmarkDialog({ bookmark: null })}
+          onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
+        />
+        <ChannelBookmarkDialog
+          isOpen={!!bookmarkDialog}
+          onClose={() => setBookmarkDialog(null)}
+          channelId={channelId}
+          bookmark={bookmarkDialog?.bookmark}
+          onNotFound={(error) => reportChannelNotFound(error, channelId)}
+          onSaved={() => {
+            const editing = !!bookmarkDialog?.bookmark;
+            setBookmarkDialog(null);
+            queryClient.invalidateQueries({
+              queryKey: channelBookmarksQueryKey(channelId),
+            });
+            toast.success(editing ? "Bookmark updated" : "Bookmark added");
           }}
         />
         <PinnedMessagesDialog

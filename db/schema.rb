@@ -61,6 +61,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_160000) do
     t.index ["organization_id", "created_at", "id"], name: "index_audit_events_on_organization_id_and_created_at_and_id"
   end
 
+  create_table "channel_bookmarks", force: :cascade do |t|
+    t.integer "channel_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "title", null: false
+    t.string "url", limit: 2048, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id", "position"], name: "index_channel_bookmarks_on_channel_id_and_position"
+    t.index ["created_by_id"], name: "index_channel_bookmarks_on_created_by_id"
+  end
+
   create_table "channel_memberships", force: :cascade do |t|
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
@@ -406,6 +418,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_160000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "audit_events", "organizations"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "channel_bookmarks", "channels"
+  add_foreign_key "channel_bookmarks", "users", column: "created_by_id"
   add_foreign_key "channel_memberships", "channels"
   add_foreign_key "channel_memberships", "sidebar_sections", on_delete: :nullify
   add_foreign_key "channel_memberships", "users"
