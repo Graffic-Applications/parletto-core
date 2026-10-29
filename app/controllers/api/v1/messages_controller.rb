@@ -55,8 +55,8 @@ module Api
         else
           errors = message.errors.full_messages
           errors = [ "Message could not be created." ] if errors.empty?
-          status = errors.any? { |e| e.include?("access") } ? :forbidden : :unprocessable_entity
-          render json: { errors: errors }, status: status
+          forbidden = MessageCreationService.forbidden?(message) || errors.any? { |e| e.include?("access") }
+          render json: { errors: errors }, status: forbidden ? :forbidden : :unprocessable_entity
         end
       end
 
@@ -273,8 +273,8 @@ module Api
         else
           errors = result.errors.presence || [ result.error ].compact
           errors = [ "Reply could not be created." ] if errors.empty?
-          status = result.error == "No access" ? :forbidden : :unprocessable_entity
-          render json: { errors: errors }, status: status
+          forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR ].include?(result.error)
+          render json: { errors: errors }, status: forbidden ? :forbidden : :unprocessable_entity
         end
       end
 

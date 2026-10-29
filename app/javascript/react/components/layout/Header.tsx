@@ -16,6 +16,7 @@ import {
   Star,
   Check,
   Bookmark,
+  Megaphone,
 } from "lucide-react";
 import { Channel, NotificationLevel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -38,6 +39,9 @@ interface HeaderProps {
   pinnedCount?: number;
   // Opens the Add bookmark dialog (PCORE-246); left out for archived channels
   onAddBookmark?: () => void;
+  // Turns "Only owners can post" on or off (PCORE-248); organization owners
+  // only, never in a DM
+  onToggleOnlyOwnersCanPost?: () => void;
   // Opens the sidebar message search with in:<channel> filled in
   onSearchInChannel?: () => void;
   notificationLevel?: NotificationLevel;
@@ -98,6 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
   onShowPinned,
   pinnedCount = 0,
   onAddBookmark,
+  onToggleOnlyOwnersCanPost,
   onSearchInChannel,
   notificationLevel = "all",
   onToggleStar,
@@ -265,6 +270,24 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Pencil className="w-4 h-4" />
               Rename channel
+            </button>
+          )}
+
+          {/* Announcement channel (PCORE-248): a checkbox, as it stays a
+              setting of the channel */}
+          {!isDM && onToggleOnlyOwnersCanPost && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={!!channel.only_owners_can_post}
+              onClick={onToggleOnlyOwnersCanPost}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <Megaphone className="w-4 h-4" />
+              <span className="flex-1">Only owners can post</span>
+              {channel.only_owners_can_post && (
+                <Check className="w-4 h-4 text-parletto-plum" />
+              )}
             </button>
           )}
 

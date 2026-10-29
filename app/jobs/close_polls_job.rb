@@ -43,7 +43,9 @@ class ClosePollsJob < ApplicationJob
       params: { content: results_html(poll, poster) },
       user: poster,
       channel: channel,
-      organization: channel.organization
+      organization: channel.organization,
+      # The results follow the poll even in a channel that became owners-only
+      enforce_posting_restriction: false
     )
     return if results.persisted?
 

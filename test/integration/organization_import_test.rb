@@ -187,6 +187,16 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_includes result.summary, "Bookmarks: 2"
   end
 
+  test "an announcement channel stays owners-only (PCORE-248)" do
+    @planning.update!(only_owners_can_post: true)
+    write_export { |export| export }
+
+    import
+
+    assert target_channel("Release planning").only_owners_can_post?
+    assert_not target_channel("General").only_owners_can_post?
+  end
+
   test "a bookmark with a javascript: URL in the file is skipped without failing the import" do
     write_export do |export|
       general = export["channels"].find { |c| c["name"] == "General" }

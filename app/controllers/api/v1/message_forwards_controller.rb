@@ -29,7 +29,8 @@ module Api
             status: :created
         else
           errors = forward.errors.full_messages.presence || [ "Message could not be forwarded." ]
-          render json: { errors: errors }, status: :unprocessable_entity
+          status = MessageCreationService.forbidden?(forward) ? :forbidden : :unprocessable_entity
+          render json: { errors: errors }, status: status
         end
       end
 

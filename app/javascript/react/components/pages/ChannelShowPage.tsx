@@ -227,6 +227,12 @@ const ChannelShowPageContent: React.FC = () => {
   const canRename = !!channel?.can_rename;
   // Any member of a public channel, creator or owner for a private one
   const canEditTopic = !!channel?.can_edit_description;
+  // Announcement channels (PCORE-248): owners set it, and everyone else gets
+  // a notice instead of the composer (the server refuses their posts too)
+  const canSetPostingRestriction =
+    isOwner && channel?.kind !== "direct_message";
+  const postingRestricted =
+    !!channel?.only_owners_can_post && userRole !== undefined && !isOwner;
 
   // Shows a topic saved from the dialog or with /topic (PCORE-224)
   const applyTopic = (saved: Channel) => {
@@ -293,6 +299,32 @@ const ChannelShowPageContent: React.FC = () => {
       toast.success(NOTIFICATION_LEVEL_TOASTS[data.notification_level]);
     },
     onError: handleMutationError("Failed to change notifications"),
+  });
+
+  const postingRestrictionMutation = useMutation({
+    mutationFn: (onlyOwnersCanPost: boolean) =>
+      channelsService.update(channelId, {
+        only_owners_can_post: onlyOwnersCanPost,
+      }),
+    onSuccess: ({ channel: saved }) => {
+      queryClient.setQueryData<typeof channelData>(
+        ["channel", channelId],
+        (current) =>
+          current && {
+            ...current,
+            channel: {
+              ...current.channel,
+              only_owners_can_post: !!saved.only_owners_can_post,
+            },
+          }
+      );
+      toast.success(
+        saved.only_owners_can_post
+          ? "Only owners can post in this channel now"
+          : "Everyone can post in this channel now"
+      );
+    },
+    onError: handleMutationError("Failed to change who can post"),
   });
 
   const leaveMutation = useMutation({
@@ -430,6 +462,14 @@ const ChannelShowPageContent: React.FC = () => {
               ? undefined
               : () => setBookmarkDialog({ bookmark: null })
           }
+          onToggleOnlyOwnersCanPost={
+            canSetPostingRestriction
+              ? () =>
+                  postingRestrictionMutation.mutate(
+                    !channel.only_owners_can_post
+                  )
+              : undefined
+          }
           onSearchInChannel={() => {
             // The search box is in the sidebar, which a phone only shows on the
             // organization root
@@ -565,7 +605,9 @@ const ChannelShowPageContent: React.FC = () => {
           threadRootId={threadRootId}
           linkedMessageId={linkedMessageId}
           ariaLabel={messageListLabel(channel)}
-          alsoSendLabel={alsoSendLabel(channel)}
+          alsoSendLabel={
+            postingRestricted ? undefined : alsoSendLabel(channel)
+          }
           lastReadAt={readMarker.lastReadAt}
           readStateReady={readMarker.ready}
           // Replace the message link in history, so a reload or a copied
@@ -581,22 +623,31 @@ const ChannelShowPageContent: React.FC = () => {
             )
           }
         />
-        <MessageForm
-          channelId={channelId}
-          organizationId={channel.organization_id}
-          userId={user?.id}
-          channelArchived={channel.archived}
-          ariaLabel={composerLabel(channel)}
-          isDirectMessage={channel.kind === "direct_message"}
-          canEditTopic={canEditTopic}
-          onTopicChanged={applyTopic}
-          onMessageSent={() => {
-            // Refresh messages or scroll to bottom
-          }}
-          onEditLast={() =>
-            messageListRef.current?.editLastOwnMessage() ?? false
-          }
-        />
+        {postingRestricted ? (
+          <div
+            role="status"
+            className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
+          >
+            Only organization owners can post in this channel
+          </div>
+        ) : (
+          <MessageForm
+            channelId={channelId}
+            organizationId={channel.organization_id}
+            userId={user?.id}
+            channelArchived={channel.archived}
+            ariaLabel={composerLabel(channel)}
+            isDirectMessage={channel.kind === "direct_message"}
+            canEditTopic={canEditTopic}
+            onTopicChanged={applyTopic}
+            onMessageSent={() => {
+              // Refresh messages or scroll to bottom
+            }}
+            onEditLast={() =>
+              messageListRef.current?.editLastOwnMessage() ?? false
+            }
+          />
+        )}
       </div>
     </ChannelMentionKeywordsContext.Provider>
   );

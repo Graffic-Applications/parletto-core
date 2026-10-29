@@ -36,9 +36,11 @@ class ScheduledMessage < ApplicationRecord
   end
 
   # Whether the user can still post it: the channel isn't deleted or
-  # archived, and they are still in it and in its organization
+  # archived, they are still in it and in its organization, and it doesn't
+  # only let owners post unless they are one (PCORE-248)
   def postable?
     !user.deleted? && !channel.deleted? && channel.archived_at.nil? &&
+      channel.postable_by?(user) &&
       user.channel_memberships.exists?(channel_id: channel_id) &&
       user.organization_memberships.exists?(organization_id: channel.organization_id)
   end

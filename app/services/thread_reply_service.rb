@@ -26,6 +26,12 @@ class ThreadReplyService
       return Result.new(success: false, error: "No access")
     end
 
+    # Announcement channels (PCORE-248): anyone replies in a thread, but only
+    # someone who can post in the channel also sends it there
+    if @message.also_in_channel? && !@channel.postable_by?(@user)
+      return Result.new(success: false, error: Channel::ONLY_OWNERS_CAN_POST_ERROR)
+    end
+
     if @message.save
       # Mentions within thread reply
       MentionParserService.parse_and_create(
