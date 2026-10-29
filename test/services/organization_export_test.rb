@@ -163,6 +163,21 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_not_includes export_json, "saved"
   end
 
+  test "custom emoji carry their name, creator and the image itself (PCORE-243)" do
+    shipit = CustomEmoji.create!(organization: @organization, name: "shipit", created_by: @ana)
+    shipit.store_image!(Rack::Test::UploadedFile.new(file_fixture("avatar.png"), "image/png"))
+    CustomEmoji.create!(organization: @organization, name: "noimage", created_by: @user)
+    CustomEmoji.create!(organization: create_organization("Other Org"), name: "elsewhere", created_by: @ana)
+
+    noimage, exported = export[:custom_emojis]
+    assert_equal [ "noimage", "shipit" ], export[:custom_emojis].map { |emoji| emoji[:name] }
+    assert_nil noimage[:image]
+    assert_equal @ana.id, exported[:created_by_id]
+    assert_equal "image/png", exported[:image][:content_type]
+    assert_equal "avatar.png", exported[:image][:filename]
+    assert_equal file_fixture("avatar.png").binread, Base64.strict_decode64(exported[:image][:data])
+  end
+
   test "filename has the slug and today's date" do
     travel_to Time.zone.local(2026, 10, 28, 12) do
       assert_equal "parletto-#{@organization.slug}-2026-10-28.json", exporter.filename
