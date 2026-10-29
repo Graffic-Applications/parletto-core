@@ -294,7 +294,7 @@ module Api
         new_role = params[:role]
 
         # Validate role parameter
-        unless %w[owner member].include?(new_role)
+        unless OrganizationMembership::ROLES.include?(new_role)
           return render json: {
             errors: [ "Invalid role specified." ]
           }, status: :unprocessable_entity
@@ -308,7 +308,7 @@ module Api
         end
 
         # Prevent downgrading the last owner
-        if user_membership.owner? && new_role == "member" && @organization.owners.count <= 1
+        if user_membership.owner? && new_role != "owner" && @organization.owners.count <= 1
           return render json: {
             errors: [ "Cannot remove the last owner from the organization." ]
           }, status: :unprocessable_entity
@@ -320,10 +320,10 @@ module Api
             AuditEvent.record!(organization: @organization, actor: current_user, action: "member_role_changed",
               target: user, metadata: { from: old_role, to: new_role })
           end
-          role_display = new_role == "owner" ? "admin" : "member"
+          role_display = { "owner" => "admin", "member" => "member", "guest" => "guest" }.fetch(new_role)
           render json: {
             success: true,
-            message: "#{user.name} has been upgraded to #{role_display}."
+            message: "#{user.name} is now #{role_display.start_with?("a") ? "an" : "a"} #{role_display}."
           }
         else
           render json: {

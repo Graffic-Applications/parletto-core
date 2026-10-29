@@ -108,14 +108,26 @@ class Channel < ApplicationRecord
   end
 
   # Users who may receive live events about this channel and its messages.
-  # Public channels go to the whole organization. Private channels and DMs
-  # go only to their members, so their content never reaches anyone else.
+  # Public channels go to the whole organization except guests who aren't in
+  # them (PCORE-252). Private channels and DMs go only to their members, so
+  # their content never reaches anyone else.
   # Returns a fresh relation (never a cached association), so it always reflects current memberships.
   def broadcast_recipients
-    recipients = User.where(id: OrganizationMembership.where(organization_id: organization_id).select(:user_id))
-    return recipients if public_channel?
+    memberships = OrganizationMembership.where(organization_id: organization_id)
+    members = User.where(id: memberships.select(:user_id))
+    in_channel = members.where(id: channel_memberships.select(:user_id))
+    return in_channel unless public_channel?
 
-    recipients.where(id: channel_memberships.select(:user_id))
+    members.where(id: memberships.where.not(role: "guest").select(:user_id)).or(in_channel)
+  end
+
+  # Whether +user+, a member of the organization, can see the channel: a
+  # public one unless they are a guest (PCORE-252), otherwise only as a member
+  def visible_to?(user)
+    return false unless user
+    return true if public_channel? && !user.guest_of?(organization)
+
+    channel_memberships.exists?(user: user)
   end
 
   # Check if this is the General channel
@@ -145,10 +157,11 @@ class Channel < ApplicationRecord
   # Check if user can add members to or rename this channel (the caller
   # must already be a member). DMs are never edited: a different set of
   # people is a new DM. Private channels need an organization owner or the
-  # channel creator; public channels are open to any member.
+  # channel creator; public channels are open to any member. Guests edit
+  # none (PCORE-252).
   def can_be_edited_by?(user)
     return false unless user
-    return false if dm?
+    return false if dm? || user.guest_of?(organization)
     return true if public_channel?
 
     user.owner_of?(organization) || created_by_id == user.id

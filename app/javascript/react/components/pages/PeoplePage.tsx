@@ -14,6 +14,7 @@ import ChannelName from "../ui/ChannelName";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import { UserPopover } from "../ui/UserPopover";
+import { GuestBadge } from "../ui/GuestBadge";
 
 export const PEOPLE_SEARCH_PLACEHOLDER = "Search people by name or title";
 export const SEARCH_DELAY_MS = 250;
@@ -184,6 +185,7 @@ export const PeoplePage: React.FC = () => {
                               </span>
                             )}
                             <StatusEmoji status={status} />
+                            {person.guest && <GuestBadge />}
                           </span>
                           {person.title && (
                             <span className="block text-gray-600 text-xs mt-0.5 truncate">

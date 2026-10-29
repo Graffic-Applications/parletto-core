@@ -102,6 +102,22 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ root ], general.pins.map(&:message)
   end
 
+  # PCORE-252
+  test "a guest is exported as a guest and imported as one, joining only the channels they were in" do
+    @ana.organization_membership_for(@source).update!(role: "guest")
+    write_export do |export|
+      assert_equal "guest", export["members"].find { |m| m["email"] == "ana@self-hosted.example" }["role"]
+      export
+    end
+    @target.channels.create!(name: "Lobby", kind: :public_channel, default_for_new_members: true)
+
+    import
+
+    assert_equal "guest", new_ana.organization_membership_for(@target).role
+    assert_not new_ana.channel_memberships.exists?(channel: target_channel("Lobby"))
+    assert new_ana.channel_memberships.exists?(channel: target_channel("Release planning"))
+  end
+
   # PCORE-244
   test "a created account gets the exported title and pronouns; an existing one keeps its own" do
     @ana.update!(title: "Backend engineer", pronouns: "she/her")

@@ -10,6 +10,8 @@ export interface Person {
   description: string | null;
   time_zone: string | null;
   photo_url: string | null;
+  // The Guest badge (PCORE-252)
+  guest?: boolean;
   // Owners only
   email?: string;
 }

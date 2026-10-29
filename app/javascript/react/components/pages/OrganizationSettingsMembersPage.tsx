@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { OrganizationMember, OrganizationInvitation } from "../../types";
+import {
+  OrganizationMember,
+  OrganizationInvitation,
+  OrganizationRole,
+} from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -9,6 +13,18 @@ import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
 import { InviteLinksSection } from "../forms/InviteLinksSection";
+
+const ROLE_ORDER: OrganizationRole[] = ["owner", "member", "guest"];
+const ROLE_LABELS: Record<OrganizationRole, string> = {
+  owner: "Admin",
+  member: "Member",
+  guest: "Guest",
+};
+const ROLE_BADGE_CLASSES: Record<OrganizationRole, string> = {
+  owner: "bg-purple-100 text-purple-800",
+  member: "bg-blue-100 text-blue-800",
+  guest: "bg-amber-100 text-amber-800",
+};
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -179,7 +195,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
   const handleUpdateRole = async (
     userId: number,
-    newRole: "owner" | "member"
+    newRole: OrganizationRole
   ) => {
     try {
       const orgId = organizationId
@@ -411,7 +427,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
             </h3>
             <p className="text-sm text-gray-500 mt-1">
               {members.length} {members.length === 1 ? "member" : "members"} in
-              your organization.
+              your organization. Guests see only the channels they're added to
+              and the people in them.
             </p>
           </div>
 
@@ -470,13 +487,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   <div className="flex shrink-0 items-center space-x-3">
                     {/* Role Badge */}
                     <span
-                      className={`px-3 py-1 text-xs font-medium rounded-full ${
-                        member.role === "owner"
-                          ? "bg-purple-100 text-purple-800"
-                          : "bg-blue-100 text-blue-800"
-                      }`}
+                      className={`px-3 py-1 text-xs font-medium rounded-full ${ROLE_BADGE_CLASSES[member.role]}`}
+                      data-testid="member-role"
                     >
-                      {member.role === "owner" ? "Admin" : "Member"}
+                      {ROLE_LABELS[member.role]}
                     </span>
 
                     {/* Actions Dropdown - Only show to owners (admins) */}
@@ -507,29 +521,21 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                             className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {/* Change Role */}
-                            {member.role === "owner" ? (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleUpdateRole(member.id, "member");
-                                  setDropdownOpen(null);
-                                }}
-                                className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                              >
-                                Downgrade to Member
-                              </button>
-                            ) : (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleUpdateRole(member.id, "owner");
-                                  setDropdownOpen(null);
-                                }}
-                                className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
-                              >
-                                Upgrade to Admin
-                              </button>
+                            {/* Change Role: owner (shown as admin), member or guest (PCORE-252) */}
+                            {ROLE_ORDER.filter((role) => role !== member.role).map(
+                              (role) => (
+                                <button
+                                  key={role}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUpdateRole(member.id, role);
+                                    setDropdownOpen(null);
+                                  }}
+                                  className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                                >
+                                  Make {ROLE_LABELS[role]}
+                                </button>
+                              )
                             )}
 
                             {/* Remove Member */}
