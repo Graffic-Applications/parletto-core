@@ -10,6 +10,7 @@ import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
+import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
 import { Bookmark, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
@@ -220,6 +221,14 @@ export const Message: React.FC<MessageProps> = ({
               />
             </span>
           </div>
+          {/* A thread reply also sent to the channel (PCORE-230) */}
+          {message.also_in_channel && message.thread_root_id && !inThreadPanel && (
+            <ThreadBroadcastLine
+              channelId={message.channel_id}
+              messageId={message.id}
+              threadRootId={message.thread_root_id}
+            />
+          )}
           <div className="message-prose min-w-0 break-words [overflow-wrap:anywhere]">
             {message.deleted ? (
               // Show deleted chip for everyone, but make it clickable for owners

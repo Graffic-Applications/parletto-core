@@ -128,7 +128,12 @@ export const UnreadsPage: React.FC = () => {
                 {group.messages.map((message) => (
                   <li key={message.id}>
                     <Link
-                      to={messagePath(organizationId as number, group.id, message.id)}
+                      to={messagePath(
+                        organizationId as number,
+                        group.id,
+                        message.id,
+                        message.thread_root_id
+                      )}
                       className="block px-4 py-2 hover:bg-gray-100 transition-colors"
                     >
                       <div className="flex items-center gap-2 mb-0.5 flex-wrap">

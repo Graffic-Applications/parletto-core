@@ -4,8 +4,9 @@ module Api
     # organization the user has unread in, starred first, then newest
     # message first, each with its unread messages after the user's read
     # point. Muted channels have no badge, so they are left out. Like the
-    # unread count, only channel messages from others count; thread replies
-    # don't. Two queries for the messages whatever the number of groups.
+    # unread count, only messages from others in the channel's timeline count:
+    # roots, and replies also sent to the channel (PCORE-230). Two queries for
+    # the messages whatever the number of groups.
     class UnreadsController < BaseController
       include ChannelSummaries
 
@@ -55,7 +56,8 @@ module Api
         return [] if channel_ids.empty?
 
         ranked = Message.not_deleted
-          .where(channel_id: channel_ids, thread_root_id: nil)
+          .where(channel_id: channel_ids)
+          .in_channel_timeline
           .joins("INNER JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
           .where(channel_memberships: { user_id: current_user.id })
           .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
@@ -77,6 +79,8 @@ module Api
       def message_json(message)
         {
           id: message.id,
+          # Set for a reply also sent to the channel; its link opens the thread
+          thread_root_id: message.thread_root_id,
           excerpt: message.plain_text.to_s.squish.truncate(EXCERPT_LENGTH),
           created_at: message.created_at.iso8601,
           user: message.author_summary

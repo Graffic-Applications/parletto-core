@@ -2,7 +2,8 @@ module UnreadTracker
   extend ActiveSupport::Concern
 
   included do
-    after_create_commit :increment_channel_unread_counts, if: -> { thread_root_id.nil? }
+    # A reply also sent to the channel (PCORE-230) counts there once, here
+    after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?
     after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }
   end
 

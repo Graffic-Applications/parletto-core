@@ -2,6 +2,8 @@ import api from "../api";
 
 export interface UnreadMessage {
   id: number;
+  // A reply also sent to the channel (PCORE-230) opens in its thread
+  thread_root_id: number | null;
   excerpt: string;
   created_at: string;
   user: { id: number | null; name: string };

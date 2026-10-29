@@ -38,7 +38,7 @@ class ChannelMembership < ApplicationRecord
   # others. Read points are sent to the client to the second, so it goes
   # back to the second before the message for the divider to land on it.
   def mark_unread_from!(message)
-    later = channel.messages.not_deleted.where(thread_root_id: nil)
+    later = channel.messages.not_deleted.in_channel_timeline
       .where("messages.id > ?", message.id).where.not(user_id: user_id)
     update!(
       last_read_at: message.created_at.change(usec: 0) - 1.second,

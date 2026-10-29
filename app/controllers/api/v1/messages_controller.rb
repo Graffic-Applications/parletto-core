@@ -12,7 +12,7 @@ module Api
 
       def index
         base_scope = @channel.messages
-          .where(thread_root_id: nil)
+          .in_channel_timeline
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
@@ -241,6 +241,8 @@ module Api
         return not_found if root_message.deleted?
 
         message = Message.new(message_params)
+        # "Also send to #channel" (PCORE-230), only when replying
+        message.also_in_channel = ActiveModel::Type::Boolean.new.cast(params.dig(:message, :also_in_channel)) || false
         result = ThreadReplyService.create(
           message: message,
           user: current_user,
@@ -311,11 +313,12 @@ module Api
         render json: { success: true }
       end
 
-      # "Mark unread" from a channel message on (PCORE-225). Replies and
-      # deleted messages can't be marked: the read point is the channel's.
+      # "Mark unread" from a channel message on (PCORE-225). Replies (unless
+      # also sent to the channel) and deleted messages can't be marked: the
+      # read point is the channel's.
       def mark_unread
         message = @channel.messages.find(params[:id])
-        return not_found if message.deleted? || message.thread_root_id.present?
+        return not_found if message.deleted? || !message.in_channel_timeline?
 
         membership = current_user.channel_memberships.find_by!(channel: @channel)
         membership.mark_unread_from!(message)

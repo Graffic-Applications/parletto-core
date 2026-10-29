@@ -23,8 +23,11 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     channel
   end
 
-  def post_in(channel, text, user: @other, at: Time.current, thread_root: nil)
-    travel_to(at) { Message.create!(user: user, channel: channel, thread_root: thread_root, content: "<div>#{text}</div>") }
+  def post_in(channel, text, user: @other, at: Time.current, thread_root: nil, also_in_channel: false)
+    travel_to(at) do
+      Message.create!(user: user, channel: channel, thread_root: thread_root, also_in_channel: also_in_channel,
+                      content: "<div>#{text}</div>")
+    end
   end
 
   def groups
@@ -53,6 +56,15 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal "Unreads Other", group["messages"].first.dig("user", "name")
     assert_equal 0, group["more_count"]
     assert_nil group_for(@beta), "a channel without unread has no group"
+  end
+
+  test "a reply also sent to the channel is listed, with its thread" do
+    root = post_in(@alpha, "Root", at: 2.hours.ago)
+    reply = post_in(@alpha, "Also here", thread_root: root, also_in_channel: true, at: 10.minutes.ago)
+
+    message = group_for(@alpha)["messages"].sole
+
+    assert_equal [ reply.id, root.id, "Also here" ], message.values_at("id", "thread_root_id", "excerpt")
   end
 
   test "only channels the user is a member of in the current organization" do

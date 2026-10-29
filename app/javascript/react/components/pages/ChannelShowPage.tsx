@@ -32,6 +32,7 @@ import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   composerLabel,
   messageListLabel,
+  alsoSendLabel,
 } from "../../lib/utils/composerLabel";
 import {
   CHANNEL_NOT_FOUND_EVENT,
@@ -525,6 +526,7 @@ const ChannelShowPageContent: React.FC = () => {
           threadRootId={threadRootId}
           linkedMessageId={linkedMessageId}
           ariaLabel={messageListLabel(channel)}
+          alsoSendLabel={alsoSendLabel(channel)}
           lastReadAt={readMarker.lastReadAt}
           readStateReady={readMarker.ready}
           // Replace the message link in history, so a reload or a copied

@@ -91,6 +91,9 @@ class Message < ApplicationRecord
 
   scope :recent, -> { order(created_at: :desc) }
   scope :not_deleted, -> { where(deleted_at: nil) }
+  # What a channel's main timeline shows: root messages, and replies sent
+  # with "Also send to #channel" (PCORE-230)
+  scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
   # Case-insensitive substring match on the stored plain text. LIKE treats %
   # and _ as wildcards, so they are escaped to match literally. LOWER on both
@@ -181,6 +184,11 @@ class Message < ApplicationRecord
 
   def root?
     thread_root_id.nil?
+  end
+
+  # Shown in the channel's timeline: a root, or a reply also sent there
+  def in_channel_timeline?
+    root? || also_in_channel?
   end
 
   def deleted?

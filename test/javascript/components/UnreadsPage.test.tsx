@@ -36,8 +36,9 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
 
 const list = unreadsService.list as jest.Mock;
 
-const message = (id: number, excerpt: string) => ({
+const message = (id: number, excerpt: string, threadRootId: number | null = null) => ({
   id,
+  thread_root_id: threadRootId,
   excerpt,
   created_at: new Date().toISOString(),
   user: { id: 2, name: "Grace" },
@@ -51,7 +52,7 @@ const groups = [
     starred: true,
     unread_count: 22,
     more_count: 2,
-    messages: [message(31, "Hello general"), message(32, "")],
+    messages: [message(31, "Hello general"), message(32, ""), message(33, "Also here", 30)],
   },
   {
     id: 5,
@@ -118,6 +119,8 @@ describe("UnreadsPage", () => {
     expect(links).toEqual([
       "/organizations/7/channels/3?message=31",
       "/organizations/7/channels/3?message=32",
+      // A reply also sent to the channel opens in its thread (PCORE-230)
+      "/organizations/7/channels/3/threads/30?message=33",
     ]);
     expect(sections()[0].textContent).toContain("Hello general");
     expect(sections()[0].textContent).toContain("(attachment)");
