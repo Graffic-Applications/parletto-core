@@ -18,6 +18,7 @@ class OrganizationExport
       organization: organization_data,
       members: members_data,
       user_groups: user_groups_data,
+      sidebar_sections: sidebar_sections_data,
       channels: channels_data,
       messages: messages_data,
       audit_events: audit_events_data
@@ -70,6 +71,18 @@ class OrganizationExport
   def user_groups_data
     @organization.user_groups.includes(:user_group_memberships).order(:handle).map do |group|
       { handle: group.handle, name: group.name, member_ids: group.user_group_memberships.map(&:user_id).sort }
+    end
+  end
+
+  # PCORE-241. Sections are private, so only the exporting user's own, with
+  # the exported channels and DMs listed under each
+  def sidebar_sections_data
+    channel_ids = @user.channel_memberships.where(channel_id: readable_channels.select(:id))
+      .where.not(sidebar_section_id: nil).order(:channel_id).pluck(:sidebar_section_id, :channel_id)
+      .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+
+    @user.sidebar_sections.where(organization: @organization).ordered.map do |section|
+      { id: section.id, name: section.name, position: section.position, collapsed: section.collapsed, channel_ids: channel_ids.fetch(section.id, []) }
     end
   end
 

@@ -160,7 +160,7 @@ describe("Mark as read from a sidebar row", () => {
     expect(rightClick(row("general"))).toBe(false);
     expect(menu()?.getAttribute("role")).toBe("menu");
     expect(menu()?.getAttribute("aria-label")).toBe("general options");
-    expect(menuItems()).toEqual(["Mark as read", "Star"]);
+    expect(menuItems()).toEqual(["Mark as read", "Star", "Move to section..."]);
     expect(document.activeElement?.textContent).toBe("Mark as read");
 
     await act(async () => menu()!.querySelector<HTMLButtonElement>("[role='menuitem']")!.click());
@@ -174,7 +174,7 @@ describe("Mark as read from a sidebar row", () => {
     receive({ type: "unread_counts", counts: { 11: 0, 12: 0, 21: 0 }, organization_counts: { 7: 0 } });
     expect(row("general").querySelector(".bg-parletto-plum")).toBeNull();
     expect(rightClick(row("general"))).toBe(false);
-    expect(menuItems()).toEqual(["Star"]);
+    expect(menuItems()).toEqual(["Star", "Move to section..."]);
   });
 
   it("works on a DM too", async () => {
@@ -187,17 +187,17 @@ describe("Mark as read from a sidebar row", () => {
     expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 21 });
   });
 
-  it("rows without unread offer only Star, and other rows keep the browser's menu", async () => {
+  it("rows without unread offer Star and Move to section, and other rows keep the browser's menu", async () => {
     await render();
     receive({ type: "unread_counts", counts: { 11: 3, 12: 0, 21: 0 }, organization_counts: { 7: 3 } });
 
     expect(rightClick(row("random"))).toBe(false);
-    expect(menuItems()).toEqual(["Star"]);
+    expect(menuItems()).toEqual(["Star", "Move to section..."]);
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(rightClick(row("Grace"))).toBe(false);
-    expect(menuItems()).toEqual(["Star"]);
+    expect(menuItems()).toEqual(["Star", "Move to section..."]);
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
@@ -223,7 +223,7 @@ describe("Mark as read from a sidebar row", () => {
         );
       });
       act(() => jest.advanceTimersByTime(600));
-      expect(menuItems()).toEqual(["Mark as read", "Star"]);
+      expect(menuItems()).toEqual(["Mark as read", "Star", "Move to section..."]);
 
       let notPrevented = true;
       act(() => {
@@ -237,7 +237,7 @@ describe("Mark as read from a sidebar row", () => {
       // No compatibility click, so the channel doesn't open under the menu
       expect(notPrevented).toBe(false);
       expect(perform).not.toHaveBeenCalled();
-      expect(menuItems()).toEqual(["Mark as read", "Star"]);
+      expect(menuItems()).toEqual(["Mark as read", "Star", "Move to section..."]);
     } finally {
       jest.useRealTimers();
     }

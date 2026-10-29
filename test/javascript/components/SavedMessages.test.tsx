@@ -34,6 +34,13 @@ jest.mock("../../../app/javascript/react/lib/services/customEmojis", () => ({
   },
 }));
 
+// The sidebar's own sections (PCORE-241)
+jest.mock("../../../app/javascript/react/lib/services/sidebarSections", () => ({
+  sidebarSectionsService: {
+    list: jest.fn().mockResolvedValue({ sidebar_sections: [] }),
+  },
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
   savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn() },
 }));

@@ -13,9 +13,15 @@ import {
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
+import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
+import { SidebarMenuButton } from "./SidebarRowMenu";
+import {
+  MoveToSectionDialog,
+  SectionNameDialog,
+} from "./SidebarSectionDialogs";
 import { useDrafts } from "../../lib/hooks/useDrafts";
 import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
-import { LoadingSpinner } from "../ui";
+import { ConfirmDialog, LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
   SavedMessagesProvider,
@@ -27,9 +33,15 @@ import { CustomEmojiProvider } from "../../contexts/CustomEmojiContext";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import {
+  ArrowDown,
+  ArrowUp,
   AtSign,
   Bookmark,
   CheckCheck,
+  Ellipsis,
+  FolderInput,
+  FolderMinus,
+  FolderPlus,
   Hash,
   House,
   Inbox,
@@ -40,8 +52,9 @@ import {
   Search,
   Star,
   StarOff,
+  Trash2,
 } from "lucide-react";
-import { Channel } from "../../types";
+import { Channel, CustomSidebarSection } from "../../types";
 
 interface LayoutProps {
   children: ReactNode;
@@ -134,10 +147,28 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   ]);
 
   const starChannel = useStarChannel();
+  // The user's own sections (PCORE-241) and the dialogs that manage them
+  const sidebarSections = useSidebarSections();
+  const { sections: customSections } = sidebarSections;
+  const [movingChannel, setMovingChannel] = useState<Channel | null>(null);
+  const [sectionNameDialog, setSectionNameDialog] = useState<
+    { mode: "create" } | { mode: "rename"; section: CustomSidebarSection } | null
+  >(null);
+  const [deletingSection, setDeletingSection] =
+    useState<CustomSidebarSection | null>(null);
+  const customSectionIds = new Set(customSections.map((section) => section.id));
+  // Listed under one of the user's sections; a starred one stays in Starred
+  const sectionOf = (channel: Channel) =>
+    !channel.starred &&
+    channel.sidebar_section_id != null &&
+    customSectionIds.has(channel.sidebar_section_id)
+      ? channel.sidebar_section_id
+      : null;
 
   // Right click or long press on a row offers "Mark as read" while it has
-  // unread, the same mark_as_read as opening the channel (PCORE-215), and
-  // "Star" or "Unstar" (PCORE-221)
+  // unread, the same mark_as_read as opening the channel (PCORE-215),
+  // "Star" or "Unstar" (PCORE-221), and "Move to section..." and "Remove from
+  // section" (PCORE-241)
   const rowMenu = (channel: Channel, unreadCount: number) => [
     ...(unreadCount > 0
       ? [
@@ -162,6 +193,20 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           icon: Star,
           onSelect: () => starChannel(channel.id, true),
         },
+    {
+      label: "Move to section...",
+      icon: FolderInput,
+      onSelect: () => setMovingChannel(channel),
+    },
+    ...(sectionOf(channel) !== null
+      ? [
+          {
+            label: "Remove from section",
+            icon: FolderMinus,
+            onSelect: () => sidebarSections.moveChannel(channel.id, null),
+          },
+        ]
+      : []),
   ];
 
   // A pencil after the name of a channel or DM with an unsent draft
@@ -258,10 +303,78 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...channelItems.filter((_, i) => channels[i].starred),
     ...dmItems.filter((_, i) => directMessages[i].starred),
   ];
+  // Rows in one of the user's sections leave Channels and Direct messages
+  // for it, channels first (PCORE-241)
   const unstarredChannelItems = channelItems.filter(
-    (_, i) => !channels[i].starred
+    (_, i) => !channels[i].starred && sectionOf(channels[i]) === null
   );
-  const unstarredDmItems = dmItems.filter((_, i) => !directMessages[i].starred);
+  const unstarredDmItems = dmItems.filter(
+    (_, i) => !directMessages[i].starred && sectionOf(directMessages[i]) === null
+  );
+  const customSectionConfigs = customSections.map((section, index) => {
+    const inSection = (channel: Channel) => sectionOf(channel) === section.id;
+    const items = [
+      ...channelItems.filter((_, i) => inSection(channels[i])),
+      ...dmItems.filter((_, i) => inSection(directMessages[i])),
+    ];
+    const unread = [...channels, ...directMessages]
+      .filter(inSection)
+      .reduce((sum, channel) => sum + (unreadCounts[channel.id] || 0), 0);
+    return {
+      key: `custom-section-${section.id}`,
+      title: section.name,
+      customSectionId: section.id,
+      collapsed: section.collapsed,
+      onToggleCollapsed: () =>
+        sidebarSections.setCollapsed(section.id, !section.collapsed),
+      collapsedBadge: unread,
+      headerAction: (
+        <SidebarMenuButton
+          label={`${section.name} section options`}
+          items={[
+            {
+              label: "Rename section",
+              icon: Pencil,
+              onSelect: () => setSectionNameDialog({ mode: "rename", section }),
+            },
+            ...(index > 0
+              ? [
+                  {
+                    label: "Move section up",
+                    icon: ArrowUp,
+                    onSelect: () =>
+                      sidebarSections.reorderSection(section.id, index - 1),
+                  },
+                ]
+              : []),
+            ...(index < customSections.length - 1
+              ? [
+                  {
+                    label: "Move section down",
+                    icon: ArrowDown,
+                    onSelect: () =>
+                      sidebarSections.reorderSection(section.id, index + 1),
+                  },
+                ]
+              : []),
+            {
+              label: "Delete section",
+              icon: Trash2,
+              onSelect: () => setDeletingSection(section),
+            },
+          ]}
+        >
+          <Ellipsis className="w-4 h-4" />
+        </SidebarMenuButton>
+      ),
+      items,
+      empty: (
+        <div className="px-4 py-1 text-xs text-gray-400">
+          Use &ldquo;Move to section...&rdquo; in a channel&rsquo;s menu to add it here.
+        </div>
+      ),
+    };
+  });
 
   const config: SidebarConfig = {
     navLabel: "Channels and direct messages",
@@ -398,27 +511,42 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       ...(starredItems.length > 0
         ? [{ title: "Starred", items: starredItems }]
         : []),
+      ...customSectionConfigs,
       {
         title: "Channels",
         headerAction: (
-          <Link
-            to={channelsNewPath}
-            className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
-            title={switcherLabel}
-            aria-label={switcherLabel}
-            aria-keyshortcuts={shortcut.ariaKeyShortcuts}
-          >
-            {/* A bare magnifier doesn't say "other channels" to a newcomer (PCORE-176) */}
-            <span className="md:hidden text-xs font-medium">Browse</span>
-            <Search className="w-4 h-4" />
-            {/* Phones have no keyboard shortcut to advertise (PCORE-196) */}
-            <kbd
-              aria-hidden="true"
-              className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
+          <div className="flex items-center gap-1 md:gap-0.5">
+            <SidebarMenuButton
+              label="Channel options"
+              items={[
+                {
+                  label: "New section",
+                  icon: FolderPlus,
+                  onSelect: () => setSectionNameDialog({ mode: "create" }),
+                },
+              ]}
             >
-              {shortcut.kbd}
-            </kbd>
-          </Link>
+              <Ellipsis className="w-4 h-4" />
+            </SidebarMenuButton>
+            <Link
+              to={channelsNewPath}
+              className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
+              title={switcherLabel}
+              aria-label={switcherLabel}
+              aria-keyshortcuts={shortcut.ariaKeyShortcuts}
+            >
+              {/* A bare magnifier doesn't say "other channels" to a newcomer (PCORE-176) */}
+              <span className="md:hidden text-xs font-medium">Browse</span>
+              <Search className="w-4 h-4" />
+              {/* Phones have no keyboard shortcut to advertise (PCORE-196) */}
+              <kbd
+                aria-hidden="true"
+                className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
+              >
+                {shortcut.kbd}
+              </kbd>
+            </Link>
+          </div>
         ),
         loading: channelsLoading ? (
           <div className="px-4 py-2">
@@ -526,6 +654,47 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       <div role="status" className="sr-only">
         {markAllRead.announcement}
       </div>
+      <SectionNameDialog
+        isOpen={sectionNameDialog !== null}
+        title={sectionNameDialog?.mode === "rename" ? "Rename section" : "New section"}
+        confirmText={sectionNameDialog?.mode === "rename" ? "Save" : "Create"}
+        initialName={
+          sectionNameDialog?.mode === "rename" ? sectionNameDialog.section.name : ""
+        }
+        onSubmit={async (name) =>
+          sectionNameDialog?.mode === "rename"
+            ? sidebarSections.renameSection(sectionNameDialog.section.id, name)
+            : !!(await sidebarSections.createSection(name))
+        }
+        onClose={() => setSectionNameDialog(null)}
+      />
+      <MoveToSectionDialog
+        channel={movingChannel}
+        sections={customSections}
+        onMove={(sectionId) =>
+          movingChannel && sidebarSections.moveChannel(movingChannel.id, sectionId)
+        }
+        onCreateAndMove={async (name) => {
+          const section = await sidebarSections.createSection(name);
+          if (!section || !movingChannel) return false;
+          await sidebarSections.moveChannel(movingChannel.id, section.id);
+          return true;
+        }}
+        onClose={() => setMovingChannel(null)}
+      />
+      <ConfirmDialog
+        isOpen={deletingSection !== null}
+        onClose={() => setDeletingSection(null)}
+        variant="danger"
+        icon={<Trash2 className="w-5 h-5" />}
+        title={`Delete the ${deletingSection?.name ?? ""} section?`}
+        description="Its channels and direct messages go back to Channels and Direct messages."
+        confirmText="Delete section"
+        onConfirm={() => {
+          if (deletingSection) sidebarSections.deleteSection(deletingSection.id);
+          setDeletingSection(null);
+        }}
+      />
       <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
         {/* Hide channel view on mobile when viewing thread */}
         <div

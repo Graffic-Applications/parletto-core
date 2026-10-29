@@ -11,6 +11,9 @@ class OrganizationMembership < ApplicationRecord
   # and drops them from its user groups (PCORE-223)
   after_destroy { UserGroupMembership.where(user_id: user_id, user_group_id: UserGroup.where(organization_id: organization_id).select(:id)).delete_all }
 
+  # and deletes their sidebar sections there (PCORE-241)
+  after_destroy { SidebarSection.where(user_id: user_id, organization_id: organization_id).destroy_all }
+
   scope :owners, -> { where(role: "owner") }
   scope :members, -> { where(role: "member") }
 

@@ -1,7 +1,7 @@
 import React, { ReactNode, useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
 
@@ -25,6 +25,15 @@ export interface SidebarNavItem {
 
 export interface SidebarSection {
   title: string;
+  // React key, when the title may not be unique (a user's own section)
+  key?: string;
+  // A user's own section (PCORE-241), marked data-custom-sidebar-section
+  customSectionId?: number;
+  // Collapsible: the title is a button that hides and shows the rows
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+  // Unread in the rows, shown on the header while collapsed
+  collapsedBadge?: number;
   headerAction?: ReactNode;
   items?: SidebarNavItem[];
   loading?: ReactNode;
@@ -149,14 +158,21 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           {config.sections && config.sections.length > 0 && (
             <div className="flex-1 flex flex-col gap-4">
               {config.sections.map((section) => (
-                <div key={section.title}>
+                <div
+                  key={section.key ?? section.title}
+                  data-custom-sidebar-section={section.customSectionId}
+                >
                   <div className="flex items-center justify-between px-4 py-2">
-                    <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                      {section.title}
-                    </div>
+                    {section.onToggleCollapsed ? (
+                      <SectionToggle section={section} />
+                    ) : (
+                      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                        {section.title}
+                      </div>
+                    )}
                     {section.headerAction}
                   </div>
-                  {section.loading ? (
+                  {section.collapsed ? null : section.loading ? (
                     section.loading
                   ) : section.items && section.items.length > 0 ? (
                     <SectionItems items={section.items} />
@@ -216,6 +232,37 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
     </div>
   );
 };
+
+// The title of a collapsible section, as a button that hides and shows its
+// rows (PCORE-241). The title stays the button's whole text, so it reads and
+// matches like a plain title.
+function SectionToggle({ section }: { section: SidebarSection }) {
+  const Chevron = section.collapsed ? ChevronRight : ChevronDown;
+  const badge = section.collapsed ? section.collapsedBadge ?? 0 : 0;
+
+  return (
+    <button
+      type="button"
+      aria-expanded={!section.collapsed}
+      onClick={section.onToggleCollapsed}
+      className="flex items-center gap-1 min-h-11 md:min-h-0 -my-1.5 md:my-0 -ml-1 pl-1 pr-2 min-w-0 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
+    >
+      <Chevron className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span className="text-xs font-semibold uppercase tracking-wider truncate">
+        {section.title}
+      </span>
+      {badge > 0 && (
+        <span className="bg-parletto-plum text-off-white text-xs min-w-5 h-5 px-1 rounded-full flex items-center justify-center ml-1">
+          {badge > 99 ? "99+" : badge}
+          <span className="sr-only">
+            {" "}
+            {badge === 1 ? "unread message" : "unread messages"}
+          </span>
+        </span>
+      )}
+    </button>
+  );
+}
 
 function SectionItems({ items }: { items: SidebarNavItem[] }) {
   const location = useLocation();
