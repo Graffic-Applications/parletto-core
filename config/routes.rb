@@ -63,6 +63,8 @@ Rails.application.routes.draw do
     get "settings/integrations", to: "organization_settings#integrations", as: "organization_settings_integrations"
     # Owners: custom emoji, managed through /api/v1/custom_emojis (PCORE-239)
     get "settings/emoji", to: "organization_settings#emoji", as: "organization_settings_emoji"
+    # Owners: default channels, managed through /api/v1/default_channels (PCORE-247)
+    get "settings/channels", to: "organization_settings#default_channels", as: "organization_settings_default_channels"
     # Owners: the audit log, read through /api/v1/audit_events (PCORE-233)
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
     # Any member: the page to leave the organization (PCORE-169)
