@@ -32,6 +32,7 @@ class OrganizationInvitationsController < ApplicationController
     @invitation.invited_by = current_user
 
     if @invitation.save
+      record_invitation_event(@invitation)
       email_sent = deliver_invitation_email(@invitation)
       message = email_sent ? "Invitation sent to #{@invitation.email}" : invitation_not_emailed_message(@invitation)
       respond_to do |format|
@@ -77,6 +78,6 @@ class OrganizationInvitationsController < ApplicationController
   end
 
   def invitation_params
-    params.require(:organization_invitation).permit(:email)
+    params.require(:organization_invitation).permit(:email, :role, channel_ids: [])
   end
 end

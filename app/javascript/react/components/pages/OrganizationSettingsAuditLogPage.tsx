@@ -15,7 +15,20 @@ const channelLabel = (event: AuditEvent) => {
 export const describeAuditEvent = (event: AuditEvent): string => {
   const target = event.target?.name ?? "someone";
   switch (event.action) {
+    // PCORE-264
+    case "member_invited": {
+      const email = event.metadata.email ?? "someone";
+      if (event.metadata.role !== "guest") return `invited ${email}`;
+      const channels = (event.metadata.channels ?? [])
+        .map((c) => (c.private ? `🔒${c.name}` : `#${c.name}`))
+        .join(", ");
+      return channels
+        ? `invited ${email} as a guest to ${channels}`
+        : `invited ${email} as a guest`;
+    }
     case "member_joined":
+      if (event.metadata.role === "guest")
+        return "joined as a guest through an invitation";
       return event.metadata.via === "link"
         ? "joined through an invite link"
         : "joined through an invitation";

@@ -1,4 +1,4 @@
-# The organization audit log (PCORE-233): who joined, left, was removed or
+# The organization audit log (PCORE-233): who was invited (PCORE-264), who joined, left, was removed or
 # changed role, which channels were created, archived or deleted, and changes
 # to message retention (PCORE-249). Owners read it in Organization Settings →
 # Audit log.
@@ -9,6 +9,7 @@
 # and show "Deleted user".
 class AuditEvent < ApplicationRecord
   ACTIONS = %w[
+    member_invited
     member_joined
     member_left
     member_removed
