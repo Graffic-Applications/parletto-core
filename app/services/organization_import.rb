@@ -38,7 +38,7 @@ class OrganizationImport
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
               :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
-              :emojis_created, :emojis_existing
+              :emojis_created, :emojis_existing, :bookmarks
 
   def initialize(organization:, path:, keep_owners: false)
     @organization = organization
@@ -59,6 +59,7 @@ class OrganizationImport
     @channel_errors = {}
     @emojis_created = 0
     @emojis_existing = 0
+    @bookmarks = 0
   end
 
   def run
@@ -80,6 +81,7 @@ class OrganizationImport
     lines << "Messages: #{@messages} (#{@replies} of them thread replies), #{@already_imported} already imported"
     lines << "Reactions: #{@reactions}"
     lines << "Pins: #{@pins}"
+    lines << "Bookmarks: #{@bookmarks}"
     lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
     @skipped.sort.each { |reason, count| lines << "Skipped #{reason}: #{count}" }
     @channel_errors.each { |name, error| lines << "Channel #{name} not imported: #{error}" }
@@ -230,6 +232,7 @@ class OrganizationImport
 
       join_members(channel, exported_channel, exported_messages)
       import_messages(channel, exported_messages)
+      import_bookmarks(channel, exported_channel["bookmarks"])
     end
     mark_read(channel) if channel
   rescue Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
@@ -380,6 +383,26 @@ class OrganizationImport
     message.create_pin!(channel: message.channel, pinned_by: user_for(exported_pin["pinned_by_id"]),
                         created_at: pinned_at, updated_at: pinned_at)
     @pins += 1
+  end
+
+  # PCORE-246. A bookmark whose URL the channel already has is skipped, so a
+  # second import adds nothing; so is one past the cap or with a URL that is
+  # not http or https.
+  def import_bookmarks(channel, exported_bookmarks)
+    return unless exported_bookmarks.is_a?(Array)
+
+    exported_bookmarks.select { |entry| entry.is_a?(Hash) }.sort_by { |entry| entry["position"].to_i }.each do |entry|
+      next if channel.channel_bookmarks.exists?(url: entry["url"].to_s.strip)
+
+      bookmark = channel.channel_bookmarks.new(title: entry["title"].to_s.truncate(ChannelBookmark::TITLE_MAX_LENGTH),
+                                               url: entry["url"].to_s, created_by: user_for(entry["created_by_id"]),
+                                               created_at: time(entry["created_at"]) || Time.current)
+      if bookmark.save
+        @bookmarks += 1
+      else
+        @skipped["bookmarks Parletto can't store (#{bookmark.errors.full_messages.to_sentence})"] += 1
+      end
+    end
   end
 
   def time(value)

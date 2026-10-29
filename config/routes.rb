@@ -175,6 +175,8 @@ Rails.application.routes.draw do
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id
+        # Links in the bar under the channel header (PCORE-246)
+        resources :bookmarks, only: [ :index, :create, :update, :destroy ], controller: "channel_bookmarks"
         # "Send later", private to the author (PCORE-219)
         resources :scheduled_messages, only: [ :index, :create ]
         resources :polls, only: [ :create ] do
