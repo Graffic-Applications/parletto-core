@@ -10,6 +10,7 @@ import {
   NOTIFICATION_PAUSE_PRESETS,
   formatNotificationsPausedUntil,
 } from "../../lib/utils/notificationPausePresets";
+import { NotificationKeywordsSection } from "../forms/NotificationKeywordsSection";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -290,6 +291,9 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             </>
           )}
         </section>
+
+        {/* Notification keywords (PCORE-253) */}
+        <NotificationKeywordsSection />
 
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Presence</h3>

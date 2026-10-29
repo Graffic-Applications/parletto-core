@@ -132,6 +132,12 @@ input[type="submit"] {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
+/* The viewer's notification keywords in message text (PCORE-253). Yellow
+   100 is a dark tint in the dark theme, so the text stays readable. */
+mark.keyword-highlight {
+  @apply bg-yellow-100 text-inherit rounded-sm px-0.5 font-semibold;
+}
+
 /* An organization's custom emoji in message text (PCORE-239): inline, the
    height of a line, without the margins prose gives images */
 .custom-emoji,

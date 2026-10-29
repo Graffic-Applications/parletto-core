@@ -33,6 +33,8 @@ export interface User {
   status_expires_at?: string | null;
   // Pause notifications (PCORE-220), null unless paused and unexpired
   notifications_paused_until?: string | null;
+  // Words that notify the user like a mention (PCORE-253), lowercase
+  notification_keywords?: string[];
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
   created_at: string;
