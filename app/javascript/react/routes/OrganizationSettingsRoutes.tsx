@@ -10,6 +10,7 @@ import { OrganizationSettingsMembersPage } from "../components/pages/Organizatio
 import { OrganizationSettingsGroupsPage } from "../components/pages/OrganizationSettingsGroupsPage";
 import { OrganizationSettingsIntegrationsPage } from "../components/pages/OrganizationSettingsIntegrationsPage";
 import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationSettingsEmojiPage";
+import { OrganizationSettingsDefaultChannelsPage } from "../components/pages/OrganizationSettingsDefaultChannelsPage";
 import { OrganizationSettingsAuditLogPage } from "../components/pages/OrganizationSettingsAuditLogPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
@@ -122,6 +123,20 @@ export default [
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
               <OrganizationSettingsEmojiPage />
+            </OrganizationSettingsLayout>
+          </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/channels",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationOwnerRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsDefaultChannelsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>

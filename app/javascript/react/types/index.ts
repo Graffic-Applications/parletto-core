@@ -300,6 +300,16 @@ export interface IncomingWebhook {
 
 // An organization's own emoji (PCORE-239), used as :name: in messages and
 // as ":name:" in reactions. url is served to members of the organization only.
+// A public channel in Organization settings → Default channels (PCORE-247).
+// General is always joined, so it is default and can't be changed.
+export interface DefaultChannel {
+  id: number;
+  name: string;
+  description: string | null;
+  general: boolean;
+  default: boolean;
+}
+
 export interface CustomEmoji {
   id: number;
   name: string;
