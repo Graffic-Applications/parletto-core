@@ -194,4 +194,30 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["errors"], "Password is too short (minimum is 6 characters)"
     assert @user.reload.authenticate("password123")
   end
+
+  # PCORE-232
+  test "the theme defaults to Match system, saves, and is rendered on <html>" do
+    get "/api/v1/users/current", as: :json
+    assert_equal "system", response.parsed_body.dig("user", "theme")
+
+    patch "/api/v1/users/current", params: { theme: "dark" }, as: :json
+
+    assert_response :success
+    assert_equal "dark", @user.reload.theme
+    assert_equal "dark", response.parsed_body.dig("user", "theme")
+
+    get user_settings_appearance_path
+    assert_select "html.dark[data-theme='dark']"
+
+    patch "/api/v1/users/current", params: { theme: "light" }, as: :json
+    get user_settings_appearance_path
+    assert_select "html[data-theme='light']:not(.dark)"
+  end
+
+  test "an unknown theme is refused" do
+    patch "/api/v1/users/current", params: { theme: "sepia" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal "system", @user.reload.theme
+  end
 end

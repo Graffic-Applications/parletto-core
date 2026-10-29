@@ -26,4 +26,12 @@ export default [
       </ProtectedRoute>
     ),
   },
+  {
+    path: "/user/settings/appearance",
+    element: (
+      <ProtectedRoute>
+        <UserSettingsPage />
+      </ProtectedRoute>
+    ),
+  },
 ];

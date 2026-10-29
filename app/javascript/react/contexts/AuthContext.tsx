@@ -14,6 +14,7 @@ import { assetAuthService } from "../lib/services/assetAuth";
 import { ApiError } from "../lib/api";
 import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
+import { applyTheme, isThemePreference } from "../lib/utils/theme";
 
 interface AuthContextType {
   user: User | null;
@@ -74,6 +75,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     BrowserNotifications.setPausedUntil(notificationsPausedUntil);
   }, [notificationsPausedUntil]);
+
+  // Light, Dark or Match system (PCORE-232). Until the user loads, keep what
+  // the layout rendered, which is their saved choice or Match system.
+  const savedTheme = user?.theme;
+  const themePreference = isThemePreference(savedTheme)
+    ? savedTheme
+    : isThemePreference(document.documentElement.dataset.theme)
+      ? document.documentElement.dataset.theme
+      : "system";
+  useEffect(() => applyTheme(themePreference), [themePreference]);
 
   // Drafts saved before they were keyed by user have no known owner
   // (PCORE-236)

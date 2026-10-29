@@ -1,7 +1,18 @@
 <!DOCTYPE html>
-<html>
+<%# Light, Dark or Match system (PCORE-232). An explicit Dark is rendered here;
+    Match system is resolved by the script below, before first paint. %>
+<% theme = (authenticated? && current_user&.theme) || "system" %>
+<html data-theme="<%= theme %>"<% if theme == "dark" %> class="dark"<% end %>>
   <head>
     <title><%= content_for(:title) || "Parletto" %></title>
+    <%= javascript_tag nonce: true do %>
+      (function() {
+        var root = document.documentElement;
+        if (root.dataset.theme === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          root.classList.add("dark");
+        }
+      })();
+    <% end %>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Parletto">

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { isStatusActive } from "../../contexts/PresenceContext";
@@ -84,6 +85,7 @@ const formatExpiry = (expiresAt: string | null | undefined) => {
 // up to 100 characters and when to clear it. Others see it next to the
 // member's name through the presence channel.
 export const CustomStatusSection: React.FC = () => {
+  const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   const { user, refreshUser } = useAuth();
   const [emoji, setEmoji] = useState<string>(DEFAULT_EMOJI);
   const [text, setText] = useState("");
@@ -262,6 +264,7 @@ export const CustomStatusSection: React.FC = () => {
               {pickerOpen && (
                 <div className="absolute top-full left-0 mt-2 z-50">
                   <EmojiPicker
+                    theme={emojiTheme}
                     onEmojiClick={(data: EmojiClickData) => {
                       setEmoji(data.emoji);
                       setPickerOpen(false);

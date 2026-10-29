@@ -1,3 +1,5 @@
+import type { ThemePreference } from "../lib/utils/theme";
+
 // =============================================================================
 // Core Entity Types
 // =============================================================================
@@ -18,6 +20,8 @@ export interface User {
   show_link_previews?: boolean;
   // False hides the user from everyone's online dots (PCORE-201)
   presence_visible?: boolean;
+  // Light, Dark or Match system (PCORE-232)
+  theme?: ThemePreference;
   // Custom status (PCORE-213), null unless set and unexpired
   status_emoji?: string | null;
   status_text?: string | null;
