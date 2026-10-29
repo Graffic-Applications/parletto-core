@@ -23,6 +23,7 @@ import {
 } from "../../contexts/SavedMessagesContext";
 import { MessageRemindersProvider } from "../../contexts/MessageRemindersContext";
 import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
+import { CustomEmojiProvider } from "../../contexts/CustomEmojiContext";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import {
@@ -50,7 +51,8 @@ interface LayoutProps {
 // them and every message's menu can save one (PCORE-206). So does presence:
 // the sidebar, members dialog and user popovers show who is online (PCORE-201).
 // And reminders: set from a message's menu, listed on the Saved page and shown
-// as a toast when due, on any of its pages (PCORE-217).
+// as a toast when due, on any of its pages (PCORE-217). And custom emoji,
+// shown in every message and offered in every emoji picker (PCORE-239).
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization } = useOrganization();
 
@@ -60,7 +62,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     <SavedMessagesProvider organizationId={currentOrganization.id}>
       <MessageRemindersProvider organizationId={currentOrganization.id}>
         <PresenceProvider organizationId={currentOrganization.id}>
-          <LayoutContent>{children}</LayoutContent>
+          <CustomEmojiProvider organizationId={currentOrganization.id}>
+            <LayoutContent>{children}</LayoutContent>
+          </CustomEmojiProvider>
         </PresenceProvider>
       </MessageRemindersProvider>
     </SavedMessagesProvider>

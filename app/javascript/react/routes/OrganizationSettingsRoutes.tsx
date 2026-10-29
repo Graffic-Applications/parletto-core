@@ -9,6 +9,7 @@ import { OrganizationSettingsDetailsPage } from "../components/pages/Organizatio
 import { OrganizationSettingsMembersPage } from "../components/pages/OrganizationSettingsMembersPage";
 import { OrganizationSettingsGroupsPage } from "../components/pages/OrganizationSettingsGroupsPage";
 import { OrganizationSettingsIntegrationsPage } from "../components/pages/OrganizationSettingsIntegrationsPage";
+import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationSettingsEmojiPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
 // Organization settings index. Every member gets here: on mobile it is the
@@ -106,6 +107,20 @@ export default [
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
               <OrganizationSettingsIntegrationsPage />
+            </OrganizationSettingsLayout>
+          </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/emoji",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationOwnerRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsEmojiPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>

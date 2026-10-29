@@ -1,7 +1,7 @@
 import React, { ReactNode, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { SidebarLayout, SidebarConfig, SidebarNavItem } from "./SidebarLayout";
-import { AtSign, Cog, LogOut, Users, Webhook } from "lucide-react";
+import { AtSign, Cog, LogOut, Smile, Users, Webhook } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 
@@ -23,6 +23,7 @@ export const OrganizationSettingsLayout: React.FC<
   const membershipPath = `/organizations/${organizationId}/settings/membership`;
   const groupsPath = `/organizations/${organizationId}/settings/groups`;
   const integrationsPath = `/organizations/${organizationId}/settings/integrations`;
+  const emojiPath = `/organizations/${organizationId}/settings/emoji`;
 
   // On mobile, only show content when on a specific settings sub-page
   // This matches the pattern used in Layout.tsx for channels
@@ -30,11 +31,12 @@ export const OrganizationSettingsLayout: React.FC<
   const shouldShowContent = () => {
     const pathname = location.pathname;
     // Return true for sub-pages (details, members, groups, integrations,
-    // membership), false for base route
+    // emoji, membership), false for base route
     return (
       pathname.includes("/settings/details") ||
       pathname.includes("/settings/groups") ||
       pathname.includes("/settings/integrations") ||
+      pathname.includes("/settings/emoji") ||
       pathname.includes("/settings/members") ||
       pathname.includes("/settings/membership")
     );
@@ -66,6 +68,14 @@ export const OrganizationSettingsLayout: React.FC<
               to: groupsPath,
               isActive: (pathname: string) =>
                 pathname.includes("/settings/groups"),
+            },
+            // Custom emoji (PCORE-239)
+            {
+              icon: Smile,
+              label: "Emoji",
+              to: emojiPath,
+              isActive: (pathname: string) =>
+                pathname.includes("/settings/emoji"),
             },
           ]
         : []),
@@ -110,6 +120,7 @@ export const OrganizationSettingsLayout: React.FC<
     membersPath,
     groupsPath,
     integrationsPath,
+    emojiPath,
     membershipPath,
   ]);
 
