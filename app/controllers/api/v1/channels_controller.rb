@@ -7,8 +7,10 @@ module Api
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members ]
-      before_action :require_channel_membership, only: [ :show, :update, :members ]
-      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
+      before_action :require_channel_membership, only: [ :update, :members ]
+      # show is the preview too (PCORE-258): a public channel opens read-only
+      # for members of the organization who haven't joined it
+      before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -176,14 +178,16 @@ module Api
           @channel.users.load if @channel.users.loaded? == false
         end
 
-        last_read_at = membership.last_read_at
+        # nil while previewing a public channel: membership is then null too
+        last_read_at = membership&.last_read_at
         load_channel_messages(@channel)
 
         # Lets the UI hide "Add people", "Rename channel" and topic editing where PATCH would refuse them
+        member = membership.present?
         channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
-          .merge(can_add_members: @channel.can_be_edited_by?(current_user),
-                 can_rename: @channel.can_be_renamed_by?(current_user),
-                 can_edit_description: @channel.can_be_edited_by?(current_user))
+          .merge(can_add_members: member && @channel.can_be_edited_by?(current_user),
+                 can_rename: member && @channel.can_be_renamed_by?(current_user),
+                 can_edit_description: member && @channel.can_be_edited_by?(current_user))
 
         render json: {
           channel: channel,

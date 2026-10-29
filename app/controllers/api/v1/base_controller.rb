@@ -35,7 +35,9 @@ module Api
       end
 
       # Public channels are visible to the whole organization; private
-      # channels and DMs only to their members.
+      # channels and DMs only to their members. The channel browser lists the
+      # same channels, and this gate is what lets a public channel be
+      # previewed before joining (PCORE-258).
       def require_channel_visibility
         require_channel_membership unless @channel.public_channel?
       end
