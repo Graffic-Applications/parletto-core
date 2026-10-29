@@ -1,0 +1,146 @@
+/**
+ * PCORE-234: the sidebar's Threads entry, after Drafts, with a dot while a
+ * thread the user is in has new replies, kept current over the cable.
+ */
+import React, { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Layout } from "../../../app/javascript/react/components/layout/Layout";
+import { threadsService } from "../../../app/javascript/react/lib/services/threads";
+import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
+
+jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+
+jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
+  threadsService: { list: jest.fn(), unread: jest.fn() },
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
+  savedMessagesService: {
+    list: jest.fn().mockResolvedValue({ success: true, saved_messages: [], message_ids: [] }),
+  },
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/messageReminders", () => ({
+  messageRemindersService: {
+    list: jest.fn().mockResolvedValue({ success: true, reminders: [] }),
+  },
+}));
+
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Ada" } }),
+}));
+
+jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
+  useOrganization: () => ({ currentOrganization: { id: 7, name: "Org" }, loading: false }),
+}));
+
+const mockHandlers = new Set<(data: NotificationData) => void>();
+jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
+  useNotifications: () => ({ unreadCounts: {}, organizationCounts: {} }),
+  useNotificationSubscription: (handler: (data: NotificationData) => void) => {
+    mockHandlers.add(handler);
+  },
+}));
+
+jest.mock("../../../app/javascript/react/lib/hooks/useChannels", () => ({
+  useChannels: () => ({ data: [], isLoading: false }),
+  useDirectMessages: () => ({ data: [], isLoading: false }),
+}));
+
+jest.mock("../../../app/javascript/react/lib/hooks/useUnreadIndicator", () => ({
+  useUnreadIndicator: () => {},
+}));
+
+jest.mock("../../../app/javascript/react/components/layout/OrganizationsSidebar", () => ({
+  OrganizationsSidebar: () => null,
+}));
+
+jest.mock("../../../app/javascript/react/components/search/MessageSearch", () => ({
+  MessageSearch: () => null,
+}));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const unread = threadsService.unread as jest.Mock;
+
+describe("sidebar Threads entry", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    mockHandlers.clear();
+    unread.mockReset();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  const render = async () => {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={["/organizations/7/channels/3"]}>
+            <Routes>
+              <Route
+                path="/organizations/:organizationId/*"
+                element={<Layout><span>content</span></Layout>}
+              />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    });
+    await settle();
+  };
+
+  const labels = () =>
+    Array.from(container.querySelectorAll<HTMLAnchorElement>("nav a")).map((a) =>
+      a.textContent?.trim()
+    );
+  const threads = () =>
+    Array.from(container.querySelectorAll<HTMLAnchorElement>("nav a")).find((a) =>
+      a.textContent?.startsWith("Threads")
+    )!;
+  const cable = async (data: NotificationData) => {
+    await act(async () => mockHandlers.forEach((handler) => handler(data)));
+    await settle();
+  };
+
+  it("comes after Drafts, opens the Threads page and shows a dot for new replies", async () => {
+    unread.mockResolvedValue({ unread_threads: 2 });
+    await render();
+
+    const order = labels();
+    expect(order.indexOf("Drafts")).toBeLessThan(order.findIndex((l) => l?.startsWith("Threads")));
+    expect(threads().getAttribute("href")).toBe("/organizations/7/threads");
+    expect(threads().querySelector("[data-threads-dot]")?.textContent).toBe(" (new replies)");
+  });
+
+  it("refetches on thread activity from the cable, and drops the dot once read", async () => {
+    unread.mockResolvedValue({ unread_threads: 0 });
+    await render();
+    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+
+    unread.mockResolvedValue({ unread_threads: 1 });
+    await cable({ type: "thread_reply", root_message_id: 9, channel_id: 3 });
+    expect(threads().querySelector("[data-threads-dot]")).not.toBeNull();
+
+    // Unrelated messages don't refetch
+    const calls = unread.mock.calls.length;
+    await cable({ type: "presence", channel_id: 3 });
+    expect(unread.mock.calls.length).toBe(calls);
+
+    unread.mockResolvedValue({ unread_threads: 0 });
+    await cable({ type: "thread_unread_counts", root_message_id: 9, unread_count: 0 });
+    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+  });
+});

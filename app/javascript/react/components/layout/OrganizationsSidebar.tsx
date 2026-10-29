@@ -8,7 +8,14 @@ import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
 import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
-import { BellOff, CheckCheck, Inbox, Keyboard, Pencil } from "lucide-react";
+import {
+  BellOff,
+  CheckCheck,
+  Inbox,
+  Keyboard,
+  MessagesSquare,
+  Pencil,
+} from "lucide-react";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread (PCORE-207). */
@@ -17,6 +24,8 @@ interface OrganizationsSidebarProps {
   drafts?: { to: string; count: number };
   /** The Unreads page of the current organization, in the phone menu (PCORE-235). */
   unreads?: { to: string; count: number };
+  /** The Threads page of the current organization, in the phone menu (PCORE-234). */
+  threads?: { to: string; hasNew: boolean };
 }
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
@@ -25,6 +34,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
   drafts,
   unreads,
+  threads,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -312,6 +322,25 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                     <span className="sr-only">
                       {drafts.count === 1 ? " draft" : " drafts"}
                     </span>
+                  </span>
+                )}
+              </Link>
+            )}
+            {threads && (
+              <Link
+                to={threads.to}
+                onClick={() => setShowMobileMenu(false)}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <MessagesSquare className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  Threads
+                </span>
+                {threads.hasNew && (
+                  <span className="w-2 h-2 rounded-full bg-parletto-plum shrink-0">
+                    <span className="sr-only"> (new replies)</span>
                   </span>
                 )}
               </Link>

@@ -9,6 +9,7 @@ import { MentionsPage } from "../components/pages/MentionsPage";
 import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
+import { ThreadsPage } from "../components/pages/ThreadsPage";
 
 export default [
   {
@@ -127,6 +128,18 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <UnreadsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/threads",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <ThreadsPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>

@@ -19,6 +19,14 @@ import type { Message, SavedMessage } from "../../../app/javascript/react/types"
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
+// The sidebar's Threads dot (PCORE-234)
+jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
+  threadsService: {
+    list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
+    unread: jest.fn().mockResolvedValue({ unread_threads: 0 }),
+  },
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
   savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn() },
 }));

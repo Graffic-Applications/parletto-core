@@ -1,0 +1,164 @@
+require "test_helper"
+
+# PCORE-234: GET /api/v1/threads lists the threads of the current
+# organization the user started or replied to, in channels they are still a
+# member of, newest reply first, with new replies since they last opened it.
+class ThreadsApiTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("threads-api-me@example.com", "Threads Me")
+    @other = create_user("threads-api-other@example.com", "Threads Other")
+    @organization = create_organization("Threads Api Org")
+    OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+    @alpha = joined_channel("threads-alpha")
+    @beta = joined_channel("threads-beta")
+    log_in_as @user
+  end
+
+  def joined_channel(name)
+    channel = create_channel(name)
+    ChannelMembership.find_or_create_by!(user: @user, channel: channel)
+    ChannelMembership.find_or_create_by!(user: @other, channel: channel)
+    channel
+  end
+
+  # Through the services, as the app does, so participations and counts are real
+  def root_in(channel, text, user: @other, at: 2.hours.ago)
+    travel_to(at) do
+      MessageCreationService.create(params: { content: "<div>#{text}</div>" }, user: user, channel: channel,
+        organization: @organization).tap { |message| assert message.persisted?, message.errors.full_messages.inspect }
+    end
+  end
+
+  def reply(root, text, user: @other, at: Time.current, also_in_channel: false)
+    travel_to(at) do
+      message = Message.new(content: "<div>#{text}</div>", also_in_channel: also_in_channel)
+      result = ThreadReplyService.create(message: message, user: user, channel: root.channel,
+        root_message: root, organization: @organization)
+      assert result.success, result.errors.inspect
+      message
+    end
+  end
+
+  def list(page: nil)
+    get "/api/v1/threads", params: { page: page }.compact, as: :json
+    assert_response :success
+    response.parsed_body
+  end
+
+  def unread_threads
+    get "/api/v1/threads/unread", as: :json
+    assert_response :success
+    response.parsed_body["unread_threads"]
+  end
+
+  test "lists threads started or replied to, newest reply first, with the last reply" do
+    mine = root_in(@alpha, "My question", user: @user)
+    reply(mine, "An answer", at: 1.hour.ago)
+    theirs = root_in(@beta, "Their topic")
+    reply(theirs, "I chime in", user: @user, at: 50.minutes.ago)
+    last = reply(theirs, "Latest word", at: 30.minutes.ago, also_in_channel: true)
+    untouched = root_in(@alpha, "Not mine")
+    reply(untouched, "Others talk")
+
+    threads = list["threads"]
+
+    assert_equal [ theirs.id, mine.id ], threads.map { |t| t["id"] }
+    first = threads.first
+    assert_equal({ "id" => @beta.id, "name" => "threads-beta", "kind" => "public_channel" }, first["channel"])
+    assert_equal "Their topic", first.dig("root", "excerpt")
+    assert_equal last.id, first.dig("last_reply", "id")
+    assert_equal "Latest word", first.dig("last_reply", "excerpt")
+    assert_equal "Threads Other", first.dig("last_reply", "user", "name")
+    assert_equal 2, first["reply_count"]
+    assert_equal false, list["has_more"]
+  end
+
+  test "counts new replies from others since the thread was last opened" do
+    root = root_in(@alpha, "Question", user: @user)
+    reply(root, "One", at: 1.hour.ago)
+    reply(root, "Two", at: 30.minutes.ago)
+
+    assert_equal 2, list["threads"].first["new_reply_count"]
+    assert_equal 1, unread_threads
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_response :success
+    assert_equal 0, list["threads"].first["new_reply_count"]
+    assert_equal 0, unread_threads
+
+    reply(root, "My own follow-up", user: @user)
+    assert_equal 0, list["threads"].first["new_reply_count"], "own replies are not new"
+    reply(root, "Three")
+    assert_equal 1, list["threads"].first["new_reply_count"]
+  end
+
+  test "leaves out channels the user left, deleted channels and other organizations" do
+    left = root_in(@alpha, "Left behind", user: @user)
+    reply(left, "Reply")
+    ChannelMembership.where(user: @user, channel: @alpha).destroy_all
+
+    gone = root_in(@beta, "Deleted channel", user: @user)
+    reply(gone, "Reply")
+    @beta.update_columns(deleted_at: Time.current)
+
+    other_org = Organization.create!(name: "Threads Elsewhere")
+    @created_objects << other_org
+    OrganizationMembership.create!(user: @user, organization: other_org, role: "member")
+    elsewhere = Channel.create!(name: "elsewhere", organization: other_org, created_by: @user)
+    @created_objects << elsewhere
+    ChannelMembership.find_or_create_by!(user: @user, channel: elsewhere)
+    root = Message.create!(user: @user, channel: elsewhere, content: "<div>Elsewhere</div>")
+    Message.create!(user: @user, channel: elsewhere, thread_root: root, content: "<div>Reply</div>")
+
+    assert_empty list["threads"]
+    assert_equal 0, unread_threads
+  end
+
+  test "pages 30 threads at a time" do
+    31.times do |i|
+      root = root_in(@alpha, "Root #{i}", user: @user)
+      Message.create!(user: @other, channel: @alpha, thread_root: root, content: "<div>Reply #{i}</div>",
+        created_at: i.minutes.ago)
+    end
+
+    first = list
+    assert_equal 30, first["threads"].size
+    assert first["has_more"]
+    assert_equal "Reply 0", first["threads"].first.dig("last_reply", "excerpt")
+
+    second = list(page: 2)
+    assert_equal [ "Reply 30" ], second["threads"].map { |t| t.dig("last_reply", "excerpt") }
+    assert_equal false, second["has_more"]
+  end
+
+  test "a page is a fixed number of queries" do
+    3.times do |i|
+      root = root_in(@alpha, "Root #{i}", user: @user)
+      reply(root, "Reply #{i}")
+    end
+    few = count_queries { list }
+    assert_operator few, :>, 0
+
+    6.times do |i|
+      root = root_in(@beta, "More #{i}", user: @user)
+      reply(root, "Reply #{i}", user: [ @other, @user ][i % 2])
+    end
+    assert_equal few, count_queries { list }
+  end
+
+  test "needs a login" do
+    delete session_path
+    get "/api/v1/threads", as: :json
+    assert_response :unauthorized
+  end
+
+  private
+
+  def count_queries
+    queries = []
+    counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) || payload[:cached] }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
+    queries.size
+  end
+end
