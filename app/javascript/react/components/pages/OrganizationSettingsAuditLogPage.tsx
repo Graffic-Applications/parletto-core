@@ -27,9 +27,10 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `removed ${target}`;
     case "member_role_changed":
       // Owners are shown as admins, as on the Members page
-      return event.metadata.to === "owner"
-        ? `made ${target} an admin`
-        : `made ${target} a member`;
+      if (event.metadata.to === "owner") return `made ${target} an admin`;
+      // PCORE-252
+      if (event.metadata.to === "guest") return `made ${target} a guest`;
+      return `made ${target} a member`;
     case "channel_created":
       return `created ${channelLabel(event)}`;
     case "channel_archived":
