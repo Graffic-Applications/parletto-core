@@ -61,11 +61,83 @@ class IncomingWebhook < ApplicationRecord
     message
   end
 
-  # Escaped, with line breaks as <br> the way the composer stores them
+  # The text to post from a Slack-format payload (PCORE-237): its "text", or
+  # without one the text of its section blocks and its attachments (pretext,
+  # then text or else fallback), one per line. Everything else (username,
+  # icon_emoji, colors, fields, images...) is ignored. Nil if there is none.
+  def self.text_from(payload)
+    return nil unless payload.is_a?(Hash)
+
+    text = payload["text"]
+    return text if text.is_a?(String) && text.strip.present?
+
+    parts = hashes(payload["blocks"]).filter_map { |block| section_text(block) }
+    hashes(payload["attachments"]).each do |attachment|
+      parts << attachment["pretext"]
+      parts << (strings(attachment["text"]) || attachment["fallback"])
+    end
+    parts = parts.select { |part| part.is_a?(String) && part.strip.present? }
+    parts.join("\n").presence
+  end
+
+  # Slack's link syntax: <https://x> and <https://x|label>
+  SLACK_LINK = /<([^<>|\s]+)(?:\|([^<>]*))?>/
+  # The entities Slack clients escape &, < and > as
+  SLACK_ENTITIES = { "&amp;" => "&", "&lt;" => "<", "&gt;" => ">" }.freeze
+
+  # Escaped, with line breaks as <br> the way the composer stores them.
+  # Slack links to http(s) URLs become links; anything else in angle brackets
+  # (<!channel>, <@U123>, <javascript:...>) stays as typed, so it is inert.
   def self.html_for(text)
     lines = text.to_s.gsub("\r\n", "\n").split("\n", -1)
-    "<div>#{lines.map { |line| ERB::Util.html_escape(line) }.join("<br>")}</div>"
+    "<div>#{lines.map { |line| line_html(line) }.join("<br>")}</div>"
   end
+
+  def self.line_html(line)
+    html = +""
+    rest = line
+    while (match = SLACK_LINK.match(rest))
+      html << escape_text(match.pre_match)
+      url = slack_unescape(match[1])
+      html << if web_url?(url)
+        label = match[2].present? ? slack_unescape(match[2]) : url
+        %(<a href="#{ERB::Util.html_escape(url)}">#{ERB::Util.html_escape(label)}</a>)
+      else
+        escape_text(match[0])
+      end
+      rest = match.post_match
+    end
+    html << escape_text(rest)
+  end
+
+  def self.web_url?(url)
+    uri = URI.parse(url)
+    uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    false
+  end
+
+  def self.escape_text(text)
+    ERB::Util.html_escape(slack_unescape(text))
+  end
+
+  def self.slack_unescape(text)
+    text.gsub(/&(?:amp|lt|gt);/, SLACK_ENTITIES)
+  end
+
+  def self.hashes(value)
+    Array(value).grep(Hash)
+  end
+
+  def self.strings(value)
+    value if value.is_a?(String) && value.strip.present?
+  end
+
+  def self.section_text(block)
+    block["text"]["text"] if block["type"] == "section" && block["text"].is_a?(Hash)
+  end
+
+  private_class_method :line_html, :web_url?, :escape_text, :slack_unescape, :hashes, :strings, :section_text
 
   private
 

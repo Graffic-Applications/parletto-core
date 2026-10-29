@@ -180,6 +180,125 @@ class IncomingWebhooksTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  # --- Slack-format payloads (PCORE-237) ----------------------------------------
+
+  def last_content
+    Message.order(:id).last.content.to_s
+  end
+
+  test "Slack's legacy form with a payload field posts and answers ok" do
+    assert_difference "Message.count", 1 do
+      post hook_path, params: { payload: { text: "From the form", username: "<b>bot</b>", icon_emoji: ":ghost:" }.to_json }
+    end
+
+    assert_response :ok
+    assert_equal "ok", response.body
+    assert_equal "text/plain", response.media_type
+    assert_includes last_content, "From the form"
+    assert_not_includes last_content, "bot"
+    assert_equal "Deploy bot", Message.order(:id).last.app_name
+  end
+
+  test "a payload field that isn't a JSON object is rejected" do
+    assert_no_difference "Message.count" do
+      post hook_path, params: { payload: "{not json" }
+      assert_response :unprocessable_entity
+      assert_equal "payload is not valid JSON", response.body
+      post hook_path, params: { payload: "[1]" }
+      assert_response :unprocessable_entity
+      post hook_path, params: { payload: { username: "x" }.to_json }
+      assert_response :unprocessable_entity
+      assert_equal "text is required", response.body
+    end
+  end
+
+  test "the payload form keeps the 16 KB cap" do
+    assert_no_difference "Message.count" do
+      post hook_path, params: { payload: { text: "a" * 20_000 }.to_json }
+    end
+    assert_response :content_too_large
+  end
+
+  test "asking for text answers ok, JSON stays 201" do
+    post hook_path, params: { text: "plain please" }.to_json,
+      headers: { "Content-Type" => "application/json", "Accept" => "text/plain" }
+    assert_response :ok
+    assert_equal "ok", response.body
+
+    post hook_path, params: { text: "json please" }.to_json, headers: { "Content-Type" => "application/json", "Accept" => "*/*" }
+    assert_response :created
+    assert_equal true, response.parsed_body["ok"]
+  end
+
+  test "Slack links become safe links and everything else stays text" do
+    text = "Build <https://ci.example.com/runs/1?a=1&amp;b=2|#42 &lt;passed&gt;> see <http://example.com> " \
+      "<javascript:alert(1)|click> <JavaScript:alert(1)> <ftp://x.example.com|ftp> <https://x\" onmouseover=\"y|z> " \
+      "<!channel> <!here> <@U123> <#C1|general> a &amp; b <b>bold</b>"
+    post hook_path, params: { text: text }, as: :json
+
+    assert_response :created
+    html = last_content
+    assert_includes html, %(<a href="https://ci.example.com/runs/1?a=1&amp;b=2">#42 &lt;passed&gt;</a>)
+    assert_includes html, %(<a href="http://example.com">http://example.com</a>)
+    fragment = Nokogiri::HTML.fragment(html)
+    assert_equal [ "https://ci.example.com/runs/1?a=1&b=2", "http://example.com" ], fragment.css("a").map { |a| a["href"] }
+    assert_empty fragment.css("[onmouseover]")
+    assert_empty fragment.css("b")
+    assert_includes html, "&lt;javascript:alert(1)|click&gt;"
+    assert_includes html, "&lt;!channel&gt; &lt;!here&gt; &lt;@U123&gt; &lt;#C1|general&gt; a &amp; b &lt;b&gt;bold&lt;/b&gt;"
+  end
+
+  test "mentions in a Slack payload notify nobody" do
+    payloads = []
+    NotificationBroadcaster.stub(:deliver, ->(user:, payload:) { payloads << payload }) do
+      post hook_path, params: { payload: { text: "<!channel> <!here> @channel @here @hooks-member", attachments: [ { text: "@channel" } ] }.to_json }
+    end
+
+    assert_response :ok
+    message = Message.order(:id).last
+    assert_empty message.mentions
+    assert_empty payloads.select { |p| p[:type].to_s.include?("mention") }
+  end
+
+  test "without text, blocks and attachments are posted" do
+    payload = {
+      blocks: [
+        { type: "header", text: { type: "plain_text", text: "Ignored header" } },
+        { type: "section", text: { type: "mrkdwn", text: "*Deploy* finished <https://example.com|logs>" } },
+        { type: "image", image_url: "https://example.com/i.png", alt_text: "ignored" },
+        { type: "section", text: { type: "mrkdwn", text: "Second section" } },
+        "junk"
+      ],
+      attachments: [
+        { pretext: "Pretext", text: "Attachment text", fallback: "Hidden fallback", color: "#f00", title: "Ignored title" },
+        { fallback: "Only a fallback" },
+        { fields: [ { title: "ignored", value: "ignored" } ] }
+      ]
+    }
+    post hook_path, params: payload, as: :json
+
+    assert_response :created
+    html = last_content
+    assert_includes html, %(*Deploy* finished <a href="https://example.com">logs</a><br>Second section<br>Pretext<br>Attachment text<br>Only a fallback)
+    assert_not_includes html, "Ignored"
+    assert_not_includes html, "ignored"
+    assert_not_includes html, "Hidden fallback"
+  end
+
+  test "text wins over blocks and attachments" do
+    post hook_path, params: { text: "Summary", blocks: [ { type: "section", text: { type: "mrkdwn", text: "Detail" } } ] }, as: :json
+    assert_response :created
+    assert_includes last_content, "Summary"
+    assert_not_includes last_content, "Detail"
+  end
+
+  test "blocks and attachments with no text are rejected" do
+    assert_no_difference "Message.count" do
+      post hook_path, params: { blocks: [ { type: "divider" } ], attachments: [ { color: "#f00" } ] }, as: :json
+    end
+    assert_response :unprocessable_entity
+  end
+
   test "unknown tokens are not found" do
     assert_no_difference "Message.count" do
       post hook_path("nope"), params: { text: "hi" }, as: :json
