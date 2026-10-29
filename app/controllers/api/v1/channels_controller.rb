@@ -340,16 +340,18 @@ module Api
 
         starred = ActiveModel::Type::Boolean.new.cast(params[:starred])
         if starred
-          membership.update!(starred_at: Time.current) unless membership.starred_at
+          # Starred is a section of its own: a star takes it out of the
+          # user's sidebar section (PCORE-241)
+          membership.update!(starred_at: membership.starred_at || Time.current, sidebar_section: nil)
         else
           membership.update!(starred_at: nil)
         end
-        render json: { success: true, starred: membership.starred_at.present? }
+        render json: { success: true, starred: membership.starred_at.present?, sidebar_section_id: membership.sidebar_section_id }
       end
 
       # Lists the channel or DM under one of the current user's sidebar
       # sections, or back under Channels with a null sidebar_section_id
-      # (PCORE-241). Another user's section, or one from another
+      # (PCORE-241). A star and a section exclude each other. Another user's section, or one from another
       # organization, is a 404.
       def sidebar_section
         membership = current_user.channel_memberships.find_by(channel: @channel)
@@ -360,8 +362,9 @@ module Api
         section = if params[:sidebar_section_id].present?
           current_user.sidebar_sections.where(organization: current_organization).find(params[:sidebar_section_id])
         end
-        membership.update!(sidebar_section: section)
-        render json: { success: true, sidebar_section_id: membership.sidebar_section_id }
+        # It is listed in one place only, so filing a starred channel unstars it
+        membership.update!(sidebar_section: section, starred_at: section ? nil : membership.starred_at)
+        render json: { success: true, sidebar_section_id: membership.sidebar_section_id, starred: membership.starred_at.present? }
       end
 
       def members

@@ -32,7 +32,7 @@ class ChannelStarsApiTest < ActionDispatch::IntegrationTest
     star(@channel)
 
     assert_response :success
-    assert_equal({ "success" => true, "starred" => true }, response.parsed_body)
+    assert_equal({ "success" => true, "starred" => true, "sidebar_section_id" => nil }, response.parsed_body)
     starred_at = @user.channel_memberships.find_by(channel: @channel).starred_at
     assert_not_nil starred_at
     assert_nil @other.channel_memberships.find_by(channel: @channel).starred_at

@@ -65,7 +65,7 @@ class SidebarSectionsApiTest < ActionDispatch::IntegrationTest
 
     move(@channel, section["id"])
     assert_response :success
-    assert_equal({ "success" => true, "sidebar_section_id" => section["id"] }, response.parsed_body)
+    assert_equal({ "success" => true, "sidebar_section_id" => section["id"], "starred" => false }, response.parsed_body)
     assert_equal section["id"], listed_section_id(@channel)
     get "/api/v1/channels/#{@channel.id}", as: :json
     assert_equal section["id"], response.parsed_body.dig("channel", "sidebar_section_id")
@@ -108,6 +108,22 @@ class SidebarSectionsApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     patch "/api/v1/sidebar_sections/#{elsewhere.id}", params: { sidebar_section: { collapsed: true } }, as: :json
     assert_response :not_found
+  end
+
+  test "a channel is either starred or in a section, not both" do
+    section = create_section("Projects")
+    patch "/api/v1/channels/#{@channel.id}/star", params: { starred: true }, as: :json
+
+    move(@channel, section["id"])
+    assert_equal false, response.parsed_body["starred"]
+
+    patch "/api/v1/channels/#{@channel.id}/star", params: { starred: true }, as: :json
+    assert_equal({ "success" => true, "starred" => true, "sidebar_section_id" => nil }, response.parsed_body)
+    assert_nil listed_section_id(@channel)
+
+    # Taking it out of a section that it isn't in keeps the star
+    move(@channel, nil)
+    assert_equal true, response.parsed_body["starred"]
   end
 
   test "a user cannot file a channel they are not a member of" do

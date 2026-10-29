@@ -62,6 +62,8 @@ export interface Channel {
   updated_at: string;
   // Starred by the current user: listed under Starred in the sidebar
   starred?: boolean;
+  // The current user's own sidebar section it is listed under (PCORE-241)
+  sidebar_section_id?: number | null;
   // Direct messages only: the other members, for their online dot
   dm_user_ids?: number[];
   members?: Array<{
@@ -258,6 +260,14 @@ export interface UserGroup {
   name: string;
   member_ids: number[];
   member_count: number;
+}
+
+/** A user's own group of channels and DMs in the sidebar (PCORE-241) */
+export interface CustomSidebarSection {
+  id: number;
+  name: string;
+  position: number;
+  collapsed: boolean;
 }
 
 /** Posts plain text into one channel from a secret URL (PCORE-229) */

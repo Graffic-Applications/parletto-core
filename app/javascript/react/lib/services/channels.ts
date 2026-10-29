@@ -91,10 +91,22 @@ export const channelsService = {
 
   // Stars or unstars it for the current user only (PCORE-221)
   star: (id: number, starred: boolean) =>
-    api.patch<{ success: true; starred: boolean }>(
-      `/api/v1/channels/${id}/star`,
-      { starred }
-    ),
+    api.patch<{
+      success: true;
+      starred: boolean;
+      sidebar_section_id: number | null;
+    }>(`/api/v1/channels/${id}/star`, { starred }),
+
+  // Lists it under one of the user's sidebar sections, or back under
+  // Channels with null (PCORE-241)
+  setSidebarSection: (id: number, sidebarSectionId: number | null) =>
+    api.patch<{
+      success: true;
+      sidebar_section_id: number | null;
+      starred: boolean;
+    }>(`/api/v1/channels/${id}/sidebar_section`, {
+      sidebar_section_id: sidebarSectionId,
+    }),
 
   members: (id: number) =>
     api.get<Array<{ id: number; name: string; email: string }>>(

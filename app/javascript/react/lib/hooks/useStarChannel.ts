@@ -17,9 +17,12 @@ export const useStarChannel = () => {
 
   const setStarred = useCallback(
     (channelId: number, starred: boolean) => {
+      // A star takes it out of the user's sidebar section (PCORE-241)
       const mark = (list: Channel[] | undefined) =>
         list?.map((channel) =>
-          channel.id === channelId ? { ...channel, starred } : channel
+          channel.id === channelId
+            ? { ...channel, starred, ...(starred && { sidebar_section_id: null }) }
+            : channel
         );
       queryClient.setQueryData<Channel[]>(["channels", organizationId], mark);
       queryClient.setQueryData<Channel[]>(
@@ -56,6 +59,8 @@ export const useStarChannel = () => {
         });
       } catch {
         setStarred(channelId, !starred);
+        // and puts back the section a failed star took it out of
+        queryClient.invalidateQueries({ queryKey: ["channels", organizationId] });
         toast.error(starred ? "Couldn't star it. Try again." : "Couldn't unstar it. Try again.");
       }
     },
