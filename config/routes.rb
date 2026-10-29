@@ -89,6 +89,8 @@ Rails.application.routes.draw do
     get "mentions", to: "mentions#index", as: "organization_mentions"
     get "saved", to: "saved_messages#index", as: "organization_saved_messages"
     get "drafts", to: "drafts#index", as: "organization_drafts"
+    # Every channel and DM with unread messages on one page (PCORE-235)
+    get "unreads", to: "unreads#index", as: "organization_unreads"
   end
 
   # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
@@ -195,6 +197,8 @@ Rails.application.routes.draw do
       # Shareable invite links of the current organization, owners only (PCORE-231)
       resources :join_links, only: [ :index, :create, :destroy ]
       get "dashboard", to: "dashboard#show"
+      # The All unreads page of the current organization (PCORE-235)
+      get "unreads", to: "unreads#index"
     end
   end
 

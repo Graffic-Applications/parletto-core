@@ -8,6 +8,7 @@ import { NewDMPage } from "../components/pages/NewDMPage";
 import { MentionsPage } from "../components/pages/MentionsPage";
 import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 import { DraftsPage } from "../components/pages/DraftsPage";
+import { UnreadsPage } from "../components/pages/UnreadsPage";
 
 export default [
   {
@@ -114,6 +115,18 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <DraftsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/unreads",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <UnreadsPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
