@@ -1,7 +1,7 @@
 import React, { ReactNode, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { SidebarLayout, SidebarConfig, SidebarNavItem } from "./SidebarLayout";
-import { AtSign, Cog, LogOut, Users } from "lucide-react";
+import { AtSign, Cog, LogOut, Users, Webhook } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 
@@ -22,16 +22,19 @@ export const OrganizationSettingsLayout: React.FC<
   const membersPath = `/organizations/${organizationId}/settings/members`;
   const membershipPath = `/organizations/${organizationId}/settings/membership`;
   const groupsPath = `/organizations/${organizationId}/settings/groups`;
+  const integrationsPath = `/organizations/${organizationId}/settings/integrations`;
 
   // On mobile, only show content when on a specific settings sub-page
   // This matches the pattern used in Layout.tsx for channels
   // The base /settings route lists the sub-pages, so we check for sub-pages
   const shouldShowContent = () => {
     const pathname = location.pathname;
-    // Return true for sub-pages (details, members, groups, membership), false for base route
+    // Return true for sub-pages (details, members, groups, integrations,
+    // membership), false for base route
     return (
       pathname.includes("/settings/details") ||
       pathname.includes("/settings/groups") ||
+      pathname.includes("/settings/integrations") ||
       pathname.includes("/settings/members") ||
       pathname.includes("/settings/membership")
     );
@@ -75,6 +78,21 @@ export const OrganizationSettingsLayout: React.FC<
       },
     ];
     const sections = [{ title: "Settings", items }];
+    // Owners only, like the API behind it (PCORE-229)
+    if (isOwner) {
+      sections.push({
+        title: "Integrations",
+        items: [
+          {
+            icon: Webhook,
+            label: "Incoming webhooks",
+            to: integrationsPath,
+            isActive: (pathname: string) =>
+              pathname.includes("/settings/integrations"),
+          },
+        ],
+      });
+    }
     const navLabel = "Organization settings";
 
     if (!organizationId) {
@@ -91,6 +109,7 @@ export const OrganizationSettingsLayout: React.FC<
     detailsPath,
     membersPath,
     groupsPath,
+    integrationsPath,
     membershipPath,
   ]);
 

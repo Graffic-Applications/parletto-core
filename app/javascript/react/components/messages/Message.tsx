@@ -10,7 +10,7 @@ import { useLongPress } from "../../lib/hooks/useLongPress";
 import { formatMessageTime } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
-import { Bookmark } from "lucide-react";
+import { Bookmark, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 
 interface MessageProps {
@@ -82,7 +82,9 @@ export const Message: React.FC<MessageProps> = ({
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
 
-  const authorName = message.user?.name || "Unknown User";
+  // Posted by an incoming webhook (PCORE-229): its name, no user
+  const app = message.app;
+  const authorName = app?.name || message.user?.name || "Unknown User";
   const time = formatMessageTime(message.created_at);
 
   // Set up image click handlers
@@ -140,7 +142,14 @@ export const Message: React.FC<MessageProps> = ({
         {...longPressHandlers}
       >
         <div className="shrink-0">
-          {message.user ? (
+          {app ? (
+            <div
+              className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
+              aria-hidden="true"
+            >
+              <Webhook className="w-5 h-5" />
+            </div>
+          ) : message.user ? (
             <UserPopover user={message.user}>
               <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
                 {displayPhotoUrl ? (
@@ -167,6 +176,14 @@ export const Message: React.FC<MessageProps> = ({
             <strong className="text-gray-900 text-sm font-semibold">
               {authorName}
             </strong>
+            {app && (
+              <span
+                className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                data-testid="app-badge"
+              >
+                APP
+              </span>
+            )}
             <span className="text-gray-500 text-xs relative inline-flex items-center">
               {time}
               {message.edited && (
