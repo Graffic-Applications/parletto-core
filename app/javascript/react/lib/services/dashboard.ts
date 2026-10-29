@@ -34,13 +34,24 @@ export interface DashboardThread {
   message: DashboardMessage;
 }
 
+// The owner's "Get started" checklist (PCORE-245); null when it isn't shown
+export interface DashboardGetStarted {
+  invite_team: boolean;
+  create_channel: boolean;
+  organization_icon: boolean;
+  send_message: boolean;
+  // Where "Send your first message" goes: the owner's first channel
+  channel_id: number | null;
+}
+
 export interface Dashboard {
   unread_channels: DashboardUnreadChannel[];
   recent_mentions: DashboardMention[];
   recent_threads: DashboardThread[];
-  invite_team: boolean;
+  get_started: DashboardGetStarted | null;
 }
 
 export const dashboardService = {
   show: () => api.get<Dashboard>('/api/v1/dashboard'),
+  dismissGetStarted: () => api.delete<void>('/api/v1/dashboard/get_started'),
 };

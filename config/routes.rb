@@ -212,6 +212,7 @@ Rails.application.routes.draw do
       # The current organization's audit log, owners only (PCORE-233)
       get "audit_events", to: "audit_events#index"
       get "dashboard", to: "dashboard#show"
+      delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
       # The All unreads page of the current organization (PCORE-235)
       get "unreads", to: "unreads#index"
       # The Threads page of the current organization and its sidebar dot (PCORE-234)
