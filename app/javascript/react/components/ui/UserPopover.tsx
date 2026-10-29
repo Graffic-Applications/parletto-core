@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -10,12 +11,31 @@ import { StatusEmoji } from "./StatusEmoji";
 import { channelsService } from "../../lib/services/channels";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
+// What the popover shows: a message author, or a row of the People
+// directory (PCORE-255)
+type PopoverUser = Pick<User, "id" | "name" | "title" | "pronouns" | "time_zone"> & {
+  photo_url?: string | null;
+  description?: string | null;
+};
+
 interface UserPopoverProps {
-  user: User;
+  user: PopoverUser;
   children: React.ReactNode;
+  /**
+   * Opens on click (or Enter on a focused child button) instead of hover,
+   * below the trigger, and stays open until a click outside or Escape. The
+   * People directory's rows (PCORE-255), which phones can tap too.
+   */
+  openOnClick?: boolean;
+  className?: string;
 }
 
-export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
+export const UserPopover: React.FC<UserPopoverProps> = ({
+  user,
+  children,
+  openOnClick = false,
+  className = "inline-block",
+}) => {
   const [isVisible, setIsVisible] = useState(false);
   const [isCreatingDM, setIsCreatingDM] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -55,19 +75,26 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
       document.addEventListener("mousedown", handleClickOutside);
     }, 100);
 
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsVisible(false);
+    };
+    if (openOnClick) document.addEventListener("keydown", handleEscape);
+
     return () => {
       clearTimeout(timeoutId);
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
-  }, [isVisible]);
+  }, [isVisible, openOnClick]);
 
   const handleMouseEnter = () => {
-    if (!isCurrentUser) {
+    if (!isCurrentUser && !openOnClick) {
       setIsVisible(true);
     }
   };
 
   const handleMouseLeave = (e: React.MouseEvent) => {
+    if (openOnClick) return;
     // Check if mouse is moving to popover
     const relatedTarget = e.relatedTarget as Node;
     if (
@@ -143,15 +170,31 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
       const triggerRect = triggerRef.current.getBoundingClientRect();
       const popover = popoverRef.current;
       const popoverRect = popover.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      if (openOnClick) {
+        // Under the row, kept on screen; above it near the bottom
+        const below = triggerRect.bottom + 4;
+        const top =
+          below + popoverRect.height > viewportHeight
+            ? Math.max(8, triggerRect.top - popoverRect.height - 4)
+            : below;
+        const left = Math.max(
+          8,
+          Math.min(triggerRect.left + 12, viewportWidth - popoverRect.width - 8)
+        );
+        popover.style.position = "fixed";
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
+        return;
+      }
 
       // Position popover directly to the right of the trigger, aligned to top
       const top = triggerRect.top;
       const left = triggerRect.right + 12; // 12px gap
 
       // Adjust if popover would go off screen
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-
       let finalLeft = left;
       let finalTop = top;
 
@@ -174,100 +217,112 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
       popover.style.top = `${finalTop}px`;
       popover.style.left = `${finalLeft}px`;
     });
-  }, [isVisible]);
+  }, [isVisible, openOnClick]);
 
   if (isCurrentUser) {
     return <>{children}</>;
   }
 
+  // The page column slides in with a transform, which would make it the
+  // containing block of a fixed popover; the click mode opens on any row
+  const portal = (popover: React.ReactElement) =>
+    openOnClick ? createPortal(popover, document.body) : popover;
+
   return (
-    <div className="relative inline-block" ref={triggerRef}>
-      <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+    <div className={`relative ${className}`} ref={triggerRef}>
+      <div
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        onClick={openOnClick ? () => setIsVisible((open) => !open) : undefined}
+      >
         {children}
       </div>
-      {isVisible && (
-        <div
-          ref={popoverRef}
-          className="bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-[9999] min-w-[240px] max-w-[320px]"
-          onMouseEnter={() => setIsVisible(true)}
-          onMouseLeave={() => setIsVisible(false)}
-          style={{ position: "fixed" }}
-        >
-          <div className="flex items-start gap-3 mb-3">
-            <div className="relative shrink-0">
-              <div className="w-12 h-12 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
-                {user.photo_url ? (
-                  <img
-                    src={user.photo_url}
-                    alt={user.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
-                )}
-              </div>
-              {isOnline(user.id) && (
-                <OnlineDot className="absolute bottom-0 right-0" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 font-semibold text-gray-900 text-sm">
-                <span className="truncate">{user.name}</span>
-                {user.pronouns && (
-                  <span
-                    className="shrink-0 font-normal text-gray-500 text-xs"
-                    data-testid="user-popover-pronouns"
-                  >
-                    {user.pronouns}
-                  </span>
-                )}
-                <StatusEmoji status={status} />
-              </div>
-              {/* Title and pronouns (PCORE-244), nothing when blank */}
-              {user.title && (
-                <div
-                  className="text-gray-600 text-xs mt-0.5 break-words"
-                  data-testid="user-popover-title"
-                >
-                  {user.title}
-                </div>
-              )}
-              {/* Screen readers already hear it from StatusEmoji */}
-              {status?.text && (
-                <div
-                  aria-hidden="true"
-                  className="text-gray-700 text-xs mt-1 break-words"
-                  data-testid="user-popover-status"
-                >
-                  {status.text}
-                </div>
-              )}
-              {user.description && (
-                <div className="text-gray-600 text-xs mt-1 line-clamp-2">
-                  {user.description}
-                </div>
-              )}
-              {localTime && (
-                <div
-                  className="text-gray-600 text-xs mt-1"
-                  data-testid="user-popover-local-time"
-                >
-                  {localTime}
-                </div>
-              )}
-            </div>
-          </div>
-          <Button
-            onClick={handleSendDM}
-            disabled={isCreatingDM}
-            size="sm"
-            variant="outline"
-            className="w-full"
+      {isVisible &&
+        portal(
+          <div
+            ref={popoverRef}
+            className="bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-[9999] min-w-[240px] max-w-[320px]"
+            role={openOnClick ? "dialog" : undefined}
+            aria-label={openOnClick ? user.name : undefined}
+            onMouseEnter={openOnClick ? undefined : () => setIsVisible(true)}
+            onMouseLeave={openOnClick ? undefined : () => setIsVisible(false)}
+            style={{ position: "fixed" }}
           >
-            {isCreatingDM ? "Opening..." : "Send direct message"}
-          </Button>
-        </div>
-      )}
+            <div className="flex items-start gap-3 mb-3">
+              <div className="relative shrink-0">
+                <div className="w-12 h-12 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
+                  {user.photo_url ? (
+                    <img
+                      src={user.photo_url}
+                      alt={user.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+                  )}
+                </div>
+                {isOnline(user.id) && (
+                  <OnlineDot className="absolute bottom-0 right-0" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-gray-900 text-sm">
+                  <span className="truncate">{user.name}</span>
+                  {user.pronouns && (
+                    <span
+                      className="shrink-0 font-normal text-gray-500 text-xs"
+                      data-testid="user-popover-pronouns"
+                    >
+                      {user.pronouns}
+                    </span>
+                  )}
+                  <StatusEmoji status={status} />
+                </div>
+                {/* Title and pronouns (PCORE-244), nothing when blank */}
+                {user.title && (
+                  <div
+                    className="text-gray-600 text-xs mt-0.5 break-words"
+                    data-testid="user-popover-title"
+                  >
+                    {user.title}
+                  </div>
+                )}
+                {/* Screen readers already hear it from StatusEmoji */}
+                {status?.text && (
+                  <div
+                    aria-hidden="true"
+                    className="text-gray-700 text-xs mt-1 break-words"
+                    data-testid="user-popover-status"
+                  >
+                    {status.text}
+                  </div>
+                )}
+                {user.description && (
+                  <div className="text-gray-600 text-xs mt-1 line-clamp-2">
+                    {user.description}
+                  </div>
+                )}
+                {localTime && (
+                  <div
+                    className="text-gray-600 text-xs mt-1"
+                    data-testid="user-popover-local-time"
+                  >
+                    {localTime}
+                  </div>
+                )}
+              </div>
+            </div>
+            <Button
+              onClick={handleSendDM}
+              disabled={isCreatingDM}
+              size="sm"
+              variant="outline"
+              className="w-full"
+            >
+              {isCreatingDM ? "Opening..." : "Send direct message"}
+            </Button>
+          </div>
+        )}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import {
   Keyboard,
   MessagesSquare,
   Pencil,
+  Users,
 } from "lucide-react";
 
 interface OrganizationsSidebarProps {
@@ -26,6 +27,8 @@ interface OrganizationsSidebarProps {
   unreads?: { to: string; count: number };
   /** The Threads page of the current organization, in the phone menu (PCORE-234). */
   threads?: { to: string; hasNew: boolean };
+  /** The People directory of the current organization, in the phone menu (PCORE-255). */
+  people?: { to: string };
 }
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
@@ -35,6 +38,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   drafts,
   unreads,
   threads,
+  people,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -343,6 +347,20 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                     <span className="sr-only"> (new replies)</span>
                   </span>
                 )}
+              </Link>
+            )}
+            {people && (
+              <Link
+                to={people.to}
+                onClick={() => setShowMobileMenu(false)}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <Users className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  People
+                </span>
               </Link>
             )}
             {/* A tablet or phone with a keyboard has the shortcuts too (PCORE-226) */}

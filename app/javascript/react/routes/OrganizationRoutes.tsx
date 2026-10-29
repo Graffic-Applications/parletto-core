@@ -10,6 +10,7 @@ import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
+import { PeoplePage } from "../components/pages/PeoplePage";
 
 export default [
   {
@@ -140,6 +141,19 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <ThreadsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Everyone in the organization (PCORE-255)
+    path: "/organizations/:organizationId/people",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <PeoplePage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
