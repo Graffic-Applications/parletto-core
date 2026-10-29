@@ -120,7 +120,9 @@ class MessagePresenter
       time_zone: message.user.time_zone,
       # Shown in the user popover (PCORE-244)
       title: message.user.title,
-      pronouns: message.user.pronouns
+      pronouns: message.user.pronouns,
+      # The Guest badge in the user popover (PCORE-252)
+      guest: organization&.guest_user_ids&.include?(message.user.id) || false
     }
 
     if options[:include_photo_url]

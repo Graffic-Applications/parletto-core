@@ -34,10 +34,23 @@ module Api
         not_found unless current_user.channel_memberships.exists?(channel: @channel)
       end
 
-      # Public channels are visible to the whole organization; private
-      # channels and DMs only to their members.
+      # Public channels are visible to the whole organization except guests
+      # (PCORE-252); private channels, DMs and guests need membership.
       def require_channel_visibility
-        require_channel_membership unless @channel.public_channel?
+        not_found unless @channel.visible_to?(current_user)
+      end
+
+      # Guests (PCORE-252) can't create channels, invite people or the like
+      def forbid_guests
+        return unless current_user_guest?
+
+        render json: { error: "Guests can't do that" }, status: :forbidden
+      end
+
+      def current_user_guest?
+        return @current_user_guest if defined?(@current_user_guest)
+
+        @current_user_guest = current_user.guest_of?(current_organization)
       end
 
       def unprocessable_entity(exception)
