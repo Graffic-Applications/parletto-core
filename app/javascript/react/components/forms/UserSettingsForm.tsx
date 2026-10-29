@@ -7,6 +7,7 @@ import { PageHeader } from "../layout/PageHeader";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { CustomStatusSection } from "./CustomStatusSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
+import { browserTimeZone, timeZoneOptions } from "../../lib/utils/localTime";
 
 export const UserSettingsForm: React.FC = () => {
   const navigate = useNavigate();
@@ -18,6 +19,10 @@ export const UserSettingsForm: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState("");
   const [showLinkPreviews, setShowLinkPreviews] = useState(
     user?.show_link_previews !== false
+  );
+  // Local time (PCORE-240); the browser's zone until one is saved
+  const [timeZone, setTimeZone] = useState(
+    user?.time_zone || browserTimeZone() || ""
   );
   const [photoUrl, setPhotoUrl] = useState<string | null>(
     user?.photo_url || null
@@ -40,6 +45,7 @@ export const UserSettingsForm: React.FC = () => {
     setEmail(user.email || "");
     setDescription(user.description || "");
     setShowLinkPreviews(user.show_link_previews !== false);
+    setTimeZone(user.time_zone || browserTimeZone() || "");
   }, [user]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -122,6 +128,7 @@ export const UserSettingsForm: React.FC = () => {
         // Always send the description, even when empty, so clearing it saves.
         description: description.trim(),
         show_link_previews: showLinkPreviews,
+        time_zone: timeZone || null,
         ...(emailChanged ? { current_password: currentPassword } : {}),
       });
       setCurrentPassword("");
@@ -139,6 +146,8 @@ export const UserSettingsForm: React.FC = () => {
               errorObj.current_password = error;
             else if (error.includes("name")) errorObj.name = error;
             else if (error.includes("email")) errorObj.email = error;
+            else if (error.startsWith("Time zone"))
+              errorObj.time_zone = error;
             else if (error.includes("description"))
               errorObj.description = error;
             else {
@@ -338,6 +347,35 @@ export const UserSettingsForm: React.FC = () => {
                 <p className="mt-2 text-sm text-error">
                   {errors.description}
                 </p>
+              )}
+            </div>
+
+            {/* Time zone (PCORE-240) */}
+            <div>
+              <label
+                htmlFor="user_time_zone"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Time zone
+              </label>
+              <select
+                id="user_time_zone"
+                name="user[time_zone]"
+                value={timeZone}
+                onChange={(e) => setTimeZone(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+              >
+                {timeZoneOptions(timeZone).map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-2">
+                Teammates see your local time when they hover over your name.
+              </p>
+              {errors.time_zone && (
+                <p className="mt-2 text-sm text-error">{errors.time_zone}</p>
               )}
             </div>
 

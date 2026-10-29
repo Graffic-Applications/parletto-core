@@ -16,6 +16,7 @@ const mockServerUser = {
   email: "ana@example.com",
   description: "",
   show_link_previews: true,
+  time_zone: "Europe/Berlin" as string | null,
   photo_url: null as string | null,
   created_at: "2026-10-22T10:00:00Z",
   updated_at: "2026-10-22T10:00:00Z",
@@ -40,6 +41,12 @@ jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { update: jest.fn(), uploadPhoto: jest.fn(), changePassword: jest.fn() },
 }));
 
+// Never the host's zone (PCORE-240)
+jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
+  ...jest.requireActual("../../../app/javascript/react/lib/utils/localTime"),
+  browserTimeZone: () => "America/Sao_Paulo",
+}));
+
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 describe("UserSettingsForm", () => {
@@ -56,6 +63,7 @@ describe("UserSettingsForm", () => {
       return { success: true, photo_url: "/photos/ana.png" };
     });
     mockServerUser.photo_url = null;
+    mockServerUser.time_zone = "Europe/Berlin";
   });
 
   afterEach(() => {
@@ -107,7 +115,42 @@ describe("UserSettingsForm", () => {
       email: "ana@example.com",
       description: "I write the docs",
       show_link_previews: false,
+      time_zone: "Europe/Berlin",
     });
+  });
+
+  // PCORE-240
+  it("picks the browser's time zone until one is saved, and saves the chosen one", async () => {
+    mockServerUser.time_zone = null;
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    const select = container.querySelector<HTMLSelectElement>("#user_time_zone")!;
+    expect(select.value).toBe("America/Sao_Paulo");
+    expect(container.textContent).toContain(
+      "Teammates see your local time when they hover over your name.",
+    );
+    const tokyo = Array.from(select.options).find((o) => o.value === "Asia/Tokyo")!;
+    expect(tokyo.textContent).toBe("Asia/Tokyo");
+
+    await act(async () => {
+      select.value = "Asia/Tokyo";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(usersService.update).toHaveBeenCalledWith(
+      expect.objectContaining({ time_zone: "Asia/Tokyo" }),
+    );
   });
 
   // PCORE-122: an emptied description must be sent, not dropped from the payload.

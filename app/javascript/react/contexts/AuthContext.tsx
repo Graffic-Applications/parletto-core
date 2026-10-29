@@ -15,6 +15,7 @@ import { ApiError } from "../lib/api";
 import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
+import { browserTimeZone } from "../lib/utils/localTime";
 
 interface AuthContextType {
   user: User | null;
@@ -85,6 +86,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       ? document.documentElement.dataset.theme
       : "system";
   useEffect(() => applyTheme(themePreference), [themePreference]);
+
+  // Local time (PCORE-240): someone who never picked a time zone gets the
+  // browser's, saved silently once. A zone the server refuses stays unset.
+  const timeZoneSavedFor = useRef<number | null>(null);
+  const userId = user?.id;
+  const needsTimeZone = user?.time_zone === null;
+  useEffect(() => {
+    if (!userId || !needsTimeZone || timeZoneSavedFor.current === userId) return;
+    timeZoneSavedFor.current = userId;
+    const timeZone = browserTimeZone();
+    if (!timeZone) return;
+    usersService
+      .update({ time_zone: timeZone })
+      .then((response) =>
+        setUser((current) =>
+          current?.id === response.user.id
+            ? { ...current, time_zone: response.user.time_zone }
+            : current
+        )
+      )
+      .catch((error) => console.warn("Failed to save time zone:", error));
+  }, [userId, needsTimeZone]);
 
   // Drafts saved before they were keyed by user have no known owner
   // (PCORE-236)

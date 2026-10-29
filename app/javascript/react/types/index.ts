@@ -22,6 +22,8 @@ export interface User {
   presence_visible?: boolean;
   // Light, Dark or Match system (PCORE-232)
   theme?: ThemePreference;
+  // IANA name for the popover's local time (PCORE-240), null until saved
+  time_zone?: string | null;
   // Custom status (PCORE-213), null unless set and unexpired
   status_emoji?: string | null;
   status_text?: string | null;
