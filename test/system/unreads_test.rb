@@ -1,0 +1,70 @@
+require "application_system_test_case"
+
+# PCORE-235: another user posts in two channels; the sidebar's Unreads entry
+# carries the total, the Unreads page shows both channels with their
+# messages, and Mark as read on one clears it there and its sidebar badge.
+class UnreadsSystemTest < ApplicationSystemTestCase
+  def setup
+    @created_objects = []
+    @user = create_user("unreads-system@example.com", "Unreads Reader")
+    @organization = create_organization("Unreads Org")
+    @other = create_user("unreads-sender@example.com", "Unreads Sender")
+    OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+
+    @channels = %w[north-room south-room].map do |name|
+      channel = create_channel(name)
+      ChannelMembership.find_or_create_by!(user: @user, channel: channel).update!(last_read_at: 1.hour.ago, unread_count: 0)
+      ChannelMembership.find_or_create_by!(user: @other, channel: channel)
+      channel
+    end
+    Message.create!(user: @other, channel: @channels[0], content: "<div>North one</div>")
+    Message.create!(user: @other, channel: @channels[0], content: "<div>North two</div>")
+    @south = Message.create!(user: @other, channel: @channels[1], content: "<div>South one</div>")
+    log_in_as(@user)
+  end
+
+  def sidebar
+    find("nav[aria-label='Channels and direct messages']")
+  end
+
+  def channel_link(channel)
+    sidebar.find("a[href='#{organization_organization_channel_path(@organization, channel)}']")
+  end
+
+  def unreads_link
+    sidebar.find("a[href='#{organization_organization_unreads_path(@organization)}']")
+  end
+
+  test "lists both channels, Mark as read clears one and its badge" do
+    visit organization_organization_home_path(@organization)
+    # The desktop pane slides in after a page load; wait before clicking
+    assert_selector "main", style: { transform: "none" }
+    assert_match(/Unreads\s*3/, unreads_link.text)
+
+    unreads_link.click
+    assert_current_path organization_organization_unreads_path(@organization)
+
+    north = find("section[data-unreads-group='#{@channels[0].id}']")
+    south = find("section[data-unreads-group='#{@channels[1].id}']")
+    within(north) do
+      assert_text "#north-room"
+      assert_text "North one"
+      assert_text "North two"
+    end
+    within(south) { assert_text "South one" }
+
+    within(north) { click_button "Mark as read" }
+
+    assert_no_selector "section[data-unreads-group='#{@channels[0].id}']"
+    assert_selector "section[data-unreads-group='#{@channels[1].id}']", text: "South one"
+    within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
+    assert_match(/south-room\s*1/, channel_link(@channels[1]).text)
+    assert_match(/Unreads\s*1/, unreads_link.text)
+    assert_equal [ 0, 1 ], @channels.map { |c| c.channel_memberships.find_by(user: @user).unread_count }
+
+    # A message opens with its message link
+    find("section[data-unreads-group='#{@channels[1].id}'] a", text: "South one").click
+    assert_current_path organization_organization_channel_path(@organization, @channels[1], message: @south.id)
+    assert_selector "[data-message-id='#{@south.id}']", text: "South one"
+  end
+end
