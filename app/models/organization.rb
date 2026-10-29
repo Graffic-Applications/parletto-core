@@ -7,6 +7,8 @@ class Organization < ApplicationRecord
   has_many :join_links, class_name: "OrganizationJoinLink", dependent: :delete_all
   has_many :channels, dependent: :destroy
   has_many :user_groups, dependent: :destroy
+  # Their images are purged with them (PCORE-239)
+  has_many :custom_emojis, dependent: :destroy
 
   has_one_attached :icon
 

@@ -27,6 +27,10 @@ import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import {
+  pickedEmoji,
+  useCustomEmojiPicker,
+} from "../../lib/hooks/useCustomEmojiPicker";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
@@ -73,6 +77,8 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onMarkUnread,
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
+  // The organization's own emoji, in a "Custom" group (PCORE-239)
+  const customEmojiPicker = useCustomEmojiPicker();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -250,7 +256,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   // Handle emoji selection
   const handleEmojiClick = (emojiData: EmojiClickData) => {
-    const emoji = emojiData.emoji;
+    const emoji = pickedEmoji(emojiData);
     setPickerOpen(false);
     handleReactAndClose(emoji);
   };
@@ -632,6 +638,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     <EmojiPicker
                       theme={emojiTheme}
                       onEmojiClick={handleEmojiClick}
+                      {...customEmojiPicker}
                       autoFocusSearch={false}
                       skinTonesDisabled
                       previewConfig={{ showPreview: false }}
@@ -807,6 +814,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
           <EmojiPicker
             theme={emojiTheme}
             onEmojiClick={handleEmojiClick}
+            {...customEmojiPicker}
             autoFocusSearch={true}
             skinTonesDisabled
             previewConfig={{ showPreview: false }}

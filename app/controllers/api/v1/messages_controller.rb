@@ -144,6 +144,12 @@ module Api
           reaction.destroy
           action = "removed"
         else
+          # A custom emoji has to be one of the organization's (PCORE-239)
+          custom_name = CustomEmoji.name_in_reaction(emoji)
+          if custom_name && !@channel.organization.custom_emojis.exists?(name: custom_name)
+            return render json: { errors: [ "Unknown emoji" ] }, status: :unprocessable_entity
+          end
+
           reaction = message.reactions.create!(user: current_user, emoji: emoji)
           action = "added"
         end

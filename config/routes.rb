@@ -61,6 +61,8 @@ Rails.application.routes.draw do
     get "settings/groups", to: "organization_settings#groups", as: "organization_settings_groups"
     # Owners: incoming webhooks, managed through /api/v1/incoming_webhooks (PCORE-229)
     get "settings/integrations", to: "organization_settings#integrations", as: "organization_settings_integrations"
+    # Owners: custom emoji, managed through /api/v1/custom_emojis (PCORE-239)
+    get "settings/emoji", to: "organization_settings#emoji", as: "organization_settings_emoji"
     # Any member: the page to leave the organization (PCORE-169)
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
@@ -199,6 +201,9 @@ Rails.application.routes.draw do
       resources :incoming_webhooks, only: [ :index, :create, :destroy ]
       # Shareable invite links of the current organization, owners only (PCORE-231)
       resources :join_links, only: [ :index, :create, :destroy ]
+      # The current organization's custom emoji (PCORE-239): members list them,
+      # owners add and delete them
+      resources :custom_emojis, only: [ :index, :create, :destroy ]
       get "dashboard", to: "dashboard#show"
       # The All unreads page of the current organization (PCORE-235)
       get "unreads", to: "unreads#index"

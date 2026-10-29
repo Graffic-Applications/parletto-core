@@ -27,6 +27,13 @@ jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   },
 }));
 
+// The organization's custom emoji (PCORE-239)
+jest.mock("../../../app/javascript/react/lib/services/customEmojis", () => ({
+  customEmojisService: {
+    list: jest.fn().mockResolvedValue({ success: true, custom_emojis: [] }),
+  },
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
   savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn() },
 }));

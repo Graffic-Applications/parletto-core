@@ -4,7 +4,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :groups, :integrations, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy, :export ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :groups, :integrations, :emoji, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy, :export ]
 
   rate_limit to: 3, within: 10.minutes, only: :export, with: -> { export_rate_limited }
 
@@ -96,6 +96,10 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def integrations
+    render html: "", layout: "react"
+  end
+
+  def emoji
     render html: "", layout: "react"
   end
 

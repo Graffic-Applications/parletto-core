@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_060000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -83,6 +83,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_050000) do
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
+  end
+
+  create_table "custom_emojis", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_custom_emojis_on_created_by_id"
+    t.index ["organization_id", "name"], name: "index_custom_emojis_on_organization_id_and_name", unique: true
+    t.index ["organization_id"], name: "index_custom_emojis_on_organization_id"
   end
 
   create_table "incoming_webhooks", force: :cascade do |t|
@@ -365,6 +376,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_050000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
+  add_foreign_key "custom_emojis", "organizations"
+  add_foreign_key "custom_emojis", "users", column: "created_by_id"
   add_foreign_key "incoming_webhooks", "channels"
   add_foreign_key "incoming_webhooks", "organizations"
   add_foreign_key "incoming_webhooks", "users", column: "created_by_id"

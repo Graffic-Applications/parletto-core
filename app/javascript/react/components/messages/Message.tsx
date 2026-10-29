@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { MessageContextMenu } from "./MessageContextMenu";
@@ -13,6 +13,9 @@ import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
 import { Bookmark, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
+import { renderCustomEmoji } from "../../lib/utils/customEmoji";
+import { ReactionEmoji } from "../ui/ReactionEmoji";
 
 interface MessageProps {
   message: MessageType;
@@ -58,6 +61,12 @@ export const Message: React.FC<MessageProps> = ({
   const savedMessages = useSavedMessages();
   const isSaved =
     !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
+  // :name: of the organization's custom emoji shows the image (PCORE-239)
+  const { byName: customEmojis } = useCustomEmoji();
+  const contentHtml = useMemo(
+    () => renderCustomEmoji(message.content, customEmojis),
+    [message.content, customEmojis]
+  );
 
   // Long press handler for mobile
   const longPressHandlers = useLongPress({
@@ -126,7 +135,7 @@ export const Message: React.FC<MessageProps> = ({
     return () => {
       container.removeEventListener("click", handleImageClick);
     };
-  }, [onImageClick, message.content]);
+  }, [onImageClick, contentHtml]);
 
   return (
     <>
@@ -255,7 +264,7 @@ export const Message: React.FC<MessageProps> = ({
               <div
                 ref={messageContentRef}
                 className="prose prose-sm max-w-none"
-                dangerouslySetInnerHTML={{ __html: message.content }}
+                dangerouslySetInnerHTML={{ __html: contentHtml }}
               />
             )}
           </div>
@@ -323,7 +332,9 @@ export const Message: React.FC<MessageProps> = ({
                             : "border-gray-300 group-hover:border-parletto-plum group-hover:bg-parletto-plum/10"
                         }`}
                       >
-                        <span className="text-xs">{reaction.emoji}</span>
+                        <span className="text-xs">
+                          <ReactionEmoji emoji={reaction.emoji} />
+                        </span>
                         <span
                           className={`text-xs ${
                             userHasReacted

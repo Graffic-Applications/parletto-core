@@ -270,6 +270,16 @@ export interface IncomingWebhook {
   url?: string;
 }
 
+// An organization's own emoji (PCORE-239), used as :name: in messages and
+// as ":name:" in reactions. url is served to members of the organization only.
+export interface CustomEmoji {
+  id: number;
+  name: string;
+  url: string | null;
+  created_by: { id: number; name: string };
+  created_at: string;
+}
+
 // A shareable invite link (PCORE-231). url is only in the create response:
 // the server keeps a digest of the token, not the token.
 export interface JoinLink {

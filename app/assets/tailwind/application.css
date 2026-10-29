@@ -132,6 +132,19 @@ input[type="submit"] {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
+/* An organization's custom emoji in message text (PCORE-239): inline, the
+   height of a line, without the margins prose gives images */
+.custom-emoji,
+.prose img.custom-emoji {
+  display: inline-block;
+  height: 1.375em;
+  width: auto;
+  max-width: 3em;
+  margin: 0;
+  vertical-align: -0.3em;
+  object-fit: contain;
+}
+
 /* Mention styling in Trix editor */
 trix-editor .mention {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
