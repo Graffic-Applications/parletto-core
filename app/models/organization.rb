@@ -3,6 +3,7 @@ class Organization < ApplicationRecord
   has_many :users, through: :organization_memberships
   has_many :organization_invitations, dependent: :destroy
   has_many :channels, dependent: :destroy
+  has_many :user_groups, dependent: :destroy
 
   has_one_attached :icon
 

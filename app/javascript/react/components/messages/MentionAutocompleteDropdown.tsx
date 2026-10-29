@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import type { Member } from "../../lib/hooks/useMentionAutocomplete";
 
 /**
- * A suggestion: a member, @channel/@here or a slash command (PCORE-224).
- * Those with a hint show it after the name.
+ * A suggestion: a member, @channel/@here, a user group (PCORE-223) or a
+ * slash command (PCORE-224). Those with a hint show it after the name.
  */
-export type SuggestionItem = Pick<Member, "id" | "name" | "hint"> & {
+export type SuggestionItem = Pick<Member, "id" | "name" | "hint" | "group"> & {
   keyword?: string;
   /** Shown after the name, e.g. "[text]" for a slash command */
   args?: string;
@@ -73,6 +73,7 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
               }`}
               onClick={() => onSelectMember(member)}
               data-mention-keyword={member.keyword}
+              data-mention-group={member.group}
             >
               {member.hint ? (
                 <>

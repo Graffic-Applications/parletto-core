@@ -227,6 +227,17 @@ module MessagesHelper
       span["data-mention-keyword"] = keyword.downcase if keyword
     end
 
+    # And user group handles (PCORE-223)
+    if organization
+      spans = doc.css("span.mention").filter_map do |span|
+        # The whole mention, bar trailing punctuation: "@Ana Smith" is a person
+        handle = span.text.strip[/\A@([a-z0-9][a-z0-9_-]*)[^\w\s-]*\z/i, 1]
+        [ span, handle.downcase ] if handle
+      end
+      groups = spans.empty? ? [] : organization.user_groups.where(handle: spans.map(&:last)).pluck(:handle)
+      spans.each { |span, handle| span["data-mention-group"] = handle if groups.include?(handle) }
+    end
+
     # Ensure links in message content open in a new tab.
     # This affects both channel view and thread panel since they render the same HTML.
     doc.css("a[href]").each do |a|
