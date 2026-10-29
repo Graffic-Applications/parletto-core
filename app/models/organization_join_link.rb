@@ -100,6 +100,8 @@ class OrganizationJoinLink < ApplicationRecord
       raise ActiveRecord::Rollback if claimed.zero?
 
       organization.organization_memberships.create!(user: user, role: "member")
+      AuditEvent.record!(organization: organization, actor: user, action: "member_joined",
+        target: user, metadata: { via: "link" })
     end
     reload
 

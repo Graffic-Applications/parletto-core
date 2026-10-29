@@ -4,7 +4,7 @@ class OrganizationSettingsController < ApplicationController
   before_action :require_login
   before_action :set_organization
   before_action :require_organization_membership
-  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :groups, :integrations, :emoji, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy, :export ]
+  before_action :require_owner_access, only: [ :server_settings, :update_server_settings, :members, :groups, :integrations, :emoji, :audit_log, :invite_member, :remove_member, :update_member_role, :upload_icon, :resend_invitation, :rescind_invitation, :destroy, :export ]
 
   rate_limit to: 3, within: 10.minutes, only: :export, with: -> { export_rate_limited }
 
@@ -103,6 +103,10 @@ class OrganizationSettingsController < ApplicationController
     render html: "", layout: "react"
   end
 
+  def audit_log
+    render html: "", layout: "react"
+  end
+
   def invite_member
     invitation = @organization.organization_invitations.build(invitation_params)
     invitation.invited_by = current_user
@@ -133,6 +137,7 @@ class OrganizationSettingsController < ApplicationController
     membership = user.organization_membership_for(@organization)
 
     if membership && membership.destroy
+      AuditEvent.record!(organization: @organization, actor: current_user, action: "member_removed", target: user)
       respond_to do |format|
         format.html do
           flash[:notice] = "#{user.name} has been removed from the organization."
@@ -192,7 +197,12 @@ class OrganizationSettingsController < ApplicationController
       return
     end
 
+    old_role = membership.role
     if membership.update(role: new_role)
+      if old_role != new_role
+        AuditEvent.record!(organization: @organization, actor: current_user, action: "member_role_changed",
+          target: user, metadata: { from: old_role, to: new_role })
+      end
       role_display = new_role == "owner" ? "admin" : "member"
       respond_to do |format|
         format.html do

@@ -19,7 +19,8 @@ class OrganizationExport
       members: members_data,
       user_groups: user_groups_data,
       channels: channels_data,
-      messages: messages_data
+      messages: messages_data,
+      audit_events: audit_events_data
     }
   end
 
@@ -47,6 +48,21 @@ class OrganizationExport
     @organization.organization_memberships.includes(:user).order(:id).map do |membership|
       user = membership.user
       { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone, role: membership.role, joined_at: membership.created_at }
+    end
+  end
+
+  # PCORE-233, oldest first. Users by id; deleted users are no longer in
+  # members, so their name comes along.
+  def audit_events_data
+    @organization.audit_events.includes(:actor).order(:created_at, :id).map do |event|
+      {
+        action: event.action,
+        actor: { id: event.actor_id, name: event.actor.name },
+        target_type: event.target_type,
+        target_id: event.target_id,
+        metadata: event.metadata,
+        created_at: event.created_at
+      }
     end
   end
 

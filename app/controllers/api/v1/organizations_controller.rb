@@ -216,6 +216,7 @@ module Api
         end
 
         if user_membership.destroy
+          AuditEvent.record!(organization: @organization, actor: current_user, action: "member_removed", target: user)
           render json: {
             success: true,
             message: "#{user.name} has been removed from the organization."
@@ -241,6 +242,7 @@ module Api
         ActiveRecord::Base.transaction do
           current_user.channel_memberships.where(channel: @organization.channels).destroy_all
           membership.destroy!
+          AuditEvent.record!(organization: @organization, actor: current_user, action: "member_left", target: current_user)
         end
 
         if session[:current_organization_id] == @organization.id
@@ -312,7 +314,12 @@ module Api
           }, status: :unprocessable_entity
         end
 
+        old_role = user_membership.role
         if user_membership.update(role: new_role)
+          if old_role != new_role
+            AuditEvent.record!(organization: @organization, actor: current_user, action: "member_role_changed",
+              target: user, metadata: { from: old_role, to: new_role })
+          end
           role_display = new_role == "owner" ? "admin" : "member"
           render json: {
             success: true,
