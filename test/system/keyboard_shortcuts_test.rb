@@ -1,0 +1,44 @@
+require "application_system_test_case"
+
+# PCORE-226: "?" outside a text field opens the "Keyboard shortcuts" dialog,
+# Escape closes it, and typing "?" in the composer just types it.
+class KeyboardShortcutsTest < ApplicationSystemTestCase
+  def setup
+    @created_objects = []
+    @user = create_user("keyboard-shortcuts@example.com", "Kim Keys")
+    @organization = create_organization("Shortcuts Org")
+    @channel = create_channel("shortcut-room")
+    ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
+    log_in_as(@user)
+  end
+
+  test '"?" opens the dialog, Escape closes it, and the composer types "?"' do
+    visit organization_organization_channel_path(@organization, @channel)
+    # The desktop channel pane slides in; click the composer once it is still
+    assert_selector "main", style: { transform: "none" }
+
+    find("body").send_keys("?")
+    within("[role=dialog]", text: "Keyboard shortcuts") do
+      assert_selector "h2", text: "Keyboard shortcuts"
+      assert_text "Jump to a channel or direct message"
+      within("section[aria-label='Slash commands']") { assert_text "/shrug [text]" }
+    end
+
+    find("[role=dialog]").send_keys(:escape)
+    assert_no_selector "[role=dialog]"
+
+    composer = find("trix-editor[aria-label^='Message']")
+    composer.click
+    composer.send_keys("Why?")
+    assert_equal "Why?", composer.text
+    assert_no_selector "[role=dialog]"
+  end
+
+  test "the Keyboard shortcuts button in user settings opens the same dialog" do
+    visit "/user/settings/about"
+
+    click_button "Keyboard shortcuts"
+
+    assert_selector "[role=dialog] h2", text: "Keyboard shortcuts"
+  end
+end

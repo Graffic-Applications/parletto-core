@@ -3,12 +3,14 @@ import { useLocation } from "react-router-dom";
 import { UserSettingsForm } from "../forms/UserSettingsForm";
 import { UserSettingsNotificationsPage } from "./UserSettingsNotificationsPage";
 import { SidebarLayout, SidebarConfig } from "../layout/SidebarLayout";
-import { Bell, User, LogOut } from "lucide-react";
+import { Bell, Keyboard, User, LogOut } from "lucide-react";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 import { getCSRFToken } from "../../lib/utils/csrf";
+import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
+  const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   const isNotificationsPage =
     location.pathname === "/user/settings/notifications";
   const isAboutPage =
@@ -49,6 +51,16 @@ export const UserSettingsPage: React.FC = () => {
     ],
     footer: (
       <>
+        {/* The same dialog as "?" (PCORE-226) */}
+        <button
+          type="button"
+          onClick={openKeyboardShortcuts}
+          aria-keyshortcuts="?"
+          className="w-full flex items-center py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors border-0 bg-transparent cursor-pointer"
+        >
+          <Keyboard className="w-5 h-5 mr-3" />
+          Keyboard shortcuts
+        </button>
         <form
           action="/logout"
           method="post"

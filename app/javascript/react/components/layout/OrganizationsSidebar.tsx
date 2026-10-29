@@ -7,7 +7,8 @@ import { organizationsService } from "../../lib/services/organizations";
 import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
 import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
-import { BellOff, CheckCheck } from "lucide-react";
+import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
+import { BellOff, CheckCheck, Keyboard } from "lucide-react";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread (PCORE-207). */
@@ -27,6 +28,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   const { organizationCounts } = useNotifications();
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   // Pause notifications (PCORE-220)
   const { pausedUntil, resume: resumeNotifications } = useNotificationsPause();
   const pausedLabel = pausedUntil
@@ -266,6 +268,22 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
               </button>
             )}
+            {/* A tablet or phone with a keyboard has the shortcuts too (PCORE-226) */}
+            <button
+              type="button"
+              onClick={() => {
+                openKeyboardShortcuts();
+                setShowMobileMenu(false);
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                <Keyboard className="w-5 h-5" />
+              </span>
+              <span className="flex-1 text-left text-sm font-medium">
+                Keyboard shortcuts
+              </span>
+            </button>
             {organizations.map((org) => {
               const isActive = currentOrganization?.id === org.id;
               const unreadCount = organizationCounts[org.id] || 0;
