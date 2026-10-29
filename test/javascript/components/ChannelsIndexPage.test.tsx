@@ -11,7 +11,7 @@ import { dashboardService } from "../../../app/javascript/react/lib/services/das
 import type { NotificationHandler } from "../../../app/javascript/react/contexts/NotificationsContext";
 
 jest.mock("../../../app/javascript/react/lib/services/dashboard", () => ({
-  dashboardService: { show: jest.fn() },
+  dashboardService: { show: jest.fn(), dismissGetStarted: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
@@ -28,6 +28,7 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const showMock = dashboardService.show as jest.Mock;
+const dismissMock = dashboardService.dismissGetStarted as jest.Mock;
 
 const dashboard = {
   unread_channels: [{ id: 3, name: "random", kind: "public_channel", unread_count: 4 }],
@@ -50,7 +51,7 @@ const dashboard = {
       message: { id: 30, excerpt: "lunch?", created_at: new Date().toISOString(), user: { id: 2, name: "Bea" } },
     },
   ],
-  invite_team: false,
+  get_started: null,
 };
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -78,6 +79,7 @@ describe("ChannelsIndexPage dashboard", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     showMock.mockReset();
+    dismissMock.mockReset();
   });
 
   afterEach(() => {
@@ -103,7 +105,7 @@ describe("ChannelsIndexPage dashboard", () => {
   });
 
   it("shows empty states when there is nothing to show", async () => {
-    showMock.mockResolvedValue({ unread_channels: [], recent_mentions: [], recent_threads: [], invite_team: false });
+    showMock.mockResolvedValue({ unread_channels: [], recent_mentions: [], recent_threads: [], get_started: null });
     await render();
 
     expect(container.textContent).toContain("You're all caught up.");
@@ -111,20 +113,51 @@ describe("ChannelsIndexPage dashboard", () => {
     expect(container.textContent).toContain("Threads you join will show up here.");
   });
 
-  it("asks a solo owner to invite their team", async () => {
-    showMock.mockResolvedValue({ ...dashboard, invite_team: true });
+  // PCORE-245
+  const getStarted = {
+    invite_team: true,
+    create_channel: false,
+    organization_icon: false,
+    send_message: false,
+    channel_id: 9,
+  };
+
+  it("shows the Get started card with links to the open steps", async () => {
+    showMock.mockResolvedValue({ ...dashboard, get_started: getStarted });
     await render();
 
-    expect(container.textContent).toContain("Invite your team");
-    const invite = Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "Invite teammates");
-    expect(invite?.getAttribute("href")).toBe("/organizations/7/settings/members");
+    const card = container.querySelector('section[aria-labelledby="get-started-heading"]');
+    expect(card?.querySelector("h2")?.textContent).toBe("Get started");
+    expect(card?.textContent).toContain("Four quick steps to set up your organization. 1 of 4 done.");
+
+    const step = (key: string) => card?.querySelector(`[data-step="${key}"]`);
+    expect(step("invite_team")?.getAttribute("data-complete")).toBe("true");
+    expect(step("invite_team")?.querySelector("a")).toBeNull();
+    expect(step("invite_team")?.textContent).toContain("(done)");
+    expect(step("create_channel")?.querySelector("a")?.getAttribute("href")).toBe("/organizations/7/channels/new");
+    expect(step("organization_icon")?.querySelector("a")?.getAttribute("href")).toBe("/organizations/7/settings/details");
+    expect(step("send_message")?.querySelector("a")?.getAttribute("href")).toBe("/organizations/7/channels/9");
   });
 
-  it("hides the invite prompt when the API says not to show it", async () => {
+  it("hides the card when the API leaves it out", async () => {
     showMock.mockResolvedValue(dashboard);
     await render();
 
-    expect(container.textContent).not.toContain("Invite your team");
+    expect(container.textContent).not.toContain("Get started");
+  });
+
+  it("dismisses the card", async () => {
+    showMock.mockResolvedValue({ ...dashboard, get_started: getStarted });
+    dismissMock.mockResolvedValue(undefined);
+    await render();
+
+    const dismiss = container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss Get started"]');
+    await act(async () => dismiss?.click());
+    await flush();
+
+    expect(dismissMock).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain("Get started");
+    expect(container.textContent).toContain("Welcome to Acme");
   });
 
   it("refetches when a relevant notification arrives", async () => {

@@ -100,29 +100,113 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert threads.first["last_reply_at"].present?
   end
 
-  test "asks a solo owner to invite their team until someone joins or is invited" do
+  # PCORE-245: the owner's "Get started" checklist, ticked from real state
+  def get_started
     get api_v1_dashboard_path, as: :json
-    assert_equal false, response.parsed_body["invite_team"], "two members already"
-
-    OrganizationMembership.find_by(user: @other, organization: @organization).destroy!
-    get api_v1_dashboard_path, as: :json
-    assert_equal true, response.parsed_body["invite_team"]
-
-    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "dash-invitee@example.com")
-    get api_v1_dashboard_path, as: :json
-    assert_equal false, response.parsed_body["invite_team"], "pending invitation"
-
-    invitation.update_columns(expires_at: 1.day.ago)
-    get api_v1_dashboard_path, as: :json
-    assert_equal true, response.parsed_body["invite_team"], "expired invitations don't count"
+    assert_response :success
+    response.parsed_body["get_started"]
   end
 
-  test "does not ask a member to invite the team" do
-    OrganizationMembership.find_by(user: @user, organization: @organization).update!(role: "member")
+  def solo_owner!
     OrganizationMembership.find_by(user: @other, organization: @organization).destroy!
+    @organization.channels.where.not(name: "General").find_each(&:destroy!)
+  end
 
-    get api_v1_dashboard_path, as: :json
+  test "a fresh organization's owner sees every step open, with a link to the first channel" do
+    solo_owner!
+    general = @organization.channels.find_by!(name: "General")
+    ChannelMembership.find_or_create_by!(user: @user, channel: general)
 
-    assert_equal false, response.parsed_body["invite_team"]
+    assert_equal(
+      { "invite_team" => false, "create_channel" => false, "organization_icon" => false,
+        "send_message" => false, "channel_id" => general.id },
+      get_started
+    )
+  end
+
+  test "invite your team is done by another member, a pending invitation or a usable invite link" do
+    assert_equal true, get_started["invite_team"], "another member"
+
+    solo_owner!
+    assert_equal false, get_started["invite_team"]
+
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "dash-invitee@example.com")
+    assert_equal true, get_started["invite_team"], "pending invitation"
+
+    invitation.update_columns(expires_at: 1.day.ago)
+    assert_equal false, get_started["invite_team"], "expired invitations don't count"
+
+    link = OrganizationJoinLink.create!(organization: @organization, created_by: @user)
+    assert_equal true, get_started["invite_team"], "invite link"
+
+    link.update_columns(revoked_at: Time.current)
+    assert_equal false, get_started["invite_team"], "revoked links don't count"
+  end
+
+  test "create a channel is done once there is more than General, DMs aside" do
+    solo_owner!
+    assert_equal false, get_started["create_channel"]
+
+    Channel.create!(name: "dm", kind: :dm, organization: @organization, created_by: @user)
+    assert_equal false, get_started["create_channel"], "a DM is not a channel"
+
+    create_channel("dash-new")
+    assert_equal true, get_started["create_channel"]
+  end
+
+  test "set an icon is done once the organization has one" do
+    assert_equal false, get_started["organization_icon"]
+
+    @organization.icon.attach(fixture_file_upload("avatar.png", "image/png"))
+    assert_equal true, get_started["organization_icon"]
+  end
+
+  test "send your first message is done once the owner posted in this organization" do
+    Message.create!(user: @other, channel: @channel, content: "<div>Someone else</div>")
+    assert_equal false, get_started["send_message"]
+
+    elsewhere_org = Organization.create!(name: "Elsewhere Org")
+    elsewhere = Channel.create!(name: "elsewhere", organization: elsewhere_org, created_by: @user)
+    Message.create!(user: @user, channel: elsewhere, content: "<div>Other org</div>")
+    assert_equal false, get_started["send_message"], "another organization's message"
+
+    Message.create!(user: @user, channel: @channel, content: "<div>Hello</div>")
+    assert_equal true, get_started["send_message"]
+  end
+
+  test "the card goes away once every step is done" do
+    create_channel("dash-new")
+    @organization.icon.attach(fixture_file_upload("avatar.png", "image/png"))
+    Message.create!(user: @user, channel: @channel, content: "<div>Hello</div>")
+
+    assert_nil get_started
+  end
+
+  test "members never get the card" do
+    OrganizationMembership.find_by(user: @user, organization: @organization).update!(role: "member")
+
+    assert_nil get_started
+  end
+
+  test "the owner can dismiss the card for good in this organization" do
+    assert_not_nil get_started
+
+    delete api_v1_dashboard_get_started_path, as: :json
+    assert_response :no_content
+    assert_nil get_started
+    assert_not_nil OrganizationMembership.find_by(user: @user, organization: @organization).get_started_dismissed_at
+
+    other_org = Organization.create!(name: "Other Owned Org")
+    OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")
+    assert_nil OrganizationMembership.find_by(user: @user, organization: other_org).get_started_dismissed_at
+  end
+
+  test "a member cannot dismiss the card" do
+    OrganizationMembership.find_by(user: @user, organization: @organization).update!(role: "member")
+
+    delete api_v1_dashboard_get_started_path, as: :json
+
+    assert_response :forbidden
+    assert_nil OrganizationMembership.find_by(user: @user, organization: @organization).get_started_dismissed_at
   end
 end

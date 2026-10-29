@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AtSign, Hash, Lock, MessageSquare, MessagesSquare, User, UserPlus } from 'lucide-react';
+import { AtSign, Hash, Lock, MessageSquare, MessagesSquare, User } from 'lucide-react';
 import { useOrganization } from '../../contexts/OrganizationContext';
 import { useNotificationSubscription } from '../../contexts/NotificationsContext';
 import { dashboardService, Dashboard, DashboardChannel } from '../../lib/services/dashboard';
 import { formatRelativeTime } from '../../lib/utils/dateFormatting';
 import { LoadingSpinner } from '../ui';
 import BackButton from '../ui/BackButton';
+import { GetStartedCard } from './GetStartedCard';
 
 // Notifications that can change what the dashboard widgets show.
 const REFRESH_ON = new Set(['new_message', 'mention', 'thread_reply', 'thread_unread_counts']);
@@ -63,6 +64,11 @@ export const ChannelsIndexPage: React.FC = () => {
     }
   });
 
+  const dismissGetStarted = async () => {
+    await dashboardService.dismissGetStarted();
+    queryClient.setQueryData<Dashboard>(queryKey, (old) => (old ? { ...old, get_started: null } : old));
+  };
+
   const base = organizationId ? `/organizations/${organizationId}` : '';
   const channelPath = (channelId: number) => `${base}/channels/${channelId}`;
   const threadPath = (channelId: number, rootId: number) =>
@@ -93,22 +99,8 @@ export const ChannelsIndexPage: React.FC = () => {
           Here&apos;s what&apos;s waiting for you. Pick a channel from the sidebar to start chatting.
         </p>
 
-        {data.invite_team && (
-          <section className="mb-6 flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border border-parletto-plum/20 bg-parletto-plum/5 p-4">
-            <UserPlus className="w-6 h-6 flex-shrink-0 text-parletto-plum" />
-            <div className="flex-1">
-              <h2 className="text-sm font-semibold text-gray-900">Invite your team</h2>
-              <p className="text-sm text-gray-600">
-                You&apos;re the only member so far. Invite teammates to start chatting together.
-              </p>
-            </div>
-            <Link
-              to={`${base}/settings/members`}
-              className="inline-flex items-center justify-center rounded-md bg-parletto-plum px-4 py-2 text-sm font-medium text-off-white hover:bg-parletto-plum/90"
-            >
-              Invite teammates
-            </Link>
-          </section>
+        {data.get_started && (
+          <GetStartedCard getStarted={data.get_started} base={base} onDismiss={dismissGetStarted} />
         )}
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

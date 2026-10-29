@@ -19,17 +19,39 @@ module Api
           unread_channels: unread_channels,
           recent_mentions: recent_mentions,
           recent_threads: recent_threads,
-          invite_team: invite_team?
+          get_started: get_started
         }
+      end
+
+      # The owner hides the "Get started" card for good in this organization (PCORE-245).
+      def dismiss_get_started
+        membership = current_user.organization_membership_for(current_organization)
+        return render json: { error: "Only owners have a Get started card" }, status: :forbidden unless membership&.owner?
+
+        membership.update!(get_started_dismissed_at: Time.current) unless membership.get_started_dismissed_at
+        head :no_content
       end
 
       private
 
-      # An owner alone in the organization, with nobody invited yet, gets a nudge to invite their team.
-      def invite_team?
-        current_user.owner_of?(current_organization) &&
-          current_organization.organization_memberships.count == 1 &&
-          !current_organization.pending_invitations.exists?
+      # The owner's "Get started" checklist (PCORE-245), each step ticked from the
+      # organization's real state. Nil for members, once dismissed, or once every step is done.
+      def get_started
+        membership = current_user.organization_membership_for(current_organization)
+        return unless membership&.owner? && membership.get_started_dismissed_at.nil?
+
+        channels = current_organization.channels.non_direct
+        steps = {
+          invite_team: current_organization.organization_memberships.where.not(user_id: current_user.id).exists? ||
+            current_organization.pending_invitations.exists? ||
+            current_organization.join_links.usable.exists?,
+          create_channel: channels.count > 1,
+          organization_icon: current_organization.icon.attached?,
+          send_message: Message.where(user: current_user, channel_id: current_organization.channels.select(:id)).exists?
+        }
+        return if steps.values.all?
+
+        steps.merge(channel_id: member_channels.non_direct.order(:id).pick(:id))
       end
 
       def member_channels
