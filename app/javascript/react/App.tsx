@@ -6,6 +6,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
+import { KeyboardShortcutsProvider } from "./contexts/KeyboardShortcutsContext";
 import { FlashToasts } from "./components/layout/FlashToasts";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -31,29 +32,31 @@ const App = () => {
           <OrganizationProvider>
             <NotificationsProvider>
               <ThreadPanelProvider>
-                <Toaster position="bottom-right" />
-                <FlashToasts />
-                <Routes>
-                  {PublicRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  {OrganizationRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  {LegacyRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  {UserSettingsRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  {OnboardingRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  {OrganizationSettingsRoutes.map((props) => (
-                    <Route key={props.path} {...props} />
-                  ))}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                <KeyboardShortcutsProvider>
+                  <Toaster position="bottom-right" />
+                  <FlashToasts />
+                  <Routes>
+                    {PublicRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    {OrganizationRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    {LegacyRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    {UserSettingsRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    {OnboardingRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    {OrganizationSettingsRoutes.map((props) => (
+                      <Route key={props.path} {...props} />
+                    ))}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </KeyboardShortcutsProvider>
               </ThreadPanelProvider>
             </NotificationsProvider>
           </OrganizationProvider>
