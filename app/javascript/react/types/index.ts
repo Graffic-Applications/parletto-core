@@ -24,6 +24,9 @@ export interface User {
   theme?: ThemePreference;
   // IANA name for the popover's local time (PCORE-240), null until saved
   time_zone?: string | null;
+  // Profile (PCORE-244), null when blank
+  title?: string | null;
+  pronouns?: string | null;
   // Custom status (PCORE-213), null unless set and unexpired
   status_emoji?: string | null;
   status_text?: string | null;
@@ -248,6 +251,8 @@ export interface OrganizationMember {
   id: number;
   name: string;
   email: string;
+  // Shown under the name (PCORE-244), null when blank
+  title?: string | null;
   photo_url?: string;
   role: "owner" | "member";
   joined_at: string;

@@ -372,7 +372,6 @@ module Api
           email: user.email,
           # Shown under the name in the members list (PCORE-244)
           title: user.title,
-          pronouns: user.pronouns,
           photo_url: photo_url,
           role: membership&.role || "member",
           joined_at: membership&.created_at&.iso8601

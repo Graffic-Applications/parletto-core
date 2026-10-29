@@ -17,6 +17,8 @@ const mockServerUser = {
   description: "",
   show_link_previews: true,
   time_zone: "Europe/Berlin" as string | null,
+  title: null as string | null,
+  pronouns: null as string | null,
   photo_url: null as string | null,
   created_at: "2026-10-22T10:00:00Z",
   updated_at: "2026-10-22T10:00:00Z",
@@ -64,6 +66,8 @@ describe("UserSettingsForm", () => {
     });
     mockServerUser.photo_url = null;
     mockServerUser.time_zone = "Europe/Berlin";
+    mockServerUser.title = null;
+    mockServerUser.pronouns = null;
   });
 
   afterEach(() => {
@@ -114,9 +118,72 @@ describe("UserSettingsForm", () => {
       name: "Ana",
       email: "ana@example.com",
       description: "I write the docs",
+      title: "",
+      pronouns: "",
       show_link_previews: false,
       time_zone: "Europe/Berlin",
     });
+  });
+
+  // PCORE-244
+  it("shows the saved title and pronouns and saves them trimmed, empty to clear", async () => {
+    mockServerUser.title = "Designer";
+    mockServerUser.pronouns = "she/her";
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    const title = container.querySelector<HTMLInputElement>("#user_title")!;
+    const pronouns = container.querySelector<HTMLInputElement>("#user_pronouns")!;
+    expect(title.value).toBe("Designer");
+    expect(pronouns.value).toBe("she/her");
+    expect(title.maxLength).toBe(80);
+    expect(pronouns.maxLength).toBe(30);
+    expect(container.textContent).toContain(
+      "Teammates see your title and pronouns next to your name.",
+    );
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(title, "  Backend engineer ");
+      title.dispatchEvent(new Event("input", { bubbles: true }));
+      setter.call(pronouns, "  ");
+      pronouns.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(usersService.update).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Backend engineer", pronouns: "" }),
+    );
+  });
+
+  it("shows a too-long title error under the title field", async () => {
+    (usersService.update as jest.Mock).mockRejectedValue({
+      data: { errors: ["Title is too long (maximum is 80 characters)"] },
+    });
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    const field = container.querySelector("#user_title")!.parentElement!;
+    expect(field.textContent).toContain("Title is too long (maximum is 80 characters)");
   });
 
   // PCORE-240

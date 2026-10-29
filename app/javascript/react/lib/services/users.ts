@@ -11,6 +11,8 @@ export interface User {
   presence_visible?: boolean;
   theme?: ThemePreference;
   time_zone?: string | null;
+  title?: string | null;
+  pronouns?: string | null;
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
@@ -32,6 +34,9 @@ export const usersService = {
   theme?: ThemePreference;
     // IANA name (PCORE-240); empty or null clears
     time_zone?: string | null;
+    // Title and pronouns (PCORE-244); empty or null clears
+    title?: string | null;
+    pronouns?: string | null;
     // Custom status (PCORE-213); null clears
     status_emoji?: string | null;
     status_text?: string | null;

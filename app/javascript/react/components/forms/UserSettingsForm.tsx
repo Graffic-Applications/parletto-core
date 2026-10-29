@@ -15,6 +15,9 @@ export const UserSettingsForm: React.FC = () => {
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [description, setDescription] = useState(user?.description || "");
+  // Shown in the user popover and the members list (PCORE-244)
+  const [title, setTitle] = useState(user?.title || "");
+  const [pronouns, setPronouns] = useState(user?.pronouns || "");
   // Only asked for (and sent) when the email is being changed.
   const [currentPassword, setCurrentPassword] = useState("");
   const [showLinkPreviews, setShowLinkPreviews] = useState(
@@ -44,6 +47,8 @@ export const UserSettingsForm: React.FC = () => {
     setName(user.name || "");
     setEmail(user.email || "");
     setDescription(user.description || "");
+    setTitle(user.title || "");
+    setPronouns(user.pronouns || "");
     setShowLinkPreviews(user.show_link_previews !== false);
     setTimeZone(user.time_zone || browserTimeZone() || "");
   }, [user]);
@@ -127,6 +132,9 @@ export const UserSettingsForm: React.FC = () => {
         email: email.trim(),
         // Always send the description, even when empty, so clearing it saves.
         description: description.trim(),
+        // Empty clears them
+        title: title.trim(),
+        pronouns: pronouns.trim(),
         show_link_previews: showLinkPreviews,
         time_zone: timeZone || null,
         ...(emailChanged ? { current_password: currentPassword } : {}),
@@ -144,6 +152,8 @@ export const UserSettingsForm: React.FC = () => {
             // Try to extract field name from error message
             if (error.startsWith("Current password"))
               errorObj.current_password = error;
+            else if (error.startsWith("Title")) errorObj.title = error;
+            else if (error.startsWith("Pronouns")) errorObj.pronouns = error;
             else if (error.includes("name")) errorObj.name = error;
             else if (error.includes("email")) errorObj.email = error;
             else if (error.startsWith("Time zone"))
@@ -273,6 +283,56 @@ export const UserSettingsForm: React.FC = () => {
               {errors.name && (
                 <p className="mt-2 text-sm text-error">{errors.name}</p>
               )}
+            </div>
+
+            {/* Title and pronouns (PCORE-244) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="user_title"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  Title
+                </label>
+                <input
+                  type="text"
+                  id="user_title"
+                  name="user[title]"
+                  value={title}
+                  maxLength={80}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                  placeholder="Backend engineer"
+                />
+                {errors.title && (
+                  <p className="mt-2 text-sm text-error">{errors.title}</p>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="user_pronouns"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  Pronouns
+                </label>
+                <input
+                  type="text"
+                  id="user_pronouns"
+                  name="user[pronouns]"
+                  value={pronouns}
+                  maxLength={30}
+                  onChange={(e) => setPronouns(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                  placeholder="they/them"
+                />
+                {errors.pronouns && (
+                  <p className="mt-2 text-sm text-error">{errors.pronouns}</p>
+                )}
+              </div>
+              <p className="sm:col-span-3 -mt-2 text-xs text-gray-500">
+                Teammates see your title and pronouns next to your name. Leave
+                them empty to show nothing.
+              </p>
             </div>
 
             {/* Email */}
