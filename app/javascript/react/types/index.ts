@@ -195,11 +195,15 @@ export interface LinkPreview {
 // Channel-related Types
 // =============================================================================
 
+// Per-channel notification level (PCORE-228)
+export type NotificationLevel = "all" | "mentions" | "muted";
+
 export interface ChannelMembership {
   id: number;
   channel_id: number;
   user_id: number;
   muted: boolean;
+  notification_level?: NotificationLevel;
   last_read_at?: string;
 }
 

@@ -5,6 +5,24 @@ class ChannelMembership < ApplicationRecord
   validates :user_id, uniqueness: { scope: :channel_id }
   validates :unread_count, presence: true, numericality: { greater_than_or_equal_to: 0 }
 
+  # Per-channel notification level (PCORE-228). "mentions" only changes
+  # desktop notifications: plain messages still count as unread but do not
+  # pop up. "muted" is the old mute: no badge, nothing but direct mentions.
+  NOTIFICATION_LEVELS = %w[all mentions muted].freeze
+  validates :notification_level, inclusion: { in: NOTIFICATION_LEVELS }
+
+  scope :unmuted, -> { where.not(notification_level: "muted") }
+
+  def muted
+    notification_level == "muted"
+  end
+  alias_method :muted?, :muted
+
+  # Mute and unmute move between "muted" and "all"
+  def muted=(value)
+    self.notification_level = ActiveModel::Type::Boolean.new.cast(value) ? "muted" : "all"
+  end
+
   # Leaving the channel cancels the messages they scheduled in it (PCORE-219)
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: channel_id) }
 

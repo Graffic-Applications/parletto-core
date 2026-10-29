@@ -1,0 +1,106 @@
+require "test_helper"
+require "minitest/mock"
+
+# PCORE-228: each member picks a notification level per channel: "all"
+# (default), "mentions" or "muted". "mentions" keeps the unread badge and
+# leaves desktop notifications to the client, which skips plain messages,
+# so the level travels with every new_message and mention payload.
+class NotificationLevelTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("level-sender@example.com", "Level Sender")
+    @organization = create_organization("Level Org")
+    @channel = create_channel("level-room")
+    ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
+
+    @everyone, @mentions_only, @muted = %w[all mentions muted].map do |level|
+      user = create_user("level-#{level}@example.com", "Level #{level.capitalize}")
+      OrganizationMembership.create!(user: user, organization: @organization, role: "member")
+      ChannelMembership.find_or_create_by!(user: user, channel: @channel).update!(notification_level: level)
+      user
+    end
+    log_in_as @user
+  end
+
+  def membership(user = @user)
+    ChannelMembership.find_by!(user: user, channel: @channel)
+  end
+
+  # [user_id, payload] for every NotificationBroadcaster.deliver call in the block
+  def record_deliveries
+    deliveries = []
+    recorder = ->(user:, payload:) { deliveries << [ user.id, payload ] }
+    NotificationBroadcaster.stub(:deliver, recorder) { yield }
+    deliveries
+  end
+
+  def post_message(content)
+    record_deliveries do
+      MessageCreationService.create(params: { content: content }, user: @user,
+        channel: @channel, organization: @organization.reload)
+    end
+  end
+
+  test "sets the level and reports it with the channel" do
+    patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "mentions" }, as: :json
+    assert_response :success
+    assert_equal({ "success" => true, "notification_level" => "mentions", "muted" => false }, response.parsed_body)
+    assert_equal "mentions", membership.reload.notification_level
+
+    get "/api/v1/channels/#{@channel.id}", as: :json
+    assert_equal "mentions", response.parsed_body.dig("channel", "membership", "notification_level")
+    assert_equal false, response.parsed_body.dig("channel", "membership", "muted")
+
+    patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "muted" }, as: :json
+    assert_equal true, response.parsed_body["muted"]
+    assert membership.reload.muted
+  end
+
+  test "rejects an unknown level and a channel the user is not in" do
+    patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "loud" }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal "all", membership.reload.notification_level
+
+    membership.destroy
+    patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "muted" }, as: :json
+    assert_response :forbidden
+  end
+
+  test "toggle mute still switches between muted and all messages" do
+    membership.update!(notification_level: "mentions")
+
+    patch "/api/v1/channels/#{@channel.id}/toggle_mute", as: :json
+    assert_equal "muted", membership.reload.notification_level
+
+    patch "/api/v1/channels/#{@channel.id}/toggle_mute", as: :json
+    assert_equal "all", membership.reload.notification_level
+  end
+
+  test "a plain message carries each recipient's level, and muted members get none" do
+    deliveries = post_message("<div>Plain update</div>")
+    payloads = deliveries.select { |_, p| %w[new_message mention].include?(p[:type]) }.to_h
+
+    assert_equal "new_message", payloads[@everyone.id][:type]
+    assert_equal "all", payloads[@everyone.id][:notification_level]
+    assert_equal "new_message", payloads[@mentions_only.id][:type]
+    assert_equal "mentions", payloads[@mentions_only.id][:notification_level]
+    assert_not payloads.key?(@muted.id)
+  end
+
+  test "@channel reaches only mentions members as a mention, never muted ones" do
+    deliveries = post_message("<div>@channel heads up</div>")
+    payloads = deliveries.select { |_, p| %w[new_message mention].include?(p[:type]) }.to_h
+
+    assert_equal "mention", payloads[@mentions_only.id][:type]
+    assert_equal "mention", payloads[@everyone.id][:type]
+    assert_not payloads.key?(@muted.id)
+  end
+
+  test "only mentions keeps the unread badge, muted does not" do
+    post_message("<div>Counted</div>")
+
+    assert_equal 1, membership(@mentions_only).unread_count
+    assert_equal 1, @mentions_only.unread_counts_for_channels[@channel.id]
+    assert_nil @muted.unread_counts_for_channels[@channel.id]
+  end
+end

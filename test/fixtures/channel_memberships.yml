@@ -4,11 +4,11 @@ one:
   user: one
   channel: one
   unread_count: 0
-  muted: false
+  notification_level: all
 
 two:
   user: two
   channel: two
   unread_count: 0
-  muted: false
+  notification_level: all
 

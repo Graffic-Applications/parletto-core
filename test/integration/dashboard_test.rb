@@ -32,7 +32,7 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert_equal 3, unread.first["unread_count"]
     assert_equal "dash-busy", unread.first["name"]
 
-    @membership.update_columns(muted: true)
+    @membership.update_columns(notification_level: "muted")
     get api_v1_dashboard_path, as: :json
     assert_empty response.parsed_body["unread_channels"]
   end

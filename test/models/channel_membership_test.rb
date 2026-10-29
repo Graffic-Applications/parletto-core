@@ -33,6 +33,45 @@ class ChannelMembershipTest < ActiveSupport::TestCase
     assert_includes membership.errors[:unread_count], "must be greater than or equal to 0"
   end
 
+  # Notification level (PCORE-228)
+  test "notification level defaults to all and accepts only all, mentions or muted" do
+    membership = ChannelMembership.new(user: @user, channel: @channel)
+    assert_equal "all", membership.notification_level
+
+    %w[all mentions muted].each do |level|
+      membership.notification_level = level
+      assert membership.valid?, "#{level} should be valid"
+    end
+
+    membership.notification_level = "loud"
+    assert_not membership.valid?
+    assert_includes membership.errors[:notification_level], "is not included in the list"
+  end
+
+  test "muted is the muted level, and only mentions is not muted" do
+    membership = ChannelMembership.new(user: @user, channel: @channel)
+    assert_not membership.muted
+
+    membership.notification_level = "mentions"
+    assert_not membership.muted?
+
+    membership.muted = true
+    assert_equal "muted", membership.notification_level
+    assert membership.muted?
+
+    membership.muted = false
+    assert_equal "all", membership.notification_level
+  end
+
+  test "unmuted keeps all messages and only mentions, leaving muted out" do
+    levels = %w[all mentions muted].map do |level|
+      user = create_user("level-#{level}@example.com", "Level #{level}")
+      ChannelMembership.create!(user: user, channel: @channel, notification_level: level).tap { |m| @created_objects << m }
+    end
+
+    assert_equal levels.first(2).map(&:id).sort, @channel.channel_memberships.unmuted.where(id: levels.map(&:id)).ids.sort
+  end
+
   # Associations
   test "should belong to user" do
     assert_respond_to ChannelMembership.new, :user

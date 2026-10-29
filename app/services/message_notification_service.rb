@@ -68,6 +68,9 @@ class MessageNotificationService
       timestamp: message.created_at.iso8601,
       message_html: render_message,
       is_mention: is_mentioned,
+      # The recipient's level for the channel (PCORE-228): with "mentions"
+      # the client skips the desktop notification for a plain message
+      notification_level: channel_memberships[user.id]&.notification_level || "all",
       message: message_json(user)
     })
   end
