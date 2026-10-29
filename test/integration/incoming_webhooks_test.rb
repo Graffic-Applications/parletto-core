@@ -205,6 +205,12 @@ class IncomingWebhooksTest < ActionDispatch::IntegrationTest
     assert_not IncomingWebhook.exists?(@webhook.id)
   end
 
+  test "deleting the creator's account removes their webhooks" do
+    @member.organization_memberships.update_all(role: "owner")
+    @user.anonymize!
+    assert_not IncomingWebhook.exists?(@webhook.id)
+  end
+
   test "blank, missing or oversize text is rejected" do
     assert_no_difference "Message.count" do
       post hook_path, params: { text: "  " }, as: :json

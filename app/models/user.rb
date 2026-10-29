@@ -128,6 +128,8 @@ class User < ApplicationRecord
       saved_messages.destroy_all
       message_reminders.destroy_all
       scheduled_messages.destroy_all
+      # Their webhooks would go on posting under their name (PCORE-229)
+      created_incoming_webhooks.destroy_all
       photo.purge if photo.attached?
 
       random_password = SecureRandom.base58(48)
