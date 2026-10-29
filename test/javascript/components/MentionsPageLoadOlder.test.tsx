@@ -12,6 +12,10 @@ jest.mock("../../../app/javascript/react/lib/services/mentions", () => ({
   mentionsService: { list: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Me", notification_keywords: [] } }),
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const listMock = mentionsService.list as jest.Mock;

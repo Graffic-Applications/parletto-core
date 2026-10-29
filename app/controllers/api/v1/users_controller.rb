@@ -99,6 +99,8 @@ module Api
           status_expires_at: status&.dig(:expires_at),
           # An expired pause reads as none (PCORE-220)
           notifications_paused_until: user.notifications_paused_until_active&.iso8601,
+          # Highlighted in messages (PCORE-253)
+          notification_keywords: user.notification_keywords.order(:keyword).pluck(:keyword),
           can_create_organization: SignupPolicy.can_create_organization?(user),
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
           created_at: user.created_at.iso8601,

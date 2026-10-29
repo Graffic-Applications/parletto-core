@@ -32,6 +32,8 @@ class User < ApplicationRecord
   has_many :scheduled_messages, dependent: :destroy
   has_many :user_group_memberships, dependent: :delete_all
   has_many :sidebar_sections, dependent: :destroy
+  # Words that notify them like a mention (PCORE-253)
+  has_many :notification_keywords, dependent: :delete_all
   # Audit log entries this user made (PCORE-233); kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
@@ -156,6 +158,7 @@ class User < ApplicationRecord
       saved_messages.destroy_all
       message_reminders.destroy_all
       scheduled_messages.destroy_all
+      notification_keywords.delete_all
       # Their webhooks would go on posting under their name (PCORE-229)
       created_incoming_webhooks.destroy_all
       photo.purge if photo.attached?

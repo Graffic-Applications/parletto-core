@@ -15,6 +15,7 @@ import { Bookmark, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
+import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
 
 interface MessageProps {
@@ -63,9 +64,15 @@ export const Message: React.FC<MessageProps> = ({
     !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
   // :name: of the organization's custom emoji shows the image (PCORE-239)
   const { byName: customEmojis } = useCustomEmoji();
+  // The viewer's notification keywords are marked (PCORE-253)
+  const keywords = contextUser?.notification_keywords;
   const contentHtml = useMemo(
-    () => renderCustomEmoji(message.content, customEmojis),
-    [message.content, customEmojis]
+    () =>
+      highlightKeywords(
+        renderCustomEmoji(message.content, customEmojis),
+        keywords
+      ),
+    [message.content, customEmojis, keywords]
   );
 
   // Long press handler for mobile
