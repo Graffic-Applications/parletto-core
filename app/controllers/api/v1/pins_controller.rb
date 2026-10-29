@@ -1,14 +1,16 @@
 module Api
   module V1
     # Pinned messages in a channel (PCORE-128). Scoped like the messages index:
-    # only members of the channel, in the current organization, can list, pin
+    # anyone who can see the channel can list them, only its members can pin
     # or unpin; everyone else gets a 404. Pinning and unpinning are idempotent.
     class PinsController < BaseController
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel
-      before_action :require_channel_membership
+      # Listed in a public channel's preview too (PCORE-258)
+      before_action :require_channel_visibility, only: [ :index ]
+      before_action :require_channel_membership, except: [ :index ]
 
       # Newest pin first
       def index

@@ -88,15 +88,15 @@ class AlsoInChannelRepliesTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["messages"].map { |m| m["id"] }, flagged_id
   end
 
-  test "a non-member gets not found and never the flagged reply" do
+  test "a non-member previewing the public channel reads the flagged reply but can't send one" do
     reply("<div>Also here</div>", also_in_channel: true)
     outsider = create_user("also-in-channel-outsider@example.com", "Outsider")
     OrganizationMembership.create!(user: outsider, organization: @organization, role: "member")
     log_in_as outsider
 
     get "/api/v1/channels/#{@channel.id}/messages", as: :json
-    assert_response :not_found
-    assert_not_includes response.body, "Also here"
+    assert_response :success
+    assert_includes response.body, "Also here"
 
     post "/api/v1/channels/#{@channel.id}/messages/#{@root.id}/replies",
       params: { message: { content: "<div>Sneaky</div>", also_in_channel: true } }, as: :json

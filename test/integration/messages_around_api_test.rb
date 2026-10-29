@@ -78,13 +78,14 @@ class MessagesAroundApiTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "secret plans"
   end
 
-  test "a non-member of a public channel gets not found too, like the index" do
+  test "a non-member of a public channel gets the page too, like the index, for the preview" do
     ChannelMembership.where(user: @user, channel: @channel).destroy_all
     message = send_messages(1).first
 
     around(message)
 
-    assert_response :not_found
+    assert_response :success
+    assert_equal message.id, response.parsed_body["target_id"]
   end
 
   test "a message from another channel, even one the user is in, is not found here" do

@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from "react";
+import React, { useContext, useRef, useState, useEffect, useMemo } from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { MessageContextMenu } from "./MessageContextMenu";
@@ -17,6 +17,7 @@ import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
+import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 
 interface MessageProps {
   message: MessageType;
@@ -56,6 +57,8 @@ export const Message: React.FC<MessageProps> = ({
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
+  // Previewing a channel before joining it: nothing to act on (PCORE-258)
+  const readOnly = useContext(ChannelPreviewContext);
 
   // Always call hooks - ThreadPanel is wrapped with providers
   const { user: contextUser } = useAuth();
@@ -78,6 +81,7 @@ export const Message: React.FC<MessageProps> = ({
   // Long press handler for mobile
   const longPressHandlers = useLongPress({
     onLongPress: (e) => {
+      if (readOnly) return;
       e.preventDefault();
       setShowBottomSheet(true);
     },
@@ -228,22 +232,24 @@ export const Message: React.FC<MessageProps> = ({
                   <span className="sr-only">Saved</span>
                 </span>
               )}
-              {/* Context menu - show for all messages */}
-              <MessageContextMenu
-                message={message}
-                currentUserId={currentUserId}
-                inThreadPanel={inThreadPanel}
-                threadParticipationMuted={threadParticipationMuted}
-                onReactionUpdate={() => {
-                  // Trigger a refresh of reactions - this could be handled by parent
-                  // For now, we'll rely on WebSocket updates
-                }}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onViewThread={onViewThread}
-                onThreadMuteChange={onThreadMuteChange}
-                onMarkUnread={onMarkUnread}
-              />
+              {/* Context menu - show for all messages, unless previewing */}
+              {!readOnly && (
+                <MessageContextMenu
+                  message={message}
+                  currentUserId={currentUserId}
+                  inThreadPanel={inThreadPanel}
+                  threadParticipationMuted={threadParticipationMuted}
+                  onReactionUpdate={() => {
+                    // Trigger a refresh of reactions - this could be handled by parent
+                    // For now, we'll rely on WebSocket updates
+                  }}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                  onViewThread={onViewThread}
+                  onThreadMuteChange={onThreadMuteChange}
+                  onMarkUnread={onMarkUnread}
+                />
+              )}
             </span>
           </div>
           {/* A thread reply also sent to the channel (PCORE-230) */}
@@ -339,6 +345,7 @@ export const Message: React.FC<MessageProps> = ({
                       key={idx}
                       className="group inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 cursor-pointer"
                       onClick={() => onReact?.(message.id, reaction.emoji)}
+                      disabled={readOnly}
                       title={reaction.users.map((u) => u.name).join(", ")}
                     >
                       <span
@@ -371,23 +378,25 @@ export const Message: React.FC<MessageProps> = ({
       </article>
 
       {/* Mobile bottom sheet */}
-      <MessageBottomSheet
-        message={message}
-        currentUserId={currentUserId}
-        inThreadPanel={inThreadPanel}
-        threadParticipationMuted={threadParticipationMuted}
-        isOpen={showBottomSheet}
-        onClose={() => setShowBottomSheet(false)}
-        onReactionUpdate={() => {
-          // Trigger a refresh of reactions - this could be handled by parent
-          // For now, we'll rely on WebSocket updates
-        }}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onViewThread={onViewThread}
-        onThreadMuteChange={onThreadMuteChange}
-        onMarkUnread={onMarkUnread}
-      />
+      {!readOnly && (
+        <MessageBottomSheet
+          message={message}
+          currentUserId={currentUserId}
+          inThreadPanel={inThreadPanel}
+          threadParticipationMuted={threadParticipationMuted}
+          isOpen={showBottomSheet}
+          onClose={() => setShowBottomSheet(false)}
+          onReactionUpdate={() => {
+            // Trigger a refresh of reactions - this could be handled by parent
+            // For now, we'll rely on WebSocket updates
+          }}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onViewThread={onViewThread}
+          onThreadMuteChange={onThreadMuteChange}
+          onMarkUnread={onMarkUnread}
+        />
+      )}
     </>
   );
 };
