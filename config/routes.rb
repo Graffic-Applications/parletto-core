@@ -209,6 +209,8 @@ Rails.application.routes.draw do
       # The current organization's custom emoji (PCORE-239): members list them,
       # owners add and delete them
       resources :custom_emojis, only: [ :index, :create, :destroy ]
+      # Public channels every new member joins, owners only (PCORE-247)
+      resources :default_channels, only: [ :index, :update ]
       # The current organization's audit log, owners only (PCORE-233)
       get "audit_events", to: "audit_events#index"
       get "dashboard", to: "dashboard#show"

@@ -111,9 +111,18 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal true, private_channel[:private]
     assert_equal [ @user.id, @ana.id ].sort, private_channel[:member_ids]
 
+    assert_equal false, public_channel[:default_for_new_members]
+
     assert_equal "dm", dm[:kind]
     assert_equal true, dm[:private]
     assert_equal [ @user.id, @ana.id ].sort, dm[:member_ids]
+  end
+
+  test "channels say whether new members join them (PCORE-247)" do
+    @public.update!(default_for_new_members: true)
+
+    public_channel = export[:channels].find { |channel| channel[:id] == @public.id }
+    assert_equal true, public_channel[:default_for_new_members]
   end
 
   test "messages carry text, thread parent, reactions as emoji to user ids, and pins" do

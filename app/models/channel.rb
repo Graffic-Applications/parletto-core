@@ -28,6 +28,8 @@ class Channel < ApplicationRecord
                                  message: "is already used by another channel in this organization" },
                    unless: -> { dm? || deleted? }
   validate :general_name_unchanged, on: :update, if: :name_changed?
+  # Only public channels can be default: new members join them without an invite (PCORE-247)
+  validate :default_only_when_public, if: :default_for_new_members?
 
   # A deleted channel can't come back, so its incoming webhooks go with it (PCORE-229)
   after_update_commit -> { incoming_webhooks.destroy_all }, if: -> { saved_change_to_deleted_at? && deleted? }
@@ -51,6 +53,8 @@ class Channel < ApplicationRecord
   scope :deleted, -> { where.not(deleted_at: nil) }
   scope :not_deleted, -> { where(deleted_at: nil) }
   scope :active, -> { not_archived.not_deleted }
+  # The channels every new member of the organization joins, besides General (PCORE-247)
+  scope :new_member_defaults, -> { public_channels.active.where(default_for_new_members: true) }
 
   # Find a DM channel with exactly the given member IDs
   # This ensures the channel has exactly these members and no others
@@ -161,6 +165,10 @@ class Channel < ApplicationRecord
   end
 
   private
+
+  def default_only_when_public
+    errors.add(:base, "Only public channels can be default channels") unless public_channel?
+  end
 
   # General is found by name (new members are auto-joined to it, and it can't
   # be archived or deleted), so a rename must not move that name on or off a channel
