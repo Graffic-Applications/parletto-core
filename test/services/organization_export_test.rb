@@ -71,6 +71,13 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
   end
 
+  test "user groups are listed with their members' ids (PCORE-223)" do
+    group = UserGroup.create!(organization: @organization, handle: "designers", name: "Design team")
+    group.member_ids = [ @ana.id, @user.id ]
+
+    assert_equal [ { handle: "designers", name: "Design team", member_ids: [ @ana.id, @user.id ].sort } ], export[:user_groups]
+  end
+
   test "channels say whether they are private and list members only for private ones" do
     public_channel = export[:channels].find { |channel| channel[:id] == @public.id }
     private_channel = export[:channels].find { |channel| channel[:id] == @private_in.id }

@@ -49,7 +49,7 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["↑"]],
         description: "Edit your last message, when the composer is empty",
       },
-      { combos: [["@"]], description: "Mention someone" },
+      { combos: [["@"]], description: "Mention someone or a group" },
       {
         combos: [["/"]],
         description: "Use a slash command, at the start of a message",

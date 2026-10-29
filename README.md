@@ -202,7 +202,7 @@ docker compose start web
 
 [DEPLOYMENT.md](DEPLOYMENT.md#backups) covers what else to back up.
 
-Organization owners can also export an organization as JSON from Settings → Details: its members, its channels, and the messages the owner can read (public channels, plus private channels and DMs they are in), with uploads linked by URL rather than included and polls left out.
+Organization owners can also export an organization as JSON from Settings → Details: its members, its user groups, its channels, and the messages the owner can read (public channels, plus private channels and DMs they are in), with uploads linked by URL rather than included and polls left out.
 
 ### Reset a user's password
 
