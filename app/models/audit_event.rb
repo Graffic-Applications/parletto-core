@@ -1,7 +1,8 @@
-# The organization audit log (PCORE-233): who joined, left, was removed or
-# changed role, which channels were created, archived or deleted, changes to
-# message retention (PCORE-249) and which bots were created and revoked
-# (PCORE-254). Owners read it in Organization Settings → Audit log.
+# The organization audit log (PCORE-233): who was invited (PCORE-264), who
+# joined, left, was removed or changed role, which channels were created,
+# archived or deleted, changes to message retention (PCORE-249) and which bots
+# were created and revoked (PCORE-254). Owners read it in Organization
+# Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -9,6 +10,7 @@
 # and show "Deleted user".
 class AuditEvent < ApplicationRecord
   ACTIONS = %w[
+    member_invited
     member_joined
     member_left
     member_removed

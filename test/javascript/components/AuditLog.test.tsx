@@ -36,6 +36,12 @@ describe("describeAuditEvent", () => {
   it.each<[Partial<AuditEvent>, string]>([
     [{ action: "member_joined", metadata: { via: "invitation" } }, "joined through an invitation"],
     [{ action: "member_joined", metadata: { via: "link" } }, "joined through an invite link"],
+    [{ action: "member_joined", metadata: { via: "invitation", role: "guest" } }, "joined as a guest through an invitation"],
+    [{ action: "member_invited", target: null, metadata: { email: "bo@example.com", role: "member" } }, "invited bo@example.com"],
+    [
+      { action: "member_invited", target: null, metadata: { email: "bo@example.com", role: "guest", channels: [{ name: "design", private: false }, { name: "secret", private: true }] } },
+      "invited bo@example.com as a guest to #design, 🔒secret",
+    ],
     [{ action: "member_left" }, "left the organization"],
     [{ action: "member_left", metadata: { account_deleted: true } }, "left by deleting their account"],
     [{ action: "member_removed" }, "removed Member 1"],

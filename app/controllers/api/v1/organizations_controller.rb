@@ -99,7 +99,10 @@ module Api
         render json: {
           members: members.map { |m| member_json(m, @organization) },
           pending_invitations: pending_invitations.map { |i| invitation_json(i, include_signup_url: share_links) },
-          expired_invitations: expired_invitations.map { |i| invitation_json(i) }
+          expired_invitations: expired_invitations.map { |i| invitation_json(i) },
+          # For the invite form's guest channel picker (PCORE-264)
+          guest_channel_choices: OrganizationInvitation.guest_channel_choices(@organization, current_user).order(:name)
+            .map { |c| { id: c.id, name: c.name, private: c.private_channel? } }
         }
       end
 
@@ -119,6 +122,7 @@ module Api
         invitation.invited_by = current_user
 
         if invitation.save
+          record_invitation_event(invitation)
           email_sent = deliver_invitation_email(invitation)
           render json: {
             success: true,
@@ -344,7 +348,9 @@ module Api
       end
 
       def invitation_params
-        params.require(:organization_invitation).permit(:email)
+        # The role is validated against OrganizationInvitation::ROLES (PCORE-264)
+        params.require(:organization_invitation).permit(:email, channel_ids: [])
+          .merge(role: params.dig(:organization_invitation, :role).to_s)
       end
 
       def organization_json(organization)
@@ -390,6 +396,8 @@ module Api
         json = {
           id: invitation.id,
           email: invitation.email,
+          role: invitation.role,
+          channel_names: invitation.guest_channels.order(:name).pluck(:name),
           invited_by_name: invitation.invited_by.name,
           created_at: invitation.created_at.iso8601,
           expires_at: invitation.expires_at.iso8601
