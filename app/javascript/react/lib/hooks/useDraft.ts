@@ -1,43 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { TrixEditorElement } from "../types/trix";
+import { readDraft, writeDraft } from "../utils/drafts";
 
 export const DRAFT_SAVE_DELAY_MS = 1000;
 
-export type DraftScope = "channel" | "thread";
-
-/** localStorage key for a composer draft, e.g. `draft:3:channel:42`. */
-export function draftKey(
-  organizationId: number,
-  scope: DraftScope,
-  id: number
-): string {
-  return `draft:${organizationId}:${scope}:${id}`;
-}
-
-export function readDraft(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Store `html` under `key`, or remove the key when there is nothing left to
- * keep. Storage failures (private mode, quota) are ignored: drafts are a
- * convenience, never a reason to break the composer.
- */
-export function writeDraft(key: string, html: string): void {
-  try {
-    if (html) {
-      window.localStorage.setItem(key, html);
-    } else {
-      window.localStorage.removeItem(key);
-    }
-  } catch {
-    // Ignore storage errors
-  }
-}
+export { draftKey, readDraft, writeDraft } from "../utils/drafts";
+export type { DraftScope } from "../utils/drafts";
 
 /**
  * Reduce the editor HTML to what a draft keeps: text and formatting only.
@@ -69,15 +37,19 @@ export interface UseDraftReturn {
  * Autosave the unsent content of the Trix editor inside `containerRef` to
  * localStorage under `key`. Saves are debounced, flushed when the page is
  * hidden or the key changes, and the saved draft is loaded back into the
- * editor on mount. Pass a null key to disable.
+ * editor on mount. Pass a null key to disable. A thread draft passes its
+ * `channelId`, so the Drafts page can open the thread (PCORE-227).
  */
 export function useDraft(
   key: string | null,
-  containerRef: React.RefObject<HTMLElement | null>
+  containerRef: React.RefObject<HTMLElement | null>,
+  channelId?: number
 ): UseDraftReturn {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editorRef = useRef<TrixEditorElement | null>(null);
   const keyRef = useRef<string | null>(null);
+  const channelIdRef = useRef(channelId);
+  channelIdRef.current = channelId;
 
   const cancelPendingSave = useCallback(() => {
     if (timerRef.current) {
@@ -91,7 +63,11 @@ export function useDraft(
     const editor = editorRef.current;
     const currentKey = keyRef.current;
     if (!editor || !currentKey) return;
-    writeDraft(currentKey, serializeDraft(editorHtml(editor)));
+    writeDraft(
+      currentKey,
+      serializeDraft(editorHtml(editor)),
+      channelIdRef.current
+    );
   }, [cancelPendingSave]);
 
   useEffect(() => {

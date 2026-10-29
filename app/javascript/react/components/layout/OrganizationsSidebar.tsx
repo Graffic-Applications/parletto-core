@@ -7,17 +7,20 @@ import { organizationsService } from "../../lib/services/organizations";
 import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
 import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
-import { BellOff, CheckCheck } from "lucide-react";
+import { BellOff, CheckCheck, Pencil } from "lucide-react";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread (PCORE-207). */
   onMarkAllRead?: () => void;
+  /** The Drafts page of the current organization, in the phone menu (PCORE-227). */
+  drafts?: { to: string; count: number };
 }
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
 
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
+  drafts,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -265,6 +268,28 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                   Mark all as read
                 </span>
               </button>
+            )}
+            {drafts && (
+              <Link
+                to={drafts.to}
+                onClick={() => setShowMobileMenu(false)}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <Pencil className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  Drafts
+                </span>
+                {drafts.count > 0 && (
+                  <span className="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full shrink-0">
+                    {drafts.count}
+                    <span className="sr-only">
+                      {drafts.count === 1 ? " draft" : " drafts"}
+                    </span>
+                  </span>
+                )}
+              </Link>
             )}
             {organizations.map((org) => {
               const isActive = currentOrganization?.id === org.id;

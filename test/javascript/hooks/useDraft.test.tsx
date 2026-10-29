@@ -7,6 +7,7 @@ import { createRoot, Root } from "react-dom/client";
 import {
   DRAFT_SAVE_DELAY_MS,
   draftKey,
+  readDraft,
   serializeDraft,
   useDraft,
   UseDraftReturn,
@@ -53,9 +54,9 @@ describe("useDraft", () => {
   let root: Root;
   let api: UseDraftReturn;
 
-  const Harness = ({ draftId }: { draftId: string | null }) => {
+  const Harness = ({ draftId, channelId }: { draftId: string | null; channelId?: number }) => {
     const formRef = useRef<HTMLFormElement>(null);
-    api = useDraft(draftId, formRef);
+    api = useDraft(draftId, formRef, channelId);
     return (
       <form ref={formRef}>
         <trix-editor ref={(el) => el && attachFakeTrix(el)} />
@@ -96,7 +97,7 @@ describe("useDraft", () => {
     expect(window.localStorage.getItem(KEY)).toBeNull();
 
     act(() => jest.advanceTimersByTime(1));
-    expect(window.localStorage.getItem(KEY)).toBe("<div>Hello</div>");
+    expect(readDraft(KEY)).toBe("<div>Hello</div>");
   });
 
   it("restores a saved draft into the editor on mount", () => {
@@ -151,7 +152,7 @@ describe("useDraft", () => {
       window.dispatchEvent(new Event("pagehide"));
     });
 
-    expect(window.localStorage.getItem(KEY)).toBe("<div>Reloading</div>");
+    expect(readDraft(KEY)).toBe("<div>Reloading</div>");
   });
 
   it("keeps drafts separate when switching channels", () => {
@@ -161,11 +162,23 @@ describe("useDraft", () => {
     type(editor(), "<div>For channel 7</div>");
 
     render(other);
-    expect(window.localStorage.getItem(KEY)).toBe("<div>For channel 7</div>");
+    expect(readDraft(KEY)).toBe("<div>For channel 7</div>");
     expect(editor().value).toBe("<div>For channel 8</div>");
 
     render(KEY);
     expect(editor().value).toBe("<div>For channel 7</div>");
+  });
+
+  it("keeps a thread draft's channel, so the Drafts page can open it (PCORE-227)", () => {
+    const threadKey = draftKey(1, "thread", 30);
+    act(() => root.render(<Harness draftId={threadKey} channelId={7} />));
+    type(editor(), "<div>Reply</div>");
+    act(() => jest.runAllTimers());
+
+    expect(JSON.parse(window.localStorage.getItem(threadKey)!)).toMatchObject({
+      html: "<div>Reply</div>",
+      channelId: 7,
+    });
   });
 
   it("does nothing with a null key", () => {
