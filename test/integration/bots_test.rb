@@ -1,0 +1,323 @@
+require "test_helper"
+
+# PCORE-254: owners manage bots through /api/v1/bots; scripts send the bot's
+# token as "Authorization: Bearer <token>" to a few /api/v1 actions.
+class BotsTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("bots-owner@example.com", "Bots Owner")
+    @member = create_user("bots-member@example.com", "Bots Member")
+    @organization = create_organization("Bots Org")
+    OrganizationMembership.create!(user: @member, organization: @organization, role: "member")
+    @channel = create_channel("deploys")
+    @other_channel = create_channel("random-talk")
+    ChannelMembership.create!(user: @user, channel: @channel)
+    ChannelMembership.create!(user: @member, channel: @channel)
+    ChannelMembership.create!(user: @user, channel: @other_channel)
+
+    @bot = Bot.build_for(organization: @organization, created_by: @user, name: "CI bot")
+    @bot.save!
+    @token = @bot.token
+    @bot.user.ensure_membership_in(@channel)
+    @root = @channel.messages.create!(user: @member, content: "<div>Deploying?</div>")
+  end
+
+  def auth(token = @token)
+    { "Authorization" => "Bearer #{token}" }
+  end
+
+  def messages_path(channel = @channel)
+    "/api/v1/channels/#{channel.id}/messages"
+  end
+
+  # --- Managing -----------------------------------------------------------------
+
+  test "an owner creates a bot and gets its token once" do
+    log_in_as @user
+
+    assert_difference [ "Bot.count", "User.where(bot: true).count" ], 1 do
+      assert_difference -> { @organization.audit_events.where(action: "bot_created").count }, 1 do
+        post "/api/v1/bots", params: { bot: { name: "Release bot" } }, as: :json
+      end
+    end
+
+    assert_response :created
+    body = response.parsed_body["bot"]
+    token = body["token"]
+    assert_match(/\Apbot_[\w-]{20,}\z/, token)
+    assert_equal "Release bot", body["name"]
+    assert_equal token.first(Bot::SHOWN_PREFIX_LENGTH), body["token_prefix"]
+    bot = Bot.find(body["id"])
+    assert_equal Bot.digest(token), bot.token_digest
+    assert_not_includes bot.attributes.values.map(&:to_s), token
+    assert_equal "Release bot", bot.user.name
+    assert bot.user.bot?
+    assert_not bot.user.member_of?(@organization)
+    assert_equal "Release bot", @organization.audit_events.find_by(action: "bot_created").metadata["name"]
+
+    get "/api/v1/bots", as: :json
+    assert_response :success
+    assert_equal [ "CI bot", "Release bot" ], response.parsed_body["bots"].map { |b| b["name"] }
+    assert_equal [ "deploys" ], response.parsed_body["bots"].first["channels"].map { |c| c["name"] }
+    assert_not_includes response.body, token
+    assert_not_includes response.body, bot.token_digest
+  end
+
+  test "an owner creates a bot with an avatar" do
+    log_in_as @user
+
+    avatar = fixture_file_upload("avatar.png", "image/png")
+    post "/api/v1/bots", params: { bot: { name: "Pic bot", avatar: avatar } }, headers: { "Accept" => "application/json" }
+
+    assert_response :created
+    assert Bot.find(response.parsed_body["bot"]["id"]).user.photo.attached?
+  end
+
+  test "a bot needs a name" do
+    log_in_as @user
+
+    assert_no_difference [ "Bot.count", "User.count" ] do
+      post "/api/v1/bots", params: { bot: { name: " " } }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal [ "Name can't be blank", "Name is too short (minimum is 2 characters)" ], response.parsed_body["errors"]
+  end
+
+  test "an owner adds a bot to a channel they are in and removes it" do
+    log_in_as @user
+    not_joined = create_channel("not-joined")
+
+    post "/api/v1/bots/#{@bot.id}/channels", params: { channel_id: @other_channel.id }, as: :json
+    assert_response :success
+    assert_equal %w[deploys random-talk], response.parsed_body["bot"]["channels"].map { |c| c["name"] }
+
+    post "/api/v1/bots/#{@bot.id}/channels", params: { channel_id: not_joined.id }, as: :json
+    assert_response :unprocessable_entity
+    assert_not @bot.user.channel_memberships.exists?(channel: not_joined)
+
+    delete "/api/v1/bots/#{@bot.id}/channels/#{@channel.id}", as: :json
+    assert_response :success
+    assert_equal %w[random-talk], response.parsed_body["bot"]["channels"].map { |c| c["name"] }
+  end
+
+  test "an owner revokes a bot: the token stops working, the bot leaves its channels, its messages stay" do
+    message = @channel.messages.create!(user: @bot.user, content: "<div>Built</div>")
+    log_in_as @user
+
+    assert_difference -> { @organization.audit_events.where(action: "bot_revoked").count }, 1 do
+      delete "/api/v1/bots/#{@bot.id}", as: :json
+    end
+    assert_response :success
+    assert @bot.reload.revoked?
+    assert_empty @bot.user.channel_memberships
+    assert Message.exists?(message.id)
+
+    get "/api/v1/bots", as: :json
+    assert_empty response.parsed_body["bots"]
+
+    reset!
+    get messages_path, headers: auth, as: :json
+    assert_response :unauthorized
+  end
+
+  test "members can't list, create or revoke bots" do
+    log_in_as @member
+
+    get "/api/v1/bots", as: :json
+    assert_response :forbidden
+    assert_no_difference "Bot.count" do
+      post "/api/v1/bots", params: { bot: { name: "Nope" } }, as: :json
+    end
+    assert_response :forbidden
+    delete "/api/v1/bots/#{@bot.id}", as: :json
+    assert_response :forbidden
+    assert_not @bot.reload.revoked?
+  end
+
+  test "an owner of another organization can't see or revoke them" do
+    stranger = create_user("bots-stranger@example.com", "Stranger")
+    other_org = Organization.create!(name: "Other Bots Org")
+    @created_objects << other_org
+    OrganizationMembership.create!(user: stranger, organization: other_org, role: "owner")
+    log_in_as stranger
+
+    get "/api/v1/bots", as: :json
+    assert_empty response.parsed_body["bots"]
+    delete "/api/v1/bots/#{@bot.id}", as: :json
+    assert_response :not_found
+    assert_not @bot.reload.revoked?
+  end
+
+  test "the owner's export lists bots without their tokens" do
+    @bot.revoke!
+    export = OrganizationExport.new(organization: @organization, user: @user, base_url: "http://example.com").as_json
+    entry = export[:bots].sole
+
+    assert_equal "CI bot", entry[:name]
+    assert_equal @bot.user_id, entry[:user_id]
+    assert entry[:revoked_at].present?
+    json = export.to_json
+    assert_not_includes json, @token
+    assert_not_includes json, @bot.token_digest
+  end
+
+  test "a bot's user can't log in" do
+    assert_nil User.authenticate_by(email: @bot.user.email, password: "password123")
+  end
+
+  # --- Token auth ------------------------------------------------------------
+
+  test "a valid token lists the bot's channels" do
+    get "/api/v1/channels", headers: auth, as: :json
+
+    assert_response :success
+    assert_equal [ "deploys" ], response.parsed_body["channels"].map { |c| c["name"] }
+    assert @bot.reload.last_used_at.present?
+  end
+
+  test "a valid token reads a channel's messages" do
+    get messages_path, headers: auth, as: :json
+
+    assert_response :success
+    assert_equal [ "Deploying?" ], response.parsed_body["messages"].map { |m| Nokogiri::HTML(m["content"]).text.strip }
+  end
+
+  test "a valid token posts a message, a thread reply and a reaction, shown as a bot" do
+    assert_difference -> { @channel.messages.where(user: @bot.user).count }, 2 do
+      post messages_path, params: { message: { content: "<div>Deployed v1.2</div>" } }, headers: auth, as: :json
+      assert_response :success
+      assert_equal true, response.parsed_body["message"]["user"]["bot"]
+      assert_equal "CI bot", response.parsed_body["message"]["user"]["name"]
+
+      post "#{messages_path}/#{@root.id}/replies", params: { message: { content: "<div>Done</div>" } }, headers: auth, as: :json
+      assert_response :success
+      assert_equal @root.id, response.parsed_body["message"]["thread_root_id"]
+    end
+
+    post "#{messages_path}/#{@root.id}/reactions", params: { emoji: "🚀" }, headers: auth, as: :json
+    assert_response :success
+    assert @root.reactions.exists?(user: @bot.user, emoji: "🚀")
+
+    # Members see the BOT flag too
+    log_in_as @member
+    get messages_path, as: :json
+    bot_message = response.parsed_body["messages"].find { |m| m["user_id"] == @bot.user_id }
+    assert_equal true, bot_message["user"]["bot"]
+    human = response.parsed_body["messages"].find { |m| m["id"] == @root.id }
+    assert_equal false, human["user"]["bot"]
+  end
+
+  test "a revoked token is a 401" do
+    @bot.revoke!
+
+    get "/api/v1/channels", headers: auth, as: :json
+    assert_response :unauthorized
+    post messages_path, params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+    assert_response :unauthorized
+  end
+
+  test "an unknown token is a 401, even next to a session" do
+    log_in_as @user
+
+    get "/api/v1/channels", headers: auth("pbot_nope"), as: :json
+    assert_response :unauthorized
+  end
+
+  test "a token works only in its own organization" do
+    stranger = create_user("bots-other-owner@example.com", "Other Owner")
+    other_org = Organization.create!(name: "Other Org")
+    @created_objects << other_org
+    OrganizationMembership.create!(user: stranger, organization: other_org, role: "owner")
+    other_channel = Channel.create!(name: "theirs", organization: other_org, created_by: stranger)
+    other_channel.channel_memberships.create!(user: stranger)
+
+    get messages_path(other_channel), headers: auth, as: :json
+    assert_response :not_found
+    assert_no_difference "Message.count" do
+      post messages_path(other_channel), params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+    end
+    assert_response :not_found
+  end
+
+  test "a channel the bot isn't in is a 404, even a public one" do
+    assert @other_channel.public_channel?
+
+    get messages_path(@other_channel), headers: auth, as: :json
+    assert_response :not_found
+    assert_no_difference "Message.count" do
+      post messages_path(@other_channel), params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+    end
+    assert_response :not_found
+  end
+
+  # Channel preview (PCORE-258) lets members read public channels they aren't
+  # in; a bot is in no organization, so it still reads only its own channels
+  test "a bot reads and replies only in channels it was added to, despite channel preview" do
+    @other_channel.messages.create!(user: @user, content: "<div>Not for bots</div>")
+    other_root = @other_channel.messages.create!(user: @user, content: "<div>Root</div>")
+    owner = create_user("bots-preview-owner@example.com", "Preview Owner")
+    other_org = Organization.create!(name: "Preview Other Org")
+    @created_objects << other_org
+    OrganizationMembership.create!(user: owner, organization: other_org, role: "owner")
+    foreign = Channel.create!(name: "foreign-public", organization: other_org, created_by: owner)
+    foreign.channel_memberships.create!(user: owner)
+    foreign_root = foreign.messages.create!(user: owner, content: "<div>Theirs</div>")
+    assert @other_channel.public_channel?
+    assert foreign.public_channel?
+
+    # A member who isn't in the channel can preview it; the bot can't
+    log_in_as @member
+    get messages_path(@other_channel), as: :json
+    assert_response :success
+    reset!
+
+    [ [ @other_channel, other_root ], [ foreign, foreign_root ] ].each do |channel, root|
+      get messages_path(channel), headers: auth, as: :json
+      assert_response :not_found, "index of ##{channel.name}"
+      assert_not_includes response.body, "Not for bots"
+
+      assert_no_difference "Message.count" do
+        post "#{messages_path(channel)}/#{root.id}/replies", params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+      end
+      assert_response :not_found, "replies in ##{channel.name}"
+    end
+
+    # Thread reads aren't on the allowlist at all
+    get "#{messages_path}/#{@root.id}/thread", headers: auth, as: :json
+    assert_response :forbidden
+  end
+
+  test "every other endpoint is a 403 for a bot" do
+    message = @channel.messages.create!(user: @bot.user, content: "<div>Mine</div>")
+    requests = [
+      [ :get, "/api/v1/bots" ],
+      [ :post, "/api/v1/bots" ],
+      [ :get, "/api/v1/users/current" ],
+      [ :get, "/api/v1/people" ],
+      [ :get, "/api/v1/channels/#{@channel.id}" ],
+      [ :post, "/api/v1/channels" ],
+      [ :post, "/api/v1/channels/#{@other_channel.id}/join" ],
+      [ :get, "/api/v1/channels/#{@channel.id}/members" ],
+      [ :patch, "#{messages_path}/#{message.id}" ],
+      [ :delete, "#{messages_path}/#{message.id}" ],
+      [ :post, "#{messages_path}/#{message.id}/mark_read" ],
+      [ :get, "/api/v1/messages/search" ],
+      [ :get, "/api/v1/incoming_webhooks" ],
+      [ :get, "/api/v1/audit_events" ]
+    ]
+
+    requests.each do |verb, path|
+      send(verb, path, headers: auth, as: :json)
+      assert_response :forbidden, "#{verb.upcase} #{path}"
+    end
+    assert Message.exists?(message.id)
+    assert_not @bot.user.channel_memberships.exists?(channel: @other_channel)
+  end
+
+  test "an announcement channel takes no top-level messages from a bot" do
+    @channel.update!(only_owners_can_post: true)
+
+    post messages_path, params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+    assert_response :forbidden
+  end
+end

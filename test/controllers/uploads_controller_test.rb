@@ -36,6 +36,24 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # PCORE-254: a bot's user is in no organization, but its organization sees its avatar
+  test "a bot's avatar is visible to its organization only" do
+    log_in_as(@user)
+    post "/api/v1/bots", params: { bot: { name: "Pic bot", avatar: fixture_file_upload("avatar.png", "image/png") } },
+      headers: { "Accept" => "application/json" }
+    url = response.parsed_body["bot"]["photo_url"]
+    assert_match %r{\A/uploads/users/\d+/photos/}, url
+
+    get url
+    assert_response :redirect
+    follow_redirect!
+    assert_equal file_fixture("avatar.png").binread, response.body
+
+    log_in_as(@outsider)
+    get url
+    assert_response :not_found
+  end
+
   test "an attachment in a private channel or DM is 404 for organization members outside it" do
     channel_member = create_user("uploads-channel-member@example.com", "Channel Member")
     teammate = create_user("uploads-teammate@example.com", "Teammate")

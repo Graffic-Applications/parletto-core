@@ -41,14 +41,18 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return typeof event.metadata.to === "number"
         ? `set message retention to ${event.metadata.to} days`
         : "set messages to be kept forever";
+    case "bot_created":
+      return `created the bot ${event.metadata.name ?? target}`;
+    case "bot_revoked":
+      return `revoked the bot ${event.metadata.name ?? target}`;
     default:
       return event.action;
   }
 };
 
 // Organization settings → Audit log (PCORE-233), for admins: who joined, left,
-// was removed or changed role, channel create, archive and delete, and
-// message retention changes, newest first
+// was removed or changed role, channel create, archive and delete, message
+// retention changes, and bots created and revoked (PCORE-254), newest first
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

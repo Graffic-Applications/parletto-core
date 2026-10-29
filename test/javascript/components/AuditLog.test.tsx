@@ -46,6 +46,8 @@ describe("describeAuditEvent", () => {
     [{ action: "channel_deleted", metadata: { name: "old" } }, "deleted #old"],
     [{ action: "message_retention_changed", target: null, metadata: { from: null, to: 90 } }, "set message retention to 90 days"],
     [{ action: "message_retention_changed", target: null, metadata: { from: 30, to: null } }, "set messages to be kept forever"],
+    [{ action: "bot_created", metadata: { name: "CI bot" } }, "created the bot CI bot"],
+    [{ action: "bot_revoked", metadata: { name: "CI bot" } }, "revoked the bot CI bot"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });
