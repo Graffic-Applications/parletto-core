@@ -8,6 +8,8 @@ class OrganizationMembership < ApplicationRecord
   after_create :add_to_general_channel
   # Leaving the organization cancels the messages they scheduled in it (PCORE-219)
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: Channel.where(organization_id: organization_id).select(:id)) }
+  # and drops them from its user groups (PCORE-223)
+  after_destroy { UserGroupMembership.where(user_id: user_id, user_group_id: UserGroup.where(organization_id: organization_id).select(:id)).delete_all }
 
   scope :owners, -> { where(role: "owner") }
   scope :members, -> { where(role: "member") }

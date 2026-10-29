@@ -1,0 +1,38 @@
+# A named group of organization members (PCORE-223): "@designers" in a
+# channel mentions each member of the group who is in that channel.
+class UserGroup < ApplicationRecord
+  # @channel and @here are taken by MentionParserService
+  RESERVED_HANDLES = MentionParserService::KEYWORDS
+  HANDLE_FORMAT = /\A[a-z0-9][a-z0-9_-]*\z/
+  # A group handle as typed in a message: whole word, not an email address
+  HANDLE_PATTERN = /(?<![\w@.])@([a-z0-9][a-z0-9_-]*)(?![\w-])/i
+
+  belongs_to :organization
+  has_many :user_group_memberships, dependent: :delete_all
+  has_many :users, through: :user_group_memberships
+
+  normalizes :handle, with: ->(handle) { handle.strip.delete_prefix("@").downcase }
+  normalizes :name, with: ->(name) { name.strip }
+
+  validates :handle, presence: true, length: { minimum: 2, maximum: 30 },
+    format: { with: HANDLE_FORMAT, message: "can only contain lowercase letters, numbers, hyphens and underscores" },
+    exclusion: { in: RESERVED_HANDLES, message: "is reserved" },
+    uniqueness: { scope: :organization_id }
+  validates :name, presence: true, length: { maximum: 50 }
+  validate :handle_is_not_a_member_name
+
+  # Members are org members only; ids from elsewhere are dropped
+  def member_ids=(ids)
+    self.user_ids = organization.users.where(id: Array(ids)).pluck(:id)
+  end
+
+  private
+
+  # "@Designers" already mentions a person named Designers
+  def handle_is_not_a_member_name
+    return if handle.blank? || organization.nil?
+
+    taken = organization.users.active.where(User.arel_table[:name].lower.eq(handle)).exists?
+    errors.add(:handle, "is the name of a member") if taken
+  end
+end
