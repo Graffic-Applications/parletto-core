@@ -27,7 +27,7 @@ import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeyw
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
-import type { Channel } from "../../types";
+import type { Channel, NotificationLevel } from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   composerLabel,
@@ -47,6 +47,13 @@ import {
   openMessageSearch,
   searchInChannelQuery,
 } from "../../lib/utils/messageSearchFilters";
+
+// Confirms the notification level picked in the header menu (PCORE-228)
+const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
+  all: "Notifying you of all messages",
+  mentions: "Notifying you of mentions only",
+  muted: "Channel muted",
+};
 
 // The channel's pins are shared by the header and every message's menu
 export const ChannelShowPage: React.FC = () => {
@@ -110,7 +117,9 @@ const ChannelShowPageContent: React.FC = () => {
   // After a failed refetch react-query keeps the old data, so check the error
   const channelNotFound = isNotFoundError(channelError);
   const channel = channelNotFound ? undefined : channelData?.channel;
-  const isMuted = channel?.membership?.muted ?? false;
+  const notificationLevel: NotificationLevel =
+    channel?.membership?.notification_level ??
+    (channel?.membership?.muted ? "muted" : "all");
   const isStarred = channel?.starred ?? false;
   const starChannel = useStarChannel();
 
@@ -259,16 +268,17 @@ const ChannelShowPageContent: React.FC = () => {
     },
   });
 
-  const toggleMuteMutation = useMutation({
-    mutationFn: () => channelsService.toggleMute(channelId),
+  const notificationLevelMutation = useMutation({
+    mutationFn: (level: NotificationLevel) =>
+      channelsService.setNotificationLevel(channelId, level),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
       queryClient.invalidateQueries({
         queryKey: ["channels", currentOrganization?.id],
       });
-      toast.success(data.muted ? "Channel muted" : "Channel unmuted");
+      toast.success(NOTIFICATION_LEVEL_TOASTS[data.notification_level]);
     },
-    onError: handleMutationError("Failed to toggle mute"),
+    onError: handleMutationError("Failed to change notifications"),
   });
 
   const leaveMutation = useMutation({
@@ -391,7 +401,9 @@ const ChannelShowPageContent: React.FC = () => {
         )}
         <Header
           channel={channel}
-          onToggleMute={() => toggleMuteMutation.mutate()}
+          onSetNotificationLevel={(level) =>
+            notificationLevelMutation.mutate(level)
+          }
           onLeave={() => leaveMutation.mutate()}
           onDelete={() => setShowChoiceDialog(true)}
           onShowMembers={() => setShowMembersDialog(true)}
@@ -408,7 +420,7 @@ const ChannelShowPageContent: React.FC = () => {
             openMessageSearch(searchInChannelQuery(channel.name));
           }}
           pinnedCount={channelPins?.pins.length ?? 0}
-          isMuted={isMuted}
+          notificationLevel={notificationLevel}
           onToggleStar={() => starChannel(channelId, !isStarred)}
           isStarred={isStarred}
           canDelete={canDelete}

@@ -6,9 +6,9 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :star, :members ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :members ]
       before_action :require_channel_membership, only: [ :show, :update, :members ]
-      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :star ]
+      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -308,7 +308,23 @@ module Api
         end
 
         membership.update!(muted: !membership.muted)
-        render json: { success: true, muted: membership.muted }
+        render json: { success: true, muted: membership.muted, notification_level: membership.notification_level }
+      end
+
+      # Sets the current user's notification level for the channel or DM
+      # (PCORE-228): "all", "mentions" or "muted"
+      def notification_level
+        membership = current_user.channel_memberships.find_by(channel: @channel)
+        unless membership
+          return render json: { error: "Not a member" }, status: :forbidden
+        end
+
+        unless ChannelMembership::NOTIFICATION_LEVELS.include?(params[:level])
+          return render json: { error: "Unknown notification level" }, status: :unprocessable_entity
+        end
+
+        membership.update!(notification_level: params[:level])
+        render json: { success: true, notification_level: membership.notification_level, muted: membership.muted }
       end
 
       # Stars or unstars the channel or DM for the current user only (PCORE-221).
@@ -371,6 +387,7 @@ module Api
           membership: membership ? {
             id: membership.id,
             muted: membership.muted,
+            notification_level: membership.notification_level,
             last_read_at: membership.last_read_at&.iso8601
           } : nil,
           # Starred by the current user, shown in the sidebar's Starred section
