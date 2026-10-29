@@ -4,7 +4,7 @@
  *
  * PCORE-169: every member gets the organization settings link.
  */
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { OrganizationsSidebar } from "../../../app/javascript/react/components/layout/OrganizationsSidebar";
@@ -61,11 +61,13 @@ describe("OrganizationsSidebar", () => {
     container.remove();
   });
 
-  const render = async () => {
+  const render = async (
+    props: React.ComponentProps<typeof OrganizationsSidebar> = {},
+  ) => {
     await act(async () => {
       root.render(
         <MemoryRouter>
-          <OrganizationsSidebar />
+          <OrganizationsSidebar {...props} />
         </MemoryRouter>,
       );
     });
@@ -124,5 +126,17 @@ describe("OrganizationsSidebar", () => {
     expect(links).toEqual(
       expect.arrayContaining(["/organizations/1/settings", "/organizations/1/settings/membership"]),
     );
+  });
+
+  // PCORE-227: phones reach the Drafts page from the menu too
+  it("links to Drafts with its count in the mobile menu", async () => {
+    mockUser = { id: 2, name: "Member" };
+    await render({ drafts: { to: "/organizations/1/drafts", count: 2 } });
+    await openMobileMenu();
+
+    const link = container.querySelector<HTMLAnchorElement>(
+      '[data-mobile-org-menu] a[href="/organizations/1/drafts"]',
+    );
+    expect(link?.textContent).toBe("Drafts2 drafts");
   });
 });

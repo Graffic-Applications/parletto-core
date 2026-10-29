@@ -13,6 +13,7 @@ import {
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
+import { useDrafts } from "../../lib/hooks/useDrafts";
 import { LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import {
@@ -30,6 +31,7 @@ import {
   Hash,
   House,
   Lock,
+  Pencil,
   Plus,
   Search,
   Star,
@@ -67,6 +69,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization, loading } = useOrganization();
   const savedMessages = useSavedMessages();
   const savedCount = savedMessages?.count ?? 0;
+  // Unsent composer drafts on this device (PCORE-227)
+  const drafts = useDrafts(currentOrganization?.id);
+  const channelDraftIds = new Set(
+    drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)
+  );
   const location = useLocation();
   const { organizationId } = useParams<{ organizationId: string }>();
   const [isDesktop, setIsDesktop] = useState(false);
@@ -94,6 +101,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     : "/mentions";
   // There is no legacy /saved route
   const savedPath = `/organizations/${organizationId ?? currentOrganization?.id}/saved`;
+  const draftsPath = `/organizations/${organizationId ?? currentOrganization?.id}/drafts`;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -141,6 +149,19 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         },
   ];
 
+  // A pencil after the name of a channel or DM with an unsent draft
+  const draftMarker = (channel: Channel) =>
+    channelDraftIds.has(channel.id) ? (
+      <span
+        className="ml-1.5 inline-flex shrink-0 text-gray-400"
+        title="Draft"
+        data-testid="draft-marker"
+      >
+        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+        <span className="sr-only">Draft</span>
+      </span>
+    ) : undefined;
+
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
@@ -167,6 +188,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     return {
       icon,
       label: channel.name,
+      afterLabel: draftMarker(channel),
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),
@@ -198,10 +220,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         </span>
       ),
       label: channel.name,
-      afterLabel:
-        otherUserId !== null ? (
-          <StatusEmoji status={statusFor(otherUserId)} className="ml-1.5" />
-        ) : undefined,
+      afterLabel: (
+        <>
+          {otherUserId !== null && (
+            <StatusEmoji status={statusFor(otherUserId)} className="ml-1.5" />
+          )}
+          {draftMarker(channel)}
+        </>
+      ),
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),
@@ -285,6 +311,24 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             isActive: (pathname: string) => pathname.endsWith("/saved"),
             badge: savedCount > 0 ? savedCount : undefined,
             badgeLabel: { one: "saved message", other: "saved messages" },
+          },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/drafts")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <Pencil className="w-4 h-4" />
+              </span>
+            ),
+            label: "Drafts",
+            to: draftsPath,
+            isActive: (pathname: string) => pathname.endsWith("/drafts"),
+            badge: drafts.length > 0 ? drafts.length : undefined,
+            badgeLabel: { one: "draft", other: "drafts" },
           },
         ],
       },
@@ -390,6 +434,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.includes("/dms/") ||
     location.pathname.includes("/mentions") ||
     location.pathname.endsWith("/saved") ||
+    location.pathname.endsWith("/drafts") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
@@ -409,6 +454,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
         }
+        drafts={{ to: draftsPath, count: drafts.length }}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}

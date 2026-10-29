@@ -82,6 +82,7 @@ Rails.application.routes.draw do
     get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
     get "mentions", to: "mentions#index", as: "organization_mentions"
     get "saved", to: "saved_messages#index", as: "organization_saved_messages"
+    get "drafts", to: "drafts#index", as: "organization_drafts"
   end
 
   # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
