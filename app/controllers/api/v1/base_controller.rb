@@ -35,7 +35,9 @@ module Api
       end
 
       # Public channels are visible to the whole organization except guests
-      # (PCORE-252); private channels, DMs and guests need membership.
+      # (PCORE-252); private channels, DMs and guests need membership. The
+      # channel browser lists the same channels, and this gate is what lets a
+      # public channel be previewed before joining (PCORE-258).
       def require_channel_visibility
         not_found unless @channel.visible_to?(current_user)
       end

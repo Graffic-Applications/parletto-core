@@ -1,4 +1,5 @@
 import React, {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -21,6 +22,7 @@ import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
 import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
+import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 
 interface ThreadPanelProps {
   channelId: number;
@@ -76,6 +78,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   // A deleted root takes no new replies; its existing replies stay readable
   const [rootDeleted, setRootDeleted] = useState(!!rootMessage.deleted);
   const isMobile = window.innerWidth < 768;
+  // A thread in a channel previewed before joining is read-only (PCORE-258)
+  const readOnly = useContext(ChannelPreviewContext);
 
   const [hasMore, setHasMore] = useState(hasMoreReplies);
   const [oldestId, setOldestId] = useState(oldestReplyId);
@@ -287,7 +291,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         loadingOlder={loadingOlder}
       />
 
-      {rootDeleted ? (
+      {readOnly ? null : rootDeleted ? (
         <p
           data-testid="thread-closed-note"
           className="border-t border-gray-200 px-4 py-3 text-sm text-gray-500 shrink-0"

@@ -1,15 +1,17 @@
 module Api
   module V1
     # The bookmarks bar under a channel's header (PCORE-246). Scoped like pins:
-    # only members of the channel, in the current organization, can list,
-    # add, edit or remove bookmarks; everyone else gets a 404. An archived
+    # anyone who can see the channel can list them, only its members can add,
+    # edit or remove bookmarks; everyone else gets a 404. An archived
     # channel's bookmarks can be read but not changed.
     class ChannelBookmarksController < BaseController
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel
-      before_action :require_channel_membership
+      # Listed in a public channel's preview too (PCORE-258)
+      before_action :require_channel_visibility, only: [ :index ]
+      before_action :require_channel_membership, except: [ :index ]
       before_action :require_unarchived_channel, only: [ :create, :update, :destroy ]
       before_action :set_bookmark, only: [ :update, :destroy ]
 

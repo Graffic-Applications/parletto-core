@@ -8,7 +8,10 @@ module Api
       before_action :require_organization
       before_action :require_organization_membership
       before_action :set_channel
-      before_action :require_channel_membership
+      # Reading is open to anyone who can see the channel, so a public channel
+      # can be previewed before joining (PCORE-258); everything else is members only
+      before_action :require_channel_visibility, only: [ :index, :thread ]
+      before_action :require_channel_membership, except: [ :index, :thread ]
 
       def index
         base_scope = @channel.messages

@@ -29,6 +29,7 @@ import {
   useChannelPins,
 } from "../../contexts/ChannelPinsContext";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
+import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
 import { ApiError } from "../../lib/api";
@@ -233,6 +234,9 @@ const ChannelShowPageContent: React.FC = () => {
     isOwner && channel?.kind !== "direct_message";
   const postingRestricted =
     !!channel?.only_owners_can_post && userRole !== undefined && !isOwner;
+  // A public channel the user hasn't joined opens read-only, with a Join bar
+  // in place of the composer (PCORE-258)
+  const previewing = channel?.is_member === false;
 
   // Shows a topic saved from the dialog or with /topic (PCORE-224)
   const applyTopic = (saved: Channel) => {
@@ -342,6 +346,20 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError("Failed to leave channel"),
   });
 
+  // Joining from the preview: the refetched channel has the membership, so
+  // the composer and the member actions replace the Join bar in place
+  const joinMutation = useMutation({
+    mutationFn: () => channelsService.join(channelId),
+    onSuccess: async () => {
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
+      toast.success(`You joined #${channel?.name}`);
+    },
+    onError: handleMutationError("Failed to join channel"),
+  });
+
   const archiveMutation = useMutation({
     mutationFn: () => channelsService.archive(channelId),
     onSuccess: () => {
@@ -391,6 +409,9 @@ const ChannelShowPageContent: React.FC = () => {
     [channelId, releaseUnreadHold]
   );
 
+  // Header actions for members only, left out of a preview
+  const memberOnly = <T,>(action: T) => (previewing ? undefined : action);
+
   if (isLoading) {
     return <LoadingSpinner text="Loading channel..." fullScreen />;
   }
@@ -427,228 +448,246 @@ const ChannelShowPageContent: React.FC = () => {
     <ChannelMentionKeywordsContext.Provider
       value={channel.kind !== "direct_message"}
     >
-      <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
-        {channel.archived && (
-          <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-yellow-600">📦</span>
-              <span className="text-sm text-yellow-800">
-                This channel was archived
-              </span>
+      <ChannelPreviewContext.Provider value={previewing}>
+        <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
+          {channel.archived && (
+            <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-yellow-600">📦</span>
+                <span className="text-sm text-yellow-800">
+                  This channel was archived
+                </span>
+              </div>
+              <button
+                onClick={() => unarchiveMutation.mutate()}
+                disabled={unarchiveMutation.isPending}
+                className="text-sm font-medium text-yellow-800 hover:text-yellow-900 underline disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {unarchiveMutation.isPending ? "Unarchiving..." : "Undo"}
+              </button>
             </div>
-            <button
-              onClick={() => unarchiveMutation.mutate()}
-              disabled={unarchiveMutation.isPending}
-              className="text-sm font-medium text-yellow-800 hover:text-yellow-900 underline disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {unarchiveMutation.isPending ? "Unarchiving..." : "Undo"}
-            </button>
-          </div>
-        )}
-        <Header
-          channel={channel}
-          onSetNotificationLevel={(level) =>
-            notificationLevelMutation.mutate(level)
-          }
-          onLeave={() => leaveMutation.mutate()}
-          onDelete={() => setShowChoiceDialog(true)}
-          onShowMembers={() => setShowMembersDialog(true)}
-          onAddPeople={canAddPeople ? openAddPeople : undefined}
-          onRename={canRename ? () => setShowRenameDialog(true) : undefined}
-          onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
-          onShowPinned={() => setShowPinnedDialog(true)}
-          onAddBookmark={
-            channel.archived
-              ? undefined
-              : () => setBookmarkDialog({ bookmark: null })
-          }
-          onToggleOnlyOwnersCanPost={
-            canSetPostingRestriction
-              ? () =>
-                  postingRestrictionMutation.mutate(
-                    !channel.only_owners_can_post
-                  )
-              : undefined
-          }
-          onSearchInChannel={() => {
-            // The search box is in the sidebar, which a phone only shows on the
-            // organization root
-            if (window.innerWidth < 768) {
+          )}
+          <Header
+            channel={channel}
+            onSetNotificationLevel={memberOnly((level: NotificationLevel) =>
+              notificationLevelMutation.mutate(level)
+            )}
+            onLeave={memberOnly(() => leaveMutation.mutate())}
+            onDelete={() => setShowChoiceDialog(true)}
+            onShowMembers={memberOnly(() => setShowMembersDialog(true))}
+            onAddPeople={canAddPeople ? openAddPeople : undefined}
+            onRename={canRename ? () => setShowRenameDialog(true) : undefined}
+            onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
+            onShowPinned={() => setShowPinnedDialog(true)}
+            onAddBookmark={
+              channel.archived || previewing
+                ? undefined
+                : () => setBookmarkDialog({ bookmark: null })
+            }
+            onToggleOnlyOwnersCanPost={
+              canSetPostingRestriction && !previewing
+                ? () =>
+                    postingRestrictionMutation.mutate(
+                      !channel.only_owners_can_post
+                    )
+                : undefined
+            }
+            onSearchInChannel={() => {
+              // The search box is in the sidebar, which a phone only shows on the
+              // organization root
+              if (window.innerWidth < 768) {
+                navigate(organizationId ? `/organizations/${organizationId}` : "/");
+              }
+              openMessageSearch(searchInChannelQuery(channel.name));
+            }}
+            pinnedCount={channelPins?.pins.length ?? 0}
+            notificationLevel={notificationLevel}
+            onToggleStar={memberOnly(() => starChannel(channelId, !isStarred))}
+            isStarred={isStarred}
+            canDelete={canDelete}
+            onBack={() => {
               navigate(organizationId ? `/organizations/${organizationId}` : "/");
-            }
-            openMessageSearch(searchInChannelQuery(channel.name));
-          }}
-          pinnedCount={channelPins?.pins.length ?? 0}
-          notificationLevel={notificationLevel}
-          onToggleStar={() => starChannel(channelId, !isStarred)}
-          isStarred={isStarred}
-          canDelete={canDelete}
-          onBack={() => {
-            navigate(organizationId ? `/organizations/${organizationId}` : "/");
-          }}
-        />
-        <ChannelBookmarksBar
-          channelId={channelId}
-          readOnly={channel.archived}
-          onAdd={() => setBookmarkDialog({ bookmark: null })}
-          onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
-        />
-        <ChannelBookmarkDialog
-          isOpen={!!bookmarkDialog}
-          onClose={() => setBookmarkDialog(null)}
-          channelId={channelId}
-          bookmark={bookmarkDialog?.bookmark}
-          onNotFound={(error) => reportChannelNotFound(error, channelId)}
-          onSaved={() => {
-            const editing = !!bookmarkDialog?.bookmark;
-            setBookmarkDialog(null);
-            queryClient.invalidateQueries({
-              queryKey: channelBookmarksQueryKey(channelId),
-            });
-            toast.success(editing ? "Bookmark updated" : "Bookmark added");
-          }}
-        />
-        <PinnedMessagesDialog
-          isOpen={showPinnedDialog}
-          onClose={() => setShowPinnedDialog(false)}
-        />
-        <ChannelMembersDialog
-          isOpen={showMembersDialog}
-          onClose={() => setShowMembersDialog(false)}
-          channelId={channelId}
-          onAddPeople={canAddPeople ? openAddPeople : undefined}
-        />
-        {/* Only mounted where renaming is allowed: a DM has no name to edit */}
-        {canRename && (
-          <RenameChannelDialog
-            isOpen={showRenameDialog}
-            onClose={() => setShowRenameDialog(false)}
+            }}
+          />
+          <ChannelBookmarksBar
             channelId={channelId}
-            currentName={channel.name}
+            readOnly={channel.archived || previewing}
+            onAdd={() => setBookmarkDialog({ bookmark: null })}
+            onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
+          />
+          <ChannelBookmarkDialog
+            isOpen={!!bookmarkDialog}
+            onClose={() => setBookmarkDialog(null)}
+            channelId={channelId}
+            bookmark={bookmarkDialog?.bookmark}
             onNotFound={(error) => reportChannelNotFound(error, channelId)}
-            onRenamed={(renamed) => {
-              queryClient.setQueryData<typeof channelData>(
-                ["channel", channelId],
-                (current) =>
-                  current && {
-                    ...current,
-                    channel: { ...current.channel, name: renamed.name },
-                  }
-              );
+            onSaved={() => {
+              const editing = !!bookmarkDialog?.bookmark;
+              setBookmarkDialog(null);
               queryClient.invalidateQueries({
-                queryKey: ["channels", currentOrganization?.id],
+                queryKey: channelBookmarksQueryKey(channelId),
               });
-              setShowRenameDialog(false);
-              toast.success(`Channel renamed to ${renamed.name}`);
+              toast.success(editing ? "Bookmark updated" : "Bookmark added");
             }}
           />
-        )}
-        {canEditTopic && (
-          <ChannelTopicDialog
-            isOpen={showTopicDialog}
-            onClose={() => setShowTopicDialog(false)}
+          <PinnedMessagesDialog
+            isOpen={showPinnedDialog}
+            onClose={() => setShowPinnedDialog(false)}
+          />
+          <ChannelMembersDialog
+            isOpen={showMembersDialog}
+            onClose={() => setShowMembersDialog(false)}
             channelId={channelId}
-            currentTopic={channel.description ?? ""}
-            onNotFound={(error) => reportChannelNotFound(error, channelId)}
-            onSaved={(saved) => {
-              applyTopic(saved);
-              setShowTopicDialog(false);
-              toast.success(
-                saved.description ? "Topic updated" : "Topic removed"
-              );
+            onAddPeople={canAddPeople ? openAddPeople : undefined}
+          />
+          {/* Only mounted where renaming is allowed: a DM has no name to edit */}
+          {canRename && (
+            <RenameChannelDialog
+              isOpen={showRenameDialog}
+              onClose={() => setShowRenameDialog(false)}
+              channelId={channelId}
+              currentName={channel.name}
+              onNotFound={(error) => reportChannelNotFound(error, channelId)}
+              onRenamed={(renamed) => {
+                queryClient.setQueryData<typeof channelData>(
+                  ["channel", channelId],
+                  (current) =>
+                    current && {
+                      ...current,
+                      channel: { ...current.channel, name: renamed.name },
+                    }
+                );
+                queryClient.invalidateQueries({
+                  queryKey: ["channels", currentOrganization?.id],
+                });
+                setShowRenameDialog(false);
+                toast.success(`Channel renamed to ${renamed.name}`);
+              }}
+            />
+          )}
+          {canEditTopic && (
+            <ChannelTopicDialog
+              isOpen={showTopicDialog}
+              onClose={() => setShowTopicDialog(false)}
+              channelId={channelId}
+              currentTopic={channel.description ?? ""}
+              onNotFound={(error) => reportChannelNotFound(error, channelId)}
+              onSaved={(saved) => {
+                applyTopic(saved);
+                setShowTopicDialog(false);
+                toast.success(
+                  saved.description ? "Topic updated" : "Topic removed"
+                );
+              }}
+            />
+          )}
+          <AddPeopleToChannelDialog
+            showAddMembersDialog={showAddPeopleDialog}
+            setShowAddMembersDialog={setShowAddPeopleDialog}
+            createdChannelId={channelId}
+            currentOrganizationId={currentOrganization?.id}
+            existingMemberIds={[
+              ...channelMembers.map((m) => m.id),
+              ...(user ? [user.id] : []),
+            ]}
+            onMembersAdded={() => {
+              queryClient.invalidateQueries({
+                queryKey: ["channelMembers", channelId],
+              });
+              toast.success("People added to the channel");
+              setShowMembersDialog(true);
             }}
           />
-        )}
-        <AddPeopleToChannelDialog
-          showAddMembersDialog={showAddPeopleDialog}
-          setShowAddMembersDialog={setShowAddPeopleDialog}
-          createdChannelId={channelId}
-          currentOrganizationId={currentOrganization?.id}
-          existingMemberIds={[
-            ...channelMembers.map((m) => m.id),
-            ...(user ? [user.id] : []),
-          ]}
-          onMembersAdded={() => {
-            queryClient.invalidateQueries({
-              queryKey: ["channelMembers", channelId],
-            });
-            toast.success("People added to the channel");
-            setShowMembersDialog(true);
-          }}
-        />
-        <DeleteChannelChoiceDialog
-          isOpen={showChoiceDialog}
-          onClose={() => setShowChoiceDialog(false)}
-          onArchive={() => archiveMutation.mutate()}
-          onDelete={() => {
-            setShowChoiceDialog(false);
-            setShowDeleteConfirmDialog(true);
-          }}
-          channelName={channel.name}
-          isArchiving={archiveMutation.isPending}
-        />
-        <DeleteChannelConfirmDialog
-          isOpen={showDeleteConfirmDialog}
-          onClose={() => setShowDeleteConfirmDialog(false)}
-          onConfirm={() => deleteMutation.mutate()}
-          onBack={() => {
-            setShowDeleteConfirmDialog(false);
-            setShowChoiceDialog(true);
-          }}
-          channelName={channel.name}
-          isDeleting={deleteMutation.isPending}
-        />
-        <MessageList
-          ref={messageListRef}
-          channelId={channelId}
-          currentUserId={user?.id}
-          threadRootId={threadRootId}
-          linkedMessageId={linkedMessageId}
-          ariaLabel={messageListLabel(channel)}
-          alsoSendLabel={
-            postingRestricted ? undefined : alsoSendLabel(channel)
-          }
-          lastReadAt={readMarker.lastReadAt}
-          readStateReady={readMarker.ready}
-          // Replace the message link in history, so a reload or a copied
-          // address stays on the newest messages
-          onJumpToLatest={() =>
-            setSearchParams(
-              (current) => {
-                const params = new URLSearchParams(current);
-                params.delete(MESSAGE_LINK_PARAM);
-                return params;
-              },
-              { replace: true }
-            )
-          }
-        />
-        {postingRestricted ? (
-          <div
-            role="status"
-            className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
-          >
-            Only organization owners can post in this channel
-          </div>
-        ) : (
-          <MessageForm
-            channelId={channelId}
-            organizationId={channel.organization_id}
-            userId={user?.id}
-            channelArchived={channel.archived}
-            ariaLabel={composerLabel(channel)}
-            isDirectMessage={channel.kind === "direct_message"}
-            canEditTopic={canEditTopic}
-            onTopicChanged={applyTopic}
-            onMessageSent={() => {
-              // Refresh messages or scroll to bottom
+          <DeleteChannelChoiceDialog
+            isOpen={showChoiceDialog}
+            onClose={() => setShowChoiceDialog(false)}
+            onArchive={() => archiveMutation.mutate()}
+            onDelete={() => {
+              setShowChoiceDialog(false);
+              setShowDeleteConfirmDialog(true);
             }}
-            onEditLast={() =>
-              messageListRef.current?.editLastOwnMessage() ?? false
+            channelName={channel.name}
+            isArchiving={archiveMutation.isPending}
+          />
+          <DeleteChannelConfirmDialog
+            isOpen={showDeleteConfirmDialog}
+            onClose={() => setShowDeleteConfirmDialog(false)}
+            onConfirm={() => deleteMutation.mutate()}
+            onBack={() => {
+              setShowDeleteConfirmDialog(false);
+              setShowChoiceDialog(true);
+            }}
+            channelName={channel.name}
+            isDeleting={deleteMutation.isPending}
+          />
+          <MessageList
+            ref={messageListRef}
+            channelId={channelId}
+            currentUserId={user?.id}
+            threadRootId={threadRootId}
+            linkedMessageId={linkedMessageId}
+            ariaLabel={messageListLabel(channel)}
+            alsoSendLabel={
+              postingRestricted ? undefined : alsoSendLabel(channel)
+            }
+            lastReadAt={readMarker.lastReadAt}
+            readStateReady={readMarker.ready}
+            // Replace the message link in history, so a reload or a copied
+            // address stays on the newest messages
+            onJumpToLatest={() =>
+              setSearchParams(
+                (current) => {
+                  const params = new URLSearchParams(current);
+                  params.delete(MESSAGE_LINK_PARAM);
+                  return params;
+                },
+                { replace: true }
+              )
             }
           />
-        )}
-      </div>
+          {previewing ? (
+            <div
+              role="region"
+              aria-label="Join channel"
+              className="border-t border-gray-200 px-4 py-4 flex flex-wrap items-center justify-center gap-3 shrink-0"
+            >
+              <span className="text-sm text-gray-600">
+                You're previewing this channel. Join it to post, reply and react.
+              </span>
+              <Button
+                onClick={() => joinMutation.mutate()}
+                disabled={joinMutation.isPending}
+              >
+                {joinMutation.isPending ? "Joining..." : "Join channel"}
+              </Button>
+            </div>
+          ) : postingRestricted ? (
+            <div
+              role="status"
+              className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
+            >
+              Only organization owners can post in this channel
+            </div>
+          ) : (
+            <MessageForm
+              channelId={channelId}
+              organizationId={channel.organization_id}
+              userId={user?.id}
+              channelArchived={channel.archived}
+              ariaLabel={composerLabel(channel)}
+              isDirectMessage={channel.kind === "direct_message"}
+              canEditTopic={canEditTopic}
+              onTopicChanged={applyTopic}
+              onMessageSent={() => {
+                // Refresh messages or scroll to bottom
+              }}
+              onEditLast={() =>
+                messageListRef.current?.editLastOwnMessage() ?? false
+              }
+            />
+          )}
+        </div>
+      </ChannelPreviewContext.Provider>
     </ChannelMentionKeywordsContext.Provider>
   );
 };

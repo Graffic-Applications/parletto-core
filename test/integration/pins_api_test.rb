@@ -123,14 +123,14 @@ class PinsApiTest < ActionDispatch::IntegrationTest
     assert pins.second.dig("message", "excerpt").start_with?("Second pinned word")
   end
 
-  test "a non-member can't list, pin or unpin, even in a public channel" do
+  test "a non-member of a public channel can list its pins for the preview, but not pin or unpin" do
     message = send_message("Members only")
     Pin.create!(message: message, channel: @channel, pinned_by: @other)
     ChannelMembership.where(user: @user, channel: @channel).destroy_all
 
     list
-    assert_response :not_found
-    assert_not_includes response.body, "Members only"
+    assert_response :success
+    assert_equal [ message.id ], response.parsed_body["pins"].map { |p| p["message_id"] }
 
     unpin(message)
     assert_response :not_found

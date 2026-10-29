@@ -115,12 +115,13 @@ class ChannelBookmarksApiTest < ActionDispatch::IntegrationTest
     assert broadcasts.any? { |b| b[:payload][:type] == "bookmark_update" }
   end
 
-  test "people outside the channel get a 404 for every action, even on a public channel" do
+  test "people outside a public channel can list its bookmarks for the preview, and get a 404 for every change" do
     bookmark = existing
     log_in_as @outsider
 
     get path, as: :json
-    assert_response :not_found
+    assert_response :success
+    assert_equal [ "Dashboard" ], response.parsed_body["bookmarks"].map { |b| b["title"] }
     add
     assert_response :not_found
     patch path(@channel, bookmark), params: { title: "Mine now" }, as: :json
