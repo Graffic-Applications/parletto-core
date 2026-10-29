@@ -356,6 +356,7 @@ export interface CustomEmoji {
 // at the time of the event.
 export type AuditEventAction =
   | "member_joined"
+  | "member_invited"
   | "member_left"
   | "member_removed"
   | "member_role_changed"
@@ -373,6 +374,10 @@ export interface AuditEvent {
   target: { type: string; id: number; name: string | null } | null;
   metadata: {
     via?: "invitation" | "link";
+    // member_invited and member_joined (PCORE-264)
+    email?: string;
+    role?: string;
+    channels?: { name: string; private: boolean }[];
     account_deleted?: boolean;
     // Roles, or retention days with null for forever (PCORE-249)
     from?: string | number | null;
@@ -398,9 +403,21 @@ export interface JoinLink {
 
 export type JoinLinkExpiry = "1_day" | "7_days" | "30_days" | "never";
 
+export type InvitationRole = "member" | "guest";
+
+// A channel the invite form offers for a guest invitation (PCORE-264)
+export interface GuestChannelChoice {
+  id: number;
+  name: string;
+  private: boolean;
+}
+
 export interface OrganizationInvitation {
   id: number;
   email: string;
+  // A guest invitation joins only channel_names (PCORE-264)
+  role: InvitationRole;
+  channel_names: string[];
   invited_by_name: string;
   created_at: string;
   expires_at: string;

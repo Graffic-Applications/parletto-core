@@ -234,11 +234,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_213254) do
 
   create_table "organization_invitations", force: :cascade do |t|
     t.datetime "accepted_at"
+    t.json "channel_ids", default: [], null: false
     t.datetime "created_at", null: false
     t.string "email", null: false
     t.datetime "expires_at"
     t.integer "invited_by_id", null: false
     t.integer "organization_id", null: false
+    t.string "role", default: "member", null: false
     t.string "token", null: false
     t.datetime "updated_at", null: false
     t.index ["invited_by_id"], name: "index_organization_invitations_on_invited_by_id"

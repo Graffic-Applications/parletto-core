@@ -116,6 +116,7 @@ class OrganizationSettingsController < ApplicationController
     invitation.invited_by = current_user
 
     if invitation.save
+      record_invitation_event(invitation)
       email_sent = deliver_invitation_email(invitation)
       message = email_sent ? "Invitation sent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
       respond_to do |format|
@@ -349,6 +350,8 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def invitation_params
-    params.require(:organization_invitation).permit(:email)
+    # The role is validated against OrganizationInvitation::ROLES (PCORE-264)
+    params.require(:organization_invitation).permit(:email, channel_ids: [])
+      .merge(role: params.dig(:organization_invitation, :role).to_s)
   end
 end

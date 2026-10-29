@@ -3,6 +3,8 @@ import {
   Organization,
   OrganizationMember,
   OrganizationInvitation,
+  GuestChannelChoice,
+  InvitationRole,
   OrganizationRole,
 } from "../../types";
 
@@ -47,11 +49,22 @@ export const organizationsService = {
       members: OrganizationMember[];
       pending_invitations: OrganizationInvitation[];
       expired_invitations: OrganizationInvitation[];
+      guest_channel_choices: GuestChannelChoice[];
     }>(`/api/v1/organizations/${id}/members`),
 
-  inviteMember: (id: number, email: string) => {
+  // A guest invitation needs channelIds, the only channels they join (PCORE-264)
+  inviteMember: (
+    id: number,
+    email: string,
+    role: InvitationRole = "member",
+    channelIds: number[] = []
+  ) => {
     const formData = new FormData();
     formData.append("organization_invitation[email]", email);
+    formData.append("organization_invitation[role]", role);
+    channelIds.forEach((channelId) =>
+      formData.append("organization_invitation[channel_ids][]", String(channelId))
+    );
     return api.post<{
       success: true;
       email_sent: boolean;

@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   OrganizationMember,
   OrganizationInvitation,
+  GuestChannelChoice,
+  InvitationRole,
   OrganizationRole,
 } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
@@ -13,6 +15,7 @@ import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
 import { InviteLinksSection } from "../forms/InviteLinksSection";
+import { GuestBadge } from "../ui/GuestBadge";
 
 const ROLE_ORDER: OrganizationRole[] = ["owner", "member", "guest"];
 const ROLE_LABELS: Record<OrganizationRole, string> = {
@@ -40,6 +43,12 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   >([]);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
+  // Inviting straight in as a guest to chosen channels (PCORE-264)
+  const [inviteRole, setInviteRole] = useState<InvitationRole>("member");
+  const [inviteChannelIds, setInviteChannelIds] = useState<number[]>([]);
+  const [guestChannelChoices, setGuestChannelChoices] = useState<
+    GuestChannelChoice[]
+  >([]);
   const [inviting, setInviting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   // How to share an invitation that was not emailed. Shown in the page, not
@@ -91,6 +100,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       setMembers(response.members);
       setPendingInvitations(response.pending_invitations);
       setExpiredInvitations(response.expired_invitations);
+      setGuestChannelChoices(response.guest_channel_choices ?? []);
     } catch (error) {
       console.error("Failed to fetch members:", error);
       setErrors(["Failed to load members. Please try again."]);
@@ -118,6 +128,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     e.preventDefault();
     setErrors([]);
     setInvitationNotice(null);
+    if (inviteRole === "guest" && inviteChannelIds.length === 0) {
+      setErrors(["Choose at least one channel for a guest"]);
+      return;
+    }
     setInviting(true);
 
     try {
@@ -128,10 +142,14 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
       const response = await organizationsService.inviteMember(
         orgId,
-        inviteEmail.trim()
+        inviteEmail.trim(),
+        inviteRole,
+        inviteRole === "guest" ? inviteChannelIds : []
       );
       showInvitationResult(response);
       setInviteEmail("");
+      setInviteRole("member");
+      setInviteChannelIds([]);
       await fetchMembers();
     } catch (err: unknown) {
       const maybeErr = err as { errors?: unknown; message?: string };
@@ -349,7 +367,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               Invite New Member
             </h3>
             <p className="text-sm text-gray-500 mt-1">
-              Send an invitation to join your organization.
+              Send an invitation to join your organization, as a member or
+              as a guest who sees only the channels you choose.
             </p>
           </div>
 
@@ -384,6 +403,78 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              <fieldset>
+                <legend className="block text-sm font-medium text-gray-700 mb-2">
+                  Invite as
+                </legend>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="radio"
+                      name="organization_invitation[role]"
+                      value="member"
+                      checked={inviteRole === "member"}
+                      onChange={() => setInviteRole("member")}
+                    />
+                    Member
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="radio"
+                      name="organization_invitation[role]"
+                      value="guest"
+                      checked={inviteRole === "guest"}
+                      onChange={() => setInviteRole("guest")}
+                    />
+                    Guest
+                  </label>
+                </div>
+              </fieldset>
+
+              {inviteRole === "guest" && (
+                <fieldset>
+                  <legend className="block text-sm font-medium text-gray-700">
+                    Channels
+                  </legend>
+                  <p className="text-sm text-gray-500 mb-2">
+                    A guest joins only the channels you choose and can&apos;t
+                    see the rest of the organization.
+                  </p>
+                  {guestChannelChoices.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                      There are no channels to invite a guest to.
+                    </p>
+                  ) : (
+                    <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
+                      {guestChannelChoices.map((channel) => (
+                        <label
+                          key={channel.id}
+                          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700"
+                        >
+                          <input
+                            type="checkbox"
+                            name="organization_invitation[channel_ids][]"
+                            value={channel.id}
+                            checked={inviteChannelIds.includes(channel.id)}
+                            onChange={(e) =>
+                              setInviteChannelIds((ids) =>
+                                e.target.checked
+                                  ? [...ids, channel.id]
+                                  : ids.filter((id) => id !== channel.id)
+                              )
+                            }
+                          />
+                          <span className="truncate">
+                            {channel.private ? "🔒" : "#"}
+                            {channel.name}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+              )}
             </form>
 
             {invitationNotice && (
@@ -597,12 +688,24 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       </svg>
                     </div>
                     <div className="ml-4 min-w-0">
-                      <h4 className="text-sm font-medium text-gray-900 truncate">
-                        {invitation.email}
-                      </h4>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h4 className="text-sm font-medium text-gray-900 truncate">
+                          {invitation.email}
+                        </h4>
+                        {invitation.role === "guest" && <GuestBadge />}
+                      </div>
                       <p className="text-sm text-gray-500">
                         Invited by {invitation.invited_by_name}
                       </p>
+                      {invitation.role === "guest" &&
+                        invitation.channel_names.length > 0 && (
+                          <p className="text-sm text-gray-500 break-words">
+                            Joins{" "}
+                            {invitation.channel_names
+                              .map((name) => `#${name}`)
+                              .join(", ")}
+                          </p>
+                        )}
                       <p className="text-xs text-gray-400">
                         Sent {formatLongDateTime(invitation.created_at)}
                       </p>
