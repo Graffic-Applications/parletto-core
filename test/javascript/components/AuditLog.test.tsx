@@ -1,0 +1,115 @@
+/**
+ * PCORE-233: Organization settings → Audit log lists the events newest first
+ * as "<actor> <what happened>" and loads older pages with the cursor.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  OrganizationSettingsAuditLogPage,
+  describeAuditEvent,
+} from "../../../app/javascript/react/components/pages/OrganizationSettingsAuditLogPage";
+import { auditEventsService } from "../../../app/javascript/react/lib/services/auditEvents";
+import { AuditEvent } from "../../../app/javascript/react/types";
+
+jest.mock("../../../app/javascript/react/lib/services/auditEvents", () => ({
+  auditEventsService: { list: jest.fn() },
+}));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const listMock = auditEventsService.list as jest.Mock;
+
+const event = (id: number, overrides: Partial<AuditEvent> = {}): AuditEvent => ({
+  id,
+  action: "member_removed",
+  actor: { id: 1, name: "Ada" },
+  target: { type: "User", id: 100 + id, name: `Member ${id}` },
+  metadata: {},
+  created_at: new Date().toISOString(),
+  ...overrides,
+});
+
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+describe("describeAuditEvent", () => {
+  it.each<[Partial<AuditEvent>, string]>([
+    [{ action: "member_joined", metadata: { via: "invitation" } }, "joined through an invitation"],
+    [{ action: "member_joined", metadata: { via: "link" } }, "joined through an invite link"],
+    [{ action: "member_left" }, "left the organization"],
+    [{ action: "member_left", metadata: { account_deleted: true } }, "left by deleting their account"],
+    [{ action: "member_removed" }, "removed Member 1"],
+    [{ action: "member_role_changed", metadata: { from: "member", to: "owner" } }, "made Member 1 an admin"],
+    [{ action: "member_role_changed", metadata: { from: "owner", to: "member" } }, "made Member 1 a member"],
+    [{ action: "channel_created", metadata: { name: "launch", private: false } }, "created #launch"],
+    [{ action: "channel_archived", metadata: { name: "secret", private: true } }, "archived 🔒secret"],
+    [{ action: "channel_deleted", metadata: { name: "old" } }, "deleted #old"],
+  ])("%o reads as %s", (overrides, text) => {
+    expect(describeAuditEvent(event(1, overrides))).toBe(text);
+  });
+});
+
+describe("OrganizationSettingsAuditLogPage", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const render = async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/organizations/7/settings/audit-log"]}>
+          <Routes>
+            <Route
+              path="/organizations/:organizationId/settings/audit-log"
+              element={<OrganizationSettingsAuditLogPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      );
+    });
+    await flush();
+  };
+
+  const loadOlderButton = () =>
+    Array.from(container.querySelectorAll("button")).find((b) => /Load older|Loading/.test(b.textContent || ""));
+  const rows = () => container.querySelectorAll("ul[aria-label='Audit log'] li");
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    listMock.mockReset();
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("shows the title and entries, and loads older pages until exhausted", async () => {
+    listMock
+      .mockResolvedValueOnce({ audit_events: [event(3), event(2)], has_more: true, next_before: "cursor-1" })
+      .mockResolvedValueOnce({ audit_events: [event(1)], has_more: false, next_before: null });
+    await render();
+
+    expect(container.textContent).toContain("Audit log");
+    expect(listMock).toHaveBeenCalledWith();
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0].textContent).toContain("Ada removed Member 3");
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+
+    expect(listMock).toHaveBeenLastCalledWith("cursor-1");
+    expect(rows()).toHaveLength(3);
+    expect(rows()[2].textContent).toContain("Ada removed Member 1");
+    expect(loadOlderButton()).toBeUndefined();
+  });
+
+  it("says so when nothing has happened yet", async () => {
+    listMock.mockResolvedValueOnce({ audit_events: [], has_more: false, next_before: null });
+    await render();
+
+    expect(container.textContent).toContain("Nothing has happened yet.");
+    expect(loadOlderButton()).toBeUndefined();
+  });
+});
