@@ -56,6 +56,9 @@
     data-signup-invitation-email="<%= @signup_invitation.email %>"
     data-signup-invitation-organization="<%= @signup_invitation.organization.name %>"
     <% end %>
+    <% if @signup_join_link %>
+    data-signup-join-organization="<%= @signup_join_link.organization.name %>"
+    <% end %>
     data-toast-notice-value="<%= flash[:notice] %>"
     data-toast-alert-value="<%= flash[:alert] || flash[:danger] %>">
     <div id="react-root"></div>
