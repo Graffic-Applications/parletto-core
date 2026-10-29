@@ -49,6 +49,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_081241) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "audit_events", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "actor_id", null: false
+    t.string "action", null: false
+    t.string "target_type"
+    t.bigint "target_id"
+    t.json "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_audit_events_on_actor_id"
+    t.index ["organization_id", "created_at", "id"], name: "index_audit_events_on_organization_id_and_created_at_and_id"
+  end
+
   create_table "channel_memberships", force: :cascade do |t|
     t.integer "channel_id", null: false
     t.datetime "created_at", null: false
@@ -388,6 +400,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_081241) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "audit_events", "organizations"
+  add_foreign_key "audit_events", "users", column: "actor_id"
   add_foreign_key "channel_memberships", "channels"
   add_foreign_key "channel_memberships", "sidebar_sections", on_delete: :nullify
   add_foreign_key "channel_memberships", "users"

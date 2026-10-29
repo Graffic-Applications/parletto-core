@@ -199,6 +199,7 @@ module Api
 
         if channel.save
           current_user.ensure_membership_in(channel)
+          record_channel_event("channel_created", channel)
 
           if params[:member_ids].present?
             member_ids = Array(params[:member_ids]).map(&:to_i).uniq
@@ -252,6 +253,7 @@ module Api
       def destroy
         if @channel.can_be_deleted_by?(current_user)
           @channel.update!(deleted_at: Time.current)
+          record_channel_event("channel_deleted", @channel)
           render json: { success: true, message: "Channel deleted successfully" }
         else
           render json: { error: "Permission denied" }, status: :forbidden
@@ -261,6 +263,7 @@ module Api
       def archive
         if @channel.can_be_archived_by?(current_user)
           @channel.update!(archived_at: Time.current)
+          record_channel_event("channel_archived", @channel)
           render json: { success: true, message: "Channel archived successfully" }
         else
           render json: { error: "Permission denied" }, status: :forbidden
@@ -373,6 +376,15 @@ module Api
       end
 
       private
+
+      # The audit log keeps the name the channel had at the time (PCORE-233).
+      # DMs are private conversations, not organization structure, so they're left out.
+      def record_channel_event(action, channel)
+        return if channel.dm?
+
+        AuditEvent.record!(organization: current_organization, actor: current_user, action: action,
+          target: channel, metadata: { name: channel.name, private: channel.private_channel? })
+      end
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel

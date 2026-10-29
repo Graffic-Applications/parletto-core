@@ -10,6 +10,8 @@ class Organization < ApplicationRecord
   has_many :sidebar_sections, dependent: :destroy
   # Their images are purged with them (PCORE-239)
   has_many :custom_emojis, dependent: :destroy
+  # PCORE-233
+  has_many :audit_events, dependent: :delete_all
 
   has_one_attached :icon
 
