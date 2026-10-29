@@ -206,7 +206,7 @@ describe("channel bookmarks", () => {
     pressKey("ArrowDown");
     expect(document.activeElement?.textContent?.trim()).toBe("Remove bookmark");
     pressKey("Escape");
-    expect(container.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(options);
 
     act(() => options.click());

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, Link2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -59,8 +60,7 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
     enabled: !!channelId,
     // A 404 means the channel is gone or the user isn't a member, which the
     // channel page shows itself
-    retry: (failureCount, error) =>
-      !isNotFoundError(error) && failureCount < 1,
+    retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 1,
   });
 
   const refresh = useCallback(
@@ -68,7 +68,7 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
       queryClient.invalidateQueries({
         queryKey: channelBookmarksQueryKey(channelId),
       }),
-    [queryClient, channelId]
+    [queryClient, channelId],
   );
 
   useNotificationSubscription((data) => {
@@ -89,7 +89,8 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
   };
 
   // The bar scrolls sideways, which would clip a menu inside it, so the
-  // menu is fixed under its button
+  // menu is fixed under its button, in a portal: the channel column slides
+  // in with a transform, which would carry a fixed menu along
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -102,7 +103,10 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
     if (returnFocus) trigger?.focus();
   }, []);
 
-  const toggleMenu = (bookmark: ChannelBookmark, trigger: HTMLButtonElement) => {
+  const toggleMenu = (
+    bookmark: ChannelBookmark,
+    trigger: HTMLButtonElement,
+  ) => {
     if (menu?.bookmark.id === bookmark.id) {
       setMenu(null);
       return;
@@ -112,7 +116,13 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
       bookmark,
       trigger,
       top: rect.bottom + 4,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8)),
+      left: Math.max(
+        8,
+        Math.min(
+          rect.left,
+          document.documentElement.clientWidth - MENU_WIDTH - 8,
+        ),
+      ),
     });
   };
 
@@ -130,9 +140,11 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
         closeMenu(true);
       } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         const items = Array.from(
-          menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []
+          menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
         );
-        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        const index = items.indexOf(
+          document.activeElement as HTMLButtonElement,
+        );
         const step = event.key === "ArrowDown" ? 1 : -1;
         items[(index + step + items.length) % items.length]?.focus();
         event.preventDefault();
@@ -160,7 +172,7 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
       onScroll={() => menu && closeMenu(false)}
       className="flex items-center gap-1 px-2 md:px-4 py-1 border-b border-gray-200 bg-white overflow-x-auto shrink-0"
     >
-      <ul className="flex items-center gap-1 min-w-0">
+      <ul className="flex items-center gap-1 shrink-0">
         {bookmarks.map((bookmark) => {
           const safe = isSafeBookmarkUrl(bookmark.url);
           return (
@@ -176,7 +188,10 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
                   title={bookmark.url}
                   className={`flex items-center gap-1.5 max-w-[14rem] px-2 py-1 min-h-11 md:min-h-0 text-sm text-gray-700 hover:text-parletto-plum rounded ${FOCUS_RING}`}
                 >
-                  <Link2 className="w-3.5 h-3.5 shrink-0 text-gray-500" aria-hidden />
+                  <Link2
+                    className="w-3.5 h-3.5 shrink-0 text-gray-500"
+                    aria-hidden
+                  />
                   <span className="truncate">{bookmark.title}</span>
                 </a>
               ) : (
@@ -216,42 +231,44 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
           <Plus className="w-4 h-4" />
         </button>
       )}
-      {menu && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={`Bookmark ${menu.bookmark.title}`}
-          style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
-          className="fixed bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              const { bookmark } = menu;
-              setMenu(null);
-              onEdit?.(bookmark);
-            }}
-            className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 focus:bg-gray-100 outline-none transition-colors flex items-center gap-2"
+      {menu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`Bookmark ${menu.bookmark.title}`}
+            style={{ top: menu.top, left: menu.left, width: MENU_WIDTH }}
+            className="fixed bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200"
           >
-            <Pencil className="w-4 h-4" />
-            Edit bookmark
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              const { bookmark } = menu;
-              closeMenu(true);
-              remove(bookmark);
-            }}
-            className="w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 focus:bg-error/10 outline-none transition-colors flex items-center gap-2"
-          >
-            <Trash2 className="w-4 h-4" />
-            Remove bookmark
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const { bookmark } = menu;
+                setMenu(null);
+                onEdit?.(bookmark);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 focus:bg-gray-100 outline-none transition-colors flex items-center gap-2"
+            >
+              <Pencil className="w-4 h-4" />
+              Edit bookmark
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const { bookmark } = menu;
+                closeMenu(true);
+                remove(bookmark);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-error hover:bg-error/10 focus:bg-error/10 outline-none transition-colors flex items-center gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              Remove bookmark
+            </button>
+          </div>,
+          document.body,
+        )}
     </nav>
   );
 };
