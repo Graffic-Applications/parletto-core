@@ -220,4 +220,45 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "system", @user.reload.theme
   end
+
+  # PCORE-240
+  test "the time zone round-trips, shows on message authors, and clears" do
+    get "/api/v1/users/current", as: :json
+    assert_nil response.parsed_body.dig("user", "time_zone")
+
+    patch "/api/v1/users/current", params: { time_zone: "America/Sao_Paulo" }, as: :json
+
+    assert_response :success
+    assert_equal "America/Sao_Paulo", @user.reload.time_zone
+    assert_equal "America/Sao_Paulo", response.parsed_body.dig("user", "time_zone")
+
+    get "/api/v1/users/current", as: :json
+    assert_equal "America/Sao_Paulo", response.parsed_body.dig("user", "time_zone")
+
+    # The user popover reads it from the message's author
+    @organization = create_organization("Time Zone Org")
+    channel = create_channel("time-zones")
+    ChannelMembership.create!(channel: channel, user: @user)
+    message = Message.create!(user: @user, channel: channel, content: "<div>Morning</div>")
+    @created_objects << message
+    log_in_as(@user)
+    get "/api/v1/channels/#{channel.id}/messages", as: :json
+    assert_response :success
+    author = response.parsed_body["messages"].find { |m| m["id"] == message.id }["user"]
+    assert_equal "America/Sao_Paulo", author["time_zone"]
+
+    patch "/api/v1/users/current", params: { time_zone: "" }, as: :json
+    assert_response :success
+    assert_nil @user.reload.time_zone
+  end
+
+  test "an unknown time zone is refused" do
+    @user.update!(time_zone: "Europe/Berlin")
+
+    patch "/api/v1/users/current", params: { time_zone: "Mars/Olympus_Mons" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Time zone is not a known time zone"
+    assert_equal "Europe/Berlin", @user.reload.time_zone
+  end
 end

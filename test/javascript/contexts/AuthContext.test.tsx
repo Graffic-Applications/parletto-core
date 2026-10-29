@@ -9,7 +9,12 @@ import { usersService } from "../../../app/javascript/react/lib/services/users";
 import { ApiError } from "../../../app/javascript/react/lib/api";
 
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
-  usersService: { current: jest.fn() },
+  usersService: { current: jest.fn(), update: jest.fn() },
+}));
+
+// Never the host's zone (PCORE-240)
+jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
+  browserTimeZone: () => "Asia/Tokyo",
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/assetAuth", () => ({
@@ -43,6 +48,7 @@ describe("AuthProvider", () => {
 
   beforeEach(() => {
     current.mockReset();
+    (usersService.update as jest.Mock).mockReset();
     consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -95,5 +101,37 @@ describe("AuthProvider", () => {
 
     expect(current).toHaveBeenCalledTimes(1);
     expect(state()).toBe("Ana");
+  });
+
+  // PCORE-240
+  describe("time zone", () => {
+    const update = () => usersService.update as jest.Mock;
+    const serverUser = (time_zone: string | null) => ({
+      id: 1,
+      name: "Ana",
+      email: "ana@example.com",
+      time_zone,
+      created_at: "2026-10-29T10:00:00Z",
+      updated_at: "2026-10-29T10:00:00Z",
+    });
+
+    it("saves the browser's zone silently when none is set", async () => {
+      current.mockResolvedValue({ user: serverUser(null) });
+      update().mockResolvedValue({ success: true, user: serverUser("Asia/Tokyo") });
+
+      await render();
+
+      expect(update()).toHaveBeenCalledTimes(1);
+      expect(update()).toHaveBeenCalledWith({ time_zone: "Asia/Tokyo" });
+    });
+
+    it("leaves a saved zone alone", async () => {
+      current.mockResolvedValue({ user: serverUser("Europe/Berlin") });
+
+      await render();
+
+      expect(state()).toBe("Ana");
+      expect(update()).not.toHaveBeenCalled();
+    });
   });
 });

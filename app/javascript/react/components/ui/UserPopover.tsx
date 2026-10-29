@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { OnlineDot } from "./OnlineDot";
 import { StatusEmoji } from "./StatusEmoji";
 import { channelsService } from "../../lib/services/channels";
+import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
 interface UserPopoverProps {
   user: User;
@@ -24,6 +25,13 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
   const { user: currentUser } = useAuth();
   const { isOnline, statusFor } = usePresence();
   const status = statusFor(user.id);
+  // Their clock (PCORE-240), ticking while the popover is open
+  const [now, setNow] = useState(() => new Date());
+  const localTime = localTimeLine(
+    user.time_zone,
+    currentUser?.time_zone ?? browserTimeZone(),
+    now
+  );
 
   // Don't show popover for current user
   const isCurrentUser = currentUser?.id === user.id;
@@ -116,6 +124,13 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
       setIsVisible(false);
     }
   };
+
+  useEffect(() => {
+    if (!isVisible) return;
+    setNow(new Date());
+    const interval = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(interval);
+  }, [isVisible]);
 
   // Calculate popover position
   useEffect(() => {
@@ -213,6 +228,14 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
               {user.description && (
                 <div className="text-gray-600 text-xs mt-1 line-clamp-2">
                   {user.description}
+                </div>
+              )}
+              {localTime && (
+                <div
+                  className="text-gray-600 text-xs mt-1"
+                  data-testid="user-popover-local-time"
+                >
+                  {localTime}
                 </div>
               )}
             </div>

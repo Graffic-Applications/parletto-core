@@ -115,7 +115,9 @@ class MessagePresenter
     attrs = {
       id: message.user.id,
       name: message.user.name,
-      email: message.user.email
+      email: message.user.email,
+      # The user popover's local time (PCORE-240)
+      time_zone: message.user.time_zone
     }
 
     if options[:include_photo_url]
