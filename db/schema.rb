@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_042000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_050000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -354,6 +354,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_042000) do
     t.string "status_text"
     t.datetime "status_expires_at"
     t.datetime "notifications_paused_until"
+    t.string "theme", default: "system", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

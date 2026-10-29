@@ -1,3 +1,4 @@
+import type { ThemePreference } from '../utils/theme';
 import api from '../api';
 
 export interface User {
@@ -8,6 +9,7 @@ export interface User {
   photo_url?: string;
   show_link_previews?: boolean;
   presence_visible?: boolean;
+  theme?: ThemePreference;
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
@@ -26,6 +28,7 @@ export const usersService = {
     description?: string;
     show_link_previews?: boolean;
     presence_visible?: boolean;
+  theme?: ThemePreference;
     // Custom status (PCORE-213); null clears
     status_emoji?: string | null;
     status_text?: string | null;

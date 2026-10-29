@@ -51,6 +51,11 @@ class User < ApplicationRecord
 
   normalizes :email, with: ->(e) { e.strip.downcase }
 
+  # Light, Dark or Match system (PCORE-232). The React layout puts the
+  # "dark" class on <html> before first paint.
+  THEMES = %w[light dark system].freeze
+  validates :theme, inclusion: { in: THEMES }
+
   after_update_commit :broadcast_notifications_paused, if: :saved_change_to_notifications_paused_until?
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?

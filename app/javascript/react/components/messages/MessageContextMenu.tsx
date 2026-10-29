@@ -22,7 +22,8 @@ import {
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
-import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
@@ -56,6 +57,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onThreadMuteChange,
   onMarkUnread,
 }) => {
+  const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -268,6 +270,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               onClick={(e) => e.stopPropagation()}
             >
               <EmojiPicker
+                theme={emojiTheme}
                 onEmojiClick={handleEmojiClick}
                 autoFocusSearch={false}
                 skinTonesDisabled

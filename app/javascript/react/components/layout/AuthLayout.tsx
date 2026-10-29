@@ -46,7 +46,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-white/5"
+          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#fff]/5"
         />
         <div
           aria-hidden="true"
@@ -65,7 +65,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           <ul className="mt-10 space-y-6">
             {FEATURES.map(({ icon: Icon, title: featureTitle, body }) => (
               <li key={featureTitle} className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#fff]/10">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div>

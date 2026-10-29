@@ -30,6 +30,7 @@ Rails.application.routes.draw do
   post "user/settings/photo", to: "user_settings#upload_photo", as: "user_settings_photo_upload"
   get "user/settings/notifications", to: "user_settings#notifications", as: "user_settings_notifications"
   get "user/settings/about", to: "user_settings#index", as: "user_settings_about"
+  get "user/settings/appearance", to: "user_settings#index", as: "user_settings_appearance"
 
   # Onboarding routes
   namespace :onboarding do
