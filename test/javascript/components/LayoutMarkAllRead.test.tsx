@@ -125,10 +125,14 @@ describe("Mark all as read", () => {
     );
   };
 
+  // The channel and DM rows' badges; the Unreads row has the total (PCORE-235)
   const badges = () =>
-    Array.from(container.querySelectorAll("nav a .bg-parletto-plum")).map((badge) =>
-      badge.textContent?.trim()
-    );
+    Array.from(
+      container.querySelectorAll('nav a:not([href$="/unreads"]) .bg-parletto-plum')
+    ).map((badge) => badge.textContent?.trim());
+
+  const unreadsBadge = () =>
+    container.querySelector('nav a[href$="/unreads"] .bg-parletto-plum')?.textContent?.trim();
 
   const markAllReadButtons = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
@@ -164,11 +168,13 @@ describe("Mark all as read", () => {
     await render();
     receiveUnread({ 11: 3, 12: 2, 21: 1 }, { 7: 6 });
     expect(badges()).toEqual(["3 unread messages", "2 unread messages", "1 unread message"]);
+    expect(unreadsBadge()).toBe("6 unread messages");
 
     await pressShiftEscape();
 
     expect(markAllRead).toHaveBeenCalledWith(7);
     expect(badges()).toEqual([]);
+    expect(unreadsBadge()).toBeUndefined();
     expect(markAllReadButtons()).toHaveLength(0);
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="status"]')?.textContent).toBe("All caught up");
