@@ -49,6 +49,10 @@ class UserGroupMentionsTest < ApplicationSystemTestCase
       page.driver.browser.action.click(option.native).send_keys("please").perform
     end
     assert_no_selector "[role='listbox']"
+    # Trix's document, before sending: a wrong caret shows up here. (The
+    # rendered text looked right even when the document had "￼p\nlease".)
+    assert_equal "Review \u{FFFC} please\n",
+      page.evaluate_script("arguments[0].editor.getDocument().toString()", composer)
 
     composer.send_keys(:enter)
 
