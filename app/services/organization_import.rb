@@ -256,6 +256,7 @@ class OrganizationImport
       kind: kind,
       description: exported_channel["description"].to_s.truncate(250).presence,
       archived_at: time(exported_channel["archived_at"]),
+      only_owners_can_post: exported_channel["only_owners_can_post"] == true,
       created_at: time(exported_channel["created_at"]) || Time.current
     )
     @channels_created += 1

@@ -11,6 +11,9 @@ class Channel < ApplicationRecord
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
+  # The error for a message refused by postable_by? (PCORE-248)
+  ONLY_OWNERS_CAN_POST_ERROR = "Only organization owners can post in this channel."
+
   # Names are free text. Surrounding spaces are dropped and inner runs of
   # whitespace become one space, so "Release  planning" and "Release planning"
   # are the same name.
@@ -29,6 +32,7 @@ class Channel < ApplicationRecord
                                  message: "is already used by another channel in this organization" },
                    unless: -> { dm? || deleted? }
   validate :general_name_unchanged, on: :update, if: :name_changed?
+  validates :only_owners_can_post, absence: { message: "can't be turned on in a direct message" }, if: :dm?
 
   # A deleted channel can't come back, so its incoming webhooks go with it (PCORE-229)
   after_update_commit -> { incoming_webhooks.destroy_all }, if: -> { saved_change_to_deleted_at? && deleted? }
@@ -149,6 +153,23 @@ class Channel < ApplicationRecord
   # Same as editing, except General keeps its name (see general_name_unchanged)
   def can_be_renamed_by?(user)
     can_be_edited_by?(user) && !general?
+  end
+
+  # Announcement channels (PCORE-248): with only_owners_can_post, only
+  # organization owners post to the channel timeline. Everyone else can still
+  # react and reply in threads. Incoming webhooks post regardless.
+  def postable_by?(user)
+    return false unless user
+    return true unless only_owners_can_post?
+
+    user.owner_of?(organization)
+  end
+
+  # Only organization owners turn it on or off, and never in a DM
+  def posting_restriction_editable_by?(user)
+    return false unless user
+
+    !dm? && user.owner_of?(organization)
   end
 
   # Check if channel is archived

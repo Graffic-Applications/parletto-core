@@ -227,8 +227,21 @@ module Api
         attributes = channel_params.compact_blank
         attributes[:description] = channel_params[:description] if channel_params.key?(:description)
 
+        # A boolean, which compacting would drop when false, and checked on its own
+        restriction = channel_params[:only_owners_can_post]
+        attributes.delete(:only_owners_can_post)
+
         if (params[:member_ids].present? || attributes.present?) && !@channel.can_be_edited_by?(current_user)
           return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
+        # Announcement channels (PCORE-248): organization owners only
+        unless restriction.nil?
+          unless @channel.posting_restriction_editable_by?(current_user)
+            return render json: { error: "Permission denied" }, status: :forbidden
+          end
+
+          attributes[:only_owners_can_post] = ActiveModel::Type::Boolean.new.cast(restriction) || false
         end
 
         # Handle member additions if provided
@@ -245,7 +258,10 @@ module Api
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
         end
 
-        broadcast_channel_updated(@channel) if @channel.saved_change_to_name? || @channel.saved_change_to_description?
+        if @channel.saved_change_to_name? || @channel.saved_change_to_description? ||
+            @channel.saved_change_to_only_owners_can_post?
+          broadcast_channel_updated(@channel)
+        end
 
         render json: { success: true, channel: channel_json(@channel) }
       end
@@ -395,7 +411,7 @@ module Api
       # so a member-only update has the key but nothing in it. Fetch instead
       # of require so that case is just "no channel attributes to change".
       def channel_params
-        params.fetch(:channel, {}).permit(:name, :description)
+        params.fetch(:channel, {}).permit(:name, :description, :only_owners_can_post)
       end
 
       def channel_json(channel, membership: nil, include_dm_display_name: false, include_members: false)
@@ -412,6 +428,8 @@ module Api
           name: channel.name,
           description: channel.description,
           kind: kind_string,
+          # Announcement channel (PCORE-248): only organization owners post
+          only_owners_can_post: channel.only_owners_can_post,
           organization_id: channel.organization_id,
           archived: channel.archived?,
           archived_at: channel.archived_at&.iso8601,
@@ -578,6 +596,7 @@ module Api
             channel_name: channel.name,
             channel_description: channel.description,
             channel_kind: channel.kind,
+            only_owners_can_post: channel.only_owners_can_post,
             organization_id: channel.organization_id
           }
         )

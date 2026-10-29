@@ -144,12 +144,16 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // Also notify subscribers
         notifySubscribers(data);
       } else if (data.type === "channel_updated") {
-        // A channel was renamed or got a new topic: refresh the sidebar and
-        // patch both into an open channel header (patched rather than
-        // refetched, so its messages aren't reloaded)
+        // A channel was renamed, got a new topic or changed who can post:
+        // refresh the sidebar and patch them into an open channel (patched
+        // rather than refetched, so its messages aren't reloaded)
         queryClient.invalidateQueries({ queryKey: ["channels"] });
         queryClient.setQueryData<{
-          channel: { name: string; description?: string | null };
+          channel: {
+            name: string;
+            description?: string | null;
+            only_owners_can_post?: boolean;
+          };
         }>(["channel", data.channel_id], (current) =>
           current && data.channel_name
             ? {
@@ -159,6 +163,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
                   name: data.channel_name,
                   ...("channel_description" in data && {
                     description: data.channel_description ?? null,
+                  }),
+                  // Swaps the composer and the owners-only notice (PCORE-248)
+                  ...("only_owners_can_post" in data && {
+                    only_owners_can_post: !!data.only_owners_can_post,
                   }),
                 },
               }

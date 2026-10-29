@@ -118,6 +118,7 @@ class OrganizationExport
         kind: channel.kind,
         private: !channel.public_channel?,
         archived_at: channel.archived_at,
+        only_owners_can_post: channel.only_owners_can_post,
         created_at: channel.created_at
       }
       data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?
