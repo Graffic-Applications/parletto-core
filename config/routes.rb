@@ -215,6 +215,8 @@ Rails.application.routes.draw do
       resources :custom_emojis, only: [ :index, :create, :destroy ]
       # Public channels every new member joins, owners only (PCORE-247)
       resources :default_channels, only: [ :index, :update ]
+      # How long the current organization keeps messages, owners only (PCORE-249)
+      resource :message_retention, only: [ :show, :update ], controller: "message_retention"
       # The current organization's audit log, owners only (PCORE-233)
       get "audit_events", to: "audit_events#index"
       get "dashboard", to: "dashboard#show"

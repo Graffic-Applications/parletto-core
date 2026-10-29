@@ -12,6 +12,23 @@ class OrganizationTest < ActiveSupport::TestCase
     assert org.valid?
   end
 
+  test "message retention is off by default and only 30, 90 or 365 days (PCORE-249)" do
+    org = Organization.new(name: "Retention Org")
+    assert_nil org.message_retention_days
+    assert org.valid?
+
+    [ 30, 90, 365 ].each do |days|
+      org.message_retention_days = days
+      assert org.valid?, "#{days} days should be valid"
+    end
+
+    [ 0, 7, 31, -30 ].each do |days|
+      org.message_retention_days = days
+      assert_not org.valid?, "#{days} days should be invalid"
+      assert org.errors[:message_retention_days].any?
+    end
+  end
+
   test "should require name" do
     org = Organization.new
     assert_not org.valid?

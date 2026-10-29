@@ -158,6 +158,30 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not target_channel("Release planning").default_for_new_members
   end
 
+  test "the message retention comes across when the organization has none, and never shortens its own (PCORE-249)" do
+    @source.update!(message_retention_days: 90)
+    write_export { |export| export }
+
+    result = import
+    assert_equal 90, @target.reload.message_retention_days
+    assert_includes result.summary, "Message retention set to 90 days from the export"
+
+    @source.update!(message_retention_days: 30)
+    write_export { |export| export }
+    result = import
+    assert_equal 90, @target.reload.message_retention_days
+    assert_not_includes result.summary, "Message retention"
+  end
+
+  test "an export without a retention, or with an unknown one, keeps messages forever (PCORE-249)" do
+    import
+    assert_nil @target.reload.message_retention_days
+
+    write_export { |export| export["organization"]["message_retention_days"] = 7; export }
+    import
+    assert_nil @target.reload.message_retention_days
+  end
+
   test "a second run adds nothing" do
     import
 

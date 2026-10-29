@@ -36,14 +36,18 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `archived ${channelLabel(event)}`;
     case "channel_deleted":
       return `deleted ${channelLabel(event)}`;
+    case "message_retention_changed":
+      return typeof event.metadata.to === "number"
+        ? `set message retention to ${event.metadata.to} days`
+        : "set messages to be kept forever";
     default:
       return event.action;
   }
 };
 
 // Organization settings → Audit log (PCORE-233), for admins: who joined, left,
-// was removed or changed role, and channel create, archive and delete,
-// newest first
+// was removed or changed role, channel create, archive and delete, and
+// message retention changes, newest first
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

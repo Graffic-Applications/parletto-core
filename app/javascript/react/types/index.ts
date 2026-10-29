@@ -331,7 +331,8 @@ export type AuditEventAction =
   | "member_role_changed"
   | "channel_created"
   | "channel_archived"
-  | "channel_deleted";
+  | "channel_deleted"
+  | "message_retention_changed";
 
 export interface AuditEvent {
   id: number;
@@ -341,8 +342,9 @@ export interface AuditEvent {
   metadata: {
     via?: "invitation" | "link";
     account_deleted?: boolean;
-    from?: string;
-    to?: string;
+    // Roles, or retention days with null for forever (PCORE-249)
+    from?: string | number | null;
+    to?: string | number | null;
     name?: string;
     private?: boolean;
   };
