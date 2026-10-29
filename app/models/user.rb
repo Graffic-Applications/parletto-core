@@ -30,6 +30,7 @@ class User < ApplicationRecord
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :user_group_memberships, dependent: :delete_all
+  has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
@@ -127,6 +128,8 @@ class User < ApplicationRecord
       saved_messages.destroy_all
       message_reminders.destroy_all
       scheduled_messages.destroy_all
+      # Their webhooks would go on posting under their name (PCORE-229)
+      created_incoming_webhooks.destroy_all
       photo.purge if photo.attached?
 
       random_password = SecureRandom.base58(48)

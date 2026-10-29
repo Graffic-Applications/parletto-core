@@ -12,7 +12,7 @@ class MessageEditService
 
   def update
     # Verify user owns the message
-    unless @message.user_id == @user.id
+    unless @message.user_id == @user.id && !@message.app_message?
       return Result.new(success: false, error: "You can only edit your own messages.")
     end
 

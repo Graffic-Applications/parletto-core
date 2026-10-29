@@ -68,12 +68,15 @@ export interface Channel {
 export interface Message {
   id: number;
   content: string;
-  user_id: number;
+  // Null for a message posted by an incoming webhook (PCORE-229)
+  user_id: number | null;
   channel_id: number;
   thread_root_id?: number;
   created_at: string;
   updated_at: string;
-  user?: User;
+  user?: User | null;
+  // The incoming webhook that posted it, shown with an APP badge (PCORE-229)
+  app?: { name: string } | null;
   reactions?: Array<{
     emoji: string;
     users: Array<{ id: number; name: string }>;
@@ -247,6 +250,18 @@ export interface UserGroup {
   name: string;
   member_ids: number[];
   member_count: number;
+}
+
+/** Posts plain text into one channel from a secret URL (PCORE-229) */
+export interface IncomingWebhook {
+  id: number;
+  name: string;
+  channel: { id: number; name: string };
+  created_by: { id: number; name: string };
+  created_at: string;
+  last_used_at: string | null;
+  // Only in the create response: the token isn't stored
+  url?: string;
 }
 
 // A shareable invite link (PCORE-231). url is only in the create response:

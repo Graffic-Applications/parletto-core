@@ -155,8 +155,12 @@ class Message < ApplicationRecord
       .order(created_at: :desc, id: :desc)
     results = results.matching_text(text) if text.present?
     if author_prefix.present?
-      results = results.joins(:user)
-        .where("LOWER(users.name) LIKE LOWER(?) ESCAPE '\\'", "#{sanitize_sql_like(author_prefix)}%")
+      # An app message's author is its app name, not the webhook's creator
+      results = results.joins(:user).where(
+        "(messages.app_name IS NULL AND LOWER(users.name) LIKE LOWER(:prefix) ESCAPE '\\') OR " \
+        "LOWER(messages.app_name) LIKE LOWER(:prefix) ESCAPE '\\'",
+        prefix: "#{sanitize_sql_like(author_prefix)}%"
+      )
     end
     zone = time_zone || ActiveSupport::TimeZone["UTC"]
     results = results.where(messages: { created_at: ...sent_before.in_time_zone(zone) }) if sent_before
@@ -185,6 +189,26 @@ class Message < ApplicationRecord
 
   def forward?
     forwarded_message_id.present?
+  end
+
+  # Posted by an incoming webhook (PCORE-229): shown under the webhook's name,
+  # as nobody's own message, though user_id holds the webhook's creator
+  def app_message?
+    app_name.present?
+  end
+
+  # The user who wrote it, or nil for an app message
+  def author
+    app_message? ? nil : user
+  end
+
+  def author_name
+    app_message? ? app_name : user.name
+  end
+
+  # { id:, name: } for search results, cards and the like; id is nil for an app
+  def author_summary
+    { id: author&.id, name: author_name }
   end
 
   # Whether +user+ can read this message: it isn't deleted and they are a
