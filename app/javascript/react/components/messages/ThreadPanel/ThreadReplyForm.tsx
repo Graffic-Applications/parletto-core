@@ -35,7 +35,8 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
   const { clearDraft } = useDraft(
     draftKey(organizationId, "thread", rootMessageId),
-    formRef
+    formRef,
+    channelId
   );
   useEditLastOnArrowUp(formRef, onEditLast);
   const typingUsers = useTypingIndicator({
