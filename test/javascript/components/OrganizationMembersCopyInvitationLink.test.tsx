@@ -21,6 +21,10 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   organizationsService: { getMembers: jest.fn(), inviteMember: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/lib/services/joinLinks", () => ({
+  joinLinksService: { list: jest.fn().mockResolvedValue({ success: true, join_links: [] }) },
+}));
+
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Owner" } }),
 }));

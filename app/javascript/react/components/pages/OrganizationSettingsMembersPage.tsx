@@ -8,6 +8,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
+import { InviteLinksSection } from "../forms/InviteLinksSection";
 
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -399,6 +400,8 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        <InviteLinksSection />
 
         {/* Current Members */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">

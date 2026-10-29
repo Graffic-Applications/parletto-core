@@ -20,6 +20,10 @@ Rails.application.routes.draw do
   get "users/new", to: redirect(path: "/signup", status: 301)
   resources :users, only: [ :create ]
 
+  # Shareable invite links (PCORE-231): anyone with the link joins the organization
+  get "join/:token", to: "join_links#show", as: :join_link
+  post "join/:token", to: "join_links#create"
+
   # User Settings
   get "user/settings", to: "user_settings#index", as: "user_settings"
   patch "user/settings", to: "user_settings#update"
@@ -183,6 +187,8 @@ Rails.application.routes.draw do
       get "messages/search", to: "message_search#index", as: :message_search
       # "@designers" (PCORE-223); the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
+      # Shareable invite links of the current organization, owners only (PCORE-231)
+      resources :join_links, only: [ :index, :create, :destroy ]
       get "dashboard", to: "dashboard#show"
     end
   end
