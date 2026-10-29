@@ -7,10 +7,14 @@ import ChannelName from "../ui/ChannelName";
 import { MessageCircle } from "lucide-react";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
 import { messagePath } from "../../lib/utils/messageLinks";
+import { highlightKeywords } from "../../lib/utils/keywordHighlight";
+import { useAuth } from "../../contexts/AuthContext";
 
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
+  // Notification keywords are marked, as in the channel (PCORE-253)
+  const keywords = useAuth().user?.notification_keywords;
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
@@ -140,7 +144,9 @@ export const MentionsPage: React.FC = () => {
                     </div>
                     <div
                       className="text-gray-800 text-sm line-clamp-2"
-                      dangerouslySetInnerHTML={{ __html: message.content }}
+                      dangerouslySetInnerHTML={{
+                        __html: highlightKeywords(message.content, keywords),
+                      }}
                     />
                   </div>
                 </Link>

@@ -206,6 +206,8 @@ Rails.application.routes.draw do
       get "messages/search", to: "message_search#index", as: :message_search
       # "@designers" (PCORE-223); the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
+      # Words that notify the current user like a mention (PCORE-253)
+      resources :notification_keywords, only: [ :index, :create, :destroy ]
       # Private to the current user, in the current organization (PCORE-241)
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
       # Owners only (PCORE-229); the organization is the current one

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_174512) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_181000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -205,6 +205,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_174512) do
     t.index ["forwarded_message_id"], name: "index_messages_on_forwarded_message_id"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
+  end
+
+  create_table "notification_keywords", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "keyword", limit: 40, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "keyword"], name: "index_notification_keywords_on_user_id_and_keyword", unique: true
   end
 
   create_table "organization_invitations", force: :cascade do |t|
@@ -441,6 +449,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_174512) do
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "messages", column: "forwarded_message_id", on_delete: :nullify
   add_foreign_key "messages", "users"
+  add_foreign_key "notification_keywords", "users"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
   add_foreign_key "organization_join_links", "organizations"

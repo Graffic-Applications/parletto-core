@@ -17,6 +17,8 @@ export interface User {
   status_text?: string | null;
   status_expires_at?: string | null;
   notifications_paused_until?: string | null;
+  // Words that notify the user like a mention (PCORE-253), lowercase
+  notification_keywords?: string[];
   can_create_organization?: boolean;
   created_at: string;
   updated_at: string;
