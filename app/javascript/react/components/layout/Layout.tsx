@@ -70,7 +70,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const savedMessages = useSavedMessages();
   const savedCount = savedMessages?.count ?? 0;
   // Unsent composer drafts on this device (PCORE-227)
-  const drafts = useDrafts(currentOrganization?.id);
+  const drafts = useDrafts(user?.id, currentOrganization?.id);
   const channelDraftIds = new Set(
     drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)
   );

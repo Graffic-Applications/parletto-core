@@ -24,6 +24,8 @@ const SEND_LATER_LONG_PRESS_MS = 500;
 interface MessageFormProps {
   channelId: number;
   organizationId: number;
+  /** The signed-in user, whose draft this is; no drafts without one */
+  userId?: number;
   channelArchived?: boolean;
   /** Accessible name for the editor, e.g. "Message #General". */
   ariaLabel?: string;
@@ -40,6 +42,7 @@ interface MessageFormProps {
 export const MessageForm: React.FC<MessageFormProps> = ({
   channelId,
   organizationId,
+  userId,
   channelArchived = false,
   ariaLabel = "Message",
   onMessageSent,
@@ -59,7 +62,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   );
 
   const { clearDraft } = useDraft(
-    channelArchived ? null : draftKey(organizationId, "channel", channelId),
+    channelArchived || !userId
+      ? null
+      : draftKey(userId, organizationId, "channel", channelId),
     formRef,
   );
 

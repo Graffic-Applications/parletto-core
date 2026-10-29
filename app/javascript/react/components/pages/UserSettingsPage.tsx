@@ -7,10 +7,13 @@ import { Bell, Keyboard, User, LogOut } from "lucide-react";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { clearUserDrafts } from "../../lib/utils/drafts";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
+  const { user } = useAuth();
   const isNotificationsPage =
     location.pathname === "/user/settings/notifications";
   const isAboutPage =
@@ -66,6 +69,8 @@ export const UserSettingsPage: React.FC = () => {
           method="post"
           onSubmit={async (e) => {
             e.preventDefault();
+            // The next person on this browser must not see them (PCORE-236)
+            if (user) clearUserDrafts(user.id);
             const formData = new FormData();
             formData.append("_method", "delete");
             formData.append("authenticity_token", getCSRFToken());

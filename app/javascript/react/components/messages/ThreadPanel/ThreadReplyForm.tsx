@@ -14,6 +14,8 @@ interface ThreadReplyFormProps {
   channelId: number;
   rootMessageId: number;
   organizationId: number;
+  /** The signed-in user, whose draft this is; no drafts without one */
+  userId?: number;
   formRef: React.RefObject<HTMLFormElement | null>;
   repliesContainerRef: React.RefObject<HTMLDivElement | null>;
   onReplyAdded: (message: Message) => void;
@@ -26,6 +28,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   channelId,
   rootMessageId,
   organizationId,
+  userId,
   formRef,
   repliesContainerRef,
   onReplyAdded,
@@ -34,7 +37,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
 }) => {
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
   const { clearDraft } = useDraft(
-    draftKey(organizationId, "thread", rootMessageId),
+    userId ? draftKey(userId, organizationId, "thread", rootMessageId) : null,
     formRef,
     channelId
   );

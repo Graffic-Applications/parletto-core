@@ -114,9 +114,9 @@ describe("drafts", () => {
 
   describe("sidebar", () => {
     it("shows a pencil on rows with a draft and counts them on Drafts", async () => {
-      writeDraft("draft:7:channel:4", "<div>Half a thought</div>");
-      writeDraft("draft:7:thread:90", "<div>A reply</div>", 3);
-      writeDraft("draft:8:channel:3", "<div>Other org</div>");
+      writeDraft("draft:1:7:channel:4", "<div>Half a thought</div>");
+      writeDraft("draft:1:7:thread:90", "<div>A reply</div>", 3);
+      writeDraft("draft:1:8:channel:3", "<div>Other org</div>");
       await render(<Layout><span>content</span></Layout>);
 
       expect(marker("random")?.textContent).toBe("Draft");
@@ -134,17 +134,17 @@ describe("drafts", () => {
       expect(marker("Grace")).toBeNull();
       expect(row("Drafts").textContent).toBe("Drafts");
 
-      act(() => writeDraft("draft:7:channel:5", "<div>Hi Grace</div>"));
+      act(() => writeDraft("draft:1:7:channel:5", "<div>Hi Grace</div>"));
       expect(marker("Grace")).not.toBeNull();
       expect(row("Drafts").textContent).toMatch(/1\s*draft$/);
 
-      act(() => writeDraft("draft:7:channel:5", ""));
+      act(() => writeDraft("draft:1:7:channel:5", ""));
       expect(marker("Grace")).toBeNull();
 
       // Another tab: the storage event comes after the change
-      window.localStorage.setItem("draft:7:channel:3", "<div>Elsewhere</div>");
+      window.localStorage.setItem("draft:1:7:channel:3", "<div>Elsewhere</div>");
       act(() => {
-        window.dispatchEvent(new StorageEvent("storage", { key: "draft:7:channel:3" }));
+        window.dispatchEvent(new StorageEvent("storage", { key: "draft:1:7:channel:3" }));
       });
       expect(marker("general")).not.toBeNull();
     });
@@ -154,13 +154,15 @@ describe("drafts", () => {
     it("lists each draft with its conversation, opens it, and discards it", async () => {
       jest.useFakeTimers({ doNotFake: ["setTimeout", "queueMicrotask", "nextTick", "setImmediate"] })
         .setSystemTime(new Date("2026-10-28T12:00:00Z"));
-      writeDraft("draft:7:channel:4", "<div>Half a <em>thought</em></div>");
+      writeDraft("draft:1:7:channel:4", "<div>Half a <em>thought</em></div>");
       jest.setSystemTime(new Date("2026-10-28T12:10:00Z"));
-      writeDraft("draft:7:thread:90", "<div>A reply</div>", 3);
+      writeDraft("draft:1:7:thread:90", "<div>A reply</div>", 3);
       // Saved before drafts had a time or knew a thread's channel
-      window.localStorage.setItem("draft:7:thread:91", "<div>Old reply</div>");
-      window.localStorage.setItem("draft:7:channel:5", "<div>Old DM</div>");
-      writeDraft("draft:8:channel:4", "<div>Other org</div>");
+      window.localStorage.setItem("draft:1:7:thread:91", "<div>Old reply</div>");
+      window.localStorage.setItem("draft:1:7:channel:5", "<div>Old DM</div>");
+      writeDraft("draft:1:8:channel:4", "<div>Other org</div>");
+      // Another user who used this browser (PCORE-236)
+      writeDraft("draft:2:7:channel:4", "<div>Someone else's</div>");
       jest.setSystemTime(new Date("2026-10-28T12:20:00Z"));
 
       await render(<DraftsPage />, "/organizations/7/drafts");
@@ -183,7 +185,7 @@ describe("drafts", () => {
         "button[aria-label='Discard draft in #random']"
       )!;
       act(() => discard.click());
-      expect(window.localStorage.getItem("draft:7:channel:4")).toBeNull();
+      expect(window.localStorage.getItem("draft:1:7:channel:4")).toBeNull();
       expect(container.querySelectorAll("[aria-label='Drafts'] li")).toHaveLength(3);
 
       act(() => container.querySelector<HTMLAnchorElement>("[aria-label='Drafts'] a")!.click());
