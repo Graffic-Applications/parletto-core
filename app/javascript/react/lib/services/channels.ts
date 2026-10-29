@@ -114,7 +114,7 @@ export const channelsService = {
     }),
 
   members: (id: number) =>
-    api.get<Array<{ id: number; name: string; email: string }>>(
+    api.get<Array<{ id: number; name: string; email?: string }>>(
       `/api/v1/channels/${id}/members`
     ),
 
@@ -152,7 +152,7 @@ export const channelsService = {
     ),
 
   dmMembers: () =>
-    api.get<Array<{ id: number; name: string; email: string }>>(
+    api.get<Array<{ id: number; name: string; email?: string }>>(
       "/api/v1/channels/dm_members"
     ),
 

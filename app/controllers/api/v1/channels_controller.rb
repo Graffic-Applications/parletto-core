@@ -102,7 +102,7 @@ module Api
         members = User.joins(:organization_memberships)
                       .where(organization_memberships: { organization_id: current_organization.id })
                       .where.not(id: current_user.id)
-                      .select(:id, :name, :email)
+                      .select(*member_columns)
                       .distinct
                       .order(:name)
         render json: members
@@ -387,11 +387,23 @@ module Api
       end
 
       def members
-        members = @channel.users.where.not(id: current_user.id).select(:id, :name, :email).order(:name)
+        members = @channel.users.where.not(id: current_user.id).select(*member_columns).order(:name)
         render json: members
       end
 
       private
+
+      # Other people's emails go to organization owners only, as in
+      # Settings → Members (PCORE-257)
+      def show_member_emails?
+        return @show_member_emails if defined?(@show_member_emails)
+
+        @show_member_emails = current_user.owner_of?(current_organization)
+      end
+
+      def member_columns
+        show_member_emails? ? %i[id name email] : %i[id name]
+      end
 
       # The audit log keeps the name the channel had at the time (PCORE-233).
       # DMs are private conversations, not organization structure, so they're left out.
@@ -466,11 +478,9 @@ module Api
           # Ensure users are loaded
           channel.users.load if channel.users.loaded? == false
           json[:members] = channel.users.reject { |u| u.id == current_user.id }.sort_by(&:name).map do |user|
-            {
-              id: user.id,
-              name: user.name,
-              email: user.email
-            }
+            member = { id: user.id, name: user.name }
+            member[:email] = user.email if show_member_emails?
+            member
           end
         end
 
