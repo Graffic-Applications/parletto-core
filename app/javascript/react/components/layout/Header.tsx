@@ -14,15 +14,17 @@ import {
   Pin,
   Search,
   Star,
+  Check,
 } from "lucide-react";
-import { Channel } from "../../types";
+import { Channel, NotificationLevel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 
 interface HeaderProps {
   channel: Channel;
-  onToggleMute?: () => void;
+  // Sets the current user's notification level for it (PCORE-228)
+  onSetNotificationLevel?: (level: NotificationLevel) => void;
   onLeave?: () => void;
   onDelete?: () => void;
   onShowMembers?: () => void;
@@ -35,13 +37,27 @@ interface HeaderProps {
   pinnedCount?: number;
   // Opens the sidebar message search with in:<channel> filled in
   onSearchInChannel?: () => void;
-  isMuted?: boolean;
+  notificationLevel?: NotificationLevel;
   // Stars or unstars it for the current user; isStarred fills the star
   onToggleStar?: () => void;
   isStarred?: boolean;
   canDelete?: boolean;
   onBack?: () => void;
 }
+
+const NOTIFICATION_LEVEL_OPTIONS: Array<{
+  level: NotificationLevel;
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  { level: "all", label: "All messages", icon: <Bell className="w-4 h-4" /> },
+  {
+    level: "mentions",
+    label: "Only mentions",
+    icon: <AtSign className="w-4 h-4" />,
+  },
+  { level: "muted", label: "Muted", icon: <BellOff className="w-4 h-4" /> },
+];
 
 const formatDMRecipients = (
   members: Array<{ id: number; name: string }>
@@ -69,7 +85,7 @@ const formatDMRecipients = (
 
 export const Header: React.FC<HeaderProps> = ({
   channel,
-  onToggleMute,
+  onSetNotificationLevel,
   onLeave,
   onDelete,
   onShowMembers,
@@ -79,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
   onShowPinned,
   pinnedCount = 0,
   onSearchInChannel,
-  isMuted = false,
+  notificationLevel = "all",
   onToggleStar,
   isStarred = false,
   canDelete = false,
@@ -237,24 +253,39 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Toggle mute action */}
-          {onToggleMute && (
-            <button
-              onClick={onToggleMute}
-              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+          {/* Notification level (PCORE-228): all messages, only mentions
+              or muted */}
+          {onSetNotificationLevel && (
+            <div
+              role="group"
+              aria-label="Notifications"
+              className="border-y border-gray-100 py-1 my-1"
             >
-              {isMuted ? (
-                <>
-                  <BellOff className="w-4 h-4" />
-                  Unmute channel
-                </>
-              ) : (
-                <>
-                  <Bell className="w-4 h-4" />
-                  Mute channel
-                </>
-              )}
-            </button>
+              <div className="px-4 py-1 text-xs font-medium text-gray-500">
+                Notifications
+              </div>
+              {NOTIFICATION_LEVEL_OPTIONS.map(({ level, label, icon }) => {
+                const selected = notificationLevel === level;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      if (!selected) onSetNotificationLevel(level);
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+                  >
+                    {icon}
+                    <span className="flex-1">{label}</span>
+                    {selected && (
+                      <Check className="w-4 h-4 text-parletto-plum" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           {/* Leave channel action - only for non-DM channels */}

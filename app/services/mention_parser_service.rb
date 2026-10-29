@@ -84,7 +84,7 @@ class MentionParserService
   def create_keyword_mentions(keywords, groups)
     return [] if keywords.empty? && groups.empty?
 
-    memberships = message.channel.channel_memberships.where(muted: false).where.not(user_id: sender_user.id)
+    memberships = message.channel.channel_memberships.unmuted.where.not(user_id: sender_user.id)
     user_ids = memberships.pluck(:user_id)
     unless keywords.include?("channel")
       wanted = keywords.include?("here") ? Presence.online_user_ids(organization) : []

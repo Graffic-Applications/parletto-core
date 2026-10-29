@@ -141,6 +141,7 @@ Rails.application.routes.draw do
           post :join
           delete :leave
           patch :toggle_mute
+          patch :notification_level
           patch :star
           get :members
         end

@@ -40,7 +40,7 @@ module Api
         memberships = current_user.channel_memberships
           .joins(:channel)
           .merge(member_channels)
-          .where(muted: false)
+          .unmuted
           .where("channel_memberships.unread_count > 0")
           .includes(channel: :users)
           .order(Arel.sql("channels.last_message_at DESC NULLS LAST"))

@@ -1,5 +1,10 @@
 import api from "../api";
-import { Channel, ChannelWithMembership, Message } from "../../types";
+import {
+  Channel,
+  ChannelWithMembership,
+  Message,
+  NotificationLevel,
+} from "../../types";
 
 export type ChannelSearchResult = Channel & {
   member_count: number;
@@ -76,10 +81,13 @@ export const channelsService = {
       `/api/v1/channels/${id}/leave`
     ),
 
-  toggleMute: (id: number) =>
-    api.patch<{ success: true; muted: boolean }>(
-      `/api/v1/channels/${id}/toggle_mute`
-    ),
+  // All messages, only mentions or muted, for the current user (PCORE-228)
+  setNotificationLevel: (id: number, level: NotificationLevel) =>
+    api.patch<{
+      success: true;
+      notification_level: NotificationLevel;
+      muted: boolean;
+    }>(`/api/v1/channels/${id}/notification_level`, { level }),
 
   // Stars or unstars it for the current user only (PCORE-221)
   star: (id: number, starred: boolean) =>

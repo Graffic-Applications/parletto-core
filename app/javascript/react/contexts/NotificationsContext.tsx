@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
-import { LinkPreview } from "../types";
+import { LinkPreview, NotificationLevel } from "../types";
 import { messagesService } from "../lib/services/messages";
 
 // Types
@@ -61,6 +61,8 @@ export interface NotificationData {
     users: Array<{ id: number; name: string }>;
   }>;
   link_preview?: LinkPreview | null;
+  // The recipient's notification level for the channel (PCORE-228)
+  notification_level?: NotificationLevel;
   [key: string]: unknown;
 }
 

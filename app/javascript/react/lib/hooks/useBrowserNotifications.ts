@@ -67,6 +67,9 @@ export const useBrowserNotifications = () => {
   const showNewMessageNotification = useCallback(
     (data: NotificationData) => {
       if (!areBrowserNotificationsEnabled()) return;
+      // "Only mentions" (PCORE-228): plain messages count as unread but
+      // don't pop up. Mentions come as type "mention" and still do.
+      if (data.notification_level === "mentions") return;
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
 
