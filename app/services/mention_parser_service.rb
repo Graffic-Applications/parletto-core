@@ -184,10 +184,14 @@ class MentionParserService
     end
   end
 
-  # Step 2: Resolve usernames to User objects
+  # Step 2: Resolve usernames to User objects. A mention doesn't pull a
+  # guest into a channel they weren't added to (PCORE-252), so guests outside
+  # the channel are left out.
   def resolve_users(usernames)
-    users = organization.users.where(name: usernames).to_a
-    users.reject { |user| user == sender_user } # Skip self-mentions
+    users = organization.users.where(name: usernames)
+    outside_guests = organization.organization_memberships.guests
+      .where.not(user_id: message.channel.channel_memberships.select(:user_id)).select(:user_id)
+    users.where.not(id: outside_guests).to_a.reject { |user| user == sender_user } # Skip self-mentions
   end
 
   # Step 3: Create Mention records for resolved users and auto-add to channel if not a member

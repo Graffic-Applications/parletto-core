@@ -2,7 +2,8 @@ module Api
   module V1
     # The People directory (PCORE-255): every active member of the current
     # organization, by name, for any member to browse. ?q= matches the name
-    # or the title. Emails go to owners only, as in Settings → Members.
+    # or the title. Emails go to owners only, as in Settings → Members. Guests
+    # see only the people they share a channel with (PCORE-252).
     # Custom status and presence come from PresenceChannel, not from here.
     class PeopleController < BaseController
       PER_PAGE = 50
@@ -32,8 +33,10 @@ module Api
 
       private
 
+      # A guest sees only the people they share a channel with (PCORE-252)
       def people_scope
         scope = current_organization.users.active
+        scope = scope.where(id: current_user.channel_mates_in(current_organization).select(:id)) if current_user.guest_of?(current_organization)
         query = params[:q].to_s.squish.downcase
         return scope if query.empty?
 
@@ -49,6 +52,8 @@ module Api
           pronouns: user.pronouns,
           description: user.description,
           time_zone: user.time_zone,
+          # The Guest badge (PCORE-252)
+          guest: current_organization.guest_user_ids.include?(user.id),
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil
         }
         json[:email] = user.email if include_email

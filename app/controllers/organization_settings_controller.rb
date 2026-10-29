@@ -166,7 +166,7 @@ class OrganizationSettingsController < ApplicationController
     new_role = params[:role]
 
     # Validate role parameter
-    unless %w[owner member].include?(new_role)
+    unless OrganizationMembership::ROLES.include?(new_role)
       respond_to do |format|
         format.html do
           flash[:alert] = "Invalid role specified."
@@ -190,7 +190,7 @@ class OrganizationSettingsController < ApplicationController
     end
 
     # Prevent downgrading the last owner
-    if membership.owner? && new_role == "member" && @organization.owners.count <= 1
+    if membership.owner? && new_role != "owner" && @organization.owners.count <= 1
       respond_to do |format|
         format.html do
           flash[:alert] = "Cannot remove the last owner from the organization."
@@ -207,13 +207,13 @@ class OrganizationSettingsController < ApplicationController
         AuditEvent.record!(organization: @organization, actor: current_user, action: "member_role_changed",
           target: user, metadata: { from: old_role, to: new_role })
       end
-      role_display = new_role == "owner" ? "admin" : "member"
+      role_display = { "owner" => "admin", "member" => "member", "guest" => "guest" }.fetch(new_role)
       respond_to do |format|
         format.html do
-          flash[:notice] = "#{user.name} has been upgraded to #{role_display}."
+          flash[:notice] = "#{user.name} is now #{role_display.start_with?("a") ? "an" : "a"} #{role_display}."
           redirect_to organization_organization_settings_members_path(@organization)
         end
-        format.json { render json: { success: true, membership: membership, message: "#{user.name} has been upgraded to #{role_display}." } }
+        format.json { render json: { success: true, membership: membership, message: "#{user.name} is now #{role_display.start_with?("a") ? "an" : "a"} #{role_display}." } }
       end
     else
       respond_to do |format|

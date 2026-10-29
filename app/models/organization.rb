@@ -41,6 +41,12 @@ class Organization < ApplicationRecord
     User.where(id: organization_memberships.members.select(:user_id))
   end
 
+  # Ids of the guests (PCORE-252), for the Guest badge. Memoized, so one
+  # query per request however many messages are presented.
+  def guest_user_ids
+    @guest_user_ids ||= organization_memberships.guests.pluck(:user_id).to_set
+  end
+
   def pending_invitations
     organization_invitations.where(accepted_at: nil).where("expires_at > ?", Time.current)
   end

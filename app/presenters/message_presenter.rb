@@ -121,6 +121,8 @@ class MessagePresenter
       # Shown in the user popover (PCORE-244)
       title: message.user.title,
       pronouns: message.user.pronouns,
+      # The Guest badge in the user popover (PCORE-252)
+      guest: organization&.guest_user_ids&.include?(message.user.id) || false,
       # Posted with a bot token (PCORE-254), shown with a BOT badge
       bot: message.user.bot?
     }

@@ -246,6 +246,21 @@ class User < ApplicationRecord
     organization_memberships.exists?(organization: organization)
   end
 
+  # A guest (PCORE-252) sees and joins only the channels they were added to,
+  # can DM only people they share a channel with, and can't create channels
+  def guest_of?(organization)
+    organization_memberships.exists?(organization: organization, role: "guest")
+  end
+
+  # People in a channel or DM with this user in the organization, themselves
+  # included: whom a guest may see and DM
+  def channel_mates_in(organization)
+    shared = ChannelMembership.joins(:channel)
+      .where(channels: { organization_id: organization.id, deleted_at: nil })
+      .where(channel_id: channel_memberships.select(:channel_id))
+    organization.users.where(id: shared.select(:user_id)).or(organization.users.where(id: id))
+  end
+
   private
 
   def broadcast_presence_visibility

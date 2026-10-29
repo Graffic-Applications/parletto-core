@@ -114,7 +114,9 @@ export const channelsService = {
     }),
 
   members: (id: number) =>
-    api.get<Array<{ id: number; name: string; email?: string }>>(
+    api.get<
+      Array<{ id: number; name: string; email?: string; guest?: boolean }>
+    >(
       `/api/v1/channels/${id}/members`
     ),
 
