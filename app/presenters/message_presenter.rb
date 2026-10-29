@@ -115,7 +115,7 @@ class MessagePresenter
     attrs = {
       id: message.user.id,
       name: message.user.name,
-      email: message.user.email,
+      # No email: messages go to every member, also over cable (PCORE-257)
       # The user popover's local time (PCORE-240)
       time_zone: message.user.time_zone,
       # Shown in the user popover (PCORE-244)

@@ -126,6 +126,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Members no longer receive other people's email addresses (PCORE-257). The New DM and Add people pickers (`GET /api/v1/channels/dm_members`), the channel Members list (`GET /api/v1/channels/:id/members`) and a DM's `members` now include `email` for organization owners only, as Settings → Members does. Members search those pickers by name. Message authors (`user` on every message, also sent over Action Cable) no longer carry an email for anyone. Your own email still comes from `GET /api/v1/users/current`.
 - Opening a channel on page load marks it read even when the live connection is slow to open (PCORE-216). The mark-read went out as soon as the channel loaded, and Action Cable silently drops anything sent before the socket is open, so the channel stayed unread, its badge came back and its "New messages" divider showed again on the next visit. Mark-reads now wait for the `NotificationsChannel` subscription to be confirmed.
 - Typing right after the edit dialog opens adds to the end of the message (PCORE-214). The dialog loaded the message text twice, and on a busy machine the second load moved the caret back to the start for a moment, so the first keys went before the text.
 - A composer draft restored after a reload, or after switching channels, now has the caret after its text, so typing adds to the end of the draft (PCORE-210). Before, the caret stayed at the start and new text landed in front of the draft.

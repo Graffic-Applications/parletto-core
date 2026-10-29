@@ -36,7 +36,7 @@ export interface MessageNotification {
   user?: {
     id: number;
     name: string;
-    email: string;
+    email?: string;
   };
   reply_count?: number;
 }
