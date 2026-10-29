@@ -5,7 +5,7 @@
 # Members are matched by email; missing ones get an account with the exported
 # name, title and pronouns and a random password; existing accounts keep
 # theirs. Exported owners join as members unless keep_owners is set, and both
-# lists are in the summary. Someone who is already
+# lists are in the summary. Guests join as guests (PCORE-252). Someone who is already
 # a member keeps their role. Messages by people who are not in the export's
 # member list (deleted accounts, people who left) post as one "Parletto import"
 # placeholder per organization, which can't sign in.
@@ -169,7 +169,8 @@ class OrganizationImport
 
   def add_to_organization(user, exported_role)
     owner = exported_role == "owner"
-    role = owner && @keep_owners ? "owner" : "member"
+    # A guest stays a guest (PCORE-252), so the import never opens every channel to them
+    role = exported_role == "guest" ? "guest" : (owner && @keep_owners ? "owner" : "member")
     membership = @organization.organization_memberships.find_or_create_by!(user: user) { |m| m.role = role }
     return unless owner
 

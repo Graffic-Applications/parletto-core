@@ -11,6 +11,8 @@ module Api
       # show is the preview too (PCORE-258): a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
+      # Guests (PCORE-252) are added to channels; they don't make them
+      before_action :forbid_guests, only: [ :create ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -54,6 +56,9 @@ module Api
           # The forward dialog (PCORE-222): only channels the user can post
           # in, private ones included, and no archived ones
           all_channels.not_archived.where(id: user_member_channel_ids.to_a)
+        elsif current_user_guest?
+          # The browser shows a guest only the channels they were added to (PCORE-252)
+          all_channels.where(id: user_member_channel_ids.to_a)
         else
           all_channels.where.not(kind: Channel.kinds[:private_channel])
         end
@@ -101,9 +106,7 @@ module Api
       end
 
       def dm_members
-        members = User.joins(:organization_memberships)
-                      .where(organization_memberships: { organization_id: current_organization.id })
-                      .where.not(id: current_user.id)
+        members = dm_candidates.where.not(id: current_user.id)
                       .select(*member_columns)
                       .distinct
                       .order(:name)
@@ -145,6 +148,10 @@ module Api
         validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
         if validated_member_ids != member_ids.sort
           return render json: { errors: [ "Invalid members" ] }, status: :unprocessable_entity
+        end
+        # A guest DMs only people they share a channel with (PCORE-252)
+        if dm_candidates.where(id: member_ids).count != member_ids.size
+          return render json: { errors: [ "Guests can only message people they share a channel with" ] }, status: :forbidden
         end
 
         channel = Channel.find_or_create_dm(member_ids, current_organization)
@@ -306,9 +313,9 @@ module Api
 
       def join
         # Only public channels are open to self-join. DMs and private channels
-        # need an invite. Archived public channels stay joinable because
-        # channel search offers them.
-        unless @channel.public_channel?
+        # need an invite, and so does every channel for a guest (PCORE-252).
+        # Archived public channels stay joinable because channel search offers them.
+        if !@channel.public_channel? || (current_user_guest? && !@channel.channel_memberships.exists?(user: current_user))
           return render json: { error: "Permission denied" }, status: :forbidden
         end
 
@@ -393,7 +400,8 @@ module Api
 
       def members
         members = @channel.users.where.not(id: current_user.id).select(*member_columns).order(:name)
-        render json: members
+        # With the Guest badge (PCORE-252)
+        render json: members.map { |member| member.as_json.merge(guest: current_organization.guest_user_ids.include?(member.id)) }
       end
 
       private
@@ -404,6 +412,14 @@ module Api
         return @show_member_emails if defined?(@show_member_emails)
 
         @show_member_emails = current_user.owner_of?(current_organization)
+      end
+
+      # Whom the current user may start a DM with: the organization, or for a
+      # guest only the people they share a channel with (PCORE-252)
+      def dm_candidates
+        return current_user.channel_mates_in(current_organization) if current_user_guest?
+
+        current_organization.users
       end
 
       def member_columns

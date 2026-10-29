@@ -3,7 +3,8 @@ require "test_helper"
 # PCORE-258: a public channel can be read before joining it. Its page, messages,
 # threads, pins and bookmarks are open to every member of the organization;
 # posting, replying, reacting and the other changes stay members only.
-# Private channels and DMs keep 404ing for non-members.
+# Private channels and DMs keep 404ing for non-members, and so does every
+# channel a guest (PCORE-252) wasn't added to.
 class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -94,6 +95,34 @@ class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
       assert_response :not_found, path
       assert_not_includes response.body, "secret", path
     end
+  end
+
+  test "a guest can't preview a public channel they weren't added to (PCORE-252)" do
+    guest = create_user("preview-api-guest@example.com", "Preview Guest")
+    OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")
+    Pin.create!(message: @message, channel: @channel, pinned_by: @author)
+    @channel.channel_bookmarks.create!(title: "Board", url: "https://example.com/board", created_by: @author)
+    Message.create!(user: @author, channel: @channel, thread_root: @message, content: "<div>A reply</div>")
+    log_in_as guest
+
+    [
+      "/api/v1/channels/#{@channel.id}",
+      "/api/v1/channels/#{@channel.id}/messages",
+      "/api/v1/channels/#{@channel.id}/messages?around=#{@message.id}",
+      "/api/v1/channels/#{@channel.id}/messages/#{@message.id}/thread",
+      "/api/v1/channels/#{@channel.id}/pins",
+      "/api/v1/channels/#{@channel.id}/bookmarks"
+    ].each do |path|
+      get path, as: :json
+      assert_response :not_found, path
+      assert_not_includes response.body, "Open to everyone", path
+    end
+
+    # Once added, the guest reads it like any member
+    ChannelMembership.create!(user: guest, channel: @channel)
+    get "/api/v1/channels/#{@channel.id}", as: :json
+    assert_response :success
+    assert_equal true, response.parsed_body.dig("channel", "is_member")
   end
 
   test "a DM stays not found for anyone outside it" do

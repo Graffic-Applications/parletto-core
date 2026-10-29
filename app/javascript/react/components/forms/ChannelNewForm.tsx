@@ -289,9 +289,12 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
+  // Guests are added to channels; they don't create them (PCORE-252)
+  const isGuest = currentOrganization?.user_role === "guest";
+
   const shouldShowCreateOption = (): boolean => {
     const query = searchQuery.trim();
-    return query.length >= 2 && !hasExactMatch(query);
+    return !isGuest && query.length >= 2 && !hasExactMatch(query);
   };
 
   return (
@@ -318,7 +321,11 @@ export const ChannelNewForm: React.FC = () => {
               activeResult ? resultOptionId(activeResult) : undefined
             }
             onKeyDown={handleSearchKeyDown}
-            placeholder="Search channels and direct messages, or create a channel…"
+            placeholder={
+              isGuest
+                ? "Search your channels and direct messages…"
+                : "Search channels and direct messages, or create a channel…"
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full px-3 py-2 md:pr-16 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
@@ -514,7 +521,9 @@ export const ChannelNewForm: React.FC = () => {
           <div className="text-center text-gray-500 py-4">
             <p className="text-lg mb-2">No channels found</p>
             <p className="text-sm">
-              Try a different search term or create a new channel.
+              {isGuest
+                ? "As a guest you see the channels you've been added to."
+                : "Try a different search term or create a new channel."}
             </p>
           </div>
         )}
