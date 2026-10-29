@@ -100,6 +100,8 @@ Rails.application.routes.draw do
     get "unreads", to: "unreads#index", as: "organization_unreads"
     # Threads the user started or replied to (PCORE-234)
     get "threads", to: "threads#index", as: "organization_threads"
+    # Everyone in the organization (PCORE-255)
+    get "people", to: "people#index", as: "organization_people"
   end
 
   # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
@@ -228,6 +230,8 @@ Rails.application.routes.draw do
       # The Threads page of the current organization and its sidebar dot (PCORE-234)
       get "threads", to: "threads#index"
       get "threads/unread", to: "threads#unread"
+      # The People directory of the current organization (PCORE-255)
+      get "people", to: "people#index"
     end
   end
 
