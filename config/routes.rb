@@ -91,6 +91,8 @@ Rails.application.routes.draw do
     get "drafts", to: "drafts#index", as: "organization_drafts"
     # Every channel and DM with unread messages on one page (PCORE-235)
     get "unreads", to: "unreads#index", as: "organization_unreads"
+    # Threads the user started or replied to (PCORE-234)
+    get "threads", to: "threads#index", as: "organization_threads"
   end
 
   # Legacy React routes (redirect to org-scoped versions or render React for backwards compat)
@@ -199,6 +201,9 @@ Rails.application.routes.draw do
       get "dashboard", to: "dashboard#show"
       # The All unreads page of the current organization (PCORE-235)
       get "unreads", to: "unreads#index"
+      # The Threads page of the current organization and its sidebar dot (PCORE-234)
+      get "threads", to: "threads#index"
+      get "threads/unread", to: "threads#unread"
     end
   end
 

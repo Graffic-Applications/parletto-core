@@ -95,6 +95,21 @@ class Message < ApplicationRecord
   # with "Also send to #channel" (PCORE-230)
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
+  # The Threads page (PCORE-234): roots +user+ wrote, or replied to, that have
+  # a reply left. latest_replies.last_reply_at is the newest reply's time, for
+  # newest_reply_first. Readability (channel membership) is up to the caller.
+  scope :threads_involving, ->(user) {
+    replied = unscoped.not_deleted.where(user_id: user.id).where.not(thread_root_id: nil).select(:thread_root_id)
+    roots = not_deleted.where(thread_root_id: nil)
+      .where(arel_table[:user_id].eq(user.id).or(arel_table[:id].in(replied.arel)))
+    latest = unscoped.not_deleted.where(thread_root_id: roots.select(:id))
+      .group(:thread_root_id)
+      .select("messages.thread_root_id AS root_id", "MAX(messages.created_at) AS last_reply_at")
+
+    roots.joins("INNER JOIN (#{latest.to_sql}) latest_replies ON latest_replies.root_id = messages.id")
+  }
+  scope :newest_reply_first, -> { order(Arel.sql("latest_replies.last_reply_at DESC"), id: :desc) }
+
   # Case-insensitive substring match on the stored plain text. LIKE treats %
   # and _ as wildcards, so they are escaped to match literally. LOWER on both
   # sides, by the database, because PostgreSQL's LIKE is case-sensitive.
