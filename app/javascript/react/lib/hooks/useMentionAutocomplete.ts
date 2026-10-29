@@ -349,8 +349,10 @@ export const useMentionAutocomplete = (
       if (!isOpen) {
         // Check for @ key press
         if (event.key === "@" && editorRef.current) {
+          // The latest handler, not this render's: a late frame filtered
+          // with the groups from before they loaded (PCORE-238)
           requestAnimationFrame(() => {
-            handleEditorChange();
+            handleEditorChangeRef.current?.();
           });
         }
         return;
@@ -397,7 +399,6 @@ export const useMentionAutocomplete = (
       navigateUp,
       selectMember,
       close,
-      handleEditorChange,
     ]
   );
 
