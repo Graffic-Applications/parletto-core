@@ -14,6 +14,10 @@ import type { Message } from "../../../app/javascript/react/types";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Me", notification_keywords: [] } }),
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/mentions", () => ({
   mentionsService: { list: jest.fn() },
 }));
