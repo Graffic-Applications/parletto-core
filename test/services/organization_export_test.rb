@@ -57,6 +57,17 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_not_includes message_ids, @deleted_message.id
   end
 
+  test "channels carry their bookmarks in bar order, with who added them (PCORE-246)" do
+    @public.channel_bookmarks.create!(title: "Runbook", url: "https://example.com/runbook", created_by: @ana)
+    @public.channel_bookmarks.create!(title: "Board", url: "https://example.com/board", created_by: @user)
+
+    bookmarks = export[:channels].find { |channel| channel[:id] == @public.id }[:bookmarks]
+
+    assert_equal [ [ "Runbook", "https://example.com/runbook", 0, @ana.id ], [ "Board", "https://example.com/board", 1, @user.id ] ],
+      bookmarks.map { |b| b.values_at(:title, :url, :position, :created_by_id) }
+    assert_equal [], export[:channels].find { |channel| channel[:id] == @private_in.id }[:bookmarks]
+  end
+
   test "organization and members carry the listed fields" do
     @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her")
     organization = export[:organization]
