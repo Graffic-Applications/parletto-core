@@ -6,9 +6,9 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :members ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members ]
       before_action :require_channel_membership, only: [ :show, :update, :members ]
-      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star ]
+      before_action :require_channel_visibility, only: [ :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -32,9 +32,12 @@ module Api
           .order(Arel.sql("last_message_at DESC NULLS LAST"))
         # Starred DMs sit in the sidebar's Starred section (PCORE-221), so they
         # come on top of the 5 most recent others and never drop off
-        starred_channel_ids = current_user.channel_memberships.where.not(starred_at: nil).select(:channel_id)
-        recent_ids = dms.where.not(id: starred_channel_ids).limit(5).pluck(:id)
-        direct_messages = dms.where(id: starred_channel_ids).or(dms.where(id: recent_ids))
+        # So do DMs the user put in one of their sidebar sections (PCORE-241)
+        kept_channel_ids = current_user.channel_memberships
+          .where.not(starred_at: nil).or(current_user.channel_memberships.where.not(sidebar_section_id: nil))
+          .select(:channel_id)
+        recent_ids = dms.where.not(id: kept_channel_ids).limit(5).pluck(:id)
+        direct_messages = dms.where(id: kept_channel_ids).or(dms.where(id: recent_ids))
 
         render json: {
           channels: direct_messages.map { |c| channel_json(c, include_dm_display_name: true) }
@@ -344,6 +347,23 @@ module Api
         render json: { success: true, starred: membership.starred_at.present? }
       end
 
+      # Lists the channel or DM under one of the current user's sidebar
+      # sections, or back under Channels with a null sidebar_section_id
+      # (PCORE-241). Another user's section, or one from another
+      # organization, is a 404.
+      def sidebar_section
+        membership = current_user.channel_memberships.find_by(channel: @channel)
+        unless membership
+          return render json: { error: "Not a member" }, status: :forbidden
+        end
+
+        section = if params[:sidebar_section_id].present?
+          current_user.sidebar_sections.where(organization: current_organization).find(params[:sidebar_section_id])
+        end
+        membership.update!(sidebar_section: section)
+        render json: { success: true, sidebar_section_id: membership.sidebar_section_id }
+      end
+
       def members
         members = @channel.users.where.not(id: current_user.id).select(:id, :name, :email).order(:name)
         render json: members
@@ -391,7 +411,9 @@ module Api
             last_read_at: membership.last_read_at&.iso8601
           } : nil,
           # Starred by the current user, shown in the sidebar's Starred section
-          starred: (membership || own_membership(channel))&.starred_at.present? || false
+          starred: (membership || own_membership(channel))&.starred_at.present? || false,
+          # The current user's own sidebar section it is listed under (PCORE-241)
+          sidebar_section_id: (membership || own_membership(channel))&.sidebar_section_id
         }
 
         # For DM channels, compute display name

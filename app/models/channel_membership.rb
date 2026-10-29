@@ -1,6 +1,8 @@
 class ChannelMembership < ApplicationRecord
   belongs_to :user
   belongs_to :channel
+  # The user's own sidebar section it is listed under (PCORE-241)
+  belongs_to :sidebar_section, optional: true
 
   validates :user_id, uniqueness: { scope: :channel_id }
   validates :unread_count, presence: true, numericality: { greater_than_or_equal_to: 0 }
@@ -10,6 +12,8 @@ class ChannelMembership < ApplicationRecord
   # pop up. "muted" is the old mute: no badge, nothing but direct mentions.
   NOTIFICATION_LEVELS = %w[all mentions muted].freeze
   validates :notification_level, inclusion: { in: NOTIFICATION_LEVELS }
+
+  validate :sidebar_section_is_own
 
   scope :unmuted, -> { where.not(notification_level: "muted") }
 
@@ -25,6 +29,14 @@ class ChannelMembership < ApplicationRecord
 
   # Leaving the channel cancels the messages they scheduled in it (PCORE-219)
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: channel_id) }
+
+  # Only one of the member's own sections in the channel's organization
+  def sidebar_section_is_own
+    return if sidebar_section.nil?
+    return if sidebar_section.user_id == user_id && sidebar_section.organization_id == channel&.organization_id
+
+    errors.add(:sidebar_section, "is not one of yours")
+  end
 
   def mark_as_read!
     update!(

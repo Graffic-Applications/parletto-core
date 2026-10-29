@@ -157,6 +157,7 @@ Rails.application.routes.draw do
           patch :toggle_mute
           patch :notification_level
           patch :star
+          patch :sidebar_section
           get :members
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
@@ -197,6 +198,8 @@ Rails.application.routes.draw do
       get "messages/search", to: "message_search#index", as: :message_search
       # "@designers" (PCORE-223); the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
+      # Private to the current user, in the current organization (PCORE-241)
+      resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
       # Owners only (PCORE-229); the organization is the current one
       resources :incoming_webhooks, only: [ :index, :create, :destroy ]
       # Shareable invite links of the current organization, owners only (PCORE-231)

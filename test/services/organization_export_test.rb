@@ -79,6 +79,21 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal [ { handle: "designers", name: "Design team", member_ids: [ @ana.id, @user.id ].sort } ], export[:user_groups]
   end
 
+  test "the exporting owner's own sidebar sections are listed with their channels, nobody else's (PCORE-241)" do
+    work = SidebarSection.create!(user: @user, organization: @organization, name: "Work")
+    later = SidebarSection.create!(user: @user, organization: @organization, name: "Later", collapsed: true)
+    ana_section = SidebarSection.create!(user: @ana, organization: @organization, name: "Ana's own")
+    @user.channel_memberships.find_by!(channel: @private_in).update!(sidebar_section: work)
+    @user.channel_memberships.find_by!(channel: @own_dm).update!(sidebar_section: work)
+    @ana.channel_memberships.find_by!(channel: @private_out).update!(sidebar_section: ana_section)
+
+    assert_equal [
+      { id: work.id, name: "Work", position: 0, collapsed: false, channel_ids: [ @private_in.id, @own_dm.id ].sort },
+      { id: later.id, name: "Later", position: 1, collapsed: true, channel_ids: [] }
+    ], export[:sidebar_sections]
+    assert_not_includes export_json, "Ana's own"
+  end
+
   test "channels say whether they are private and list members only for private ones" do
     public_channel = export[:channels].find { |channel| channel[:id] == @public.id }
     private_channel = export[:channels].find { |channel| channel[:id] == @private_in.id }

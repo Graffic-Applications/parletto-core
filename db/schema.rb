@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_072000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_081241) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -58,8 +58,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_072000) do
     t.integer "user_id", null: false
     t.datetime "starred_at"
     t.string "notification_level", default: "all", null: false
+    t.integer "sidebar_section_id"
     t.index ["channel_id"], name: "index_channel_memberships_on_channel_id"
     t.index ["last_read_at"], name: "index_channel_memberships_on_last_read_at"
+    t.index ["sidebar_section_id"], name: "index_channel_memberships_on_sidebar_section_id"
     t.index ["unread_count"], name: "index_channel_memberships_on_unread_count"
     t.index ["user_id", "channel_id"], name: "index_channel_memberships_on_user_id_and_channel_id", unique: true
     t.index ["user_id"], name: "index_channel_memberships_on_user_id"
@@ -319,6 +321,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_072000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "sidebar_sections", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "organization_id", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.boolean "collapsed", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_id"], name: "index_sidebar_sections_on_organization_id"
+    t.index ["user_id", "organization_id", "position"], name: "idx_on_user_id_organization_id_position_d7d48299e2"
+    t.index ["user_id"], name: "index_sidebar_sections_on_user_id"
+  end
+
   create_table "thread_participations", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
@@ -374,6 +389,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_072000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "channel_memberships", "channels"
+  add_foreign_key "channel_memberships", "sidebar_sections", on_delete: :nullify
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
@@ -413,6 +429,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_072000) do
   add_foreign_key "scheduled_messages", "messages", on_delete: :nullify
   add_foreign_key "scheduled_messages", "users"
   add_foreign_key "sessions", "users"
+  add_foreign_key "sidebar_sections", "organizations"
+  add_foreign_key "sidebar_sections", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
   add_foreign_key "user_group_memberships", "user_groups"
