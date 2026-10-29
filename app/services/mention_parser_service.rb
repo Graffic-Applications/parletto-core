@@ -40,7 +40,7 @@ class MentionParserService
     usernames = usernames.reject { |name| taken.include?(name.downcase) }
 
     mentions = usernames.empty? ? [] : create_mentions(resolve_users(usernames))
-    mentions + create_keyword_mentions(keywords, groups)
+    mentions + create_keyword_mentions(keywords, groups) + create_notification_keyword_mentions
   end
 
   private
@@ -94,6 +94,25 @@ class MentionParserService
     if message.thread_root_id
       user_ids -= ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
     end
+
+    organization.users.active.where(id: user_ids).map do |user|
+      message.mentions.find_or_create_by(user: user)
+    end
+  end
+
+  # Members with one of their notification keywords in the message
+  # (PCORE-253) get a Mention, like @channel: nobody is added to the channel
+  # or a thread, and members who muted the channel, or the thread for a
+  # reply, are left out. Never the author's own message.
+  def create_notification_keyword_mentions
+    memberships = message.channel.channel_memberships.unmuted
+    memberships = memberships.where.not(user_id: message.author.id) if message.author
+    user_ids = memberships.pluck(:user_id)
+    if message.thread_root_id
+      user_ids -= ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
+    end
+    user_ids = NotificationKeyword.matching_user_ids(typed_text, user_ids)
+    return [] if user_ids.empty?
 
     organization.users.active.where(id: user_ids).map do |user|
       message.mentions.find_or_create_by(user: user)
