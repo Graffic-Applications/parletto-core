@@ -331,4 +331,48 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_not @organization.reload.icon.attached?
   end
+
+  # --- Incoming webhooks (PCORE-229) -------------------------------------------
+
+  test "only owners of the organization manage its incoming webhooks" do
+    channel = create_channel("audit-hooks")
+    ChannelMembership.create!(user: @user, channel: channel)
+    webhook = IncomingWebhook.new(organization: @organization, channel: channel, created_by: @user, name: "Audit hook")
+    webhook.generate_token
+    webhook.save!
+
+    log_in_as @member
+    get "/api/v1/incoming_webhooks", as: :json
+    assert_response :forbidden
+    delete "/api/v1/incoming_webhooks/#{webhook.id}", as: :json
+    assert_response :forbidden
+
+    log_in_as @stranger
+    delete "/api/v1/incoming_webhooks/#{webhook.id}", as: :json
+    assert_response :not_found
+    post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: "X", channel_id: @private_channel.id } }, as: :json
+    assert_response :unprocessable_entity
+    assert_not IncomingWebhook.exists?(channel_id: @private_channel.id)
+    assert IncomingWebhook.exists?(webhook.id)
+  end
+
+  test "an owner can't point a webhook at a private channel or DM they aren't in" do
+    owner = create_user("audit-hook-owner@example.com", "Hook Owner")
+    OrganizationMembership.create!(user: owner, organization: @organization, role: "owner")
+    log_in_as owner
+
+    [ @private_channel, @dm ].each do |channel|
+      post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: "X", channel_id: channel.id } }, as: :json
+      assert_response :unprocessable_entity
+    end
+    assert_equal 0, IncomingWebhook.count
+  end
+
+  test "the webhook endpoint needs a valid token, not a session" do
+    log_in_as @user
+    assert_no_difference "Message.count" do
+      post "/hooks/#{@private_channel.id}", params: { text: "hi" }, as: :json
+    end
+    assert_response :not_found
+  end
 end

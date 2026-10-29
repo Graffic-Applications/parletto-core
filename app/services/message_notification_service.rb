@@ -8,7 +8,8 @@ class MessageNotificationService
   def initialize(message:, organization:)
     @message = message
     @organization = organization
-    @sender = message.user
+    # nil for an app message (PCORE-229), so it's new to everyone
+    @sender = message.author
     # Preload channel memberships for this channel to avoid N+1 queries
     @channel_memberships = message.channel.channel_memberships
                                    .where(user_id: organization.user_ids)
@@ -28,7 +29,7 @@ class MessageNotificationService
 
   def broadcast_message_notifications
     message.channel.broadcast_recipients.find_each do |user|
-      if user.id == sender.id
+      if user.id == sender&.id
         broadcast_own_message(user)
       else
         next if should_skip_notification?(user)
@@ -46,7 +47,7 @@ class MessageNotificationService
       channel_name: message.channel.name,
       channel_kind: message.channel.kind,
       message_preview: message.plain_text.truncate(50),
-      sender_name: sender.name,
+      sender_name: message.author_name,
       timestamp: message.created_at.iso8601,
       message_html: render_message,
       message: message_json(user)
@@ -64,7 +65,7 @@ class MessageNotificationService
       channel_name: message.channel.name,
       channel_kind: message.channel.kind,
       message_preview: message.plain_text.truncate(50),
-      sender_name: sender.name,
+      sender_name: message.author_name,
       timestamp: message.created_at.iso8601,
       message_html: render_message,
       is_mention: is_mentioned,
@@ -85,7 +86,7 @@ class MessageNotificationService
   end
 
   def broadcast_unread_counts
-    message.channel.broadcast_recipients.where.not(id: sender.id).find_each do |user|
+    message.channel.broadcast_recipients.where.not(id: sender&.id).find_each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "unread_counts",
         counts: user.unread_counts_for_channels,

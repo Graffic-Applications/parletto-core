@@ -14,7 +14,7 @@ module UnreadTracker
     mentioned_user_ids = mentions.pluck(:user_id).to_set
 
     ChannelMembership.where(channel: channel)
-                     .where.not(user: user)
+                     .where.not(user: author)
                      .find_each do |membership|
       # Increment if not muted, or if muted but mentioned
       unless membership.muted && !mentioned_user_ids.include?(membership.user_id)
@@ -29,7 +29,7 @@ module UnreadTracker
     mentioned_user_ids = mentions.pluck(:user_id).to_set
 
     ThreadParticipation.where(root_message: thread_root)
-                       .where.not(user: user)
+                       .where.not(user: author)
                        .find_each do |participation|
       # Increment if not muted, or if muted but mentioned
       unless participation.muted && !mentioned_user_ids.include?(participation.user_id)

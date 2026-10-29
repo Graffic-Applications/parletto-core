@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_031100) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -85,6 +85,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_030000) do
     t.index ["organization_id"], name: "index_channels_on_organization_id"
   end
 
+  create_table "incoming_webhooks", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "channel_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id"], name: "index_incoming_webhooks_on_channel_id"
+    t.index ["created_by_id"], name: "index_incoming_webhooks_on_created_by_id"
+    t.index ["organization_id"], name: "index_incoming_webhooks_on_organization_id"
+    t.index ["token_digest"], name: "index_incoming_webhooks_on_token_digest", unique: true
+  end
+
   create_table "link_previews", force: :cascade do |t|
     t.integer "message_id", null: false
     t.string "url", null: false
@@ -142,6 +157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_030000) do
     t.string "import_ref"
     t.boolean "has_link", default: false, null: false
     t.integer "forwarded_message_id"
+    t.string "app_name"
     t.index ["channel_id", "import_ref"], name: "index_messages_on_channel_id_and_import_ref", unique: true, where: "import_ref IS NOT NULL"
     t.index ["channel_id"], name: "index_messages_on_channel_id"
     t.index ["deleted_at"], name: "index_messages_on_deleted_at"
@@ -332,6 +348,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_030000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
+  add_foreign_key "incoming_webhooks", "channels"
+  add_foreign_key "incoming_webhooks", "organizations"
+  add_foreign_key "incoming_webhooks", "users", column: "created_by_id"
   add_foreign_key "link_previews", "messages"
   add_foreign_key "mentions", "messages"
   add_foreign_key "mentions", "users"

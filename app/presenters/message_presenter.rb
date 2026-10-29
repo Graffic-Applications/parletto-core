@@ -34,7 +34,9 @@ class MessagePresenter
   def to_h
     result = base_attributes
     result.merge!(deleted_attributes) if options[:include_deleted]
-    result[:user] = user_attributes
+    result[:user] = message.app_message? ? nil : user_attributes
+    # The incoming webhook that posted it (PCORE-229), shown with an APP badge
+    result[:app] = message.app_message? ? { name: message.app_name } : nil
     result[:reactions] = reactions_attributes if options[:include_reactions]
     result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
@@ -57,7 +59,8 @@ class MessagePresenter
     {
       id: message.id,
       content: content,
-      user_id: message.user_id,
+      # nil for an app message (PCORE-229), so no client treats it as its own
+      user_id: message.author&.id,
       channel_id: message.channel_id,
       thread_root_id: message.thread_root_id,
       created_at: message.created_at.iso8601,
@@ -95,7 +98,7 @@ class MessagePresenter
       channel: channel_summary(original.channel, viewer: viewer),
       created_at: original.created_at.iso8601,
       excerpt: original.plain_text.to_s.squish.truncate(FORWARD_EXCERPT_LENGTH),
-      user: { id: original.user.id, name: original.user.name }
+      user: original.author_summary
     }
   end
 

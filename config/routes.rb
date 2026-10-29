@@ -54,6 +54,8 @@ Rails.application.routes.draw do
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
     # Owners: user groups, managed through /api/v1/user_groups (PCORE-223)
     get "settings/groups", to: "organization_settings#groups", as: "organization_settings_groups"
+    # Owners: incoming webhooks, managed through /api/v1/incoming_webhooks (PCORE-229)
+    get "settings/integrations", to: "organization_settings#integrations", as: "organization_settings_integrations"
     # Any member: the page to leave the organization (PCORE-169)
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
@@ -184,9 +186,15 @@ Rails.application.routes.draw do
       get "messages/search", to: "message_search#index", as: :message_search
       # "@designers" (PCORE-223); the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
+      # Owners only (PCORE-229); the organization is the current one
+      resources :incoming_webhooks, only: [ :index, :create, :destroy ]
       get "dashboard", to: "dashboard#show"
     end
   end
+
+  # Incoming webhooks (PCORE-229): the secret URL scripts post to. No session;
+  # IncomingWebhookTokenFilter has already moved the token out of the path.
+  post "hooks/:token", to: "incoming_webhooks#create", as: :incoming_webhook_post
 
   # Health check
   get "up" => "rails/health#show", as: :rails_health_check

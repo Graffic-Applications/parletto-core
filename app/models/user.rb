@@ -30,6 +30,7 @@ class User < ApplicationRecord
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :user_group_memberships, dependent: :delete_all
+  has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
