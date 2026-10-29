@@ -37,6 +37,9 @@ class User < ApplicationRecord
   # Audit log entries this user made (PCORE-233); kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
+  # Bots post as their own user (PCORE-254), so they stay when their creator
+  # deletes their account
+  has_many :created_bots, class_name: "Bot", foreign_key: :created_by_id, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
@@ -95,10 +98,11 @@ class User < ApplicationRecord
 
   scope :active, -> { where(deleted_at: nil) }
 
-  # Login only finds people who haven't deleted their account.
+  # Login only finds people who haven't deleted their account. A bot's user
+  # (PCORE-254) never logs in: bots use their token.
   def self.authenticate_by(attributes)
     user = super
-    user unless user&.deleted?
+    user unless user.nil? || user.deleted? || user.bot?
   end
 
   def deleted?

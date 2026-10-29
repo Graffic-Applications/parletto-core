@@ -120,7 +120,9 @@ class MessagePresenter
       time_zone: message.user.time_zone,
       # Shown in the user popover (PCORE-244)
       title: message.user.title,
-      pronouns: message.user.pronouns
+      pronouns: message.user.pronouns,
+      # Posted with a bot token (PCORE-254), shown with a BOT badge
+      bot: message.user.bot?
     }
 
     if options[:include_photo_url]

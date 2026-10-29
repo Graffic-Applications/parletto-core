@@ -212,6 +212,14 @@ Rails.application.routes.draw do
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
       # Owners only (PCORE-229); the organization is the current one
       resources :incoming_webhooks, only: [ :index, :create, :destroy ]
+      # Bot tokens, owners only (PCORE-254): destroy revokes. Owners add a bot
+      # to channels here, not through the channel's member list.
+      resources :bots, only: [ :index, :create, :destroy ] do
+        member do
+          post :channels, action: :add_channel
+          delete "channels/:channel_id", action: :remove_channel, as: :channel
+        end
+      end
       # Shareable invite links of the current organization, owners only (PCORE-231)
       resources :join_links, only: [ :index, :create, :destroy ]
       # The current organization's custom emoji (PCORE-239): members list them,

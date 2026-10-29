@@ -6,6 +6,9 @@ class Organization < ApplicationRecord
   has_many :incoming_webhooks, dependent: :destroy
   has_many :join_links, class_name: "OrganizationJoinLink", dependent: :delete_all
   has_many :channels, dependent: :destroy
+  # After channels, so the messages and reactions of each bot's user are gone
+  # when it is destroyed with the bot (PCORE-254)
+  has_many :bots, dependent: :destroy
   has_many :user_groups, dependent: :destroy
   has_many :sidebar_sections, dependent: :destroy
   # Their images are purged with them (PCORE-239)

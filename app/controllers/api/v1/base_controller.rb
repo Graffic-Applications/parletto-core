@@ -7,11 +7,74 @@ module Api
       # Ensure JSON format
       before_action :ensure_json_request
 
+      # Bot tokens (PCORE-254): "Authorization: Bearer <token>" authenticates
+      # as that bot, in its organization, for these actions only. Every other
+      # action is a 403 for a bot. A bot is in no organization, so the
+      # organization checks pass for it here; the channel checks are the
+      # ones everybody gets, through its channel memberships.
+      BOT_ACTIONS = {
+        "api/v1/channels" => %w[index],
+        "api/v1/messages" => %w[index create replies reactions]
+      }.freeze
+
+      prepend_before_action :authenticate_bot, if: :bearer_token
+
       # Error handling
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
       rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
 
       private
+
+      def bearer_token
+        return @bearer_token if defined?(@bearer_token)
+
+        @bearer_token = request.authorization.to_s[/\ABearer\s+(\S+)\s*\z/i, 1]
+      end
+
+      def current_bot
+        @current_bot
+      end
+
+      # Runs before everything else, so a bot request never reads the session
+      def authenticate_bot
+        @current_bot = Bot.includes(:user, :organization).find_by_token(bearer_token)
+        unless @current_bot
+          return render json: { success: false, errors: [ "Invalid or revoked bot token" ] }, status: :unauthorized
+        end
+
+        unless BOT_ACTIONS.fetch(controller_path, []).include?(action_name)
+          return render json: { success: false, errors: [ "Bots can't use this endpoint" ] }, status: :forbidden
+        end
+
+        Current.bot = @current_bot
+        @current_bot.touch_last_used!
+      end
+
+      def current_user
+        current_bot ? current_bot.user : super
+      end
+
+      def current_organization
+        current_bot ? current_bot.organization : super
+      end
+
+      # The before_actions that load the sidebar and remember the current
+      # organization in the session check this; a bot has neither
+      def logged_in?
+        current_bot ? false : super
+      end
+
+      def require_authentication
+        super unless current_bot
+      end
+
+      def require_login
+        super unless current_bot
+      end
+
+      def require_organization_membership
+        super unless current_bot
+      end
 
       def ensure_json_request
         return if request.format.json?

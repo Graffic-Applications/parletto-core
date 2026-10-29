@@ -21,6 +21,7 @@ class OrganizationExport
       user_groups: user_groups_data,
       sidebar_sections: sidebar_sections_data,
       custom_emojis: custom_emojis_data,
+      bots: bots_data,
       channels: channels_data,
       messages: messages_data,
       audit_events: audit_events_data
@@ -69,6 +70,15 @@ class OrganizationExport
         metadata: event.metadata,
         created_at: event.created_at
       }
+    end
+  end
+
+  # PCORE-254, revoked ones too, without their tokens. user_id is the user
+  # their messages and reactions are posted as.
+  def bots_data
+    @organization.bots.includes(:created_by).order(:created_at, :id).map do |bot|
+      { id: bot.id, name: bot.name, user_id: bot.user_id, created_by_id: bot.created_by_id,
+        created_at: bot.created_at, last_used_at: bot.last_used_at, revoked_at: bot.revoked_at }
     end
   end
 
