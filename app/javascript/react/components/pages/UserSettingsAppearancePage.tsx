@@ -28,16 +28,18 @@ export const UserSettingsAppearancePage: React.FC = () => {
 
   const updateTheme = async (next: ThemePreference) => {
     if (!user || next === theme) return;
-    const previous = user;
-    // Apply at once; put it back if the save fails
+    const previousTheme = user.theme;
+    // Apply at once; put it back if the save fails. The response is not
+    // applied, so a slow one can't undo a quicker second pick.
     setUser({ ...user, theme: next });
     setSaving(true);
     try {
-      const response = await usersService.update({ theme: next });
-      setUser(response.user);
+      await usersService.update({ theme: next });
     } catch (error) {
       console.error("Error updating theme:", error);
-      setUser(previous);
+      setUser((current) =>
+        current?.theme === next ? { ...current, theme: previousTheme } : current
+      );
       toast.error("Failed to update the theme. Please try again.");
     } finally {
       setSaving(false);
