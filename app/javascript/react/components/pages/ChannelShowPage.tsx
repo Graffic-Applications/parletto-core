@@ -48,7 +48,6 @@ import {
   searchInChannelQuery,
 } from "../../lib/utils/messageSearchFilters";
 
-// The channel's pins are shared by the header and every message's menu
 // Confirms the notification level picked in the header menu (PCORE-228)
 const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   all: "Notifying you of all messages",
@@ -56,6 +55,7 @@ const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   muted: "Channel muted",
 };
 
+// The channel's pins are shared by the header and every message's menu
 export const ChannelShowPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   return (
