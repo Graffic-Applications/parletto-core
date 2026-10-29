@@ -6,6 +6,7 @@ class Channel < ApplicationRecord
   has_many :channel_memberships, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :users, through: :channel_memberships
+  has_many :incoming_webhooks, dependent: :destroy
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
@@ -27,6 +28,9 @@ class Channel < ApplicationRecord
                                  message: "is already used by another channel in this organization" },
                    unless: -> { dm? || deleted? }
   validate :general_name_unchanged, on: :update, if: :name_changed?
+
+  # A deleted channel can't come back, so its incoming webhooks go with it (PCORE-229)
+  after_update_commit -> { incoming_webhooks.destroy_all }, if: -> { saved_change_to_deleted_at? && deleted? }
 
   scope :for_organization, ->(organization) { where(organization: organization) }
   scope :accessible_by_user, ->(user) {

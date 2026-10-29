@@ -96,7 +96,7 @@ module Api
           thread_root_id: message.thread_root_id,
           excerpt: excerpt(message.plain_text.squish, query),
           channel: channel_summary(message.channel),
-          user: { id: message.user.id, name: message.user.name }
+          user: message.author_summary
         }
       end
 

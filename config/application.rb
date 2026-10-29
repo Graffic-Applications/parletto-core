@@ -21,6 +21,10 @@ module ChatApp
     require_relative "../lib/middleware/public_file_cache_control"
     config.middleware.insert_before ActionDispatch::Static, PublicFileCacheControl
 
+    # Incoming webhook tokens stay out of the request log (see the class).
+    require_relative "../lib/middleware/incoming_webhook_token_filter"
+    config.middleware.insert_before Rails::Rack::Logger, IncomingWebhookTokenFilter
+
     # Who may sign up: open (default) or invite_only. See app/models/signup_policy.rb.
     # A bad value exits with one line and no backtrace, so it is the last thing
     # in `docker compose logs` while the container restarts.

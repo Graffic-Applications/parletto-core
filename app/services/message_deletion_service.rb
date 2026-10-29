@@ -11,7 +11,8 @@ class MessageDeletionService
 
   def delete
     # Verify user owns the message OR is organization owner
-    unless @message.user_id == @user.id || @user.owner_of?(@organization)
+    # An app message (PCORE-229) is nobody's own, so only owners delete it
+    unless (@message.user_id == @user.id && !@message.app_message?) || @user.owner_of?(@organization)
       return Result.new(success: false, error: "You can only delete your own messages.")
     end
 
