@@ -8,6 +8,14 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Layout } from "../../../app/javascript/react/components/layout/Layout";
 
+// The sidebar's Threads dot (PCORE-234)
+jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
+  threadsService: {
+    list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
+    unread: jest.fn().mockResolvedValue({ unread_threads: 0 }),
+  },
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
   savedMessagesService: {
     list: jest.fn().mockResolvedValue({ success: true, saved_messages: [], message_ids: [] }),

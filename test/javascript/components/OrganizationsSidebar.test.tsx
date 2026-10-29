@@ -151,4 +151,20 @@ describe("OrganizationsSidebar", () => {
     );
     expect(link?.textContent).toBe("Unreads4 unread");
   });
+
+  // PCORE-234: and the Threads page, with a dot while a thread has new replies
+  it("links to Threads in the mobile menu, with a dot for new replies", async () => {
+    mockUser = { id: 2, name: "Member" };
+    await render({ threads: { to: "/organizations/1/threads", hasNew: true } });
+    await openMobileMenu();
+
+    const link = () =>
+      container.querySelector<HTMLAnchorElement>(
+        '[data-mobile-org-menu] a[href="/organizations/1/threads"]',
+      );
+    expect(link()?.textContent).toBe("Threads (new replies)");
+
+    await render({ threads: { to: "/organizations/1/threads", hasNew: false } });
+    expect(link()?.textContent).toBe("Threads");
+  });
 });
