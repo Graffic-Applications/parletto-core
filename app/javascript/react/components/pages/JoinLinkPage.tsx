@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Link2Off, Users } from "lucide-react";
 import { joinLinksService, JoinLinkInfo } from "../../lib/services/joinLinks";
+import { loadPage } from "../../lib/utils/fullPageLoad";
 import { Button, ErrorMessage } from "../ui";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
@@ -28,7 +29,7 @@ export const JoinLinkPage: React.FC = () => {
         if (cancelled) return;
         // A member opening the link just lands in the organization
         if (response.already_member && response.redirect_url) {
-          window.location.assign(response.redirect_url);
+          loadPage(response.redirect_url);
           return;
         }
         setInfo(response);
@@ -56,7 +57,7 @@ export const JoinLinkPage: React.FC = () => {
     try {
       const response = await joinLinksService.join(token);
       // A full load, so the sidebar and organization list include the new one
-      window.location.assign(response.redirect_url);
+      loadPage(response.redirect_url);
     } catch (err: unknown) {
       const maybeErr = err as { status?: number; errors?: string | string[] };
       if (maybeErr.status === 404) {
