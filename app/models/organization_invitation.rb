@@ -27,6 +27,8 @@ class OrganizationInvitation < ApplicationRecord
     transaction do
       # Create organization membership
       organization.organization_memberships.create!(user: user, role: "member")
+      AuditEvent.record!(organization: organization, actor: user, action: "member_joined",
+        target: user, metadata: { via: "invitation", invited_by_id: invited_by_id })
 
       # Mark invitation as accepted
       update!(accepted_at: Time.current)

@@ -30,6 +30,8 @@ class User < ApplicationRecord
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :user_group_memberships, dependent: :delete_all
+  # Audit log entries this user made (PCORE-233); kept when the account is anonymized
+  has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
@@ -126,6 +128,10 @@ class User < ApplicationRecord
     transaction do
       organizations_deleted_with_account.each(&:destroy!)
       sessions.destroy_all
+      organization_memberships.reload.each do |membership|
+        AuditEvent.record!(organization: membership.organization, actor: self, action: "member_left",
+          target: self, metadata: { account_deleted: true })
+      end
       organization_memberships.destroy_all
       channel_memberships.joins(:channel).where.not(channels: { kind: Channel.kinds[:dm] }).destroy_all
       sent_invitations.pending.destroy_all

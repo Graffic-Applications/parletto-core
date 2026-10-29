@@ -280,6 +280,34 @@ export interface CustomEmoji {
   created_at: string;
 }
 
+// An entry of the organization audit log (PCORE-233). target.name is the
+// user's current name ("Deleted user" once anonymized) or the channel's name
+// at the time of the event.
+export type AuditEventAction =
+  | "member_joined"
+  | "member_left"
+  | "member_removed"
+  | "member_role_changed"
+  | "channel_created"
+  | "channel_archived"
+  | "channel_deleted";
+
+export interface AuditEvent {
+  id: number;
+  action: AuditEventAction;
+  actor: { id: number; name: string };
+  target: { type: string; id: number; name: string | null } | null;
+  metadata: {
+    via?: "invitation" | "link";
+    account_deleted?: boolean;
+    from?: string;
+    to?: string;
+    name?: string;
+    private?: boolean;
+  };
+  created_at: string;
+}
+
 // A shareable invite link (PCORE-231). url is only in the create response:
 // the server keeps a digest of the token, not the token.
 export interface JoinLink {
