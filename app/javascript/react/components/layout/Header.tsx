@@ -15,6 +15,7 @@ import {
   Search,
   Star,
   Check,
+  Bookmark,
 } from "lucide-react";
 import { Channel, NotificationLevel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
@@ -35,6 +36,8 @@ interface HeaderProps {
   // Opens the Pinned messages list; pinnedCount is shown on the button
   onShowPinned?: () => void;
   pinnedCount?: number;
+  // Opens the Add bookmark dialog (PCORE-246); left out for archived channels
+  onAddBookmark?: () => void;
   // Opens the sidebar message search with in:<channel> filled in
   onSearchInChannel?: () => void;
   notificationLevel?: NotificationLevel;
@@ -94,6 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
   onEditTopic,
   onShowPinned,
   pinnedCount = 0,
+  onAddBookmark,
   onSearchInChannel,
   notificationLevel = "all",
   onToggleStar,
@@ -228,6 +232,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Search className="w-4 h-4" />
               Search in this channel
+            </button>
+          )}
+
+          {/* Add a link to the bookmarks bar under the header */}
+          {onAddBookmark && (
+            <button
+              onClick={onAddBookmark}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+            >
+              <Bookmark className="w-4 h-4" />
+              Add bookmark
             </button>
           )}
 
