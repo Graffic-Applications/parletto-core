@@ -78,6 +78,7 @@ By default anyone who can reach the server can create an account and an organiza
 
 - The first account can still sign up, so a fresh install can be set up. Do that before you set it, or straight after.
 - Everyone else needs an invitation. An owner invites an email address from Organization Settings → Members, and the invitee signs up from the link in the invitation email with that same address. Without SMTP, the owner shares that link by hand: each pending invitation on the members page has a "Copy link" button. Sign-up without a pending, unexpired invitation for that address is refused, and `/signup` says sign-up is by invitation.
+- A valid invite link (Organization Settings → Members → "Invite links") also counts as an invitation, for any email address: signing up through it joins that organization. Revoke the link, or give it an expiry or a maximum number of uses, to stop that.
 - Only users who own an organization, and the first account, can create organizations. Invited members cannot start their own: they do not see "Create new organization", and `/onboarding/organizations/create` tells them to ask an owner for an invitation.
 - People who already have an account log in as usual, and existing accounts keep working.
 

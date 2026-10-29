@@ -6,6 +6,7 @@ class UsersController < ApplicationController
     @user = User.new
     @invitation_token = params[:invitation_token]
     @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
+    @signup_join_link = SignupPolicy.join_link(params[:join_token])
     render html: "", layout: "react"
   end
 
@@ -13,17 +14,27 @@ class UsersController < ApplicationController
     @user = User.new(user_params)
     @invitation_token = params[:invitation_token]
     @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
+    @join_token = params[:join_token]
+    join_link = SignupPolicy.join_link(@join_token)
 
-    if SignupPolicy.invitation_required? && !SignupPolicy.invitation_for(@invitation_token, @user.email)
+    if SignupPolicy.invitation_required? && !SignupPolicy.invitation_for(@invitation_token, @user.email) && !join_link
       return invitation_required
     end
 
     if @user.save
       start_new_session_for @user
 
-      # Accept the invitation the token is for, when it was sent to this email
+      # Accept the invitation the token is for, when it was sent to this email,
+      # or join through the shareable invite link
       invitation = SignupPolicy.invitation_for(@invitation_token, @user.email)
-      redirect_url = invitation&.accept!(@user) ? channels_path : onboarding_organizations_path
+      redirect_url = if invitation&.accept!(@user)
+        channels_path
+      elsif join_link&.join!(@user)
+        remember_current_organization(join_link.organization)
+        organization_organization_root_path(join_link.organization)
+      else
+        onboarding_organizations_path
+      end
 
       respond_to do |format|
         format.html do
@@ -64,12 +75,14 @@ class UsersController < ApplicationController
     # The visitor used a valid invitation link with another email: say so
     message = if @signup_invitation
       SignupPolicy.invitation_email_mismatch_message(@signup_invitation)
+    elsif @join_token.present?
+      OrganizationJoinLink::INVALID_MESSAGE
     else
       SignupPolicy::INVITATION_REQUIRED_MESSAGE
     end
 
     respond_to do |format|
-      format.html { redirect_to signup_path(invitation_token: @invitation_token.presence), alert: message }
+      format.html { redirect_to signup_path(invitation_token: @invitation_token.presence, join_token: @join_token.presence), alert: message }
       format.json { render json: { success: false, errors: [ message ] }, status: :forbidden }
     end
   end

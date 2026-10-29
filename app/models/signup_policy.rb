@@ -4,7 +4,7 @@
 # organizations. PARLETTO_SIGNUP=invite_only closes the instance:
 # - the first account can still sign up, so a fresh install can be set up;
 # - after that, sign-up needs a pending, unexpired invitation token for the
-#   same email address;
+#   same email address, or a usable shareable invite link (any email);
 # - only users who own an organization, or the first account, can create one.
 module SignupPolicy
   INVITATION_REQUIRED_MESSAGE = "Sign-up on this server is by invitation only. " \
@@ -37,6 +37,12 @@ module SignupPolicy
 
     invitation = active_invitation(token)
     invitation if invitation&.email.to_s.strip.casecmp?(email.to_s.strip)
+  end
+
+  # The usable shareable invite link a join token is for, or nil (PCORE-231).
+  # Any email can sign up with it: it counts as an invitation.
+  def self.join_link(token)
+    OrganizationJoinLink.find_usable(token)
   end
 
   # Shown when a valid invitation link is used with another email address.

@@ -264,6 +264,21 @@ export interface IncomingWebhook {
   url?: string;
 }
 
+// A shareable invite link (PCORE-231). url is only in the create response:
+// the server keeps a digest of the token, not the token.
+export interface JoinLink {
+  id: number;
+  status: "active" | "expired" | "used_up" | "revoked";
+  expires_at: string | null;
+  max_uses: number | null;
+  uses_count: number;
+  created_by_name: string;
+  created_at: string;
+  url?: string;
+}
+
+export type JoinLinkExpiry = "1_day" | "7_days" | "30_days" | "never";
+
 export interface OrganizationInvitation {
   id: number;
   email: string;

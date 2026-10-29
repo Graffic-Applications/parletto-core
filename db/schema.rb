@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_031100) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_29_041100) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -180,6 +180,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_031100) do
     t.index ["organization_id", "email"], name: "index_organization_invitations_on_organization_id_and_email", unique: true
     t.index ["organization_id"], name: "index_organization_invitations_on_organization_id"
     t.index ["token"], name: "index_organization_invitations_on_token", unique: true
+  end
+
+  create_table "organization_join_links", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "expires_at"
+    t.integer "max_uses"
+    t.integer "uses_count", default: 0, null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_organization_join_links_on_created_by_id"
+    t.index ["organization_id"], name: "index_organization_join_links_on_organization_id"
+    t.index ["token_digest"], name: "index_organization_join_links_on_token_digest", unique: true
   end
 
   create_table "organization_memberships", force: :cascade do |t|
@@ -362,6 +377,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_031100) do
   add_foreign_key "messages", "users"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
+  add_foreign_key "organization_join_links", "organizations"
+  add_foreign_key "organization_join_links", "users", column: "created_by_id"
   add_foreign_key "organization_memberships", "organizations"
   add_foreign_key "organization_memberships", "users"
   add_foreign_key "pins", "channels"

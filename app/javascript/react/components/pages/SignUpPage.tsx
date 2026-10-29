@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFormErrors } from "../../lib/hooks";
 import api from "../../lib/api";
-import { MailCheck, Lock } from "lucide-react";
+import { MailCheck, Lock, Link2Off } from "lucide-react";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
@@ -19,6 +19,13 @@ export const SignUpPage: React.FC = () => {
   const invitedOrganization = invitedEmail
     ? document.body.dataset.signupInvitationOrganization
     : undefined;
+  // A shareable invite link (PCORE-231): the server names its organization
+  // when the link can still be used
+  const joinToken = invitationToken ? null : searchParams.get("join_token");
+  const joinOrganization = joinToken
+    ? document.body.dataset.signupJoinOrganization
+    : undefined;
+  const joinLinkInvalid = !!joinToken && !joinOrganization;
   const [name, setName] = useState("");
   const [email, setEmail] = useState(invitedEmail ?? "");
   const [password, setPassword] = useState("");
@@ -27,7 +34,7 @@ export const SignUpPage: React.FC = () => {
     useFormErrors("Failed to create account. Please try again.");
   // PARLETTO_SIGNUP=invite_only: the server only accepts invited sign-ups
   const inviteOnly = document.body.dataset.signupInviteOnly === "true";
-  const closed = inviteOnly && !invitationToken;
+  const closed = inviteOnly && !invitationToken && !joinOrganization;
   const emailMismatch =
     !!invitedEmail &&
     email.trim() !== "" &&
@@ -46,6 +53,9 @@ export const SignUpPage: React.FC = () => {
       formData.append("user[password_confirmation]", passwordConfirmation);
       if (invitationToken) {
         formData.append("invitation_token", invitationToken);
+      }
+      if (joinToken && joinOrganization) {
+        formData.append("join_token", joinToken);
       }
 
       const { response, redirectUrl } = await api.postFormWithRedirect(
@@ -108,7 +118,37 @@ export const SignUpPage: React.FC = () => {
         </div>
       )}
 
-      {closed && (
+      {joinOrganization && (
+        <div className="mb-5 flex gap-3 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-ink-black">
+          <MailCheck
+            className="mt-0.5 h-5 w-5 shrink-0 text-info"
+            aria-hidden="true"
+          />
+          <p className="text-sm">
+            You're signing up to join <strong>{joinOrganization}</strong>. After
+            creating your account, you'll automatically be added to{" "}
+            {joinOrganization}.
+          </p>
+        </div>
+      )}
+
+      {joinLinkInvalid && (
+        <div
+          role="status"
+          className="mb-5 flex gap-3 rounded-lg border border-error/30 bg-error/10 px-4 py-3 text-ink-black"
+        >
+          <Link2Off
+            className="mt-0.5 h-5 w-5 shrink-0 text-error"
+            aria-hidden="true"
+          />
+          <p className="text-sm">
+            This invite link is no longer valid. Ask someone in the
+            organization for a new one.
+          </p>
+        </div>
+      )}
+
+      {closed && !joinLinkInvalid && (
         <div
           role="status"
           className="flex gap-3 rounded-lg border border-info/30 bg-info/10 px-4 py-3 text-ink-black"
