@@ -173,17 +173,15 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
-  const handleSelectChannel = async (channel: SearchChannel) => {
-    if (channel.is_member) {
-      if (currentOrganization) {
-        navigate(
-          `/organizations/${currentOrganization.id}/channels/${channel.id}`,
-        );
-      } else {
-        navigate(`/channels/${channel.id}`);
-      }
+  // Opens it, or its read-only preview when the user isn't a member yet
+  // (PCORE-258): the row's Join button is what joins
+  const handleSelectChannel = (channel: SearchChannel) => {
+    if (currentOrganization) {
+      navigate(
+        `/organizations/${currentOrganization.id}/channels/${channel.id}`,
+      );
     } else {
-      await handleJoinChannel(channel.id);
+      navigate(`/channels/${channel.id}`);
     }
   };
 

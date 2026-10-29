@@ -23,6 +23,7 @@ class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     channel = response.parsed_body["channel"]
+    assert_equal false, channel["is_member"]
     assert_nil channel["membership"]
     assert_nil response.parsed_body["last_read_at"]
     assert_not channel["can_add_members"]

@@ -243,6 +243,8 @@ export interface ChannelMembership {
 
 export interface ChannelWithMembership extends Channel {
   membership?: ChannelMembership;
+  // False while previewing a public channel the user hasn't joined (PCORE-258)
+  is_member?: boolean;
   // Whether the current user may add members (see Channel#can_be_edited_by?)
   can_add_members?: boolean;
   // Same, minus the General channel, which keeps its name

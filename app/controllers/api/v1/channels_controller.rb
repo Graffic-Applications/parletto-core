@@ -185,7 +185,8 @@ module Api
         # Lets the UI hide "Add people", "Rename channel" and topic editing where PATCH would refuse them
         member = membership.present?
         channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
-          .merge(can_add_members: member && @channel.can_be_edited_by?(current_user),
+          .merge(is_member: member,
+                 can_add_members: member && @channel.can_be_edited_by?(current_user),
                  can_rename: member && @channel.can_be_renamed_by?(current_user),
                  can_edit_description: member && @channel.can_be_edited_by?(current_user))
 

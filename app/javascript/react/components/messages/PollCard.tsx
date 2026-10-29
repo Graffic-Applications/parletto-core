@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useState } from "react";
 import { BarChart3, Check, Trophy } from "lucide-react";
 import { Poll } from "../../types";
 import { pollsService } from "../../lib/services/polls";
@@ -9,6 +9,7 @@ import {
   NotificationData,
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
+import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 
 interface PollCardProps {
   poll: Poll;
@@ -42,6 +43,8 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
   }, [initialPoll]);
 
   const closed = hasEnded(poll);
+  // Only members vote: a channel previewed before joining shows the counts (PCORE-258)
+  const readOnly = useContext(ChannelPreviewContext);
 
   // Stop taking votes when the duration runs out, before the close arrives
   useEffect(() => {
@@ -66,7 +69,7 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
   );
 
   const vote = async (optionId: number) => {
-    if (closed || pendingOptionId !== null || optionId === poll.my_option_id) return;
+    if (closed || readOnly || pendingOptionId !== null || optionId === poll.my_option_id) return;
 
     setPendingOptionId(optionId);
     try {
@@ -110,7 +113,7 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
               <button
                 type="button"
                 onClick={() => vote(option.id)}
-                disabled={closed || pendingOptionId !== null}
+                disabled={closed || readOnly || pendingOptionId !== null}
                 aria-pressed={isMine}
                 className={`relative w-full overflow-hidden rounded-md border px-3 py-2 text-left text-sm transition-colors ${
                   closed ? "cursor-default" : "cursor-pointer disabled:cursor-wait"
