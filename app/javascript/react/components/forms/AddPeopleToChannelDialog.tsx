@@ -6,7 +6,8 @@ import { useNavigate } from "react-router-dom";
 interface Member {
   id: number;
   name: string;
-  email: string;
+  // Organization owners only (PCORE-257): everyone else searches by name
+  email?: string;
 }
 
 export default function AddPeopleToChannelDialog({
@@ -79,7 +80,7 @@ export default function AddPeopleToChannelDialog({
     (member) =>
       !existingMemberIds.includes(member.id) &&
       (member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
-        member.email.toLowerCase().includes(memberSearchQuery.toLowerCase()))
+        member.email?.toLowerCase().includes(memberSearchQuery.toLowerCase()))
   );
 
   const toggleMember = (member: Member) => {
@@ -225,9 +226,11 @@ export default function AddPeopleToChannelDialog({
                         <div className="text-sm font-medium text-gray-900">
                           {member.name}
                         </div>
-                        <div className="text-xs text-gray-500">
-                          {member.email}
-                        </div>
+                        {member.email && (
+                          <div className="text-xs text-gray-500">
+                            {member.email}
+                          </div>
+                        )}
                       </div>
                     </button>
                   ))}

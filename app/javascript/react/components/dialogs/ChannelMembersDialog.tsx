@@ -26,7 +26,8 @@ interface ChannelMembersDialogProps {
 
 interface MemberRowProps {
   name: string;
-  email: string;
+  // Organization owners only, besides the user's own (PCORE-257)
+  email?: string;
   online?: boolean;
   status?: CustomStatus | null;
 }
@@ -42,7 +43,7 @@ const MemberRow: React.FC<MemberRowProps> = ({ name, email, online, status }) =>
         <span className="truncate">{name}</span>
         <StatusEmoji status={status ?? null} />
       </div>
-      <div className="text-xs text-gray-500 truncate">{email}</div>
+      {email && <div className="text-xs text-gray-500 truncate">{email}</div>}
     </div>
   </li>
 );

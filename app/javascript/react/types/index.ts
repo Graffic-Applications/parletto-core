@@ -14,7 +14,8 @@ export interface CustomStatus {
 export interface User {
   id: number;
   name: string;
-  email: string;
+  // Only on the current user and for organization owners (PCORE-257)
+  email?: string;
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
@@ -77,7 +78,8 @@ export interface Channel {
   members?: Array<{
     id: number;
     name: string;
-    email: string;
+    // Organization owners only (PCORE-257)
+    email?: string;
   }>;
 }
 

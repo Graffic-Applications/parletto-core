@@ -29,7 +29,8 @@ import {
 interface Member {
   id: number;
   name: string;
-  email: string;
+  // Organization owners only (PCORE-257): everyone else searches by name
+  email?: string;
 }
 
 export const NewDMPage: React.FC = () => {
@@ -122,7 +123,7 @@ export const NewDMPage: React.FC = () => {
   const filteredMembers = members.filter(
     (member) =>
       member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      member.email.toLowerCase().includes(searchQuery.toLowerCase()),
+      member.email?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const toggleMember = (member: Member) => {
@@ -240,7 +241,11 @@ export const NewDMPage: React.FC = () => {
                     <div className="text-sm font-medium text-gray-900">
                       {member.name}
                     </div>
-                    <div className="text-xs text-gray-500">{member.email}</div>
+                    {member.email && (
+                      <div className="text-xs text-gray-500">
+                        {member.email}
+                      </div>
+                    )}
                   </div>
                 </button>
               ))}
