@@ -119,6 +119,8 @@ class OrganizationExport
         private: !channel.public_channel?,
         archived_at: channel.archived_at,
         only_owners_can_post: channel.only_owners_can_post,
+        # New members join it (PCORE-247)
+        default_for_new_members: channel.default_for_new_members,
         created_at: channel.created_at
       }
       data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?

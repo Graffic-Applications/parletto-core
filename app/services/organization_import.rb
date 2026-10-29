@@ -11,6 +11,8 @@
 # placeholder per organization, which can't sign in.
 #
 # Channels are matched by name ignoring case, DMs by their exact set of members.
+# A created public channel keeps its default-for-new-members flag; a reused one
+# keeps its own.
 # Messages keep their plain text, author, time, thread, reactions and pin.
 # Attachments are only URLs in the export, so they are counted and skipped, and
 # a message with nothing but attachments is skipped.
@@ -257,6 +259,7 @@ class OrganizationImport
       description: exported_channel["description"].to_s.truncate(250).presence,
       archived_at: time(exported_channel["archived_at"]),
       only_owners_can_post: exported_channel["only_owners_can_post"] == true,
+      default_for_new_members: kind == "public_channel" && exported_channel["default_for_new_members"] == true,
       created_at: time(exported_channel["created_at"]) || Time.current
     )
     @channels_created += 1

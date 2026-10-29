@@ -108,6 +108,33 @@ class OrganizationMembershipTest < ActiveSupport::TestCase
     end
   end
 
+  test "a new member joins General and every default channel, skipping archived, deleted and other channels (PCORE-247)" do
+    user2 = create_user("test11-organization-membership@example.com", "Test User Eleven")
+    org = create_organization("Defaults Organization")
+    general = org.channels.find_by(name: "General")
+    design = Channel.create!(name: "design", organization: org, default_for_new_members: true)
+    archived = Channel.create!(name: "old-design", organization: org, default_for_new_members: true, archived_at: Time.current)
+    deleted = Channel.create!(name: "gone-design", organization: org, default_for_new_members: true, deleted_at: Time.current)
+    random = Channel.create!(name: "random", organization: org)
+
+    membership = OrganizationMembership.create!(user: user2, organization: org, role: "member")
+    @created_objects << membership
+
+    joined = user2.channel_memberships.pluck(:channel_id)
+    assert_includes joined, general.id
+    assert_includes joined, design.id
+    assert_not_includes joined, archived.id
+    assert_not_includes joined, deleted.id
+    assert_not_includes joined, random.id
+  end
+
+  test "marking a channel default does not add existing members (PCORE-247)" do
+    design = Channel.create!(name: "design", organization: @organization)
+    design.update!(default_for_new_members: true)
+
+    assert_not design.channel_memberships.exists?(user: @user)
+  end
+
   # Scopes
   test "owners scope should return only owner memberships" do
     # Owner membership already exists from create_organization in setup

@@ -141,6 +141,23 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ "Just between us" ], dm.messages.pluck(:plain_text)
   end
 
+  test "a created public channel keeps its default flag; a reused one and a private one don't take it (PCORE-247)" do
+    design = @source.channels.create!(name: "Design", default_for_new_members: true)
+    @source.channels.create!(name: "Ops", default_for_new_members: true)
+    @owner.ensure_membership_in(design)
+    ops = @target.channels.create!(name: "ops")
+    write_export do |export|
+      export["channels"].find { |c| c["name"] == "Release planning" }["default_for_new_members"] = true
+      export
+    end
+
+    import
+
+    assert target_channel("Design").default_for_new_members
+    assert_not ops.reload.default_for_new_members
+    assert_not target_channel("Release planning").default_for_new_members
+  end
+
   test "a second run adds nothing" do
     import
 
