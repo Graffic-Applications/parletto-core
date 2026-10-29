@@ -18,6 +18,27 @@ class UserTest < ActiveSupport::TestCase
     assert user.valid?
   end
 
+  # PCORE-240
+  test "time zone is optional and must be an IANA name" do
+    assert_nil @user.time_zone
+    assert @user.valid?
+
+    [ "Europe/Berlin", "America/Sao_Paulo", "Asia/Calcutta", "Asia/Kolkata", "UTC" ].each do |zone|
+      @user.time_zone = zone
+      assert @user.valid?, "#{zone} should be valid"
+    end
+
+    [ "Mars/Olympus_Mons", "Eastern Time (US & Canada)", "europe/berlin", "+02:00" ].each do |zone|
+      @user.time_zone = zone
+      assert_not @user.valid?, "#{zone} should be invalid"
+      assert_includes @user.errors[:time_zone], "is not a known time zone"
+    end
+
+    @user.time_zone = "  "
+    assert_nil @user.time_zone
+    assert @user.valid?
+  end
+
   test "should require name" do
     user = User.new(email: "test@example.com", password: "password123", password_confirmation: "password123")
     assert_not user.valid?
