@@ -20,12 +20,16 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     [ @owner, @ana ].each { |user| user.ensure_membership_in(@planning) }
     @dm = Channel.find_or_create_dm([ @owner.id, @ana.id ], @source)
 
-    @root = post(@general, @owner, "Plan is ready\nsee <the doc> & comment", at: 3.days.ago)
-    @reply = post(@general, @ana, "Looks good", at: 2.days.ago, root: @root)
+    @root = post_message(@general, @owner, "Plan is ready\nsee <the doc> & comment", at: 3.days.ago)
+    @reply = post_message(@general, @ana, "Looks good", at: 2.days.ago, root: @root)
     @root.reactions.create!(user: @ana, emoji: "👍")
     Pin.create!(message: @root, channel: @general, pinned_by: @ana)
-    post(@planning, @ana, "Ship it Friday?", at: 1.day.ago)
-    post(@dm, @owner, "Just between us", at: 1.hour.ago)
+    post_message(@planning, @ana, "Ship it Friday?", at: 1.day.ago)
+    post_message(@dm, @owner, "Just between us", at: 1.hour.ago)
+    shipit = @source.custom_emojis.create!(name: "shipit", created_by: @ana)
+    shipit.store_image!(Rack::Test::UploadedFile.new(file_fixture("avatar.png"), "image/png"))
+    @shipping = post_message(@general, @owner, "Shipping :shipit:", at: 1.day.ago)
+    @shipping.reactions.create!(user: @ana, emoji: ":shipit:")
 
     @dir = Dir.mktmpdir
     @path = File.join(@dir, "parletto-test-organization-one.json")
@@ -36,7 +40,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     FileUtils.remove_entry(@dir) if @dir
   end
 
-  def post(channel, user, text, at:, root: nil)
+  def post_message(channel, user, text, at:, root: nil)
     channel.messages.create!(user: user, content: "<div>#{ERB::Util.html_escape(text).gsub("\n", "<br>")}</div>",
                              thread_root: root, created_at: at, updated_at: at)
   end
@@ -61,7 +65,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
   test "channels, members, roles, messages, a thread, a reaction and a pin come across" do
     result = nil
-    assert_difference -> { User.count } => 1, -> { Message.count } => 4, -> { Reaction.count } => 1, -> { Pin.count } => 1 do
+    assert_difference -> { User.count } => 1, -> { Message.count } => 5, -> { Reaction.count } => 2, -> { Pin.count } => 1 do
       result = import
     end
 
@@ -109,7 +113,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     import
 
     result = nil
-    counts = [ User, Channel, Message, Reaction, Pin, ChannelMembership, OrganizationMembership, ThreadParticipation ]
+    counts = [ User, Channel, Message, Reaction, Pin, ChannelMembership, OrganizationMembership, ThreadParticipation,
+               CustomEmoji, ActiveStorage::Blob ]
     assert_no_difference counts.map { |model| -> { model.count } } do
       result = import
     end
@@ -117,7 +122,9 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_empty result.created_users
     assert_equal 0, result.channels_created
     assert_equal 0, result.messages
-    assert_equal 4, result.already_imported
+    assert_equal 5, result.already_imported
+    assert_equal 0, result.emojis_created
+    assert_equal 1, result.emojis_existing
   end
 
   test "imported channels are read for everyone" do
@@ -150,6 +157,50 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal 1, result.skipped["attachments (uploads are not in the export)"]
     assert_equal 1, result.skipped["messages with no text (attachments only)"]
     assert_nil Message.find_by(import_ref: "parletto:#{@reply.id}")
+  end
+
+  test "custom emoji come across with their image, so :shipit: in messages and reactions shows it (PCORE-243)" do
+    result = import
+
+    assert_equal 1, result.emojis_created
+    assert_includes result.summary, "Custom emoji: 1 created, 0 already there"
+    emoji = @target.custom_emojis.find_by!(name: "shipit")
+    assert_equal new_ana, emoji.created_by
+    assert_match %r{\Aorganizations/#{@target.id}/icons/emoji-}, emoji.image.blob.key
+    assert_equal file_fixture("avatar.png").binread, emoji.image_data
+
+    shipping = target_channel("General").messages.find_by!(import_ref: "parletto:#{@shipping.id}")
+    assert_equal "Shipping :shipit:", shipping.plain_text
+    assert_equal [ ":shipit:" ], shipping.reactions.map(&:emoji)
+
+    # The client swaps :shipit: for the image of the emoji this lists
+    log_in_as users(:two)
+    get "/api/v1/custom_emojis", as: :json
+    listed = response.parsed_body["custom_emojis"].find { |e| e["name"] == "shipit" }
+    assert_match %r{/organizations/#{@target.id}/icons/emoji-}, listed["url"]
+  end
+
+  test "an emoji whose name is taken is left alone, and one with a bad image is skipped without failing the import" do
+    taken = @target.custom_emojis.create!(name: "shipit", created_by: users(:two))
+    write_export do |export|
+      export["custom_emojis"] << { "name" => "broken", "image" => { "content_type" => "image/png", "filename" => "x.png",
+                                                                    "data" => Base64.strict_encode64("<html>no</html>") } }
+      export["custom_emojis"] << { "name" => "garbled", "image" => { "content_type" => "image/png", "data" => "%%%" } }
+      export["custom_emojis"] << { "name" => "missing", "image" => nil }
+      export
+    end
+
+    result = nil
+    assert_no_difference -> { CustomEmoji.count } do
+      result = import
+    end
+
+    assert_empty result.channel_errors
+    assert_equal 5, result.messages
+    assert_equal 1, result.emojis_existing
+    assert_equal 3, result.skipped["custom emoji without a PNG, GIF or WebP image of at most 256 KB"]
+    assert_equal users(:two), taken.reload.created_by
+    assert_not taken.image.attached?
   end
 
   test "an export from a newer Parletto is refused before anything is imported" do
