@@ -66,6 +66,14 @@ class User < ApplicationRecord
   normalizes :time_zone, with: ->(value) { value.strip.presence }
   validates :time_zone, inclusion: { in: TIME_ZONES, message: "is not a known time zone" }, allow_nil: true
 
+  # Title ("Backend engineer") and pronouns (PCORE-244), shown in the user
+  # popover and the members list. Blank is stored as nil and shows nothing.
+  TITLE_MAX = 80
+  PRONOUNS_MAX = 30
+  normalizes :title, :pronouns, with: ->(value) { value.strip.presence }
+  validates :title, length: { maximum: TITLE_MAX }
+  validates :pronouns, length: { maximum: PRONOUNS_MAX }
+
   after_update_commit :broadcast_notifications_paused, if: :saved_change_to_notifications_paused_until?
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
@@ -164,6 +172,8 @@ class User < ApplicationRecord
         status_expires_at: nil,
         notifications_paused_until: nil,
         time_zone: nil,
+        title: nil,
+        pronouns: nil,
         deleted_at: Time.current
       )
     end

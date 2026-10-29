@@ -3,8 +3,9 @@
 # server. Run by the operator with `parletto:import:parletto`.
 #
 # Members are matched by email; missing ones get an account with the exported
-# name and a random password. Exported owners join as members unless
-# keep_owners is set, and both lists are in the summary. Someone who is already
+# name, title and pronouns and a random password; existing accounts keep
+# theirs. Exported owners join as members unless keep_owners is set, and both
+# lists are in the summary. Someone who is already
 # a member keeps their role. Messages by people who are not in the export's
 # member list (deleted accounts, people who left) post as one "Parletto import"
 # placeholder per organization, which can't sign in.
@@ -136,7 +137,8 @@ class OrganizationImport
       if user
         @users_reused += 1
       else
-        user = build_imported_user(name: member["name"].to_s.squish.presence || email.split("@").first, email: email)
+        user = build_imported_user(name: member["name"].to_s.squish.presence || email.split("@").first, email: email,
+                                   title: member["title"].to_s.squish, pronouns: member["pronouns"].to_s.squish)
         unless user.persisted?
           @skipped["members with an invalid email or name (their messages are posted by #{PLACEHOLDER_NAME})"] += 1
           next

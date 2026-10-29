@@ -100,6 +100,36 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ root ], general.pins.map(&:message)
   end
 
+  # PCORE-244
+  test "a created account gets the exported title and pronouns; an existing one keeps its own" do
+    @ana.update!(title: "Backend engineer", pronouns: "she/her")
+    @owner.update!(title: "Founder")
+    write_export do |export|
+      export["members"].find { |m| m["email"] == @owner.email }["title"] = "Changed in the file"
+      export
+    end
+
+    import
+
+    assert_equal "Backend engineer", new_ana.title
+    assert_equal "she/her", new_ana.pronouns
+    assert_equal "Founder", @owner.reload.title
+  end
+
+  test "an exported title or pronouns that are too long are cut, and blanks stay nil" do
+    write_export do |export|
+      ana = export["members"].find { |m| m["email"] == "ana@self-hosted.example" }
+      ana["title"] = "x" * 100
+      ana["pronouns"] = "   "
+      export
+    end
+
+    import
+
+    assert_equal "x" * User::TITLE_MAX, new_ana.title
+    assert_nil new_ana.pronouns
+  end
+
   test "private channels and DMs keep their members, mapped to the new accounts" do
     import
 

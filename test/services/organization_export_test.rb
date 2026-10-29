@@ -58,7 +58,7 @@ class OrganizationExportTest < ActiveSupport::TestCase
   end
 
   test "organization and members carry the listed fields" do
-    @ana.update!(time_zone: "Asia/Tokyo")
+    @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her")
     organization = export[:organization]
     assert_equal "Export Org", organization[:name]
     assert_equal @organization.slug, organization[:slug]
@@ -67,7 +67,8 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert organization[:exported_at]
 
     ana = export[:members].find { |member| member[:id] == @ana.id }
-    assert_equal({ id: @ana.id, name: "Ana", email: "export-ana@example.com", time_zone: "Asia/Tokyo", role: "member",
+    assert_equal({ id: @ana.id, name: "Ana", email: "export-ana@example.com", time_zone: "Asia/Tokyo",
+                   title: "Backend engineer", pronouns: "she/her", role: "member",
                    joined_at: @organization.organization_memberships.find_by!(user: @ana).created_at }, ana)
     assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
   end

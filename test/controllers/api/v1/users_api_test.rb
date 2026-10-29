@@ -261,4 +261,52 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["errors"], "Time zone is not a known time zone"
     assert_equal "Europe/Berlin", @user.reload.time_zone
   end
+
+  # PCORE-244
+  test "title and pronouns round-trip, show on message authors and members, and clear" do
+    get "/api/v1/users/current", as: :json
+    assert_nil response.parsed_body.dig("user", "title")
+    assert_nil response.parsed_body.dig("user", "pronouns")
+
+    patch "/api/v1/users/current", params: { title: " Backend engineer ", pronouns: "she/her" }, as: :json
+
+    assert_response :success
+    assert_equal "Backend engineer", response.parsed_body.dig("user", "title")
+    assert_equal "she/her", response.parsed_body.dig("user", "pronouns")
+    get "/api/v1/users/current", as: :json
+    assert_equal "Backend engineer", response.parsed_body.dig("user", "title")
+    assert_equal "she/her", response.parsed_body.dig("user", "pronouns")
+
+    # The user popover reads them from the message's author
+    @organization = create_organization("Title Org")
+    channel = create_channel("titles")
+    ChannelMembership.create!(channel: channel, user: @user)
+    message = Message.create!(user: @user, channel: channel, content: "<div>Hi</div>")
+    @created_objects << message
+    log_in_as(@user)
+    get "/api/v1/channels/#{channel.id}/messages", as: :json
+    assert_response :success
+    author = response.parsed_body["messages"].find { |m| m["id"] == message.id }["user"]
+    assert_equal "Backend engineer", author["title"]
+    assert_equal "she/her", author["pronouns"]
+
+    # And the members list from the owner's members endpoint
+    get "/api/v1/organizations/#{@organization.id}/members", as: :json
+    assert_response :success
+    me = response.parsed_body["members"].find { |m| m["id"] == @user.id }
+    assert_equal "Backend engineer", me["title"]
+
+    patch "/api/v1/users/current", params: { title: "  ", pronouns: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.title
+    assert_nil @user.pronouns
+  end
+
+  test "a title over 80 characters is refused" do
+    patch "/api/v1/users/current", params: { title: "x" * 81 }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Title is too long (maximum is 80 characters)"
+    assert_nil @user.reload.title
+  end
 end

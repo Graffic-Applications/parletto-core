@@ -5,10 +5,12 @@ module ImportSupport
   # An account for someone who arrives through an import. Nobody knows its
   # random password, so they sign in after a reset link or an invitation.
   # Returns the unsaved user when it is invalid, so the caller can count it.
-  def build_imported_user(name:, email:)
+  def build_imported_user(name:, email:, title: nil, pronouns: nil)
     password = SecureRandom.base58(32)
     user = User.new(name: name.to_s.truncate(50, omission: ""), email: email, password: password,
-                    password_confirmation: password)
+                    password_confirmation: password,
+                    title: title.to_s.truncate(User::TITLE_MAX, omission: ""),
+                    pronouns: pronouns.to_s.truncate(User::PRONOUNS_MAX, omission: ""))
     user.save
     user
   end
