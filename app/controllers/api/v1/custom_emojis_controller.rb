@@ -26,17 +26,7 @@ module Api
 
         emoji.save!
         begin
-          ActiveStorageUploadService.new(
-            record: emoji,
-            attachment_name: :image,
-            file: image,
-            max_size: CustomEmoji::MAX_IMAGE_SIZE,
-            allowed_content_types: CustomEmoji::IMAGE_CONTENT_TYPES,
-            key_prefix: "organizations/#{current_organization.id}",
-            # The icons folder: served to members only, like the organization icon
-            key_folder: "icons",
-            key_suffix: "emoji-#{SecureRandom.alphanumeric(28)}"
-          ).upload
+          emoji.store_image!(image)
         rescue ActiveStorageUploadService::UploadError => e
           emoji.destroy
           Rails.logger.error "Failed to upload custom emoji: #{e.message}"

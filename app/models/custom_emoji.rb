@@ -41,6 +41,32 @@ class CustomEmoji < ApplicationRecord
     IMAGE_CONTENT_TYPES.include?(declared) && IMAGE_CONTENT_TYPES.include?(detected)
   end
 
+  # Uploads +file+ as the image, into the icons folder so it is served to
+  # members only, like the organization icon. The emoji must be saved first.
+  # Raises ActiveStorageUploadService::UploadError.
+  def store_image!(file)
+    ActiveStorageUploadService.new(
+      record: self,
+      attachment_name: :image,
+      file: file,
+      max_size: MAX_IMAGE_SIZE,
+      allowed_content_types: IMAGE_CONTENT_TYPES,
+      key_prefix: "organizations/#{organization_id}",
+      key_folder: "icons",
+      key_suffix: "emoji-#{SecureRandom.alphanumeric(28)}"
+    ).upload
+  end
+
+  # The image's bytes, or nil when there is none or it is missing from storage
+  def image_data
+    return unless image.attached?
+
+    blob = image.blob
+    blob.service.download(PresignedUrlService.storage_key_for(blob))
+  rescue ActiveStorage::FileNotFoundError
+    nil
+  end
+
   def image_url
     PresignedUrlService.generate_for_blob(blob: image.blob)&.dig(:url) if image.attached?
   end

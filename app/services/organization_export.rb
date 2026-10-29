@@ -5,7 +5,8 @@
 # out entirely, messages included. Deleted channels and messages are left out too.
 #
 # Attachments are listed with an absolute download URL; the file bytes are not in
-# the export. Polls are not exported yet.
+# the export. Custom emoji images are small, so their bytes are (base64). Polls
+# are not exported yet.
 class OrganizationExport
   def initialize(organization:, user:, base_url:)
     @organization = organization
@@ -19,6 +20,7 @@ class OrganizationExport
       members: members_data,
       user_groups: user_groups_data,
       sidebar_sections: sidebar_sections_data,
+      custom_emojis: custom_emojis_data,
       channels: channels_data,
       messages: messages_data,
       audit_events: audit_events_data
@@ -71,6 +73,20 @@ class OrganizationExport
   def user_groups_data
     @organization.user_groups.includes(:user_group_memberships).order(:handle).map do |group|
       { handle: group.handle, name: group.name, member_ids: group.user_group_memberships.map(&:user_id).sort }
+    end
+  end
+
+  # PCORE-243. The image is the file itself, base64, since emoji URLs are for
+  # members only and expire; nil when it is missing from storage.
+  def custom_emojis_data
+    @organization.custom_emojis.includes(image_attachment: :blob).order(:name).map do |emoji|
+      data = emoji.image_data
+      image = data && {
+        filename: emoji.image.blob.filename.to_s,
+        content_type: emoji.image.blob.content_type,
+        data: Base64.strict_encode64(data)
+      }
+      { name: emoji.name, created_by_id: emoji.created_by_id, created_at: emoji.created_at, image: image }
     end
   end
 

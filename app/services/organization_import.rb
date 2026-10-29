@@ -14,6 +14,10 @@
 # Attachments are only URLs in the export, so they are counted and skipped, and
 # a message with nothing but attachments is skipped.
 #
+# Custom emoji come with their image. One whose name the organization already
+# uses is left alone, and one whose image is missing or not a PNG, GIF or WebP
+# of at most 256 KB is counted and skipped.
+#
 # Running it again with the same export creates nothing new: each imported
 # message stores "parletto:<exported id>" in messages.import_ref, unique per
 # channel. Each channel is imported in its own transaction, so a bad channel
@@ -32,7 +36,8 @@ class OrganizationImport
   KINDS = %w[public_channel private_channel dm].freeze
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
-              :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors
+              :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
+              :emojis_created, :emojis_existing
 
   def initialize(organization:, path:, keep_owners: false)
     @organization = organization
@@ -51,12 +56,15 @@ class OrganizationImport
     @already_imported = 0
     @skipped = Hash.new(0)
     @channel_errors = {}
+    @emojis_created = 0
+    @emojis_existing = 0
   end
 
   def run
     export = read_export
     check_version(export.dig("organization", "parletto_version"))
     import_members(list(export, "members"))
+    import_custom_emojis(list(export, "custom_emojis"))
     messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
     list(export, "channels").each do |exported_channel|
       import_channel(exported_channel, messages_by_channel.fetch(exported_channel["id"], []))
@@ -71,6 +79,7 @@ class OrganizationImport
     lines << "Messages: #{@messages} (#{@replies} of them thread replies), #{@already_imported} already imported"
     lines << "Reactions: #{@reactions}"
     lines << "Pins: #{@pins}"
+    lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
     @skipped.sort.each { |reason, count| lines << "Skipped #{reason}: #{count}" }
     @channel_errors.each { |name, error| lines << "Channel #{name} not imported: #{error}" }
     if @owners_kept.any?
@@ -154,6 +163,60 @@ class OrganizationImport
 
   def placeholder
     @placeholder ||= find_or_create_placeholder(name: PLACEHOLDER_NAME, email: "parletto-import-#{@organization.id}@parletto.invalid")
+  end
+
+  def import_custom_emojis(exported_emojis)
+    exported_emojis.each do |entry|
+      name = entry["name"].to_s.strip.delete_prefix(":").delete_suffix(":")
+      if @organization.custom_emojis.exists?(name: name)
+        @emojis_existing += 1
+        next
+      end
+
+      file = emoji_image(entry["image"])
+      unless file
+        @skipped["custom emoji without a PNG, GIF or WebP image of at most 256 KB"] += 1
+        next
+      end
+
+      emoji = @organization.custom_emojis.new(name: name, created_by: user_for(entry["created_by_id"]),
+                                              created_at: time(entry["created_at"]) || Time.current)
+      unless emoji.save
+        @skipped["custom emoji with a name Parletto can't store"] += 1
+        next
+      end
+
+      begin
+        emoji.store_image!(file)
+        @emojis_created += 1
+      rescue ActiveStorageUploadService::UploadError
+        emoji.destroy
+        @skipped["custom emoji whose image could not be stored"] += 1
+      end
+    ensure
+      file&.close(true)
+    end
+  end
+
+  # An uploaded file for the exported image, or nil when it is not one a
+  # custom emoji can have
+  def emoji_image(image)
+    return unless image.is_a?(Hash)
+
+    data = Base64.strict_decode64(image["data"].to_s)
+    return if data.empty? || data.bytesize > CustomEmoji::MAX_IMAGE_SIZE
+
+    tempfile = Tempfile.new("emoji", binmode: true)
+    tempfile.write(data)
+    tempfile.rewind
+    file = ActionDispatch::Http::UploadedFile.new(tempfile: tempfile, type: image["content_type"].to_s,
+                                                  filename: File.basename(image["filename"].to_s.presence || "emoji"))
+    return file if CustomEmoji.allowed_image?(file)
+
+    file.close(true)
+    nil
+  rescue ArgumentError
+    nil
   end
 
   def import_channel(exported_channel, exported_messages)
