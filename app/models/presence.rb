@@ -14,6 +14,9 @@
 #
 # The same stream carries custom statuses (PCORE-213), which are not tied to
 # being online: they come from the users table and are sent to everyone.
+#
+# Guests (PCORE-262) see presence and statuses only of the people they share
+# a channel or DM with, and only those people see theirs; see visible_users.
 module Presence
   HEARTBEAT = 60.seconds
   # Survives one missed heartbeat
@@ -40,9 +43,31 @@ module Presence
       live(Rails.cache.read(key(organization_id, user_id))).any?
     end
 
-    # The visible members of the organization who are connected
-    def online_user_ids(organization)
-      user_ids = organization.users.active.where(presence_visible: true).pluck(:id)
+    # The members of the organization whose presence and status +viewer+ may
+    # see: a guest's channel mates, or for anyone else everyone but the guests
+    # they share no channel or DM with
+    def visible_users(organization, viewer)
+      mates = viewer.channel_mates_in(organization)
+      return mates if viewer.guest_of?(organization)
+
+      guests = organization.organization_memberships.guests.select(:user_id)
+      organization.users.where.not(id: guests).or(mates)
+    end
+
+    # Whether +viewer+ may see +user_id+'s presence and status. Skips the
+    # channel query when neither of them is a guest.
+    def visible_to?(organization, viewer, user_id)
+      return true if user_id == viewer.id
+      return true unless organization.organization_memberships.guests.exists?(user_id: [ viewer.id, user_id ])
+
+      viewer.channel_mates_in(organization).exists?(id: user_id)
+    end
+
+    # The visible members of the organization who are connected, among those
+    # +viewer+ may see when given
+    def online_user_ids(organization, viewer = nil)
+      users = viewer ? visible_users(organization, viewer) : organization.users
+      user_ids = users.active.where(presence_visible: true).pluck(:id)
       keys = user_ids.index_by { |id| key(organization.id, id) }
       return [] if keys.empty?
 
@@ -60,9 +85,11 @@ module Presence
       end
     end
 
-    # { user_id => User#custom_status } for the members who have one
-    def statuses(organization)
-      organization.users.active
+    # { user_id => User#custom_status } for the members who have one, among
+    # those +viewer+ may see when given
+    def statuses(organization, viewer = nil)
+      users = viewer ? visible_users(organization, viewer) : organization.users
+      users.active
         .where("users.status_emoji IS NOT NULL OR users.status_text IS NOT NULL")
         .where("users.status_expires_at IS NULL OR users.status_expires_at > ?", Time.current)
         .each_with_object({}) { |user, statuses| statuses[user.id] = user.custom_status }

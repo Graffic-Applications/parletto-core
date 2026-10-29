@@ -8,6 +8,9 @@
 # The first message also has statuses: { user_id => status } with everyone's
 # custom status, and { type: "status", user_id, status } follows each change.
 #
+# A guest hears only about the people they share a channel or DM with, and
+# only those people hear about the guest (Presence.visible_users).
+#
 # Membership is checked again on every update relayed and every heartbeat, so
 # someone removed from the organization stops hearing about it and drops out.
 class PresenceChannel < ApplicationCable::Channel
@@ -22,7 +25,7 @@ class PresenceChannel < ApplicationCable::Channel
 
     came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
     Presence.broadcast(@organization.id, current_user, true) if came_online
-    transmit({ type: "online", user_ids: Presence.online_user_ids(@organization), statuses: Presence.statuses(@organization) })
+    transmit({ type: "online", user_ids: Presence.online_user_ids(@organization, current_user), statuses: Presence.statuses(@organization, current_user) })
   end
 
   def unsubscribed
@@ -44,10 +47,10 @@ class PresenceChannel < ApplicationCable::Channel
   end
 
   def relay(message)
-    if member?
-      transmit(message)
-    else
+    if !member?
       leave
+    elsif !message["user_id"] || Presence.visible_to?(@organization, current_user, message["user_id"])
+      transmit(message)
     end
   end
 
