@@ -63,6 +63,8 @@ class MessagePresenter
       user_id: message.author&.id,
       channel_id: message.channel_id,
       thread_root_id: message.thread_root_id,
+      # A reply also shown in the channel's timeline (PCORE-230)
+      also_in_channel: message.also_in_channel?,
       created_at: message.created_at.iso8601,
       updated_at: message.updated_at.iso8601,
       edited: message.edited?,

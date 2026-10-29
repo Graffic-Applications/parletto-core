@@ -49,7 +49,11 @@ export const messagesService = {
           : undefined
     ),
 
-  replies: (channelId: number, messageId: number, data: { content: string }) =>
+  replies: (
+    channelId: number,
+    messageId: number,
+    data: { content: string; also_in_channel?: boolean }
+  ) =>
     api.post<{ success: true; message: Message; html: string }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/replies`,
       { message: data }

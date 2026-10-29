@@ -32,6 +32,8 @@ interface ThreadPanelProps {
   currentUserId?: number;
   currentUserPhotoUrl?: string;
   organizationId: number;
+  // Label of the composer's "Also send to #channel" checkbox; none without it
+  alsoSendLabel?: string;
   onClose: () => void;
   onReplyAdded?: (message: Message) => void;
 }
@@ -45,6 +47,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   currentUserId,
   currentUserPhotoUrl,
   organizationId,
+  alsoSendLabel,
   onClose,
   onReplyAdded,
 }) => {
@@ -302,6 +305,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           onReplyAdded={onReplyAdded || (() => {})}
           setReplies={setReplies}
           onEditLast={handleEditLast}
+          alsoSendLabel={alsoSendLabel}
         />
       )}
 

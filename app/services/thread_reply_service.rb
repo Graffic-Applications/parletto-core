@@ -50,6 +50,7 @@ class ThreadReplyService
 
       # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
       broadcast_thread_reply
+      broadcast_to_channel_timeline if @message.also_in_channel?
 
       Result.new(success: true, message: @message)
     else
@@ -160,8 +161,9 @@ class ThreadReplyService
           replies_count: updated_replies_count
         })
 
-        # Increment channel unread count for users with notifications on (not muted)
-        unless is_muted
+        # Increment channel unread count for users with notifications on (not muted).
+        # A reply also sent to the channel was counted there already (UnreadTracker)
+        unless is_muted || @message.also_in_channel?
           channel_membership = tp.user.channel_memberships.find_by(channel: @message.channel)
           if channel_membership
             channel_membership.increment!(:unread_count)
@@ -241,6 +243,32 @@ class ThreadReplyService
           replies_count: updated_replies_count
         })
       end
+    end
+  end
+
+  # "Also send to #channel" (PCORE-230): open channel timelines append the
+  # reply. It is "channel_reply" rather than "new_message" so nobody gets a
+  # second desktop notification on top of the thread_reply one, and the
+  # channel's unread count (bumped once by UnreadTracker) goes to everyone.
+  def broadcast_to_channel_timeline
+    recipients = @message.channel.broadcast_recipients
+    recipients.find_each do |user|
+      NotificationBroadcaster.deliver(user: user, payload: {
+        type: "channel_reply",
+        organization_id: @organization.id,
+        channel_id: @message.channel.id,
+        root_message_id: @root_message.id,
+        message: MessagePresenter.present(@message, organization: @organization, viewer: user,
+          include_deleted: false, include_reactions: false, include_photo_url: false)
+      })
+    end
+
+    recipients.where.not(id: @message.user_id).find_each do |user|
+      NotificationBroadcaster.deliver(user: user, payload: {
+        type: "unread_counts",
+        counts: user.unread_counts_for_channels,
+        organization_counts: user.unread_counts_for_organizations
+      })
     end
   end
 

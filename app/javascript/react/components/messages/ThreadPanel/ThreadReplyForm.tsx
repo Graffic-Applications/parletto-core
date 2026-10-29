@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TrixEditor } from "../../editor";
 import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
@@ -22,6 +22,8 @@ interface ThreadReplyFormProps {
   setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
   /** ArrowUp in the empty composer: edit your last reply, true if one opened */
   onEditLast?: () => boolean;
+  /** "Also send to #channel" (PCORE-230): the checkbox's label, none without it */
+  alsoSendLabel?: string;
 }
 
 export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
@@ -34,7 +36,13 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   onReplyAdded,
   setReplies,
   onEditLast,
+  alsoSendLabel,
 }) => {
+  // Ticked, the reply also shows in the channel's timeline. It is cleared
+  // after each reply, like Slack's. A ref so the submit reads the latest.
+  const [alsoSend, setAlsoSend] = useState(false);
+  const alsoSendRef = useRef(false);
+  alsoSendRef.current = alsoSend;
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
   const { clearDraft } = useDraft(
     userId ? draftKey(userId, organizationId, "thread", rootMessageId) : null,
@@ -94,6 +102,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     onSubmit: async (content: string) => {
       const response = await messagesService.replies(channelId, rootMessageId, {
         content,
+        ...(alsoSendRef.current && { also_in_channel: true }),
       });
 
       if (response.success && response.message) {
@@ -108,6 +117,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
         });
 
         scrollDelayed(100);
+        setAlsoSend(false);
         onReplyAdded(response.message);
       }
 
@@ -156,6 +166,18 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           autoFocus
           className="chat-trix-editor"
         />
+        {alsoSendLabel && (
+          <label className="flex items-center gap-2 px-3 pb-2 text-xs text-gray-600 cursor-pointer select-none min-h-11 md:min-h-0">
+            <input
+              type="checkbox"
+              checked={alsoSend}
+              onChange={(e) => setAlsoSend(e.target.checked)}
+              className="accent-parletto-plum cursor-pointer"
+              data-testid="also-send-to-channel"
+            />
+            <span>{alsoSendLabel}</span>
+          </label>
+        )}
       </form>
     </div>
   );

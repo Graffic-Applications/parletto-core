@@ -9,6 +9,7 @@ import { TrixEditor } from "../../../app/javascript/react/components/editor/Trix
 import { MessageForm } from "../../../app/javascript/react/components/messages/MessageForm";
 import { ThreadReplyForm } from "../../../app/javascript/react/components/messages/ThreadPanel/ThreadReplyForm";
 import {
+  alsoSendLabel,
   composerLabel,
   dmComposerLabel,
 } from "../../../app/javascript/react/lib/utils/composerLabel";
@@ -119,6 +120,44 @@ describe("composer accessible name", () => {
     );
 
     expect(editor().getAttribute("aria-label")).toBe("Reply in thread");
+  });
+
+  // PCORE-230
+  it("labels the 'Also send' checkbox after the channel or the DM", () => {
+    expect(alsoSendLabel({ kind: "public", name: "general" })).toBe(
+      "Also send to #general"
+    );
+    expect(alsoSendLabel({ kind: "direct_message", name: "Alice" })).toBe(
+      "Also send as direct message"
+    );
+  });
+
+  it("shows the 'Also send' checkbox only when given its label", () => {
+    const form = (label?: string) => (
+      <ThreadReplyForm
+        channelId={1}
+        rootMessageId={5}
+        organizationId={1}
+        formRef={{ current: null }}
+        repliesContainerRef={{ current: null }}
+        onReplyAdded={jest.fn()}
+        setReplies={jest.fn()}
+        alsoSendLabel={label}
+      />
+    );
+    act(() => root.render(form()));
+    expect(
+      document.querySelector('[data-testid="also-send-to-channel"]')
+    ).toBeNull();
+
+    act(() => root.render(form("Also send to #general")));
+    const checkbox = document.querySelector<HTMLInputElement>(
+      '[data-testid="also-send-to-channel"]'
+    )!;
+    expect(checkbox.checked).toBe(false);
+    expect(checkbox.closest("label")!.textContent).toBe("Also send to #general");
+    act(() => checkbox.click());
+    expect(checkbox.checked).toBe(true);
   });
 
   it("falls back to the placeholder when no name is given", () => {
