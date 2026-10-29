@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Organization } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { MessageRetentionSection } from "../forms/MessageRetentionSection";
 import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
@@ -317,6 +318,8 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
             </div>
           </section>
         )}
+
+        {isOwner && <MessageRetentionSection />}
 
         {isOwner && (
           <div className="mt-8 border-error/30 border-solid border rounded-lg bg-error/10">

@@ -42,6 +42,8 @@ class OrganizationExport
       name: @organization.name,
       slug: @organization.slug,
       created_at: @organization.created_at,
+      # Days messages are kept, nil for forever (PCORE-249)
+      message_retention_days: @organization.message_retention_days,
       exported_at: Time.current,
       parletto_version: Parletto::VERSION
     }

@@ -17,6 +17,9 @@
 # Attachments are only URLs in the export, so they are counted and skipped, and
 # a message with nothing but attachments is skipped.
 #
+# The message retention period (PCORE-249) is taken only when the organization
+# has none, so it never shortens one an owner already picked.
+#
 # Custom emoji come with their image. One whose name the organization already
 # uses is left alone, and one whose image is missing or not a PNG, GIF or WebP
 # of at most 256 KB is counted and skipped.
@@ -40,7 +43,7 @@ class OrganizationImport
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
               :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
-              :emojis_created, :emojis_existing, :bookmarks
+              :emojis_created, :emojis_existing, :bookmarks, :message_retention_days
 
   def initialize(organization:, path:, keep_owners: false)
     @organization = organization
@@ -67,6 +70,7 @@ class OrganizationImport
   def run
     export = read_export
     check_version(export.dig("organization", "parletto_version"))
+    import_message_retention(export["organization"]["message_retention_days"])
     import_members(list(export, "members"))
     import_custom_emojis(list(export, "custom_emojis"))
     messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
@@ -85,6 +89,7 @@ class OrganizationImport
     lines << "Pins: #{@pins}"
     lines << "Bookmarks: #{@bookmarks}"
     lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
+    lines << "Message retention set to #{@message_retention_days} days from the export" if @message_retention_days
     @skipped.sort.each { |reason, count| lines << "Skipped #{reason}: #{count}" }
     @channel_errors.each { |name, error| lines << "Channel #{name} not imported: #{error}" }
     if @owners_kept.any?
@@ -128,6 +133,14 @@ class OrganizationImport
 
     raise Error, "#{@path} was exported by Parletto #{version}, which is newer than this server " \
       "(#{Parletto::VERSION}). Upgrade this server to #{version} or later and import again."
+  end
+
+  def import_message_retention(days)
+    return unless Organization::MESSAGE_RETENTION_DAYS.include?(days)
+    return if @organization.message_retention_days
+
+    @organization.update!(message_retention_days: days)
+    @message_retention_days = days
   end
 
   # Maps every exported user id to a Parletto user
