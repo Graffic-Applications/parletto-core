@@ -289,6 +289,7 @@ export const NewDMPage: React.FC = () => {
           selectedMembers={selectedMembers}
           existingChannelId={existingChannelId}
           organizationId={currentOrganization.id}
+          userId={user?.id}
           disabled={editorDisabled}
           onMessageSent={handleMessageSent}
           onEditLast={() =>
@@ -315,6 +316,7 @@ interface NewDMMessageFormProps {
   selectedMembers: Member[];
   existingChannelId: number | null;
   organizationId: number;
+  userId?: number;
   disabled: boolean;
   onMessageSent: () => void;
   onEditLast?: () => boolean;
@@ -326,6 +328,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   selectedMembers,
   existingChannelId,
   organizationId,
+  userId,
   disabled,
   onMessageSent,
   onEditLast,
@@ -342,6 +345,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
       <MessageForm
         channelId={existingChannelId}
         organizationId={organizationId}
+        userId={userId}
         channelArchived={false}
         ariaLabel={dmComposerLabel(selectedMembers)}
         isDirectMessage

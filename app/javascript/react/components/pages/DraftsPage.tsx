@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useDrafts } from "../../lib/hooks/useDrafts";
+import { useAuth } from "../../contexts/AuthContext";
 import { Draft, discardDraft, draftText } from "../../lib/utils/drafts";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import BackButton from "../ui/BackButton";
@@ -22,7 +23,11 @@ const channelLabel = (channel: Channel | undefined) => {
 export const DraftsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
-  const drafts = useDrafts(organizationId ? Number(organizationId) : undefined);
+  const { user } = useAuth();
+  const drafts = useDrafts(
+    user?.id,
+    organizationId ? Number(organizationId) : undefined
+  );
   const { data: channels = [] } = useChannels();
   const { data: directMessages = [] } = useDirectMessages();
   const channelsById = new Map(

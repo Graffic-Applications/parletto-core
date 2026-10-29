@@ -23,6 +23,23 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # how long a real failure takes to report.
   Capybara.default_max_wait_time = 5
 
+  # The reused Chrome also keeps localStorage between tests, and the rolled
+  # back database hands out the same ids again, so a composer draft from one
+  # test showed as a "Draft" label in the next test's sidebar (PCORE-236).
+  # Leaving a page with a composer can itself save a pending draft (it
+  # flushes on pagehide), so first move to a static page of the app, where
+  # nothing writes, and clear the storage there, before the session reset.
+  def before_teardown
+    super
+  ensure
+    clear_app_storage
+  end
+
+  def clear_app_storage
+    visit "/robots.txt"
+    execute_script("localStorage.clear(); sessionStorage.clear()")
+  end
+
   # Console errors and failed requests (e.g. a 401) the page logged since the
   # last call. Reading the log clears it.
   def browser_console_errors

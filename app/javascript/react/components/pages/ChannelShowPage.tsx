@@ -545,6 +545,7 @@ const ChannelShowPageContent: React.FC = () => {
         <MessageForm
           channelId={channelId}
           organizationId={channel.organization_id}
+          userId={user?.id}
           channelArchived={channel.archived}
           ariaLabel={composerLabel(channel)}
           isDirectMessage={channel.kind === "direct_message"}

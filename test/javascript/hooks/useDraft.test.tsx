@@ -49,7 +49,7 @@ const type = (editor: FakeTrix, html: string) => {
 };
 
 describe("useDraft", () => {
-  const KEY = draftKey(1, "channel", 7);
+  const KEY = draftKey(5, 1, "channel", 7);
   let container: HTMLDivElement;
   let root: Root;
   let api: UseDraftReturn;
@@ -83,9 +83,9 @@ describe("useDraft", () => {
     jest.useRealTimers();
   });
 
-  it("builds keys per organization and channel or thread", () => {
-    expect(draftKey(3, "channel", 42)).toBe("draft:3:channel:42");
-    expect(draftKey(3, "thread", 9)).toBe("draft:3:thread:9");
+  it("builds keys per user, organization and channel or thread", () => {
+    expect(draftKey(5, 3, "channel", 42)).toBe("draft:5:3:channel:42");
+    expect(draftKey(5, 3, "thread", 9)).toBe("draft:5:3:thread:9");
   });
 
   it("saves the editor HTML after the debounce delay", () => {
@@ -156,7 +156,7 @@ describe("useDraft", () => {
   });
 
   it("keeps drafts separate when switching channels", () => {
-    const other = draftKey(1, "channel", 8);
+    const other = draftKey(5, 1, "channel", 8);
     window.localStorage.setItem(other, "<div>For channel 8</div>");
     render();
     type(editor(), "<div>For channel 7</div>");
@@ -170,7 +170,7 @@ describe("useDraft", () => {
   });
 
   it("keeps a thread draft's channel, so the Drafts page can open it (PCORE-227)", () => {
-    const threadKey = draftKey(1, "thread", 30);
+    const threadKey = draftKey(5, 1, "thread", 30);
     act(() => root.render(<Harness draftId={threadKey} channelId={7} />));
     type(editor(), "<div>Reply</div>");
     act(() => jest.runAllTimers());

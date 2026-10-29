@@ -81,6 +81,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Security
 
+- Drafts are kept per user, so on a shared browser the next person never sees the previous one's draft text or "Draft" markers (PCORE-236). The localStorage key is now `draft:<user>:<org>:<channel|thread>:<id>`, and "Logout" removes the signed-out user's drafts in every organization from the browser. Drafts saved under the old key (`draft:<org>:<channel|thread>:<id>`) have no known owner, so they are dropped once, the first time someone signs in after the update. Frontend only. The system tests also clear localStorage after each test, which fixes a flaky `mark_all_read_test` that picked up a "Draft" label left by an earlier test.
 - `PATCH /user/settings` with a JSON response no longer sends back the user's `password_digest`. It now returns `id`, `name`, `email`, `description`, `show_link_previews`, `created_at` and `updated_at`.
 
 - Changing your email or password now needs your current password, so someone at an unlocked session can't take the account over. `PATCH /api/v1/users/current` and `PATCH /user/settings` answer 422 with "Current password is incorrect" when `email` changes or `password` is set and `current_password` is missing or wrong, and nothing is saved. Name, description and "Show link previews" save without it, and so does resending the unchanged email. In Settings → About Me a "Current password" field appears when you edit your email.
