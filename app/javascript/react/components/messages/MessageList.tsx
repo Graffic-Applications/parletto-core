@@ -61,6 +61,8 @@ interface MessageListProps {
   onMessageClick?: (messageId: number) => void;
   // Accessible name of the message log, from messageListLabel
   ariaLabel: string;
+  // The thread composer's "Also send to #channel" checkbox, from alsoSendLabel
+  alsoSendLabel?: string;
   // The channel's last_read_at from before it was opened: the "New messages"
   // divider goes before the first message from someone else after it
   lastReadAt?: string | null;
@@ -107,6 +109,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       linkedMessageId,
       onJumpToLatest,
       ariaLabel,
+      alsoSendLabel,
       lastReadAt,
       readStateReady = true,
     },
@@ -205,11 +208,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         // Handle common notification types (edit, delete, reactions, thread replies)
         handleCommonNotifications(data);
 
-        // Only handle messages for the current channel and root messages (not thread replies)
+        // Only handle messages for the current channel and root messages,
+        // or replies also sent to the channel (PCORE-230)
         if (
           data.channel_id === channelId &&
           data.message &&
-          !data.message.thread_root_id
+          (!data.message.thread_root_id || data.message.also_in_channel)
         ) {
           if (hasNewerRef.current) {
             // Your own message should be in view, so go to the newest page
@@ -745,6 +749,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}
+              alsoSendLabel={alsoSendLabel}
               onClose={handleCloseThread}
               onReplyAdded={() => {
                 // Don't update reply count here - let the WebSocket notification handle it

@@ -72,6 +72,8 @@ export interface Message {
   user_id: number | null;
   channel_id: number;
   thread_root_id?: number;
+  // A reply also shown in the channel's timeline (PCORE-230)
+  also_in_channel?: boolean;
   created_at: string;
   updated_at: string;
   user?: User | null;

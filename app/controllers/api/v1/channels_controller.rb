@@ -438,7 +438,7 @@ module Api
 
       def load_channel_messages(channel)
         base_scope = channel.messages
-          .where(thread_root_id: nil)
+          .in_channel_timeline
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
@@ -492,7 +492,7 @@ module Api
 
       def load_dm_messages(channel)
         channel.messages
-          .where(thread_root_id: nil)
+          .in_channel_timeline
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
@@ -501,7 +501,7 @@ module Api
       end
 
       def has_more_messages?(channel, oldest_id)
-        oldest_id.present? && channel.messages.where(thread_root_id: nil).where("id < ?", oldest_id).exists?
+        oldest_id.present? && channel.messages.in_channel_timeline.where("id < ?", oldest_id).exists?
       end
 
       # Tells each user over their NotificationsChannel stream that they are now

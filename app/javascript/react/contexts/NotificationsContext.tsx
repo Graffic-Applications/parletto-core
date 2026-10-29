@@ -29,6 +29,7 @@ export interface MessageNotification {
   user_id: number;
   channel_id: number;
   thread_root_id?: number;
+  also_in_channel?: boolean;
   created_at: string;
   updated_at: string;
   edited?: boolean;
@@ -185,6 +186,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "link_preview" ||
         data.type === "own_thread_reply" ||
         data.type === "thread_reply" ||
+        data.type === "channel_reply" ||
         data.type === "thread_unread_counts" ||
         data.type === "message_reminder"
       ) {

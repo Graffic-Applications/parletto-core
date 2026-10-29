@@ -183,6 +183,21 @@ class MessageTest < ActiveSupport::TestCase
     assert_not reply.root?
   end
 
+  # PCORE-230
+  test "in_channel_timeline holds roots and replies also sent to the channel" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    plain = Message.create!(user: @user, channel: @channel, content: "<div>Reply</div>", thread_root: root)
+    flagged = Message.create!(user: @user, channel: @channel, content: "<div>Also</div>", thread_root: root,
+      also_in_channel: true)
+    @created_objects.push(flagged, plain, root)
+
+    assert_equal [ root.id, flagged.id ], @channel.messages.in_channel_timeline.order(:id).pluck(:id)
+    assert root.in_channel_timeline?
+    assert flagged.in_channel_timeline?
+    assert_not plain.in_channel_timeline?
+    assert_not plain.also_in_channel?
+  end
+
   test "thread_root_or_self should return self for root messages" do
     message = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
     @created_objects << message
