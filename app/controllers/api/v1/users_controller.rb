@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible theme status_emoji status_text status_expires_at notifications_paused_until password password_confirmation]
+      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible theme time_zone status_emoji status_text status_expires_at notifications_paused_until password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
 
@@ -77,7 +77,7 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :theme, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :password, :password_confirmation)
+        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :theme, :time_zone, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :password, :password_confirmation)
       end
 
       def user_json(user)
@@ -91,6 +91,7 @@ module Api
           show_link_previews: user.show_link_previews,
           presence_visible: user.presence_visible,
           theme: user.theme,
+          time_zone: user.time_zone,
           status_emoji: status&.dig(:emoji),
           status_text: status&.dig(:text),
           status_expires_at: status&.dig(:expires_at),

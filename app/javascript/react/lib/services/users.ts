@@ -10,6 +10,7 @@ export interface User {
   show_link_previews?: boolean;
   presence_visible?: boolean;
   theme?: ThemePreference;
+  time_zone?: string | null;
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
@@ -29,6 +30,8 @@ export const usersService = {
     show_link_previews?: boolean;
     presence_visible?: boolean;
   theme?: ThemePreference;
+    // IANA name (PCORE-240); empty or null clears
+    time_zone?: string | null;
     // Custom status (PCORE-213); null clears
     status_emoji?: string | null;
     status_text?: string | null;

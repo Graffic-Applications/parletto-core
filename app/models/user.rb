@@ -58,6 +58,13 @@ class User < ApplicationRecord
   THEMES = %w[light dark system].freeze
   validates :theme, inclusion: { in: THEMES }
 
+  # Local time in the user popover (PCORE-240): an IANA name, as the
+  # browser's Intl reports it ("Europe/Berlin", "Asia/Calcutta"). Null until
+  # the browser saves one; the popover then shows nothing.
+  TIME_ZONES = TZInfo::Timezone.all_identifiers.to_set.freeze
+  normalizes :time_zone, with: ->(value) { value.strip.presence }
+  validates :time_zone, inclusion: { in: TIME_ZONES, message: "is not a known time zone" }, allow_nil: true
+
   after_update_commit :broadcast_notifications_paused, if: :saved_change_to_notifications_paused_until?
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
@@ -155,6 +162,7 @@ class User < ApplicationRecord
         status_text: nil,
         status_expires_at: nil,
         notifications_paused_until: nil,
+        time_zone: nil,
         deleted_at: Time.current
       )
     end
