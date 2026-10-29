@@ -2,8 +2,9 @@ import React from "react";
 import { useLocation } from "react-router-dom";
 import { UserSettingsForm } from "../forms/UserSettingsForm";
 import { UserSettingsNotificationsPage } from "./UserSettingsNotificationsPage";
+import { UserSettingsAppearancePage } from "./UserSettingsAppearancePage";
 import { SidebarLayout, SidebarConfig } from "../layout/SidebarLayout";
-import { Bell, Keyboard, User, LogOut } from "lucide-react";
+import { Bell, Keyboard, User, LogOut, Palette } from "lucide-react";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
@@ -16,6 +17,7 @@ export const UserSettingsPage: React.FC = () => {
   const { user } = useAuth();
   const isNotificationsPage =
     location.pathname === "/user/settings/notifications";
+  const isAppearancePage = location.pathname === "/user/settings/appearance";
   const isAboutPage =
     location.pathname === "/user/settings" ||
     location.pathname === "/user/settings/about";
@@ -48,6 +50,12 @@ export const UserSettingsPage: React.FC = () => {
             label: "Notifications",
             to: "/user/settings/notifications",
             isActive: (pathname) => pathname === "/user/settings/notifications",
+          },
+          {
+            icon: Palette,
+            label: "Appearance",
+            to: "/user/settings/appearance",
+            isActive: (pathname) => pathname === "/user/settings/appearance",
           },
         ],
       },
@@ -105,6 +113,8 @@ export const UserSettingsPage: React.FC = () => {
       <div className="flex-1 overflow-y-auto bg-white">
         {isNotificationsPage ? (
           <UserSettingsNotificationsPage />
+        ) : isAppearancePage ? (
+          <UserSettingsAppearancePage />
         ) : isAboutPage ? (
           <UserSettingsForm />
         ) : null}

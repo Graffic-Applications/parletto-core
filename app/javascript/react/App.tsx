@@ -8,6 +8,7 @@ import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
 import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { KeyboardShortcutsProvider } from "./contexts/KeyboardShortcutsContext";
 import { FlashToasts } from "./components/layout/FlashToasts";
+import { useResolvedTheme } from "./lib/hooks/useResolvedTheme";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
 import LegacyRoutes from "./routes/LegacyRoutes";
@@ -25,6 +26,7 @@ const queryClient = new QueryClient({
 });
 
 const App = () => {
+  const theme = useResolvedTheme();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -33,7 +35,7 @@ const App = () => {
             <NotificationsProvider>
               <ThreadPanelProvider>
                 <KeyboardShortcutsProvider>
-                  <Toaster position="bottom-right" />
+                  <Toaster position="bottom-right" theme={theme} />
                   <FlashToasts />
                   <Routes>
                     {PublicRoutes.map((props) => (

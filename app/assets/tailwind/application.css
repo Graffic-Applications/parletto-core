@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Dark theme (PCORE-232): the "dark" class on <html>, set by the React layout
+   and lib/utils/theme.ts from the user's Light, Dark or Match system choice. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Brand Colors */
   --color-parletto-plum: oklch(41.45% 0.1379 343.69);
@@ -14,9 +18,89 @@
   --color-success: oklch(60.44% 0.1483 145.74);
   --color-error: oklch(47.55% 0.1726 26.87);
 
+  /* Per-utility aliases, so dark can change surfaces and text without
+     touching the colors buttons and badges are filled with. Light values
+     match the plain colors. */
+  --background-color-white: #fff;
+  --background-color-off-white: var(--color-off-white);
+  --ring-color-white: #fff;
+  --ring-offset-color-white: #fff;
+  --text-color-parletto-plum: var(--color-parletto-plum);
+  --border-color-parletto-plum: var(--color-parletto-plum);
+  --ring-color-parletto-plum: var(--color-parletto-plum);
+  --outline-color-parletto-plum: var(--color-parletto-plum);
+  --accent-color-parletto-plum: var(--color-parletto-plum);
+  --text-color-error: var(--color-error);
+  --text-color-info: var(--color-info);
+  --text-color-success: var(--color-success);
+  --text-color-warning: var(--color-warning);
+
   /* Typography */
   --font-serif: "Libre Baskerville", serif;
   --font-sans: "Inter", sans-serif;
+}
+
+/* Dark palette (PCORE-232). Components keep their light-mode classes; the
+   variables behind them change here. bg-white is the surface, the gray scale
+   is inverted, and brand and semantic colors get lighter text variants so
+   they stay readable (WCAG AA) on dark surfaces. Filled buttons and badges
+   keep their colors and their light text. */
+@layer base {
+  .dark {
+    color-scheme: dark;
+    color: var(--color-gray-900);
+
+    --background-color-white: oklch(21% 0.008 320);
+    --background-color-off-white: oklch(17.5% 0.008 320);
+    --ring-color-white: oklch(21% 0.008 320);
+    --ring-offset-color-white: oklch(21% 0.008 320);
+
+    --color-gray-50: oklch(24.5% 0.009 320);
+    --color-gray-100: oklch(28% 0.01 320);
+    --color-gray-200: oklch(33% 0.01 320);
+    --color-gray-300: oklch(40% 0.012 320);
+    --color-gray-400: oklch(63% 0.012 320);
+    --color-gray-500: oklch(72% 0.01 320);
+    --color-gray-600: oklch(79% 0.008 320);
+    --color-gray-700: oklch(85% 0.006 320);
+    --color-gray-800: oklch(90% 0.005 320);
+    --color-gray-900: oklch(94% 0.004 320);
+    --color-gray-950: oklch(97% 0.003 320);
+
+    --color-ink-black: oklch(94% 0.004 320);
+    --color-warm-gray: oklch(33% 0.01 320);
+
+    --text-color-parletto-plum: oklch(78% 0.1 343.69);
+    --border-color-parletto-plum: oklch(70% 0.12 343.69);
+    --ring-color-parletto-plum: oklch(70% 0.12 343.69);
+    --outline-color-parletto-plum: oklch(70% 0.12 343.69);
+    --accent-color-parletto-plum: oklch(70% 0.12 343.69);
+    --text-color-error: oklch(73% 0.16 25);
+    --text-color-info: oklch(77% 0.1 230);
+    --text-color-success: oklch(77% 0.15 145);
+    --text-color-warning: oklch(82% 0.13 76);
+
+    /* Notice and badge tints: dark backgrounds, light text */
+    --color-yellow-50: oklch(25% 0.04 85);
+    --color-yellow-100: oklch(30% 0.06 85);
+    --color-yellow-200: oklch(38% 0.07 85);
+    --color-yellow-600: oklch(82% 0.14 85);
+    --color-yellow-700: oklch(86% 0.12 85);
+    --color-yellow-800: oklch(90% 0.1 90);
+    --color-yellow-900: oklch(94% 0.07 95);
+    --color-green-50: oklch(25% 0.04 150);
+    --color-green-100: oklch(30% 0.06 150);
+    --color-green-200: oklch(38% 0.07 150);
+    --color-green-300: oklch(45% 0.08 150);
+    --color-green-800: oklch(88% 0.1 150);
+    --color-green-900: oklch(92% 0.08 150);
+    --color-green-950: oklch(96% 0.05 150);
+    --color-purple-100: oklch(30% 0.08 305);
+    --color-purple-800: oklch(87% 0.08 305);
+    --color-blue-100: oklch(30% 0.07 260);
+    --color-blue-800: oklch(87% 0.07 260);
+    --color-red-600: oklch(73% 0.16 25);
+  }
 }
 
 /* Sonner toast customization - override toast colors */

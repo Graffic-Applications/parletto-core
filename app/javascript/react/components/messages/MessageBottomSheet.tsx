@@ -26,7 +26,8 @@ import {
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
-import EmojiPicker, { EmojiClickData } from "emoji-picker-react";
+import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
@@ -71,6 +72,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onThreadMuteChange,
   onMarkUnread,
 }) => {
+  const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -628,6 +630,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <EmojiPicker
+                      theme={emojiTheme}
                       onEmojiClick={handleEmojiClick}
                       autoFocusSearch={false}
                       skinTonesDisabled
@@ -802,6 +805,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
         {/* Emoji picker container */}
         <div className="flex-1 overflow-hidden">
           <EmojiPicker
+            theme={emojiTheme}
             onEmojiClick={handleEmojiClick}
             autoFocusSearch={true}
             skinTonesDisabled
