@@ -183,6 +183,7 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
       assert_hidden(users: users) { delete "/api/v1/channels/#{channel.id}/leave", as: :json }
       assert_hidden(users: users) { patch "/api/v1/channels/#{channel.id}/toggle_mute", as: :json }
       assert_hidden(users: users) { patch "/api/v1/channels/#{channel.id}/star", params: { starred: true }, as: :json }
+      assert_hidden(users: users) { patch "/api/v1/channels/#{channel.id}/sidebar_section", params: { sidebar_section_id: nil }, as: :json }
     end
 
     @private_channel.update_column(:archived_at, Time.current)

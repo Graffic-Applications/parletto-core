@@ -30,6 +30,7 @@ class User < ApplicationRecord
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :user_group_memberships, dependent: :delete_all
+  has_many :sidebar_sections, dependent: :destroy
   # Audit log entries this user made (PCORE-233); kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy

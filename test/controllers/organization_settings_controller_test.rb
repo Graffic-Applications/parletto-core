@@ -51,7 +51,7 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
       %(filename="parletto-#{@organization.slug}-#{Date.current.iso8601}.json")
     body = JSON.parse(response.body)
     assert_equal @organization.slug, body["organization"]["slug"]
-    assert_equal %w[audit_events channels members messages organization user_groups], body.keys.sort
+    assert_equal %w[audit_events channels members messages organization sidebar_sections user_groups], body.keys.sort
   end
 
   test "a member who is not an owner can't download the export" do

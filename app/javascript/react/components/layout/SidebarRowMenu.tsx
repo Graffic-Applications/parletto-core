@@ -63,6 +63,21 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
         onCloseRef.current(true);
       } else if (e.key === "Tab") {
         onCloseRef.current(false);
+      } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+        // Tab closes the menu, so the arrow keys move between its items
+        const items = Array.from(
+          menuRef.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? []
+        );
+        if (items.length === 0) return;
+        e.preventDefault();
+        const current = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? items.length - 1
+              : (current + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[next].focus();
       }
     };
     const close = () => onCloseRef.current(false);
@@ -112,5 +127,64 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
       })}
     </div>,
     document.body
+  );
+};
+
+interface SidebarMenuButtonProps {
+  // Accessible name of the button and its menu, e.g. "Channel options"
+  label: string;
+  items: SidebarRowMenuItem[];
+  children: React.ReactNode;
+  className?: string;
+}
+
+// A button in a sidebar section's header that opens the same menu as a row,
+// below itself (PCORE-241)
+export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({
+  label,
+  items,
+  children,
+  className,
+}) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  // A click on the button while the menu is open first closes it on
+  // mousedown; that click mustn't open it again
+  const closedAt = useRef(0);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={!!menuAt}
+        className={
+          className ??
+          "inline-flex items-center justify-center min-h-11 min-w-11 -my-1.5 md:min-h-0 md:min-w-0 md:my-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded px-1.5 py-1 cursor-pointer"
+        }
+        onClick={() => {
+          if (menuAt || Date.now() - closedAt.current < 300) return;
+          const rect = buttonRef.current!.getBoundingClientRect();
+          setMenuAt({ x: rect.left, y: rect.bottom });
+        }}
+      >
+        {children}
+      </button>
+      {menuAt && (
+        <SidebarRowMenu
+          label={label}
+          items={items}
+          position={menuAt}
+          onClose={(restoreFocus) => {
+            setMenuAt(null);
+            closedAt.current = Date.now();
+            if (restoreFocus) buttonRef.current?.focus();
+          }}
+        />
+      )}
+    </>
   );
 };
