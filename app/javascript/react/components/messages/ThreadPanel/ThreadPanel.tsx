@@ -296,6 +296,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           channelId={channelId}
           rootMessageId={rootMessage.id}
           organizationId={organizationId}
+          userId={currentUserId}
           formRef={formRef}
           repliesContainerRef={repliesContainerRef}
           onReplyAdded={onReplyAdded || (() => {})}

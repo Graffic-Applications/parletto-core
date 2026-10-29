@@ -2,21 +2,25 @@ import { useEffect, useState } from "react";
 import { Draft, DRAFTS_CHANGED_EVENT, listDrafts } from "../utils/drafts";
 
 /**
- * The organization's composer drafts on this device, newest first (PCORE-227).
+ * The user's composer drafts in the organization on this device, newest first
+ * (PCORE-227).
  * Updates when this tab saves or clears a draft, and on `storage` events from
  * other tabs.
  */
-export function useDrafts(organizationId: number | undefined): Draft[] {
+export function useDrafts(
+  userId: number | undefined,
+  organizationId: number | undefined
+): Draft[] {
   const [drafts, setDrafts] = useState<Draft[]>(() =>
-    organizationId ? listDrafts(organizationId) : []
+    userId && organizationId ? listDrafts(userId, organizationId) : []
   );
 
   useEffect(() => {
-    if (!organizationId) {
+    if (!userId || !organizationId) {
       setDrafts([]);
       return;
     }
-    const refresh = () => setDrafts(listDrafts(organizationId));
+    const refresh = () => setDrafts(listDrafts(userId, organizationId));
     refresh();
 
     const onStorage = (event: StorageEvent) => {
@@ -29,7 +33,7 @@ export function useDrafts(organizationId: number | undefined): Draft[] {
       window.removeEventListener(DRAFTS_CHANGED_EVENT, refresh);
       window.removeEventListener("storage", onStorage);
     };
-  }, [organizationId]);
+  }, [userId, organizationId]);
 
   return drafts;
 }

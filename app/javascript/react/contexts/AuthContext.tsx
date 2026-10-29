@@ -13,6 +13,7 @@ import { usersService } from "../lib/services/users";
 import { assetAuthService } from "../lib/services/assetAuth";
 import { ApiError } from "../lib/api";
 import { BrowserNotifications } from "../lib/utils/browserNotifications";
+import { dropLegacyDrafts } from "../lib/utils/drafts";
 
 interface AuthContextType {
   user: User | null;
@@ -73,6 +74,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     BrowserNotifications.setPausedUntil(notificationsPausedUntil);
   }, [notificationsPausedUntil]);
+
+  // Drafts saved before they were keyed by user have no known owner
+  // (PCORE-236)
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (signedIn) dropLegacyDrafts();
+  }, [signedIn]);
 
   useEffect(() => {
     if (!user) return;
