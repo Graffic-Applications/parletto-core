@@ -8,12 +8,16 @@ import { User } from "../../types";
 import { Button } from "./Button";
 import { OnlineDot } from "./OnlineDot";
 import { StatusEmoji } from "./StatusEmoji";
+import { GuestBadge } from "./GuestBadge";
 import { channelsService } from "../../lib/services/channels";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
 // What the popover shows: a message author, or a row of the People
 // directory (PCORE-255)
-type PopoverUser = Pick<User, "id" | "name" | "title" | "pronouns" | "time_zone"> & {
+type PopoverUser = Pick<
+  User,
+  "id" | "name" | "title" | "pronouns" | "time_zone" | "guest"
+> & {
   photo_url?: string | null;
   description?: string | null;
 };
@@ -277,6 +281,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                     </span>
                   )}
                   <StatusEmoji status={status} />
+                  {user.guest && <GuestBadge />}
                 </div>
                 {/* Title and pronouns (PCORE-244), nothing when blank */}
                 {user.title && (

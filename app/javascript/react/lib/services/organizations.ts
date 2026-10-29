@@ -3,6 +3,7 @@ import {
   Organization,
   OrganizationMember,
   OrganizationInvitation,
+  OrganizationRole,
 } from "../../types";
 
 export const organizationsService = {
@@ -84,7 +85,7 @@ export const organizationsService = {
       message: string;
     }>(`/api/v1/organizations/${id}/leave`),
 
-  updateMemberRole: (id: number, userId: number, role: "owner" | "member") => {
+  updateMemberRole: (id: number, userId: number, role: OrganizationRole) => {
     const formData = new FormData();
     formData.append("role", role);
     return api.patch<{

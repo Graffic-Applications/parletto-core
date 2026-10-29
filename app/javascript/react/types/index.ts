@@ -28,6 +28,8 @@ export interface User {
   // Profile (PCORE-244), null when blank
   title?: string | null;
   pronouns?: string | null;
+  // The Guest badge in the popover (PCORE-252)
+  guest?: boolean;
   // Custom status (PCORE-213), null unless set and unexpired
   status_emoji?: string | null;
   status_text?: string | null;
@@ -48,7 +50,7 @@ export interface Organization {
   description?: string;
   icon_url?: string;
   member_count?: number;
-  user_role?: "owner" | "member";
+  user_role?: OrganizationRole;
   created_at: string;
   updated_at: string;
 }
@@ -265,6 +267,9 @@ export interface OrganizationMembership {
   created_at: string;
 }
 
+/** Owners show as admins; a guest sees only the channels they're added to (PCORE-252) */
+export type OrganizationRole = "owner" | "member" | "guest";
+
 export interface OrganizationMember {
   id: number;
   name: string;
@@ -272,7 +277,7 @@ export interface OrganizationMember {
   // Shown under the name (PCORE-244), null when blank
   title?: string | null;
   photo_url?: string;
-  role: "owner" | "member";
+  role: OrganizationRole;
   joined_at: string;
 }
 

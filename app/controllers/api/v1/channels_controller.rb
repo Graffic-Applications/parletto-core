@@ -395,7 +395,8 @@ module Api
 
       def members
         members = @channel.users.where.not(id: current_user.id).select(*member_columns).order(:name)
-        render json: members
+        # With the Guest badge (PCORE-252)
+        render json: members.map { |member| member.as_json.merge(guest: current_organization.guest_user_ids.include?(member.id)) }
       end
 
       private
