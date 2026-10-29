@@ -17,7 +17,9 @@ module Api
         "api/v1/messages" => %w[index create replies reactions]
       }.freeze
 
-      prepend_before_action :authenticate_bot, if: :bearer_token
+      # Only tokens that look like a bot's: the asset Worker sends its own
+      # Bearer token to AssetAccessController
+      prepend_before_action :authenticate_bot, if: :bot_token
 
       # Error handling
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
@@ -25,10 +27,11 @@ module Api
 
       private
 
-      def bearer_token
-        return @bearer_token if defined?(@bearer_token)
+      def bot_token
+        return @bot_token if defined?(@bot_token)
 
-        @bearer_token = request.authorization.to_s[/\ABearer\s+(\S+)\s*\z/i, 1]
+        token = request.authorization.to_s[/\ABearer\s+(\S+)\s*\z/i, 1]
+        @bot_token = token if token&.start_with?(Bot::TOKEN_PREFIX)
       end
 
       def current_bot
@@ -37,7 +40,7 @@ module Api
 
       # Runs before everything else, so a bot request never reads the session
       def authenticate_bot
-        @current_bot = Bot.includes(:user, :organization).find_by_token(bearer_token)
+        @current_bot = Bot.includes(:user, :organization).find_by_token(bot_token)
         unless @current_bot
           return render json: { success: false, errors: [ "Invalid or revoked bot token" ] }, status: :unauthorized
         end

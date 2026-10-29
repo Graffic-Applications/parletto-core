@@ -7,6 +7,7 @@ import { incomingWebhooksService } from "../../lib/services/incomingWebhooks";
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { OrganizationSettingsBotsSection } from "./OrganizationSettingsBotsSection";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -189,7 +190,8 @@ const WebhookFormDialog: React.FC<WebhookFormDialogProps> = ({
   );
 };
 
-// Organization settings → Integrations → Incoming webhooks (PCORE-229), for admins
+// Organization settings → Integrations (PCORE-229), for admins: incoming
+// webhooks, and bots (PCORE-254)
 export const OrganizationSettingsIntegrationsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -251,8 +253,8 @@ export const OrganizationSettingsIntegrationsPage: React.FC = () => {
     <div className="p-6">
       <div className="max-w-6xl">
         <PageHeader
-          title="Incoming webhooks"
-          description="Post into a channel from scripts, CI or monitoring with one HTTP request."
+          title="Webhooks and bots"
+          description="Post into a channel from scripts, CI or monitoring with one HTTP request, or let a bot read and post through the API."
           onBack={() => {
             navigate(
               organizationId ? `/organizations/${organizationId}/settings` : "/"
@@ -323,6 +325,8 @@ export const OrganizationSettingsIntegrationsPage: React.FC = () => {
             </ul>
           )}
         </div>
+
+        <OrganizationSettingsBotsSection channels={channels} />
       </div>
 
       <WebhookFormDialog
