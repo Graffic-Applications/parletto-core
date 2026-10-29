@@ -140,6 +140,91 @@ describe("user group suggestions", () => {
     ]);
   });
 
+  it("adds groups that load after the list opened (PCORE-238)", async () => {
+    let releaseGroups: () => void = () => {};
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/v1/user_groups"
+        ? new Promise((resolve) => {
+            releaseGroups = () =>
+              resolve({
+                ok: true,
+                json: () => Promise.resolve({ success: true, user_groups: groups }),
+              });
+          })
+        : Promise.resolve({ ok: true, json: () => Promise.resolve(members) })
+    );
+    await renderEditor(true);
+    await type("@desi");
+    expect(options()).toEqual([]);
+
+    await act(async () => {
+      releaseGroups();
+      await wait(0);
+    });
+
+    expect(options().map((o) => o.getAttribute("data-mention-group"))).toEqual([
+      "designers",
+    ]);
+  });
+
+  it("keeps late groups when the frame after typing @ runs late (PCORE-238)", async () => {
+    let releaseGroups: () => void = () => {};
+    fetchMock.mockImplementation((url: string) =>
+      url === "/api/v1/user_groups"
+        ? new Promise((resolve) => {
+            releaseGroups = () =>
+              resolve({
+                ok: true,
+                json: () => Promise.resolve({ success: true, user_groups: groups }),
+              });
+          })
+        : Promise.resolve({ ok: true, json: () => Promise.resolve(members) })
+    );
+    const frames: FrameRequestCallback[] = [];
+    const raf = jest
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((callback) => frames.push(callback));
+    await renderEditor(true);
+    act(() => {
+      editor().dispatchEvent(new KeyboardEvent("keydown", { key: "@" }));
+    });
+    await type("@desi");
+
+    await act(async () => {
+      releaseGroups();
+      await wait(0);
+    });
+    act(() => frames.forEach((callback) => callback(0)));
+    raf.mockRestore();
+
+    expect(options().map((o) => o.getAttribute("data-mention-group"))).toEqual([
+      "designers",
+    ]);
+  });
+
+  it("inserts the mention and its space at once, keeping the editor focused (PCORE-238)", async () => {
+    await renderEditor(true);
+    const calls: string[] = [];
+    Object.assign((editor() as unknown as { editor: object }).editor, {
+      setSelectedRange: (range: number[]) => calls.push(`range ${range}`),
+      insertAttachment: () => calls.push("attachment"),
+      insertString: (value: string) => calls.push(`string "${value}"`),
+    });
+    (window as unknown as { Trix: object }).Trix = {
+      Attachment: function Attachment() {},
+    };
+    await type("Review @desi");
+
+    const option = options()[0];
+    const mousedown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    option.dispatchEvent(mousedown);
+    act(() => option.click());
+
+    expect(mousedown.defaultPrevented).toBe(true);
+    expect(calls).toEqual(["range 7,12", "attachment", 'string " "']);
+    delete (window as unknown as { Trix?: object }).Trix;
+  });
+
   it("does not load or offer groups in DMs", async () => {
     await renderEditor(false);
     await type("@");

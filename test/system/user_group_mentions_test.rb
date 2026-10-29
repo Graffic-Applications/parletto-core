@@ -43,15 +43,22 @@ class UserGroupMentionsTest < ApplicationSystemTestCase
 
     within("[role='listbox'][aria-label='Mention suggestions']") do
       assert_text "Design team · 1 member"
-      find("[role='option'][data-mention-group='designers']").click
+      # Type in the same action as the click, like a fast typist: the
+      # trailing space used to be added later, after the "p" (PCORE-238)
+      option = find("[role='option'][data-mention-group='designers']")
+      page.driver.browser.action.click(option.native).send_keys("please").perform
     end
     assert_no_selector "[role='listbox']"
+    # Trix's document, before sending: a wrong caret shows up here. (The
+    # rendered text looked right even when the document had "￼p\nlease".)
+    assert_equal "Review \u{FFFC} please\n",
+      page.evaluate_script("arguments[0].editor.getDocument().toString()", composer)
 
-    composer.send_keys("please", :enter)
+    composer.send_keys(:enter)
 
     within("#messages") do
       assert_selector "span.mention[data-mention-group='designers']", text: "@designers"
-      assert_text "please"
+      assert_text "@designers please"
     end
     message = @channel.messages.where(user: @user).last
     assert_equal [ @ana.id ], message.mentions.pluck(:user_id)
