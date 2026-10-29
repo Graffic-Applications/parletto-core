@@ -263,6 +263,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_181000) do
     t.string "name", null: false
     t.string "slug", null: false
     t.datetime "updated_at", null: false
+    t.integer "message_retention_days"
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 

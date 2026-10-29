@@ -15,8 +15,13 @@ class Organization < ApplicationRecord
 
   has_one_attached :icon
 
+  # Owners pick one in Settings → Details (PCORE-249); nil keeps messages
+  # forever. DeleteExpiredMessagesJob deletes older ones every night.
+  MESSAGE_RETENTION_DAYS = [ 30, 90, 365 ].freeze
+
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }
   validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/, message: "can only contain lowercase letters, numbers, and hyphens" }
+  validates :message_retention_days, inclusion: { in: MESSAGE_RETENTION_DAYS, message: "must be 30, 90 or 365 days, or empty to keep messages forever" }, allow_nil: true
 
   before_validation :generate_slug, on: :create
   after_create :create_general_channel

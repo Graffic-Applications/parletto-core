@@ -138,6 +138,13 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal [ @user.id, @ana.id ].sort, dm[:member_ids]
   end
 
+  test "the organization carries its message retention, nil for forever (PCORE-249)" do
+    assert_nil export[:organization][:message_retention_days]
+
+    @organization.update!(message_retention_days: 90)
+    assert_equal 90, exporter.as_json[:organization][:message_retention_days]
+  end
+
   test "channels say whether new members join them (PCORE-247)" do
     @public.update!(default_for_new_members: true)
 
