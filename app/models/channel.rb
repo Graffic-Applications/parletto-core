@@ -121,11 +121,14 @@ class Channel < ApplicationRecord
     members.where(id: memberships.where.not(role: "guest").select(:user_id)).or(in_channel)
   end
 
-  # Whether +user+, a member of the organization, can see the channel: a
-  # public one unless they are a guest (PCORE-252), otherwise only as a member
+  # Whether +user+ can see the channel: a public one if they are a member of
+  # the organization but not a guest (PCORE-252), otherwise only as a member
+  # of the channel
   def visible_to?(user)
     return false unless user
-    return true if public_channel? && !user.guest_of?(organization)
+    # Only members who aren't guests: a bot's user (PCORE-254) is in no
+    # organization, so it sees just the channels it was added to
+    return true if public_channel? && user.organization_memberships.where(organization_id: organization_id).where.not(role: "guest").exists?
 
     channel_memberships.exists?(user: user)
   end

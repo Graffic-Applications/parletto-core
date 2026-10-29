@@ -250,6 +250,43 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # Channel preview (PCORE-258) lets members read public channels they aren't
+  # in; a bot is in no organization, so it still reads only its own channels
+  test "a bot reads and replies only in channels it was added to, despite channel preview" do
+    @other_channel.messages.create!(user: @user, content: "<div>Not for bots</div>")
+    other_root = @other_channel.messages.create!(user: @user, content: "<div>Root</div>")
+    owner = create_user("bots-preview-owner@example.com", "Preview Owner")
+    other_org = Organization.create!(name: "Preview Other Org")
+    @created_objects << other_org
+    OrganizationMembership.create!(user: owner, organization: other_org, role: "owner")
+    foreign = Channel.create!(name: "foreign-public", organization: other_org, created_by: owner)
+    foreign.channel_memberships.create!(user: owner)
+    foreign_root = foreign.messages.create!(user: owner, content: "<div>Theirs</div>")
+    assert @other_channel.public_channel?
+    assert foreign.public_channel?
+
+    # A member who isn't in the channel can preview it; the bot can't
+    log_in_as @member
+    get messages_path(@other_channel), as: :json
+    assert_response :success
+    reset!
+
+    [ [ @other_channel, other_root ], [ foreign, foreign_root ] ].each do |channel, root|
+      get messages_path(channel), headers: auth, as: :json
+      assert_response :not_found, "index of ##{channel.name}"
+      assert_not_includes response.body, "Not for bots"
+
+      assert_no_difference "Message.count" do
+        post "#{messages_path(channel)}/#{root.id}/replies", params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+      end
+      assert_response :not_found, "replies in ##{channel.name}"
+    end
+
+    # Thread reads aren't on the allowlist at all
+    get "#{messages_path}/#{@root.id}/thread", headers: auth, as: :json
+    assert_response :forbidden
+  end
+
   test "every other endpoint is a 403 for a bot" do
     message = @channel.messages.create!(user: @bot.user, content: "<div>Mine</div>")
     requests = [
