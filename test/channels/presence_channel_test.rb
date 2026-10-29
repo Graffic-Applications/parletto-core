@@ -194,4 +194,85 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
 
     assert_no_broadcasts(@stream) { @user.update!(name: "Renamed") }
   end
+
+  # PCORE-262: a guest and the people they share no channel or DM with don't
+  # hear about each other
+  def guest_setup
+    @organization.organization_memberships.find_by(user: @user).update!(role: "guest")
+    @outsider = User.create!(name: "Outsider", email: "outsider@example.com", password: "password123", password_confirmation: "password123")
+    @organization.organization_memberships.create!(user: @outsider, role: "member")
+    @shared = @organization.channels.create!(name: "shared", kind: :private_channel)
+    [ @user, @teammate ].each { |user| @shared.channel_memberships.create!(user: user) }
+    @outsider.channel_memberships.where(channel: @user.channels).destroy_all
+  end
+
+  def status(user)
+    { type: "status", user_id: user.id, status: user.custom_status }
+  end
+
+  test "a guest is told only about the people they share a channel with" do
+    guest_setup
+    @teammate.update!(status_text: "Here")
+    @outsider.update!(status_text: "Elsewhere")
+    Presence.connect(@organization.id, @teammate.id, "teammate-tab")
+    Presence.connect(@organization.id, @outsider.id, "outsider-tab")
+
+    subscribe organization_id: @organization.id
+
+    assert_equal [ @user.id, @teammate.id ].sort, transmissions.last["user_ids"].sort
+    assert_equal [ @teammate.id.to_s ], transmissions.last["statuses"].as_json.keys
+  end
+
+  test "a guest hears nothing about someone they share no channel with" do
+    guest_setup
+    subscribe organization_id: @organization.id
+    count = transmissions.size
+
+    subscription.send(:relay, online(@outsider).as_json)
+    @outsider.update!(status_text: "Elsewhere")
+    subscription.send(:relay, status(@outsider).as_json)
+    assert_equal count, transmissions.size
+
+    subscription.send(:relay, online(@teammate).as_json)
+    assert_equal online(@teammate).as_json, transmissions.last
+    @teammate.update!(status_text: "Here")
+    subscription.send(:relay, status(@teammate).as_json)
+    assert_equal status(@teammate).as_json, transmissions.last
+  end
+
+  test "a guest's presence and status reach only the people they share a channel with" do
+    guest_setup
+    @user.update!(status_text: "Visiting")
+    Presence.connect(@organization.id, @user.id, "guest-tab")
+
+    stub_connection current_user: @outsider
+    subscribe organization_id: @organization.id
+    assert_equal [ @outsider.id ], transmissions.last["user_ids"]
+    assert_empty transmissions.last["statuses"]
+    count = transmissions.size
+    subscription.send(:relay, online(@user).as_json)
+    subscription.send(:relay, status(@user).as_json)
+    assert_equal count, transmissions.size
+    unsubscribe
+
+    stub_connection current_user: @teammate
+    subscribe organization_id: @organization.id
+    assert_includes transmissions.last["user_ids"], @user.id
+    assert_includes transmissions.last["statuses"].as_json.keys, @user.id.to_s
+    subscription.send(:relay, online(@user).as_json)
+    assert_equal online(@user).as_json, transmissions.last
+    subscription.send(:relay, status(@user).as_json)
+    assert_equal status(@user).as_json, transmissions.last
+  end
+
+  test "a DM with a guest counts as sharing a channel" do
+    guest_setup
+    dm = @organization.channels.create!(kind: :dm)
+    [ @user, @outsider ].each { |user| dm.channel_memberships.create!(user: user) }
+    subscribe organization_id: @organization.id
+
+    subscription.send(:relay, online(@outsider).as_json)
+
+    assert_equal online(@outsider).as_json, transmissions.last
+  end
 end
