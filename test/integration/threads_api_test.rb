@@ -155,9 +155,12 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
 
   private
 
+  # Counts query-cache hits too: whether a preload hits the cache depends on
+  # the adapter's bind order (PostgreSQL hits where SQLite misses), and a
+  # cached N+1 still grows with the page.
   def count_queries
     queries = []
-    counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) || payload[:cached] }
+    counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
     queries.size
   end
