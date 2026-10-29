@@ -53,6 +53,7 @@ import {
   Star,
   StarOff,
   Trash2,
+  Users,
 } from "lucide-react";
 import { Channel, CustomSidebarSection } from "../../types";
 
@@ -130,6 +131,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const threadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/threads`;
   // Threads the user is in with replies they haven't seen (PCORE-234)
   const threadsWithNewReplies = useThreadsUnread(currentOrganization?.id);
+  // Everyone in the organization (PCORE-255)
+  const peoplePath = `/organizations/${organizationId ?? currentOrganization?.id}/people`;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -506,6 +509,22 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             to: threadsPath,
             isActive: (pathname: string) => pathname.endsWith("/threads"),
           },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/people")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <Users className="w-4 h-4" />
+              </span>
+            ),
+            label: "People",
+            to: peoplePath,
+            isActive: (pathname: string) => pathname.endsWith("/people"),
+          },
         ],
       },
       ...(starredItems.length > 0
@@ -628,6 +647,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.endsWith("/drafts") ||
     location.pathname.endsWith("/unreads") ||
     location.pathname.endsWith("/threads") ||
+    location.pathname.endsWith("/people") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
@@ -650,6 +670,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         drafts={{ to: draftsPath, count: drafts.length }}
         unreads={{ to: unreadsPath, count: organizationUnread }}
         threads={{ to: threadsPath, hasNew: threadsWithNewReplies > 0 }}
+        people={{ to: peoplePath }}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}
