@@ -29,6 +29,7 @@ class User < ApplicationRecord
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
+  has_many :user_group_memberships, dependent: :delete_all
   has_many :messages_mentioned_in, through: :mentions, source: :message
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }

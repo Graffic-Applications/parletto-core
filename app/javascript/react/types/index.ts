@@ -240,6 +240,15 @@ export interface OrganizationMember {
   joined_at: string;
 }
 
+/** A named group of organization members, mentioned as @handle (PCORE-223) */
+export interface UserGroup {
+  id: number;
+  handle: string;
+  name: string;
+  member_ids: number[];
+  member_count: number;
+}
+
 export interface OrganizationInvitation {
   id: number;
   email: string;

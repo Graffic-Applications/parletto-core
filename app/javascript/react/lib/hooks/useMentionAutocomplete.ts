@@ -7,8 +7,33 @@ export interface Member {
   email: string;
   /** Set on the @channel and @here suggestions (PCORE-218) */
   keyword?: "channel" | "here";
+  /** Set on a user group suggestion: its handle (PCORE-223) */
+  group?: string;
   hint?: string;
 }
+
+interface UserGroupJson {
+  id: number;
+  handle: string;
+  name: string;
+  member_count: number;
+}
+
+/**
+ * A user group as a suggestion: picking it inserts "@handle". Ids below
+ * -1000 keep groups apart from the keywords and members in option ids.
+ */
+export const userGroupSuggestion = (group: UserGroupJson): Member => ({
+  id: -1000 - group.id,
+  name: group.handle,
+  email: "",
+  group: group.handle,
+  hint: `${group.name} · ${group.member_count} ${
+    group.member_count === 1 ? "member" : "members"
+  }`,
+});
+
+export const USER_GROUPS_URL = "/api/v1/user_groups";
 
 /**
  * @channel and @here, offered above the members in channels (not DMs). Their
@@ -35,7 +60,7 @@ interface UseMentionAutocompleteOptions {
   membersUrl: string;
   editorRef: React.RefObject<HTMLElement | null>;
   enabled?: boolean;
-  /** Offer @channel and @here above the members */
+  /** Offer @channel, @here and the user groups above the members */
   offerKeywords?: boolean;
 }
 
@@ -62,6 +87,7 @@ export const useMentionAutocomplete = (
   } = options;
 
   const [members, setMembers] = useState<Member[]>([]);
+  const [groups, setGroups] = useState<Member[]>([]);
   const [filteredMembers, setFilteredMembers] = useState<Member[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -103,6 +129,34 @@ export const useMentionAutocomplete = (
 
     loadMembers();
   }, [membersUrl, enabled]);
+
+  // Load the organization's user groups, offered with the keywords
+  useEffect(() => {
+    if (!enabled || !offerKeywords) return;
+
+    let cancelled = false;
+    const loadGroups = async () => {
+      try {
+        const response = await fetch(USER_GROUPS_URL, {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        const list: UserGroupJson[] = Array.isArray(data?.user_groups)
+          ? data.user_groups
+          : [];
+        if (!cancelled) setGroups(list.map(userGroupSuggestion));
+      } catch (error) {
+        console.error("Failed to load user groups:", error);
+      }
+    };
+
+    loadGroups();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, offerKeywords]);
 
   const calculatePosition = useCallback(() => {
     const editor = editorRef.current;
@@ -158,7 +212,7 @@ export const useMentionAutocomplete = (
   const filterMembers = useCallback(
     (searchQuery: string) => {
       const candidates = offerKeywords
-        ? [...MENTION_KEYWORDS, ...members]
+        ? [...MENTION_KEYWORDS, ...groups, ...members]
         : members;
       const filtered = searchQuery
         ? candidates.filter((member) =>
@@ -168,7 +222,7 @@ export const useMentionAutocomplete = (
       setFilteredMembers(filtered);
       setSelectedIndex(filtered.length > 0 ? 0 : -1);
     },
-    [members, offerKeywords]
+    [members, groups, offerKeywords]
   );
 
   const handleEditorChange = useCallback(() => {
@@ -186,7 +240,7 @@ export const useMentionAutocomplete = (
       }
 
       const beforeCursor = text.substring(0, selection[0]);
-      const mentionMatch = beforeCursor.match(/@(\w*)$/);
+      const mentionMatch = beforeCursor.match(/@([\w-]*)$/);
 
       if (mentionMatch) {
         const newQuery = mentionMatch[1] || "";
@@ -214,7 +268,7 @@ export const useMentionAutocomplete = (
       const selection = editor.editor.getSelectedRange();
 
       const beforeCursor = text.substring(0, selection[0]);
-      const mentionMatch = beforeCursor.match(/@(\w*)$/);
+      const mentionMatch = beforeCursor.match(/@([\w-]*)$/);
 
       if (mentionMatch) {
         const startPos = selection[0] - mentionMatch[0].length;
@@ -354,6 +408,13 @@ export const useMentionAutocomplete = (
     }, 150);
   }, [close]);
 
+  // The listeners call the latest handlers through refs. Re-adding them on
+  // every change could leave an old one behind (a pending trix-initialize or
+  // retry from an earlier render) that filters with stale members or groups.
+  handleEditorChangeRef.current = handleEditorChange;
+  handleKeydownRef.current = handleKeydown;
+  handleBlurRef.current = handleBlur;
+
   // Setup event listeners
   useEffect(() => {
     if (!enabled) return;
@@ -361,64 +422,51 @@ export const useMentionAutocomplete = (
     const editor = editorRef.current as TrixEditorElement | null;
     if (!editor) return;
 
-    const waitForEditor = () => {
-      let attempts = 0;
-      const maxAttempts = 50;
+    const onChange = () => handleEditorChangeRef.current?.();
+    const onKeydown = (event: KeyboardEvent) =>
+      handleKeydownRef.current?.(event);
+    const onBlur = () => handleBlurRef.current?.();
 
-      const checkEditor = () => {
-        if (editor.editor) {
-          handleEditorChangeRef.current = handleEditorChange;
-          handleKeydownRef.current = handleKeydown;
-          handleBlurRef.current = handleBlur;
+    let disposed = false;
+    let attached = false;
+    let attempts = 0;
+    const maxAttempts = 50;
+    let retry: ReturnType<typeof setTimeout> | undefined;
 
-          editor.addEventListener("trix-change", handleEditorChange);
-          editor.addEventListener("trix-selection-change", handleEditorChange);
-          editor.addEventListener("keydown", handleKeydown, { capture: true });
-          editor.addEventListener("blur", handleBlur);
-        } else if (attempts < maxAttempts) {
-          attempts++;
-          setTimeout(checkEditor, 100);
-        }
-      };
-
+    const checkEditor = () => {
+      if (disposed || attached) return;
       if (editor.editor) {
-        checkEditor();
-      } else {
-        editor.addEventListener(
-          "trix-initialize",
-          () => {
-            setTimeout(checkEditor, 100);
-          },
-          { once: true }
-        );
+        attached = true;
+        editor.addEventListener("trix-change", onChange);
+        editor.addEventListener("trix-selection-change", onChange);
+        editor.addEventListener("keydown", onKeydown, { capture: true });
+        editor.addEventListener("blur", onBlur);
+      } else if (attempts < maxAttempts) {
+        attempts++;
+        retry = setTimeout(checkEditor, 100);
       }
     };
 
-    waitForEditor();
+    const onInitialize = () => {
+      retry = setTimeout(checkEditor, 100);
+    };
+
+    if (editor.editor) {
+      checkEditor();
+    } else {
+      editor.addEventListener("trix-initialize", onInitialize, { once: true });
+    }
 
     return () => {
-      if (editor) {
-        if (handleEditorChangeRef.current) {
-          editor.removeEventListener(
-            "trix-change",
-            handleEditorChangeRef.current
-          );
-          editor.removeEventListener(
-            "trix-selection-change",
-            handleEditorChangeRef.current
-          );
-        }
-        if (handleKeydownRef.current) {
-          editor.removeEventListener("keydown", handleKeydownRef.current, {
-            capture: true,
-          });
-        }
-        if (handleBlurRef.current) {
-          editor.removeEventListener("blur", handleBlurRef.current);
-        }
-      }
+      disposed = true;
+      clearTimeout(retry);
+      editor.removeEventListener("trix-initialize", onInitialize);
+      editor.removeEventListener("trix-change", onChange);
+      editor.removeEventListener("trix-selection-change", onChange);
+      editor.removeEventListener("keydown", onKeydown, { capture: true });
+      editor.removeEventListener("blur", onBlur);
     };
-  }, [enabled, editorRef, handleEditorChange, handleKeydown, handleBlur]);
+  }, [enabled, editorRef]);
 
   return {
     isOpen,

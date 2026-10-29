@@ -23,7 +23,8 @@ export interface QuickSwitcherShortcutHint {
   ariaKeyShortcuts: string;
 }
 
-const isMacPlatform = (): boolean => {
+/** Apple platforms show ⌘ where others show Ctrl. */
+export const isMacPlatform = (): boolean => {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
   const platform = nav.userAgentData?.platform || nav.platform || "";
   return /mac|iphone|ipad|ipod/i.test(platform);

@@ -34,10 +34,13 @@ class MentionParserService
 
     usernames = extract_usernames
     keywords = extract_keywords(usernames)
-    usernames = usernames.reject { |name| KEYWORDS.include?(name.downcase) }
+    groups = extract_groups(usernames)
+    # Like the keywords, a group handle wins over a person of that name
+    taken = KEYWORDS + groups.map(&:handle)
+    usernames = usernames.reject { |name| taken.include?(name.downcase) }
 
     mentions = usernames.empty? ? [] : create_mentions(resolve_users(usernames))
-    mentions + create_keyword_mentions(keywords)
+    mentions + create_keyword_mentions(keywords, groups)
   end
 
   private
@@ -48,23 +51,45 @@ class MentionParserService
     return [] if message.channel.dm?
 
     chips = usernames.map(&:downcase) & KEYWORDS
-    # Other mention chips are left out of the text, so "@Channel Team" is not @channel
-    text = ActionText::Content.new(message.content.body.to_html).fragment
-      .replace(Message::MENTION_ATTACHMENT_SELECTOR) { " " }
-    typed = ActionText::Content.new(text).to_plain_text.scan(KEYWORD_PATTERN).flatten.map(&:downcase)
+    typed = typed_text.scan(KEYWORD_PATTERN).flatten.map(&:downcase)
     (chips + typed).uniq
+  end
+
+  # The organization's user groups mentioned by handle (PCORE-223), typed or
+  # picked from the suggestions, like the keywords. DMs have none.
+  def extract_groups(usernames)
+    return [] if message.channel.dm?
+
+    handles = usernames.map(&:downcase) + typed_text.scan(UserGroup::HANDLE_PATTERN).flatten.map(&:downcase)
+    handles -= KEYWORDS
+    return [] if handles.empty?
+
+    organization.user_groups.where(handle: handles.uniq).to_a
+  end
+
+  # The message as plain text. Mention chips are left out, so
+  # "@Channel Team" is not @channel
+  def typed_text
+    @typed_text ||= begin
+      text = ActionText::Content.new(message.content.body.to_html).fragment
+        .replace(Message::MENTION_ATTACHMENT_SELECTOR) { " " }
+      ActionText::Content.new(text).to_plain_text
+    end
   end
 
   # One Mention per recipient, and nothing else: unlike @name nobody is added
   # to the channel or to a thread. Members who muted the channel, or the
   # thread for a reply, are left out, so mute keeps working as before.
-  def create_keyword_mentions(keywords)
-    return [] if keywords.empty?
+  # A group mentions its members who are in the channel.
+  def create_keyword_mentions(keywords, groups)
+    return [] if keywords.empty? && groups.empty?
 
     memberships = message.channel.channel_memberships.unmuted.where.not(user_id: sender_user.id)
     user_ids = memberships.pluck(:user_id)
     unless keywords.include?("channel")
-      user_ids &= Presence.online_user_ids(organization)
+      wanted = keywords.include?("here") ? Presence.online_user_ids(organization) : []
+      wanted |= UserGroupMembership.where(user_group: groups).pluck(:user_id) if groups.any?
+      user_ids &= wanted
     end
     if message.thread_root_id
       user_ids -= ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)

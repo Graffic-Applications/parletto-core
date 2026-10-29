@@ -96,6 +96,19 @@ class NotificationLevelTest < ActionDispatch::IntegrationTest
     assert_not payloads.key?(@muted.id)
   end
 
+  test "a group mention (PCORE-223) reaches only mentions members as a mention, never muted ones" do
+    group = UserGroup.create!(organization: @organization, handle: "levelers", name: "Levelers")
+    group.member_ids = [ @mentions_only.id, @muted.id ]
+    @created_objects << group
+
+    deliveries = post_message("<div>@levelers please look</div>")
+    payloads = deliveries.select { |_, p| %w[new_message mention].include?(p[:type]) }.to_h
+
+    assert_equal "mention", payloads[@mentions_only.id][:type]
+    assert_equal "new_message", payloads[@everyone.id][:type]
+    assert_not payloads.key?(@muted.id)
+  end
+
   test "only mentions keeps the unread badge, muted does not" do
     post_message("<div>Counted</div>")
 
