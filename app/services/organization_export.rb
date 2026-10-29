@@ -50,7 +50,8 @@ class OrganizationExport
   def members_data
     @organization.organization_memberships.includes(:user).order(:id).map do |membership|
       user = membership.user
-      { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone, role: membership.role, joined_at: membership.created_at }
+      { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone,
+        title: user.title, pronouns: user.pronouns, role: membership.role, joined_at: membership.created_at }
     end
   end
 

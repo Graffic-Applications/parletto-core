@@ -39,6 +39,34 @@ class UserTest < ActiveSupport::TestCase
     assert @user.valid?
   end
 
+  # PCORE-244
+  test "title and pronouns are optional, stripped, blank as nil, and length-capped" do
+    assert_nil @user.title
+    assert_nil @user.pronouns
+    assert @user.valid?
+
+    @user.title = "  Backend engineer "
+    @user.pronouns = " they/them  "
+    assert_equal "Backend engineer", @user.title
+    assert_equal "they/them", @user.pronouns
+    assert @user.valid?
+
+    @user.title = "   "
+    @user.pronouns = ""
+    assert_nil @user.title
+    assert_nil @user.pronouns
+
+    @user.title = "x" * 80
+    @user.pronouns = "y" * 30
+    assert @user.valid?
+
+    @user.title = "x" * 81
+    @user.pronouns = "y" * 31
+    assert_not @user.valid?
+    assert_includes @user.errors[:title], "is too long (maximum is 80 characters)"
+    assert_includes @user.errors[:pronouns], "is too long (maximum is 30 characters)"
+  end
+
   test "should require name" do
     user = User.new(email: "test@example.com", password: "password123", password_confirmation: "password123")
     assert_not user.valid?

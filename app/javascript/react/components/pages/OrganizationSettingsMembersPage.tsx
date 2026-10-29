@@ -450,6 +450,14 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                           </span>
                         )}
                       </div>
+                      {member.title && (
+                        <p
+                          className="text-sm text-gray-700 truncate"
+                          data-testid="member-title"
+                        >
+                          {member.title}
+                        </p>
+                      )}
                       <p className="text-sm text-gray-500 truncate">
                         {member.email}
                       </p>

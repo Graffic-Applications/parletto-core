@@ -117,7 +117,10 @@ class MessagePresenter
       name: message.user.name,
       email: message.user.email,
       # The user popover's local time (PCORE-240)
-      time_zone: message.user.time_zone
+      time_zone: message.user.time_zone,
+      # Shown in the user popover (PCORE-244)
+      title: message.user.title,
+      pronouns: message.user.pronouns
     }
 
     if options[:include_photo_url]

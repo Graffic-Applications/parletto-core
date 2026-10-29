@@ -213,8 +213,25 @@ export const UserPopover: React.FC<UserPopoverProps> = ({ user, children }) => {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 font-semibold text-gray-900 text-sm">
                 <span className="truncate">{user.name}</span>
+                {user.pronouns && (
+                  <span
+                    className="shrink-0 font-normal text-gray-500 text-xs"
+                    data-testid="user-popover-pronouns"
+                  >
+                    {user.pronouns}
+                  </span>
+                )}
                 <StatusEmoji status={status} />
               </div>
+              {/* Title and pronouns (PCORE-244), nothing when blank */}
+              {user.title && (
+                <div
+                  className="text-gray-600 text-xs mt-0.5 break-words"
+                  data-testid="user-popover-title"
+                >
+                  {user.title}
+                </div>
+              )}
               {/* Screen readers already hear it from StatusEmoji */}
               {status?.text && (
                 <div
