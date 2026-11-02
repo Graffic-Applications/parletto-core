@@ -248,6 +248,10 @@ The message shows the webhook's name with an APP badge. The text is plain (HTML 
 
 Slack-format payloads work too, so tools that post to a Slack incoming webhook (GitHub Actions notifiers, Grafana, Sentry, Uptime Kuma, scripts) can point at the Parletto URL unchanged: a JSON body or a form with a `payload=<json>` field; `<https://…|label>` links become links (http and https only); without `text`, the text of section blocks and attachments (`pretext`, `text` or `fallback`) is posted; everything else (`username`, `icon_emoji`, `<!channel>`…) is ignored or shown as typed, and nobody is notified. A `payload=` form or an `Accept: text/plain` request gets Slack's plain `ok` with `200` instead of the JSON `201`.
 
+### Bots and the API
+
+**Not in v0.1.2.** For scripts and bots that also read messages, reply in threads or react, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.
+
 ### Deleting an account
 
 **Not in v0.1.2.** People delete their own account from Settings → About Me → "Delete account", after entering their password. The account is anonymized rather than removed, so conversations stay readable. Their name becomes "Deleted user", and their email, photo and description are removed. They are signed out everywhere, removed from every organization and channel, and the invitations they sent that are still pending are rescinded. Their messages, thread replies, reactions, polls, pins and files stay, shown as "Deleted user", and existing DMs with them stay open. They can no longer sign in, and the email address is free to sign up again. Someone who is the only owner of an organization with other members must first make another member an owner or remove the other members. An organization they are the only member of is deleted with the account.
