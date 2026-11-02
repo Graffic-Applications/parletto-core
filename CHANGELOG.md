@@ -197,6 +197,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 ### Dependencies
 
 - Minor and patch updates (PCORE-251, replacing Dependabot #252 and #253): `aws-sdk-s3` 1.233.2 → 1.235.0 (with `aws-sdk-kms` 1.136.0 and `aws-partitions` 1.1299.1), `@tanstack/react-query` 5.104.4 → 5.104.5, `@babel/core` 8.0.7 → 8.0.9 and `typescript-eslint` 8.71.2 → 8.72.0. No behavior change.
+- Minor and patch updates (PCORE-263, replacing Dependabot #268 and #269): `bootsnap` 1.26.0 → 1.26.1 (with `msgpack` 1.8.6) and `@tanstack/react-query` 5.104.5 → 5.105.0 (with `@tanstack/query-core` 5.105.0). No behavior change.
 
 ## [0.1.2] - 2026-10-22
 
