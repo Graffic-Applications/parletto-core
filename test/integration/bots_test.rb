@@ -30,6 +30,18 @@ class BotsTest < ActionDispatch::IntegrationTest
     "/api/v1/channels/#{channel.id}/messages"
   end
 
+  # The test environment uses :null_store, which never counts
+  def with_rate_limit_store(&block)
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    Api::V1::BaseController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }, &block)
+  end
+
+  def assert_rate_limited
+    assert_response :too_many_requests
+    assert_equal({ "success" => false, "errors" => [ "Rate limit exceeded" ] }, response.parsed_body)
+    assert response.headers["Retry-After"].to_i.positive?
+  end
+
   # --- Managing -----------------------------------------------------------------
 
   test "an owner creates a bot and gets its token once" do
@@ -319,5 +331,66 @@ class BotsTest < ActionDispatch::IntegrationTest
 
     post messages_path, params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
     assert_response :forbidden
+  end
+
+  # --- Rate limits (PCORE-268) ---------------------------------------------------
+
+  test "bot writes are limited to 30 a minute per bot, reads and other bots are not held back" do
+    other = Bot.build_for(organization: @organization, created_by: @user, name: "Other bot")
+    other.save!
+    other.user.ensure_membership_in(@channel)
+
+    with_rate_limit_store do
+      10.times { post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
+      10.times { post "#{messages_path}/#{@root.id}/replies", params: { message: { content: "<div>reply</div>" } }, headers: auth, as: :json }
+      10.times { post "#{messages_path}/#{@root.id}/reactions", params: { emoji: "🚀" }, headers: auth, as: :json }
+      assert_response :success
+
+      assert_no_difference "Message.count" do
+        post messages_path, params: { message: { content: "<div>one too many</div>" } }, headers: auth, as: :json
+      end
+      assert_rate_limited
+
+      post "#{messages_path}/#{@root.id}/reactions", params: { emoji: "🎉" }, headers: auth, as: :json
+      assert_rate_limited
+
+      get messages_path, headers: auth, as: :json
+      assert_response :success
+
+      post messages_path, params: { message: { content: "<div>other bot</div>" } }, headers: auth(other.token), as: :json
+      assert_response :success
+    end
+  end
+
+  test "10 unknown tokens from one IP within 3 minutes, then 429; a valid token still works" do
+    with_rate_limit_store do
+      10.times do |i|
+        get messages_path, headers: auth("pbot_wrong#{i}"), as: :json
+        assert_response :unauthorized
+      end
+
+      get messages_path, headers: auth("pbot_wrong-again"), as: :json
+      assert_rate_limited
+
+      get messages_path, headers: auth, as: :json
+      assert_response :success
+
+      get messages_path, headers: auth("pbot_wrong-from-elsewhere"), env: { "REMOTE_ADDR" => "203.0.113.9" }, as: :json
+      assert_response :unauthorized
+
+      travel 3.minutes + 1.second do
+        get messages_path, headers: auth("pbot_wrong-later"), as: :json
+        assert_response :unauthorized
+      end
+    end
+  end
+
+  test "members with a session aren't held to the bot limits" do
+    log_in_as @member
+
+    with_rate_limit_store do
+      31.times { post messages_path, params: { message: { content: "<div>chatty</div>" } }, as: :json }
+      assert_response :success
+    end
   end
 end
