@@ -121,6 +121,19 @@ module Api
         @current_user_guest = current_user.guest_of?(current_organization)
       end
 
+      # Whether the current user may learn about this person: anyone in the
+      # organization, or for a guest only their channel mates (PCORE-267)
+      def user_visible?(user_id)
+        visible_user_ids.nil? || visible_user_ids.include?(user_id)
+      end
+
+      # The ids a guest may see, nil when the current user sees everyone
+      def visible_user_ids
+        return @visible_user_ids if defined?(@visible_user_ids)
+
+        @visible_user_ids = (current_user.channel_mates_in(current_organization).pluck(:id).to_set if current_user_guest?)
+      end
+
       def unprocessable_entity(exception)
         render json: { errors: exception.record.errors.full_messages }, status: :unprocessable_entity
       end

@@ -249,9 +249,11 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
                       <div className="text-sm font-medium text-gray-900 truncate">
                         :{emoji.name}:
                       </div>
-                      <p className="text-xs text-gray-500 truncate">
-                        Added by {emoji.created_by.name}
-                      </p>
+                      {emoji.created_by && (
+                        <p className="text-xs text-gray-500 truncate">
+                          Added by {emoji.created_by.name}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <button

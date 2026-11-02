@@ -347,7 +347,8 @@ export interface CustomEmoji {
   id: number;
   name: string;
   url: string | null;
-  created_by: { id: number; name: string };
+  // Null for a guest who shares no channel with the uploader (PCORE-267)
+  created_by: { id: number; name: string } | null;
   created_at: string;
 }
 
