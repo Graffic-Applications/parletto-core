@@ -2,11 +2,14 @@ module Api
   module V1
     # User groups of the current organization (PCORE-223). Every member can
     # list them (the composer suggests them); only owners, shown as admins,
-    # create, edit and delete them.
+    # create, edit and delete them. A guest lists them too, but sees only the
+    # members they share a channel with (PCORE-267); an @group in their
+    # message reaches only members of that channel anyway.
     class UserGroupsController < BaseController
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
+      before_action :forbid_guests, only: [ :create, :update, :destroy ]
       before_action :require_owner, only: [ :create, :update, :destroy ]
       before_action :set_user_group, only: [ :update, :destroy ]
 
@@ -58,7 +61,7 @@ module Api
       end
 
       def group_json(group)
-        member_ids = group.user_group_memberships.map(&:user_id).sort
+        member_ids = group.user_group_memberships.map(&:user_id).select { |id| user_visible?(id) }.sort
         {
           id: group.id,
           handle: group.handle,

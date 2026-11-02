@@ -58,12 +58,15 @@ module Api
         "The image must be a PNG, GIF or WebP" unless CustomEmoji.allowed_image?(image)
       end
 
+      # A guest learns who added an emoji only if they share a channel with
+      # them (PCORE-267)
       def emoji_json(emoji)
+        creator = emoji.created_by
         {
           id: emoji.id,
           name: emoji.name,
           url: emoji.image_url,
-          created_by: { id: emoji.created_by.id, name: emoji.created_by.name },
+          created_by: (user_visible?(creator.id) ? { id: creator.id, name: creator.name } : nil),
           created_at: emoji.created_at.iso8601
         }
       end
