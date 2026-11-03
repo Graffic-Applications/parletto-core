@@ -43,6 +43,10 @@ jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { update: jest.fn(), uploadPhoto: jest.fn(), changePassword: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/lib/services/sessions", () => ({
+  sessionsService: { list: jest.fn().mockResolvedValue({ sessions: [] }) },
+}));
+
 // Never the host's zone (PCORE-240)
 jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
   ...jest.requireActual("../../../app/javascript/react/lib/utils/localTime"),
