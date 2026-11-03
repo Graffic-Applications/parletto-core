@@ -392,6 +392,28 @@ export interface AuditEvent {
   created_at: string;
 }
 
+// Organization insights (PCORE-256), owners only: one window per period
+export interface InsightsChannel {
+  id: number;
+  name: string;
+  private: boolean;
+  messages: number;
+}
+
+export interface InsightsWindow {
+  days: number;
+  active_members: number;
+  messages: number;
+  new_members: number;
+  top_channels: InsightsChannel[];
+}
+
+export interface Insights {
+  generated_at: string;
+  member_count: number;
+  windows: InsightsWindow[];
+}
+
 // A shareable invite link (PCORE-231). url is only in the create response:
 // the server keeps a digest of the token, not the token.
 export interface JoinLink {

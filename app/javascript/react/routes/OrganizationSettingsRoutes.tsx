@@ -12,6 +12,7 @@ import { OrganizationSettingsIntegrationsPage } from "../components/pages/Organi
 import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationSettingsEmojiPage";
 import { OrganizationSettingsDefaultChannelsPage } from "../components/pages/OrganizationSettingsDefaultChannelsPage";
 import { OrganizationSettingsAuditLogPage } from "../components/pages/OrganizationSettingsAuditLogPage";
+import { OrganizationSettingsInsightsPage } from "../components/pages/OrganizationSettingsInsightsPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
 // Organization settings index. Every member gets here: on mobile it is the
@@ -151,6 +152,20 @@ export default [
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
               <OrganizationSettingsAuditLogPage />
+            </OrganizationSettingsLayout>
+          </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/insights",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationOwnerRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsInsightsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>

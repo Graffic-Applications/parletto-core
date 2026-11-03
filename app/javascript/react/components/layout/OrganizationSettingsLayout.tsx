@@ -3,6 +3,7 @@ import { useParams, useLocation } from "react-router-dom";
 import { SidebarLayout, SidebarConfig, SidebarNavItem } from "./SidebarLayout";
 import {
   AtSign,
+  ChartColumn,
   Cog,
   Hash,
   History,
@@ -35,6 +36,7 @@ export const OrganizationSettingsLayout: React.FC<
   const emojiPath = `/organizations/${organizationId}/settings/emoji`;
   const defaultChannelsPath = `/organizations/${organizationId}/settings/channels`;
   const auditLogPath = `/organizations/${organizationId}/settings/audit-log`;
+  const insightsPath = `/organizations/${organizationId}/settings/insights`;
 
   // On mobile, only show content when on a specific settings sub-page
   // This matches the pattern used in Layout.tsx for channels
@@ -42,7 +44,7 @@ export const OrganizationSettingsLayout: React.FC<
   const shouldShowContent = () => {
     const pathname = location.pathname;
     // Return true for sub-pages (details, members, groups, integrations,
-    // emoji, default channels, audit log, membership), false for base route
+    // emoji, default channels, audit log, insights, membership), false for base route
     return (
       pathname.includes("/settings/details") ||
       pathname.includes("/settings/groups") ||
@@ -50,6 +52,7 @@ export const OrganizationSettingsLayout: React.FC<
       pathname.includes("/settings/emoji") ||
       pathname.includes("/settings/channels") ||
       pathname.includes("/settings/audit-log") ||
+      pathname.includes("/settings/insights") ||
       pathname.includes("/settings/members") ||
       pathname.includes("/settings/membership")
     );
@@ -106,6 +109,14 @@ export const OrganizationSettingsLayout: React.FC<
               isActive: (pathname: string) =>
                 pathname.includes("/settings/audit-log"),
             },
+            // PCORE-256
+            {
+              icon: ChartColumn,
+              label: "Insights",
+              to: insightsPath,
+              isActive: (pathname: string) =>
+                pathname.includes("/settings/insights"),
+            },
           ]
         : []),
       {
@@ -152,6 +163,7 @@ export const OrganizationSettingsLayout: React.FC<
     emojiPath,
     defaultChannelsPath,
     auditLogPath,
+    insightsPath,
     membershipPath,
   ]);
 
