@@ -31,6 +31,8 @@ Rails.application.routes.draw do
   get "user/settings/notifications", to: "user_settings#notifications", as: "user_settings_notifications"
   get "user/settings/about", to: "user_settings#index", as: "user_settings_about"
   get "user/settings/appearance", to: "user_settings#index", as: "user_settings_appearance"
+  # "Download my data" (PCORE-260): the current user's own data as JSON
+  get "user/settings/export", to: "user_data_exports#show", as: "user_data_export"
 
   # Onboarding routes
   namespace :onboarding do
