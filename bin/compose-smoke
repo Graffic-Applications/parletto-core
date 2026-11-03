@@ -11,6 +11,7 @@
 #   5. invites a member with no SMTP configured and checks it does not fail
 #   6. resets the owner's password with `bin/rails parletto:reset_password`, opens
 #      the link, sets a new password and logs in with it
+#   7. runs `bin/rails parletto:doctor` and requires exit 0 (Mail and Host only warn)
 #
 # It only ever touches its own Compose project: on exit it runs `down -v --rmi all`
 # with its own -p name, which removes its containers, its volume and its image.
@@ -188,6 +189,13 @@ if compose exec -T web bin/rails parletto:reset_password EMAIL=nobody@example.co
   fail "reset_password with an unknown email exited 0"
 fi
 echo "unknown email exits nonzero"
+
+step "Checking the install with parletto:doctor"
+# No SMTP and no ACTION_MAILER_HOST here: Mail and Host warn, nothing fails.
+doctor_status=0
+doctor_out="$(compose exec -T web bin/rails parletto:doctor 2>&1)" || doctor_status=$?
+echo "$doctor_out"
+[ "$doctor_status" -eq 0 ] || fail "parletto:doctor exited $doctor_status"
 
 step "Backing up with bin/backup"
 # bin/backup and bin/restore run plain `docker compose`; point it at this project.
