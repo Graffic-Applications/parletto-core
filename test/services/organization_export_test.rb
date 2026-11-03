@@ -145,6 +145,13 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal 90, exporter.as_json[:organization][:message_retention_days]
   end
 
+  test "the organization carries its welcome message, nil when off (PCORE-259)" do
+    assert_nil export[:organization][:welcome_message]
+
+    @organization.update!(welcome_message: "Say hi in #general")
+    assert_equal "Say hi in #general", exporter.as_json[:organization][:welcome_message]
+  end
+
   test "channels say whether new members join them (PCORE-247)" do
     @public.update!(default_for_new_members: true)
 

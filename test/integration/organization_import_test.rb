@@ -198,6 +198,30 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_nil @target.reload.message_retention_days
   end
 
+  test "the welcome message comes across only when the organization has none (PCORE-259)" do
+    @source.update!(welcome_message: "Hello from the old server")
+    write_export { |export| export }
+
+    result = import
+    assert_equal "Hello from the old server", @target.reload.welcome_message
+    assert_includes result.summary, "Welcome message taken from the export"
+
+    @source.update!(welcome_message: "Another one")
+    write_export { |export| export }
+    result = import
+    assert_equal "Hello from the old server", @target.reload.welcome_message
+    assert_not_includes result.summary, "Welcome message"
+  end
+
+  test "an export without a welcome message, or with one that is too long, leaves it off (PCORE-259)" do
+    import
+    assert_nil @target.reload.welcome_message
+
+    write_export { |export| export["organization"]["welcome_message"] = "a" * 2001; export }
+    import
+    assert_nil @target.reload.welcome_message
+  end
+
   test "a second run adds nothing" do
     import
 

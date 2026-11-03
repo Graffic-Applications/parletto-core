@@ -45,6 +45,8 @@ class OrganizationExport
       created_at: @organization.created_at,
       # Days messages are kept, nil for forever (PCORE-249)
       message_retention_days: @organization.message_retention_days,
+      # Shown once to people who join, nil when off (PCORE-259)
+      welcome_message: @organization.welcome_message,
       exported_at: Time.current,
       parletto_version: Parletto::VERSION
     }

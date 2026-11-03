@@ -361,6 +361,8 @@ module Api
           description: organization.description,
           icon_url: organization.icon.attached? ? PresignedUrlService.generate_for_organization_icon(organization: organization)&.dig(:url) : nil,
           user_role: membership&.role,
+          # Members reopen it from the org menu (PCORE-259)
+          has_welcome_message: organization.welcome_message.present?,
           created_at: organization.created_at.iso8601,
           updated_at: organization.updated_at.iso8601
         }
