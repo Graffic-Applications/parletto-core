@@ -50,4 +50,74 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
     assert_empty cookies[:session_id]
   end
+
+  # --- Per-account rate limit (PCORE-280) ----------------------------------------
+
+  test "the 11th attempt at one account from a new IP is refused" do
+    with_rate_limit_store do
+      ten_wrong_passwords_for @user.email
+
+      post session_path, params: { session: { email: @user.email, password: "wrong" } }, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_redirected_to new_session_path
+      assert_equal "Try again later.", flash[:alert]
+    end
+  end
+
+  test "the 11th attempt (json) gets 429 with the error the login form shows" do
+    with_rate_limit_store do
+      ten_wrong_passwords_for @user.email
+
+      post session_path, params: { session: { email: @user.email, password: "wrong" } }, as: :json, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_response :too_many_requests
+      assert_equal({ "success" => false, "errors" => [ "Try again later." ] }, response.parsed_body)
+    end
+  end
+
+  test "a correct password on the 11th attempt is refused too, whatever the email's case" do
+    with_rate_limit_store do
+      ten_wrong_passwords_for @user.email
+
+      post session_path, params: { session: { email: " #{@user.email.upcase} ", password: "parletto-demo-42" } }, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_redirected_to new_session_path
+      assert_equal "Try again later.", flash[:alert]
+      assert_nil cookies[:session_id]
+    end
+  end
+
+  test "an unknown address is throttled the same way, so the answer does not reveal accounts" do
+    with_rate_limit_store do
+      ten_wrong_passwords_for "missing-user@example.com"
+
+      post session_path, params: { session: { email: "missing-user@example.com", password: "wrong" } }, as: :json, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_response :too_many_requests
+      assert_equal({ "success" => false, "errors" => [ "Try again later." ] }, response.parsed_body)
+    end
+  end
+
+  test "ten attempts at one account do not block another account from a new IP" do
+    with_rate_limit_store do
+      ten_wrong_passwords_for "missing-user@example.com"
+
+      post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_redirected_to root_path
+      assert cookies[:session_id]
+    end
+  end
+
+  private
+    # The test environment uses :null_store, which never counts, so back the
+    # rate limiter with a fresh in-memory store for each test.
+    def with_rate_limit_store(&block)
+      memory_store = ActiveSupport::Cache::MemoryStore.new
+      SessionsController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }, &block)
+    end
+
+    # Each from its own IP, so only the per-account rule can count them all
+    def ten_wrong_passwords_for(email)
+      10.times do |i|
+        post session_path, params: { session: { email: email, password: "wrong" } }, env: { "REMOTE_ADDR" => "203.0.113.#{i + 1}" }
+        assert_redirected_to new_session_path
+        assert_equal "Try another email address or password.", flash[:alert]
+      end
+    end
 end

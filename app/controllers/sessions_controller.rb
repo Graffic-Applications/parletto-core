@@ -2,7 +2,10 @@ class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
   # Logging out works in an organization that requires two-factor sign-in (PCORE-276)
   skip_before_action :require_two_factor_setup
-  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_path, alert: "Try again later." }
+  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { rate_limited }
+  # Also per account, so guesses spread over many addresses still stop (PCORE-280)
+  rate_limit to: 10, within: 3.minutes, only: :create, name: "account",
+    by: -> { login_email }, if: -> { login_email.present? }, with: -> { rate_limited }
 
   def new
     # A fresh instance has nobody to log in as, so start at sign-up.
@@ -57,4 +60,20 @@ class SessionsController < ApplicationController
       format.json { render json: { success: true, redirect_url: new_session_path } }
     end
   end
+
+  private
+    # Normalized like User#email, so "Ann@Example.com " and "ann@example.com"
+    # share one count. Unknown addresses count too, so the answer never says
+    # whether an account exists.
+    def login_email
+      login_params = params[:session]
+      login_params.is_a?(ActionController::Parameters) ? login_params[:email].to_s.strip.downcase : ""
+    end
+
+    def rate_limited
+      respond_to do |format|
+        format.html { redirect_to new_session_path, alert: "Try again later." }
+        format.json { render json: { success: false, errors: [ "Try again later." ] }, status: :too_many_requests }
+      end
+    end
 end

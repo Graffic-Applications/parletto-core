@@ -2,7 +2,10 @@ class PasswordsController < ApplicationController
   allow_unauthenticated_access
   skip_before_action :require_two_factor_setup
   before_action :set_user_by_token, only: %i[ edit update ]
-  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_password_path, alert: "Try again later." }
+  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { rate_limited }
+  # Also per address, so one inbox cannot be flooded with reset mail from many IPs (PCORE-280)
+  rate_limit to: 10, within: 3.minutes, only: :create, name: "account",
+    by: -> { reset_email }, if: -> { reset_email.present? }, with: -> { rate_limited }
 
   def new
     render html: "", layout: "react"
@@ -61,6 +64,18 @@ class PasswordsController < ApplicationController
       respond_to do |format|
         format.html { redirect_to new_password_path, alert: "Password reset link is invalid or has expired." }
         format.json { render json: { success: false, errors: [ "Password reset link is invalid or has expired." ] }, status: :unprocessable_entity }
+      end
+    end
+
+    # Normalized like User#email; unknown addresses count too.
+    def reset_email
+      params[:email_address].to_s.strip.downcase
+    end
+
+    def rate_limited
+      respond_to do |format|
+        format.html { redirect_to new_password_path, alert: "Try again later." }
+        format.json { render json: { success: false, errors: [ "Try again later." ] }, status: :too_many_requests }
       end
     end
 end
