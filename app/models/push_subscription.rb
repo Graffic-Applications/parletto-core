@@ -7,7 +7,7 @@ class PushSubscription < ApplicationRecord
   belongs_to :session, optional: true
 
   validates :endpoint, presence: true, length: { maximum: 2048 }, uniqueness: true,
-    format: { with: %r{\Ahttps://}, message: "must be an https URL" }
+    format: { with: %r{\Ahttps://\S+\z}, message: "must be an https URL" }
   validates :p256dh, :auth, presence: true, length: { maximum: 255 }
 
   # Upserts by endpoint: a device that was subscribed by somebody else (a
