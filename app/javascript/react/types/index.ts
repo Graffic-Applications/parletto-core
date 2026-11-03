@@ -56,6 +56,8 @@ export interface Organization {
   icon_url?: string;
   member_count?: number;
   user_role?: OrganizationRole;
+  // Members reopen it from the org menu (PCORE-259)
+  has_welcome_message?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -392,7 +394,8 @@ export type AuditEventAction =
   | "bot_created"
   | "bot_revoked"
   | "outgoing_webhook_created"
-  | "outgoing_webhook_deleted";
+  | "outgoing_webhook_deleted"
+  | "welcome_message_changed";
 
 export interface AuditEvent {
   id: number;
@@ -411,6 +414,9 @@ export interface AuditEvent {
     to?: string | number | null;
     name?: string;
     private?: boolean;
+    // welcome_message_changed: whether it was on before and after (PCORE-259)
+    from_on?: boolean;
+    to_on?: boolean;
   };
   created_at: string;
 }

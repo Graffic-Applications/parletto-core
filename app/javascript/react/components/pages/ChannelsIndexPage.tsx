@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AtSign, Hash, Lock, MessageSquare, MessagesSquare, User } from 'lucide-react';
 import { useOrganization } from '../../contexts/OrganizationContext';
@@ -9,6 +9,7 @@ import { formatRelativeTime } from '../../lib/utils/dateFormatting';
 import { LoadingSpinner } from '../ui';
 import BackButton from '../ui/BackButton';
 import { GetStartedCard } from './GetStartedCard';
+import { WelcomeMessageCard } from './WelcomeMessageCard';
 
 // Notifications that can change what the dashboard widgets show.
 const REFRESH_ON = new Set(['new_message', 'mention', 'thread_reply', 'thread_unread_counts']);
@@ -51,6 +52,9 @@ export const ChannelsIndexPage: React.FC = () => {
   const navigate = useNavigate();
   // Opened from the phone sidebar's Home row, so phones need a way back (PCORE-180)
   const isHomePage = useLocation().pathname.endsWith('/home');
+  // ?welcome reopens the welcome message from the org menu (PCORE-259)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const welcomeReopened = searchParams.has('welcome');
 
   const { data, isLoading, isError } = useQuery<Dashboard>({
     queryKey,
@@ -67,6 +71,20 @@ export const ChannelsIndexPage: React.FC = () => {
   const dismissGetStarted = async () => {
     await dashboardService.dismissGetStarted();
     queryClient.setQueryData<Dashboard>(queryKey, (old) => (old ? { ...old, get_started: null } : old));
+  };
+
+  const dismissWelcomeMessage = async () => {
+    if (data?.welcome_message?.unseen) {
+      await dashboardService.dismissWelcomeMessage();
+      queryClient.setQueryData<Dashboard>(queryKey, (old) =>
+        old?.welcome_message ? { ...old, welcome_message: { ...old.welcome_message, unseen: false } } : old
+      );
+    }
+    if (welcomeReopened) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('welcome');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const base = organizationId ? `/organizations/${organizationId}` : '';
@@ -98,6 +116,14 @@ export const ChannelsIndexPage: React.FC = () => {
         <p className="text-gray-600 mt-1 mb-6">
           Here&apos;s what&apos;s waiting for you. Pick a channel from the sidebar to start chatting.
         </p>
+
+        {data.welcome_message && (data.welcome_message.unseen || welcomeReopened) && (
+          <WelcomeMessageCard
+            text={data.welcome_message.text}
+            organizationName={currentOrganization?.name}
+            onDismiss={dismissWelcomeMessage}
+          />
+        )}
 
         {data.get_started && (
           <GetStartedCard getStarted={data.get_started} base={base} onDismiss={dismissGetStarted} />

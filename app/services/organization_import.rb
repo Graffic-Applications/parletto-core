@@ -18,7 +18,8 @@
 # a message with nothing but attachments is skipped.
 #
 # The message retention period (PCORE-249) is taken only when the organization
-# has none, so it never shortens one an owner already picked.
+# has none, so it never shortens one an owner already picked. The welcome
+# message (PCORE-259) likewise only fills in a blank one.
 #
 # Custom emoji come with their image. One whose name the organization already
 # uses is left alone, and one whose image is missing or not a PNG, GIF or WebP
@@ -43,7 +44,8 @@ class OrganizationImport
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
               :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
-              :emojis_created, :emojis_existing, :bookmarks, :message_retention_days
+              :emojis_created, :emojis_existing, :bookmarks, :message_retention_days,
+              :welcome_message_imported
 
   def initialize(organization:, path:, keep_owners: false)
     @organization = organization
@@ -71,6 +73,7 @@ class OrganizationImport
     export = read_export
     check_version(export.dig("organization", "parletto_version"))
     import_message_retention(export["organization"]["message_retention_days"])
+    import_welcome_message(export["organization"]["welcome_message"])
     import_members(list(export, "members"))
     import_custom_emojis(list(export, "custom_emojis"))
     messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
@@ -90,6 +93,7 @@ class OrganizationImport
     lines << "Bookmarks: #{@bookmarks}"
     lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
     lines << "Message retention set to #{@message_retention_days} days from the export" if @message_retention_days
+    lines << "Welcome message taken from the export" if @welcome_message_imported
     @skipped.sort.each { |reason, count| lines << "Skipped #{reason}: #{count}" }
     @channel_errors.each { |name, error| lines << "Channel #{name} not imported: #{error}" }
     if @owners_kept.any?
@@ -141,6 +145,15 @@ class OrganizationImport
 
     @organization.update!(message_retention_days: days)
     @message_retention_days = days
+  end
+
+  def import_welcome_message(message)
+    return unless message.is_a?(String) && message.strip.present?
+    return if @organization.welcome_message
+    return if message.strip.length > Organization::WELCOME_MESSAGE_MAX_LENGTH
+
+    @organization.update!(welcome_message: message)
+    @welcome_message_imported = true
   end
 
   # Maps every exported user id to a Parletto user

@@ -19,7 +19,8 @@ module Api
           unread_channels: unread_channels,
           recent_mentions: recent_mentions,
           recent_threads: recent_threads,
-          get_started: get_started
+          get_started: get_started,
+          welcome_message: welcome_message
         }
       end
 
@@ -32,7 +33,28 @@ module Api
         head :no_content
       end
 
+      # The member hides the welcome message (PCORE-259). Kept per membership,
+      # so it stays hidden on every device.
+      def dismiss_welcome_message
+        membership.update!(welcome_message_dismissed_at: Time.current) unless membership.welcome_message_dismissed_at
+        head :no_content
+      end
+
       private
+
+      def membership
+        @membership ||= current_user.organization_membership_for(current_organization)
+      end
+
+      # The owner's welcome note (PCORE-259), nil when off. Every member gets the
+      # text, since it can be reopened from the org menu; unseen shows the card
+      # unasked to people who joined after it was turned on, until they dismiss it.
+      def welcome_message
+        text = current_organization.welcome_message
+        return unless text
+
+        { text: text, unseen: current_organization.welcome_message_for(membership).present? }
+      end
 
       # The owner's "Get started" checklist (PCORE-245), each step ticked from the
       # organization's real state. Nil for members, once dismissed, or once every step is done.

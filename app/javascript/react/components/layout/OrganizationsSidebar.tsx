@@ -15,6 +15,7 @@ import {
   Keyboard,
   MessagesSquare,
   Pencil,
+  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -29,6 +30,9 @@ interface OrganizationsSidebarProps {
   threads?: { to: string; hasNew: boolean };
   /** The People directory of the current organization, in the phone menu (PCORE-255). */
   people?: { to: string };
+  /** Reopens the organization's welcome message on the dashboard, beside the
+   * desktop gear and in the phone menu; set only when it has one (PCORE-259). */
+  welcomeMessage?: { to: string };
 }
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
@@ -39,6 +43,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   unreads,
   threads,
   people,
+  welcomeMessage,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -363,6 +368,20 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
               </Link>
             )}
+            {welcomeMessage && (
+              <Link
+                to={welcomeMessage.to}
+                onClick={() => setShowMobileMenu(false)}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <Sparkles className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  Welcome message
+                </span>
+              </Link>
+            )}
             {/* A tablet or phone with a keyboard has the shortcuts too (PCORE-226) */}
             <button
               type="button"
@@ -556,6 +575,19 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               >
                 <BellOff className="w-6 h-6" />
               </button>
+            </div>
+          )}
+          {/* The welcome message, reopened on the dashboard (PCORE-259) */}
+          {welcomeMessage && (
+            <div className="relative group">
+              <Link
+                to={welcomeMessage.to}
+                className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105"
+                title="Welcome message"
+                aria-label="Welcome message"
+              >
+                <Sparkles className="w-6 h-6" />
+              </Link>
             </div>
           )}
           {/* Organization Settings Link - every member can open it to leave (PCORE-169) */}
