@@ -212,7 +212,7 @@ class OutgoingWebhookJobTest < ActiveSupport::TestCase
     assert_equal 1, @requests.size
   end
 
-  test "enqueue_for skips app messages, bots' messages, private channels and DMs" do
+  test "enqueue_for skips app messages, bots' messages and channels that aren't public" do
     private_channel = Channel.create!(name: "secret", organization: @organization, created_by: @user, kind: :private_channel)
     @created_objects << private_channel
     ChannelMembership.create!(user: @member, channel: private_channel)
