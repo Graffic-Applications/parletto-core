@@ -222,6 +222,13 @@ Rails.application.routes.draw do
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
       # Words that notify the current user like a mention (PCORE-253)
       resources :notification_keywords, only: [ :index, :create, :destroy ]
+
+      # Web Push on this device (PCORE-285): the VAPID key to subscribe with,
+      # then subscribe or unsubscribe by endpoint
+      get "push/vapid_public_key", to: "push_subscriptions#vapid_public_key"
+      post "push_subscriptions", to: "push_subscriptions#create"
+      delete "push_subscriptions", to: "push_subscriptions#destroy"
+
       # Private to the current user, in the current organization (PCORE-241)
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
       # Owners only (PCORE-229); the organization is the current one
