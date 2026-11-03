@@ -73,6 +73,8 @@ module Api
         when User then event.target.name
         when Channel then event.metadata["name"] || event.target.name
         when Bot then event.metadata["name"] || event.target.name
+        # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
+        else event.metadata["name"]
         end
         { type: event.target_type, id: event.target_id, name: name }
       end

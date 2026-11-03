@@ -247,6 +247,40 @@ class SafeHttpFetcherTest < ActiveSupport::TestCase
     end
   end
 
+  # --- post (outgoing webhooks, PCORE-272) ---
+
+  test "post returns the response whatever its status and content type" do
+    @pages["https://example.com/hook"] = FakeResponse.new(code: 404, headers: { "Content-Type" => "application/json" }, chunks: [ "{}" ])
+
+    response = fetcher.post("https://example.com/hook", body: "a=1", content_type: "application/x-www-form-urlencoded")
+
+    assert_equal 404, response.status
+    assert_equal "application/json", response.content_type
+    assert_equal "{}", response.body
+  end
+
+  test "post never follows a redirect" do
+    @pages["https://example.com/hook"] = redirect_to("http://127.0.0.1/admin")
+
+    response = fetcher.post("https://example.com/hook", body: "", content_type: "text/plain")
+
+    assert_equal 302, response.status
+    assert_equal [ [ "https://example.com/hook", "93.184.216.34" ] ], @connections
+  end
+
+  test "post refuses hosts that resolve to a private address, and oversize answers" do
+    @dns["internal.example.com"] = [ "192.168.1.10" ]
+    assert_raises(SafeHttpFetcher::BlockedAddress) do
+      fetcher.post("https://internal.example.com/hook", body: "", content_type: "text/plain")
+    end
+    assert_empty @connections
+
+    @pages["https://example.com/hook"] = FakeResponse.new(code: 200, chunks: [ "x" * 20 ])
+    assert_raises(SafeHttpFetcher::ResponseTooLarge) do
+      fetcher(max_bytes: 10).post("https://example.com/hook", body: "", content_type: "text/plain")
+    end
+  end
+
   # --- connection setup ---
 
   test "builds a connection pinned to the checked IP with short timeouts and no proxy" do

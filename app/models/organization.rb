@@ -4,6 +4,7 @@ class Organization < ApplicationRecord
   has_many :organization_invitations, dependent: :destroy
   # Before channels, which they belong to (PCORE-229)
   has_many :incoming_webhooks, dependent: :destroy
+  has_many :outgoing_webhooks, dependent: :destroy
   has_many :join_links, class_name: "OrganizationJoinLink", dependent: :delete_all
   has_many :channels, dependent: :destroy
   # After channels, so the messages and reactions of each bot's user are gone
