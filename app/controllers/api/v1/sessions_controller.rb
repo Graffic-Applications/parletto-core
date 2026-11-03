@@ -6,6 +6,8 @@ module Api
     # out with Logout, not here, so it's a 422.
     class SessionsController < BaseController
       before_action :require_login
+      # Signing out other sessions is part of the account (PCORE-276)
+      skip_before_action :require_two_factor_setup
 
       def index
         render json: {

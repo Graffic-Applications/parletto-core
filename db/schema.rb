@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_03_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_03_150000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -286,6 +286,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_100000) do
     t.integer "message_retention_days"
     t.text "welcome_message"
     t.datetime "welcome_message_set_at"
+    t.boolean "require_two_factor", default: false, null: false
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 

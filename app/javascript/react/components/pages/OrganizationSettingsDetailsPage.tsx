@@ -6,6 +6,7 @@ import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { MessageRetentionSection } from "../forms/MessageRetentionSection";
 import { WelcomeMessageSection } from "../forms/WelcomeMessageSection";
+import { TwoFactorRequirementSection } from "../forms/TwoFactorRequirementSection";
 import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
@@ -322,6 +323,12 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
 
         {isOwner && <WelcomeMessageSection />}
         {isOwner && <MessageRetentionSection />}
+        {isOwner && (
+          <TwoFactorRequirementSection
+            organizationId={organization.id}
+            initialRequired={!!organization.require_two_factor}
+          />
+        )}
 
         {isOwner && (
           <div className="mt-8 border-error/30 border-solid border rounded-lg bg-error/10">

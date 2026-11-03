@@ -65,6 +65,11 @@ export const describeAuditEvent = (event: AuditEvent): string => {
     case "welcome_message_changed":
       if (!event.metadata.to_on) return "turned off the welcome message";
       return event.metadata.from_on ? "edited the welcome message" : "turned on the welcome message";
+    // PCORE-276
+    case "two_factor_required":
+      return "required two-factor sign-in";
+    case "two_factor_requirement_removed":
+      return "stopped requiring two-factor sign-in";
     default:
       return event.action;
   }
@@ -73,8 +78,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // Organization settings → Audit log (PCORE-233), for admins: who joined, left,
 // was removed or changed role, channel create, archive and delete, message
 // retention changes, bots created and revoked (PCORE-254) and outgoing
-// webhooks created and deleted (PCORE-272) and welcome message changes
-// (PCORE-259), newest first
+// webhooks created and deleted (PCORE-272), welcome message changes
+// (PCORE-259) and the two-factor requirement (PCORE-276), newest first
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

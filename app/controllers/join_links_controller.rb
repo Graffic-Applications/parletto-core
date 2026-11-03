@@ -5,6 +5,8 @@
 # tokens cannot be guessed quickly.
 class JoinLinksController < ApplicationController
   allow_unauthenticated_access only: %i[ show create ]
+  # Joining another organization isn't held back by one requiring two-factor sign-in (PCORE-276)
+  skip_before_action :require_two_factor_setup
   rate_limit to: 30, within: 3.minutes, only: :show, name: "join-link-show", with: -> { too_many_requests }
   rate_limit to: 10, within: 3.minutes, only: :create, name: "join-link-create", with: -> { too_many_requests }
 

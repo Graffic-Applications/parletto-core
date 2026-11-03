@@ -18,7 +18,8 @@ module Api
 
       # The Worker has no session; the asset token is the credential.
       allow_unauthenticated_access
-      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization
+      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization,
+        :require_two_factor_setup
 
       ORGANIZATION_FILE_KEY = %r{\Aorganizations/(\d+)/files/[^/]+\z}
 
@@ -28,7 +29,10 @@ module Api
 
         match = params[:key].to_s.match(ORGANIZATION_FILE_KEY)
         return head(:not_found) unless match
-        return head(:not_found) unless user.organization_memberships.exists?(organization_id: match[1].to_i)
+        organization = user.organizations.find_by(id: match[1].to_i)
+        return head(:not_found) unless organization
+        # Not until two-factor sign-in is on, if the organization requires it (PCORE-276)
+        return head(:not_found) if user.two_factor_missing_for?(organization)
 
         blob = ActiveStorage::Blob.find_by(key: match[0])
         return head(:not_found) unless blob && file_readable_by?(blob, user)

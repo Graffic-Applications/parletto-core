@@ -11,8 +11,19 @@ import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
 import { PeoplePage } from "../components/pages/PeoplePage";
+import { TwoFactorRequiredPage } from "../components/pages/TwoFactorRequiredPage";
 
 export default [
+  {
+    // Only the setup, no sidebar: the organization's API is closed until
+    // two-factor sign-in is on (PCORE-276)
+    path: "/organizations/:organizationId/two-factor-required",
+    element: (
+      <ProtectedRoute>
+        <TwoFactorRequiredPage />
+      </ProtectedRoute>
+    ),
+  },
   {
     path: "/organizations/:organizationId",
     element: (

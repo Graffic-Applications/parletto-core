@@ -1,5 +1,7 @@
 class Onboarding::OrganizationsController < ApplicationController
   before_action :require_login
+  # Other organizations aren't held back by one requiring two-factor sign-in (PCORE-276)
+  skip_before_action :require_two_factor_setup
   before_action :require_organization_creation_allowed, only: [ :create_organization ]
 
   def index

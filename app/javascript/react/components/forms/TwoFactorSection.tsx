@@ -32,9 +32,17 @@ const copyText = async (text: string, what: string) => {
   }
 };
 
+interface TwoFactorSectionProps {
+  // After the recovery codes are saved; the setup page of an organization
+  // that requires two-factor sign-in goes back to it (PCORE-276)
+  onFinished?: () => void;
+}
+
 // The "Two-factor sign-in" section of Settings → About Me (PCORE-271): set up
 // an authenticator app, see the recovery codes once, or turn it off.
-export const TwoFactorSection: React.FC = () => {
+export const TwoFactorSection: React.FC<TwoFactorSectionProps> = ({
+  onFinished,
+}) => {
   const { user, refreshUser } = useAuth();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
@@ -137,7 +145,10 @@ export const TwoFactorSection: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setRecoveryCodes(null)}
+            onClick={() => {
+              setRecoveryCodes(null);
+              onFinished?.();
+            }}
             className={primaryButtonClassName}
           >
             I've saved my codes
