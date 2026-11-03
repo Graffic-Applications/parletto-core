@@ -35,7 +35,12 @@ class PasswordsController < ApplicationController
 
   def update
     @user.assign_attributes(params.permit(:password, :password_confirmation))
-    if @user.save(context: %i[update password_reset])
+    saved = User.transaction do
+      @user.save(context: %i[update password_reset]).tap do |ok|
+        AuditEvent.record_for_organizations_of!(@user, action: "password_changed", metadata: { via: "reset" }) if ok && @user.saved_change_to_password_digest?
+      end
+    end
+    if saved
       @user.sessions.destroy_all
       respond_to do |format|
         format.html { redirect_to new_session_path, notice: "Password has been reset." }

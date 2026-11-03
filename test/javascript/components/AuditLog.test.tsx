@@ -59,6 +59,10 @@ describe("describeAuditEvent", () => {
     [{ action: "bot_revoked", metadata: { name: "CI bot" } }, "revoked the bot CI bot"],
     [{ action: "outgoing_webhook_created", metadata: { name: "Echo" } }, "created the outgoing webhook Echo"],
     [{ action: "outgoing_webhook_deleted", metadata: { name: "Echo" } }, "deleted the outgoing webhook Echo"],
+    // PCORE-282
+    [{ action: "two_factor_enabled", target: null, metadata: {} }, "turned on two-factor sign-in"],
+    [{ action: "two_factor_disabled", target: null, metadata: {} }, "turned off two-factor sign-in"],
+    [{ action: "password_changed", target: null, metadata: {} }, "changed their password"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });
