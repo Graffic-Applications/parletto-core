@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # PCORE-273: /api/v1/sessions lists the current user's active sessions and
 # signs out one or all of the others. Only ever the user's own.
@@ -27,6 +28,20 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
 
   def current_session_id
     sessions_json.find { |s| s["current"] }["id"]
+  end
+
+  # PCORE-277: records the session ids whose websockets were disconnected
+  def spy_on_cable_disconnects
+    disconnected = []
+    remote_connections = ActionCable.server.remote_connections
+    spy = Object.new
+    spy.define_singleton_method(:where) do |current_user:, current_session:|
+      remote = remote_connections.where(current_user: current_user, current_session: current_session)
+      remote.define_singleton_method(:disconnect) { |**| disconnected << current_session.id }
+      remote
+    end
+    ActionCable.server.stub(:remote_connections, spy) { yield }
+    disconnected
   end
 
   test "requires login" do
@@ -132,5 +147,54 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     delete "/api/v1/sessions/1", headers: auth, as: :json
     assert_response :forbidden
+  end
+
+  test "signing out a session disconnects that session's websocket only" do
+    other_browser
+    log_in_as @user
+    current_id = current_session_id
+    firefox = @user.sessions.find_by!(user_agent: FIREFOX_ON_LINUX)
+
+    disconnected = spy_on_cable_disconnects { delete "/api/v1/sessions/#{firefox.id}", as: :json }
+    assert_response :success
+    assert_equal [ firefox.id ], disconnected
+    assert_not_includes disconnected, current_id
+  end
+
+  test "the current session's websocket is never disconnected from the list" do
+    log_in_as @user
+    id = current_session_id
+
+    disconnected = spy_on_cable_disconnects { delete "/api/v1/sessions/#{id}", as: :json }
+    assert_response :unprocessable_entity
+    assert_empty disconnected
+  end
+
+  test "signing out all others disconnects their websockets, not this one's or anyone else's" do
+    other_browser
+    other_browser
+    other_browser(@other)
+    log_in_as @user
+    current_id = current_session_id
+    others = @user.sessions.where.not(id: current_id).pluck(:id)
+
+    disconnected = spy_on_cable_disconnects { delete "/api/v1/sessions", as: :json }
+    assert_response :success
+    assert_equal others.sort, disconnected.sort
+  end
+
+  test "a password change disconnects the other sessions' websockets, not this one's" do
+    other_browser
+    log_in_as @user
+    current_id = current_session_id
+    firefox = @user.sessions.find_by!(user_agent: FIREFOX_ON_LINUX)
+
+    disconnected = spy_on_cable_disconnects do
+      patch "/api/v1/users/current",
+        params: { current_password: "password123", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+    end
+    assert_response :success
+    assert_equal [ firefox.id ], disconnected
+    assert Session.exists?(current_id)
   end
 end
