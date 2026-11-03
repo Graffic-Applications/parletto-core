@@ -42,7 +42,7 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
   setup do
     skip "sqlite3 not installed" unless system("command -v sqlite3 >/dev/null")
     @root = Dir.mktmpdir("parletto-backup-test")
-    FileUtils.mkdir_p(["#{@root}/bin", "#{@root}/storage/ab/cd", "#{@root}/container_tmp"])
+    FileUtils.mkdir_p([ "#{@root}/bin", "#{@root}/storage/ab/cd", "#{@root}/container_tmp" ])
     File.write("#{@root}/bin/docker", SHIM)
     File.chmod(0o755, "#{@root}/bin/docker")
     File.write("#{@root}/state", "running")
