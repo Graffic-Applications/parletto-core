@@ -3,9 +3,9 @@
 # archived or deleted, changes to message retention (PCORE-249), which bots
 # were created and revoked (PCORE-254) and which outgoing webhooks were
 # created and deleted (PCORE-272), changes to the welcome message
-# (PCORE-259) and whether two-factor sign-in is required (PCORE-276). Owners
-# read it in Organization
-# Settings → Audit log.
+# (PCORE-259), whether two-factor sign-in is required (PCORE-276) and
+# members turning two-factor sign-in on or off or changing their password
+# (PCORE-282). Owners read it in Organization Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -29,6 +29,9 @@ class AuditEvent < ApplicationRecord
     welcome_message_changed
     two_factor_required
     two_factor_requirement_removed
+    two_factor_enabled
+    two_factor_disabled
+    password_changed
   ].freeze
 
   belongs_to :organization
@@ -47,5 +50,14 @@ class AuditEvent < ApplicationRecord
 
   def self.record!(organization:, actor:, action:, target: nil, metadata: {})
     create!(organization: organization, actor: actor, action: action, target: target, metadata: metadata)
+  end
+
+  # Account changes (two-factor sign-in, password) belong to one person across
+  # organizations, so each organization they are in at that moment gets its
+  # own event. A user in no organization records nothing.
+  def self.record_for_organizations_of!(user, action:, metadata: {})
+    user.organization_memberships.includes(:organization).each do |membership|
+      record!(organization: membership.organization, actor: user, action: action, metadata: metadata)
+    end
   end
 end

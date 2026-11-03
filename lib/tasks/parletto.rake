@@ -54,7 +54,11 @@ namespace :parletto do
       abort "No user with email #{args[:email].strip}." unless user
       abort "Two-factor sign-in is already off for #{user.email}." unless user.two_factor_enabled?
 
-      user.disable_two_factor!
+      # Recorded with the user as actor, since there is no operator account
+      User.transaction do
+        user.disable_two_factor!
+        AuditEvent.record_for_organizations_of!(user, action: "two_factor_disabled", metadata: { by: "operator" })
+      end
       puts "Two-factor sign-in is now off for #{user.email}. They sign in with their password and can set it up again in Settings → About Me."
     end
   end
