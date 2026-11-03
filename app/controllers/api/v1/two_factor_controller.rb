@@ -34,7 +34,11 @@ module Api
           return render json: { errors: [ CURRENT_PASSWORD_INCORRECT ] }, status: :unprocessable_entity
         end
 
-        recovery_codes = current_user.enable_two_factor!(params[:otp_code])
+        recovery_codes = User.transaction do
+          current_user.enable_two_factor!(params[:otp_code]).tap do |codes|
+            AuditEvent.record_for_organizations_of!(current_user, action: "two_factor_enabled") if codes
+          end
+        end
         if recovery_codes
           render json: { success: true, recovery_codes: recovery_codes }
         else
@@ -44,7 +48,10 @@ module Api
 
       def destroy
         if current_user.verify_two_factor!(params[:otp_code])
-          current_user.disable_two_factor!
+          User.transaction do
+            current_user.disable_two_factor!
+            AuditEvent.record_for_organizations_of!(current_user, action: "two_factor_disabled")
+          end
           render json: { success: true }
         else
           render json: { errors: [ CODE_INCORRECT ] }, status: :unprocessable_entity

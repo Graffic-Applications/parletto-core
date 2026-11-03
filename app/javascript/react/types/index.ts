@@ -399,7 +399,10 @@ export type AuditEventAction =
   | "outgoing_webhook_deleted"
   | "welcome_message_changed"
   | "two_factor_required"
-  | "two_factor_requirement_removed";
+  | "two_factor_requirement_removed"
+  | "two_factor_enabled"
+  | "two_factor_disabled"
+  | "password_changed";
 
 export interface AuditEvent {
   id: number;

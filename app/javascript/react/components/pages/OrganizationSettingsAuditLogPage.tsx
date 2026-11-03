@@ -70,6 +70,13 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return "required two-factor sign-in";
     case "two_factor_requirement_removed":
       return "stopped requiring two-factor sign-in";
+    // PCORE-282
+    case "two_factor_enabled":
+      return "turned on two-factor sign-in";
+    case "two_factor_disabled":
+      return "turned off two-factor sign-in";
+    case "password_changed":
+      return "changed their password";
     default:
       return event.action;
   }
@@ -79,7 +86,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // was removed or changed role, channel create, archive and delete, message
 // retention changes, bots created and revoked (PCORE-254) and outgoing
 // webhooks created and deleted (PCORE-272), welcome message changes
-// (PCORE-259) and the two-factor requirement (PCORE-276), newest first
+// (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
+// sign-in and password changes (PCORE-282), newest first
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
