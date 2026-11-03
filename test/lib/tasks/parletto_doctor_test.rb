@@ -1,0 +1,272 @@
+require "test_helper"
+require "rake"
+
+# PCORE-281
+class ParlettoDoctorTaskTest < ActiveSupport::TestCase
+  QueueProcess = Struct.new(:kind, :last_heartbeat_at, :created_at, keyword_init: true)
+  MIGRATED = Struct.new(:needs_migration?).new(false)
+  PENDING = Struct.new(:needs_migration?).new(true)
+
+  # What a server with mail set up has in its environment
+  SMTP_ENV = { "SMTP_ADDRESS" => "smtp.example.net", "SMTP_USERNAME" => "parletto",
+               "SMTP_PASSWORD" => "secret", "SMTP_FROM" => "chat@example.net" }.freeze
+
+  setup do
+    Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:doctor")
+  end
+
+  # A doctor with the given environment and plenty of disk space, so results
+  # do not depend on the machine running the tests.
+  def doctor(env: SMTP_ENV, **options)
+    Parletto::Doctor.new(env: env, **options).tap do |doctor|
+      doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
+    end
+  end
+
+  # Runs the rake task with the given doctor. Returns [stdout, SystemExit or nil].
+  def run_task(doctor)
+    error = nil
+    out, = capture_io do
+      Parletto::Doctor.stub(:new, doctor) do
+        Rake::Task["parletto:doctor"].reenable
+        Rake::Task["parletto:doctor"].invoke
+      rescue SystemExit => e
+        error = e
+      end
+    end
+    [ out, error ]
+  end
+
+  def line(doctor, name)
+    doctor.results.find { |r| r.name == name }
+  end
+
+  def with_default_url_options(options)
+    previous = ActionMailer::Base.default_url_options
+    ActionMailer::Base.default_url_options = options
+    yield
+  ensure
+    ActionMailer::Base.default_url_options = previous
+  end
+
+  def with_migration_context(context, &block)
+    ActiveRecord::Base.connection_pool.stub(:migration_context, context, &block)
+  end
+
+  def with_recurring_schedule(yaml)
+    file = Tempfile.new([ "recurring", ".yml" ])
+    file.write(yaml)
+    file.close
+    yield file.path
+  ensure
+    file&.unlink
+  end
+
+  test "prints OK for every check and exits 0 on a healthy install" do
+    out, error = with_migration_context(MIGRATED) { run_task(doctor) }
+
+    assert_nil error
+    assert_match(/\AParletto doctor \(test\)\n/, out)
+    assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto::VERSION)}, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
+    %w[Credentials Host Mail Databases Uploads Disk\ space Migrations Integrity Jobs].each do |name|
+      assert_match(/^OK    #{name} /, out)
+    end
+    assert_no_match(/^(WARN|FAIL)/, out)
+    assert_match(/^All checks passed\.$/, out)
+  end
+
+  test "warns without failing when SMTP is not configured" do
+    out, error = with_migration_context(MIGRATED) { run_task(doctor(env: {})) }
+
+    assert_nil error, "warnings must not exit non-zero"
+    assert_match(/^WARN  Mail +SMTP is not configured: invitations and password resets are not emailed/, out)
+    assert_match(/^0 failures, 1 warning\.$/, out)
+  end
+
+  test "fails and exits 1 when migrations are pending" do
+    out, error = with_migration_context(PENDING) { run_task(doctor) }
+
+    assert_equal 1, error&.status
+    assert_match(/^FAIL  Migrations +The database has pending migrations: run bin\/rails db:migrate/, out)
+    assert_match(/^1 failure, 0 warnings\.$/, out)
+  end
+
+  test "a check that raises is a FAIL line, and the other checks still run" do
+    doctor = doctor()
+    doctor.define_singleton_method(:check_mail) { raise "boom" }
+
+    with_migration_context(MIGRATED) do
+      assert_equal :fail, line(doctor, "Mail").status
+      assert_equal "The check itself failed (RuntimeError: boom).", line(doctor, "Mail").message
+      assert_equal :ok, line(doctor, "Jobs").status
+    end
+  end
+
+  test "host: fails in production when ACTION_MAILER_HOST is unset or local" do
+    with_default_url_options(host: "example.com") do
+      result = line(doctor(production: true), "Host")
+      assert_equal :fail, result.status
+      assert_match "ACTION_MAILER_HOST is not set", result.message
+    end
+
+    with_default_url_options(host: "localhost", port: 3000) do
+      result = line(doctor(env: SMTP_ENV.merge("ACTION_MAILER_HOST" => "localhost"), production: true), "Host")
+      assert_equal :fail, result.status
+      assert_match "only works on the server itself", result.message
+    end
+
+    with_default_url_options(host: "") do
+      assert_equal :fail, line(doctor(production: true), "Host").status
+    end
+
+    with_default_url_options(host: "chat.example.com") do
+      result = line(doctor(env: SMTP_ENV.merge("ACTION_MAILER_HOST" => "chat.example.com"), production: true), "Host")
+      assert_equal :ok, result.status
+      assert_match %r{start with https?://chat\.example\.com/}, result.message
+    end
+  end
+
+  test "host: localhost is fine outside production" do
+    with_default_url_options(host: "localhost", port: 3000) do
+      assert_equal :ok, line(doctor, "Host").status
+    end
+  end
+
+  test "mail: warns about a user name without a password and the default sender" do
+    result = line(doctor(env: SMTP_ENV.except("SMTP_PASSWORD")), "Mail")
+    assert_equal :warn, result.status
+    assert_match "no password", result.message
+
+    result = line(doctor(env: SMTP_ENV.except("SMTP_FROM")), "Mail")
+    assert_equal :warn, result.status
+    assert_match "set SMTP_FROM", result.message
+  end
+
+  test "storage: an upload root that cannot be created fails, low disk space warns" do
+    service = ActiveStorage::Blob.service
+    service.stub(:root, "/nonexistent-parletto-doctor/storage") do
+      assert_equal :fail, line(doctor, "Uploads").status
+    end
+
+    low = doctor
+    low.define_singleton_method(:free_bytes) { |_path| 200.megabytes }
+    result = line(low, "Disk space")
+    assert_equal :warn, result.status
+    assert_match "Only 200 MB free", result.message
+  end
+
+  test "database: integrity_check problems fail" do
+    connection = ActiveRecord::Base.connection
+    with_migration_context(MIGRATED) do
+      connection.stub(:select_values, [ "*** in database main ***" ]) do
+        result = line(doctor, "Integrity")
+        assert_equal :fail, result.status
+        assert_match "bin/restore", result.message
+      end
+    end
+  end
+
+  test "database: no integrity check on adapters other than SQLite" do
+    connection = ActiveRecord::Base.connection
+    with_migration_context(MIGRATED) do
+      connection.stub(:adapter_name, "PostgreSQL") do
+        assert_nil line(doctor, "Integrity")
+        assert_equal :ok, line(doctor, "Migrations").status
+      end
+    end
+  end
+
+  # A doctor that sees Solid Queue with these processes and last runs.
+  def jobs_doctor(processes:, runs: {}, schedule_path:, now:)
+    doctor(env: SMTP_ENV.merge("SOLID_QUEUE_RECURRING_SCHEDULE" => schedule_path), now: now).tap do |doctor|
+      doctor.define_singleton_method(:solid_queue?) { true }
+      doctor.define_singleton_method(:queue_processes) { processes }
+      doctor.define_singleton_method(:last_recurring_runs) { runs }
+    end
+  end
+
+  RECURRING = <<~YAML.freeze
+    test:
+      every_minute:
+        class: DeliverMessageRemindersJob
+        schedule: every minute
+      nightly:
+        class: CleanupExpiredSessionsJob
+        schedule: at 3am every day
+  YAML
+
+  test "jobs: OK when a worker and the scheduler are alive and every recurring task ran since it was due" do
+    now = Time.utc(2026, 11, 3, 12, 0, 30)
+    processes = [
+      QueueProcess.new(kind: "Worker", last_heartbeat_at: now - 30.seconds, created_at: now - 2.days),
+      QueueProcess.new(kind: "Scheduler", last_heartbeat_at: now - 30.seconds, created_at: now - 2.days)
+    ]
+    runs = { "every_minute" => Time.utc(2026, 11, 3, 12, 0), "nightly" => Time.utc(2026, 11, 3, 3, 0) }
+
+    with_recurring_schedule(RECURRING) do |path|
+      result = line(jobs_doctor(processes: processes, runs: runs, schedule_path: path, now: now), "Jobs")
+      assert_equal :ok, result.status
+      assert_equal "2 Solid Queue processes running; 2 recurring tasks on schedule.", result.message
+    end
+  end
+
+  test "jobs: FAIL when no worker has a heartbeat in the last 5 minutes" do
+    now = Time.current
+    processes = [ QueueProcess.new(kind: "Worker", last_heartbeat_at: now - 6.minutes, created_at: now - 1.day) ]
+
+    with_recurring_schedule(RECURRING) do |path|
+      result = line(jobs_doctor(processes: processes, schedule_path: path, now: now), "Jobs")
+      assert_equal :fail, result.status
+      assert_match "background jobs are not running", result.message
+      assert_match "SOLID_QUEUE_IN_PUMA=true", result.message
+    end
+  end
+
+  test "jobs: FAIL when a recurring task missed its due time, or no scheduler runs" do
+    now = Time.utc(2026, 11, 3, 12, 0, 30)
+    worker = QueueProcess.new(kind: "Worker", last_heartbeat_at: now - 10.seconds, created_at: now - 2.days)
+    scheduler = QueueProcess.new(kind: "Scheduler", last_heartbeat_at: now - 10.seconds, created_at: now - 2.days)
+    runs = { "every_minute" => Time.utc(2026, 11, 3, 11, 50), "nightly" => Time.utc(2026, 11, 3, 3, 0) }
+
+    with_recurring_schedule(RECURRING) do |path|
+      result = line(jobs_doctor(processes: [ worker, scheduler ], runs: runs, schedule_path: path, now: now), "Jobs")
+      assert_equal :fail, result.status
+      assert_equal "Recurring jobs not running: reminders, send-later and cleanup will not fire (late: every_minute). " \
+        "Set SOLID_QUEUE_IN_PUMA=true or start a bin/jobs container, see DEPLOYMENT.md#background-jobs-required.", result.message
+
+      result = line(jobs_doctor(processes: [ worker ], runs: runs, schedule_path: path, now: now), "Jobs")
+      assert_equal :fail, result.status
+      assert_match "late: every_minute, nightly", result.message
+    end
+  end
+
+  test "jobs: a scheduler that just started is not late for tasks it never ran" do
+    now = Time.utc(2026, 11, 3, 12, 0, 30)
+    processes = [
+      QueueProcess.new(kind: "Worker", last_heartbeat_at: now - 5.seconds, created_at: now - 20.seconds),
+      QueueProcess.new(kind: "Scheduler", last_heartbeat_at: now - 5.seconds, created_at: now - 20.seconds)
+    ]
+
+    with_recurring_schedule(RECURRING) do |path|
+      assert_equal :ok, line(jobs_doctor(processes: processes, schedule_path: path, now: now), "Jobs").status
+    end
+  end
+
+  test "jobs: not checked when Active Job does not use Solid Queue" do
+    result = line(doctor, "Jobs")
+    assert_equal :ok, result.status
+    assert_match "Not checked", result.message
+  end
+
+  test "the recurring schedules read from config/recurring.yml in production match Solid Queue's" do
+    config = YAML.load(ERB.new(Rails.root.join("config/recurring.yml").read).result, aliases: true)
+    expected = config["production"].select { |_key, options| options["schedule"] }.keys
+
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+      schedules = doctor.send(:recurring_schedules)
+      assert_equal expected, schedules.map(&:key)
+      # Every entry parses; a daily task is next due within a day
+      schedules.each { |task| assert_operator task.next_time_after(Time.current), :<=, 1.day.from_now }
+    end
+  end
+end
