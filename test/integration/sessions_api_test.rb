@@ -191,7 +191,7 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
 
     disconnected = spy_on_cable_disconnects do
       patch "/api/v1/users/current",
-        params: { current_password: "password123", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+        params: { current_password: "parletto-demo-42", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
     end
     assert_response :success
     assert_equal [ firefox.id ], disconnected
