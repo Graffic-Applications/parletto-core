@@ -126,7 +126,7 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
   end
 
   test "an email change with the current password saves" do
-    patch "/api/v1/users/current", params: { email: "new-address@example.com", current_password: "password123" }, as: :json
+    patch "/api/v1/users/current", params: { email: "new-address@example.com", current_password: "parletto-demo-42" }, as: :json
 
     assert_response :success
     assert_equal "new-address@example.com", @user.reload.email
@@ -138,7 +138,7 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
-    assert @user.reload.authenticate("password123")
+    assert @user.reload.authenticate("parletto-demo-42")
     assert Session.exists?(@other_session.id)
   end
 
@@ -148,14 +148,14 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
-    assert @user.reload.authenticate("password123")
+    assert @user.reload.authenticate("parletto-demo-42")
     assert_not @user.authenticate("new-secret-1")
     assert Session.exists?(@other_session.id)
   end
 
   test "a password change with the current password saves and signs out other sessions" do
     patch "/api/v1/users/current",
-      params: { current_password: "password123", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+      params: { current_password: "parletto-demo-42", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
 
     assert_response :success
     assert_equal true, response.parsed_body["password_changed"]
@@ -170,7 +170,7 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
   test "a password change also works with the fields nested under user" do
     patch "/api/v1/users/current",
-      params: { current_password: "password123", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }, as: :json
+      params: { current_password: "parletto-demo-42", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }, as: :json
 
     assert_response :success
     assert @user.reload.authenticate("new-secret-1")
@@ -178,21 +178,33 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
   test "a mismatched confirmation is refused and keeps other sessions" do
     patch "/api/v1/users/current",
-      params: { current_password: "password123", password: "new-secret-1", password_confirmation: "different-1" }, as: :json
+      params: { current_password: "parletto-demo-42", password: "new-secret-1", password_confirmation: "different-1" }, as: :json
 
     assert_response :unprocessable_entity
     assert_includes response.parsed_body["errors"], "Password confirmation doesn't match Password"
-    assert @user.reload.authenticate("password123")
+    assert @user.reload.authenticate("parletto-demo-42")
     assert Session.exists?(@other_session.id)
   end
 
-  test "a new password shorter than 6 characters is refused" do
-    patch "/api/v1/users/current",
-      params: { current_password: "password123", password: "abc", password_confirmation: "abc" }, as: :json
+  # PCORE-278
+  test "a new password shorter than 8 characters or commonly used is refused" do
+    %w[seven-7 qwertyuiop].each do |weak|
+      patch "/api/v1/users/current",
+        params: { current_password: "parletto-demo-42", password: weak, password_confirmation: weak }, as: :json
 
-    assert_response :unprocessable_entity
-    assert_includes response.parsed_body["errors"], "Password is too short (minimum is 6 characters)"
-    assert @user.reload.authenticate("password123")
+      assert_response :unprocessable_entity
+      assert_equal [ "Password must be at least 8 characters and not a commonly used password" ], response.parsed_body["errors"]
+      assert @user.reload.authenticate("parletto-demo-42")
+      assert Session.exists?(@other_session.id)
+    end
+  end
+
+  test "an uncommon 8-character new password is accepted" do
+    patch "/api/v1/users/current",
+      params: { current_password: "parletto-demo-42", password: "eight-88", password_confirmation: "eight-88" }, as: :json
+
+    assert_response :success
+    assert @user.reload.authenticate("eight-88")
   end
 
   # PCORE-232

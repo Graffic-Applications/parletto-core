@@ -4,7 +4,7 @@ require "application_system_test_case"
 # details; the setting is saved and survives a reload.
 class MessageRetentionSystemTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Retention Owner", email: "retention-owner@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Retention Owner", email: "retention-owner@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Retention")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
     @general = @organization.channels.find_by(name: "General") || @organization.channels.create!(name: "General")

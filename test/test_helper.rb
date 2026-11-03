@@ -52,8 +52,8 @@ def create_user(email, name)
   user = User.create!(
     email: email,
     name: name,
-    password: "password123",
-    password_confirmation: "password123"
+    password: "parletto-demo-42",
+    password_confirmation: "parletto-demo-42"
   )
   @created_objects << user
   user
@@ -78,7 +78,7 @@ end
 
 class ActiveSupport::TestCase
   def log_in_as(user)
-    post session_path, params: { session: { email: user.email, password: "password123" } }
+    post session_path, params: { session: { email: user.email, password: "parletto-demo-42" } }
 
     follow_redirect! if response.redirect?
 

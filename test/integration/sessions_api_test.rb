@@ -15,7 +15,7 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
   # Another browser signed in as the user, with its own cookie jar
   def other_browser(user = @user, user_agent: FIREFOX_ON_LINUX)
     open_session do |browser|
-      browser.post session_path, params: { session: { email: user.email, password: "password123" } },
+      browser.post session_path, params: { session: { email: user.email, password: "parletto-demo-42" } },
         headers: { "User-Agent" => user_agent }
     end
   end
@@ -191,7 +191,7 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
 
     disconnected = spy_on_cable_disconnects do
       patch "/api/v1/users/current",
-        params: { current_password: "password123", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
+        params: { current_password: "parletto-demo-42", password: "new-secret-1", password_confirmation: "new-secret-1" }, as: :json
     end
     assert_response :success
     assert_equal [ firefox.id ], disconnected

@@ -48,7 +48,7 @@ class RemovedMemberAccessTest < ActionDispatch::IntegrationTest
   # removed user's session in the test stays open
   def remove_from_organization
     owner = open_session
-    owner.post session_path, params: { session: { email: @user.email, password: "password123" } }
+    owner.post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
     owner.delete "/api/v1/organizations/#{@organization.id}/members/#{@removed.id}", as: :json
     assert_equal 200, owner.response.status
     assert_not @removed.member_of?(@organization)

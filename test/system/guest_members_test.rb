@@ -6,12 +6,12 @@ require "application_system_test_case"
 # no "Create Channel".
 class GuestMembersSystemTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Guest Owner", email: "guest-sys-owner@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Guest Owner", email: "guest-sys-owner@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Guests")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
     @general = @organization.channels.find_by(name: "General") || @organization.channels.create!(name: "General")
     @owner.ensure_membership_in(@general)
-    @mia = User.create!(name: "Mia Contractor", email: "guest-sys-mia@example.com", password: "password123", password_confirmation: "password123")
+    @mia = User.create!(name: "Mia Contractor", email: "guest-sys-mia@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     OrganizationMembership.create!(user: @mia, organization: @organization, role: "member")
     @client = @organization.channels.create!(name: "client-project", created_by: @owner)
     @internal = @organization.channels.create!(name: "internal-roadmap", created_by: @owner)

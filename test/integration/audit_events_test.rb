@@ -62,7 +62,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
   test "deleting the account writes member_left, and the event shows the anonymized name" do
     log_in_as @member
     assert_one_event("member_left", actor: @member, target: @member, metadata: { account_deleted: true }) do
-      delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+      delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
     end
     assert_response :success
 

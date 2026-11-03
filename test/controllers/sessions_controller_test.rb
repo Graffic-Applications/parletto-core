@@ -18,7 +18,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create with valid credentials" do
-    post session_path, params: { session: { email: @user.email, password: "password123" } }
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
 
     assert_redirected_to root_path
     assert cookies[:session_id]

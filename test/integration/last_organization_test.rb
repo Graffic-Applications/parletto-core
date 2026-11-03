@@ -106,7 +106,7 @@ class LastOrganizationTest < ActionDispatch::IntegrationTest
   private
 
   def log_in
-    post session_path, params: { session: { email: @user.email, password: "password123" } }
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
   end
 
   # Log out, then drop all cookies so the next login starts from an empty session

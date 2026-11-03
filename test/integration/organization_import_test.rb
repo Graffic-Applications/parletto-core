@@ -10,8 +10,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     @target = organizations(:two)
     @owner = users(:one) # owner of organization one, not in organization two
     messages(:one).destroy # the fixture has no content, so it would be skipped and counted
-    @ana = User.create!(name: "Ana Source", email: "ana.source@example.com", password: "password123",
-                       password_confirmation: "password123")
+    @ana = User.create!(name: "Ana Source", email: "ana.source@example.com", password: "parletto-demo-42",
+                       password_confirmation: "parletto-demo-42")
     @source.organization_memberships.create!(user: @ana, role: "member")
 
     @general = @source.channels.create!(name: "General", kind: :public_channel, description: "Everything")

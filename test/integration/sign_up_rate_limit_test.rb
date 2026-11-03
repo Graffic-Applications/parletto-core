@@ -14,8 +14,8 @@ class SignUpRateLimitTest < ActionDispatch::IntegrationTest
       user: {
         name: "Rate Limit #{index}",
         email: "rate-limit-#{index}@example.com",
-        password: "password123",
-        password_confirmation: "password123"
+        password: "parletto-demo-42",
+        password_confirmation: "parletto-demo-42"
       }
     }
   end

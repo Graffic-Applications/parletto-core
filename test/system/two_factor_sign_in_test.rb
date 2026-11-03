@@ -15,7 +15,7 @@ class TwoFactorSignInSystemTest < ApplicationSystemTestCase
   def log_in_with_password
     visit login_path
     fill_in "email", with: @user.email
-    fill_in "password", with: "password123"
+    fill_in "password", with: "parletto-demo-42"
     assert_field "email", with: @user.email
     click_button "Login"
     assert_current_path "/login/two-factor"
@@ -31,7 +31,7 @@ class TwoFactorSignInSystemTest < ApplicationSystemTestCase
     assert_equal @user.reload.otp_secret, secret
 
     fill_in "6-digit code from your app", with: current_code
-    fill_in "two_factor_current_password", with: "password123"
+    fill_in "two_factor_current_password", with: "parletto-demo-42"
     click_button "Turn on"
 
     assert_text "Save these recovery codes somewhere safe."

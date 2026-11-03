@@ -5,7 +5,7 @@ require "application_system_test_case"
 # their sidebar next to General.
 class DefaultChannelsSystemTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Default Owner", email: "default-owner@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Default Owner", email: "default-owner@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Defaults")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
     @general = @organization.channels.find_by(name: "General") || @organization.channels.create!(name: "General")
@@ -34,8 +34,8 @@ class DefaultChannelsSystemTest < ApplicationSystemTestCase
       click_link "Sign up to join"
       fill_in "name", with: "Newcomer"
       fill_in "email", with: "default-newcomer@example.com"
-      fill_in "password", with: "password123"
-      fill_in "password_confirmation", with: "password123"
+      fill_in "password", with: "parletto-demo-42"
+      fill_in "password_confirmation", with: "parletto-demo-42"
       click_button "Sign up"
 
       assert_current_path %r{\A/organizations/#{@organization.id}}

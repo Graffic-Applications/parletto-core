@@ -5,7 +5,7 @@ require "application_system_test_case"
 # invitation only works for the address it was sent to.
 class InvitationSignupTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Owner", email: "owner-invitation-signup@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Owner", email: "owner-invitation-signup@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Invitations")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
     @invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @owner, email: "dan@example.com")
@@ -17,8 +17,8 @@ class InvitationSignupTest < ApplicationSystemTestCase
 
   def fill_in_rest_of_form
     fill_in "name", with: "Dan"
-    fill_in "password", with: "password123"
-    fill_in "password_confirmation", with: "password123"
+    fill_in "password", with: "parletto-demo-42"
+    fill_in "password_confirmation", with: "parletto-demo-42"
   end
 
   [ "open", "invite_only" ].each do |mode|
