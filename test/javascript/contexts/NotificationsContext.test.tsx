@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationsProvider, useNotifications } from "../../../app/javascript/react/contexts/NotificationsContext";
 import { getConsumer, disconnectConsumer } from "../../../app/javascript/react/lib/actioncable";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
+import { loadPage } from "../../../app/javascript/react/lib/utils/fullPageLoad";
+import { clearUserDrafts } from "../../../app/javascript/react/lib/utils/drafts";
 
 let mockUser: { id: number } | null = null;
 const mockSetUser = jest.fn();
@@ -27,6 +29,14 @@ jest.mock("../../../app/javascript/react/lib/actioncable", () => ({
 
 jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
   messagesService: { markUnread: jest.fn() },
+}));
+
+jest.mock("../../../app/javascript/react/lib/utils/fullPageLoad", () => ({
+  loadPage: jest.fn(),
+}));
+
+jest.mock("../../../app/javascript/react/lib/utils/drafts", () => ({
+  clearUserDrafts: jest.fn(),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -134,6 +144,58 @@ describe("NotificationsProvider", () => {
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(disconnectConsumer).toHaveBeenCalledTimes(1);
+  });
+
+  // PCORE-279: signed out on another device, the server closes the cable
+  // with reconnect: false
+  describe("disconnected", () => {
+    const fetchMock = jest.fn();
+
+    const disconnect = async (detail?: { willAttemptReconnect: boolean }) => {
+      const { disconnected } = create.mock.calls[0][1];
+      await act(async () => {
+        disconnected(detail);
+        // Let the users/current check settle
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      (loadPage as jest.Mock).mockReset();
+      (clearUserDrafts as jest.Mock).mockReset();
+      global.fetch = fetchMock as unknown as typeof fetch;
+      mockUser = { id: 1 };
+      render();
+    });
+
+    it("sends a signed-out device to the sign-in page with the notice", async () => {
+      fetchMock.mockResolvedValue({ status: 401 });
+
+      await disconnect({ willAttemptReconnect: false });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/users/current");
+      expect(clearUserDrafts).toHaveBeenCalledWith(1);
+      expect(loadPage).toHaveBeenCalledWith("/login?signed_out=1");
+    });
+
+    it("stays put when the user is still signed in", async () => {
+      fetchMock.mockResolvedValue({ status: 200 });
+
+      await disconnect({ willAttemptReconnect: false });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(loadPage).not.toHaveBeenCalled();
+    });
+
+    it("does not check on an ordinary drop that will reconnect", async () => {
+      await disconnect({ willAttemptReconnect: true });
+      await disconnect();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(loadPage).not.toHaveBeenCalled();
+    });
   });
 
   describe("new_channel (PCORE-112)", () => {

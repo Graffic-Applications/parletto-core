@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
+import { confirmSignedOut } from "../lib/utils/signedOut";
 import { LinkPreview, NotificationLevel } from "../types";
 import { messagesService } from "../lib/services/messages";
 
@@ -292,10 +293,15 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             })
           );
         },
-        disconnected: () => {
+        disconnected: ({
+          willAttemptReconnect,
+        }: { willAttemptReconnect?: boolean } = {}) => {
           console.log("WebSocket disconnected from NotificationsChannel");
           connectedRef.current = false;
           setIsConnected(false);
+          // The server closed it for good: signed out on another device
+          // (PCORE-279)? An ordinary drop reconnects on its own.
+          if (willAttemptReconnect === false) void confirmSignedOut(userId);
         },
         rejected: () => {
           console.log("WebSocket connection rejected for NotificationsChannel");

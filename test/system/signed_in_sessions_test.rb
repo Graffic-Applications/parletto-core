@@ -36,4 +36,26 @@ class SignedInSessionsSystemTest < ApplicationSystemTestCase
     assert_not Session.exists?(phone.id)
     assert_equal 1, @user.sessions.count
   end
+
+  # PCORE-279: the signed-out browser lands on the sign-in page with a notice
+  # instead of sitting on a page whose every request fails
+  test "a device signed out from another one goes to the sign-in page" do
+    log_in_as(@user)
+    visit user_settings_about_path
+    assert_text "Where you're signed in"
+    laptop = @user.sessions.sole
+
+    Capybara.using_session(:other_device) do
+      log_in_as(@user)
+      visit user_settings_about_path
+      assert_selector "[data-testid='signed-in-session']", count: 2
+      find("button[aria-label^='Sign out ']").click
+      assert_selector "[data-testid='signed-in-session']", count: 1
+    end
+
+    assert_not Session.exists?(laptop.id)
+    assert_current_path login_path
+    assert_text "You were signed out of this device."
+    assert_button "Login"
+  end
 end
