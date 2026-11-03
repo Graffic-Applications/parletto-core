@@ -8,6 +8,16 @@ class Session < ApplicationRecord
   scope :expired, -> { where("last_seen_at < ?", SESSION_EXPIRY_DURATION.ago) }
   scope :active, -> { where("last_seen_at >= ?", SESSION_EXPIRY_DURATION.ago) }
 
+  # Every sign-out (Logout, "Sign out" and "Sign out all other sessions",
+  # a password change or reset, deleting the account) destroys the row, so a
+  # websocket still open from that browser stops getting broadcasts at once.
+  # It reconnects without a session row and is rejected (PCORE-277).
+  after_destroy_commit :disconnect_cable
+
+  def disconnect_cable
+    ActionCable.server.remote_connections.where(current_user: user, current_session: self).disconnect
+  end
+
   # Check if session is expired
   def expired?
     last_seen_at.nil? || last_seen_at < SESSION_EXPIRY_DURATION.ago

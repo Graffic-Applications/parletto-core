@@ -1,6 +1,8 @@
 require "test_helper"
 
 class SessionTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
   setup do
     @user = users(:one)
     @session = @user.sessions.create!(
@@ -212,4 +214,26 @@ class SessionTest < ActiveSupport::TestCase
 
     assert_nil Session.find_by(id: session_id)
   end
+
+  # PCORE-277: the disconnect goes out on the cable connection's internal
+  # channel, named after its identifiers' global ids, sorted
+  def internal_channel(session)
+    "action_cable/#{[ session.user, session ].map(&:to_gid_param).sort.join(":")}"
+  end
+
+  test "destroying a session disconnects its websocket" do
+    channel = internal_channel(@session)
+    @session.destroy!
+
+    assert_broadcast_on(channel, type: "disconnect", reconnect: true)
+    assert_broadcasts(channel, 1)
+  end
+
+  test "updating a session doesn't disconnect it" do
+    channel = internal_channel(@session)
+    @session.update!(last_seen_at: 2.hours.ago)
+
+    assert_no_broadcasts(channel)
+  end
 end
+
