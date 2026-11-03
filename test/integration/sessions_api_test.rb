@@ -14,7 +14,7 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
   # Another browser signed in as the user, with its own cookie jar
   def other_browser(user = @user, user_agent: FIREFOX_ON_LINUX)
     open_session do |browser|
-      browser.post session_path, params: { session: { email: user.email, password: "password123" } },
+      browser.post session_path, params: { session: { email: user.email, password: "parletto-demo-42" } },
         headers: { "User-Agent" => user_agent }
     end
   end

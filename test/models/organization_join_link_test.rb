@@ -6,7 +6,7 @@ class OrganizationJoinLinkTest < ActiveSupport::TestCase
   setup do
     @owner = users(:one)
     @organization = organizations(:one)
-    @joiner = User.create!(name: "Joiner", email: "joiner-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    @joiner = User.create!(name: "Joiner", email: "joiner-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
   end
 
   def create_link(**attributes)
@@ -81,7 +81,7 @@ class OrganizationJoinLinkTest < ActiveSupport::TestCase
     assert link.used_up?
     assert_equal "used_up", link.status
 
-    other = User.create!(name: "Other", email: "other-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    other = User.create!(name: "Other", email: "other-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not link.join!(other)
     assert_not other.member_of?(@organization)
     assert_equal 1, link.reload.uses_count
@@ -92,7 +92,7 @@ class OrganizationJoinLinkTest < ActiveSupport::TestCase
     stale = OrganizationJoinLink.find(link.id)
     link.join!(@joiner)
 
-    other = User.create!(name: "Other", email: "other-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    other = User.create!(name: "Other", email: "other-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not stale.join!(other)
     assert_equal 1, link.reload.uses_count
   end

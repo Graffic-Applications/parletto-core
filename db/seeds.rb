@@ -12,10 +12,10 @@ if Rails.env.development?
 
   # Create sample users
   users = [
-    { name: "Alice Johnson", email: "alice@example.com", password: "password123" },
-    { name: "Bob Smith", email: "bob@example.com", password: "password123" },
-    { name: "Charlie Brown", email: "charlie@example.com", password: "password123" },
-    { name: "Diana Prince", email: "diana@example.com", password: "password123" }
+    { name: "Alice Johnson", email: "alice@example.com", password: "parletto-demo-42" },
+    { name: "Bob Smith", email: "bob@example.com", password: "parletto-demo-42" },
+    { name: "Charlie Brown", email: "charlie@example.com", password: "parletto-demo-42" },
+    { name: "Diana Prince", email: "diana@example.com", password: "parletto-demo-42" }
   ]
 
   created_users = []

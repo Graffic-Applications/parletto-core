@@ -11,8 +11,8 @@ class AuthenticationTest < ApplicationSystemTestCase
 
     fill_in "name", with: "New User"
     fill_in "email", with: "newuser@example.com"
-    fill_in "password", with: "password123"
-    fill_in "password_confirmation", with: "password123"
+    fill_in "password", with: "parletto-demo-42"
+    fill_in "password_confirmation", with: "parletto-demo-42"
 
     click_button "Sign up"
 
@@ -27,7 +27,7 @@ class AuthenticationTest < ApplicationSystemTestCase
     visit login_path
 
     fill_in "email", with: @user.email
-    fill_in "password", with: "password123"
+    fill_in "password", with: "parletto-demo-42"
     click_button "Login"
 
     assert_current_path %r{\A/organizations/#{organization.id}}
@@ -73,7 +73,7 @@ class AuthenticationTest < ApplicationSystemTestCase
     log_in_as(@user)
 
     visit user_settings_about_path
-    fill_in "Current password", with: "password123"
+    fill_in "Current password", with: "parletto-demo-42"
     fill_in "New password", with: "changed-secret-1"
     fill_in "Confirm new password", with: "changed-secret-1"
     click_button "Change password"
@@ -97,7 +97,7 @@ class AuthenticationTest < ApplicationSystemTestCase
     click_button "Delete account"
     within "[role=dialog]" do
       assert_text "Delete your account?"
-      fill_in "Current password", with: "password123"
+      fill_in "Current password", with: "parletto-demo-42"
       click_button "Delete my account"
     end
 
@@ -109,7 +109,7 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_equal "Deleted user", @user.name
 
     fill_in "email", with: "test1-authentication@example.com"
-    fill_in "password", with: "password123"
+    fill_in "password", with: "parletto-demo-42"
     click_button "Login"
     assert_text "Try another email address or password."
   end

@@ -23,11 +23,10 @@ module CurrentPasswordConfirmation
     password.present? && current_user.authenticate(password).present?
   end
 
-  # Saves with the :settings validations (password length) on top of the
-  # usual update ones.
+  # A new password gets the same rules as everywhere else (User validates
+  # every password it is given).
   def update_current_user(attributes)
-    current_user.assign_attributes(attributes)
-    current_user.save(context: %i[update settings])
+    current_user.update(attributes)
   end
 
   # A new password signs the user out everywhere except here.

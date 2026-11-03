@@ -47,10 +47,18 @@ class User < ApplicationRecord
 
   validates :name, presence: true, length: { minimum: 2, maximum: 50 }
   validates :email, presence: true, uniqueness: true, format: { with: URI::MailTo::EMAIL_REGEXP }
-  validates :password, presence: true, length: { minimum: 6 }, on: :create
-  # Changing the password from settings needs the sign-up minimum too.
-  validates :password, length: { minimum: 6 }, allow_nil: true, on: :settings
+  validates :password, presence: true, on: :create
+  # A password reset has to set one: a blank password is ignored on update.
+  validates :password, presence: true, on: :password_reset
   validates :password_confirmation, presence: true, on: :create
+
+  # Every new password, whatever the path (PCORE-278). password is only set
+  # when it changes, so existing users with shorter ones are left alone.
+  PASSWORD_MIN_LENGTH = 8
+  PASSWORD_REQUIREMENT = "must be at least #{PASSWORD_MIN_LENGTH} characters and not a commonly used password".freeze
+  COMMON_PASSWORDS = Rails.root.join("config/common_passwords.txt").readlines(chomp: true)
+    .map { |line| line.strip.downcase }.reject { |line| line.empty? || line.start_with?("#") }.to_set.freeze
+  validate :password_strong_enough, if: -> { password.present? }
 
   # Custom status (PCORE-213): one emoji and a short text, cleared when
   # status_expires_at passes. Nothing clears the columns; readers go through
@@ -270,6 +278,16 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Too short, on the common list, or the email or its local part
+  def password_strong_enough
+    candidate = password.downcase
+    address = email.to_s.strip.downcase
+    weak = password.length < PASSWORD_MIN_LENGTH ||
+      COMMON_PASSWORDS.include?(candidate) ||
+      (address.present? && [ address, address.split("@").first ].include?(candidate))
+    errors.add(:password, PASSWORD_REQUIREMENT) if weak
+  end
 
   def broadcast_presence_visibility
     Presence.visibility_changed(self)

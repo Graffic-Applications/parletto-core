@@ -4,7 +4,7 @@ require "application_system_test_case"
 # new person opens it, signs up through it and lands in the organization.
 class InviteLinksTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Link Owner", email: "link-owner@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Link Owner", email: "link-owner@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Links")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
   end
@@ -32,8 +32,8 @@ class InviteLinksTest < ApplicationSystemTestCase
         assert_text "You're signing up to join Acme Links."
         fill_in "name", with: "Newcomer"
         fill_in "email", with: "newcomer-#{mode}@example.com"
-        fill_in "password", with: "password123"
-        fill_in "password_confirmation", with: "password123"
+        fill_in "password", with: "parletto-demo-42"
+        fill_in "password_confirmation", with: "parletto-demo-42"
         click_button "Sign up"
 
         assert_current_path %r{\A/organizations/#{@organization.id}}

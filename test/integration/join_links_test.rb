@@ -14,7 +14,7 @@ class JoinLinksTest < ActionDispatch::IntegrationTest
   end
 
   def new_user(prefix)
-    User.create!(name: prefix.capitalize, email: "#{prefix}-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    User.create!(name: prefix.capitalize, email: "#{prefix}-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
   end
 
   def create_link(organization: @organization, **attributes)
@@ -192,14 +192,14 @@ class JoinLinksTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     assert_equal 0, link.reload.uses_count
 
-    post session_path, params: { session: { email: @outsider.email, password: "password123" } }
+    post session_path, params: { session: { email: @outsider.email, password: "parletto-demo-42" } }
     assert_redirected_to "/join/#{link.token}"
   end
 
   # Sign-up through a link
 
   def sign_up(email, join_token:)
-    post users_path, params: { user: { name: "New Person", email: email, password: "password123", password_confirmation: "password123" }, join_token: join_token }
+    post users_path, params: { user: { name: "New Person", email: email, password: "parletto-demo-42", password_confirmation: "parletto-demo-42" }, join_token: join_token }
   end
 
   [ "open", "invite_only" ].each do |mode|

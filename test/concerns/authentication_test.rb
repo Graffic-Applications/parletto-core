@@ -36,7 +36,7 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
   end
 
   test "should start new session on login" do
-    post session_path, params: { session: { email: @user.email, password: "password123" } }
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
 
     assert_redirected_to root_path
     assert cookies[:session_id].present?
@@ -66,7 +66,7 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     )
     @created_objects << invitation
 
-    post session_path, params: { session: { email: @user.email, password: "password123" } }
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
 
     assert_redirected_to onboarding_organizations_path
     assert cookies[:session_id].present?

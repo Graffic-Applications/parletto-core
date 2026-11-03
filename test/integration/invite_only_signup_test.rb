@@ -14,7 +14,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
   end
 
   def sign_up(email, token: nil, as: nil)
-    params = { user: { name: "New Person", email: email, password: "password123", password_confirmation: "password123" } }
+    params = { user: { name: "New Person", email: email, password: "parletto-demo-42", password_confirmation: "parletto-demo-42" } }
     params[:invitation_token] = token if token
     post users_path, params: params, as: as
   end
@@ -25,7 +25,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
   end
 
   def member_without_organization_of_their_own
-    member = User.create!(name: "Member", email: "member-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    member = User.create!(name: "Member", email: "member-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization.organization_memberships.create!(user: member, role: "member")
     member
   end
@@ -255,7 +255,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
   end
 
   test "invite_only: the first account can create an organization before owning one" do
-    first = User.create!(name: "First", email: "first@example.com", password: "password123", password_confirmation: "password123")
+    first = User.create!(name: "First", email: "first@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     log_in_as(first)
 
     with_signup("invite_only") do
@@ -329,7 +329,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
   end
 
   test "invite_only: the current user payload allows the first account before it owns anything" do
-    first = User.create!(name: "First", email: "first@example.com", password: "password123", password_confirmation: "password123")
+    first = User.create!(name: "First", email: "first@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     log_in_as(first)
 
     with_signup("invite_only") do

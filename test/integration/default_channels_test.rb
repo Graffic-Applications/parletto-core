@@ -13,7 +13,7 @@ class DefaultChannelsTest < ActionDispatch::IntegrationTest
   end
 
   def new_user(prefix)
-    User.create!(name: prefix.capitalize, email: "#{prefix}-#{SecureRandom.hex(4)}@example.com", password: "password123", password_confirmation: "password123")
+    User.create!(name: prefix.capitalize, email: "#{prefix}-#{SecureRandom.hex(4)}@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
   end
 
   test "an owner lists public channels with General first and marks one default" do

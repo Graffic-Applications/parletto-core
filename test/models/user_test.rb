@@ -12,8 +12,8 @@ class UserTest < ActiveSupport::TestCase
     user = User.new(
       name: "John Doe",
       email: "john@example.com",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     assert user.valid?
   end
@@ -68,38 +68,38 @@ class UserTest < ActiveSupport::TestCase
   end
 
   test "should require name" do
-    user = User.new(email: "test@example.com", password: "password123", password_confirmation: "password123")
+    user = User.new(email: "test@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:name], "can't be blank"
   end
 
   test "should require name to be at least 2 characters" do
-    user = User.new(name: "A", email: "test@example.com", password: "password123", password_confirmation: "password123")
+    user = User.new(name: "A", email: "test@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:name], "is too short (minimum is 2 characters)"
   end
 
   test "should require name to be at most 50 characters" do
-    user = User.new(name: "A" * 51, email: "test@example.com", password: "password123", password_confirmation: "password123")
+    user = User.new(name: "A" * 51, email: "test@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:name], "is too long (maximum is 50 characters)"
   end
 
   test "should require email" do
-    user = User.new(name: "John Doe", password: "password123", password_confirmation: "password123")
+    user = User.new(name: "John Doe", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:email], "can't be blank"
   end
 
   test "should require unique email" do
     # @user already exists with test1@example.com
-    user = User.new(name: "Another User", email: @user.email, password: "password123", password_confirmation: "password123")
+    user = User.new(name: "Another User", email: @user.email, password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:email], "has already been taken"
   end
 
   test "should require valid email format" do
-    user = User.new(name: "John Doe", email: "invalid-email", password: "password123", password_confirmation: "password123")
+    user = User.new(name: "John Doe", email: "invalid-email", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:email], "is invalid"
   end
@@ -108,8 +108,8 @@ class UserTest < ActiveSupport::TestCase
     user = User.create!(
       name: "Test User",
       email: "  TEST@EXAMPLE.COM  ",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     @created_objects << user
     assert_equal "test@example.com", user.email
@@ -121,14 +121,56 @@ class UserTest < ActiveSupport::TestCase
     assert_includes user.errors[:password], "can't be blank"
   end
 
-  test "should require password to be at least 6 characters" do
-    user = User.new(name: "John Doe", email: "test@example.com", password: "short", password_confirmation: "short")
+  # PCORE-278
+  test "a password needs at least 8 characters" do
+    user = User.new(name: "John Doe", email: "test@example.com", password: "seven-7", password_confirmation: "seven-7")
     assert_not user.valid?
-    assert_includes user.errors[:password], "is too short (minimum is 6 characters)"
+    assert_equal [ User::PASSWORD_REQUIREMENT ], user.errors[:password]
+    assert_includes user.errors.full_messages, "Password must be at least 8 characters and not a commonly used password"
+
+    user.password = user.password_confirmation = "eight-88"
+    assert user.valid?
+  end
+
+  test "a commonly used password is refused, whatever its case" do
+    %w[password1 12345678 qwertyuiop PassWord123 ILOVEYOU].each do |common|
+      user = User.new(name: "John Doe", email: "test@example.com", password: common, password_confirmation: common)
+      assert_not user.valid?, "#{common} should be refused"
+      assert_equal [ User::PASSWORD_REQUIREMENT ], user.errors[:password]
+    end
+  end
+
+  test "the email or its local part is refused as the password" do
+    %w[john.doe.long@example.com John.Doe.Long].each do |weak|
+      user = User.new(name: "John Doe", email: "john.doe.long@example.com", password: weak, password_confirmation: weak)
+      assert_not user.valid?, "#{weak} should be refused"
+      assert_equal [ User::PASSWORD_REQUIREMENT ], user.errors[:password]
+    end
+  end
+
+  test "the rules apply to a password change on any update" do
+    assert_not @user.update(password: "1234567", password_confirmation: "1234567")
+    assert_equal [ User::PASSWORD_REQUIREMENT ], @user.errors[:password]
+  end
+
+  test "an existing user with a short password still saves other attributes" do
+    @user.update_column(:password_digest, BCrypt::Password.create("abc123", cost: BCrypt::Engine::MIN_COST))
+    user = User.find(@user.id)
+
+    assert user.update(name: "Renamed User")
+    assert_equal "Renamed User", user.reload.name
+    assert user.authenticate("abc123")
+  end
+
+  test "a password reset must set a password" do
+    user = User.find(@user.id)
+    user.assign_attributes(password: "", password_confirmation: "")
+    assert_not user.save(context: %i[update password_reset])
+    assert_includes user.errors[:password], "can't be blank"
   end
 
   test "should require password confirmation on create" do
-    user = User.new(name: "John Doe", email: "test@example.com", password: "password123")
+    user = User.new(name: "John Doe", email: "test@example.com", password: "parletto-demo-42")
     assert_not user.valid?
     assert_includes user.errors[:password_confirmation], "can't be blank"
   end
@@ -243,19 +285,19 @@ class UserTest < ActiveSupport::TestCase
     user = User.create!(
       name: "Test User",
       email: "auth@example.com",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     @created_objects << user
-    assert user.authenticate("password123")
+    assert user.authenticate("parletto-demo-42")
   end
 
   test "should not authenticate with incorrect password" do
     user = User.create!(
       name: "Test User",
       email: "auth2@example.com",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     @created_objects << user
     assert_not user.authenticate("wrongpassword")
@@ -314,7 +356,7 @@ class UserTest < ActiveSupport::TestCase
     assert dm.channel_memberships.exists?(user: @user)
     assert_not channel.channel_memberships.exists?(user: @user)
     assert_not_includes User.active, @user
-    assert_nil User.authenticate_by(email: @user.email, password: "password123")
+    assert_nil User.authenticate_by(email: @user.email, password: "parletto-demo-42")
   end
 
   test "anonymize! refuses the sole owner of an organization with other members" do
