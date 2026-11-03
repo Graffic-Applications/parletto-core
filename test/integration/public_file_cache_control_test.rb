@@ -33,6 +33,13 @@ class PublicFileCacheControlTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the service worker gets no-cache (PCORE-285)" do
+    get "/service-worker.js"
+    assert_response :success
+    assert_equal "no-cache", response.headers["cache-control"]
+    assert_equal "text/javascript", response.media_type
+  end
+
   test "fingerprinted vite assets keep the one-year cache-control" do
     get "/#{ViteRuby.config.public_output_dir}/assets/#{@vite_asset.basename}"
     assert_response :success
