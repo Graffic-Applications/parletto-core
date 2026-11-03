@@ -4,8 +4,14 @@
 # site.webmanifest, error pages) keeps its URL across deploys, so a CDN or browser
 # holding it for a year would never see a change. This middleware sits outside
 # ActionDispatch::Static and swaps the long header for a short one on those files.
+#
+# The service worker (PCORE-285) gets no-cache instead: a browser checks it
+# for updates on its own schedule, and a cached copy would keep an old worker
+# running after a deploy.
 class PublicFileCacheControl
   SHORT_CACHE_CONTROL = "public, max-age=300".freeze
+  NO_CACHE = "no-cache".freeze
+  NO_CACHE_PATHS = %w[ /service-worker.js ].freeze
 
   def initialize(app)
     @app = app
@@ -14,7 +20,9 @@ class PublicFileCacheControl
   def call(env)
     status, headers, body = @app.call(env)
 
-    if static_file_header?(headers) && !fingerprinted?(env["PATH_INFO"])
+    if static_file_header?(headers) && NO_CACHE_PATHS.include?(env["PATH_INFO"])
+      headers["cache-control"] = NO_CACHE
+    elsif static_file_header?(headers) && !fingerprinted?(env["PATH_INFO"])
       headers["cache-control"] = SHORT_CACHE_CONTROL
     end
 

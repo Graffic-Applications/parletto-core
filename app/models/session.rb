@@ -1,5 +1,9 @@
 class Session < ApplicationRecord
   belongs_to :user
+  # Signing out a session also unsubscribes the browser it was in from Web
+  # Push (PCORE-285). cleanup_expired deletes without callbacks, so those
+  # subscriptions stay, with no session, until a push to them fails.
+  has_many :push_subscriptions, dependent: :delete_all
 
   # Session expires after 30 days of inactivity
   SESSION_EXPIRY_DURATION = 30.days
