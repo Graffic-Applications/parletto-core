@@ -2,6 +2,8 @@ class UserSettingsController < ApplicationController
   include CurrentPasswordConfirmation
 
   before_action :require_login
+  # Where two-factor sign-in is set up, so an organization requiring it can't block it (PCORE-276)
+  skip_before_action :require_two_factor_setup
 
   def index
     # Generate CDN URL for existing photo if available

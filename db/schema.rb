@@ -286,6 +286,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_170000) do
     t.integer "message_retention_days"
     t.text "welcome_message"
     t.datetime "welcome_message_set_at"
+    t.boolean "require_two_factor", default: false, null: false
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 

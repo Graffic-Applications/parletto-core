@@ -4,6 +4,8 @@ module Api
       include InvitationDelivery
 
       before_action :require_login
+      # The list of organizations and moving to another one (PCORE-276)
+      skip_before_action :require_two_factor_setup, only: [ :index, :create, :switch ]
       before_action :require_organization_creation_allowed, only: [ :create ]
       before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role, :leave, :mark_all_read ]
 
@@ -363,6 +365,8 @@ module Api
           user_role: membership&.role,
           # Members reopen it from the org menu (PCORE-259)
           has_welcome_message: organization.welcome_message.present?,
+          # Owners turn it on in Settings → Details (PCORE-276)
+          require_two_factor: organization.require_two_factor,
           created_at: organization.created_at.iso8601,
           updated_at: organization.updated_at.iso8601
         }

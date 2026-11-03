@@ -2,8 +2,9 @@
 # joined, left, was removed or changed role, which channels were created,
 # archived or deleted, changes to message retention (PCORE-249), which bots
 # were created and revoked (PCORE-254) and which outgoing webhooks were
-# created and deleted (PCORE-272) and changes to the welcome message
-# (PCORE-259). Owners read it in Organization
+# created and deleted (PCORE-272), changes to the welcome message
+# (PCORE-259) and whether two-factor sign-in is required (PCORE-276). Owners
+# read it in Organization
 # Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
@@ -26,6 +27,8 @@ class AuditEvent < ApplicationRecord
     outgoing_webhook_created
     outgoing_webhook_deleted
     welcome_message_changed
+    two_factor_required
+    two_factor_requirement_removed
   ].freeze
 
   belongs_to :organization

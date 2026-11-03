@@ -8,6 +8,8 @@ module Api
       wrap_parameters :user, include: %i[name email description show_link_previews presence_visible theme time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
+      # The account itself, read by every page and edited in Settings → About Me (PCORE-276)
+      skip_before_action :require_two_factor_setup
 
       def current
         render json: { user: user_json(current_user) }

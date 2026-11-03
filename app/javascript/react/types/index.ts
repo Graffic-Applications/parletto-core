@@ -58,6 +58,8 @@ export interface Organization {
   user_role?: OrganizationRole;
   // Members reopen it from the org menu (PCORE-259)
   has_welcome_message?: boolean;
+  // Members must turn on two-factor sign-in to use it (PCORE-276)
+  require_two_factor?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -395,7 +397,9 @@ export type AuditEventAction =
   | "bot_revoked"
   | "outgoing_webhook_created"
   | "outgoing_webhook_deleted"
-  | "welcome_message_changed";
+  | "welcome_message_changed"
+  | "two_factor_required"
+  | "two_factor_requirement_removed";
 
 export interface AuditEvent {
   id: number;

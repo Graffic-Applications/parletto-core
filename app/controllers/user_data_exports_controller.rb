@@ -2,6 +2,8 @@
 # downloads their own profile and messages as JSON (see UserDataExport).
 class UserDataExportsController < ApplicationController
   before_action :require_login
+  # The user's own data, whatever their organizations require (PCORE-276)
+  skip_before_action :require_two_factor_setup
 
   rate_limit to: 3, within: 10.minutes, only: :show, with: -> { export_rate_limited }
 

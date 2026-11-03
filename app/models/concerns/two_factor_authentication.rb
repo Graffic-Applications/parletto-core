@@ -23,6 +23,12 @@ module TwoFactorAuthentication
     otp_enabled_at.present?
   end
 
+  # Members of an organization that requires two-factor sign-in (PCORE-276)
+  # can't use it until theirs is on
+  def two_factor_missing_for?(organization)
+    organization.require_two_factor? && !two_factor_enabled?
+  end
+
   def recovery_codes_remaining
     two_factor_enabled? ? otp_recovery_code_digests.size : 0
   end
