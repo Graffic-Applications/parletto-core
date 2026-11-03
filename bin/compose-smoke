@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.."
 project="pcore77-smoke-$$"
 image="$project:smoke"
 
-for tool in docker curl jq openssl; do
+for tool in docker curl jq openssl sqlite3; do
   command -v "$tool" >/dev/null || { echo "compose-smoke: $tool is required" >&2; exit 1; }
 done
 
@@ -188,3 +188,29 @@ if compose exec -T web bin/rails parletto:reset_password EMAIL=nobody@example.co
   fail "reset_password with an unknown email exited 0"
 fi
 echo "unknown email exits nonzero"
+
+step "Backing up with bin/backup"
+# bin/backup and bin/restore run plain `docker compose`; point it at this project.
+export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE="docker-compose.yml:$override"
+BACKUP_DIR="$workdir/backups" bin/backup
+backup_dir="$(find "$workdir/backups" -mindepth 1 -maxdepth 1 -type d)"
+[ -f "$backup_dir/production.sqlite3" ] || fail "no production.sqlite3 in $backup_dir"
+integrity="$(sqlite3 "$backup_dir/production.sqlite3" "pragma integrity_check")"
+[ "$integrity" = "ok" ] || fail "integrity_check on the backup: $integrity"
+echo "integrity_check: ok"
+
+step "Restoring it with bin/restore"
+request POST "/api/v1/channels/$channel_id/messages" '{"message": {"content": "Written after the backup"}}'
+expect 200 "POST a message after the backup"
+bin/restore --yes "$backup_dir"
+code="$(curl -s -o /dev/null -w '%{http_code}' "$base/up" || true)"
+[ "$code" = "200" ] || fail "/up returned $code after the restore"
+echo "/up returned 200"
+request GET "/api/v1/channels/$channel_id/messages"
+expect 200 "GET /api/v1/channels/$channel_id/messages after the restore"
+jq -e 'any(.. | strings; contains("Hello from compose-smoke"))' <<<"$body" >/dev/null \
+  || fail "message from before the backup is gone: $body"
+if jq -e 'any(.. | strings; contains("Written after the backup"))' <<<"$body" >/dev/null; then
+  fail "message written after the backup survived the restore"
+fi
+echo "restored to the backup"

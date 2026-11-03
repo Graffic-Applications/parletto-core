@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Back up a Docker Compose install: a consistent copy of every SQLite database
+# plus the uploads stored on local disk, into backups/<YYYYMMDD-HHMMSS>/.
+# Restore one with bin/restore. Runs on the host, needs only bash, tar and
+# docker compose, and the app must be running.
+#
+# Usage: bin/backup [--keep N]
+#   --keep N    afterwards delete all but the newest N backups (default: keep all).
+#               Only directories named like a backup (YYYYMMDD-HHMMSS) are deleted.
+#   BACKUP_DIR=/mnt/backups bin/backup    write somewhere other than ./backups
+#
+# Nightly from cron:  0 3 * * * cd /srv/parletto && bin/backup --keep 30
+set -euo pipefail
+
+usage() { echo "Usage: bin/backup [--keep N]" >&2; exit 2; }
+fail() { echo "backup: $*" >&2; exit 1; }
+
+keep=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --keep)
+      [ $# -ge 2 ] || usage
+      keep="$2"
+      shift 2
+      ;;
+    --keep=*)
+      keep="${1#--keep=}"
+      shift
+      ;;
+    -h|--help) usage ;;
+    *) usage ;;
+  esac
+done
+if [ -n "$keep" ] && ! [[ "$keep" =~ ^[1-9][0-9]*$ ]]; then
+  fail "--keep takes a whole number of at least 1, got '$keep'"
+fi
+
+cd "$(dirname "$0")/.."
+
+storage=/rails/storage
+# The databases from config/database.yml (production). Only the first is required:
+# the others are created when the app first uses them.
+databases=(production production_cache production_queue production_cable)
+
+[ -n "$(docker compose ps --status running -q web)" ] \
+  || fail "the web service is not running; start it with 'docker compose up -d'"
+
+backup_root="${BACKUP_DIR:-backups}"
+stamp="$(date +%Y%m%d-%H%M%S)"
+dest="$backup_root/$stamp"
+partial="$dest.partial"
+container_tmp="/tmp/parletto-backup-$stamp"
+[ ! -e "$dest" ] && [ ! -e "$partial" ] || fail "$dest already exists"
+
+cleanup() {
+  status=$?
+  docker compose exec -T web rm -rf "$container_tmp" >/dev/null 2>&1 || true
+  if [ "$status" -ne 0 ]; then
+    rm -rf "$partial"
+    echo "backup: failed, nothing was kept" >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+mkdir -p "$partial"
+docker compose exec -T web mkdir -p "$container_tmp"
+
+for db in "${databases[@]}"; do
+  if ! docker compose exec -T web test -f "$storage/$db.sqlite3"; then
+    [ "$db" = production ] && fail "$storage/production.sqlite3 not found in the container"
+    continue
+  fi
+  echo "Backing up $db.sqlite3"
+  docker compose exec -T web sqlite3 "$storage/$db.sqlite3" ".backup '$container_tmp/$db.sqlite3'"
+  docker compose cp "web:$container_tmp/$db.sqlite3" "$partial/$db.sqlite3"
+done
+
+# Uploads on local disk sit next to the databases (Active Storage's Disk service
+# root is /rails/storage). R2 uploads are not in the volume.
+echo "Copying uploads"
+docker compose exec -T web tar -C "$storage" --exclude '*.sqlite3*' -cf - . | tar -C "$partial" -xf -
+
+mv "$partial" "$dest"
+echo "Backup written to $dest ($(du -sh "$dest" | awk '{print $1}'))"
+
+if [ -n "$keep" ]; then
+  old=()
+  while IFS= read -r dir; do old+=("$dir"); done < <(
+    find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
+      | sort -r | tail -n +"$((keep + 1))"
+  )
+  for dir in ${old[@]+"${old[@]}"}; do
+    echo "Removing old backup $dir"
+    rm -rf "$dir"
+  done
+fi
