@@ -11,6 +11,7 @@ import {
   formatNotificationsPausedUntil,
 } from "../../lib/utils/notificationPausePresets";
 import { NotificationKeywordsSection } from "../forms/NotificationKeywordsSection";
+import { WebPushSection } from "../forms/WebPushSection";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -243,6 +244,9 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Web Push on this device (PCORE-285) */}
+        <WebPushSection />
 
         {/* Pause notifications (PCORE-220) */}
         <section
