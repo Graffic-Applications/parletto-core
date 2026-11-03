@@ -394,7 +394,8 @@ export type AuditEventAction =
   | "bot_created"
   | "bot_revoked"
   | "outgoing_webhook_created"
-  | "outgoing_webhook_deleted";
+  | "outgoing_webhook_deleted"
+  | "welcome_message_changed";
 
 export interface AuditEvent {
   id: number;
