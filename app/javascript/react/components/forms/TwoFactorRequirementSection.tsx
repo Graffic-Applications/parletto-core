@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { organizationsService } from "../../lib/services/organizations";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
+import { membersWithoutTwoFactorPath } from "../ui/TwoFactorBadge";
 
 // One string so it can be found in the built bundle
 const REQUIRE_LABEL = "Require two-factor sign-in for all members";
@@ -75,7 +76,14 @@ export const TwoFactorRequirementSection: React.FC<
         </label>
         <p className="text-sm text-gray-500 mt-2">
           Members without it, guests included, are asked to set it up before
-          they can use the organization. Bots are not affected.
+          they can use the organization. Bots are not affected.{" "}
+          <Link
+            to={membersWithoutTwoFactorPath(organizationId)}
+            className="text-parletto-plum underline"
+          >
+            See who has not set it up yet
+          </Link>
+          .
         </p>
         {!required && !ownTwoFactor && (
           <p className="text-sm text-gray-700 mt-2">

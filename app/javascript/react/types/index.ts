@@ -290,6 +290,8 @@ export interface OrganizationMember {
   photo_url?: string;
   role: OrganizationRole;
   joined_at: string;
+  // Sent to owners only (PCORE-288)
+  two_factor_enabled?: boolean;
 }
 
 /** A named group of organization members, mentioned as @handle (PCORE-223) */
