@@ -142,6 +142,9 @@ Rails.application.routes.draw do
       post "users/current/two_factor/setup", to: "two_factor#setup"
       post "users/current/two_factor", to: "two_factor#create"
       delete "users/current/two_factor", to: "two_factor#destroy"
+      # Where you're signed in (PCORE-273): list, sign out one, sign out all others
+      resources :sessions, only: [ :index, :destroy ]
+      delete "sessions", to: "sessions#destroy_others"
 
       resources :organizations, only: [ :index, :show, :create ] do
         member do
