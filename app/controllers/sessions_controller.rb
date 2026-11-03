@@ -15,9 +15,20 @@ class SessionsController < ApplicationController
       Current.session = nil
       cookies.delete(:session_id)
     end
+    session.delete(:two_factor_user_id)
+    session.delete(:two_factor_started_at)
 
     login_params = params.require(:session).permit(:email, :password)
-    if user = User.authenticate_by(login_params)
+    user = User.authenticate_by(login_params)
+    if user&.two_factor_enabled?
+      # The password was right; the session waits for a code (PCORE-271)
+      session[:two_factor_user_id] = user.id
+      session[:two_factor_started_at] = Time.current.to_i
+      respond_to do |format|
+        format.html { redirect_to new_two_factor_session_path }
+        format.json { render json: { success: true, two_factor_required: true, redirect_url: new_two_factor_session_path } }
+      end
+    elsif user
       start_new_session_for user
       respond_to do |format|
         format.html { redirect_to after_authentication_url }

@@ -101,6 +101,9 @@ module Api
           notifications_paused_until: user.notifications_paused_until_active&.iso8601,
           # Highlighted in messages (PCORE-253)
           notification_keywords: user.notification_keywords.order(:keyword).pluck(:keyword),
+          # Two-factor sign-in (PCORE-271)
+          two_factor_enabled: user.two_factor_enabled?,
+          recovery_codes_remaining: user.recovery_codes_remaining,
           can_create_organization: SignupPolicy.can_create_organization?(user),
           photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
           created_at: user.created_at.iso8601,
