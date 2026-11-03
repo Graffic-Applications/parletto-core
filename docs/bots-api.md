@@ -197,6 +197,14 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - **Everything else in `/api/v1`.** Editing or deleting messages, reading threads, search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
+## Rate limits
+
+Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+
+After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
+
+People using Parletto in the browser aren't affected by either limit.
+
 ## Errors
 
 | Status | When | Body |
@@ -209,3 +217,4 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 | `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted | `{"error":"Resource not found"}` |
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
 | `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 1000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
+| `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |

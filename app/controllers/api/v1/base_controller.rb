@@ -21,6 +21,25 @@ module Api
       # Bearer token to AssetAccessController
       prepend_before_action :authenticate_bot, if: :bot_token
 
+      # Rate limits for bots (PCORE-268), counted per bot after
+      # authenticate_bot and before any other work. Writes match incoming
+      # webhooks; reads get a generous limit so a polling loop can't hammer
+      # the database. People with a session aren't limited here.
+      BOT_WRITE_ACTIONS = {
+        "api/v1/messages" => %w[create replies reactions]
+      }.freeze
+      BOT_WRITE_LIMIT = 30
+      BOT_READ_LIMIT = 300
+      BOT_LIMIT_WINDOW = 1.minute
+      # Unknown or revoked bot tokens, per IP
+      FAILED_BOT_TOKEN_LIMIT = 10
+      FAILED_BOT_TOKEN_WINDOW = 3.minutes
+
+      rate_limit to: BOT_WRITE_LIMIT, within: BOT_LIMIT_WINDOW, by: -> { current_bot.id }, scope: "api/v1/bots",
+        name: "write", if: -> { current_bot && bot_write? }, with: -> { rate_limited(BOT_LIMIT_WINDOW) }
+      rate_limit to: BOT_READ_LIMIT, within: BOT_LIMIT_WINDOW, by: -> { current_bot.id }, scope: "api/v1/bots",
+        name: "read", if: -> { current_bot && !bot_write? }, with: -> { rate_limited(BOT_LIMIT_WINDOW) }
+
       # Error handling
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
       rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
@@ -42,6 +61,8 @@ module Api
       def authenticate_bot
         @current_bot = Bot.includes(:user, :organization).find_by_token(bot_token)
         unless @current_bot
+          return rate_limited(FAILED_BOT_TOKEN_WINDOW) if failed_bot_token_count > FAILED_BOT_TOKEN_LIMIT
+
           return render json: { success: false, errors: [ "Invalid or revoked bot token" ] }, status: :unauthorized
         end
 
@@ -51,6 +72,22 @@ module Api
 
         Current.bot = @current_bot
         @current_bot.touch_last_used!
+      end
+
+      def bot_write?
+        BOT_WRITE_ACTIONS.fetch(controller_path, []).include?(action_name)
+      end
+
+      # Counted only on a miss, so a valid token is never held back by it
+      def failed_bot_token_count
+        cache_store.increment("rate-limit:api/v1/bots:failed-token:#{request.remote_ip}", 1,
+          expires_in: FAILED_BOT_TOKEN_WINDOW).to_i
+      end
+
+      # Fixed windows, so the wait is at most the whole window
+      def rate_limited(window)
+        response.set_header("Retry-After", window.to_i.to_s)
+        render json: { success: false, errors: [ "Rate limit exceeded" ] }, status: :too_many_requests
       end
 
       def current_user
