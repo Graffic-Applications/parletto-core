@@ -3,7 +3,8 @@ require "net/http"
 require "socket"
 
 # Fetches a page from the public internet for a server-side feature (link
-# previews), with guards against server-side request forgery:
+# previews), or POSTs to one (outgoing webhooks, PCORE-272), with guards
+# against server-side request forgery:
 #
 # - only http and https on their default ports, no credentials in the URL
 # - the host is resolved here and every address it resolves to must be
@@ -12,7 +13,7 @@ require "socket"
 # - the connection goes to the address that was checked (Net::HTTP#ipaddr),
 #   so a second DNS lookup can't swap in an internal address
 # - redirects are followed by hand, at most MAX_REDIRECTS, and each hop is
-#   checked again from scratch
+#   checked again from scratch. A POST never follows a redirect.
 # - short connect/read timeouts plus an overall deadline, and the body is
 #   streamed and abandoned once it passes the size cap
 # - never goes through a proxy from the environment
@@ -33,6 +34,7 @@ class SafeHttpFetcher
   OPEN_TIMEOUT = 3
   READ_TIMEOUT = 5
   TOTAL_TIMEOUT = 10
+  POST_TIMEOUT = 5
   DEFAULT_PORTS = { "http" => 80, "https" => 443 }.freeze
   USER_AGENT = "ParlettoBot/1.0 (link preview)".freeze
 
@@ -81,14 +83,19 @@ class SafeHttpFetcher
     new(**options).get(url)
   end
 
+  def self.post(url, body:, content_type:, **options)
+    new(**options).post(url, body: body, content_type: content_type)
+  end
+
   # resolver: host -> array of IP strings. connection_factory: (uri, ip) -> a
   # Net::HTTP-like object. Both are injectable so tests never touch the network.
   def initialize(resolver: nil, connection_factory: nil, max_bytes: MAX_BODY_BYTES,
-                 content_types: [ "text/html", "application/xhtml+xml" ])
+                 content_types: [ "text/html", "application/xhtml+xml" ], user_agent: USER_AGENT)
     @resolver = resolver || method(:resolve)
     @connection_factory = connection_factory || method(:build_connection)
     @max_bytes = max_bytes
     @content_types = content_types
+    @user_agent = user_agent
   end
 
   # Returns the Response of the final hop, which is always a 2xx with one of
@@ -112,6 +119,32 @@ class SafeHttpFetcher
     raise TooManyRedirects, "More than #{MAX_REDIRECTS} redirects"
   end
 
+  # POSTs +body+ once and returns the Response, whatever its status and
+  # content type, within POST_TIMEOUT. A redirect is returned as it is, never
+  # followed, so it can't lead anywhere that wasn't checked. Raises a
+  # SafeHttpFetcher::Error subclass when the request is refused or fails.
+  def post(url, body:, content_type:)
+    deadline = monotonic_now + POST_TIMEOUT
+    uri = parse_url(url)
+    ip = public_ip_for(uri.hostname)
+
+    post = Net::HTTP::Post.new(uri.request_uri)
+    post["User-Agent"] = user_agent
+    post["Content-Type"] = content_type
+    post["Accept"] = "application/json, text/plain, */*"
+    post["Accept-Encoding"] = "identity"
+    post.body = body
+
+    result = perform(uri, ip, post) do |response|
+      if response["content-length"].to_i > max_bytes
+        raise ResponseTooLarge, "Response is larger than #{max_bytes} bytes"
+      end
+
+      { status: response.code.to_i, content_type: content_type_of(response), body: read_capped_body(response, deadline) }
+    end
+    Response.new(url: uri.to_s, **result)
+  end
+
   # Net::HTTP set up to connect to the checked address, with no proxy.
   def build_connection(uri, ip)
     http = Net::HTTP.new(uri.hostname, uri.port, nil)
@@ -127,7 +160,7 @@ class SafeHttpFetcher
 
   private
 
-  attr_reader :resolver, :connection_factory, :max_bytes, :content_types
+  attr_reader :resolver, :connection_factory, :max_bytes, :content_types, :user_agent
 
   def parse_url(url)
     raise InvalidUrl, "URL is too long" if url.to_s.length > MAX_URL_LENGTH
@@ -171,17 +204,23 @@ class SafeHttpFetcher
   end
 
   def request(uri, ip, deadline)
-    http = connection_factory.call(uri, ip)
     get = Net::HTTP::Get.new(uri.request_uri)
-    get["User-Agent"] = USER_AGENT
+    get["User-Agent"] = user_agent
     get["Accept"] = content_types.join(", ")
     # Ask for an uncompressed body so the size cap applies to what we parse.
     get["Accept-Encoding"] = "identity"
 
+    perform(uri, ip, get) { |response| handle_response(response, deadline) }
+  end
+
+  # Sends +http_request+ to the checked +ip+ and returns what the block makes
+  # of the response
+  def perform(uri, ip, http_request)
+    http = connection_factory.call(uri, ip)
     result = nil
     http.start do |conn|
-      conn.request(get) do |response|
-        result = handle_response(response, deadline)
+      conn.request(http_request) do |response|
+        result = yield response
       end
     end
     result
@@ -196,7 +235,7 @@ class SafeHttpFetcher
   # without reading the rest of the body.
   def handle_response(response, deadline)
     status = response.code.to_i
-    content_type = response["content-type"].to_s.split(";").first.to_s.strip.downcase
+    content_type = content_type_of(response)
 
     if REDIRECT_STATUSES.include?(status)
       location = response["location"]
@@ -213,6 +252,10 @@ class SafeHttpFetcher
     end
 
     { status: status, content_type: content_type, location: nil, body: read_capped_body(response, deadline) }
+  end
+
+  def content_type_of(response)
+    response["content-type"].to_s.split(";").first.to_s.strip.downcase
   end
 
   # Reads the body in chunks, giving up past max_bytes or the deadline.

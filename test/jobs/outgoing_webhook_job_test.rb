@@ -1,0 +1,355 @@
+require "test_helper"
+
+# No real network: SafeHttpFetcher.new is stubbed to return a fetcher whose
+# DNS goes through a stub resolver and whose HTTP goes through fake
+# connections that record each request and serve a canned response.
+class OutgoingWebhookJobTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  URL = "https://hooks.example.com/parletto".freeze
+
+  class FakeResponse
+    def initialize(code:, headers: {}, body: "")
+      @code = code
+      @headers = headers.transform_keys(&:downcase)
+      @body = body
+    end
+
+    def code = @code.to_s
+    def [](name) = @headers[name.downcase]
+
+    def read_body
+      yield @body unless @body.empty?
+    end
+  end
+
+  class FakeConnection
+    def initialize(requests, response, error)
+      @requests = requests
+      @response = response
+      @error = error
+    end
+
+    def start
+      raise @error if @error
+
+      yield self
+    end
+
+    def request(request)
+      @requests << request
+      yield @response
+    end
+  end
+
+  def setup
+    @created_objects = []
+    @user = create_user("outgoing-job-owner@example.com", "Owner")
+    @member = create_user("outgoing-job-member@example.com", "Member Mo")
+    @organization = create_organization("Outgoing Job Org")
+    OrganizationMembership.create!(user: @member, organization: @organization, role: "member")
+    @channel = create_channel("deploys")
+    ChannelMembership.create!(user: @user, channel: @channel)
+    ChannelMembership.create!(user: @member, channel: @channel)
+
+    @webhook = @organization.outgoing_webhooks.build(name: "Echo bot", url: URL, created_by: @user, channels: [ @channel ])
+    @webhook.generate_token
+    @webhook.save!
+
+    @dns = { "hooks.example.com" => [ "93.184.216.34" ] }
+    @requests = []
+    @connections = []
+    @response = FakeResponse.new(code: 200)
+    @error = nil
+  end
+
+  def fake_fetcher
+    SafeHttpFetcher.new(
+      resolver: ->(host) { @dns.fetch(host) { raise "unexpected DNS lookup for #{host}" } },
+      connection_factory: lambda { |uri, ip|
+        @connections << [ uri.to_s, ip ]
+        FakeConnection.new(@requests, @response, @error)
+      },
+      max_bytes: OutgoingWebhookJob::MAX_RESPONSE_BYTES,
+      user_agent: OutgoingWebhookJob::USER_AGENT
+    )
+  end
+
+  def with_fake_http(&block)
+    SafeHttpFetcher.stub(:new, fake_fetcher, &block)
+  end
+
+  # Runs the job and its retry, if any
+  def deliver(message, webhook: @webhook)
+    with_fake_http do
+      perform_enqueued_jobs(only: OutgoingWebhookJob) { OutgoingWebhookJob.perform_later(webhook, message) }
+    end
+  end
+
+  def post_message(text, user: @member, channel: @channel)
+    channel.messages.create!(user: user, content: "<div>#{text}</div>")
+  end
+
+  def json_response(json)
+    FakeResponse.new(code: 200, headers: { "Content-Type" => "application/json" }, body: json.to_json)
+  end
+
+  def sent_form(index = 0)
+    URI.decode_www_form(@requests[index].body).to_h
+  end
+
+  # --- Payload -----------------------------------------------------------------
+
+  test "POSTs a Slack-format form with the webhook's token" do
+    message = post_message("ship it")
+    deliver(message)
+
+    assert_equal 1, @requests.size
+    request = @requests.first
+    assert_equal "POST", request.method
+    assert_equal "/parletto", request.path
+    assert_equal "application/x-www-form-urlencoded", request["Content-Type"]
+    assert_equal OutgoingWebhookJob::USER_AGENT, request["User-Agent"]
+    assert_equal [ [ URL, "93.184.216.34" ] ], @connections
+
+    form = sent_form
+    assert_equal @webhook.token, form["token"]
+    assert_equal @organization.id.to_s, form["team_id"]
+    assert_equal "Outgoing Job Org", form["team_domain"]
+    assert_equal @webhook.id.to_s, form["service_id"]
+    assert_equal @channel.id.to_s, form["channel_id"]
+    assert_equal "deploys", form["channel_name"]
+    assert_equal @member.id.to_s, form["user_id"]
+    assert_equal "Member Mo", form["user_name"]
+    assert_equal "ship it", form["text"]
+    assert_equal "", form["trigger_word"]
+    assert_equal message.id.to_s, form["message_id"]
+    assert_equal format("%.6f", message.created_at.to_f), form["timestamp"]
+    assert_nil form["thread_ts"]
+
+    @webhook.reload
+    assert_equal 200, @webhook.last_status
+    assert @webhook.last_delivered_at
+    assert_nil @webhook.last_error
+  end
+
+  test "a thread reply carries its thread" do
+    root = post_message("root")
+    reply = @channel.messages.create!(user: @member, thread_root: root, content: "<div>in the thread</div>")
+    deliver(reply)
+
+    form = sent_form
+    assert_equal "in the thread", form["text"]
+    assert_equal root.id.to_s, form["thread_root_id"]
+    assert_equal format("%.6f", root.created_at.to_f), form["thread_ts"]
+  end
+
+  test "with trigger words only messages starting with one are sent, with the word" do
+    @webhook.update!(trigger_word_list: [ "!deploy" ])
+
+    deliver(post_message("no trigger here"))
+    assert_empty @requests
+
+    deliver(post_message("!Deploy production"))
+    assert_equal 1, @requests.size
+    assert_equal "!deploy", sent_form["trigger_word"]
+  end
+
+  # --- Replies -----------------------------------------------------------------
+
+  test "a text in the JSON response is posted back as the webhook's app message" do
+    @response = json_response(text: "Deployed <b>v1</b>")
+    message = post_message("deploy")
+
+    assert_difference -> { @channel.messages.count }, 1 do
+      deliver(message)
+    end
+
+    reply = @channel.messages.order(:id).last
+    assert_equal "Echo bot", reply.app_name
+    assert_equal @user, reply.user
+    assert_nil reply.thread_root_id
+    assert_includes reply.content.body.to_html, "Deployed &lt;b&gt;v1&lt;/b&gt;"
+  end
+
+  test "an empty, non-JSON or text-less response posts nothing" do
+    [
+      FakeResponse.new(code: 200),
+      FakeResponse.new(code: 200, headers: { "Content-Type" => "text/plain" }, body: "ok"),
+      json_response(ok: true),
+      json_response(text: "   "),
+      json_response([ "text" ])
+    ].each do |response|
+      @response = response
+      message = post_message("hello")
+      assert_no_difference -> { @channel.messages.count } do
+        deliver(message)
+      end
+    end
+  end
+
+  # --- Loop prevention -------------------------------------------------------------
+
+  test "the webhook's own reply and other app or bot messages are never sent" do
+    @response = json_response(text: "pong")
+    deliver(post_message("ping"))
+    assert_equal 1, @requests.size
+
+    own_reply = @channel.messages.order(:id).last
+    assert own_reply.app_message?
+    deliver(own_reply)
+
+    incoming = IncomingWebhook.new(organization: @organization, channel: @channel, created_by: @user, name: "CI")
+    incoming.generate_token
+    incoming.save!
+    deliver(incoming.post!("from CI"))
+
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Poller")
+    bot.save!
+    bot.user.ensure_membership_in(@channel)
+    deliver(post_message("from a bot", user: bot.user))
+
+    assert_equal 1, @requests.size
+  end
+
+  test "enqueue_for skips app messages, bots' messages and channels that aren't public" do
+    private_channel = Channel.create!(name: "secret", organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects << private_channel
+    ChannelMembership.create!(user: @member, channel: private_channel)
+    # Made public when the webhook was created, private since
+    OutgoingWebhookChannel.create!(outgoing_webhook: @webhook, channel: private_channel)
+
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Poller")
+    bot.save!
+    bot.user.ensure_membership_in(@channel)
+
+    assert_no_enqueued_jobs(only: OutgoingWebhookJob) do
+      OutgoingWebhookJob.enqueue_for(@channel.messages.create!(user: @user, app_name: "CI", content: "<div>x</div>"))
+      OutgoingWebhookJob.enqueue_for(post_message("bot", user: bot.user))
+      OutgoingWebhookJob.enqueue_for(post_message("private", channel: private_channel))
+    end
+
+    assert_enqueued_with(job: OutgoingWebhookJob) do
+      OutgoingWebhookJob.enqueue_for(post_message("person"))
+    end
+  end
+
+  test "a channel made private after the webhook was created is no longer sent" do
+    message = post_message("hello")
+    @channel.update_columns(kind: Channel.kinds[:private_channel])
+    deliver(message)
+    assert_empty @requests
+  end
+
+  test "a disabled webhook sends nothing" do
+    @webhook.update_columns(disabled_at: Time.current)
+    deliver(post_message("hello"))
+    assert_empty @requests
+  end
+
+  test "posting through MessageCreationService and ThreadReplyService enqueues a delivery" do
+    root = assert_enqueued_with(job: OutgoingWebhookJob) do
+      MessageCreationService.create(params: { content: "<div>hi</div>" }, user: @member, channel: @channel,
+        organization: @organization)
+    end
+    assert root
+
+    root_message = @channel.messages.order(:id).last
+    assert_enqueued_with(job: OutgoingWebhookJob) do
+      result = ThreadReplyService.create(message: Message.new(content: "<div>reply</div>"), user: @member,
+        channel: @channel, root_message: root_message, organization: @organization)
+      assert result.success
+    end
+  end
+
+  test "posting still works when enqueueing fails" do
+    OutgoingWebhook.stub(:for_channel, ->(_channel) { raise ActiveRecord::StatementInvalid, "boom" }) do
+      message = MessageCreationService.create(params: { content: "<div>hi</div>" }, user: @member, channel: @channel,
+        organization: @organization)
+      assert message.persisted?
+    end
+  end
+
+  # --- SSRF, timeouts and failures ---------------------------------------------------
+
+  test "a host that resolves to a private address is refused without connecting" do
+    @dns["hooks.example.com"] = [ "93.184.216.34", "10.0.0.7" ]
+    deliver(post_message("hello"))
+
+    assert_empty @connections
+    @webhook.reload
+    assert_match(/non-public address/, @webhook.last_error)
+    assert_equal 1, @webhook.consecutive_failures
+  end
+
+  test "a redirect is not followed and counts as a failure" do
+    @response = FakeResponse.new(code: 302, headers: { "Location" => "https://127.0.0.1/admin" })
+    deliver(post_message("hello"))
+
+    # The first try and the one retry, both to the checked address only
+    assert_equal [ [ URL, "93.184.216.34" ] ] * 2, @connections
+    @webhook.reload
+    assert_equal 302, @webhook.last_status
+    assert_equal "HTTP 302", @webhook.last_error
+  end
+
+  test "a timeout is retried once and then recorded" do
+    @error = Net::ReadTimeout.new
+    deliver(post_message("hello"))
+
+    assert_equal 2, @connections.size
+    @webhook.reload
+    assert_match(/ReadTimeout/, @webhook.last_error)
+    assert_nil @webhook.last_status
+    assert @webhook.last_error_at
+    assert_equal 1, @webhook.consecutive_failures
+  end
+
+  test "a failure that succeeds on the retry is not recorded" do
+    attempts = 0
+    flaky = SafeHttpFetcher.new(
+      resolver: ->(_host) { [ "93.184.216.34" ] },
+      connection_factory: lambda { |_uri, _ip|
+        attempts += 1
+        FakeConnection.new(@requests, attempts == 1 ? FakeResponse.new(code: 503) : FakeResponse.new(code: 200), nil)
+      }
+    )
+    SafeHttpFetcher.stub(:new, flaky) do
+      perform_enqueued_jobs(only: OutgoingWebhookJob) { OutgoingWebhookJob.perform_later(@webhook, post_message("hello")) }
+    end
+
+    assert_equal 2, attempts
+    @webhook.reload
+    assert_equal 200, @webhook.last_status
+    assert_equal 0, @webhook.consecutive_failures
+    assert_nil @webhook.last_error
+  end
+
+  test "repeated failures disable the webhook" do
+    @webhook.update_columns(consecutive_failures: OutgoingWebhook::MAX_CONSECUTIVE_FAILURES - 1)
+    @response = FakeResponse.new(code: 500)
+    deliver(post_message("hello"))
+
+    assert @webhook.reload.disabled?
+    assert_equal 500, @webhook.last_status
+  end
+
+  test "the connection uses short timeouts and no proxy" do
+    http = SafeHttpFetcher.new.build_connection(URI(URL), "93.184.216.34")
+    assert_operator http.open_timeout, :<=, 5
+    assert_operator http.read_timeout, :<=, 5
+    assert_equal 0, http.max_retries
+    assert_not http.proxy?
+    assert_equal 5, SafeHttpFetcher::POST_TIMEOUT
+  end
+
+  test "a webhook deleted before its job runs is skipped" do
+    message = post_message("hello")
+    with_fake_http do
+      OutgoingWebhookJob.perform_later(@webhook, message)
+      @webhook.destroy!
+      perform_enqueued_jobs(only: OutgoingWebhookJob)
+    end
+    assert_empty @requests
+  end
+end

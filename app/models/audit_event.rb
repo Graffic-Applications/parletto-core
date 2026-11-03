@@ -1,7 +1,8 @@
 # The organization audit log (PCORE-233): who was invited (PCORE-264), who
 # joined, left, was removed or changed role, which channels were created,
-# archived or deleted, changes to message retention (PCORE-249) and which bots
-# were created and revoked (PCORE-254). Owners read it in Organization
+# archived or deleted, changes to message retention (PCORE-249), which bots
+# were created and revoked (PCORE-254) and which outgoing webhooks were
+# created and deleted (PCORE-272). Owners read it in Organization
 # Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
@@ -21,6 +22,8 @@ class AuditEvent < ApplicationRecord
     message_retention_changed
     bot_created
     bot_revoked
+    outgoing_webhook_created
+    outgoing_webhook_deleted
   ].freeze
 
   belongs_to :organization

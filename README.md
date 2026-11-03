@@ -248,6 +248,10 @@ The message shows the webhook's name with an APP badge. The text is plain (HTML 
 
 Slack-format payloads work too, so tools that post to a Slack incoming webhook (GitHub Actions notifiers, Grafana, Sentry, Uptime Kuma, scripts) can point at the Parletto URL unchanged: a JSON body or a form with a `payload=<json>` field; `<https://…|label>` links become links (http and https only); without `text`, the text of section blocks and attachments (`pretext`, `text` or `fallback`) is posted; everything else (`username`, `icon_emoji`, `<!channel>`…) is ignored or shown as typed, and nobody is notified. A `payload=` form or an `Accept: text/plain` request gets Slack's plain `ok` with `200` instead of the JSON `201`.
 
+### Outgoing webhooks
+
+**Not in v0.1.2.** To have new messages pushed to your server instead of polling, an owner creates an outgoing webhook in Settings → Integrations → "Outgoing webhooks", with an https URL, one or more public channels and optional trigger words. Each new message there is POSTed as a Slack-format form with the webhook's token, and a `{"text": "..."}` answer is posted back as its reply. See [Outgoing webhooks in docs/bots-api.md](docs/bots-api.md#outgoing-webhooks).
+
 ### Bots and the API
 
 **Not in v0.1.2.** For scripts and bots that also read messages, reply in threads or react, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.

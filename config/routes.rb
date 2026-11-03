@@ -226,6 +226,11 @@ Rails.application.routes.draw do
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
       # Owners only (PCORE-229); the organization is the current one
       resources :incoming_webhooks, only: [ :index, :create, :destroy ]
+      # Outgoing webhooks, owners only (PCORE-272): enable turns one back on
+      # after repeated failures disabled it
+      resources :outgoing_webhooks, only: [ :index, :create, :destroy ] do
+        post :enable, on: :member
+      end
       # Bot tokens, owners only (PCORE-254): destroy revokes. Owners add a bot
       # to channels here, not through the channel's member list.
       resources :bots, only: [ :index, :create, :destroy ] do

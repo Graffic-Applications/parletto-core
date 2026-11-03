@@ -58,6 +58,10 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `created the bot ${event.metadata.name ?? target}`;
     case "bot_revoked":
       return `revoked the bot ${event.metadata.name ?? target}`;
+    case "outgoing_webhook_created":
+      return `created the outgoing webhook ${event.metadata.name ?? target}`;
+    case "outgoing_webhook_deleted":
+      return `deleted the outgoing webhook ${event.metadata.name ?? target}`;
     default:
       return event.action;
   }
@@ -65,7 +69,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 
 // Organization settings → Audit log (PCORE-233), for admins: who joined, left,
 // was removed or changed role, channel create, archive and delete, message
-// retention changes, and bots created and revoked (PCORE-254), newest first
+// retention changes, bots created and revoked (PCORE-254) and outgoing
+// webhooks created and deleted (PCORE-272), newest first
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

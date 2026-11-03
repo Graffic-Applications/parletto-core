@@ -317,6 +317,27 @@ export interface IncomingWebhook {
   url?: string;
 }
 
+// Sends new messages of public channels to a URL (PCORE-272)
+export interface OutgoingWebhook {
+  id: number;
+  name: string;
+  url: string;
+  channels: Array<{ id: number; name: string }>;
+  // Empty: every message is sent; otherwise only those starting with one
+  trigger_words: string[];
+  created_by: { id: number; name: string };
+  created_at: string;
+  last_status: number | null;
+  last_delivered_at: string | null;
+  last_error: string | null;
+  last_error_at: string | null;
+  consecutive_failures: number;
+  // Set after repeated failures, until an owner enables it again
+  disabled_at: string | null;
+  // Only in the create response
+  token?: string;
+}
+
 // A bot of the organization (PCORE-254). It posts through /api/v1 with its
 // token, as its own user (user_id), in the channels it was added to.
 export interface Bot {
@@ -369,7 +390,9 @@ export type AuditEventAction =
   | "channel_deleted"
   | "message_retention_changed"
   | "bot_created"
-  | "bot_revoked";
+  | "bot_revoked"
+  | "outgoing_webhook_created"
+  | "outgoing_webhook_deleted";
 
 export interface AuditEvent {
   id: number;
