@@ -17,9 +17,14 @@ class OrganizationTwoFactorRequirementSystemTest < ApplicationSystemTestCase
 
   test "a member without two-factor sign-in sets it up on the interstitial and reaches the channel" do
     log_in_as(@member)
+    # Right after signing in, the app's first API call is answered with
+    # two_factor_required and lands here; wait for that before visiting
+    assert_current_path %r{\A/organizations/#{@organization.id}/two-factor-required}
+    assert_text "Set up two-factor sign-in to continue"
+
     channel_path = organization_organization_channel_path(@organization, @channel)
     visit channel_path
-
+    assert_current_path organization_two_factor_required_path(@organization, return_to: channel_path)
     assert_text "Set up two-factor sign-in to continue"
     assert_text "Locked Down requires two-factor sign-in for all members."
     assert_current_path %r{\A/organizations/#{@organization.id}/two-factor-required}
