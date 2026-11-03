@@ -236,4 +236,3 @@ class SessionTest < ActiveSupport::TestCase
     assert_no_broadcasts(channel)
   end
 end
-
