@@ -90,7 +90,10 @@ module Parletto
     end
 
     # The links in invitation and password-reset emails, built from the same
-    # options as the mailers (ACTION_MAILER_HOST in production).
+    # options as the mailers (ACTION_MAILER_HOST in production). Links shown in
+    # the app (invite and join links, exports) use the request's host instead,
+    # so an unset or local host only FAILs once SMTP sends emails; until then,
+    # as on a fresh Compose quick start, it is a WARN (PCORE-287).
     def check_host
       options = ActionMailer::Base.default_url_options.to_h.symbolize_keys
       host = options[:host].to_s
@@ -101,11 +104,20 @@ module Parletto
       options[:protocol] ||= Rails.application.config.force_ssl ? "https" : "http"
       url = Rails.application.routes.url_helpers.root_url(**options)
       parsed = URI.parse(url)
+      smtp = SmtpSettings.new(env: @env).configured?
 
       if @production && host == "example.com" && @env["ACTION_MAILER_HOST"].blank?
-        result(:fail, "Host", "ACTION_MAILER_HOST is not set, so invitation and password-reset links point at example.com: set it to the address people use, such as chat.example.com.")
+        if smtp
+          result(:fail, "Host", "ACTION_MAILER_HOST is not set, so invitation and password-reset links point at example.com: set it to the address people use, such as chat.example.com.")
+        else
+          result(:warn, "Host", "ACTION_MAILER_HOST is not set; it only matters once you set up SMTP, because links in emails would point at example.com. Set it to the address people use before enabling mail.")
+        end
       elsif @production && LOCAL_HOSTS.include?(parsed.host)
-        result(:fail, "Host", "Links in emails point at #{url}, which only works on the server itself: set ACTION_MAILER_HOST to the address people use.")
+        if smtp
+          result(:fail, "Host", "Links in emails point at #{url}, which only works on the server itself: set ACTION_MAILER_HOST to the address people use.")
+        else
+          result(:warn, "Host", "Links in emails would point at #{url}, which only works on the server itself; it only matters once you set up SMTP. Set ACTION_MAILER_HOST to the address people use before enabling mail.")
+        end
       else
         result(:ok, "Host", "Invitation and password-reset links start with #{url}.")
       end

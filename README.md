@@ -125,7 +125,7 @@ Email is optional. Without it, Parletto does not send invitation or password-res
 
 ### Check your install
 
-**Not in v0.1.2.** `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto ...` with `docker run`) checks the credentials, the host in invitation and reset links (`ACTION_MAILER_HOST`), email, the storage volume and free space, the R2 bucket if you use one, pending migrations, the SQLite databases and the background jobs. It prints OK, WARN or FAIL with a fix for each, changes nothing and sends no email. It exits non-zero when something FAILs, so a script or monitor can run it.
+**Not in v0.1.2.** `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto ...` with `docker run`) checks the credentials, the host in invitation and reset links (`ACTION_MAILER_HOST`), email, the storage volume and free space, the R2 bucket if you use one, pending migrations, the SQLite databases and the background jobs. It prints OK, WARN or FAIL with a fix for each, changes nothing and sends no email. It exits non-zero when something FAILs, so a script or monitor can run it. On a fresh quick start, Mail and Host are warnings: without SMTP no email is sent, and the links Parletto shows in the app use the address you opened it at. Set `ACTION_MAILER_HOST` to that address when you set up email, or Host becomes a FAIL.
 
 ### Upgrade
 

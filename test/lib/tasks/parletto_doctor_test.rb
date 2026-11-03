@@ -102,7 +102,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test "host: fails in production when ACTION_MAILER_HOST is unset or local" do
+  test "host: fails in production when ACTION_MAILER_HOST is unset or local and SMTP sends emails" do
     with_default_url_options(host: "example.com") do
       result = line(doctor(production: true), "Host")
       assert_equal :fail, result.status
@@ -124,6 +124,40 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       assert_equal :ok, result.status
       assert_match %r{start with https?://chat\.example\.com/}, result.message
     end
+  end
+
+  # PCORE-287: a fresh Compose quick start has neither; in-app links use the request host
+  test "host: only warns in production when ACTION_MAILER_HOST is unset or local and SMTP is not configured" do
+    with_default_url_options(host: "example.com") do
+      result = line(doctor(env: {}, production: true), "Host")
+      assert_equal :warn, result.status
+      assert_equal "ACTION_MAILER_HOST is not set; it only matters once you set up SMTP, because links in emails would point at example.com. " \
+        "Set it to the address people use before enabling mail.", result.message
+    end
+
+    with_default_url_options(host: "localhost", port: 3000) do
+      result = line(doctor(env: { "ACTION_MAILER_HOST" => "localhost" }, production: true), "Host")
+      assert_equal :warn, result.status
+      assert_match "only works on the server itself; it only matters once you set up SMTP", result.message
+    end
+
+    with_default_url_options(host: "chat.example.com") do
+      result = line(doctor(env: { "ACTION_MAILER_HOST" => "chat.example.com" }, production: true), "Host")
+      assert_equal :ok, result.status
+      assert_match %r{\AInvitation and password-reset links start with https?://chat\.example\.com/\.\z}, result.message
+    end
+  end
+
+  test "a production install with no SMTP and no ACTION_MAILER_HOST warns twice and exits 0" do
+    out, error = with_default_url_options(host: "example.com") do
+      with_migration_context(MIGRATED) { run_task(doctor(env: {}, production: true)) }
+    end
+
+    assert_nil error
+    assert_match(/^WARN  Host +ACTION_MAILER_HOST is not set; it only matters once you set up SMTP/, out)
+    assert_match(/^WARN  Mail +SMTP is not configured/, out)
+    assert_no_match(/^FAIL/, out)
+    assert_match(/^0 failures, 2 warnings\.$/, out)
   end
 
   test "host: localhost is fine outside production" do
