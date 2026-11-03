@@ -20,6 +20,14 @@ module Api
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
 
+        if params[:after_id].present?
+          if params[:before_id].present? || params[:around].present?
+            return render json: { errors: [ "after_id can't be combined with before_id or around" ] }, status: :bad_request
+          end
+
+          return render_messages_after(base_scope)
+        end
+
         return render_messages_around(base_scope) if params[:around].present?
 
         if params[:before_id].present?
@@ -415,6 +423,25 @@ module Api
           has_newer: has_newer,
           target_id: target.id,
           target_thread_root_id: target.thread_root_id
+        }
+      end
+
+      # The next page forward from a cursor, for bots polling for new messages
+      # (PCORE-270): the oldest MESSAGE_PAGE_SIZE messages after after_id, by
+      # id so the cursor never skips one. The cursor is just a number, so a
+      # deleted or unknown id works too. newest_id is the next cursor.
+      def render_messages_after(base_scope)
+        page = base_scope.reorder(id: :asc).where("id > ?", params[:after_id].to_i)
+          .limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
+        has_more = page.length > MESSAGE_PAGE_SIZE
+        messages = page.first(MESSAGE_PAGE_SIZE)
+
+        render json: {
+          success: true,
+          messages: messages.map { |m| message_json(m) },
+          has_more: has_more,
+          oldest_id: messages.first&.id,
+          newest_id: messages.last&.id
         }
       end
 
