@@ -99,12 +99,12 @@ export const ChangePasswordForm: React.FC = () => {
             name="password"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={inputClassName}
           />
-          <p className="text-xs text-gray-500 mt-2">At least 6 characters.</p>
+          <p className="text-xs text-gray-500 mt-2">At least 8 characters.</p>
         </div>
 
         <div>
@@ -120,7 +120,7 @@ export const ChangePasswordForm: React.FC = () => {
             name="password_confirmation"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={8}
             value={passwordConfirmation}
             onChange={(e) => setPasswordConfirmation(e.target.value)}
             className={inputClassName}

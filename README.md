@@ -53,7 +53,7 @@ bin/dev
 - `vite`: the Vite dev server on port 3036, with hot reloading for the React app
 - `css`: the Tailwind watcher
 
-Open **http://localhost:3000** and sign in with a seeded account: `alice@example.com` / `password123`. Alice owns the "Sample Organization". `bob@`, `charlie@` and `diana@example.com` use the same password. You can also sign up with a new account.
+Open **http://localhost:3000** and sign in with a seeded account: `alice@example.com` / `parletto-demo-42`. Alice owns the "Sample Organization". `bob@`, `charlie@` and `diana@example.com` use the same password. You can also sign up with a new account.
 
 In development, uploads are stored on local disk and served by the app, so avatars, organization icons and attachments display without any extra setup. Background jobs (link previews, poll closes) run inside the web process with Active Job's in-memory `async` adapter, so there is no separate job runner to start. Jobs still waiting when you stop `bin/dev` are dropped. Emails such as password resets and invitations are not sent: each one is written to a file in `tmp/mail/`, named after the recipient, so you can open the reset link from there.
 

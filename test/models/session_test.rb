@@ -200,8 +200,8 @@ class SessionTest < ActiveSupport::TestCase
     user = User.create!(
       name: "Temp User",
       email: "temp-session-test@example.com",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     session = user.sessions.create!(
       user_agent: "Test",

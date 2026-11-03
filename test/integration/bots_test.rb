@@ -174,7 +174,7 @@ class BotsTest < ActionDispatch::IntegrationTest
   end
 
   test "a bot's user can't log in" do
-    assert_nil User.authenticate_by(email: @bot.user.email, password: "password123")
+    assert_nil User.authenticate_by(email: @bot.user.email, password: "parletto-demo-42")
   end
 
   # --- Token auth ------------------------------------------------------------

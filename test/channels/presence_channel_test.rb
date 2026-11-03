@@ -199,7 +199,7 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
   # hear about each other
   def guest_setup
     @organization.organization_memberships.find_by(user: @user).update!(role: "guest")
-    @outsider = User.create!(name: "Outsider", email: "outsider@example.com", password: "password123", password_confirmation: "password123")
+    @outsider = User.create!(name: "Outsider", email: "outsider@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization.organization_memberships.create!(user: @outsider, role: "member")
     @shared = @organization.channels.create!(name: "shared", kind: :private_channel)
     [ @user, @teammate ].each { |user| @shared.channel_memberships.create!(user: user) }

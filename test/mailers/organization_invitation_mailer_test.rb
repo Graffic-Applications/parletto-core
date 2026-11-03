@@ -30,8 +30,8 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     existing_user = User.create!(
       name: "Existing User",
       email: "invited@example.com",
-      password: "password123",
-      password_confirmation: "password123"
+      password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42"
     )
     @created_objects << existing_user
 

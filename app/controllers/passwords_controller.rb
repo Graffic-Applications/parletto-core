@@ -33,7 +33,8 @@ class PasswordsController < ApplicationController
   end
 
   def update
-    if @user.update(params.permit(:password, :password_confirmation))
+    @user.assign_attributes(params.permit(:password, :password_confirmation))
+    if @user.save(context: %i[update password_reset])
       @user.sessions.destroy_all
       respond_to do |format|
         format.html { redirect_to new_session_path, notice: "Password has been reset." }
@@ -41,7 +42,7 @@ class PasswordsController < ApplicationController
       end
     else
       respond_to do |format|
-        format.html { redirect_to edit_password_path(params[:token]), alert: "Passwords did not match." }
+        format.html { redirect_to edit_password_path(params[:token]), alert: @user.errors.full_messages.to_sentence }
         format.json { render json: { success: false, errors: @user.errors.full_messages }, status: :unprocessable_entity }
       end
     end

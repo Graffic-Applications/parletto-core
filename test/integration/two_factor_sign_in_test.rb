@@ -27,7 +27,7 @@ class TwoFactorSignInTest < ActionDispatch::IntegrationTest
     user.enable_two_factor!(totp(user).now)
   end
 
-  def sign_in_with_password(user = @user, password: "password123")
+  def sign_in_with_password(user = @user, password: "parletto-demo-42")
     post session_path, params: { session: { email: user.email, password: password } }, headers: json_headers
   end
 
@@ -50,7 +50,7 @@ class TwoFactorSignInTest < ActionDispatch::IntegrationTest
     assert_includes body["qr_svg"], "<svg"
     assert_not @user.two_factor_enabled?
 
-    post "/api/v1/users/current/two_factor", params: { otp_code: totp.now, current_password: "password123" }, as: :json
+    post "/api/v1/users/current/two_factor", params: { otp_code: totp.now, current_password: "parletto-demo-42" }, as: :json
     assert_response :success
     codes = response.parsed_body["recovery_codes"]
     assert_equal 10, codes.uniq.size
@@ -74,7 +74,7 @@ class TwoFactorSignInTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_not @user.reload.two_factor_enabled?
 
-    post "/api/v1/users/current/two_factor", params: { otp_code: "000000", current_password: "password123" }, as: :json
+    post "/api/v1/users/current/two_factor", params: { otp_code: "000000", current_password: "parletto-demo-42" }, as: :json
     assert_response :unprocessable_entity
     assert_not @user.reload.two_factor_enabled?
   end
@@ -105,7 +105,7 @@ class TwoFactorSignInTest < ActionDispatch::IntegrationTest
 
     # Password alone signs in again
     reset_auth_state!
-    post session_path, params: { session: { email: @user.email, password: "password123" } }
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
     assert cookies[:session_id].present?
   end
 
@@ -239,7 +239,7 @@ class TwoFactorSignInTest < ActionDispatch::IntegrationTest
   end
 
   test "deleting the account clears two-factor sign-in" do
-    user = User.create!(name: "Leaving", email: "two-factor-leaving@example.com", password: "password123", password_confirmation: "password123")
+    user = User.create!(name: "Leaving", email: "two-factor-leaving@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     enable_two_factor(user)
 
     user.anonymize!

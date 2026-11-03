@@ -66,7 +66,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   test "update" do
     token = @user.password_reset_token
     assert_changes -> { @user.reload.password_digest } do
-      put password_path(token), params: { password: "new", password_confirmation: "new" }
+      put password_path(token), params: { password: "new-secret-1", password_confirmation: "new-secret-1" }
       assert_redirected_to new_session_path
     end
 
@@ -82,7 +82,40 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     end
 
     follow_redirect!
-    assert_alert "Passwords did not match."
+    assert_alert "Password confirmation doesn"
+  end
+
+  # PCORE-278
+  test "update (json) refuses a password shorter than 8 characters or commonly used" do
+    token = @user.password_reset_token
+    %w[seven-7 password1].each do |weak|
+      assert_no_changes -> { @user.reload.password_digest } do
+        put password_path(token), params: { password: weak, password_confirmation: weak }, as: :json
+        assert_response :unprocessable_entity
+      end
+
+      assert_equal [ "Password must be at least 8 characters and not a commonly used password" ], response.parsed_body["errors"]
+    end
+  end
+
+  test "update (json) accepts an uncommon 8-character password" do
+    token = @user.password_reset_token
+    put password_path(token), params: { password: "eight-88", password_confirmation: "eight-88" }, as: :json
+
+    assert_response :success
+    assert @user.reload.authenticate("eight-88")
+  end
+
+  test "update (json) refuses a blank password" do
+    token = @user.password_reset_token
+    session_count = @user.sessions.count
+    assert_no_changes -> { @user.reload.password_digest } do
+      put password_path(token), params: { password: "", password_confirmation: "" }, as: :json
+      assert_response :unprocessable_entity
+    end
+
+    assert_includes response.parsed_body["errors"], "Password can't be blank"
+    assert_equal session_count, @user.sessions.count
   end
 
   test "update (json) returns success and does not redirect" do

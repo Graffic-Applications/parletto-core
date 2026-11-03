@@ -5,7 +5,7 @@ require "application_system_test_case"
 # and not #internal-roadmap.
 class GuestInvitationsSystemTest < ApplicationSystemTestCase
   setup do
-    @owner = User.create!(name: "Invite Owner", email: "ginv-sys-owner@example.com", password: "password123", password_confirmation: "password123")
+    @owner = User.create!(name: "Invite Owner", email: "ginv-sys-owner@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization = Organization.create!(name: "Acme Guest Invites")
     OrganizationMembership.create!(user: @owner, organization: @organization, role: "owner")
     @general = @organization.channels.find_by(name: "General") || @organization.channels.create!(name: "General")
@@ -42,7 +42,7 @@ class GuestInvitationsSystemTest < ApplicationSystemTestCase
     assert_equal "guest", invitation.role
     assert_equal [ @client.id ], invitation.channel_ids
 
-    gail = User.create!(name: "Gail Guest", email: "ginv-sys-gail@example.com", password: "password123", password_confirmation: "password123")
+    gail = User.create!(name: "Gail Guest", email: "ginv-sys-gail@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert invitation.accept!(gail)
 
     Capybara.reset_session!

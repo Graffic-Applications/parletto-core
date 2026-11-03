@@ -102,7 +102,7 @@ class GuestInvitationsTest < ActionDispatch::IntegrationTest
     invitation = guest_invitation
 
     post users_path, params: { invitation_token: invitation.token,
-      user: { name: "Gail Guest", email: "ginv-guest@example.com", password: "password123", password_confirmation: "password123" } }
+      user: { name: "Gail Guest", email: "ginv-guest@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42" } }
     guest = User.find_by!(email: "ginv-guest@example.com")
     @created_objects << guest
 

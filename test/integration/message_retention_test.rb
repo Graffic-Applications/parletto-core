@@ -7,7 +7,7 @@ class MessageRetentionTest < ActionDispatch::IntegrationTest
     @owner = users(:one)
     @organization = organizations(:one)
     @member = User.create!(name: "Member", email: "retention-member-#{SecureRandom.hex(4)}@example.com",
-      password: "password123", password_confirmation: "password123")
+      password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     @organization.organization_memberships.create!(user: @member, role: "member")
   end
 

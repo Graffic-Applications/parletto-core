@@ -82,7 +82,7 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "an email change with the current password saves" do
-    patch user_settings_path, params: { user: { email: "new-address@example.com", current_password: "password123" } }
+    patch user_settings_path, params: { user: { email: "new-address@example.com", current_password: "parletto-demo-42" } }
 
     assert_redirected_to user_settings_path
     assert_equal "new-address@example.com", @user.reload.email
@@ -98,7 +98,7 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
       assert_equal [ "Current password is incorrect" ], response.parsed_body["errors"]
     end
-    assert @user.reload.authenticate("password123")
+    assert @user.reload.authenticate("parletto-demo-42")
     assert Session.exists?(other_session.id)
   end
 
@@ -106,7 +106,7 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     other_session = @user.sessions.create!(user_agent: "Other browser", last_seen_at: Time.current)
 
     patch user_settings_path,
-      params: { current_password: "password123", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }
+      params: { current_password: "parletto-demo-42", user: { password: "new-secret-1", password_confirmation: "new-secret-1" } }
 
     assert_redirected_to user_settings_path
     assert @user.reload.authenticate("new-secret-1")

@@ -93,6 +93,22 @@ describe("ChangePasswordForm", () => {
     expect(container.querySelector<HTMLInputElement>("#new_password")!.value).toBe("new-secret-1");
   });
 
+  it("hints the 8-character minimum and shows the server's weak-password error inline", async () => {
+    expect(container.textContent).toContain("At least 8 characters.");
+    expect(container.querySelector<HTMLInputElement>("#new_password")!.minLength).toBe(8);
+
+    const message = "Password must be at least 8 characters and not a commonly used password";
+    (usersService.changePassword as jest.Mock).mockRejectedValue({
+      status: 422,
+      message,
+      data: { errors: [message] },
+    });
+
+    await fillAndSubmit("password123", "qwertyuiop", "qwertyuiop");
+
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(message);
+  });
+
   it("does not submit when the confirmation doesn't match", async () => {
     await fillAndSubmit("password123", "new-secret-1", "new-secret-2");
 

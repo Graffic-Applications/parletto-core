@@ -20,9 +20,42 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
   test "should create user" do
     assert_difference("User.count") do
-      post users_url, params: { user: { name: "Test User", email: "test@example.com", password: "password123", password_confirmation: "password123" } }
+      post users_url, params: { user: { name: "Test User", email: "test@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42" } }
     end
     assert_redirected_to onboarding_organizations_path
+  end
+
+  # PCORE-278
+  test "sign-up refuses a password shorter than 8 characters or commonly used" do
+    [ "seven-7", "12345678", "new.person" ].each do |weak|
+      assert_no_difference("User.count") do
+        post users_url, params: { user: { name: "Test User", email: "new.person@example.com", password: weak, password_confirmation: weak } }, as: :json
+      end
+
+      assert_response :unprocessable_entity
+      assert_equal [ "Password must be at least 8 characters and not a commonly used password" ], response.parsed_body["errors"]
+    end
+  end
+
+  test "sign-up accepts an uncommon 8-character password" do
+    assert_difference("User.count") do
+      post users_url, params: { user: { name: "Test User", email: "test@example.com", password: "eight-88", password_confirmation: "eight-88" } }, as: :json
+    end
+    assert_response :success
+  end
+
+  test "accepting an invitation refuses a common password and joins with a good one" do
+    invitation = OrganizationInvitation.create!(organization: organizations(:one), invited_by: users(:one), email: "invited@example.com")
+    params = { invitation_token: invitation.token, user: { name: "Invited Person", email: "invited@example.com" } }
+
+    post users_url, params: params.deep_merge(user: { password: "password1", password_confirmation: "password1" }), as: :json
+    assert_response :unprocessable_entity
+    assert_equal [ "Password must be at least 8 characters and not a commonly used password" ], response.parsed_body["errors"]
+    assert_nil invitation.reload.accepted_at
+
+    post users_url, params: params.deep_merge(user: { password: "eight-88", password_confirmation: "eight-88" }), as: :json
+    assert_response :success
+    assert organizations(:one).users.exists?(email: "invited@example.com")
   end
 
   test "should not reveal if email is already taken" do
@@ -34,8 +67,8 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
           user: {
             name: "Another User",
             email: existing_email,
-            password: "password123",
-            password_confirmation: "password123"
+            password: "parletto-demo-42",
+            password_confirmation: "parletto-demo-42"
           }
         },
         as: :json

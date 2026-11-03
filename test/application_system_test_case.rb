@@ -3,7 +3,7 @@ require "test_helper"
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |options|
     # Each test worker reuses one Chrome. Once a test has logged in, Chrome's
-    # password manager (save prompt, leak check of "password123") can open
+    # password manager (save prompt, leak check of "parletto-demo-42") can open
     # browser UI that keeps the keyboard. Later tests' fill_in then types into
     # nothing: the page gets focus but no key events, the login form submits
     # empty fields and the test stays on /login. Turn the password manager off.
@@ -48,7 +48,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # System tests drive a real browser, so log in through the login page
   # rather than posting to the session endpoint like integration tests do.
-  def log_in_as(user, password: "password123")
+  def log_in_as(user, password: "parletto-demo-42")
     visit login_path
 
     fill_in "email", with: user.email

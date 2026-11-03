@@ -40,7 +40,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
   test "anonymizes the user, signs them out and keeps their messages" do
     pending_invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "invitee@example.com")
 
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
 
     assert_response :success
     assert_equal "/login", response.parsed_body["redirect_url"]
@@ -51,7 +51,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
     assert_equal "Deleted user", @user.name
     assert_equal "deleted-#{@user.id}@parletto.invalid", @user.email
     assert_nil @user.description
-    assert_not @user.authenticate("password123")
+    assert_not @user.authenticate("parletto-demo-42")
     assert_empty @user.sessions
     assert_empty @user.organization_memberships
     assert_not @channel.channel_memberships.exists?(user: @user)
@@ -67,7 +67,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
   end
 
   test "the deleted user's messages render as Deleted user without a photo" do
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
     assert_response :success
 
     log_in_as(@teammate)
@@ -80,10 +80,10 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a deleted user can no longer sign in" do
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
     assert_response :success
 
-    post session_path, params: { session: { email: "leaving@example.com", password: "password123" } }, as: :json
+    post session_path, params: { session: { email: "leaving@example.com", password: "parletto-demo-42" } }, as: :json
     assert_response :unauthorized
   end
 
@@ -91,7 +91,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
     @organization.organization_memberships.find_by!(user: @user).update!(role: "owner")
     @organization.organization_memberships.find_by!(user: @teammate).update!(role: "member")
 
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
 
     assert_response :unprocessable_entity
     assert_match "You're the only owner of Delete Account Org", response.parsed_body["errors"].first
@@ -102,7 +102,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
   test "an owner alongside another owner can delete their account" do
     @organization.organization_memberships.find_by!(user: @user).update!(role: "owner")
 
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -113,7 +113,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
     solo = Organization.create!(name: "Solo Org")
     solo.organization_memberships.create!(user: @user, role: "owner")
 
-    delete "/api/v1/users/current", params: { current_password: "password123" }, as: :json
+    delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
 
     assert_response :success
     assert_not Organization.exists?(solo.id)
@@ -127,7 +127,7 @@ class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest
     assert_not @user.deleted?
     assert_equal "Leaving Person", @user.name
     assert_equal "leaving@example.com", @user.email
-    assert @user.authenticate("password123")
+    assert @user.authenticate("parletto-demo-42")
     assert Session.exists?(@other_session.id)
     assert @user.member_of?(@organization)
   end
