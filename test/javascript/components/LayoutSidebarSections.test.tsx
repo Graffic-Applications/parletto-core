@@ -87,6 +87,11 @@ jest.mock("../../../app/javascript/react/components/search/MessageSearch", () =>
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Each test renders the whole Layout: ~150 ms alone, but when this file starts
+// while every jest worker is booting the first tests took 2.5 s and once went
+// over the 5 s default (PCORE-265). The waits are all on state, not time.
+jest.setTimeout(15_000);
+
 const service = channelsService as jest.Mocked<typeof channelsService>;
 const sectionsService = sidebarSectionsService as jest.Mocked<typeof sidebarSectionsService>;
 
