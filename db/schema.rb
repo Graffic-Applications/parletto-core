@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_29_213254) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_02_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -440,6 +440,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_29_213254) do
     t.string "title", limit: 80
     t.string "pronouns", limit: 30
     t.boolean "bot", default: false, null: false
+    t.text "otp_secret"
+    t.datetime "otp_enabled_at"
+    t.bigint "otp_last_used_at"
+    t.text "otp_recovery_code_digests"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

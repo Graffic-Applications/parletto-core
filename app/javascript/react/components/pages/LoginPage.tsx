@@ -24,7 +24,7 @@ export const LoginPage: React.FC = () => {
       formData.append("session[email]", email.trim());
       formData.append("session[password]", password);
 
-      const { response, redirectUrl } = await api.postFormWithRedirect(
+      const { response, data, redirectUrl } = await api.postFormWithRedirect(
         "/login",
         formData,
         {
@@ -47,6 +47,13 @@ export const LoginPage: React.FC = () => {
           await refreshUser();
           navigate(locationPath || "/");
         }
+      } else if (
+        response.ok &&
+        (data as { two_factor_required?: boolean } | undefined)
+          ?.two_factor_required
+      ) {
+        // Not signed in yet: the code step comes first (PCORE-271)
+        navigate("/login/two-factor");
       } else if (response.ok) {
         const finalRedirectUrl = redirectUrl || "/";
         await new Promise((resolve) => setTimeout(resolve, 0));

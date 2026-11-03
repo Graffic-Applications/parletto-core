@@ -7,6 +7,7 @@ import { PageHeader } from "../layout/PageHeader";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { CustomStatusSection } from "./CustomStatusSection";
 import { DeleteAccountSection } from "./DeleteAccountSection";
+import { TwoFactorSection } from "./TwoFactorSection";
 import { browserTimeZone, timeZoneOptions } from "../../lib/utils/localTime";
 
 export const UserSettingsForm: React.FC = () => {
@@ -476,6 +477,8 @@ export const UserSettingsForm: React.FC = () => {
         <CustomStatusSection />
 
         <ChangePasswordForm />
+
+        <TwoFactorSection />
 
         <DeleteAccountSection />
       </div>
