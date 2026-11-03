@@ -5,6 +5,7 @@ import { Organization } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { MessageRetentionSection } from "../forms/MessageRetentionSection";
+import { WelcomeMessageSection } from "../forms/WelcomeMessageSection";
 import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
@@ -319,6 +320,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
           </section>
         )}
 
+        {isOwner && <WelcomeMessageSection />}
         {isOwner && <MessageRetentionSection />}
 
         {isOwner && (
