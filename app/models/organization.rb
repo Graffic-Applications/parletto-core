@@ -22,15 +22,31 @@ class Organization < ApplicationRecord
   # Owners pick one in Settings → Details (PCORE-249); nil keeps messages
   # forever. DeleteExpiredMessagesJob deletes older ones every night.
   MESSAGE_RETENTION_DAYS = [ 30, 90, 365 ].freeze
+  # Owners write it in Settings → Details (PCORE-259); blank turns it off
+  WELCOME_MESSAGE_MAX_LENGTH = 2000
 
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }
   validates :slug, presence: true, uniqueness: true, format: { with: /\A[a-z0-9-]+\z/, message: "can only contain lowercase letters, numbers, and hyphens" }
+  normalizes :welcome_message, with: ->(message) { message.strip.presence }
+  validates :welcome_message, length: { maximum: WELCOME_MESSAGE_MAX_LENGTH }
   validates :message_retention_days, inclusion: { in: MESSAGE_RETENTION_DAYS, message: "must be 30, 90 or 365 days, or empty to keep messages forever" }, allow_nil: true
 
   before_validation :generate_slug, on: :create
+  before_save :track_welcome_message, if: :will_save_change_to_welcome_message?
   after_create :create_general_channel
 
   scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
+
+  # The owner's note shown once to people who join (PCORE-259), or nil when off.
+  # Only people who joined after it was turned on and haven't dismissed it get
+  # the card on the dashboard; owners only see it in Settings → Details.
+  def welcome_message_for(membership)
+    return if welcome_message.nil? || membership.nil? || membership.owner?
+    return if membership.welcome_message_dismissed_at
+    return if welcome_message_set_at.nil? || membership.created_at < welcome_message_set_at
+
+    welcome_message
+  end
 
   # Only this organization's memberships count, so a user who owns several
   # organizations is still one owner here (PCORE-183)
@@ -57,6 +73,16 @@ class Organization < ApplicationRecord
   end
 
   private
+
+  # Turning the message on starts the clock; editing it keeps the time, so
+  # someone who joined in between still gets the fixed-up text
+  def track_welcome_message
+    if welcome_message.nil?
+      self.welcome_message_set_at = nil
+    elsif welcome_message_in_database.nil?
+      self.welcome_message_set_at = Time.current
+    end
+  end
 
   def generate_slug
     return if slug.present?

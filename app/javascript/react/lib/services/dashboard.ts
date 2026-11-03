@@ -44,14 +44,23 @@ export interface DashboardGetStarted {
   channel_id: number | null;
 }
 
+// The owner's welcome note (PCORE-259); null when off. unseen shows the card
+// unasked, to people who joined after it was turned on and haven't dismissed it.
+export interface DashboardWelcomeMessage {
+  text: string;
+  unseen: boolean;
+}
+
 export interface Dashboard {
   unread_channels: DashboardUnreadChannel[];
   recent_mentions: DashboardMention[];
   recent_threads: DashboardThread[];
   get_started: DashboardGetStarted | null;
+  welcome_message: DashboardWelcomeMessage | null;
 }
 
 export const dashboardService = {
   show: () => api.get<Dashboard>('/api/v1/dashboard'),
   dismissGetStarted: () => api.delete<void>('/api/v1/dashboard/get_started'),
+  dismissWelcomeMessage: () => api.delete<void>('/api/v1/dashboard/welcome_message'),
 };

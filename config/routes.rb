@@ -248,12 +248,15 @@ Rails.application.routes.draw do
       resources :default_channels, only: [ :index, :update ]
       # How long the current organization keeps messages, owners only (PCORE-249)
       resource :message_retention, only: [ :show, :update ], controller: "message_retention"
+      # Shown once to people who join the current organization, owners only (PCORE-259)
+      resource :welcome_message, only: [ :show, :update ], controller: "welcome_message"
       # The current organization's audit log, owners only (PCORE-233)
       get "audit_events", to: "audit_events#index"
       # Active members, messages and busiest channels of the current organization, owners only (PCORE-256)
       get "insights", to: "insights#show"
       get "dashboard", to: "dashboard#show"
       delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
+      delete "dashboard/welcome_message", to: "dashboard#dismiss_welcome_message"
       # The All unreads page of the current organization (PCORE-235)
       get "unreads", to: "unreads#index"
       # The Threads page of the current organization and its sidebar dot (PCORE-234)

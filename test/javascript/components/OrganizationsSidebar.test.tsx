@@ -167,4 +167,20 @@ describe("OrganizationsSidebar", () => {
     await render({ threads: { to: "/organizations/1/threads", hasNew: false } });
     expect(link()?.textContent).toBe("Threads");
   });
+
+  // PCORE-259: the welcome message reopens from beside the desktop gear and the phone menu
+  it("links to the welcome message on desktop and in the mobile menu only when there is one", async () => {
+    mockUser = { id: 2, name: "Member" };
+    await render();
+    await openMobileMenu();
+    expect(container.querySelector('a[href="/organizations/1?welcome=1"]')).toBeNull();
+
+    await render({ welcomeMessage: { to: "/organizations/1?welcome=1" } });
+    const desktop = container.querySelector<HTMLAnchorElement>('aside a[aria-label="Welcome message"]');
+    expect(desktop?.getAttribute("href")).toBe("/organizations/1?welcome=1");
+    const mobile = container.querySelector<HTMLAnchorElement>(
+      '[data-mobile-org-menu] a[href="/organizations/1?welcome=1"]',
+    );
+    expect(mobile?.textContent).toBe("Welcome message");
+  });
 });

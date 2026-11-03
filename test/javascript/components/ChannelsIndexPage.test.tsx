@@ -52,6 +52,7 @@ const dashboard = {
     },
   ],
   get_started: null,
+  welcome_message: null,
 };
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });

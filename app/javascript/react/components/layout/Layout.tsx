@@ -671,6 +671,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         unreads={{ to: unreadsPath, count: organizationUnread }}
         threads={{ to: threadsPath, hasNew: threadsWithNewReplies > 0 }}
         people={{ to: peoplePath }}
+        welcomeMessage={
+          currentOrganization?.has_welcome_message
+            ? { to: `/organizations/${currentOrganization.id}?welcome=1` }
+            : undefined
+        }
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}
