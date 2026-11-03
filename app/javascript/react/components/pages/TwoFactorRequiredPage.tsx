@@ -69,7 +69,7 @@ export const TwoFactorRequiredPage: React.FC = () => {
         </div>
       }
     >
-      <TwoFactorSection onFinished={continueToOrganization} />
+      <TwoFactorSection onFinished={continueToOrganization} className="" />
     </AuthLayout>
   );
 };
