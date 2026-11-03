@@ -72,6 +72,8 @@ Rails.application.routes.draw do
     get "settings/channels", to: "organization_settings#default_channels", as: "organization_settings_default_channels"
     # Owners: the audit log, read through /api/v1/audit_events (PCORE-233)
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
+    # Owners: active members and message volume, read through /api/v1/insights (PCORE-256)
+    get "settings/insights", to: "organization_settings#insights", as: "organization_settings_insights"
     # Any member: the page to leave the organization (PCORE-169)
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
@@ -245,6 +247,8 @@ Rails.application.routes.draw do
       resource :message_retention, only: [ :show, :update ], controller: "message_retention"
       # The current organization's audit log, owners only (PCORE-233)
       get "audit_events", to: "audit_events#index"
+      # Active members, messages and busiest channels of the current organization, owners only (PCORE-256)
+      get "insights", to: "insights#show"
       get "dashboard", to: "dashboard#show"
       delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
       # The All unreads page of the current organization (PCORE-235)
