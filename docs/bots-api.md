@@ -239,3 +239,61 @@ People using Parletto in the browser aren't affected by either limit.
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
 | `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 1000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
 | `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |
+
+## Outgoing webhooks
+
+**Not in v0.1.2.** Outgoing webhooks are on `main` and ship in the next release.
+
+A bot that only needs to react to messages doesn't have to poll. An outgoing webhook POSTs each new message of the channels you pick to your server, the way Slack's outgoing webhooks do, and posts back the reply your server answers with.
+
+### Create one
+
+Only organization owners manage outgoing webhooks. Guests and members can't see or change them.
+
+1. Open Settings → Integrations → "Webhooks and bots". The "Outgoing webhooks" section is between "Incoming webhooks" and "Bots".
+2. Click "New outgoing webhook" and fill in a display name (up to 80 characters, shown on its replies with an APP badge), the URL, one or more channels and, optionally, trigger words, then "Create outgoing webhook".
+   - The URL must be `https` on the default port, with no user name or password, and on the public internet. `localhost`, private and loopback addresses are refused when you create it. Every delivery resolves the host again and refuses it if any of its addresses is private, loopback, link-local or reserved.
+   - You can pick public channels you are in. Private channels and DMs are never sent, and a channel made private later stops being sent.
+   - Trigger words are comma-separated, up to 10 of up to 40 characters each. With trigger words, only messages that start with one of them (ignoring case) are sent. Without them, every message is sent.
+3. The token is shown once, with Copy. Every request carries it in its `token` field. Check it on your server to tell that the request comes from Parletto.
+
+"Delete" in the webhook's row stops it at once. Deliveries already queued are dropped. The audit log records "created the outgoing webhook …" and "deleted the outgoing webhook …".
+
+### What is sent
+
+Each new top-level message and thread reply in its channels is sent from a background job, so posting never waits for your server. Messages posted by apps (incoming and outgoing webhooks, including this webhook's own replies) and by bots are never sent, so two webhooks can't answer each other forever. Edits, deletions and reactions aren't sent.
+
+The request is a `POST` with `Content-Type: application/x-www-form-urlencoded` and `User-Agent: ParlettoBot/1.0 (outgoing webhook)`, with these fields:
+
+| Field | Value |
+|---|---|
+| `token` | The webhook's token |
+| `team_id` | The organization's id |
+| `team_domain` | The organization's name |
+| `service_id` | The webhook's id |
+| `channel_id`, `channel_name` | The channel's id and name, without `#` |
+| `user_id`, `user_name` | The author's id and name |
+| `text` | The message as plain text; a mention reads `@Name` |
+| `timestamp` | When it was posted, in Unix seconds with 6 decimals, like `1762077600.123456` |
+| `message_id` | The message's id |
+| `trigger_word` | The trigger word it starts with, or empty without trigger words |
+| `thread_root_id`, `thread_ts` | Thread replies only: the thread's first message's id and timestamp |
+
+### Replying
+
+Answer with a `2xx` status. To reply, answer with JSON like `{"text": "Deployed v1.2"}`. The text is posted in the same channel as a top-level message under the webhook's name, as plain text: it isn't markup and mentions don't notify anyone, as with an incoming webhook. Slack's `<https://example.com|label>` links work. Any other answer (empty, not JSON, or JSON without `text`) posts nothing.
+
+### Failures
+
+Timeouts are short: 3 seconds to connect, 5 seconds for each read, and reading the answer stops after 5 seconds in all. The answer can be up to 64 KB. Redirects aren't followed. A `3xx` counts as a failure, as do other non-`2xx` statuses, timeouts, connection errors and refused addresses. A failed delivery is tried once more after 10 seconds. If that fails too, the webhook's row in Settings shows the error and when it happened ("Last error …"). After 10 failed deliveries in a row, the webhook is disabled ("Disabled after repeated failures") and sends nothing until an owner clicks "Enable". A successful delivery resets the count.
+
+### API for owners
+
+The organization comes from the session, as for the rest of `/api/v1`. Bots can't use these endpoints.
+
+- `GET /api/v1/outgoing_webhooks` lists them, with `channels`, `trigger_words`, `last_status`, `last_delivered_at`, `last_error`, `last_error_at`, `consecutive_failures` and `disabled_at`, but never the token.
+- `POST /api/v1/outgoing_webhooks` with `{"outgoing_webhook": {"name", "url", "channel_ids": [...], "trigger_words": [...]}}` creates one. `trigger_words` can also be a comma-separated string. The response's `outgoing_webhook` includes `token`, this once. Invalid input is a `422` with `errors`.
+- `POST /api/v1/outgoing_webhooks/:id/enable` turns a disabled one back on.
+- `DELETE /api/v1/outgoing_webhooks/:id` deletes it.
+
+Members and guests get a `403` from all four.

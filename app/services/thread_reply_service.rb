@@ -40,6 +40,7 @@ class ThreadReplyService
         sender_user: @user
       )
       LinkPreviewJob.enqueue_for(@message)
+      OutgoingWebhookJob.enqueue_for(@message)
 
       # Ensure participation for sender (notifications ON by default when replying)
       # When replying, automatically subscribe (set muted=false) even if participation already exists

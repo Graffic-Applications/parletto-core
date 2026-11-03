@@ -39,6 +39,7 @@ class User < ApplicationRecord
   # Audit log entries this user made (PCORE-233); kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
+  has_many :created_outgoing_webhooks, class_name: "OutgoingWebhook", foreign_key: :created_by_id, dependent: :destroy
   # Bots post as their own user (PCORE-254), so they stay when their creator
   # deletes their account
   has_many :created_bots, class_name: "Bot", foreign_key: :created_by_id, dependent: :destroy
@@ -167,6 +168,7 @@ class User < ApplicationRecord
       notification_keywords.delete_all
       # Their webhooks would go on posting under their name (PCORE-229)
       created_incoming_webhooks.destroy_all
+      created_outgoing_webhooks.destroy_all
       photo.purge if photo.attached?
 
       random_password = SecureRandom.base58(48)

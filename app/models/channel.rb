@@ -8,6 +8,7 @@ class Channel < ApplicationRecord
   has_many :scheduled_messages, dependent: :destroy
   has_many :users, through: :channel_memberships
   has_many :incoming_webhooks, dependent: :destroy
+  has_many :outgoing_webhook_channels, dependent: :delete_all
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
