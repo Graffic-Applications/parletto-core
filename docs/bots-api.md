@@ -108,6 +108,27 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
 
+#### Polling for new messages
+
+`?after_id=MESSAGE_ID` returns up to 20 messages that came after that one, oldest first, with `has_more` (more newer messages remain), `oldest_id` and `newest_id`. Keep `newest_id` from each answer and pass it as the next `after_id`. While `has_more` is `true`, ask again at once. When it's `false`, wait before the next poll. A page with no new messages has an empty `messages` and a `null` `newest_id`, so keep your old cursor. A deleted message's id works as a cursor too. To start, take the newest `id` from a plain read. `after_id` can't be combined with `before_id` or `around` (`400`).
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages?after_id=$NEWEST_ID"
+```
+
+```json
+{
+  "success": true,
+  "messages": [ { "id": 42, … }, { "id": 43, … } ],
+  "has_more": false,
+  "oldest_id": 42,
+  "newest_id": 43
+}
+```
+
+Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-limits)), so poll every few seconds, not in a tight loop.
+
 ### Post a message
 
 `POST /api/v1/channels/:channel_id/messages` with the text in `message.content`.
