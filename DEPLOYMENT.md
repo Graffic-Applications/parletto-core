@@ -59,7 +59,7 @@ The runner also starts the scheduler for the recurring tasks in `config/recurrin
 docker exec parletto bin/rails runner 'puts "recurring tasks: #{SolidQueue::RecurringTask.count}, schedulers: #{SolidQueue::Process.where(kind: "Scheduler").count}"'
 ```
 
-Expect `recurring tasks: 4, schedulers: 1`. Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now.
+Expect `recurring tasks: 4, schedulers: 1`. Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now. `bin/rails parletto:doctor` (not in v0.1.2) also checks that a worker checked in within 5 minutes and that every recurring task ran when it was due (see [Troubleshooting](#troubleshooting)).
 
 ## TLS
 
@@ -251,6 +251,8 @@ cloudflared tunnel run <tunnel-name>
 If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypasses the cache for `dev.your-domain.com`. If the tunnel returns EOF errors, the dev server was almost certainly started without `DEV_HOST`.
 
 ## Troubleshooting
+
+**Start with the doctor** (not in v0.1.2). `docker exec parletto bin/rails parletto:doctor` (`docker compose exec web bin/rails parletto:doctor` with Compose) checks the credentials, `ACTION_MAILER_HOST`, SMTP, the storage volume and free space, the R2 bucket, pending migrations, `PRAGMA integrity_check` and that the job runner and its recurring tasks are running. It prints OK, WARN or FAIL with a fix for each, changes nothing, sends no email and exits 1 when a check fails. See [Check your install](README.md#check-your-install).
 
 **Container exits on boot.** Check `docker logs parletto`.
 - `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: with Compose and no credentials, `SECRET_KEY_BASE` is missing from `.env`. With credentials, the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
