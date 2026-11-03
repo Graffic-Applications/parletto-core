@@ -2,6 +2,11 @@
  * API Client with CSRF handling and error management
  */
 
+import {
+  TWO_FACTOR_REQUIRED_CODE,
+  redirectToTwoFactorSetup,
+} from "./utils/twoFactorRequired";
+
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
   returnRawResponse?: boolean;
@@ -12,6 +17,7 @@ export interface FormSubmitResponse {
   data?: unknown;
   redirectUrl?: string;
 }
+
 
 class ApiClient {
   private baseUrl: string = "";
@@ -93,6 +99,13 @@ class ApiClient {
       const data = await response.json();
 
       if (!response.ok) {
+        if (
+          response.status === 403 &&
+          data?.code === TWO_FACTOR_REQUIRED_CODE &&
+          typeof data.redirect_url === "string"
+        ) {
+          redirectToTwoFactorSetup(data.redirect_url);
+        }
         throw new ApiError(
           data.errors || data.error || "An error occurred",
           response.status,

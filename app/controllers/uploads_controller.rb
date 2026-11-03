@@ -21,7 +21,8 @@ class UploadsController < ApplicationController
 
   # Signed-out requests get a plain 404 below instead of the login redirect.
   allow_unauthenticated_access
-  skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization
+  skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization,
+    :require_two_factor_setup
 
   ORGANIZATION_KEY = %r{\Aorganizations/(\d+)/(?:files|icons)/[^/]+\z}
   ORGANIZATION_FILE_KEY = %r{\Aorganizations/\d+/files/}
@@ -47,7 +48,9 @@ class UploadsController < ApplicationController
 
   def authorized_key?(key)
     if (match = key.match(ORGANIZATION_KEY))
-      current_user.organization_memberships.exists?(organization_id: match[1].to_i)
+      organization = current_user.organizations.find_by(id: match[1].to_i)
+      # Not until two-factor sign-in is on, if the organization requires it (PCORE-276)
+      organization.present? && !current_user.two_factor_missing_for?(organization)
     elsif (match = key.match(USER_PHOTO_KEY))
       user_id = match[1].to_i
       organization_ids = current_user.organization_memberships.select(:organization_id)

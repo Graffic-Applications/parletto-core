@@ -11,6 +11,8 @@ module Api
       CODE_INCORRECT = "That code didn't work. Try again.".freeze
 
       before_action :require_login
+      # Setting it up is what an organization requiring it asks for (PCORE-276)
+      skip_before_action :require_two_factor_setup
       # Wrong codes are limited like the sign-in code step, per user
       rate_limit to: 10, within: LIMIT_WINDOW, only: %i[create destroy], by: -> { current_user.id },
         with: -> { rate_limited(LIMIT_WINDOW) }

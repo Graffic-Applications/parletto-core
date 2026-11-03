@@ -8,6 +8,8 @@ class OrganizationSettingsController < ApplicationController
 
   rate_limit to: 3, within: 10.minutes, only: :export, with: -> { export_rate_limited }
 
+  OWNER_TWO_FACTOR_FIRST = "Turn on two-factor sign-in for your own account first".freeze
+
   def index
     # Render React layout so React Router can handle routing logic
     # (including mobile-specific redirects)
@@ -65,7 +67,24 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def update_server_settings
-    if @organization.update(organization_params)
+    attributes = organization_params
+    # Nobody locks the organization without a key of their own (PCORE-276)
+    if ActiveModel::Type::Boolean.new.cast(attributes[:require_two_factor]) && !current_user.two_factor_enabled?
+      respond_to do |format|
+        format.html do
+          flash[:alert] = OWNER_TWO_FACTOR_FIRST
+          redirect_to organization_organization_settings_details_path(@organization)
+        end
+        format.json { render json: { success: false, errors: [ OWNER_TWO_FACTOR_FIRST ] }, status: :unprocessable_entity }
+      end
+      return
+    end
+
+    if @organization.update(attributes)
+      if @organization.saved_change_to_require_two_factor?
+        AuditEvent.record!(organization: @organization, actor: current_user,
+          action: @organization.require_two_factor? ? "two_factor_required" : "two_factor_requirement_removed")
+      end
       respond_to do |format|
         format.html do
           flash[:notice] = "Organization settings updated successfully!"
@@ -350,7 +369,7 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def organization_params
-    params.require(:organization).permit(:name, :description)
+    params.require(:organization).permit(:name, :description, :require_two_factor)
   end
 
   def invitation_params

@@ -55,6 +55,9 @@ Rails.application.routes.draw do
     end
     resources :organization_invitations, only: [ :create ], path: "invitations"
 
+    # Members without two-factor sign-in, when the organization requires it (PCORE-276)
+    get "two-factor-required", to: "two_factor_requirements#show", as: "two_factor_required"
+
     # Organization Settings
     get "settings", to: "organization_settings#index", as: "organization_settings"
     get "settings/details", to: "organization_settings#server_settings", as: "organization_settings_details"

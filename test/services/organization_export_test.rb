@@ -152,6 +152,13 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal "Say hi in #general", exporter.as_json[:organization][:welcome_message]
   end
 
+  test "the organization says whether it requires two-factor sign-in (PCORE-276)" do
+    assert_equal false, export[:organization][:require_two_factor]
+
+    @organization.update!(require_two_factor: true)
+    assert_equal true, exporter.as_json[:organization][:require_two_factor]
+  end
+
   test "channels say whether new members join them (PCORE-247)" do
     @public.update!(default_for_new_members: true)
 

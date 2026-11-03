@@ -47,6 +47,8 @@ class OrganizationExport
       message_retention_days: @organization.message_retention_days,
       # Shown once to people who join, nil when off (PCORE-259)
       welcome_message: @organization.welcome_message,
+      # Members must turn on two-factor sign-in to use it (PCORE-276)
+      require_two_factor: @organization.require_two_factor,
       exported_at: Time.current,
       parletto_version: Parletto::VERSION
     }

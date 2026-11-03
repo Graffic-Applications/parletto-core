@@ -116,6 +116,11 @@ module Api
         super unless current_bot
       end
 
+      # A bot token is not a session (PCORE-276)
+      def require_two_factor_setup
+        super unless current_bot
+      end
+
       def ensure_json_request
         return if request.format.json?
         render json: { error: "Content-Type must be application/json" }, status: :not_acceptable

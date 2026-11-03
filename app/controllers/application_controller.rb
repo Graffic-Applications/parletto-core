@@ -7,6 +7,8 @@ class ApplicationController < ActionController::Base
   # (safari16.4 / chrome111). Rails' :modern (Safari 17.2) locked out iOS 16-17.1.
   allow_browser versions: { safari: 16.4, chrome: 111, firefox: 128, opera: 97, ie: false }
 
+  TWO_FACTOR_REQUIRED_MESSAGE = "This organization requires two-factor sign-in. Set it up to continue.".freeze
+
   # Authentication helpers
   helper_method :current_user, :logged_in?, :current_organization, :onboarding_page?
 
@@ -14,6 +16,9 @@ class ApplicationController < ActionController::Base
   before_action :load_channels_for_sidebar, if: :logged_in?
   before_action :load_organizations_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
+  # Organizations that require two-factor sign-in (PCORE-276): a member
+  # without it gets only the setup page. Bots have no session, so they pass.
+  before_action :require_two_factor_setup, if: :logged_in?
   before_action :set_time_zone
 
   private
@@ -104,6 +109,27 @@ class ApplicationController < ActionController::Base
         end
         format.json { render json: { success: false, errors: [ "Please set up your organization to continue." ] }, status: :unprocessable_entity }
       end
+    end
+  end
+
+  # Pages go to the setup page and come back afterwards; everything else,
+  # /api/v1 included, is a 403 the React API client follows to the same page.
+  # Controllers for the account itself (settings, setup, logout, the user's
+  # own data, other organizations) skip this.
+  def require_two_factor_setup
+    organization = current_organization
+    return unless organization && current_user.two_factor_missing_for?(organization)
+
+    if request.format.html?
+      return_to = request.fullpath if request.get?
+      redirect_to organization_two_factor_required_path(organization, return_to: return_to)
+    else
+      render json: {
+        success: false,
+        code: "two_factor_required",
+        errors: [ TWO_FACTOR_REQUIRED_MESSAGE ],
+        redirect_url: organization_two_factor_required_path(organization)
+      }, status: :forbidden
     end
   end
 
