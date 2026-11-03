@@ -147,7 +147,48 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert body["errors"].present?
   end
 
+  # --- Per-address rate limit (PCORE-280) ----------------------------------------
+
+  test "the 11th reset request for one address from a new IP is refused and sends no mail" do
+    with_rate_limit_store do
+      10.times { |i| post passwords_path, params: { email_address: @user.email }, env: { "REMOTE_ADDR" => "203.0.113.#{i + 1}" } }
+
+      assert_no_enqueued_emails do
+        post passwords_path, params: { email_address: " #{@user.email.upcase} " }, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      end
+      assert_redirected_to new_password_path
+      assert_equal "Try again later.", flash[:alert]
+    end
+  end
+
+  test "the 11th reset request (json) for an unknown address gets the same 429" do
+    with_rate_limit_store do
+      10.times { |i| post passwords_path, params: { email_address: "missing-user@example.com" }, as: :json, env: { "REMOTE_ADDR" => "203.0.113.#{i + 1}" } }
+
+      post passwords_path, params: { email_address: "missing-user@example.com" }, as: :json, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_response :too_many_requests
+      assert_equal({ "success" => false, "errors" => [ "Try again later." ] }, response.parsed_body)
+    end
+  end
+
+  test "ten reset requests for one address do not block another address from a new IP" do
+    with_rate_limit_store do
+      10.times { |i| post passwords_path, params: { email_address: "missing-user@example.com" }, env: { "REMOTE_ADDR" => "203.0.113.#{i + 1}" } }
+
+      post passwords_path, params: { email_address: @user.email }, env: { "REMOTE_ADDR" => "198.51.100.1" }
+      assert_enqueued_email_with PasswordsMailer, :reset, args: [ @user ]
+      assert_redirected_to new_session_path
+    end
+  end
+
   private
+    # The test environment uses :null_store, which never counts, so back the
+    # rate limiter with a fresh in-memory store for each test.
+    def with_rate_limit_store(&block)
+      memory_store = ActiveSupport::Cache::MemoryStore.new
+      PasswordsController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }, &block)
+    end
+
     def assert_notice(text)
       assert_select "body[data-toast-notice-value*='#{text}']", minimum: 1
     end
