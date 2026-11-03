@@ -1,0 +1,311 @@
+require "fugit" # Solid Queue's schedule parser, otherwise loaded with SolidQueue::RecurringTask
+
+module Parletto
+  # Health check for self-hosted installs (PCORE-281), run by
+  # bin/rails parletto:doctor. Each check reads the configuration, the
+  # databases or the storage volume and returns one line: OK, WARN or FAIL with
+  # a sentence on how to fix it. Nothing here writes to the databases, the
+  # credentials or storage, and nothing sends mail. The only network call goes
+  # to the R2/S3 bucket, and only when one is configured.
+  class Doctor
+    Result = Data.define(:status, :name, :message)
+
+    # Fugit schedule of one entry in config/recurring.yml, with the time zone
+    # Solid Queue applies (SolidQueue::RecurringTask#parsed_schedule_with_time_zone).
+    # Plain Ruby so it works without the solid_queue tables.
+    RecurringSchedule = Data.define(:key, :schedule) do
+      def next_time_after(time)
+        cron = Fugit.parse(schedule, multi: :fail)
+        if cron.respond_to?(:zone) && cron.zone.nil? && SolidQueue.time_zone.present?
+          cron = Fugit.parse("#{cron.to_cron_s} #{SolidQueue.time_zone}", multi: :fail)
+        end
+        cron.next_time(time).utc
+      end
+    end
+
+    LOCAL_HOSTS = %w[localhost 127.0.0.1 0.0.0.0 ::1 [::1]].freeze
+    MIN_FREE_BYTES = 1.gigabyte
+    # SolidQueue.process_alive_threshold, the age at which Solid Queue prunes a process
+    HEARTBEAT_WINDOW = 5.minutes
+    # A recurring task enqueues within seconds of its due time; this allows for
+    # a busy dispatcher before calling it late.
+    RECURRING_GRACE = 2.minutes
+
+    def initialize(env: ENV, production: Rails.env.production?, now: Time.current)
+      @env = env
+      @production = production
+      @now = now
+    end
+
+    def results
+      @results ||= %i[version credentials host mail storage database jobs].flat_map do |check|
+        Array(send(:"check_#{check}"))
+      rescue StandardError => e
+        result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
+      end
+    end
+
+    def failed?
+      results.any? { |r| r.status == :fail }
+    end
+
+    def report
+      width = results.map { |r| r.name.length }.max
+      lines = results.map { |r| "#{r.status.to_s.upcase.ljust(4)}  #{r.name.ljust(width)}  #{r.message}" }
+      failures = results.count { |r| r.status == :fail }
+      warnings = results.count { |r| r.status == :warn }
+      summary = if failures.zero? && warnings.zero?
+        "All checks passed."
+      else
+        "#{failures} #{"failure".pluralize(failures)}, #{warnings} #{"warning".pluralize(warnings)}."
+      end
+      [ "Parletto doctor (#{Rails.env})", *lines, summary ].join("\n")
+    end
+
+    private
+
+    def result(status, name, message)
+      Result.new(status: status, name: name, message: message)
+    end
+
+    def check_version
+      result(:ok, "Version", "Parletto #{Parletto::VERSION}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.")
+    end
+
+    def check_credentials
+      if Rails.application.secret_key_base.blank?
+        return result(:fail, "Credentials", "secret_key_base is missing: add SECRET_KEY_BASE=$(openssl rand -hex 64) to .env, or secret_key_base to the credentials.")
+      end
+
+      source = if @env["SECRET_KEY_BASE"].present? then "SECRET_KEY_BASE"
+      elsif Rails.application.credentials.secret_key_base.present? then "the credentials"
+      else "generated for #{Rails.env}"
+      end
+      keys = if Rails.application.credentials.dig(:active_record_encryption, :primary_key).present?
+        "two-factor encryption keys come from the credentials"
+      else
+        "two-factor encryption keys are derived from it"
+      end
+      result(:ok, "Credentials", "secret_key_base is set (#{source}); #{keys}.")
+    end
+
+    # The links in invitation and password-reset emails, built from the same
+    # options as the mailers (ACTION_MAILER_HOST in production).
+    def check_host
+      options = ActionMailer::Base.default_url_options.to_h.symbolize_keys
+      host = options[:host].to_s
+      if host.blank?
+        return result(:fail, "Host", "No host for links in emails: set ACTION_MAILER_HOST to the address people use, such as chat.example.com.")
+      end
+
+      options[:protocol] ||= Rails.application.config.force_ssl ? "https" : "http"
+      url = Rails.application.routes.url_helpers.root_url(**options)
+      parsed = URI.parse(url)
+
+      if @production && host == "example.com" && @env["ACTION_MAILER_HOST"].blank?
+        result(:fail, "Host", "ACTION_MAILER_HOST is not set, so invitation and password-reset links point at example.com: set it to the address people use, such as chat.example.com.")
+      elsif @production && LOCAL_HOSTS.include?(parsed.host)
+        result(:fail, "Host", "Links in emails point at #{url}, which only works on the server itself: set ACTION_MAILER_HOST to the address people use.")
+      else
+        result(:ok, "Host", "Invitation and password-reset links start with #{url}.")
+      end
+    rescue URI::InvalidURIError
+      result(:fail, "Host", "#{host.inspect} is not a valid host: set ACTION_MAILER_HOST to a host name such as chat.example.com.")
+    end
+
+    # Same source as config/environments/production.rb. No mail is sent.
+    def check_mail
+      smtp = SmtpSettings.new(env: @env)
+      unless smtp.configured?
+        return result(:warn, "Mail", "SMTP is not configured: invitations and password resets are not emailed (share invite links by hand, reset passwords with bin/rails parletto:reset_password). Set SMTP_ADDRESS to send them, see DEPLOYMENT.md#email-smtp.")
+      end
+
+      settings = smtp.settings
+      server = "#{settings[:address]}:#{settings[:port]}"
+      if settings[:user_name].present? && settings[:password].blank?
+        result(:warn, "Mail", "SMTP server #{server} has a user name but no password: set SMTP_PASSWORD, or remove SMTP_USERNAME for a relay without login.")
+      elsif smtp.from_address == SmtpSettings::DEFAULT_FROM
+        result(:warn, "Mail", "SMTP server #{server} is set, but mail is sent from #{SmtpSettings::DEFAULT_FROM}, which most servers refuse: set SMTP_FROM.")
+      else
+        result(:ok, "Mail", "SMTP server #{server}, sending from #{smtp.from_address}.")
+      end
+    end
+
+    def check_storage
+      [ check_database_directories, check_upload_storage, check_free_space, *check_buckets ].compact
+    end
+
+    def check_database_directories
+      paths = sqlite_configs.map { |config| File.expand_path(config.database, Rails.root) }
+      return if paths.empty?
+
+      bad = paths.map { |path| File.dirname(path) }.uniq.reject { |dir| File.directory?(dir) && File.writable?(dir) }
+      bad += paths.select { |path| File.exist?(path) && !File.writable?(path) }
+      if bad.any?
+        result(:fail, "Databases", "Not writable: #{bad.join(", ")}. Mount the storage volume and make it writable for the app's user (rails in the Docker image).")
+      else
+        result(:ok, "Databases", "#{paths.size} SQLite #{"database".pluralize(paths.size)} in #{paths.map { |p| File.dirname(p) }.uniq.join(", ")}, writable.")
+      end
+    end
+
+    def check_upload_storage
+      service = ActiveStorage::Blob.service
+      return unless service.class.name == "ActiveStorage::Service::DiskService"
+
+      root = service.root.to_s
+      # The disk service creates its root on the first upload, so a missing
+      # root is fine as long as it can be created.
+      dir = File.directory?(root) ? root : File.dirname(root)
+      if File.directory?(dir) && File.writable?(dir)
+        result(:ok, "Uploads", "Stored on local disk in #{root}, writable.")
+      else
+        result(:fail, "Uploads", "#{root} is not writable: uploads will fail. Mount the storage volume and make it writable for the app's user.")
+      end
+    end
+
+    def check_free_space
+      path = storage_path
+      free = free_bytes(path)
+      if free.nil?
+        result(:warn, "Disk space", "Could not read the free space under #{path} (df failed).")
+      elsif free < MIN_FREE_BYTES
+        result(:warn, "Disk space", "Only #{ActiveSupport::NumberHelper.number_to_human_size(free)} free under #{path}: SQLite and uploads stop working when the disk fills. Free some space or grow the volume.")
+      else
+        result(:ok, "Disk space", "#{ActiveSupport::NumberHelper.number_to_human_size(free)} free under #{path}.")
+      end
+    end
+
+    # One HEAD request per R2/S3 bucket in use; none when uploads stay on disk.
+    def check_buckets
+      s3_services.map do |name, service|
+        bucket = service.bucket.name
+        begin
+          service.client.client.head_bucket(bucket: bucket)
+          result(:ok, "Bucket #{name}", "Reached bucket #{bucket}.")
+        rescue StandardError => e
+          result(:fail, "Bucket #{name}", "Could not reach bucket #{bucket} (#{e.class.name.demodulize}: #{e.message.presence || "no message"}): check the #{name} bucket, endpoint and keys in the credentials. Uploads fail until it works.")
+        end
+      end
+    end
+
+    def check_database
+      connection = ActiveRecord::Base.connection
+      results = []
+      results << if connection.pool.migration_context.needs_migration?
+        result(:fail, "Migrations", "The database has pending migrations: run bin/rails db:migrate (restarting the container runs them too).")
+      else
+        result(:ok, "Migrations", "The database schema is up to date.")
+      end
+
+      # SQLite only; PostgreSQL and others have no PRAGMA and are not checked here.
+      if connection.adapter_name.match?(/sqlite/i)
+        integrity = connection.select_values("PRAGMA integrity_check")
+        results << if integrity == [ "ok" ]
+          result(:ok, "Integrity", "PRAGMA integrity_check is ok.")
+        else
+          result(:fail, "Integrity", "PRAGMA integrity_check reported problems (#{integrity.first(3).join("; ")}): stop the app and restore the newest good backup with bin/restore, see README → Back up and restore.")
+        end
+      end
+      results
+    end
+
+    def check_jobs
+      unless solid_queue?
+        return result(:ok, "Jobs", "Not checked: Active Job uses the #{queue_adapter_name} adapter here, not Solid Queue.")
+      end
+
+      fix = "Set SOLID_QUEUE_IN_PUMA=true or start a bin/jobs container, see DEPLOYMENT.md#background-jobs-required."
+      alive = queue_processes.select { |process| process.last_heartbeat_at >= @now - HEARTBEAT_WINDOW }
+      if alive.none? { |process| process.kind == "Worker" }
+        return result(:fail, "Jobs", "No Solid Queue worker has checked in for #{HEARTBEAT_WINDOW.inspect}: background jobs are not running. #{fix}")
+      end
+
+      schedules = recurring_schedules
+      return result(:ok, "Jobs", "#{alive.size} Solid Queue #{"process".pluralize(alive.size)} running.") if schedules.empty?
+
+      scheduler = alive.select { |process| process.kind == "Scheduler" }.max_by(&:created_at)
+      late = if scheduler
+        runs = last_recurring_runs
+        schedules.select do |task|
+          # A task is late if its next run after the last one (or after the
+          # scheduler started, which does not catch up on missed runs) has passed.
+          since = [ runs[task.key], scheduler.created_at ].compact.max
+          task.next_time_after(since) < @now - RECURRING_GRACE
+        end
+      else
+        schedules
+      end
+
+      if late.any?
+        result(:fail, "Jobs", "Recurring jobs not running: reminders, send-later and cleanup will not fire (late: #{late.map(&:key).join(", ")}). #{fix}")
+      else
+        result(:ok, "Jobs", "#{alive.size} Solid Queue #{"process".pluralize(alive.size)} running; #{schedules.size} recurring #{"task".pluralize(schedules.size)} on schedule.")
+      end
+    end
+
+    def solid_queue?
+      Rails.application.config.active_job.queue_adapter.to_s == "solid_queue"
+    end
+
+    def queue_adapter_name
+      Rails.application.config.active_job.queue_adapter
+    end
+
+    def queue_processes
+      SolidQueue::Process.all.to_a
+    end
+
+    # Newest run_at per task key. Solid Queue deletes these with the finished
+    # jobs after a day, by which time every task in config/recurring.yml has
+    # run again.
+    def last_recurring_runs
+      SolidQueue::RecurringExecution.group(:task_key).maximum(:run_at)
+    end
+
+    # The entries the scheduler loads, read like SolidQueue::Configuration does.
+    def recurring_schedules
+      return [] if ActiveModel::Type::Boolean.new.cast(@env["SOLID_QUEUE_SKIP_RECURRING"])
+
+      path = Rails.root.join(@env["SOLID_QUEUE_RECURRING_SCHEDULE"].presence || "config/recurring.yml")
+      return [] unless File.exist?(path)
+
+      config = YAML.load(ERB.new(File.read(path)).result, aliases: true) || {}
+      tasks = config[Rails.env] || {}
+      tasks.filter_map do |key, options|
+        RecurringSchedule.new(key: key, schedule: options["schedule"]) if options.is_a?(Hash) && options["schedule"]
+      end
+    end
+
+    def sqlite_configs
+      ActiveRecord::Base.configurations.configs_for(env_name: Rails.env)
+        .select { |config| config.adapter.to_s.include?("sqlite") && config.database.present? && config.database != ":memory:" }
+    end
+
+    # The directory holding the primary database, or Rails' storage/ without SQLite.
+    def storage_path
+      primary = sqlite_configs.first
+      primary ? File.dirname(File.expand_path(primary.database, Rails.root)) : Rails.root.join("storage").to_s
+    end
+
+    def free_bytes(path)
+      output = IO.popen([ "df", "-Pk", path ], err: File::NULL, &:read)
+      return unless $?.success?
+
+      available_kb = output.lines.last.to_s.split[3]
+      Integer(available_kb, exception: false)&.*(1024)
+    rescue SystemCallError
+      nil
+    end
+
+    # The default service (r2 when R2 is configured, see production.rb) and the
+    # user photos bucket User uses when it has its own. Compared by class name
+    # because Active Storage only loads the S3 service when one is configured.
+    def s3_services
+      services = { ActiveStorage::Blob.service.name.to_s => ActiveStorage::Blob.service }
+      if Rails.application.credentials.dig(:r2_user_photos, :bucket).present?
+        services["r2_user_photos"] = ActiveStorage::Blob.services.fetch(:r2_user_photos)
+      end
+      services.select { |_name, service| service.class.name == "ActiveStorage::Service::S3Service" }
+    end
+  end
+end
