@@ -256,6 +256,16 @@ Slack-format payloads work too, so tools that post to a Slack incoming webhook (
 
 **Not in v0.1.2.** For scripts and bots that also read messages, reply in threads or react, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.
 
+### Two-factor sign-in
+
+**Not in v0.1.2.** People turn on two-factor sign-in with an authenticator app in Settings → About Me and get 10 one-time recovery codes. Someone who lost both their app and all their recovery codes can't sign in, and an organization owner can't turn it off for them, because an account can belong to several organizations. Whoever runs the server can, from the directory that holds `docker-compose.yml`:
+
+```bash
+docker compose exec web bin/rails "parletto:two_factor:reset[ana@example.com]"
+```
+
+With `docker run`, use `docker exec -it parletto bin/rails "parletto:two_factor:reset[ana@example.com]"`. The email is matched ignoring case, like sign-in. It turns two-factor sign-in off and removes the recovery codes, so they sign in with just their password and can set it up again. If no user has that email, or it is already off, the command says so and exits with status 1. Anyone who knows the password gets in after this, so first check that the request really comes from that person, out of band (a call, or in person), not just from an email asking for it.
+
 ### Deleting an account
 
 **Not in v0.1.2.** People delete their own account from Settings → About Me → "Delete account", after entering their password. The account is anonymized rather than removed, so conversations stay readable. Their name becomes "Deleted user", and their email, photo and description are removed. They are signed out everywhere, removed from every organization and channel, and the invitations they sent that are still pending are rescinded. Their messages, thread replies, reactions, polls, pins and files stay, shown as "Deleted user", and existing DMs with them stay open. They can no longer sign in, and the email address is free to sign up again. Someone who is the only owner of an organization with other members must first make another member an owner or remove the other members. An organization they are the only member of is deleted with the account.

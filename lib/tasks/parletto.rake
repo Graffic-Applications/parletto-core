@@ -32,6 +32,24 @@ namespace :parletto do
     puts link
   end
 
+  namespace :two_factor do
+    # PCORE-275. For someone who lost both their authenticator app and their
+    # recovery codes. Only the server operator can do this: an organization
+    # owner must not be able to weaken an account that spans organizations.
+    desc "Turn off two-factor sign-in for a user who lost their app and recovery codes: parletto:two_factor:reset[EMAIL]"
+    task :reset, [ :email ] => :environment do |_task, args|
+      abort 'Usage: bin/rails "parletto:two_factor:reset[person@example.com]"' if args[:email].blank?
+
+      # find_by applies the email normalization, so this ignores case like sign-in does
+      user = User.active.find_by(email: args[:email])
+      abort "No user with email #{args[:email].strip}." unless user
+      abort "Two-factor sign-in is already off for #{user.email}." unless user.two_factor_enabled?
+
+      user.disable_two_factor!
+      puts "Two-factor sign-in is now off for #{user.email}. They sign in with their password and can set it up again in Settings → About Me."
+    end
+  end
+
   namespace :import do
     # PCORE-208. All the work is in SlackImport; see docs/slack-import.md.
     desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export]"
