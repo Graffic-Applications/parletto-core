@@ -194,21 +194,11 @@ docker cp parletto:/rails/storage/backup-$STAMP.sqlite3 ./backups/
 docker exec parletto rm /rails/storage/backup-$STAMP.sqlite3
 ```
 
-These commands use the container name `parletto` from the README's `docker run` setup. Under Docker Compose the container is `<project>-web-1`, so run the Compose form from the directory with `docker-compose.yml` instead:
+These commands use the container name `parletto` from the README's `docker run` setup. Without `mkdir`, the copy fails with `no such directory`. The last command removes the copy from the volume, so old backups don't pile up there. In a clone of this repository, `backups/` is in `.gitignore` and `.dockerignore`, so it stays out of commits and image builds.
 
-```bash
-mkdir -p backups
-STAMP=$(date +%Y%m%d-%H%M%S)
-docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$STAMP.sqlite3'"
-docker compose cp web:/rails/storage/backup-$STAMP.sqlite3 ./backups/
-docker compose exec web rm /rails/storage/backup-$STAMP.sqlite3
-```
+Under Docker Compose, run `bin/backup` instead, from the directory with `docker-compose.yml`. It backs up every database and the uploads in one go, and `bin/restore` puts a backup back. The README's [Back up and restore](README.md#back-up-and-restore) section covers both and a nightly cron line.
 
-Without `mkdir`, the copy fails with `no such directory`. The last command removes the copy from the volume, so old backups don't pile up there. In a clone of this repository, `backups/` is in `.gitignore` and `.dockerignore`, so it stays out of commits and image builds.
-
-The README's [Back up and restore](README.md#back-up-and-restore) section has the restore steps for Compose.
-
-The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup. Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server.
+The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup (`bin/backup` copies them all anyway). Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server.
 
 ## Upgrades
 

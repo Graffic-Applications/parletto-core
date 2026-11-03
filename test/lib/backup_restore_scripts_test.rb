@@ -1,0 +1,182 @@
+require "test_helper"
+require "open3"
+require "tmpdir"
+
+# Runs bin/backup and bin/restore against a scratch directory. A fake `docker`
+# first on PATH stands in for `docker compose`: it maps /rails/storage and the
+# container's /tmp to scratch directories and runs exec/run/cp on the host, so
+# the real sqlite3 and tar do the work. bin/compose-smoke runs them for real.
+class BackupRestoreScriptsTest < ActiveSupport::TestCase
+  SHIM = <<~'BASH'.freeze
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "$*" >> "$FAKE_ROOT/log"
+    [ "$1" = compose ] || { echo "fake docker: only compose" >&2; exit 1; }
+    shift
+    if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]]; then
+      echo "fake docker: failing on purpose" >&2; exit 1
+    fi
+    map() {
+      local a="${1#web:}"
+      a="${a//\/rails\/storage/$FAKE_ROOT/storage}"
+      printf '%s' "${a//\/tmp\//$FAKE_ROOT/container_tmp/}"
+    }
+    command="$1"; shift
+    case "$command" in
+      ps) [ "$(cat "$FAKE_ROOT/state")" = running ] && echo fakecontainerid || true ;;
+      stop) echo stopped > "$FAKE_ROOT/state" ;;
+      up)
+        if [ "$1" = -d ]; then echo running > "$FAKE_ROOT/state"; fi ;;
+      exec|run)
+        while [ "$1" != web ]; do shift; done
+        shift
+        [ "$1" = chown ] && exit 0
+        args=()
+        for a in "$@"; do args+=("$(map "$a")"); done
+        exec "${args[@]}" ;;
+      cp) cp -R "$(map "$1")" "$(map "$2")" ;;
+      *) echo "fake docker: unknown compose $command" >&2; exit 1 ;;
+    esac
+  BASH
+
+  setup do
+    skip "sqlite3 not installed" unless system("command -v sqlite3 >/dev/null")
+    @root = Dir.mktmpdir("parletto-backup-test")
+    FileUtils.mkdir_p([ "#{@root}/bin", "#{@root}/storage/ab/cd", "#{@root}/container_tmp" ])
+    File.write("#{@root}/bin/docker", SHIM)
+    File.chmod(0o755, "#{@root}/bin/docker")
+    File.write("#{@root}/state", "running")
+    File.write("#{@root}/storage/ab/cd/abcd1234", "uploaded file")
+    sqlite("#{@root}/storage/production.sqlite3", "pragma journal_mode=wal; create table messages(body); insert into messages values ('hello');")
+    sqlite("#{@root}/storage/production_queue.sqlite3", "create table jobs(id);")
+    @backups = "#{@root}/backups"
+  end
+
+  teardown { FileUtils.rm_rf(@root) if @root }
+
+  test "scripts are shellcheck clean" do
+    skip "shellcheck not installed" unless system("command -v shellcheck >/dev/null")
+    output, status = Open3.capture2e("shellcheck", "bin/backup", "bin/restore", "bin/compose-smoke", chdir: Rails.root.to_s)
+    assert status.success?, output
+  end
+
+  test "backup copies each database consistently and the uploads into a timestamped directory" do
+    output, status = run_script("bin/backup")
+    assert status.success?, output
+
+    dest = only_backup
+    assert_match(/\A\d{8}-\d{6}\z/, File.basename(dest))
+    assert_match(/Backup written to #{Regexp.escape(dest)} \(\S+\)/, output)
+    assert_equal %w[ab production.sqlite3 production_queue.sqlite3], Dir.children(dest).sort
+    assert_equal "ok", sqlite("#{dest}/production.sqlite3", "pragma integrity_check;")
+    assert_equal "hello", sqlite("#{dest}/production.sqlite3", "select body from messages;")
+    assert_equal "uploaded file", File.read("#{dest}/ab/cd/abcd1234")
+    assert_empty Dir.children("#{@root}/container_tmp"), "temp files left in the container"
+  end
+
+  test "backup refuses when the app is not running" do
+    File.write("#{@root}/state", "stopped")
+    output, status = run_script("bin/backup")
+    assert_not status.success?
+    assert_match(/web service is not running/, output)
+    assert_not File.exist?(@backups)
+  end
+
+  test "a failed backup exits non-zero and keeps nothing" do
+    output, status = run_script("bin/backup", env: { "FAKE_FAIL" => "production_queue.sqlite3 .backup" })
+    assert_not status.success?, output
+    assert_match(/failed, nothing was kept/, output)
+    assert_empty Dir.children(@backups)
+    assert_empty Dir.children("#{@root}/container_tmp")
+  end
+
+  test "--keep N removes all but the newest N backups and leaves other directories alone" do
+    %w[20250101-000000 20250102-000000 20250103-000000 storage-20240101-000000].each { |d| FileUtils.mkdir_p("#{@backups}/#{d}") }
+    output, status = run_script("bin/backup", "--keep", "2")
+    assert status.success?, output
+
+    kept = Dir.children(@backups).sort
+    assert_equal 3, kept.size
+    assert_includes kept, "20250103-000000"
+    assert_includes kept, "storage-20240101-000000"
+    assert_match(/Removing old backup .*20250101-000000/, output)
+  end
+
+  test "--keep rejects anything but a positive number" do
+    _, status = run_script("bin/backup", "--keep", "0")
+    assert_not status.success?
+    assert_not File.exist?(@backups)
+  end
+
+  test "restore puts the backup's databases and uploads back and starts the app" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    dest = only_backup
+
+    sqlite("#{@root}/storage/production.sqlite3", "insert into messages values ('after the backup');")
+    File.delete("#{@root}/storage/ab/cd/abcd1234")
+    File.write("#{@root}/storage/production_cache.sqlite3", "stale")
+
+    output, status = run_script("bin/restore", "--yes", dest)
+    assert status.success?, output
+    assert_equal "hello", sqlite("#{@root}/storage/production.sqlite3", "select group_concat(body) from messages;")
+    assert_equal "uploaded file", File.read("#{@root}/storage/ab/cd/abcd1234")
+    assert_not File.exist?("#{@root}/storage/production_cache.sqlite3")
+    assert_equal "running", File.read("#{@root}/state").strip
+    log = File.read("#{@root}/log")
+    assert_match(/^compose stop web$/, log)
+    assert_match(/^compose run --rm --no-deps --user root web chown -R rails:rails \/rails\/storage$/, log)
+    assert_match(/^compose up -d --wait web$/, log)
+  end
+
+  test "restore --no-start leaves the app stopped" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    output, status = run_script("bin/restore", "--yes", "--no-start", only_backup)
+    assert status.success?, output
+    assert_equal "stopped", File.read("#{@root}/state").strip
+  end
+
+  test "restore refuses a directory that is not a backup and touches nothing" do
+    not_a_backup = "#{@root}/not-a-backup"
+    FileUtils.mkdir_p(not_a_backup)
+    output, status = run_script("bin/restore", "--yes", not_a_backup)
+    assert_not status.success?
+    assert_match(/does not look like a backup/, output)
+
+    File.write("#{not_a_backup}/production.sqlite3", "not sqlite")
+    output, status = run_script("bin/restore", "--yes", not_a_backup)
+    assert_not status.success?
+    assert_match(/is not a SQLite database/, output)
+
+    assert_not File.exist?("#{@root}/log"), "docker compose was called"
+  end
+
+  test "restore without --yes refuses when not run from a terminal" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    File.delete("#{@root}/log")
+    output, status = run_script("bin/restore", only_backup)
+    assert_not status.success?
+    assert_match(/pass --yes/, output)
+    assert_not File.exist?("#{@root}/log")
+  end
+
+  private
+    def run_script(*args, env: {})
+      env = { "PATH" => "#{@root}/bin:#{ENV.fetch("PATH")}", "FAKE_ROOT" => @root, "BACKUP_DIR" => @backups }.merge(env)
+      Open3.capture2e(env, *args, chdir: Rails.root.to_s, stdin_data: "")
+    end
+
+    def only_backup
+      dirs = Dir.children(@backups)
+      assert_equal 1, dirs.size, "expected one backup, got #{dirs.inspect}"
+      "#{@backups}/#{dirs.first}"
+    end
+
+    def sqlite(path, sql)
+      output, status = Open3.capture2e("sqlite3", path, sql)
+      assert status.success?, output
+      output.strip
+    end
+end

@@ -131,15 +131,7 @@ Images are published only for releases. Each one is tagged with its version (for
 
 Run these from the directory that holds `docker-compose.yml`.
 
-1. **Back up the volume.** Stop the app so SQLite finishes writing, then copy the whole storage directory (all databases, plus uploads stored on local disk) out of the container:
-
-   ```bash
-   mkdir -p backups
-   docker compose stop web
-   docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d-%H%M%S)
-   ```
-
-   The time in the name keeps a second backup on the same day from landing inside the first one (`docker compose cp` copies into a directory that already exists). Uploads stored in R2 are not in the volume. Back those up separately.
+1. **Back up.** Run `bin/backup` (see [Back up and restore](#back-up-and-restore)). It copies every database and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/` while the app keeps running. Uploads stored in R2 are not in the volume. Back those up separately.
 
 2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, check out the new version and build it:
 
@@ -159,47 +151,40 @@ Run these from the directory that holds `docker-compose.yml`.
 
    Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members. The same upgrade also prints `Renamed N duplicate channel names` (channel names become unique per organization, so a later duplicate becomes, for example, "Design (2)") and `Backfilled plain text for N messages` (for message search). The [CHANGELOG](CHANGELOG.md) has the details.
 
-**Roll back** by restoring the backup and starting the old version. Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Replace `storage-20250101-120000` with your backup. Files copied in with `docker compose cp` are owned by root, so the `chown` line is needed or the app cannot write to the databases:
+**Roll back** by restoring the backup and starting the old version. Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Replace `20250101-120000` with your backup. `--no-start` leaves the app stopped, so the new version never opens the restored databases:
 
 ```bash
-docker compose stop web
-docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/*.sqlite3*'
-docker compose cp ./backups/storage-20250101-120000/. web:/rails/storage/
-docker compose run --rm --no-deps --user root web chown -R rails:rails /rails/storage
+bin/restore --no-start backups/20250101-120000
 ```
 
 Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, change `image:` in its `docker-compose.yml` after the `git checkout`.
 
 ### Back up and restore
 
-Run these from the directory that holds `docker-compose.yml`. Compose names the container `<project>-web-1` (for example `parletto-web-1`), so use `docker compose exec` and `docker compose cp` with the service name `web` rather than `docker exec parletto`.
-
-To back up the main database while the app is running, make a consistent copy with SQLite's backup command and copy it out of the container. `STAMP` holds one timestamp, so all three commands use the same file name:
+Run these from the directory that holds `docker-compose.yml`. They need only bash, tar and Docker Compose on the host:
 
 ```bash
-mkdir -p backups
-STAMP=$(date +%Y%m%d-%H%M%S)
-docker compose exec web sqlite3 /rails/storage/production.sqlite3 ".backup '/rails/storage/backup-$STAMP.sqlite3'"
-docker compose cp web:/rails/storage/backup-$STAMP.sqlite3 ./backups/
-docker compose exec web rm /rails/storage/backup-$STAMP.sqlite3
+bin/backup                                 # while the app is running
+bin/restore backups/20250101-120000        # stops the app, restores, starts it again
 ```
 
-Uploads stored on local disk are files in the same volume. To copy the whole volume, including uploads, stop the app first: while it runs, the databases have changes in `-wal` files that a plain copy can catch half-written. Restore a copy like this as in [Roll back](#upgrade).
+To back up every night at 3:00 and keep the newest 30, add this line to the crontab (`crontab -e`) of a user who can run `docker`, with your install's directory:
 
-```bash
-docker compose stop web
-docker compose cp web:/rails/storage ./backups/storage-$(date +%Y%m%d-%H%M%S)
-docker compose start web
+```
+0 3 * * * cd /srv/parletto && bin/backup --keep 30
 ```
 
-To restore, stop the app, copy the backup into the volume, load it into `production.sqlite3`, and start the app again. Replace `backup-20250101-120000.sqlite3` with your file:
+`bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups; without it every backup is kept. It only ever deletes directories named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
+
+`bin/restore` asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a directory that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
+
+**Not in v0.1.2.** Both scripts are on `main`. In a clone they are in `bin/`. If you only downloaded `docker-compose.yml`, put them next to it:
 
 ```bash
-docker compose stop web
-docker compose cp ./backups/backup-20250101-120000.sqlite3 web:/rails/storage/restore.sqlite3
-docker compose run --rm --no-deps web sqlite3 /rails/storage/production.sqlite3 ".restore '/rails/storage/restore.sqlite3'"
-docker compose run --rm --no-deps web sh -c 'rm -f /rails/storage/restore.sqlite3*'
-docker compose start web
+mkdir -p bin
+curl -fsSL -o bin/backup https://raw.githubusercontent.com/grafficmedia/parletto-core/main/bin/backup
+curl -fsSL -o bin/restore https://raw.githubusercontent.com/grafficmedia/parletto-core/main/bin/restore
+chmod +x bin/backup bin/restore
 ```
 
 [DEPLOYMENT.md](DEPLOYMENT.md#backups) covers what else to back up.

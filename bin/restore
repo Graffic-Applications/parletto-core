@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Restore a backup made by bin/backup into a Docker Compose install. It stops the
+# app, replaces the databases in the volume with the backup's, copies the backed-up
+# uploads back in, gives the files to the rails user and starts the app again.
+# Anything written since the backup is lost. Uploads added since then stay in the
+# volume, but nothing links to them.
+#
+# Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS
+#   --yes        don't ask for confirmation (needed when not run from a terminal)
+#   --no-start   leave the app stopped, e.g. to switch back to an older image first
+set -euo pipefail
+
+usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS" >&2; exit 2; }
+fail() { echo "restore: $*" >&2; exit 1; }
+
+yes=""
+start=1
+source_dir=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --yes) yes=1 ;;
+    --no-start) start="" ;;
+    -h|--help) usage ;;
+    -*) usage ;;
+    *)
+      [ -z "$source_dir" ] || usage
+      source_dir="$1"
+      ;;
+  esac
+  shift
+done
+[ -n "$source_dir" ] || usage
+
+[ -d "$source_dir" ] || fail "$source_dir is not a directory"
+source_dir="$(cd "$source_dir" && pwd)"
+[ -f "$source_dir/production.sqlite3" ] \
+  || fail "$source_dir does not look like a backup from bin/backup: it has no production.sqlite3"
+for db in "$source_dir"/*.sqlite3; do
+  [ "$(head -c 15 "$db")" = "SQLite format 3" ] || fail "$db is not a SQLite database"
+done
+case "$source_dir" in
+  *.partial) fail "$source_dir is an unfinished backup" ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+if [ -z "$yes" ]; then
+  [ -t 0 ] || fail "not a terminal; pass --yes to restore without asking"
+  echo "This stops Parletto and replaces its databases with the backup in"
+  echo "  $source_dir"
+  echo "Anything written since that backup is lost."
+  read -r -p "Type 'restore' to continue: " answer
+  [ "$answer" = "restore" ] || fail "cancelled"
+fi
+
+storage=/rails/storage
+
+echo "Stopping the app"
+docker compose stop web
+# Make sure a (stopped) container exists to copy into.
+docker compose up --no-start web
+
+echo "Replacing the databases"
+docker compose run --rm --no-deps --user root web sh -c "rm -f $storage/*.sqlite3 $storage/*.sqlite3-*"
+docker compose cp "$source_dir/." "web:$storage/"
+# docker compose cp leaves the files owned by root; the app runs as rails.
+docker compose run --rm --no-deps --user root web chown -R rails:rails "$storage"
+
+if [ -z "$start" ]; then
+  echo "Restored $source_dir. The app is stopped; start it with 'docker compose up -d'."
+  exit 0
+fi
+
+echo "Starting the app"
+docker compose up -d --wait web
+echo "Restored $source_dir and the app is up."
