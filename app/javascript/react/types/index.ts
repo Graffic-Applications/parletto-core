@@ -42,6 +42,9 @@ export interface User {
   bot?: boolean;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
+  // Two-factor sign-in (PCORE-271), only on the current user
+  two_factor_enabled?: boolean;
+  recovery_codes_remaining?: number;
   created_at: string;
   updated_at: string;
 }

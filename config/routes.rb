@@ -14,6 +14,9 @@ Rails.application.routes.draw do
   get    "login",  to: "sessions#new"
   post   "login", to: "sessions#create"
   delete "logout", to: "sessions#destroy"
+  # Two-factor sign-in (PCORE-271): the code step after a correct password
+  get  "login/two-factor", to: "two_factor_sessions#new", as: :new_two_factor_session
+  post "login/two-factor", to: "two_factor_sessions#create", as: :two_factor_session
 
   get "signup", to: "users#new"
   # Old sign-up URL: keep existing links and bookmarks working
@@ -133,6 +136,10 @@ Rails.application.routes.draw do
       patch "users/current", to: "users#update"
       delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"
+      # Two-factor sign-in (PCORE-271): setup, turn on, turn off
+      post "users/current/two_factor/setup", to: "two_factor#setup"
+      post "users/current/two_factor", to: "two_factor#create"
+      delete "users/current/two_factor", to: "two_factor#destroy"
 
       resources :organizations, only: [ :index, :show, :create ] do
         member do

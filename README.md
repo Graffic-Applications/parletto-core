@@ -351,7 +351,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | Variable | Required | What it does |
 | --- | --- | --- |
 | `RAILS_MASTER_KEY` | With credentials | Decrypts `config/credentials/production.yml.enc`. Use the contents of `production.key` from step 2. |
-| `SECRET_KEY_BASE` | Without credentials | Signs sessions and cookies. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out. |
+| `SECRET_KEY_BASE` | Without credentials | Signs sessions and cookies, and (without `active_record_encryption` credentials) derives the key that encrypts two-factor sign-in secrets. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out and members with two-factor sign-in on must use a recovery code and set it up again. |
 | `DISABLE_SSL` | No | Set to `true` to stop forcing HTTPS. Use it only for a trial on http://localhost or behind a proxy that serves the app over plain HTTP. |
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
 | `SOLID_QUEUE_IN_PUMA` | Yes, or run `bin/jobs` | Set to `true` to run the job runner inside the web process, as `docker-compose.yml` already does. Otherwise run `bin/jobs` in a second container with the same volume. Without a job runner, polls never close or post results, link previews never appear, password-reset emails are not sent, and abandoned uploads are never deleted. See [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required). |

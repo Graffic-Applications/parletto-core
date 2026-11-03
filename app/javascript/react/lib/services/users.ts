@@ -20,6 +20,9 @@ export interface User {
   // Words that notify the user like a mention (PCORE-253), lowercase
   notification_keywords?: string[];
   can_create_organization?: boolean;
+  // Two-factor sign-in (PCORE-271), only on the current user
+  two_factor_enabled?: boolean;
+  recovery_codes_remaining?: number;
   created_at: string;
   updated_at: string;
 }
@@ -59,6 +62,24 @@ export const usersService = {
       '/api/v1/users/current',
       data
     ),
+
+  // Two-factor sign-in (PCORE-271). Setup makes a new secret each time.
+  startTwoFactorSetup: () =>
+    api.post<{ secret: string; otpauth_uri: string; qr_svg: string }>(
+      '/api/v1/users/current/two_factor/setup'
+    ),
+
+  enableTwoFactor: (data: { otp_code: string; current_password: string }) =>
+    api.post<{ success: true; recovery_codes: string[] }>(
+      '/api/v1/users/current/two_factor',
+      data
+    ),
+
+  // Takes a current code from the app or a recovery code
+  disableTwoFactor: (data: { otp_code: string }) =>
+    api.delete<{ success: true }>('/api/v1/users/current/two_factor', {
+      body: JSON.stringify(data),
+    }),
 
   // Anonymizes the account and signs out. See User#anonymize!.
   deleteAccount: (data: { current_password: string }) =>

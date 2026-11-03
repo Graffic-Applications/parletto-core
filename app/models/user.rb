@@ -1,4 +1,6 @@
 class User < ApplicationRecord
+  include TwoFactorAuthentication
+
   has_secure_password
 
   # The token is signed, not encrypted, so its payload is readable. Embed the
@@ -182,6 +184,10 @@ class User < ApplicationRecord
         time_zone: nil,
         title: nil,
         pronouns: nil,
+        otp_secret: nil,
+        otp_enabled_at: nil,
+        otp_last_used_at: nil,
+        otp_recovery_code_digests: [],
         deleted_at: Time.current
       )
     end
