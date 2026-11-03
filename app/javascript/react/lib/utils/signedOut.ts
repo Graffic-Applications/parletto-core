@@ -17,6 +17,14 @@ export const UNAUTHORIZED_EVENT = "parletto:unauthorized";
 
 let pending: Promise<boolean> | null = null;
 
+// This device is signing itself out (Logout, deleting the account): its own
+// cable closes too, but that page already goes where it should.
+let signingOut = false;
+
+export const setSigningOut = (value: boolean) => {
+  signingOut = value;
+};
+
 const sessionEnded = async (): Promise<boolean> => {
   try {
     // Plain fetch, so a 401 here does not fire UNAUTHORIZED_EVENT again
@@ -36,15 +44,16 @@ const sessionEnded = async (): Promise<boolean> => {
  * the sign-in page. Calls made while a check is running share it.
  */
 export const confirmSignedOut = (userId: number | null): Promise<boolean> => {
+  if (signingOut) return Promise.resolve(false);
   if (!pending) {
     pending = sessionEnded()
       .then((ended) => {
-        if (ended) {
+        if (ended && !signingOut) {
           // The next person on this browser must not see them (PCORE-236)
           if (userId !== null) clearUserDrafts(userId);
           loadPage(SIGNED_OUT_PATH);
         }
-        return ended;
+        return ended && !signingOut;
       })
       .finally(() => {
         pending = null;

@@ -5,6 +5,7 @@
 import {
   SIGNED_OUT_PATH,
   confirmSignedOut,
+  setSigningOut,
 } from "../../../app/javascript/react/lib/utils/signedOut";
 import { loadPage } from "../../../app/javascript/react/lib/utils/fullPageLoad";
 import { clearUserDrafts } from "../../../app/javascript/react/lib/utils/drafts";
@@ -25,6 +26,7 @@ describe("confirmSignedOut", () => {
     (loadPage as jest.Mock).mockReset();
     (clearUserDrafts as jest.Mock).mockReset();
     global.fetch = fetchMock as unknown as typeof fetch;
+    setSigningOut(false);
   });
 
   it("clears the user's drafts and goes to the sign-in page on a 401", async () => {
@@ -66,5 +68,29 @@ describe("confirmSignedOut", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(loadPage).toHaveBeenCalledTimes(1);
+  });
+
+  // Logout and deleting the account close this device's own cable too; those
+  // pages go to the sign-in page themselves, with their own notice
+  it("leaves a device that is signing itself out alone", async () => {
+    fetchMock.mockResolvedValue({ status: 401 });
+    setSigningOut(true);
+
+    await expect(confirmSignedOut(7)).resolves.toBe(false);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(loadPage).not.toHaveBeenCalled();
+  });
+
+  it("does not redirect when signing out starts during the check", async () => {
+    let answer: (value: { status: number }) => void = () => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const check = confirmSignedOut(7);
+    setSigningOut(true);
+    answer({ status: 401 });
+
+    await expect(check).resolves.toBe(false);
+    expect(loadPage).not.toHaveBeenCalled();
   });
 });

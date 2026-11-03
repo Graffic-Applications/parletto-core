@@ -10,6 +10,7 @@ import { getCSRFToken } from "../../lib/utils/csrf";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { clearUserDrafts } from "../../lib/utils/drafts";
+import { setSigningOut } from "../../lib/utils/signedOut";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
@@ -77,6 +78,7 @@ export const UserSettingsPage: React.FC = () => {
           method="post"
           onSubmit={async (e) => {
             e.preventDefault();
+            setSigningOut(true);
             // The next person on this browser must not see them (PCORE-236)
             if (user) clearUserDrafts(user.id);
             const formData = new FormData();
