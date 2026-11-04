@@ -89,8 +89,23 @@ class OrganizationExportTest < ActiveSupport::TestCase
     ana = export[:members].find { |member| member[:id] == @ana.id }
     assert_equal({ id: @ana.id, name: "Ana", email: "export-ana@example.com", time_zone: "Asia/Tokyo",
                    title: "Backend engineer", pronouns: "she/her", role: "member",
-                   joined_at: @organization.organization_memberships.find_by!(user: @ana).created_at }, ana)
+                   joined_at: @organization.organization_memberships.find_by!(user: @ana).created_at,
+                   two_factor_enabled: false }, ana)
     assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
+  end
+
+  test "members say whether two-factor sign-in is on, never its secrets (PCORE-288)" do
+    @ana.start_two_factor_setup!
+    codes = @ana.enable_two_factor!(ROTP::TOTP.new(@ana.reload.otp_secret).now)
+
+    members = export[:members].index_by { |member| member[:id] }
+    assert_equal true, members[@ana.id][:two_factor_enabled]
+    assert_equal false, members[@user.id][:two_factor_enabled]
+
+    json = export_json
+    assert_not_includes json, @ana.otp_secret
+    codes.each { |code| assert_not_includes json, code }
+    @ana.otp_recovery_code_digests.each { |digest| assert_not_includes json, digest }
   end
 
   test "user groups are listed with their members' ids (PCORE-223)" do

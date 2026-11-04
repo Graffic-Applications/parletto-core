@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   OrganizationMember,
@@ -16,6 +16,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
 import { InviteLinksSection } from "../forms/InviteLinksSection";
 import { GuestBadge } from "../ui/GuestBadge";
+import { TwoFactorBadge, WITHOUT_TWO_FACTOR_FILTER } from "../ui/TwoFactorBadge";
+
+// One string so it can be found in the built bundle
+const WITHOUT_TWO_FACTOR_LABEL = "Without two-factor sign-in";
 
 const ROLE_ORDER: OrganizationRole[] = ["owner", "member", "guest"];
 const ROLE_LABELS: Record<OrganizationRole, string> = {
@@ -32,6 +36,7 @@ const ROLE_BADGE_CLASSES: Record<OrganizationRole, string> = {
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
   const [members, setMembers] = useState<OrganizationMember[]>([]);
@@ -328,6 +333,27 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   };
 
 
+  // Only owners get each member's two-factor status (PCORE-288); the filter
+  // lives in the URL so Settings → Details can link straight to it
+  const showTwoFactor = members.some(
+    (member) => member.two_factor_enabled !== undefined
+  );
+  const withoutTwoFactorOnly =
+    showTwoFactor && searchParams.get("filter") === WITHOUT_TWO_FACTOR_FILTER;
+  const visibleMembers = withoutTwoFactorOnly
+    ? members.filter((member) => !member.two_factor_enabled)
+    : members;
+
+  const setWithoutTwoFactorOnly = (on: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (on) {
+      next.set("filter", WITHOUT_TWO_FACTOR_FILTER);
+    } else {
+      next.delete("filter");
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   if (loading) {
     return (
       <div className="p-6">
@@ -521,10 +547,28 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               your organization. Guests see only the channels they're added to
               and the people in them.
             </p>
+            {showTwoFactor && (
+              <label className="mt-3 inline-flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={withoutTwoFactorOnly}
+                  onChange={(e) => setWithoutTwoFactorOnly(e.target.checked)}
+                  className="h-4 w-4 accent-parletto-plum"
+                />
+                {WITHOUT_TWO_FACTOR_LABEL}
+              </label>
+            )}
+            {withoutTwoFactorOnly && (
+              <p className="text-sm text-gray-500 mt-1" role="status">
+                {visibleMembers.length === 0
+                  ? "Everyone has two-factor sign-in on."
+                  : `${visibleMembers.length} of ${members.length} without two-factor sign-in.`}
+              </p>
+            )}
           </div>
 
           <div className="divide-y divide-gray-200">
-            {members.map((member) => {
+            {visibleMembers.map((member) => {
               const isCurrentUser = user?.id === member.id;
               // Check if current user is an owner by finding their membership
               const currentUserMember = members.find((m) => m.id === user?.id);
@@ -555,6 +599,11 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         {isCurrentUser && (
                           <span className="ml-2 shrink-0 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
                             You
+                          </span>
+                        )}
+                        {member.two_factor_enabled && (
+                          <span className="ml-2 shrink-0 inline-flex">
+                            <TwoFactorBadge />
                           </span>
                         )}
                       </div>

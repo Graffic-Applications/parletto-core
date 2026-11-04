@@ -58,6 +58,9 @@ describe("TwoFactorRequirementSection", () => {
 
   const checkbox = () => container.querySelector("input[type=checkbox]") as HTMLInputElement;
 
+  const linkNamed = (text: string) =>
+    Array.from(container.querySelectorAll("a")).find((a) => a.textContent === text) as HTMLAnchorElement;
+
   const click = async () => {
     await act(async () => {
       checkbox().click();
@@ -94,8 +97,15 @@ describe("TwoFactorRequirementSection", () => {
 
     expect(checkbox().disabled).toBe(true);
     expect(container.textContent).toContain("Turn on two-factor sign-in for your own account first");
-    const link = container.querySelector("a") as HTMLAnchorElement;
+    const link = linkNamed("Settings → About Me");
     expect(link.getAttribute("href")).toBe("/user/settings/about");
+  });
+
+  it("links to the members without two-factor sign-in (PCORE-288)", async () => {
+    await render();
+
+    const link = linkNamed("See who has not set it up yet");
+    expect(link.getAttribute("href")).toBe("/organizations/7/settings/members?filter=without-two-factor");
   });
 
   it("shows the server's error and keeps the setting when saving fails", async () => {

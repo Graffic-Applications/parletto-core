@@ -97,9 +97,10 @@ module Api
         pending_invitations = @organization.pending_invitations.includes(:invited_by)
         share_links = share_invitation_links?
         expired_invitations = @organization.expired_invitations.includes(:invited_by)
+        include_two_factor = current_user.owner_of?(@organization)
 
         render json: {
-          members: members.map { |m| member_json(m, @organization) },
+          members: members.map { |m| member_json(m, @organization, include_two_factor: include_two_factor) },
           pending_invitations: pending_invitations.map { |i| invitation_json(i, include_signup_url: share_links) },
           expired_invitations: expired_invitations.map { |i| invitation_json(i) },
           # For the invite form's guest channel picker (PCORE-264)
@@ -372,13 +373,15 @@ module Api
         }
       end
 
-      def member_json(user, organization)
-        membership = user.organization_membership_for(organization)
+      def member_json(user, organization, include_two_factor: false)
+        # From the preloaded memberships; organization_membership_for would
+        # query once per member
+        membership = user.organization_memberships.find { |m| m.organization_id == organization.id }
         photo_url = if user.photo.attached?
           PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url)
         end
 
-        {
+        json = {
           id: user.id,
           name: user.name,
           email: user.email,
@@ -388,6 +391,10 @@ module Api
           role: membership&.role || "member",
           joined_at: membership&.created_at&.iso8601
         }
+        # For owners, before and after requiring it (PCORE-288). Reads
+        # otp_enabled_at, a users column, so no extra query per member.
+        json[:two_factor_enabled] = user.two_factor_enabled? if include_two_factor
+        json
       end
 
       # The sign-up link carries the invitation token, so it is only sent to

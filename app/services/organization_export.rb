@@ -58,7 +58,9 @@ class OrganizationExport
     @organization.organization_memberships.includes(:user).order(:id).map do |membership|
       user = membership.user
       { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone,
-        title: user.title, pronouns: user.pronouns, role: membership.role, joined_at: membership.created_at }
+        title: user.title, pronouns: user.pronouns, role: membership.role, joined_at: membership.created_at,
+        # Whether it is on, never the secret or recovery codes (PCORE-288)
+        two_factor_enabled: user.two_factor_enabled? }
     end
   end
 
