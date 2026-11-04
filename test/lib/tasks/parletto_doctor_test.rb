@@ -68,7 +68,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_nil error
     assert_match(/\AParletto doctor \(test\)\n/, out)
     assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto::VERSION)}, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
-    %w[Credentials Host Mail Databases Uploads Disk\ space Migrations Integrity Jobs].each do |name|
+    %w[Credentials Host Mail HTTPS Push Databases Uploads Disk\ space Migrations Integrity Jobs].each do |name|
       assert_match(/^OK    #{name} /, out)
     end
     assert_no_match(/^(WARN|FAIL)/, out)
@@ -158,6 +158,75 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_match(/^WARN  Mail +SMTP is not configured/, out)
     assert_no_match(/^FAIL/, out)
     assert_match(/^0 failures, 2 warnings\.$/, out)
+  end
+
+  # PCORE-290
+  test "https: warns in production with DISABLE_SSL=true, OK with SSL enforced or outside production" do
+    result = line(doctor(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true), "HTTPS")
+    assert_equal :warn, result.status
+    assert_equal "HTTPS is not enforced (DISABLE_SSL=true): notifications when Parletto is closed, secure cookies and HSTS are off. " \
+      "Fine on http://localhost; on a server, serve HTTPS and remove DISABLE_SSL (see DEPLOYMENT.md#tls).", result.message
+
+    result = line(doctor(production: true), "HTTPS")
+    assert_equal :ok, result.status
+    assert_equal "HTTPS is enforced, with secure cookies and HSTS.", result.message
+
+    assert_equal :ok, line(doctor(env: SMTP_ENV.merge("DISABLE_SSL" => "true")), "HTTPS").status
+  end
+
+  def with_credentials(credentials, &block)
+    WebPushKeys.reset!
+    Rails.application.credentials.stub(:dig, ->(*keys) { credentials.dig(*keys) }, &block)
+  ensure
+    WebPushKeys.reset!
+  end
+
+  def vapid_credentials
+    pair = OpenSSL::PKey::EC.generate("prime256v1")
+    { web_push: { vapid_public_key: Base64.urlsafe_encode64(pair.public_key.to_octet_string(:uncompressed), padding: false),
+                  vapid_private_key: Base64.urlsafe_encode64(pair.private_key.to_s(2), padding: false) } }
+  end
+
+  test "push: names where the Web Push key comes from" do
+    with_credentials(vapid_credentials) do
+      result = line(doctor, "Push")
+      assert_equal :ok, result.status
+      assert_equal "Web Push key from the web_push credentials.", result.message
+    end
+
+    with_credentials({}) do
+      result = line(doctor, "Push")
+      assert_equal :ok, result.status
+      assert_equal "Web Push key derived from secret_key_base (changing it makes everyone opt in again).", result.message
+    end
+  end
+
+  test "push: a web_push credentials value that is not a valid key fails and exits 1" do
+    mismatched = vapid_credentials.deep_merge(web_push: { vapid_public_key: vapid_credentials.dig(:web_push, :vapid_public_key) })
+
+    with_credentials(mismatched) do
+      result = line(doctor, "Push")
+      assert_equal :fail, result.status
+      assert_equal "The Web Push key could not be built (ArgumentError): fix the web_push credentials or remove them to derive the key.", result.message
+    end
+
+    with_credentials(web_push: { vapid_private_key: "not a key!" }) do
+      out, error = with_migration_context(MIGRATED) { run_task(doctor) }
+      assert_equal 1, error&.status
+      assert_match(/^FAIL  Push +The Web Push key could not be built \(ArgumentError\)/, out)
+    end
+  end
+
+  test "a Compose quick start (no SMTP, no ACTION_MAILER_HOST, DISABLE_SSL=true) warns three times and exits 0" do
+    out, error = with_default_url_options(host: "example.com") do
+      with_migration_context(MIGRATED) { run_task(doctor(env: { "DISABLE_SSL" => "true" }, production: true)) }
+    end
+
+    assert_nil error
+    assert_match(/^WARN  HTTPS +HTTPS is not enforced \(DISABLE_SSL=true\)/, out)
+    assert_match(/^OK    Push +Web Push key /, out)
+    assert_no_match(/^FAIL/, out)
+    assert_match(/^0 failures, 3 warnings\.$/, out)
   end
 
   test "host: localhost is fine outside production" do
