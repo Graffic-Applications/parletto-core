@@ -77,11 +77,14 @@ class AuditEvent < ApplicationRecord
 
   # The audit log filters (PCORE-289): a kind from KINDS and the member who
   # acted, either may be blank. Call on an organization's events, so an actor
-  # from elsewhere matches nothing.
-  scope :filtered, ->(kind: nil, actor_id: nil) {
+  # from elsewhere matches nothing. from and to (PCORE-311) are Dates, whole
+  # days in UTC, both inclusive, either may be nil.
+  scope :filtered, ->(kind: nil, actor_id: nil, from: nil, to: nil) {
     events = all
     events = events.where(action: KINDS.fetch(kind)) if kind.present?
     events = events.where(actor_id: actor_id) if actor_id.present?
+    events = events.where(created_at: from.in_time_zone("UTC").beginning_of_day..) if from
+    events = events.where(created_at: ..to.in_time_zone("UTC").end_of_day) if to
     events
   }
 

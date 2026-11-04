@@ -19,6 +19,44 @@ const channelLabel = (event: AuditEvent) => {
   return event.metadata.private ? `🔒${name}` : `#${name}`;
 };
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// A From or To date (PCORE-311). Typing a year makes the input report 0002,
+// 0020, 0202 first, so only a cleared field or a four-digit year (from 1000)
+// reaches the filter; until then the field keeps what is being typed.
+const DateFilter: React.FC<{
+  id: string;
+  label: string;
+  value: string | undefined;
+  min?: string;
+  max?: string;
+  onChange: (value: string) => void;
+}> = ({ id, label, value, min, max, onChange }) => {
+  const [draft, setDraft] = useState(value ?? "");
+  useEffect(() => setDraft(value ?? ""), [value]);
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="date"
+        value={draft}
+        min={min}
+        max={max}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          if (next === "" || (DATE.test(next) && next >= "1000")) onChange(next);
+        }}
+        className={selectClass}
+      />
+    </div>
+  );
+};
+
 // "expires in 7 days, up to 10 uses" for join_link_created (PCORE-308)
 const joinLinkLimits = (event: AuditEvent) => {
   const expiresIn = event.metadata.expires_in;
@@ -160,6 +198,7 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // People added to or removed from private channels too (PCORE-307),
 // owners deleting other people's messages (PCORE-309), and channels
 // unarchived and invitations rescinded (PCORE-310).
+// From and To narrow it to a date range, as ?from=&to= (PCORE-311).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -167,7 +206,15 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const kindParam = searchParams.get("kind");
   const kind = AUDIT_EVENT_KINDS.find((k) => k.value === kindParam)?.value;
   const actorId = Number(searchParams.get("actor_id")) || undefined;
-  const filtered = Boolean(kind || actorId);
+  // A date from <input type="date">; the API rejects anything else
+  const dateParam = (name: string) => {
+    const value = searchParams.get(name) ?? "";
+    return DATE.test(value) ? value : undefined;
+  };
+  const from = dateParam("from");
+  const to = dateParam("to");
+  const dated = Boolean(from || to);
+  const filtered = Boolean(kind || actorId || dated);
   const [members, setMembers] = useState<OrganizationMember[] | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -175,7 +222,7 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   // Which filters the list shows, so a page that arrives after they change is dropped
-  const filterKey = `${kind ?? ""}:${actorId ?? ""}`;
+  const filterKey = `${kind ?? ""}:${actorId ?? ""}:${from ?? ""}:${to ?? ""}`;
   const currentFilterKey = useRef(filterKey);
   currentFilterKey.current = filterKey;
 
@@ -195,7 +242,7 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
     setNextBefore(null);
     const load = async () => {
       try {
-        const response = await auditEventsService.list({ kind, actorId });
+        const response = await auditEventsService.list({ kind, actorId, from, to });
         if (cancelled) return;
         setEvents(response.audit_events);
         setNextBefore(response.has_more ? response.next_before : null);
@@ -211,14 +258,17 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [organizationId, kind, actorId]);
+  }, [organizationId, kind, actorId, from, to]);
 
   const loadOlder = async () => {
     if (!nextBefore || loadingOlder) return;
     const requestedFor = filterKey;
     setLoadingOlder(true);
     try {
-      const response = await auditEventsService.list({ kind, actorId }, nextBefore);
+      const response = await auditEventsService.list(
+        { kind, actorId, from, to },
+        nextBefore
+      );
       if (currentFilterKey.current !== requestedFor) return;
       setEvents((current) => {
         const seen = new Set(current.map((e) => e.id));
@@ -235,7 +285,10 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
     }
   };
 
-  const setFilter = (name: "kind" | "actor_id", value: string) => {
+  const setFilter = (
+    name: "kind" | "actor_id" | "from" | "to",
+    value: string
+  ) => {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -317,9 +370,23 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
               {actorMissing && <option value={actorId}>Former member</option>}
             </select>
           </div>
+          <DateFilter
+            id="audit-log-from"
+            label="From"
+            value={from}
+            max={to}
+            onChange={(value) => setFilter("from", value)}
+          />
+          <DateFilter
+            id="audit-log-to"
+            label="To"
+            value={to}
+            min={from}
+            onChange={(value) => setFilter("to", value)}
+          />
           <div className="flex items-end">
             <Button asChild variant="outline">
-              <a href={auditEventsCsvUrl({ kind, actorId })} download>
+              <a href={auditEventsCsvUrl({ kind, actorId, from, to })} download>
                 Download CSV
               </a>
             </Button>
@@ -331,7 +398,11 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
             <p className="px-6 py-4 text-sm text-gray-600">Loading...</p>
           ) : events.length === 0 && !loadError ? (
             <p className="px-6 py-4 text-sm text-gray-500">
-              {filtered ? "No events of this kind yet." : "Nothing has happened yet."}
+              {dated
+                ? "No events in this range."
+                : filtered
+                  ? "No events of this kind yet."
+                  : "Nothing has happened yet."}
             </p>
           ) : (
             <ul className="divide-y divide-gray-200" aria-label="Audit log">

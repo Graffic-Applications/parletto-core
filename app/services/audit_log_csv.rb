@@ -1,6 +1,7 @@
 # PCORE-291: Organization Settings → Audit log → "Download CSV", the owner's
-# copy of the audit log with the page's filters (kind, actor_id; PCORE-289)
-# applied. Newest first, at most MAX_ROWS rows.
+# copy of the audit log with the page's filters (kind, actor_id; PCORE-289;
+# from and to Dates, whole days in UTC; PCORE-311) applied. Newest first, at
+# most MAX_ROWS rows.
 #
 # Columns hold the raw action key, not the sentence the page shows: the labels
 # live in the page (describeAuditEvent). Events are read BATCH_SIZE at a time
@@ -24,11 +25,13 @@ class AuditLogCsv
   # carriage return can too, after the spreadsheet trims them
   FORMULA_START = /\A[=+\-@\t\r]/
 
-  def initialize(organization:, exported_by:, kind: nil, actor_id: nil)
+  def initialize(organization:, exported_by:, kind: nil, actor_id: nil, from: nil, to: nil)
     @organization = organization
     @exported_by = exported_by
     @kind = kind
     @actor_id = actor_id
+    @from = from
+    @to = to
   end
 
   def filename
@@ -78,12 +81,14 @@ class AuditLogCsv
     filters = {}
     filters[:kind] = @kind if @kind.present?
     filters[:actor_id] = @actor_id.to_i if @actor_id.present?
+    filters[:from] = @from.iso8601 if @from
+    filters[:to] = @to.iso8601 if @to
     AuditEvent.record!(organization: @organization, actor: @exported_by, action: "audit_log_exported",
       metadata: { format: "csv", rows: rows, filters: filters })
   end
 
   def each_event
-    events = @organization.audit_events.filtered(kind: @kind, actor_id: @actor_id)
+    events = @organization.audit_events.filtered(kind: @kind, actor_id: @actor_id, from: @from, to: @to)
       .newest_first.includes(:actor, :target)
     remaining = MAX_ROWS
     batch = events.limit([ BATCH_SIZE, remaining ].min).to_a
