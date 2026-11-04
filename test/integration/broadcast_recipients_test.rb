@@ -172,6 +172,9 @@ class BroadcastRecipientsTest < ActionDispatch::IntegrationTest
 
   test "thread replies in public channels still reach participants who are not channel members" do
     root = post_message(@public_channel)
+    # The outsider replied while still a member (PCORE-304: writing in the
+    # thread is what makes a participant)
+    Message.create!(user: @outsider, channel: @public_channel, thread_root: root, content: "earlier")
     ThreadParticipation.create!(user: @outsider, root_message: root, muted: false)
 
     deliveries = record_deliveries do

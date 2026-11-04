@@ -119,9 +119,17 @@ class ThreadReplyService
     # Participants who have since left a private channel or DM (or the organization) get nothing
     recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
 
+    # Who wrote in the thread before this reply (PCORE-304). A participation
+    # row alone, like the one every channel member gets below for the badge,
+    # leaves a member to the count-only update below, as Web Push does,
+    # unless this reply mentions them.
+    author_ids = ThreadParticipants.author_ids(@message)
+
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
       next unless recipient_ids.include?(tp.user_id)
+      next unless tp.user_id == @message.user_id || author_ids.include?(tp.user_id) ||
+        mentioned_user_ids.include?(tp.user_id)
 
       notified_user_ids << tp.user_id
 
