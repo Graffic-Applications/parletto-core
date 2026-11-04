@@ -2,7 +2,7 @@
 
 **Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
 
-A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread, react, and edit or delete its own messages.
+A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read one channel, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread, react, and edit or delete its own messages.
 
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
@@ -96,6 +96,31 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ```
 
 `kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads.
+
+### Read one channel
+
+`GET /api/v1/channels/:id` returns one channel or DM the bot is in, as [the list](#list-the-bots-channels) shows it, plus `member_count`: how many are in it, the bot included. Use it to check where a message will go before posting, without listing every channel. Messages are not included; [read them](#read-messages) separately. An archived channel, a channel the bot isn't in (public ones included) and another organization's channel are a `404` with `{"success":false,"errors":["Resource not found"]}`, the same as a missing one. Each call counts as one read.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/1"
+```
+
+```json
+{
+  "channel": {
+    "id": 1,
+    "name": "deploys",
+    "description": "Where deploys are announced",
+    "kind": "private_channel",
+    "only_owners_can_post": false,
+    "organization_id": 1,
+    "archived": false,
+    …
+    "member_count": 4
+  }
+}
+```
 
 ### List a channel's members
 
@@ -476,7 +501,7 @@ The status says what went wrong; the messages are for people and may change.
 | `403` | An endpoint bots can't use | `["Bots can't use this endpoint"]` |
 | `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
-| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
+| `404` | A channel the bot isn't in, an archived channel when [reading one channel](#read-one-channel), or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
 | `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
 | `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
 | `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |

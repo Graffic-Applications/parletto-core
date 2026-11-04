@@ -15,7 +15,8 @@ module Api
       BOT_ACTIONS = {
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
-        "api/v1/channels" => %w[index members],
+        # show (PCORE-319) reads one channel the bot is in, without messages
+        "api/v1/channels" => %w[index show members],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction
         "api/v1/messages" => %w[index show thread create update destroy replies reactions destroy_reaction]
