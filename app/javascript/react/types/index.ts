@@ -417,7 +417,10 @@ export type AuditEventAction =
   | "join_link_revoked"
   // PCORE-307
   | "channel_member_added"
-  | "channel_member_removed";
+  | "channel_member_removed"
+  // PCORE-310
+  | "channel_unarchived"
+  | "member_invitation_rescinded";
 
 export interface AuditEvent {
   id: number;

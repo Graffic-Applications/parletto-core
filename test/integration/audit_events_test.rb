@@ -51,6 +51,43 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # PCORE-310
+  test "rescinding a pending invitation writes member_invitation_rescinded with the email, through the API and the settings page" do
+    log_in_as @user
+    [
+      ->(invitation) { delete rescind_invitation_api_v1_organization_path(@organization, invitation_id: invitation.id), as: :json },
+      ->(invitation) { delete organization_organization_settings_rescind_invitation_path(@organization, invitation_id: invitation.id) }
+    ].each do |rescind|
+      invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @member, email: "alice@example.com")
+      assert_difference -> { @organization.audit_events.count }, 1 do
+        rescind.call(invitation)
+      end
+      assert_equal [ "member_invitation_rescinded", @user, nil ], [ last_event.action, last_event.actor, last_event.target_type ]
+      assert_equal({ "email" => "alice@example.com", "role" => "member" }, last_event.metadata)
+      assert_nil last_event.target_name
+      assert_not OrganizationInvitation.exists?(invitation.id)
+    end
+    assert_includes @organization.audit_events.filtered(kind: "membership").pluck(:action), "member_invitation_rescinded"
+  end
+
+  test "rescinding an accepted invitation, or as a member, writes nothing" do
+    invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: @outsider.email)
+    @created_objects << invitation
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      delete rescind_invitation_api_v1_organization_path(@organization, invitation_id: invitation.id), as: :json
+    end
+    assert_response :forbidden
+
+    invitation.update!(accepted_at: Time.current)
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      delete rescind_invitation_api_v1_organization_path(@organization, invitation_id: invitation.id), as: :json
+      delete organization_organization_settings_rescind_invitation_path(@organization, invitation_id: invitation.id)
+    end
+    assert OrganizationInvitation.exists?(invitation.id)
+  end
+
   test "leaving writes member_left" do
     log_in_as @member
     assert_one_event("member_left", actor: @member, target: @member) do
@@ -177,6 +214,36 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { AuditEvent.count } do
       post create_dm_api_v1_channels_path, params: { member_ids: [ @member.id ] }, as: :json
     end
+  end
+
+  # PCORE-310
+  test "unarchiving an archived channel writes channel_unarchived with the channel as target" do
+    channel = create_channel("old-project")
+    channel.update!(archived_at: 1.day.ago)
+    log_in_as @user
+    assert_one_event("channel_unarchived", actor: @user, target: channel, metadata: { name: "old-project", private: false }) do
+      patch unarchive_api_v1_channel_path(channel), as: :json
+    end
+    assert_response :success
+    assert_equal "old-project", last_event.target_name
+    assert_includes @organization.audit_events.filtered(kind: "channels").pluck(:action), "channel_unarchived"
+  end
+
+  test "unarchiving a channel that is not archived, or without permission, writes nothing" do
+    channel = create_channel("old-project")
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      patch unarchive_api_v1_channel_path(channel), as: :json
+    end
+    assert_response :unprocessable_entity
+
+    channel.update!(archived_at: 1.day.ago)
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      patch unarchive_api_v1_channel_path(channel), as: :json
+    end
+    assert_response :forbidden
+    assert channel.reload.archived?
   end
 
   # Private channel membership (PCORE-307)

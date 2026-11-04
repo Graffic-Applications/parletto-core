@@ -161,7 +161,7 @@ module Api
           }, status: :unprocessable_entity
         end
 
-        if invitation.destroy
+        if rescind_invitation_with_event(invitation, actor: current_user)
           render json: {
             success: true,
             message: "Invitation to #{email} has been rescinded."

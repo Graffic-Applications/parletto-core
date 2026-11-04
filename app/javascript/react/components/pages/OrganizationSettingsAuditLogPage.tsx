@@ -129,6 +129,11 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       if (event.action === "channel_member_added") return `added ${user} to ${channel}`;
       return event.metadata.self ? `left ${channel}` : `removed ${user} from ${channel}`;
     }
+    // PCORE-310
+    case "channel_unarchived":
+      return `unarchived ${channelLabel(event)}`;
+    case "member_invitation_rescinded":
+      return `rescinded the invitation for ${event.metadata.email ?? "someone"}`;
     default:
       return event.action;
   }
@@ -143,7 +148,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
 // same filters (PCORE-291) and is itself logged (PCORE-303), as are invite
 // links created and revoked (PCORE-308).
-// People added to or removed from private channels too (PCORE-307).
+// People added to or removed from private channels too (PCORE-307), and
+// channels unarchived and invitations rescinded (PCORE-310).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
