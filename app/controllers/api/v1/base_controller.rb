@@ -20,10 +20,26 @@ module Api
         "api/v1/messages" => %w[index show thread create update destroy replies reactions]
       }.freeze
 
+      # Retries (PCORE-316): a bot's POST with an Idempotency-Key is answered
+      # once; a repeat within 24 h gets the first response back without
+      # creating anything or counting against the write limit. Prepended
+      # before authenticate_bot is, so it runs right after it and before the
+      # rate limits.
+      IDEMPOTENT_ACTIONS = {
+        "api/v1/messages" => %w[create replies reactions]
+      }.freeze
+      IDEMPOTENCY_KEY_MAX_LENGTH = 255
+      IDEMPOTENCY_WINDOW = 24.hours
+      # How long a request holds its key while it runs, in case the process
+      # dies before it can let go
+      IDEMPOTENCY_CLAIM_WINDOW = 1.minute
+
+      prepend_around_action :idempotent_request, if: -> { current_bot && idempotency_key }
+
       # X-RateLimit-* headers (PCORE-317) on every response to a valid bot
       # token for an action it may use. Prepended before authenticate_bot is,
       # so it runs right after it and wraps the rate limits and everything
-      # else: a 429, an error and an answer that skips the rate limits all get
+      # else: a 429, an error and an idempotent replay, which skips the rate limits, all get
       # them, from the counters as they stand after the request.
       prepend_around_action :bot_rate_limit_headers, if: :current_bot
 
@@ -113,6 +129,60 @@ module Api
         response.set_header("X-RateLimit-Limit", limit.to_s)
         response.set_header("X-RateLimit-Remaining", [ limit - count, 0 ].max.to_s)
         response.set_header("X-RateLimit-Reset", reset.to_s)
+      end
+
+      # A blank header counts as none
+      def idempotency_key
+        return @idempotency_key if defined?(@idempotency_key)
+
+        @idempotency_key = (request.headers["Idempotency-Key"].presence if request.post? &&
+          IDEMPOTENT_ACTIONS.fetch(controller_path, []).include?(action_name))
+      end
+
+      def idempotent_request
+        if idempotency_key.length > IDEMPOTENCY_KEY_MAX_LENGTH
+          return render json: { errors: [ "Idempotency-Key must be at most #{IDEMPOTENCY_KEY_MAX_LENGTH} characters" ] },
+            status: :bad_request
+        end
+
+        # The key is hashed so any characters fit; the fingerprint tells a
+        # retry from a different request under the same key
+        cache_key = "idempotency:api/v1/bots:#{current_bot.id}:#{Digest::SHA256.hexdigest(idempotency_key)}"
+        fingerprint = Digest::SHA256.hexdigest([ request.method, request.path, request.raw_post ].join("\n"))
+        claim = { fingerprint: fingerprint, status: nil, body: nil }
+
+        until Rails.cache.write(cache_key, claim, unless_exist: true, expires_in: IDEMPOTENCY_CLAIM_WINDOW)
+          stored = Rails.cache.read(cache_key)
+          # Gone between the write and the read: it expired or its request
+          # failed, so claim it again
+          next unless stored
+
+          if stored[:fingerprint] != fingerprint
+            return render json: { errors: [ "Idempotency-Key reused with a different request" ] }, status: :unprocessable_entity
+          end
+
+          # The first request is still running: retrying later gets its response
+          unless stored[:status]
+            return render json: { errors: [ "A request with this Idempotency-Key is in progress" ] }, status: :conflict
+          end
+
+          response.set_header("Idempotent-Replayed", "true")
+          return render body: stored[:body], status: stored[:status], content_type: "application/json"
+        end
+
+        begin
+          yield
+        rescue Exception
+          Rails.cache.delete(cache_key)
+          raise
+        end
+
+        # A rate-limited or failed request didn't happen, so a retry runs it
+        if response.status == 429 || response.status >= 500
+          Rails.cache.delete(cache_key)
+        else
+          Rails.cache.write(cache_key, claim.merge(status: response.status, body: response.body), expires_in: IDEMPOTENCY_WINDOW)
+        end
       end
 
       # Counted only on a miss, so a valid token is never held back by it
