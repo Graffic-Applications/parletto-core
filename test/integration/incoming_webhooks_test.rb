@@ -84,6 +84,61 @@ class IncomingWebhooksTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # PCORE-293
+  test "creating a webhook records one audit event with its name and channel but not its URL" do
+    log_in_as @user
+
+    assert_difference -> { @organization.audit_events.count }, 1 do
+      post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: "CI", channel_id: @channel.id } }, as: :json
+    end
+    assert_response :created
+    url = response.parsed_body.dig("incoming_webhook", "url")
+    webhook = IncomingWebhook.find(response.parsed_body.dig("incoming_webhook", "id"))
+
+    event = @organization.audit_events.sole
+    assert_equal "incoming_webhook_created", event.action
+    assert_equal @user, event.actor
+    assert_equal webhook, event.target
+    assert_equal({ "name" => "CI", "channel_name" => "deploys" }, event.metadata)
+    token = url[%r{/hooks/(.+)\z}, 1]
+    [ url, token, "/hooks/", webhook.token_digest ].each { |secret| assert_not_includes event.metadata.to_json, secret }
+  end
+
+  test "a failed create records no audit event" do
+    log_in_as @user
+    other = create_channel("not-joined")
+
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: " ", channel_id: @channel.id } }, as: :json
+      assert_response :unprocessable_entity
+      post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: "X", channel_id: other.id } }, as: :json
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "revoking a webhook records one audit event with its name and channel" do
+    log_in_as @user
+
+    assert_difference -> { @organization.audit_events.where(action: "incoming_webhook_deleted").count }, 1 do
+      delete "/api/v1/incoming_webhooks/#{@webhook.id}", as: :json
+    end
+    assert_response :success
+
+    event = @organization.audit_events.sole
+    assert_equal @user, event.actor
+    assert_equal [ "IncomingWebhook", @webhook.id ], [ event.target_type, event.target_id ]
+    assert_equal({ "name" => "Deploy bot", "channel_name" => "deploys" }, event.metadata)
+    assert_not_includes event.metadata.to_json, @token
+  end
+
+  test "members and other organizations' owners record nothing" do
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/incoming_webhooks", params: { incoming_webhook: { name: "X", channel_id: @channel.id } }, as: :json
+      delete "/api/v1/incoming_webhooks/#{@webhook.id}", as: :json
+    end
+  end
+
   test "members can't list, create or revoke webhooks" do
     log_in_as @member
 

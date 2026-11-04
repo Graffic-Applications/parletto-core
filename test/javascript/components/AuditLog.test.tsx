@@ -71,6 +71,12 @@ describe("describeAuditEvent", () => {
     [{ action: "two_factor_enabled", target: null, metadata: {} }, "turned on two-factor sign-in"],
     [{ action: "two_factor_disabled", target: null, metadata: {} }, "turned off two-factor sign-in"],
     [{ action: "password_changed", target: null, metadata: {} }, "changed their password"],
+    // PCORE-293
+    [{ action: "incoming_webhook_created", metadata: { name: "CI", channel_name: "deploys" } }, "created the incoming webhook CI for #deploys"],
+    [{ action: "incoming_webhook_deleted", metadata: { name: "CI", channel_name: "deploys" } }, "deleted the incoming webhook CI for #deploys"],
+    [{ action: "incoming_webhook_deleted", metadata: { name: "CI" } }, "deleted the incoming webhook CI"],
+    [{ action: "organization_exported", target: null, metadata: {} }, "exported the organization"],
+    [{ action: "organization_imported", target: null, metadata: {} }, "imported data into the organization"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

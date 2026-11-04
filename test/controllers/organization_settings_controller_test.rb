@@ -54,10 +54,27 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[audit_events bots channels custom_emojis members messages organization sidebar_sections user_groups], body.keys.sort
   end
 
+  # PCORE-293
+  test "downloading the export records one audit event that is not in the export itself" do
+    assert_difference -> { @organization.audit_events.count }, 1 do
+      get organization_organization_settings_export_path(@organization)
+    end
+    assert_response :success
+
+    event = @organization.audit_events.sole
+    assert_equal "organization_exported", event.action
+    assert_equal @user, event.actor
+    assert_nil event.target
+    assert_equal({ "format" => "json" }, event.metadata)
+    assert_empty JSON.parse(response.body)["audit_events"]
+  end
+
   test "a member who is not an owner can't download the export" do
     log_in_as(@user2)
 
-    get organization_organization_settings_export_path(@organization)
+    assert_no_difference -> { AuditEvent.count } do
+      get organization_organization_settings_export_path(@organization)
+    end
     assert_redirected_to channels_path
 
     get organization_organization_settings_export_path(@organization), as: :json
