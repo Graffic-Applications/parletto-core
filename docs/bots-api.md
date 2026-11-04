@@ -501,7 +501,7 @@ The status says what went wrong; the messages are for people and may change.
 | `403` | An endpoint bots can't use | `["Bots can't use this endpoint"]` |
 | `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
-| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
+| `404` | A channel the bot isn't in, an archived channel when [reading one channel](#read-one-channel), or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
 | `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
 | `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
 | `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |

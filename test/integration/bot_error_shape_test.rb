@@ -60,7 +60,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :unauthorized, [ "Invalid or revoked bot token" ]
 
     # 403: an endpoint bots can't use
-    get "/api/v1/channels/#{@channel.id}", headers: auth, as: :json
+    patch "/api/v1/channels/#{@channel.id}", headers: auth, as: :json
     assert_error_shape :forbidden, [ "Bots can't use this endpoint" ]
 
     # 403: someone else's message
@@ -76,6 +76,11 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     # 404: a channel the bot isn't in, a missing message
     get messages_path(@other_channel), headers: auth, as: :json
     assert_error_shape :not_found
+    # Reading one channel (PCORE-319) the bot isn't in, or a missing one
+    get "/api/v1/channels/#{@other_channel.id}", headers: auth, as: :json
+    assert_error_shape :not_found, [ "Resource not found" ]
+    get "/api/v1/channels/0", headers: auth, as: :json
+    assert_error_shape :not_found, [ "Resource not found" ]
     get "#{messages_path}/0", headers: auth, as: :json
     assert_error_shape :not_found
 
