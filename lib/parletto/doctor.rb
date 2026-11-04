@@ -38,7 +38,7 @@ module Parletto
     end
 
     def results
-      @results ||= %i[version credentials host mail storage database jobs].flat_map do |check|
+      @results ||= %i[version credentials host mail push storage database jobs].flat_map do |check|
         Array(send(:"check_#{check}"))
       rescue StandardError => e
         result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
@@ -141,6 +141,33 @@ module Parletto
       else
         result(:ok, "Mail", "SMTP server #{server}, sending from #{smtp.from_address}.")
       end
+    end
+
+    # Web Push (PCORE-285) needs HTTPS: browsers only offer push on a secure
+    # origin. Same switch as config/environments/production.rb (PCORE-290).
+    def check_push
+      [ check_https, check_web_push_key ]
+    end
+
+    def check_https
+      if @production && @env["DISABLE_SSL"] == "true"
+        result(:warn, "HTTPS", "HTTPS is not enforced (DISABLE_SSL=true): notifications when Parletto is closed, secure cookies and HSTS are off. Fine on http://localhost; on a server, serve HTTPS and remove DISABLE_SSL (see DEPLOYMENT.md#tls).")
+      else
+        result(:ok, "HTTPS", @production ? "HTTPS is enforced, with secure cookies and HSTS." : "Not checked outside production.")
+      end
+    end
+
+    # Builds the key the way the app does (WebPushKeys.public_key), so a bad
+    # credentials value fails here rather than when someone turns on push.
+    def check_web_push_key
+      WebPushKeys.public_key
+      if Rails.application.credentials.dig(:web_push, :vapid_private_key).present?
+        result(:ok, "Push", "Web Push key from the web_push credentials.")
+      else
+        result(:ok, "Push", "Web Push key derived from secret_key_base (changing it makes everyone opt in again).")
+      end
+    rescue StandardError => e
+      result(:fail, "Push", "The Web Push key could not be built (#{e.class}): fix the web_push credentials or remove them to derive the key.")
     end
 
     def check_storage
