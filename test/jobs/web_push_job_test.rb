@@ -89,6 +89,84 @@ class WebPushJobTest < ActiveSupport::TestCase
       push_payload(pushes.sole)["url"]
   end
 
+  test "a thread reply pushes to the root's author, per thread and linking to the thread" do
+    root = post("<div>Release notes</div>", user: @ana)
+
+    pushes = deliver { reply(root, "<div>Looks good</div>") }
+
+    reply_message = Message.where(thread_root_id: root.id).last
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    assert_equal({
+      "title" => "launch",
+      "body" => "Pat Author: Looks good",
+      "tag" => "thread-#{root.id}",
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}"
+    }, push_payload(pushes.sole))
+  end
+
+  test "a thread reply pushes to earlier repliers, not to members who only got a participation for the badge" do
+    root = post("<div>Release notes</div>")
+    reply(root, "<div>On it</div>", user: @ben)
+    # The first reply gave every channel member an unmuted participation
+    assert ThreadParticipation.exists?(user: @ana, root_message: root, muted: false)
+
+    pushes = deliver { reply(root, "<div>Thanks</div>") }
+
+    assert_equal [ @ben_device.endpoint ], pushes.map(&:url)
+  end
+
+  test "a reply deleted since doesn't make its author a participant" do
+    root = post("<div>Release notes</div>")
+    reply(root, "<div>On it</div>", user: @ben)
+    Message.where(thread_root_id: root.id, user: @ben).update_all(deleted_at: Time.current)
+
+    assert_empty deliver { reply(root, "<div>Thanks</div>") }
+  end
+
+  test "a participant who muted the thread gets no push for a reply" do
+    root = post("<div>Release notes</div>", user: @ana)
+    ThreadParticipation.find_or_create_by!(user: @ana, root_message: root).update!(muted: true)
+
+    assert_empty deliver { reply(root, "<div>Looks good</div>") }
+  end
+
+  test "a participant's channel notification level doesn't stop a thread push" do
+    root = post("<div>Release notes</div>", user: @ana)
+    membership = @ana.channel_memberships.find_by(channel: @channel)
+
+    %w[mentions muted].each do |level|
+      membership.update!(notification_level: level)
+      assert_equal [ @ana_device.endpoint ], deliver { reply(root, "<div>#{level}</div>") }.map(&:url), level
+    end
+  end
+
+  test "the reply's author and a participant with Parletto open get no push" do
+    root = post("<div>Release notes</div>", user: @ana)
+    reply(root, "<div>On it</div>", user: @ben)
+    Presence.connect(@organization.id, @ben.id, "ben-tab")
+
+    assert_empty deliver { reply(root, "<div>Adding one more</div>", user: @ana) }
+  end
+
+  test "a mentioned participant gets one push, not two" do
+    root = post("<div>Release notes</div>", user: @ana)
+
+    pushes = deliver { reply(root, "<div>#{chip('@Ana Member')} have a look</div>") }
+
+    assert Mention.exists?(user: @ana)
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+  end
+
+  test "a reply in a DM thread pushes once to the other member" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    root = post("<div>Got a minute?</div>", channel: dm, user: @ana)
+
+    pushes = deliver { reply(root, "<div>Sure</div>") }
+
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    assert_equal "thread-#{root.id}", push_payload(pushes.sole)["tag"]
+  end
+
   test "a plain channel message pushes to nobody" do
     assert_no_enqueued_jobs(only: WebPushJob) { post("<div>Morning all</div>") }
   end
@@ -249,8 +327,10 @@ class WebPushJobTest < ActiveSupport::TestCase
 
   private
 
-  # Runs the block and then the WebPushJobs it enqueued, recording pushes
+  # Runs the block and then the WebPushJobs it enqueued, recording pushes.
+  # Those enqueued before it, by the messages a test starts with, are dropped.
   def deliver(status: 201)
+    clear_enqueued_jobs
     capture_pushes(status: status) do
       yield
       perform_enqueued_jobs(only: WebPushJob)
@@ -264,12 +344,12 @@ class WebPushJobTest < ActiveSupport::TestCase
     user
   end
 
-  def post(content, channel: @channel)
-    MessageCreationService.create(params: { content: content }, user: @user, channel: channel, organization: @organization)
+  def post(content, channel: @channel, user: @user)
+    MessageCreationService.create(params: { content: content }, user: user, channel: channel, organization: @organization)
   end
 
-  def reply(root, content)
-    ThreadReplyService.create(message: Message.new(content: content), user: @user, channel: @channel,
+  def reply(root, content, user: @user)
+    ThreadReplyService.create(message: Message.new(content: content), user: user, channel: root.channel,
       root_message: root, organization: @organization)
   end
 
