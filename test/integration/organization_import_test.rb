@@ -378,6 +378,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
     event = @target.audit_events.sole
     assert_equal "organization_imported", event.action
+    # Not a rename or an icon change (PCORE-312)
+    assert_not @target.audit_events.exists?(action: %w[organization_renamed organization_icon_changed])
     assert_equal OrganizationImport::PLACEHOLDER_NAME, event.actor.name
     assert_nil event.target
     assert_equal({ "format" => "json", "by" => "operator", "users_created" => 1, "channels_created" => 3,

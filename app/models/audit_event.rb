@@ -9,9 +9,10 @@
 # exported or imported (PCORE-293), the audit log itself downloaded as CSV
 # (PCORE-303), invite links created and revoked (PCORE-308), people added
 # to or removed from private channels (PCORE-307), owners deleting other
-# people's messages (PCORE-309) and channels unarchived and invitations
-# rescinded (PCORE-310), and channels renamed or made owners-only for
-# posting (PCORE-314). Owners read it in Organization Settings → Audit log.
+# people's messages (PCORE-309), channels unarchived and invitations
+# rescinded (PCORE-310), the organization renamed or its icon changed
+# (PCORE-312) and channels renamed or made owners-only for posting
+# (PCORE-314). Owners read it in Organization Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -50,6 +51,8 @@ class AuditEvent < ApplicationRecord
     message_deleted_by_owner
     channel_unarchived
     member_invitation_rescinded
+    organization_renamed
+    organization_icon_changed
     channel_updated
   ].freeze
 
@@ -60,7 +63,7 @@ class AuditEvent < ApplicationRecord
     "channels" => %w[channel_created channel_archived channel_deleted channel_member_added channel_member_removed message_deleted_by_owner channel_unarchived channel_updated].freeze,
     "security" => %w[two_factor_required two_factor_requirement_removed two_factor_enabled two_factor_disabled password_changed].freeze,
     "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted incoming_webhook_created incoming_webhook_deleted].freeze,
-    "settings" => %w[message_retention_changed welcome_message_changed organization_exported organization_imported audit_log_exported].freeze
+    "settings" => %w[message_retention_changed welcome_message_changed organization_exported organization_imported audit_log_exported organization_renamed organization_icon_changed].freeze
   }.freeze
 
   belongs_to :organization

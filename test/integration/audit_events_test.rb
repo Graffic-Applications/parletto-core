@@ -23,7 +23,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     event = last_event
     assert_equal action, event.action
     assert_equal actor, event.actor
-    assert_equal target, event.target
+    target.nil? ? assert_nil(event.target) : assert_equal(target, event.target)
     assert_equal metadata.stringify_keys, event.metadata.slice(*metadata.keys.map(&:to_s))
   end
 
@@ -430,6 +430,75 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: @user, user: @member)
     assert_includes @organization.audit_events.filtered(kind: "channels").pluck(:action), "channel_member_added"
     assert_empty @organization.audit_events.filtered(kind: "membership").where(action: "channel_member_added")
+  end
+
+  # Settings: the organization's name and icon (PCORE-312)
+
+  def rename_organization(name)
+    patch organization_organization_settings_details_path(@organization), params: { organization: { name: name } }, as: :json
+  end
+
+  test "renaming the organization writes organization_renamed with from and to, and the same name writes nothing" do
+    log_in_as @user
+    assert_one_event("organization_renamed", actor: @user, target: nil, metadata: { from: "Audit Org", to: "Audit Org Renamed" }) do
+      rename_organization("Audit Org Renamed")
+    end
+    assert_response :success
+    assert_equal "Audit Org Renamed", @organization.reload.name
+    assert_includes AuditEvent::KINDS["settings"], "organization_renamed"
+
+    assert_no_difference -> { @organization.audit_events.count } do
+      rename_organization("Audit Org Renamed")
+    end
+    assert_response :success
+
+    # A rejected name changes nothing and writes nothing
+    assert_no_difference -> { @organization.audit_events.count } do
+      rename_organization("")
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test "a member's rename is refused and writes nothing" do
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      rename_organization("Taken Over")
+    end
+    assert_response :forbidden
+    assert_equal "Audit Org", @organization.reload.name
+  end
+
+  test "uploading an icon writes organization_icon_changed without the file, through the API and the settings page" do
+    log_in_as @user
+    assert_one_event("organization_icon_changed", actor: @user, target: nil, metadata: { removed: false }) do
+      post "/api/v1/organizations/#{@organization.id}/icon",
+        params: { icon: fixture_file_upload("avatar.png", "image/png") }, headers: { "Accept" => "application/json" }
+    end
+    assert_response :success
+    assert_equal({ "removed" => false }, last_event.metadata)
+
+    assert_one_event("organization_icon_changed", actor: @user, target: nil, metadata: { removed: false }) do
+      post organization_organization_settings_icon_upload_path(@organization),
+        params: { icon: fixture_file_upload("avatar.png", "image/png") }, headers: { "Accept" => "application/json" }
+    end
+    assert_response :success
+    assert_not_includes last_event.metadata.to_json, "avatar"
+    assert_includes AuditEvent::KINDS["settings"], "organization_icon_changed"
+  end
+
+  test "a member's icon upload, or one without a file, writes nothing" do
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/organizations/#{@organization.id}/icon",
+        params: { icon: fixture_file_upload("avatar.png", "image/png") }, headers: { "Accept" => "application/json" }
+    end
+    assert_response :forbidden
+
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/organizations/#{@organization.id}/icon", headers: { "Accept" => "application/json" }
+    end
+    assert_response :unprocessable_entity
   end
 
   # Reading
