@@ -3,8 +3,12 @@ module Api
     # The audit log of the current organization (PCORE-233), owners only.
     # Newest first, PAGE_SIZE at a time; pass next_before as before for older ones.
     # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289).
+    # /api/v1/audit_events.csv is the whole filtered log as a download
+    # (PCORE-291, see AuditLogCsv), for the session only: bots get 403.
     class AuditEventsController < BaseController
       PAGE_SIZE = 50
+
+      skip_before_action :ensure_json_request, if: -> { request.format.csv? }
 
       before_action :require_login
       before_action :require_organization
@@ -16,6 +20,7 @@ module Api
         if kind && !AuditEvent::KINDS.key?(kind)
           return render(json: { error: "Unknown kind" }, status: :unprocessable_entity)
         end
+        return send_csv(kind) if request.format.csv?
 
         # Filtered by kind and actor (PCORE-289); next_before pages within that
         events = current_organization.audit_events
@@ -73,19 +78,22 @@ module Api
         }
       end
 
-      # Users are anonymized rather than deleted, so a deleted user shows as
-      # "Deleted user". Channels show the name they had when the event happened.
       def target_json(event)
         return nil unless event.target_type
 
-        name = case event.target
-        when User then event.target.name
-        when Channel then event.metadata["name"] || event.target.name
-        when Bot then event.metadata["name"] || event.target.name
-        # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
-        else event.metadata["name"]
-        end
-        { type: event.target_type, id: event.target_id, name: name }
+        { type: event.target_type, id: event.target_id, name: event.target_name }
+      end
+
+      # The whole filtered log as CSV (PCORE-291), streamed. Last-Modified
+      # keeps Rack::ETag from reading it all first to hash it.
+      def send_csv(kind)
+        csv = AuditLogCsv.new(organization: current_organization, kind: kind, actor_id: params[:actor_id].presence)
+        headers["Content-Type"] = "text/csv; charset=utf-8"
+        headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "attachment", filename: csv.filename)
+        headers["Cache-Control"] = "no-store"
+        headers["Last-Modified"] = Time.current.httpdate
+        headers["X-Accel-Buffering"] = "no"
+        self.response_body = csv
       end
     end
   end

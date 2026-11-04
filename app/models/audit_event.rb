@@ -68,6 +68,20 @@ class AuditEvent < ApplicationRecord
     events
   }
 
+  # Users are anonymized rather than deleted, so a deleted user shows as
+  # "Deleted user". Channels and bots show the name they had when the event
+  # happened. Nil without a target.
+  def target_name
+    return nil unless target_type
+
+    case target
+    when User then target.name
+    when Channel, Bot then metadata["name"] || target.name
+    # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
+    else metadata["name"]
+    end
+  end
+
   def self.record!(organization:, actor:, action:, target: nil, metadata: {})
     create!(organization: organization, actor: actor, action: action, target: target, metadata: metadata)
   end
