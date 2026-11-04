@@ -70,6 +70,8 @@ module Api
         )
 
         result = service.upload
+        # Never the file name or URL (PCORE-312); there is no way to remove an icon yet
+        AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_icon_changed", metadata: { removed: false })
 
         render json: { success: true, icon_url: result[:url] }
       rescue ActiveStorageUploadService::ValidationError => e

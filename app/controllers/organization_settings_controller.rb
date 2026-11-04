@@ -53,6 +53,8 @@ class OrganizationSettingsController < ApplicationController
     )
 
     result = service.upload
+    # Never the file name or URL (PCORE-312); there is no way to remove an icon yet
+    AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_icon_changed", metadata: { removed: false })
 
     render json: {
       success: true,
@@ -80,11 +82,23 @@ class OrganizationSettingsController < ApplicationController
       return
     end
 
-    if @organization.update(attributes)
+    updated = Organization.transaction do
+      raise ActiveRecord::Rollback unless @organization.update(attributes)
+
       if @organization.saved_change_to_require_two_factor?
         AuditEvent.record!(organization: @organization, actor: current_user,
           action: @organization.require_two_factor? ? "two_factor_required" : "two_factor_requirement_removed")
       end
+      # Only an actual change of name (PCORE-312)
+      if @organization.saved_change_to_name?
+        from, to = @organization.saved_change_to_name
+        AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_renamed",
+          metadata: { from: from, to: to })
+      end
+      true
+    end
+
+    if updated
       respond_to do |format|
         format.html do
           flash[:notice] = "Organization settings updated successfully!"

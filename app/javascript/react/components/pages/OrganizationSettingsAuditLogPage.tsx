@@ -181,6 +181,11 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `unarchived ${channelLabel(event)}`;
     case "member_invitation_rescinded":
       return `rescinded the invitation for ${event.metadata.email ?? "someone"}`;
+    // PCORE-312
+    case "organization_renamed":
+      return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
+    case "organization_icon_changed":
+      return event.metadata.removed ? "removed the organization icon" : "changed the organization icon";
     default:
       return event.action;
   }
@@ -196,8 +201,9 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // same filters (PCORE-291) and is itself logged (PCORE-303), as are invite
 // links created and revoked (PCORE-308).
 // People added to or removed from private channels too (PCORE-307),
-// owners deleting other people's messages (PCORE-309), and channels
-// unarchived and invitations rescinded (PCORE-310).
+// owners deleting other people's messages (PCORE-309), channels
+// unarchived and invitations rescinded (PCORE-310), and the organization
+// renamed or its icon changed (PCORE-312).
 // From and To narrow it to a date range, as ?from=&to= (PCORE-311).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
