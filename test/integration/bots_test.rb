@@ -250,6 +250,59 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # PCORE-313
+  test "a bot reads who it is, with the user_id of the messages it posts" do
+    post messages_path, params: { message: { content: "<div>Deployed v1.2</div>" } }, headers: auth, as: :json
+    assert_response :success
+    posted_user_id = response.parsed_body["message"]["user_id"]
+
+    get "/api/v1/bot", headers: auth, as: :json
+
+    assert_response :success
+    assert_equal [ "bot" ], response.parsed_body.keys
+    bot = response.parsed_body["bot"]
+    assert_equal %w[created_at id last_used_at name organization user_id], bot.keys.sort
+    assert_equal @bot.id, bot["id"]
+    assert_equal "CI bot", bot["name"]
+    assert_equal posted_user_id, bot["user_id"]
+    assert_equal @bot.user_id, bot["user_id"]
+    assert_equal({ "id" => @organization.id, "name" => "Bots Org" }, bot["organization"])
+    assert_equal @bot.reload.created_at.iso8601, bot["created_at"]
+    assert_equal @bot.last_used_at.iso8601, bot["last_used_at"]
+    assert_not_includes response.body, @token
+    assert_not_includes response.body, @bot.token_digest
+    assert_nil bot["token"]
+  end
+
+  test "who the bot is: a revoked token is a 401, a session a 403, nobody a 401" do
+    get "/api/v1/bot", as: :json
+    assert_response :unauthorized
+
+    log_in_as @member
+    get "/api/v1/bot", as: :json
+    assert_response :forbidden
+    assert_equal [ "Only bots can use this endpoint" ], response.parsed_body["errors"]
+    assert_nil response.parsed_body["bot"]
+
+    @bot.revoke!
+    get "/api/v1/bot", headers: auth, as: :json
+    assert_response :unauthorized
+  end
+
+  test "who the bot is counts as a bot read" do
+    with_rate_limit_store do
+      get "/api/v1/channels", headers: auth, as: :json
+      assert_response :success
+      (Api::V1::BaseController::BOT_READ_LIMIT - 1).times do
+        get "/api/v1/bot", headers: auth, as: :json
+        assert_response :success
+      end
+
+      get "/api/v1/bot", headers: auth, as: :json
+      assert_rate_limited
+    end
+  end
+
   test "a revoked token is a 401" do
     @bot.revoke!
 
