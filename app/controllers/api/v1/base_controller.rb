@@ -36,6 +36,13 @@ module Api
 
       prepend_around_action :idempotent_request, if: -> { current_bot && idempotency_key }
 
+      # X-RateLimit-* headers (PCORE-317) on every response to a valid bot
+      # token for an action it may use. Prepended before authenticate_bot is,
+      # so it runs right after it and wraps the rate limits and everything
+      # else: a 429, an error and an idempotent replay, which skips the rate limits, all get
+      # them, from the counters as they stand after the request.
+      prepend_around_action :bot_rate_limit_headers, if: :current_bot
+
       # Only tokens that look like a bot's: the asset Worker sends its own
       # Bearer token to AssetAccessController
       prepend_before_action :authenticate_bot, if: :bot_token
@@ -95,6 +102,33 @@ module Api
 
       def bot_write?
         BOT_WRITE_ACTIONS.fetch(controller_path, []).include?(action_name)
+      end
+
+      # The bucket this request counts against, with the cache key the
+      # rate_limit above uses for it
+      def bot_rate_limit_bucket
+        name, limit = bot_write? ? [ "write", BOT_WRITE_LIMIT ] : [ "read", BOT_READ_LIMIT ]
+        [ "rate-limit:api/v1/bots:#{name}:#{current_bot.id}", limit ]
+      end
+
+      # Reads the counter without counting. Rails keeps no window start, so
+      # the request that opens a window (its count going from none to 1)
+      # remembers when it ends.
+      def bot_rate_limit_headers
+        key, limit = bot_rate_limit_bucket
+        count_before = cache_store.read(key).to_i
+        yield
+      ensure
+        count = cache_store.read(key).to_i
+        if count == 1 && count_before.zero?
+          cache_store.write("#{key}:reset-at", BOT_LIMIT_WINDOW.from_now.to_f, expires_in: BOT_LIMIT_WINDOW)
+        end
+        reset_at = cache_store.read("#{key}:reset-at") if count.positive?
+        reset = reset_at ? (reset_at - Time.current.to_f).ceil.clamp(0, BOT_LIMIT_WINDOW.to_i) : BOT_LIMIT_WINDOW.to_i
+
+        response.set_header("X-RateLimit-Limit", limit.to_s)
+        response.set_header("X-RateLimit-Remaining", [ limit - count, 0 ].max.to_s)
+        response.set_header("X-RateLimit-Reset", reset.to_s)
       end
 
       # A blank header counts as none
