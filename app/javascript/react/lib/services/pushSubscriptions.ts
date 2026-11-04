@@ -21,4 +21,10 @@ export const pushSubscriptionsService = {
     api.delete<{ success: true }>('/api/v1/push_subscriptions', {
       body: JSON.stringify({ push_subscription: { endpoint } }),
     }),
+
+  // One test notification to this device (PCORE-301)
+  sendTest: (endpoint: string) =>
+    api.post<Record<string, never>>('/api/v1/push_subscriptions/test', {
+      push_subscription: { endpoint },
+    }),
 };

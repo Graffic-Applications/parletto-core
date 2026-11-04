@@ -227,9 +227,11 @@ Rails.application.routes.draw do
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 
       # Web Push on this device (PCORE-285): the VAPID key to subscribe with,
-      # then subscribe or unsubscribe by endpoint
+      # then subscribe or unsubscribe by endpoint, or send this device a test
+      # notification (PCORE-301)
       get "push/vapid_public_key", to: "push_subscriptions#vapid_public_key"
       post "push_subscriptions", to: "push_subscriptions#create"
+      post "push_subscriptions/test", to: "push_subscriptions#send_test"
       delete "push_subscriptions", to: "push_subscriptions#destroy"
 
       # Private to the current user, in the current organization (PCORE-241)

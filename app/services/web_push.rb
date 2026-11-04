@@ -11,7 +11,16 @@
 # The POST goes through SafeHttpFetcher, so an endpoint that points inside
 # the network is refused like any other server-side request.
 module WebPush
-  class Error < StandardError; end
+  # +status+ is the push service's HTTP status, or nil when it couldn't be
+  # reached
+  class Error < StandardError
+    attr_reader :status
+
+    def initialize(message = nil, status: nil)
+      super(message)
+      @status = status
+    end
+  end
 
   # A day: a phone that is off for longer gets nothing stale
   TTL = 24.hours.to_i
@@ -39,7 +48,7 @@ module WebPush
       return :delivered if (200..299).cover?(response.status)
       return :gone if GONE_STATUSES.include?(response.status)
 
-      raise Error, "HTTP #{response.status}"
+      raise Error.new("HTTP #{response.status}", status: response.status)
     rescue SafeHttpFetcher::Error, ArgumentError, OpenSSL::PKey::PKeyError => e
       raise Error, "#{e.class}: #{e.message}"
     end
