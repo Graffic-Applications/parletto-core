@@ -42,7 +42,13 @@ class BotReactionRemovalTest < ActionDispatch::IntegrationTest
 
   def with_rate_limit_store(&block)
     memory_store = ActiveSupport::Cache::MemoryStore.new
-    Api::V1::BaseController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }, &block)
+    store = Api::V1::BaseController.cache_store
+    store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
+      # The X-RateLimit-* headers (PCORE-317) read the counters
+      store.stub(:read, ->(*args, **kwargs) { memory_store.read(*args, **kwargs) }) do
+        store.stub(:write, ->(*args, **kwargs) { memory_store.write(*args, **kwargs) }, &block)
+      end
+    end
   end
 
   test "a bot removes its own reaction and members get the reaction update" do
@@ -93,9 +99,15 @@ class BotReactionRemovalTest < ActionDispatch::IntegrationTest
 
   test "removing a reaction counts as a bot write" do
     @message.reactions.create!(user: @bot.user, emoji: "👀")
+    @message.reactions.create!(user: @bot.user, emoji: "🔧")
 
     with_rate_limit_store do
-      30.times { post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
+      delete reaction_path(@message, "🔧"), headers: auth, as: :json
+      assert_response :success
+      assert_equal "30", response.headers["X-RateLimit-Limit"]
+      assert_equal "29", response.headers["X-RateLimit-Remaining"]
+
+      29.times { post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
       assert_response :success
 
       delete reaction_path, headers: auth, as: :json
