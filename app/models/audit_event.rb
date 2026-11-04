@@ -75,14 +75,22 @@ class AuditEvent < ApplicationRecord
     events
   }
 
+  # The actor's name. A member who deleted their account (member_left with
+  # account_deleted) keeps the name they had then on that row (PCORE-306);
+  # anywhere else a deleted user shows as "Deleted user", as do rows written
+  # before names were kept.
+  def actor_name
+    account_deletion_name || actor.name
+  end
+
   # Users are anonymized rather than deleted, so a deleted user shows as
-  # "Deleted user". Channels and bots show the name they had when the event
-  # happened. Nil without a target.
+  # "Deleted user", except on their own account deletion row. Channels and
+  # bots show the name they had when the event happened. Nil without a target.
   def target_name
     return nil unless target_type
 
     case target
-    when User then target.name
+    when User then (target_id == actor_id && account_deletion_name) || target.name
     when Channel, Bot then metadata["name"] || target.name
     # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
     else metadata["name"]
@@ -100,5 +108,11 @@ class AuditEvent < ApplicationRecord
     user.organization_memberships.includes(:organization).each do |membership|
       record!(organization: membership.organization, actor: user, action: action, metadata: metadata)
     end
+  end
+
+  private
+
+  def account_deletion_name
+    metadata["name"].presence if action == "member_left" && metadata["account_deleted"]
   end
 end

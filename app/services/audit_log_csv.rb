@@ -45,7 +45,7 @@ class AuditLogCsv
     each_event do |event|
       yield self.class.row([
         event.created_at.utc.iso8601,
-        event.actor.name,
+        event.actor_name,
         event.actor.email,
         event.action,
         event.target_type,
