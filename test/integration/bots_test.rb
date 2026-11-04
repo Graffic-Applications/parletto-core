@@ -554,7 +554,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       assert_no_difference "Message.count" do
         post_with_key messages_path, { message: { content: "<div>second</div>" } }
         assert_response :unprocessable_entity
-        assert_equal({ "errors" => [ "Idempotency-Key reused with a different request" ] }, response.parsed_body)
+        assert_equal({ "success" => false, "errors" => [ "Idempotency-Key reused with a different request" ] }, response.parsed_body)
 
         post_with_key "#{messages_path}/#{@root.id}/replies", { message: { content: "<div>first</div>" } }
         assert_response :unprocessable_entity

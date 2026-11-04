@@ -1,0 +1,161 @@
+require "test_helper"
+
+# PCORE-322: every error a bot token can get from /api/v1 has one body,
+# {"success":false,"errors":[...]}, so an agent parses failures with one code
+# path. People's responses keep their shapes.
+class BotErrorShapeTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("bot-errors-owner@example.com", "Errors Owner")
+    @member = create_user("bot-errors-member@example.com", "Errors Member")
+    @organization = create_organization("Bot Errors Org")
+    OrganizationMembership.create!(user: @member, organization: @organization, role: "member")
+    @channel = create_channel("errors-room")
+    @other_channel = create_channel("errors-other-room")
+    @announcements = create_channel("errors-news")
+    @announcements.update!(only_owners_can_post: true)
+    [ @channel, @other_channel, @announcements ].each { |channel| ChannelMembership.create!(user: @user, channel: channel) }
+    ChannelMembership.create!(user: @member, channel: @channel)
+
+    @bot = Bot.build_for(organization: @organization, created_by: @user, name: "Errors bot")
+    @bot.save!
+    @bot.user.ensure_membership_in(@channel)
+    @bot.user.ensure_membership_in(@announcements)
+    @person_message = @channel.messages.create!(user: @member, content: "<div>Deploying?</div>")
+  end
+
+  def auth(token = @bot.token)
+    { "Authorization" => "Bearer #{token}" }
+  end
+
+  def messages_path(channel = @channel)
+    "/api/v1/channels/#{channel.id}/messages"
+  end
+
+  def assert_error_shape(status, errors = nil)
+    assert_response status
+    body = response.parsed_body
+    assert_equal %w[errors success], body.keys.sort, "#{status}: #{body}"
+    assert_equal false, body["success"]
+    assert body["errors"].is_a?(Array) && body["errors"].any? && body["errors"].all?(String), "#{status}: #{body}"
+    assert_equal errors, body["errors"] if errors
+    assert_equal "application/json", response.media_type
+  end
+
+  def with_stores(&block)
+    memory_store = ActiveSupport::Cache::MemoryStore.new
+    store = Api::V1::BaseController.cache_store
+    store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
+      store.stub(:read, ->(*args, **kwargs) { memory_store.read(*args, **kwargs) }) do
+        store.stub(:write, ->(*args, **kwargs) { memory_store.write(*args, **kwargs) }) do
+          Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new, &block)
+        end
+      end
+    end
+  end
+
+  test "every bot error path has the same body" do
+    # 401: unknown or revoked token
+    get messages_path, headers: auth("#{Bot::TOKEN_PREFIX}nope"), as: :json
+    assert_error_shape :unauthorized, [ "Invalid or revoked bot token" ]
+
+    # 403: an endpoint bots can't use
+    get "/api/v1/channels/#{@channel.id}", headers: auth, as: :json
+    assert_error_shape :forbidden, [ "Bots can't use this endpoint" ]
+
+    # 403: someone else's message
+    patch "#{messages_path}/#{@person_message.id}", params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
+    assert_error_shape :forbidden, [ "You can only edit your own messages." ]
+    delete "#{messages_path}/#{@person_message.id}", headers: auth, as: :json
+    assert_error_shape :forbidden, [ "You can only delete your own messages." ]
+
+    # 403: an announcement channel
+    post messages_path(@announcements), params: { message: { content: "<div>news</div>" } }, headers: auth, as: :json
+    assert_error_shape :forbidden, [ "Only organization owners can post in this channel." ]
+
+    # 404: a channel the bot isn't in, a missing message
+    get messages_path(@other_channel), headers: auth, as: :json
+    assert_error_shape :not_found
+    get "#{messages_path}/0", headers: auth, as: :json
+    assert_error_shape :not_found
+
+    # 406: no Accept: application/json
+    get messages_path, headers: auth
+    assert_error_shape :not_acceptable, [ "Content-Type must be application/json" ]
+
+    # 400: missing parameters
+    post messages_path, params: { content: "<div>flat</div>" }, headers: auth, as: :json
+    assert_error_shape :bad_request, [ "Missing required parameter: message" ]
+    get "/api/v1/bot/events", headers: auth, as: :json
+    assert_error_shape :bad_request, [ "after_id is required" ]
+    get messages_path, params: { after_id: 1, before_id: 2 }, headers: auth, as: :json
+    assert_error_shape :bad_request, [ "after_id can't be combined with before_id or around" ]
+
+    # 422: validation
+    post messages_path, params: { message: { content: "" } }, headers: auth, as: :json
+    assert_error_shape :unprocessable_entity
+    post "#{messages_path}/#{@person_message.id}/reactions", params: { emoji: "" }, headers: auth, as: :json
+    assert_error_shape :unprocessable_entity, [ "Emoji is required" ]
+    post "#{messages_path}/#{@person_message.id}/reactions", params: { emoji: ":no-such-emoji:" }, headers: auth, as: :json
+    assert_error_shape :unprocessable_entity, [ "Unknown emoji" ]
+  end
+
+  test "Idempotency-Key errors and replayed errors have the same body" do
+    with_stores do
+      # 400: a key over 255 characters
+      post messages_path, params: { message: { content: "<div>a</div>" } }, headers: auth.merge("Idempotency-Key" => "k" * 256), as: :json
+      assert_error_shape :bad_request, [ "Idempotency-Key must be at most 255 characters" ]
+
+      # 422: the same key with a different body
+      post messages_path, params: { message: { content: "<div>a</div>" } }, headers: auth.merge("Idempotency-Key" => "k1"), as: :json
+      assert_response :success
+      post messages_path, params: { message: { content: "<div>b</div>" } }, headers: auth.merge("Idempotency-Key" => "k1"), as: :json
+      assert_error_shape :unprocessable_entity, [ "Idempotency-Key reused with a different request" ]
+
+      # 409: a retry while the first request is still running
+      cache_key = "idempotency:api/v1/bots:#{@bot.id}:#{Digest::SHA256.hexdigest("k1")}"
+      Rails.cache.write(cache_key, Rails.cache.read(cache_key).merge(status: nil, body: nil))
+      post messages_path, params: { message: { content: "<div>a</div>" } }, headers: auth.merge("Idempotency-Key" => "k1"), as: :json
+      assert_error_shape :conflict, [ "A request with this Idempotency-Key is in progress" ]
+
+      # A replayed 422, stored in the old shape, comes back in the new one
+      post messages_path, params: { message: { content: "" } }, headers: auth.merge("Idempotency-Key" => "k2"), as: :json
+      assert_error_shape :unprocessable_entity
+      cache_key = "idempotency:api/v1/bots:#{@bot.id}:#{Digest::SHA256.hexdigest("k2")}"
+      Rails.cache.write(cache_key, Rails.cache.read(cache_key).merge(body: { errors: [ "Content can't be blank" ] }.to_json))
+      post messages_path, params: { message: { content: "" } }, headers: auth.merge("Idempotency-Key" => "k2"), as: :json
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_error_shape :unprocessable_entity, [ "Content can't be blank" ]
+    end
+  end
+
+  test "a rate-limited bot gets the same body" do
+    with_stores do
+      Api::V1::BaseController::BOT_READ_LIMIT.times { get messages_path, headers: auth, as: :json }
+      assert_response :success
+
+      get messages_path, headers: auth, as: :json
+      assert_error_shape :too_many_requests, [ "Rate limit exceeded" ]
+    end
+  end
+
+  test "a 500 for a bot has the same body" do
+    Rails.env.stub(:local?, false) do
+      Bot.stub(:includes, ->(*) { raise "boom" }) do
+        get messages_path, headers: auth, as: :json
+      end
+    end
+    assert_error_shape :internal_server_error, [ "An unexpected error occurred. Please try again later." ]
+  end
+
+  test "people's errors keep their shapes" do
+    log_in_as @member
+    get "/api/v1/channels/0/messages", as: :json
+    assert_response :not_found
+    assert_equal({ "error" => "Resource not found" }, response.parsed_body)
+
+    post messages_path, params: { message: { content: "" } }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal %w[errors], response.parsed_body.keys
+  end
+end
