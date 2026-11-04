@@ -342,6 +342,13 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
+To take a reaction off without toggling, for example to swap 👀 for ✅ when work finishes, send `DELETE /api/v1/channels/:channel_id/messages/:message_id/reactions/:emoji` with the emoji URL-encoded in the path. It removes only the bot's own reaction, never anyone else's, and members in the channel see it go right away. The answer is `{ "success": true, "message": { … } }` with the message's reactions after the change, or a `404` "Reaction not found" if the bot has no such reaction, so it is safe to repeat. It counts as one of the bot's writes.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/reactions/%F0%9F%91%80"
+```
+
 ### Edit or delete a message
 
 A bot can edit and delete the messages and thread replies it posted, in a channel or DM it is in, as a person can their own. Use it to fix a typo or update a status note instead of posting again.
@@ -470,6 +477,7 @@ The status says what went wrong; the messages are for people and may change.
 | `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
 | `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
+| `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
 | `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
 | `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |
 | `422` | An `Idempotency-Key` reused with a different path or body | `["Idempotency-Key reused with a different request"]` |

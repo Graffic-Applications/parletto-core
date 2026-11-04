@@ -16,8 +16,9 @@ module Api
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
         "api/v1/channels" => %w[index members],
-        # show and thread (PCORE-298) let a bot catch up one thread
-        "api/v1/messages" => %w[index show thread create update destroy replies reactions]
+        # show and thread (PCORE-298) let a bot catch up one thread;
+        # destroy_reaction (PCORE-318) removes only the bot's own reaction
+        "api/v1/messages" => %w[index show thread create update destroy replies reactions destroy_reaction]
       }.freeze
 
       # Retries (PCORE-316): a bot's POST with an Idempotency-Key is answered
@@ -52,7 +53,7 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
-        "api/v1/messages" => %w[create update destroy replies reactions]
+        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300

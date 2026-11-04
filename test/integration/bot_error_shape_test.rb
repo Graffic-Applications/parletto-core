@@ -79,6 +79,10 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     get "#{messages_path}/0", headers: auth, as: :json
     assert_error_shape :not_found
 
+    # 404: removing a reaction the bot hasn't made
+    delete "#{messages_path}/#{@person_message.id}/reactions/#{ERB::Util.url_encode("👀")}", headers: auth, as: :json
+    assert_error_shape :not_found, [ "Reaction not found" ]
+
     # 406: no Accept: application/json
     get messages_path, headers: auth
     assert_error_shape :not_acceptable, [ "Content-Type must be application/json" ]
