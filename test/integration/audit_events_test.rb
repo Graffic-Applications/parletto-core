@@ -179,6 +179,116 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Private channel membership (PCORE-307)
+
+  def create_private_channel(name)
+    channel = Channel.create!(name: name, organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects << channel
+    @user.ensure_membership_in(channel)
+    channel
+  end
+
+  def member_events
+    @organization.audit_events.where(action: %w[channel_member_added channel_member_removed])
+  end
+
+  test "adding people to a private channel writes channel_member_added with the names" do
+    channel = create_private_channel("finance")
+    log_in_as @user
+    assert_one_event("channel_member_added", actor: @user, target: channel,
+      metadata: { channel_name: "finance", user_name: "Audit Member", user_id: @member.id, self: false }) do
+      patch api_v1_channel_path(channel), params: { member_ids: [ @member.id, @user.id ] }, as: :json
+    end
+    assert_response :success
+    assert_equal "finance", last_event.target_name
+
+    # Adding them again writes nothing
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(channel), params: { member_ids: [ @member.id ] }, as: :json
+    end
+  end
+
+  test "creating a private channel with people writes one channel_member_added each, not for the creator" do
+    log_in_as @user
+    assert_difference -> { member_events.count }, 1 do
+      post api_v1_channels_path, params: { channel: { name: "payroll", private: "1" }, member_ids: [ @member.id, @user.id ] }, as: :json
+    end
+    channel = @organization.channels.find_by!(name: "payroll")
+    @created_objects << channel
+    event = member_events.last
+    assert_equal [ "channel_member_added", @user, channel ], [ event.action, event.actor, event.target ]
+    assert_equal({ "channel_name" => "payroll", "user_name" => "Audit Member", "user_id" => @member.id, "self" => false }, event.metadata)
+  end
+
+  test "leaving a private channel writes channel_member_removed with self" do
+    channel = create_private_channel("finance")
+    @member.ensure_membership_in(channel)
+    log_in_as @member
+    assert_one_event("channel_member_removed", actor: @member, target: channel,
+      metadata: { channel_name: "finance", user_name: "Audit Member", user_id: @member.id, self: true }) do
+      delete leave_api_v1_channel_path(channel), as: :json
+    end
+    assert_response :success
+    assert_not channel.channel_memberships.exists?(user: @member)
+  end
+
+  test "adding a bot to a private channel and removing it writes one event each with the bot's name" do
+    channel = create_private_channel("finance")
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Ledger bot")
+    bot.save!
+    @created_objects << bot
+    log_in_as @user
+    assert_one_event("channel_member_added", actor: @user, target: channel,
+      metadata: { user_name: "Ledger bot", user_id: bot.user_id, self: false }) do
+      post "/api/v1/bots/#{bot.id}/channels", params: { channel_id: channel.id }, as: :json
+    end
+    assert_response :success
+
+    assert_one_event("channel_member_removed", actor: @user, target: channel,
+      metadata: { channel_name: "finance", user_name: "Ledger bot", user_id: bot.user_id, self: false }) do
+      delete "/api/v1/bots/#{bot.id}/channels/#{channel.id}", as: :json
+    end
+    assert_response :success
+  end
+
+  test "an @mention that adds someone to a private channel writes channel_member_added for the sender" do
+    channel = create_private_channel("finance")
+    log_in_as @user
+    content = "<div><span class=\"mention\">@Audit Member</span> please look</div>"
+    assert_one_event("channel_member_added", actor: @user, target: channel,
+      metadata: { channel_name: "finance", user_name: "Audit Member", user_id: @member.id, self: false }) do
+      post "/api/v1/channels/#{channel.id}/messages", params: { message: { content: content } }, as: :json
+    end
+    assert_response :success
+    assert channel.channel_memberships.exists?(user: @member)
+  end
+
+  test "joining, adding people to and leaving a public channel write nothing" do
+    channel = create_channel("lobby")
+    @user.ensure_membership_in(channel)
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Lobby bot")
+    bot.save!
+    @created_objects << bot
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(channel), params: { member_ids: [ @member.id ] }, as: :json
+      post "/api/v1/bots/#{bot.id}/channels", params: { channel_id: channel.id }, as: :json
+      delete "/api/v1/bots/#{bot.id}/channels/#{channel.id}", as: :json
+      delete leave_api_v1_channel_path(channel), as: :json
+      post join_api_v1_channel_path(channel), as: :json
+      post "/api/v1/channels/#{channel.id}/messages",
+        params: { message: { content: "<div><span class=\"mention\">@Audit Outsider</span> hi</div>" } }, as: :json
+    end
+    assert_response :success
+  end
+
+  test "member events are in the channels kind" do
+    channel = create_private_channel("finance")
+    AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: @user, user: @member)
+    assert_includes @organization.audit_events.filtered(kind: "channels").pluck(:action), "channel_member_added"
+    assert_empty @organization.audit_events.filtered(kind: "membership").where(action: "channel_member_added")
+  end
+
   # Reading
 
   test "owners read the log newest first, with actor, target and time" do

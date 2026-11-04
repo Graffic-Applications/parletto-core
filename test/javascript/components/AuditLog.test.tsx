@@ -85,6 +85,19 @@ describe("describeAuditEvent", () => {
     [{ action: "join_link_created", metadata: { expires_in: "1_day", max_uses: 1 } }, "created a join link (expires in 1 day, up to 1 use)"],
     [{ action: "join_link_created", metadata: { expires_in: "never", max_uses: null } }, "created a join link (never expires)"],
     [{ action: "join_link_revoked", metadata: { uses: 3, max_uses: 10, expires_at: null } }, "revoked a join link"],
+    // PCORE-307
+    [
+      { action: "channel_member_added", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "added Alice to #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "removed Alice from #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Ada", user_id: 1, self: true } },
+      "left #finance",
+    ],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

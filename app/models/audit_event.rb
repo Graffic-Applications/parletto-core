@@ -7,7 +7,9 @@
 # members turning two-factor sign-in on or off or changing their password
 # (PCORE-282), incoming webhooks created and deleted and the organization
 # exported or imported (PCORE-293), the audit log itself downloaded as CSV
-# (PCORE-303) and invite links created and revoked (PCORE-308). Owners read it in Organization Settings → Audit log.
+# (PCORE-303), invite links created and revoked (PCORE-308) and people added
+# to or removed from private channels (PCORE-307). Owners read it in
+# Organization Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -41,13 +43,15 @@ class AuditEvent < ApplicationRecord
     audit_log_exported
     join_link_created
     join_link_revoked
+    channel_member_added
+    channel_member_removed
   ].freeze
 
   # The audit log's "Kind" filter (PCORE-289). Every action belongs to exactly
   # one kind; a model test checks that together they cover ACTIONS.
   KINDS = {
     "membership" => %w[member_invited member_joined member_left member_removed member_role_changed join_link_created join_link_revoked].freeze,
-    "channels" => %w[channel_created channel_archived channel_deleted].freeze,
+    "channels" => %w[channel_created channel_archived channel_deleted channel_member_added channel_member_removed].freeze,
     "security" => %w[two_factor_required two_factor_requirement_removed two_factor_enabled two_factor_disabled password_changed].freeze,
     "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted incoming_webhook_created incoming_webhook_deleted].freeze,
     "settings" => %w[message_retention_changed welcome_message_changed organization_exported organization_imported audit_log_exported].freeze
@@ -93,7 +97,7 @@ class AuditEvent < ApplicationRecord
 
     case target
     when User then (target_id == actor_id && account_deletion_name) || target.name
-    when Channel, Bot then metadata["name"] || target.name
+    when Channel, Bot then metadata["name"] || metadata["channel_name"] || target.name
     # Join links (PCORE-308) have no name, and their token is never shown
     when OrganizationJoinLink then "join link"
     # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
@@ -103,6 +107,18 @@ class AuditEvent < ApplicationRecord
 
   def self.record!(organization:, actor:, action:, target: nil, metadata: {})
     create!(organization: organization, actor: actor, action: action, target: target, metadata: metadata)
+  end
+
+  # Someone added to or removed from a private channel (PCORE-307): adding
+  # them grants the channel's whole history. Public channels are open to
+  # everyone and DMs aren't channels here, so neither records anything. Call
+  # inside the transaction that changes the membership. +self+ when +user+
+  # left on their own.
+  def self.record_channel_membership!(action, channel:, actor:, user:)
+    return unless channel.private_channel?
+
+    record!(organization: channel.organization, actor: actor, action: action, target: channel,
+      metadata: { channel_name: channel.name, user_name: user.name, user_id: user.id, self: actor == user })
   end
 
   # Account changes (two-factor sign-in, password) belong to one person across
