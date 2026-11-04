@@ -1,12 +1,14 @@
 require "fugit" # Solid Queue's schedule parser, otherwise loaded with SolidQueue::RecurringTask
+require "socket"
 
 module Parletto
   # Health check for self-hosted installs (PCORE-281), run by
   # bin/rails parletto:doctor. Each check reads the configuration, the
   # databases or the storage volume and returns one line: OK, WARN or FAIL with
   # a sentence on how to fix it. Nothing here writes to the databases, the
-  # credentials or storage, and nothing sends mail. The only network call goes
-  # to the R2/S3 bucket, and only when one is configured.
+  # credentials or storage, and nothing sends mail. The only network calls go
+  # to the R2/S3 bucket, only when one is configured, and in production a TCP
+  # connect to each push service (unless PARLETTO_DOCTOR_OFFLINE=1).
   class Doctor
     Result = Data.define(:status, :name, :message)
 
@@ -30,6 +32,13 @@ module Parletto
     # A recurring task enqueues within seconds of its due time; this allows for
     # a busy dispatcher before calling it late.
     RECURRING_GRACE = 2.minutes
+    # Where WebPushJob's pushes go, per vendor: [host, browser]
+    PUSH_SERVICES = {
+      "Google" => [ "fcm.googleapis.com", "Chrome" ],
+      "Mozilla" => [ "updates.push.services.mozilla.com", "Firefox" ],
+      "Apple" => [ "web.push.apple.com", "Safari" ]
+    }.freeze
+    PUSH_CONNECT_TIMEOUT = 3 # seconds
 
     def initialize(env: ENV, production: Rails.env.production?, now: Time.current)
       @env = env
@@ -146,7 +155,7 @@ module Parletto
     # Web Push (PCORE-285) needs HTTPS: browsers only offer push on a secure
     # origin. Same switch as config/environments/production.rb (PCORE-290).
     def check_push
-      [ check_https, check_web_push_key ]
+      [ check_https, check_web_push_key, check_push_reachability ]
     end
 
     def check_https
@@ -168,6 +177,34 @@ module Parletto
       end
     rescue StandardError => e
       result(:fail, "Push", "The Web Push key could not be built (#{e.class}): fix the web_push credentials or remove them to derive the key.")
+    end
+
+    # A TCP connect to each browser vendor's push service, no request sent
+    # (PCORE-305). Only a WARN: a push service outage is not the install's fault.
+    def check_push_reachability
+      if @env["PARLETTO_DOCTOR_OFFLINE"] == "1"
+        return result(:ok, "Push", "Push services not checked (PARLETTO_DOCTOR_OFFLINE=1).")
+      elsif !@production
+        return result(:ok, "Push", "Push services not checked outside production.")
+      elsif @env["DISABLE_SSL"] == "true"
+        return result(:ok, "Push", "Push services not checked with DISABLE_SSL=true.")
+      end
+
+      unreachable = PUSH_SERVICES.reject { |_vendor, (host, _browser)| push_service_reachable?(host) }
+      if unreachable.empty?
+        result(:ok, "Push", "Push services reachable (#{PUSH_SERVICES.keys.join(", ")}).")
+      else
+        hosts = unreachable.map { |vendor, (host, _browser)| "#{host} (#{vendor})" }
+        browsers = unreachable.values.map(&:last)
+        result(:warn, "Push", "Could not connect to #{hosts.to_sentence} on port 443: devices on #{browsers.to_sentence(two_words_connector: " or ", last_word_connector: " or ")} get no notifications when Parletto is closed. " \
+          "Allow outbound HTTPS to #{unreachable.one? ? "it" : "them"} through the firewall or proxy, see README.md#notifications-when-parletto-is-closed.")
+      end
+    end
+
+    def push_service_reachable?(host)
+      Socket.tcp(host, 443, connect_timeout: PUSH_CONNECT_TIMEOUT, resolv_timeout: PUSH_CONNECT_TIMEOUT) { true }
+    rescue SystemCallError, SocketError, IO::TimeoutError
+      false
     end
 
     def check_storage
