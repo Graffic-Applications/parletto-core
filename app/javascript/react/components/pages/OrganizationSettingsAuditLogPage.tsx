@@ -1,10 +1,17 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { AuditEvent } from "../../types";
-import { auditEventsService } from "../../lib/services/auditEvents";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { AuditEvent, OrganizationMember } from "../../types";
+import {
+  AUDIT_EVENT_KINDS,
+  auditEventsService,
+} from "../../lib/services/auditEvents";
+import { organizationsService } from "../../lib/services/organizations";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
 import { PageHeader } from "../layout/PageHeader";
 import { Button } from "../ui";
+
+const selectClass =
+  "px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
 const channelLabel = (event: AuditEvent) => {
   const name = event.metadata.name ?? event.target?.name ?? "a channel";
@@ -87,37 +94,68 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // retention changes, bots created and revoked (PCORE-254) and outgoing
 // webhooks created and deleted (PCORE-272), welcome message changes
 // (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
-// sign-in and password changes (PCORE-282), newest first
+// sign-in and password changes (PCORE-282), newest first. Filtered by kind
+// and member through ?kind=&actor_id= (PCORE-289).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const kindParam = searchParams.get("kind");
+  const kind = AUDIT_EVENT_KINDS.find((k) => k.value === kindParam)?.value;
+  const actorId = Number(searchParams.get("actor_id")) || undefined;
+  const filtered = Boolean(kind || actorId);
+  const [members, setMembers] = useState<OrganizationMember[] | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Which filters the list shows, so a page that arrives after they change is dropped
+  const filterKey = `${kind ?? ""}:${actorId ?? ""}`;
+  const currentFilterKey = useRef(filterKey);
+  currentFilterKey.current = filterKey;
 
   useEffect(() => {
+    if (!organizationId) return;
+    organizationsService
+      .getMembers(Number(organizationId))
+      .then((response) => setMembers(response.members))
+      .catch((error) => console.error("Failed to load members:", error));
+  }, [organizationId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setEvents([]);
+    setNextBefore(null);
     const load = async () => {
       try {
-        const response = await auditEventsService.list();
+        const response = await auditEventsService.list({ kind, actorId });
+        if (cancelled) return;
         setEvents(response.audit_events);
         setNextBefore(response.has_more ? response.next_before : null);
       } catch (error) {
+        if (cancelled) return;
         console.error("Failed to load the audit log:", error);
         setLoadError("Failed to load the audit log. Please try again.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     load();
-  }, [organizationId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId, kind, actorId]);
 
   const loadOlder = async () => {
     if (!nextBefore || loadingOlder) return;
+    const requestedFor = filterKey;
     setLoadingOlder(true);
     try {
-      const response = await auditEventsService.list(nextBefore);
+      const response = await auditEventsService.list({ kind, actorId }, nextBefore);
+      if (currentFilterKey.current !== requestedFor) return;
       setEvents((current) => {
         const seen = new Set(current.map((e) => e.id));
         return [
@@ -133,13 +171,22 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="text-gray-600">Loading...</div>
-      </div>
+  const setFilter = (name: "kind" | "actor_id", value: string) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true }
     );
-  }
+  };
+
+  const actorMissing =
+    actorId !== undefined &&
+    members !== null &&
+    !members.some((m) => m.id === actorId);
 
   return (
     <div className="p-6">
@@ -161,10 +208,59 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
           </div>
         )}
 
+        <div className="mb-4 flex flex-wrap gap-4">
+          <div>
+            <label
+              htmlFor="audit-log-kind"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              Kind
+            </label>
+            <select
+              id="audit-log-kind"
+              value={kind ?? ""}
+              onChange={(e) => setFilter("kind", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">All</option>
+              {AUDIT_EVENT_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="audit-log-member"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              Member
+            </label>
+            <select
+              id="audit-log-member"
+              value={actorId ?? ""}
+              onChange={(e) => setFilter("actor_id", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">All members</option>
+              {(members ?? []).map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+              {/* Linked to someone who has since left */}
+              {actorMissing && <option value={actorId}>Former member</option>}
+            </select>
+          </div>
+        </div>
+
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
-          {events.length === 0 && !loadError ? (
+          {loading ? (
+            <p className="px-6 py-4 text-sm text-gray-600">Loading...</p>
+          ) : events.length === 0 && !loadError ? (
             <p className="px-6 py-4 text-sm text-gray-500">
-              Nothing has happened yet.
+              {filtered ? "No events of this kind yet." : "Nothing has happened yet."}
             </p>
           ) : (
             <ul className="divide-y divide-gray-200" aria-label="Audit log">

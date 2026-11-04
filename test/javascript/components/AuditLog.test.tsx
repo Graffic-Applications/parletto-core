@@ -1,24 +1,32 @@
 /**
  * PCORE-233: Organization settings → Audit log lists the events newest first
  * as "<actor> <what happened>" and loads older pages with the cursor.
+ * PCORE-289: the Kind and Member selects refetch with the filters, which live
+ * in the URL.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import {
   OrganizationSettingsAuditLogPage,
   describeAuditEvent,
 } from "../../../app/javascript/react/components/pages/OrganizationSettingsAuditLogPage";
 import { auditEventsService } from "../../../app/javascript/react/lib/services/auditEvents";
+import { organizationsService } from "../../../app/javascript/react/lib/services/organizations";
 import { AuditEvent } from "../../../app/javascript/react/types";
 
 jest.mock("../../../app/javascript/react/lib/services/auditEvents", () => ({
+  ...jest.requireActual("../../../app/javascript/react/lib/services/auditEvents"),
   auditEventsService: { list: jest.fn() },
+}));
+jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
+  organizationsService: { getMembers: jest.fn() },
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const listMock = auditEventsService.list as jest.Mock;
+const getMembersMock = organizationsService.getMembers as jest.Mock;
 
 const event = (id: number, overrides: Partial<AuditEvent> = {}): AuditEvent => ({
   id,
@@ -72,14 +80,20 @@ describe("OrganizationSettingsAuditLogPage", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  const render = async () => {
+  let search = "";
+  const LocationProbe = () => {
+    search = useLocation().search;
+    return null;
+  };
+
+  const render = async (query = "") => {
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/organizations/7/settings/audit-log"]}>
+        <MemoryRouter initialEntries={[`/organizations/7/settings/audit-log${query}`]}>
           <Routes>
             <Route
               path="/organizations/:organizationId/settings/audit-log"
-              element={<OrganizationSettingsAuditLogPage />}
+              element={<><OrganizationSettingsAuditLogPage /><LocationProbe /></>}
             />
           </Routes>
         </MemoryRouter>
@@ -91,12 +105,28 @@ describe("OrganizationSettingsAuditLogPage", () => {
   const loadOlderButton = () =>
     Array.from(container.querySelectorAll("button")).find((b) => /Load older|Loading/.test(b.textContent || ""));
   const rows = () => container.querySelectorAll("ul[aria-label='Audit log'] li");
+  const select = (id: string) => container.querySelector<HTMLSelectElement>(`#${id}`)!;
+  const choose = async (id: string, value: string) => {
+    await act(async () => {
+      const el = select(id);
+      el.value = value;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await flush();
+  };
 
   beforeEach(() => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     listMock.mockReset();
+    getMembersMock.mockReset();
+    getMembersMock.mockResolvedValue({
+      members: [
+        { id: 1, name: "Ada", email: "ada@example.com", role: "owner", joined_at: "" },
+        { id: 12, name: "Bo", email: "bo@example.com", role: "member", joined_at: "" },
+      ],
+    });
   });
 
   afterEach(() => {
@@ -111,14 +141,14 @@ describe("OrganizationSettingsAuditLogPage", () => {
     await render();
 
     expect(container.textContent).toContain("Audit log");
-    expect(listMock).toHaveBeenCalledWith();
+    expect(listMock).toHaveBeenCalledWith({ kind: undefined, actorId: undefined });
     expect(rows()).toHaveLength(2);
     expect(rows()[0].textContent).toContain("Ada removed Member 3");
 
     await act(async () => loadOlderButton()!.click());
     await flush();
 
-    expect(listMock).toHaveBeenLastCalledWith("cursor-1");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: undefined, actorId: undefined }, "cursor-1");
     expect(rows()).toHaveLength(3);
     expect(rows()[2].textContent).toContain("Ada removed Member 1");
     expect(loadOlderButton()).toBeUndefined();
@@ -130,5 +160,72 @@ describe("OrganizationSettingsAuditLogPage", () => {
 
     expect(container.textContent).toContain("Nothing has happened yet.");
     expect(loadOlderButton()).toBeUndefined();
+  });
+
+  it("lists the organization's members and the kinds in the selects", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render();
+
+    expect(getMembersMock).toHaveBeenCalledWith(7);
+    expect(Array.from(select("audit-log-kind").options).map((o) => o.text)).toEqual([
+      "All", "Membership", "Channels", "Security", "Integrations", "Settings",
+    ]);
+    expect(Array.from(select("audit-log-member").options).map((o) => o.text)).toEqual(["All members", "Ada", "Bo"]);
+  });
+
+  it("refetches with the chosen filters, puts them in the URL and resets the cursor", async () => {
+    listMock
+      .mockResolvedValueOnce({ audit_events: [event(3), event(2)], has_more: true, next_before: "cursor-1" })
+      .mockResolvedValueOnce({ audit_events: [event(9, { action: "password_changed", target: null })], has_more: true, next_before: "cursor-s" })
+      .mockResolvedValueOnce({ audit_events: [], has_more: false, next_before: null })
+      .mockResolvedValueOnce({ audit_events: [event(8, { action: "password_changed", actor: { id: 12, name: "Bo" } })], has_more: false, next_before: null })
+      .mockResolvedValueOnce({ audit_events: [], has_more: false, next_before: null });
+    await render();
+
+    await choose("audit-log-kind", "security");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "security", actorId: undefined });
+    expect(search).toBe("?kind=security");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain("Ada changed their password");
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "security", actorId: undefined }, "cursor-s");
+
+    await choose("audit-log-member", "12");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "security", actorId: 12 });
+    expect(search).toBe("?kind=security&actor_id=12");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain("Bo changed their password");
+    expect(loadOlderButton()).toBeUndefined();
+
+    await choose("audit-log-kind", "");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: undefined, actorId: 12 });
+    expect(search).toBe("?actor_id=12");
+  });
+
+  it("reads the filters from the URL", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render("?kind=security&actor_id=12");
+
+    expect(listMock).toHaveBeenCalledWith({ kind: "security", actorId: 12 });
+    expect(select("audit-log-kind").value).toBe("security");
+    expect(select("audit-log-member").value).toBe("12");
+  });
+
+  it("ignores an unknown kind in the URL", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render("?kind=everything");
+
+    expect(listMock).toHaveBeenCalledWith({ kind: undefined, actorId: undefined });
+    expect(select("audit-log-kind").value).toBe("");
+  });
+
+  it("says so when a filter matches nothing", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render("?kind=integrations");
+
+    expect(container.textContent).toContain("No events of this kind yet.");
+    expect(container.textContent).not.toContain("Nothing has happened yet.");
   });
 });
