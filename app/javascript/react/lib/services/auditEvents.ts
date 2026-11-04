@@ -12,16 +12,21 @@ export const AUDIT_EVENT_KINDS = [
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number]["value"];
 
-// Both optional; the page keeps them in the URL as ?kind=&actor_id=
+// All optional; the page keeps them in the URL as ?kind=&actor_id=&from=&to=.
+// from and to (PCORE-311) are YYYY-MM-DD, whole days in UTC, inclusive.
 export interface AuditEventFilters {
   kind?: AuditEventKind;
   actorId?: number;
+  from?: string;
+  to?: string;
 }
 
 // The query params for the filters, shared by every audit log request
-export const auditEventFilterParams = ({ kind, actorId }: AuditEventFilters) => ({
+export const auditEventFilterParams = ({ kind, actorId, from, to }: AuditEventFilters) => ({
   ...(kind ? { kind } : {}),
   ...(actorId ? { actor_id: actorId } : {}),
+  ...(from ? { from } : {}),
+  ...(to ? { to } : {}),
 });
 
 // The whole filtered log as a CSV download (PCORE-291). A plain link: the

@@ -3,6 +3,7 @@
  * as "<actor> <what happened>" and loads older pages with the cursor.
  * PCORE-289: the Kind and Member selects refetch with the filters, which live
  * in the URL.
+ * PCORE-311: so do the From and To dates.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -144,6 +145,15 @@ describe("OrganizationSettingsAuditLogPage", () => {
     Array.from(container.querySelectorAll("button")).find((b) => /Load older|Loading/.test(b.textContent || ""));
   const rows = () => container.querySelectorAll("ul[aria-label='Audit log'] li");
   const select = (id: string) => container.querySelector<HTMLSelectElement>(`#${id}`)!;
+  // React tracks input values, so set it through the native setter
+  const typeDate = async (id: string, value: string) => {
+    await act(async () => {
+      const el = container.querySelector<HTMLInputElement>(`#${id}`)!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await flush();
+  };
   const choose = async (id: string, value: string) => {
     await act(async () => {
       const el = select(id);
@@ -285,5 +295,56 @@ describe("OrganizationSettingsAuditLogPage", () => {
 
     expect(container.textContent).toContain("No events of this kind yet.");
     expect(container.textContent).not.toContain("Nothing has happened yet.");
+  });
+
+  // PCORE-311
+  it("refetches with From and To, puts them in the URL and the CSV link", async () => {
+    listMock
+      .mockResolvedValueOnce({ audit_events: [event(3), event(2)], has_more: false, next_before: null })
+      .mockResolvedValueOnce({ audit_events: [event(2)], has_more: true, next_before: "cursor-d" })
+      .mockResolvedValue({ audit_events: [event(1)], has_more: false, next_before: null });
+    const link = () =>
+      Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "Download CSV")!;
+    await render("?kind=membership");
+
+    // The input reports partial years while one is typed
+    await typeDate("audit-log-from", "0202-10-01");
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(search).toBe("?kind=membership");
+
+    await typeDate("audit-log-from", "2026-10-01");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "membership", actorId: undefined, from: "2026-10-01", to: undefined });
+    expect(search).toBe("?kind=membership&from=2026-10-01");
+    expect(rows()).toHaveLength(1);
+
+    await act(async () => loadOlderButton()!.click());
+    await flush();
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "membership", actorId: undefined, from: "2026-10-01" }, "cursor-d");
+
+    await typeDate("audit-log-to", "2026-10-31");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "membership", actorId: undefined, from: "2026-10-01", to: "2026-10-31" });
+    expect(search).toBe("?kind=membership&from=2026-10-01&to=2026-10-31");
+    expect(link().getAttribute("href")).toBe("/api/v1/audit_events.csv?kind=membership&from=2026-10-01&to=2026-10-31");
+
+    await typeDate("audit-log-from", "");
+    expect(search).toBe("?kind=membership&to=2026-10-31");
+    expect(listMock).toHaveBeenLastCalledWith({ kind: "membership", actorId: undefined, from: undefined, to: "2026-10-31" });
+  });
+
+  it("reads the dates from the URL and ignores ones that aren't dates", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render("?from=2026-10-01&to=october");
+
+    expect(listMock).toHaveBeenCalledWith({ kind: undefined, actorId: undefined, from: "2026-10-01", to: undefined });
+    expect(container.querySelector<HTMLInputElement>("#audit-log-from")!.value).toBe("2026-10-01");
+    expect(container.querySelector<HTMLInputElement>("#audit-log-to")!.value).toBe("");
+  });
+
+  it("says so when a date range matches nothing", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    await render("?kind=integrations&to=2026-10-31");
+
+    expect(container.textContent).toContain("No events in this range.");
+    expect(container.textContent).not.toContain("No events of this kind yet.");
   });
 });
