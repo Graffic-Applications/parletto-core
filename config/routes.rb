@@ -280,6 +280,10 @@ Rails.application.routes.draw do
       get "threads/unread", to: "threads#unread"
       # The People directory of the current organization (PCORE-255)
       get "people", to: "people#index"
+
+      # Any other /api/v1 path is a JSON 404 (PCORE-325), not Rails' HTML
+      # page. Keep it last so it shadows no route above.
+      match "(*path)", to: "not_found#show", via: :all, format: false
     end
   end
 

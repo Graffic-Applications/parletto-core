@@ -19,7 +19,9 @@ module Api
         "api/v1/channels" => %w[index show members],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction
-        "api/v1/messages" => %w[index show thread create update destroy replies reactions destroy_reaction]
+        "api/v1/messages" => %w[index show thread create update destroy replies reactions destroy_reaction],
+        # Unmatched paths (PCORE-325): a JSON 404, not a 403
+        "api/v1/not_found" => %w[show]
       }.freeze
 
       # Retries (PCORE-316): a bot's POST with an Idempotency-Key is answered
