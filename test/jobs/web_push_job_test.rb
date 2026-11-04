@@ -199,6 +199,26 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal Time.zone.local(2026, 11, 4, 12), @ana_device.reload.last_used_at
   end
 
+  test "a device whose session is gone or expired gets no push and is unsubscribed" do
+    orphan = subscribe_device(@ana, session: nil)
+    expired = subscribe_device(@ana, session: @ana.sessions.create!(user_agent: "Lost laptop",
+      ip_address: "127.0.0.1", last_seen_at: 31.days.ago))
+
+    pushes = deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    assert_not PushSubscription.exists?(orphan.id)
+    assert_not PushSubscription.exists?(expired.id)
+    assert PushSubscription.exists?(@ana_device.id)
+  end
+
+  test "a member whose only device's session expired gets no push" do
+    @ana_device.session.update_column(:last_seen_at, 31.days.ago)
+
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+    assert_not PushSubscription.exists?(@ana_device.id)
+  end
+
   test "a failing push is logged and the other devices still get theirs" do
     other = subscribe_device(@ana)
     statuses = { @ana_device.endpoint => 500, other.endpoint => 201 }

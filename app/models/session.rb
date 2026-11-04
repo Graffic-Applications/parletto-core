@@ -1,8 +1,8 @@
 class Session < ApplicationRecord
   belongs_to :user
   # Signing out a session also unsubscribes the browser it was in from Web
-  # Push (PCORE-285). cleanup_expired deletes without callbacks, so those
-  # subscriptions stay, with no session, until a push to them fails.
+  # Push (PCORE-285), and so does its expiry: cleanup_expired deletes them
+  # itself, since it skips callbacks (PCORE-299).
   has_many :push_subscriptions, dependent: :delete_all
 
   # Session expires after 30 days of inactivity
@@ -39,16 +39,26 @@ class Session < ApplicationRecord
 
   # Class method to clean up expired sessions
   # Returns the number of sessions deleted
+  #
+  # Their push subscriptions go first, so a device that can no longer sign
+  # in stops getting message previews (PCORE-299); the foreign key would
+  # otherwise keep them with no session. An expired session never becomes
+  # active again (find_session_by_cookie destroys it), so the ids can't go
+  # stale in between. Subscriptions already left without a session (by
+  # cleanups before PCORE-299) are deleted too: every subscription is made
+  # with the session it was made in.
   def self.cleanup_expired(batch_size: 1000)
     deleted_count = 0
+    PushSubscription.where(session_id: nil).delete_all
 
     loop do
       # Delete in batches to avoid long-running transactions
-      batch = expired.limit(batch_size)
-      count = batch.delete_all
+      ids = expired.limit(batch_size).pluck(:id)
+      PushSubscription.where(session_id: ids).delete_all
+      count = where(id: ids).delete_all
       deleted_count += count
 
-      break if count < batch_size
+      break if ids.size < batch_size
     end
 
     deleted_count

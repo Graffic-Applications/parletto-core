@@ -14,6 +14,10 @@
 # (Presence.connected?, renewed every minute) means the browser shows the
 # in-app notification instead.
 #
+# Only devices still signed in: a subscription whose session is gone or
+# expired (PCORE-299) is deleted instead, since that device can no longer
+# open Parletto and shouldn't go on getting message previews.
+#
 # A push service answering 404 or 410 has dropped the subscription, so it is
 # deleted. Failures are logged; the job isn't retried, since a retry would
 # notify again the devices that already got it.
@@ -39,7 +43,14 @@ class WebPushJob < ApplicationJob
 
     payload = payload_for(message)
     recipients(message).each do |user|
-      user.push_subscriptions.each { |subscription| deliver(subscription, payload) }
+      user.push_subscriptions.includes(:session).each do |subscription|
+        if signed_in?(subscription)
+          deliver(subscription, payload)
+        else
+          Rails.logger.info("WebPushJob: deleted subscription #{subscription.id}, its session is gone or expired")
+          subscription.delete
+        end
+      end
     end
   end
 
@@ -84,6 +95,10 @@ class WebPushJob < ApplicationJob
     path = "/organizations/#{message.channel.organization_id}/channels/#{message.channel_id}"
     path += "/threads/#{message.thread_root_id}" if message.thread_root_id
     "#{path}?message=#{message.id}"
+  end
+
+  def signed_in?(subscription)
+    subscription.session.present? && !subscription.session.expired?
   end
 
   def deliver(subscription, payload)
