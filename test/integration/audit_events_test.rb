@@ -359,4 +359,106 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_equal [ "member_removed" ], export[:audit_events].map { |e| e[:action] }
     assert_equal "Audit Owner", export[:audit_events].first[:actor][:name]
   end
+
+  # PCORE-311: from and to, whole days in UTC
+
+  # Events at the edges of Oct 1, 2 and 3 (UTC), newest first
+  def record_three_days
+    [
+      Time.utc(2026, 10, 3, 0, 0, 0),
+      Time.utc(2026, 10, 2, 23, 59, 59),
+      Time.utc(2026, 10, 2, 0, 0, 0),
+      Time.utc(2026, 10, 1, 23, 59, 59)
+    ].map do |time|
+      AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member, created_at: time)
+    end
+  end
+
+  def json_ids
+    response.parsed_body["audit_events"].map { |e| e["id"] }
+  end
+
+  def csv_times
+    response.body.delete_prefix("\uFEFF").split("\r\n").drop(1).map { |line| line.split(",").first }
+  end
+
+  test "from and to narrow the JSON and the CSV to whole UTC days, inclusive" do
+    oct3, oct2_late, oct2_early, oct1 = record_three_days
+
+    log_in_as @user
+    get api_v1_audit_events_path, params: { from: "2026-10-02", to: "2026-10-02" }, as: :json
+    assert_response :success
+    assert_equal [ oct2_late.id, oct2_early.id ], json_ids
+
+    get api_v1_audit_events_path, params: { from: "2026-10-02" }, as: :json
+    assert_equal [ oct3.id, oct2_late.id, oct2_early.id ], json_ids
+
+    get api_v1_audit_events_path, params: { to: "2026-10-02" }, as: :json
+    assert_equal [ oct2_late.id, oct2_early.id, oct1.id ], json_ids
+
+    get api_v1_audit_events_path, params: { from: "", to: "" }, as: :json
+    assert_equal 4, json_ids.length
+
+    # Each download is itself an event, today, so after the JSON
+    get "/api/v1/audit_events.csv", params: { from: "2026-10-02", to: "2026-10-02" }
+    assert_response :success
+    assert_equal %w[2026-10-02T23:59:59Z 2026-10-02T00:00:00Z], csv_times
+
+    get "/api/v1/audit_events.csv", params: { to: "2026-10-01" }
+    assert_equal %w[2026-10-01T23:59:59Z], csv_times
+
+    get "/api/v1/audit_events.csv", params: { from: "2026-10-03" }
+    assert_equal "2026-10-03T00:00:00Z", csv_times.last
+    assert_equal %w[audit_log_exported audit_log_exported member_removed],
+      response.body.split("\r\n").drop(1).map { |line| line.split(",")[3] }
+  end
+
+  test "an invalid date or a reversed range is a 422, for JSON and CSV" do
+    log_in_as @user
+    [
+      { from: "yesterday" }, { to: "2026-02-30" }, { from: "20261001" }, { to: "2026-10-1" },
+      { from: "2026-10-03", to: "2026-10-02" }
+    ].each do |params|
+      get api_v1_audit_events_path, params: params, as: :json
+      assert_response :unprocessable_entity, params.inspect
+      assert_equal "Invalid date", response.parsed_body["error"]
+
+      assert_no_difference -> { @organization.audit_events.where(action: "audit_log_exported").count } do
+        get "/api/v1/audit_events.csv", params: params
+      end
+      assert_response :unprocessable_entity, params.inspect
+    end
+  end
+
+  test "the export event records the date range" do
+    record_three_days
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv", params: { from: "2026-10-02", to: "2026-10-03" }
+    assert_equal({ "format" => "csv", "rows" => 3, "filters" => { "from" => "2026-10-02", "to" => "2026-10-03" } },
+      last_event.metadata)
+
+    get "/api/v1/audit_events.csv", params: { kind: "membership", to: "2026-10-01" }
+    assert_equal({ "format" => "csv", "rows" => 1, "filters" => { "kind" => "membership", "to" => "2026-10-01" } },
+      last_event.metadata)
+  end
+
+  test "the cursor pages inside the date range" do
+    start = Time.utc(2026, 10, 2, 23, 0, 0)
+    inside = 55.times.map do |i|
+      AuditEvent.create!(organization: @organization, actor: @user, action: "member_left", target: @user, created_at: start - i.minutes)
+    end
+    AuditEvent.create!(organization: @organization, actor: @user, action: "member_left", target: @user, created_at: Time.utc(2026, 10, 1, 23, 0, 0))
+    AuditEvent.create!(organization: @organization, actor: @user, action: "member_left", target: @user, created_at: Time.utc(2026, 10, 3, 1, 0, 0))
+
+    log_in_as @user
+    get api_v1_audit_events_path, params: { from: "2026-10-02", to: "2026-10-02" }, as: :json
+    body = response.parsed_body
+    assert_equal inside.first(50).map(&:id), json_ids
+    assert body["has_more"]
+
+    get api_v1_audit_events_path, params: { from: "2026-10-02", to: "2026-10-02", before: body["next_before"] }, as: :json
+    assert_equal inside.last(5).map(&:id), json_ids
+    assert_not response.parsed_body["has_more"]
+  end
 end

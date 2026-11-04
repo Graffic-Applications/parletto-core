@@ -2,7 +2,8 @@ module Api
   module V1
     # The audit log of the current organization (PCORE-233), owners only.
     # Newest first, PAGE_SIZE at a time; pass next_before as before for older ones.
-    # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289).
+    # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289),
+    # as do from and to (PCORE-311): YYYY-MM-DD, whole days in UTC, inclusive.
     # /api/v1/audit_events.csv is the whole filtered log as a download
     # (PCORE-291, see AuditLogCsv), for the session only: bots get 403. Each
     # download is recorded as audit_log_exported (PCORE-303).
@@ -21,11 +22,16 @@ module Api
         if kind && !AuditEvent::KINDS.key?(kind)
           return render(json: { error: "Unknown kind" }, status: :unprocessable_entity)
         end
-        return send_csv(kind) if request.format.csv?
+        from, to = parse_date(params[:from]), parse_date(params[:to])
+        if from == :invalid || to == :invalid || (from && to && to < from)
+          return render(json: { error: "Invalid date" }, status: :unprocessable_entity)
+        end
+        return send_csv(kind, from, to) if request.format.csv?
 
-        # Filtered by kind and actor (PCORE-289); next_before pages within that
+        # Filtered by kind, actor (PCORE-289) and dates (PCORE-311); next_before
+        # pages within that
         events = current_organization.audit_events
-          .filtered(kind: kind, actor_id: params[:actor_id].presence)
+          .filtered(kind: kind, actor_id: params[:actor_id].presence, from: from, to: to)
           .newest_first.includes(:actor, :target)
 
         if params[:before].present?
@@ -59,6 +65,16 @@ module Api
         "#{event.created_at.utc.iso8601(6)}_#{event.id}"
       end
 
+      # A YYYY-MM-DD date, nil when blank, :invalid otherwise
+      def parse_date(value)
+        return nil if value.blank?
+        return :invalid unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+        Date.strptime(value, "%Y-%m-%d")
+      rescue Date::Error
+        :invalid
+      end
+
       def parse_cursor(value)
         time, id = value.to_s.split("_", 2)
         return nil unless id&.match?(/\A\d+\z/)
@@ -87,9 +103,9 @@ module Api
 
       # The whole filtered log as CSV (PCORE-291), streamed. Last-Modified
       # keeps Rack::ETag from reading it all first to hash it.
-      def send_csv(kind)
+      def send_csv(kind, from, to)
         csv = AuditLogCsv.new(organization: current_organization, exported_by: current_user, kind: kind,
-          actor_id: params[:actor_id].presence)
+          actor_id: params[:actor_id].presence, from: from, to: to)
         headers["Content-Type"] = "text/csv; charset=utf-8"
         headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "attachment", filename: csv.filename)
         headers["Cache-Control"] = "no-store"

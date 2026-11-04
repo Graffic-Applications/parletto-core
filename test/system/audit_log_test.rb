@@ -60,4 +60,36 @@ class AuditLogSystemTest < ApplicationSystemTestCase
     select "Channels", from: "Kind"
     assert_text "No events of this kind yet."
   end
+
+  # PCORE-311
+  test "an admin narrows the log to a date range" do
+    AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member, created_at: Time.utc(2026, 10, 1, 12))
+    AuditEvent.create!(organization: @organization, actor: @user, action: "two_factor_required", created_at: Time.utc(2026, 10, 2, 12))
+    AuditEvent.create!(organization: @organization, actor: @member, action: "password_changed", created_at: Time.utc(2026, 10, 3, 12))
+
+    log_in_as(@user)
+    visit organization_organization_settings_audit_log_path(@organization)
+    within("ul[aria-label='Audit log']") { assert_selector "li", count: 3 }
+
+    # Typed, as a person would (en-US: mm dd yyyy), so the partial years
+    # 0002..0202 on the way to 2026 must not reach the filter. fill_in sets
+    # the value by script, which React doesn't see as a change.
+    find_field("From").send_keys("10022026")
+    within("ul[aria-label='Audit log']") do
+      assert_selector "li", count: 2
+      assert_no_text "removed Removed Rita"
+    end
+    assert_current_path(/from=2026-10-02/)
+
+    find_field("To").send_keys("10022026")
+    within("ul[aria-label='Audit log']") do
+      assert_text "Audit Admin required two-factor sign-in"
+      assert_selector "li", count: 1
+    end
+    assert_current_path(/from=2026-10-02&to=2026-10-02/)
+    assert_selector "a[href='/api/v1/audit_events.csv?from=2026-10-02&to=2026-10-02']", text: "Download CSV"
+
+    visit organization_organization_settings_audit_log_path(@organization, from: "2099-01-01")
+    assert_text "No events in this range."
+  end
 end
