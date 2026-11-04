@@ -15,11 +15,13 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:doctor")
   end
 
-  # A doctor with the given environment and plenty of disk space, so results
-  # do not depend on the machine running the tests.
+  # A doctor with the given environment, plenty of disk space and reachable
+  # push services, so results do not depend on the machine running the tests
+  # and nothing connects to the network.
   def doctor(env: SMTP_ENV, **options)
     Parletto::Doctor.new(env: env, **options).tap do |doctor|
       doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
+      doctor.define_singleton_method(:push_service_reachable?) { |_host| true }
     end
   end
 
@@ -214,6 +216,87 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       out, error = with_migration_context(MIGRATED) { run_task(doctor) }
       assert_equal 1, error&.status
       assert_match(/^FAIL  Push +The Web Push key could not be built \(ArgumentError\)/, out)
+    end
+  end
+
+  # PCORE-305. Socket.tcp is stubbed: the tests never connect to the network.
+  def push_line(doctor)
+    doctor.results.select { |r| r.name == "Push" }.last
+  end
+
+  # A healthy production doctor whose Socket.tcp raises the given error for these hosts
+  def with_push_services(failing: {})
+    connected = []
+    tcp = lambda do |host, port, connect_timeout:, resolv_timeout:, &block|
+      assert_equal 443, port
+      assert_equal 3, connect_timeout
+      raise failing[host] if failing.key?(host)
+      connected << host
+      block.call
+    end
+    doctor = Parletto::Doctor.new(env: SMTP_ENV.merge("ACTION_MAILER_HOST" => "chat.example.com"), production: true)
+    doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
+    with_default_url_options(host: "chat.example.com") do
+      with_migration_context(MIGRATED) do
+        Socket.stub(:tcp, tcp) { yield doctor, connected }
+      end
+    end
+  end
+
+  test "push: OK when every push service accepts a connection on port 443" do
+    with_push_services do |doctor, connected|
+      result = push_line(doctor)
+      assert_equal :ok, result.status
+      assert_equal "Push services reachable (Google, Mozilla, Apple).", result.message
+      assert_equal %w[fcm.googleapis.com updates.push.services.mozilla.com web.push.apple.com], connected
+
+      out, error = run_task(doctor)
+      assert_nil error
+      assert_match(/^OK    Push +Push services reachable \(Google, Mozilla, Apple\)\.$/, out)
+      assert_match(/^All checks passed\.$/, out)
+    end
+  end
+
+  test "push: warns naming only the push service that could not be reached, and exits 0" do
+    with_push_services(failing: { "updates.push.services.mozilla.com" => Errno::ECONNREFUSED }) do |doctor|
+      result = push_line(doctor)
+      assert_equal :warn, result.status
+      assert_equal "Could not connect to updates.push.services.mozilla.com (Mozilla) on port 443: devices on Firefox get no notifications when Parletto is closed. " \
+        "Allow outbound HTTPS to it through the firewall or proxy, see README.md#notifications-when-parletto-is-closed.", result.message
+
+      out, error = run_task(doctor)
+      assert_nil error, "an unreachable push service must not exit non-zero"
+      assert_match(/^0 failures, 1 warning\.$/, out)
+      assert_match(/^WARN  Push +Could not connect to updates\.push\.services\.mozilla\.com \(Mozilla\)/, out)
+    end
+  end
+
+  test "push: a timeout or a failed DNS lookup counts as unreachable" do
+    failing = { "fcm.googleapis.com" => IO::TimeoutError, "web.push.apple.com" => Socket::ResolutionError }
+    with_push_services(failing: failing) do |doctor|
+      result = push_line(doctor)
+      assert_equal :warn, result.status
+      assert_match "Could not connect to fcm.googleapis.com (Google) and web.push.apple.com (Apple) on port 443: devices on Chrome or Safari", result.message
+      assert_match "Allow outbound HTTPS to them", result.message
+    end
+  end
+
+  test "push: push services not checked with PARLETTO_DOCTOR_OFFLINE=1, outside production or with DISABLE_SSL=true" do
+    Socket.stub(:tcp, ->(*) { flunk "must not connect" }) do
+      {
+        Parletto::Doctor.new(env: SMTP_ENV.merge("PARLETTO_DOCTOR_OFFLINE" => "1"), production: true) => "Push services not checked (PARLETTO_DOCTOR_OFFLINE=1).",
+        Parletto::Doctor.new(env: SMTP_ENV) => "Push services not checked outside production.",
+        Parletto::Doctor.new(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true) => "Push services not checked with DISABLE_SSL=true."
+      }.each do |doctor, message|
+        result = push_line(doctor)
+        assert_equal :ok, result.status
+        assert_equal message, result.message
+      end
+
+      offline = doctor(env: SMTP_ENV.merge("PARLETTO_DOCTOR_OFFLINE" => "1"), production: true)
+      out, error = with_default_url_options(host: "chat.example.com") { with_migration_context(MIGRATED) { run_task(offline) } }
+      assert_nil error
+      assert_match(/^OK    Push +Push services not checked \(PARLETTO_DOCTOR_OFFLINE=1\)\.$/, out)
     end
   end
 
