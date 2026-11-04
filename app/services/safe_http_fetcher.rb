@@ -83,8 +83,8 @@ class SafeHttpFetcher
     new(**options).get(url)
   end
 
-  def self.post(url, body:, content_type:, **options)
-    new(**options).post(url, body: body, content_type: content_type)
+  def self.post(url, body:, content_type:, headers: {}, **options)
+    new(**options).post(url, body: body, content_type: content_type, headers: headers)
   end
 
   # resolver: host -> array of IP strings. connection_factory: (uri, ip) -> a
@@ -123,7 +123,8 @@ class SafeHttpFetcher
   # content type, within POST_TIMEOUT. A redirect is returned as it is, never
   # followed, so it can't lead anywhere that wasn't checked. Raises a
   # SafeHttpFetcher::Error subclass when the request is refused or fails.
-  def post(url, body:, content_type:)
+  # +headers+ are added to the request (Web Push's TTL and Authorization).
+  def post(url, body:, content_type:, headers: {})
     deadline = monotonic_now + POST_TIMEOUT
     uri = parse_url(url)
     ip = public_ip_for(uri.hostname)
@@ -133,6 +134,7 @@ class SafeHttpFetcher
     post["Content-Type"] = content_type
     post["Accept"] = "application/json, text/plain, */*"
     post["Accept-Encoding"] = "identity"
+    headers.each { |name, value| post[name] = value }
     post.body = body
 
     result = perform(uri, ip, post) do |response|
