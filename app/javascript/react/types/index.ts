@@ -422,7 +422,10 @@ export type AuditEventAction =
   | "message_deleted_by_owner"
   // PCORE-310
   | "channel_unarchived"
-  | "member_invitation_rescinded";
+  | "member_invitation_rescinded"
+  // PCORE-312
+  | "organization_renamed"
+  | "organization_icon_changed";
 
 export interface AuditEvent {
   id: number;
@@ -467,6 +470,9 @@ export interface AuditEvent {
     author_id?: number | null;
     app_message?: boolean;
     thread_reply?: boolean;
+    // organization_renamed uses from/to; organization_icon_changed says
+    // whether the icon was removed, never the file (PCORE-312)
+    removed?: boolean;
   };
   created_at: string;
 }
