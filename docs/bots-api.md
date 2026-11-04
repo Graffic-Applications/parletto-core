@@ -408,6 +408,22 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 
 Each bot can post, reply, react, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
+Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a post, reply, reaction, edit or deletion; reads for everything else), so it can slow down before it hits a `429`:
+
+| Header | Meaning |
+|---|---|
+| `X-RateLimit-Limit` | The limit: `30` for writes, `300` for reads |
+| `X-RateLimit-Remaining` | Requests left in the current minute, `0` when used up |
+| `X-RateLimit-Reset` | Seconds until the minute is up and the count starts over |
+
+The minute starts with the first request counted in it, not on the clock. A request rejected for a bad token (`401`), or as an endpoint bots can't use (`403`), has none of these headers, nor do requests with a session.
+
+```
+X-RateLimit-Limit: 300
+X-RateLimit-Remaining: 297
+X-RateLimit-Reset: 42
+```
+
 After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
 
 People using Parletto in the browser aren't affected by either limit.

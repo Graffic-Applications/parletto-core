@@ -33,7 +33,19 @@ class BotsTest < ActionDispatch::IntegrationTest
   # The test environment uses :null_store, which never counts
   def with_rate_limit_store(&block)
     memory_store = ActiveSupport::Cache::MemoryStore.new
-    Api::V1::BaseController.cache_store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }, &block)
+    store = Api::V1::BaseController.cache_store
+    store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
+      # The X-RateLimit-* headers (PCORE-317) read the counters
+      store.stub(:read, ->(*args, **kwargs) { memory_store.read(*args, **kwargs) }) do
+        store.stub(:write, ->(*args, **kwargs) { memory_store.write(*args, **kwargs) }, &block)
+      end
+    end
+  end
+
+  def assert_rate_limit_headers(limit, remaining)
+    assert_equal limit.to_s, response.headers["X-RateLimit-Limit"]
+    assert_equal remaining.to_s, response.headers["X-RateLimit-Remaining"]
+    assert_includes 1..Api::V1::BaseController::BOT_LIMIT_WINDOW.to_i, response.headers["X-RateLimit-Reset"].to_i
   end
 
   def assert_rate_limited
@@ -474,6 +486,89 @@ class BotsTest < ActionDispatch::IntegrationTest
     with_rate_limit_store do
       31.times { post messages_path, params: { message: { content: "<div>chatty</div>" } }, as: :json }
       assert_response :success
+    end
+  end
+
+  # --- Rate limit headers (PCORE-317) --------------------------------------------
+
+  test "bot reads show the read limit with remaining going down by one per call" do
+    read_limit = Api::V1::BaseController::BOT_READ_LIMIT
+
+    now = Time.current.change(usec: 0)
+
+    with_rate_limit_store do
+      travel_to now do
+        get messages_path, headers: auth, as: :json
+        assert_response :success
+        assert_rate_limit_headers read_limit, read_limit - 1
+        assert_equal "60", response.headers["X-RateLimit-Reset"]
+
+        get "/api/v1/bot", headers: auth, as: :json
+        assert_rate_limit_headers read_limit, read_limit - 2
+      end
+
+      travel_to now + 20.seconds do
+        get "/api/v1/channels", headers: auth, as: :json
+        assert_rate_limit_headers read_limit, read_limit - 3
+        assert_equal "40", response.headers["X-RateLimit-Reset"]
+      end
+
+      # A new window starts over
+      travel_to now + 1.minute + 1.second do
+        get "/api/v1/channels", headers: auth, as: :json
+        assert_rate_limit_headers read_limit, read_limit - 1
+        assert_equal "60", response.headers["X-RateLimit-Reset"]
+      end
+    end
+  end
+
+  test "bot writes show the write bucket, counted apart from reads" do
+    write_limit = Api::V1::BaseController::BOT_WRITE_LIMIT
+
+    with_rate_limit_store do
+      get messages_path, headers: auth, as: :json
+
+      post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json
+      assert_response :success
+      assert_rate_limit_headers write_limit, write_limit - 1
+
+      post "#{messages_path}/#{@root.id}/reactions", params: { emoji: "🚀" }, headers: auth, as: :json
+      assert_rate_limit_headers write_limit, write_limit - 2
+
+      get messages_path, headers: auth, as: :json
+      assert_rate_limit_headers Api::V1::BaseController::BOT_READ_LIMIT, Api::V1::BaseController::BOT_READ_LIMIT - 2
+    end
+  end
+
+  test "a 429 still has Retry-After, with nothing remaining" do
+    write_limit = Api::V1::BaseController::BOT_WRITE_LIMIT
+
+    with_rate_limit_store do
+      write_limit.times { post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
+      assert_rate_limit_headers write_limit, 0
+
+      post messages_path, params: { message: { content: "<div>one too many</div>" } }, headers: auth, as: :json
+      assert_rate_limited
+      assert_rate_limit_headers write_limit, 0
+    end
+  end
+
+  test "errors carry the headers too, but a bad token or a person's session gets none" do
+    with_rate_limit_store do
+      get "/api/v1/channels/0/messages", headers: auth, as: :json
+      assert_response :not_found
+      assert_rate_limit_headers Api::V1::BaseController::BOT_READ_LIMIT, Api::V1::BaseController::BOT_READ_LIMIT - 1
+
+      get messages_path, headers: auth("pbot_wrong"), as: :json
+      assert_response :unauthorized
+      assert_nil response.headers["X-RateLimit-Limit"]
+
+      log_in_as @member
+      get messages_path, as: :json
+      assert_response :success
+      post messages_path, params: { message: { content: "<div>person</div>" } }, as: :json
+      assert_response :success
+      %w[X-RateLimit-Limit X-RateLimit-Remaining X-RateLimit-Reset].each { |header| assert_nil response.headers[header] }
     end
   end
 end
