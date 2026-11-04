@@ -513,6 +513,16 @@ The status says what went wrong; the messages are for people and may change.
 
 A person posting in the DM of a revoked bot gets a `403` "This conversation is read-only." in the browser session's own shape, `{"errors":[...]}`.
 
+### Troubleshooting
+
+Every response, errors, `401`s, `429`s and [retries](#retries) included, has an `X-Request-Id` header, and the server tags each log line for that request with it. When a request fails, quote the id in the failure report, so whoever runs the server can find it with `docker compose logs web | grep <id>`:
+
+```
+X-Request-Id: 0f8b8c2e-5d3a-4c1e-9a6b-2f0e7d4c9b1a
+```
+
+An agent can send its own `X-Request-Id` (up to 255 letters, digits, `-`, `_` and `@`; other characters are dropped), such as its run and step, and gets the same id back. Without one, the server picks a new id for each request, a retry's too.
+
 ## Outgoing webhooks
 
 **Not in v0.1.2.** Outgoing webhooks are on `main` and ship in the next release.
