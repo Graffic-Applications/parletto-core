@@ -72,7 +72,7 @@ module Api
         {
           id: event.id,
           action: event.action,
-          actor: { id: event.actor.id, name: event.actor.name },
+          actor: { id: event.actor.id, name: event.actor_name },
           target: target_json(event),
           metadata: event.metadata,
           created_at: event.created_at.iso8601

@@ -59,18 +59,53 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "deleting the account writes member_left, and the event shows the anonymized name" do
+  # PCORE-306: the row keeps the name and role from before anonymization
+  test "deleting the account writes member_left in each organization, with the name it had" do
+    other = create_organization("Audit Other Org")
+    OrganizationMembership.create!(user: @member, organization: other, role: "guest")
     log_in_as @member
-    assert_one_event("member_left", actor: @member, target: @member, metadata: { account_deleted: true }) do
-      delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
+    assert_difference -> { other.audit_events.where(action: "member_left").count }, 1 do
+      assert_one_event("member_left", actor: @member, target: @member,
+        metadata: { account_deleted: true, name: "Audit Member", role: "member" }) do
+        delete "/api/v1/users/current", params: { current_password: "parletto-demo-42" }, as: :json
+      end
     end
     assert_response :success
+    assert_equal User::DELETED_NAME, @member.reload.name
+    assert_equal({ "account_deleted" => true, "name" => "Audit Member", "role" => "guest" },
+      other.audit_events.order(:id).last.metadata)
+
+    log_in_as @user
+    get api_v1_audit_events_path(kind: "membership"), as: :json
+    event = response.parsed_body["audit_events"].first
+    assert_equal "member_left", event["action"]
+    assert_equal "Audit Member", event["actor"]["name"]
+    assert_equal "Audit Member", event["target"]["name"]
+
+    get "/api/v1/audit_events.csv", params: { kind: "membership" }
+    assert_includes response.body.lines[1], "Audit Member,deleted-#{@member.id}@parletto.invalid,member_left,User,#{@member.id},Audit Member,"
+  end
+
+  test "a wrong password deletes nothing and writes no event" do
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      delete "/api/v1/users/current", params: { current_password: "wrong" }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_equal "Audit Member", @member.reload.name
+  end
+
+  test "a deleted user's other events and older account deletion rows show the anonymized name" do
+    AuditEvent.record!(organization: @organization, actor: @member, action: "member_left",
+      target: @member, metadata: { account_deleted: true })
+    AuditEvent.record!(organization: @organization, actor: @member, action: "password_changed")
+    @member.update_columns(name: User::DELETED_NAME)
 
     log_in_as @user
     get api_v1_audit_events_path, as: :json
-    event = response.parsed_body["audit_events"].first
-    assert_equal User::DELETED_NAME, event["actor"]["name"]
-    assert_equal User::DELETED_NAME, event["target"]["name"]
+    events = response.parsed_body["audit_events"].first(2)
+    assert_equal [ User::DELETED_NAME ] * 2, events.map { |e| e["actor"]["name"] }
+    assert_equal User::DELETED_NAME, events.last["target"]["name"]
   end
 
   test "removing a member writes member_removed, through the API and the settings page" do

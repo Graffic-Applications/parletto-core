@@ -164,9 +164,11 @@ class User < ApplicationRecord
     transaction do
       organizations_deleted_with_account.each(&:destroy!)
       sessions.destroy_all
+      # The name and role before anonymization, so the audit log can still say
+      # who it was (PCORE-306)
       organization_memberships.reload.each do |membership|
         AuditEvent.record!(organization: membership.organization, actor: self, action: "member_left",
-          target: self, metadata: { account_deleted: true })
+          target: self, metadata: { account_deleted: true, name: name, role: membership.role })
       end
       organization_memberships.destroy_all
       channel_memberships.joins(:channel).where.not(channels: { kind: Channel.kinds[:dm] }).destroy_all
