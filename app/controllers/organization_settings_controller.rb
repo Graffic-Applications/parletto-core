@@ -286,7 +286,7 @@ class OrganizationSettingsController < ApplicationController
         end
         format.json { render json: { success: false, errors: [ "Cannot rescind an invitation that has already been accepted." ] }, status: :unprocessable_entity }
       end
-    elsif invitation.destroy
+    elsif rescind_invitation_with_event(invitation, actor: current_user)
       respond_to do |format|
         format.html do
           flash[:notice] = "Invitation to #{email} has been rescinded."

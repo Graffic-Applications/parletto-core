@@ -17,9 +17,27 @@ module InvitationDelivery
   # Audit log entry for a new invitation, with the role and, for a guest, the
   # channels they will join (PCORE-264)
   def record_invitation_event(invitation)
+    AuditEvent.record!(organization: invitation.organization, actor: invitation.invited_by, action: "member_invited",
+      metadata: invitation_audit_metadata(invitation))
+  end
+
+  # A pending invitation withdrawn by +actor+ (PCORE-310), with the same
+  # metadata as its member_invited row. No target: the invitation is destroyed.
+  # Destroys it and records the event together; false when it could not be destroyed.
+  def rescind_invitation_with_event(invitation, actor:)
+    metadata = invitation_audit_metadata(invitation)
+    OrganizationInvitation.transaction do
+      raise ActiveRecord::Rollback unless invitation.destroy
+
+      AuditEvent.record!(organization: invitation.organization, actor: actor, action: "member_invitation_rescinded", metadata: metadata)
+      true
+    end || false
+  end
+
+  def invitation_audit_metadata(invitation)
     metadata = { email: invitation.email, role: invitation.role }
     metadata[:channels] = invitation.guest_channels.order(:name).map { |c| { name: c.name, private: c.private_channel? } } if invitation.guest?
-    AuditEvent.record!(organization: invitation.organization, actor: invitation.invited_by, action: "member_invited", metadata: metadata)
+    metadata
   end
 
   # Returns true when the email was handed to the mailer.
