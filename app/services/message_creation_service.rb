@@ -13,6 +13,11 @@ class MessageCreationService
       return message.tap { |m| m.errors.add(:base, "You don't have access to this channel.") }
     end
 
+    # A revoked bot's DM (PCORE-296) takes no new messages
+    if channel.read_only?
+      return message.tap { |m| m.errors.add(:base, :read_only, message: Channel::READ_ONLY_ERROR) }
+    end
+
     # Announcement channels (PCORE-248): check forbidden? for a 403
     if enforce_posting_restriction && !channel.postable_by?(user)
       return message.tap { |m| m.errors.add(:base, :only_owners_can_post, message: Channel::ONLY_OWNERS_CAN_POST_ERROR) }
@@ -38,8 +43,9 @@ class MessageCreationService
     end
   end
 
-  # True for a message refused because the channel only lets owners post
+  # True for a message refused because the channel only lets owners post, or
+  # takes no posts at all
   def self.forbidden?(message)
-    message.errors.of_kind?(:base, :only_owners_can_post)
+    message.errors.of_kind?(:base, :only_owners_can_post) || message.errors.of_kind?(:base, :read_only)
   end
 end

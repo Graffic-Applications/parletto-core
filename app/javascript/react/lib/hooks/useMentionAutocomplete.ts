@@ -9,6 +9,8 @@ export interface Member {
   keyword?: "channel" | "here";
   /** Set on a user group suggestion: its handle (PCORE-223) */
   group?: string;
+  /** A bot in the channel (PCORE-296), shown with a BOT badge */
+  bot?: boolean;
   hint?: string;
 }
 

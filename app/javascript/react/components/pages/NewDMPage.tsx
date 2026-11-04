@@ -31,7 +31,18 @@ interface Member {
   name: string;
   // Organization owners only (PCORE-257): everyone else searches by name
   email?: string;
+  // A bot in a channel with the user (PCORE-296)
+  bot?: boolean;
 }
+
+const BotBadge: React.FC = () => (
+  <span
+    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+    data-testid="bot-badge"
+  >
+    BOT
+  </span>
+);
 
 export const NewDMPage: React.FC = () => {
   const navigate = useNavigate();
@@ -54,7 +65,7 @@ export const NewDMPage: React.FC = () => {
   useEffect(() => {
     const fetchMembers = async () => {
       try {
-        const response = await channelsService.dmMembers();
+        const response = await channelsService.dmMembers({ includeBots: true });
         setMembers(response);
       } catch (error) {
         console.error("Failed to fetch members:", error);
@@ -130,6 +141,9 @@ export const NewDMPage: React.FC = () => {
     setSelectedMembers((prev) => {
       if (prev.some((m) => m.id === member.id)) {
         return prev.filter((m) => m.id !== member.id);
+      } else if (member.bot || prev.some((m) => m.bot)) {
+        // A DM with a bot is just you and the bot (PCORE-296)
+        return [member];
       } else {
         return [...prev, member];
       }
@@ -203,6 +217,7 @@ export const NewDMPage: React.FC = () => {
                   className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
                 >
                   {member.name}
+                  {member.bot && <BotBadge />}
                   <button
                     type="button"
                     onClick={() => removeMember(member.id)}
@@ -238,8 +253,9 @@ export const NewDMPage: React.FC = () => {
                     {member.name.charAt(0).toUpperCase()}
                   </div>
                   <div>
-                    <div className="text-sm font-medium text-gray-900">
+                    <div className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
                       {member.name}
+                      {member.bot && <BotBadge />}
                     </div>
                     {member.email && (
                       <div className="text-xs text-gray-500">

@@ -26,6 +26,9 @@ class ThreadReplyService
       return Result.new(success: false, error: "No access")
     end
 
+    # A revoked bot's DM (PCORE-296) takes no replies either
+    return Result.new(success: false, error: Channel::READ_ONLY_ERROR) if @channel.read_only?
+
     # Announcement channels (PCORE-248): anyone replies in a thread, but only
     # someone who can post in the channel also sends it there
     if @message.also_in_channel? && !@channel.postable_by?(@user)

@@ -115,7 +115,13 @@ export const channelsService = {
 
   members: (id: number) =>
     api.get<
-      Array<{ id: number; name: string; email?: string; guest?: boolean }>
+      Array<{
+        id: number;
+        name: string;
+        email?: string;
+        guest?: boolean;
+        bot?: boolean;
+      }>
     >(
       `/api/v1/channels/${id}/members`
     ),
@@ -153,9 +159,12 @@ export const channelsService = {
       data
     ),
 
-  dmMembers: () =>
-    api.get<Array<{ id: number; name: string; email?: string }>>(
-      "/api/v1/channels/dm_members"
+  // `includeBots` (the New DM picker, PCORE-296) adds the bots in a channel
+  // with the user
+  dmMembers: (options?: { includeBots?: boolean }) =>
+    api.get<Array<{ id: number; name: string; email?: string; bot?: boolean }>>(
+      "/api/v1/channels/dm_members",
+      options?.includeBots ? { include_bots: "true" } : undefined
     ),
 
   directMessages: () =>

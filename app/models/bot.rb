@@ -8,10 +8,11 @@
 #
 # Each bot posts as its own user row (users.bot), named like the bot, so its
 # messages, replies and reactions have an author like anyone's. That user is
-# in no organization: it is not listed with the members, can't be mentioned or
-# messaged, gets no email and can't log in. Revoking keeps both rows, so what
-# the bot posted keeps its name, but the token stops working and the bot
-# leaves its channels.
+# in no organization: it is not listed with the members, gets no email and
+# can't log in. People who share a channel with it can mention it there and
+# open a DM with it (PCORE-296). Revoking keeps both rows, so what the bot
+# posted keeps its name, but the token stops working and the bot leaves its
+# channels and DMs.
 class Bot < ApplicationRecord
   TOKEN_PREFIX = "pbot_".freeze
   TOKEN_BYTES = 32
@@ -79,10 +80,24 @@ class Bot < ApplicationRecord
     revoked_at.present?
   end
 
-  # The token stops working and the bot leaves its channels. Its messages stay.
+  # Users of the organization's active bots that are in a channel with +user+
+  # (not a DM, not archived or deleted): the bots +user+ may DM (PCORE-296)
+  def self.users_sharing_channel_with(user, organization)
+    shared = ChannelMembership.where(channel_id: organization.channels.non_direct.active.select(:id))
+      .where(channel_id: user.channel_memberships.select(:channel_id))
+    User.where(id: organization.bots.active.where(user_id: shared.select(:user_id)).select(:user_id))
+  end
+
+  # The token stops working and the bot leaves its channels and DMs. Its DMs
+  # are archived, which makes them read-only for the person (PCORE-296). Its
+  # messages stay.
   def revoke!
     transaction do
-      update!(revoked_at: Time.current)
+      now = Time.current
+      update!(revoked_at: now)
+      organization.channels.direct_messages.not_archived
+        .where(id: user.channel_memberships.select(:channel_id))
+        .update_all(archived_at: now, updated_at: now)
       user.channel_memberships.destroy_all
     end
   end

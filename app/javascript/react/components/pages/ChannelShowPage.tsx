@@ -450,7 +450,15 @@ const ChannelShowPageContent: React.FC = () => {
     >
       <ChannelPreviewContext.Provider value={previewing}>
         <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
-          {channel.archived && (
+          {/* Only a revoked bot's DM is archived (PCORE-296): read-only for good */}
+          {channel.archived && channel.kind === "direct_message" && (
+            <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center gap-2 shrink-0">
+              <span className="text-sm text-yellow-800">
+                This conversation is read-only: the bot was revoked
+              </span>
+            </div>
+          )}
+          {channel.archived && channel.kind !== "direct_message" && (
             <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <span className="text-yellow-600">📦</span>

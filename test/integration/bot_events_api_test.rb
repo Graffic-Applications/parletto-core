@@ -1,8 +1,9 @@
 require "test_helper"
 
 # PCORE-294: GET /api/v1/bot/events?after_id=:id is one feed per bot: new
-# top-level messages and thread replies in every channel the bot is in, oldest
-# first, with the after_id paging of PCORE-270. Bots only.
+# top-level messages and thread replies in every channel the bot is in, and
+# in its DMs (PCORE-296), oldest first, with the after_id paging of
+# PCORE-270. Bots only.
 class BotEventsApiTest < ActionDispatch::IntegrationTest
   PAGE = ApplicationConstants::MESSAGE_PAGE_SIZE
 
@@ -72,10 +73,9 @@ class BotEventsApiTest < ActionDispatch::IntegrationTest
     assert_equal root.id, response.parsed_body["events"].first["thread_root_id"]
   end
 
-  test "nothing from a channel the bot is not in, or a DM" do
+  test "nothing from a channel the bot is not in, or a DM between people" do
     post_message(@outside_channel)
     dm = Channel.find_or_create_dm([ @user.id, @member.id ], @organization)
-    ChannelMembership.find_or_create_by!(user: @bot.user, channel: dm)
     post_message(dm)
 
     get_events
@@ -83,6 +83,21 @@ class BotEventsApiTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [], ids
     assert_nil response.parsed_body["newest_id"]
+  end
+
+  # PCORE-296: a bot hears its own DMs only through the feed
+  test "messages in the bot's own DM, marked when they mention it" do
+    dm = Channel.find_or_create_dm([ @member.id, @bot.user_id ], @organization)
+    plain = post_message(dm)
+    mentioning = MessageCreationService.create(params: { content: "<div><span class=\"mention\">@Events bot</span> deploy</div>" },
+      user: @member, channel: @channel, organization: @organization)
+
+    get_events
+
+    assert_response :success
+    assert_equal [ plain.id, mentioning.id ], ids
+    assert_equal dm.id, response.parsed_body["events"].first["channel_id"]
+    assert_equal [ false, true ], response.parsed_body["events"].map { |e| e["mentions_bot"] }
   end
 
   test "a channel the bot was removed from stops appearing" do

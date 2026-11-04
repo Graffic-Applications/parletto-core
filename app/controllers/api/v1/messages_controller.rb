@@ -19,6 +19,8 @@ module Api
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
+        # For mentions_bot (PCORE-296)
+        base_scope = base_scope.includes(:mentions) if current_bot
 
         if params[:after_id].present?
           if params[:before_id].present? || params[:around].present?
@@ -284,7 +286,7 @@ module Api
         else
           errors = result.errors.presence || [ result.error ].compact
           errors = [ "Reply could not be created." ] if errors.empty?
-          forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR ].include?(result.error)
+          forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR, Channel::READ_ONLY_ERROR ].include?(result.error)
           render json: { errors: errors }, status: forbidden ? :forbidden : :unprocessable_entity
         end
       end

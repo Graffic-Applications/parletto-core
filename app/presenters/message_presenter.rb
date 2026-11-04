@@ -40,6 +40,9 @@ class MessagePresenter
     result[:reactions] = reactions_attributes if options[:include_reactions]
     result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
+    # Whether the message @mentions the bot reading it (PCORE-296), so it can
+    # tell what is addressed to it. Only a bot's reads have it.
+    result[:mentions_bot] = mentions_viewer? if viewer&.bot?
     result
   end
 
@@ -83,6 +86,15 @@ class MessagePresenter
 
   def viewer
     options.fetch(:viewer) { Current.user }
+  end
+
+  # From preloaded mentions when there are some
+  def mentions_viewer?
+    if message.mentions.loaded?
+      message.mentions.any? { |mention| mention.user_id == viewer.id }
+    else
+      message.mentions.exists?(user_id: viewer.id)
+    end
   end
 
   # The card of a forwarded message (PCORE-222). It is shown only to a viewer

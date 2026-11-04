@@ -6,7 +6,10 @@ import type { Member } from "../../lib/hooks/useMentionAutocomplete";
  * A suggestion: a member, @channel/@here, a user group (PCORE-223) or a
  * slash command (PCORE-224). Those with a hint show it after the name.
  */
-export type SuggestionItem = Pick<Member, "id" | "name" | "hint" | "group"> & {
+export type SuggestionItem = Pick<
+  Member,
+  "id" | "name" | "hint" | "group" | "bot"
+> & {
   keyword?: string;
   /** Shown after the name, e.g. "[text]" for a slash command */
   args?: string;
@@ -94,7 +97,18 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                   </span>
                 </>
               ) : (
-                member.name
+                <>
+                  {member.name}
+                  {/* A bot in the channel (PCORE-296) */}
+                  {member.bot && (
+                    <span
+                      className="ml-2 px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                      data-testid="bot-badge"
+                    >
+                      BOT
+                    </span>
+                  )}
+                </>
               )}
             </div>
           );

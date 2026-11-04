@@ -38,18 +38,19 @@ module Api
       end
 
       # Membership is checked here, on every request, so a channel the bot was
-      # removed from drops out at once. DMs and deleted channels never count.
+      # removed from drops out at once. Its own DMs count (PCORE-296), other
+      # DMs and deleted channels never do.
       def events_scope
         channel_ids = current_bot.user.channel_memberships
           .joins(:channel)
-          .merge(current_organization.channels.non_direct.not_deleted)
+          .merge(current_organization.channels.not_deleted)
           .select(:channel_id)
 
         Message.not_deleted
           .where(channel_id: channel_ids)
           .where.not(user_id: current_bot.user_id)
           .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+          .includes(:link_preview, :mentions, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
       end
     end
