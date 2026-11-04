@@ -121,6 +121,15 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `created a join link (${joinLinkLimits(event)})`;
     case "join_link_revoked":
       return "revoked a join link";
+    // PCORE-309
+    case "message_deleted_by_owner": {
+      const where = event.metadata.channel_name
+        ? `in #${event.metadata.channel_name}`
+        : "in a direct message";
+      return event.metadata.app_message || !event.target
+        ? `deleted an app message ${where}`
+        : `deleted a message by ${target} ${where}`;
+    }
     default:
       return event.action;
   }
@@ -134,7 +143,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // sign-in and password changes (PCORE-282), newest first. Filtered by kind
 // and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
 // same filters (PCORE-291) and is itself logged (PCORE-303), as are invite
-// links created and revoked (PCORE-308).
+// links created and revoked (PCORE-308) and owners deleting other people's
+// messages (PCORE-309).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
