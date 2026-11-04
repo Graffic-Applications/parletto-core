@@ -183,7 +183,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 #### Polling for new messages
 
-`?after_id=MESSAGE_ID` returns up to 20 messages that came after that one, oldest first, with `has_more` (more newer messages remain), `oldest_id` and `newest_id`. Keep `newest_id` from each answer and pass it as the next `after_id`. While `has_more` is `true`, ask again at once. When it's `false`, wait before the next poll. A page with no new messages has an empty `messages` and a `null` `newest_id`, so keep your old cursor. A deleted message's id works as a cursor too. To start, take the newest `id` from a plain read. `after_id` can't be combined with `before_id` or `around` (`400`).
+`?after_id=MESSAGE_ID` returns up to 20 messages that came after that one, oldest first, with `has_more` (more newer messages remain), `oldest_id` and `newest_id`. Keep `newest_id` from each answer and pass it as the next `after_id`. While `has_more` is `true`, ask again at once. When it's `false`, wait before the next poll. A page with no new messages has an empty `messages` and a `null` `newest_id`, so keep your old cursor. A deleted message's id works as a cursor too, and a message deleted after the cursor comes back as in a plain read, with `deleted` `true` and empty content. An id past the newest message gives an empty page, and `after_id=0` starts from the oldest message. To start, take the newest `id` from a plain read. Polling marks nothing as read. `after_id` can't be combined with `before_id` or `around` (`400`).
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
