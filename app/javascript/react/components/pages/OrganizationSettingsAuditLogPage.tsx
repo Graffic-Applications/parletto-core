@@ -186,6 +186,21 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
     case "organization_icon_changed":
       return event.metadata.removed ? "removed the organization icon" : "changed the organization icon";
+    // PCORE-314: a rename, the posting restriction, or both on one row
+    case "channel_updated": {
+      const changes = event.metadata.changes ?? {};
+      const prefix = event.metadata.private ? "🔒" : "#";
+      const parts: string[] = [];
+      if (changes.name) parts.push(`renamed ${prefix}${changes.name[0]} to ${prefix}${changes.name[1]}`);
+      if (changes.only_owners_can_post) {
+        parts.push(
+          changes.only_owners_can_post[1]
+            ? `made ${channelLabel(event)} owners-only for posting`
+            : `let everyone post in ${channelLabel(event)}`
+        );
+      }
+      return parts.length ? parts.join(" and ") : `changed ${channelLabel(event)}`;
+    }
     default:
       return event.action;
   }
@@ -202,8 +217,9 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // links created and revoked (PCORE-308).
 // People added to or removed from private channels too (PCORE-307),
 // owners deleting other people's messages (PCORE-309), channels
-// unarchived and invitations rescinded (PCORE-310), and the organization
-// renamed or its icon changed (PCORE-312).
+// unarchived and invitations rescinded (PCORE-310), the organization
+// renamed or its icon changed (PCORE-312), and channels renamed or made
+// owners-only for posting (PCORE-314).
 // From and To narrow it to a date range, as ?from=&to= (PCORE-311).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();

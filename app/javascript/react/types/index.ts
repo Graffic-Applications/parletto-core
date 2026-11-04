@@ -425,7 +425,9 @@ export type AuditEventAction =
   | "member_invitation_rescinded"
   // PCORE-312
   | "organization_renamed"
-  | "organization_icon_changed";
+  | "organization_icon_changed"
+  // PCORE-314
+  | "channel_updated";
 
 export interface AuditEvent {
   id: number;
@@ -473,6 +475,8 @@ export interface AuditEvent {
     // organization_renamed uses from/to; organization_icon_changed says
     // whether the icon was removed, never the file (PCORE-312)
     removed?: boolean;
+    // channel_updated: [old, new] for each setting that changed (PCORE-314)
+    changes?: { name?: [string, string]; only_owners_can_post?: [boolean, boolean] };
   };
   created_at: string;
 }
