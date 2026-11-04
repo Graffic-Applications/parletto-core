@@ -243,7 +243,7 @@ Slack-format payloads work too, so tools that post to a Slack incoming webhook (
 
 ### Bots and the API
 
-**Not in v0.1.2.** For scripts and bots that also read messages, reply in threads or react, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to and the DMs people open with it. People in those channels can @mention it, and the API marks those messages with `mentions_bot`. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.
+**Not in v0.1.2.** For scripts and bots that also read messages, reply in threads, react or edit and delete their own messages, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to and the DMs people open with it. People in those channels can @mention it, and the API marks those messages with `mentions_bot`. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.
 
 ### Two-factor sign-in
 
