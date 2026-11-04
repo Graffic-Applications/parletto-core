@@ -223,7 +223,9 @@ class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
 
   test "members get 403 for the CSV" do
     log_in_as @member
-    get "/api/v1/audit_events.csv"
+    assert_no_difference -> { AuditEvent.count } do
+      get "/api/v1/audit_events.csv"
+    end
     assert_response :forbidden
     assert_not_includes response.body, "time,actor_name"
   end
@@ -231,8 +233,108 @@ class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
   test "bot tokens get 403 for the CSV" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "CSV bot")
     bot.save!
-    get "/api/v1/audit_events.csv", headers: { "Authorization" => "Bearer #{bot.token}" }
+    assert_no_difference -> { AuditEvent.count } do
+      get "/api/v1/audit_events.csv", headers: { "Authorization" => "Bearer #{bot.token}" }
+    end
     assert_response :forbidden
+  end
+
+  # PCORE-303: each download is itself recorded
+
+  def last_export
+    AuditEvent.where(organization: @organization, action: "audit_log_exported").order(:id).last
+  end
+
+  test "a CSV download records one audit_log_exported event with the data row count" do
+    now = Time.current
+    3.times { |i| record(@member, "password_changed", created_at: now - (i + 1).minutes) }
+
+    log_in_as @user
+    assert_difference -> { AuditEvent.where(action: "audit_log_exported").count }, 1 do
+      get "/api/v1/audit_events.csv"
+    end
+    assert_response :success
+    assert_equal 4, csv_lines.length
+
+    event = last_export
+    assert_equal @user, event.actor
+    assert_equal @organization, event.organization
+    assert_nil event.target
+    assert_equal "settings", AuditEvent::KINDS.find { |_, actions| actions.include?(event.action) }.first
+    assert_equal({ "format" => "csv", "rows" => 3, "filters" => {} }, event.metadata)
+  end
+
+  test "the event is not in its own file, and the next download has it" do
+    record(@member, "password_changed", created_at: 1.minute.ago)
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv"
+    assert_not_includes response.body, "audit_log_exported"
+    assert_equal 2, csv_lines.length
+
+    get "/api/v1/audit_events.csv"
+    lines = csv_lines
+    assert_equal 3, lines.length
+    assert_includes lines[1], ",audit_log_exported,,,,"
+    assert_equal 2, last_export.metadata["rows"]
+  end
+
+  test "the event stores only the filters that were set" do
+    now = Time.current
+    record(@member, "two_factor_disabled", created_at: now - 1.minute)
+    record(@user, "two_factor_required", created_at: now - 2.minutes)
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv", params: { kind: "security", actor_id: @member.id }
+    assert_equal({ "format" => "csv", "rows" => 1, "filters" => { "kind" => "security", "actor_id" => @member.id } },
+      last_export.metadata)
+
+    get "/api/v1/audit_events.csv", params: { kind: "security", actor_id: "" }
+    assert_equal({ "format" => "csv", "rows" => 2, "filters" => { "kind" => "security" } }, last_export.metadata)
+
+    # The owner's two earlier downloads are their events now
+    get "/api/v1/audit_events.csv", params: { actor_id: @user.id }
+    assert_equal({ "format" => "csv", "rows" => 3, "filters" => { "actor_id" => @user.id } }, last_export.metadata)
+  end
+
+  test "the row count stops at MAX_ROWS" do
+    4.times { |i| record(@member, "password_changed", created_at: i.minutes.ago) }
+
+    log_in_as @user
+    stub_const(AuditLogCsv, :MAX_ROWS, 2) do
+      get "/api/v1/audit_events.csv"
+    end
+    assert_equal 2, last_export.metadata["rows"]
+  end
+
+  test "an unknown kind records nothing" do
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      get "/api/v1/audit_events.csv", params: { kind: "everything" }
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test "a download the client drops is recorded with the rows written so far" do
+    3.times { |i| record(@member, "password_changed", created_at: i.minutes.ago) }
+    csv = AuditLogCsv.new(organization: @organization, exported_by: @user)
+
+    written = 0
+    assert_raises(IOError) do
+      csv.each do |_line|
+        written += 1
+        raise IOError, "client disconnected" if written == 3
+      end
+    end
+    assert_equal({ "format" => "csv", "rows" => 1, "filters" => {} }, last_export.metadata)
+  end
+
+  test "the JSON list records no export" do
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      get api_v1_audit_events_path, as: :json
+    end
+    assert_response :success
   end
 
   private

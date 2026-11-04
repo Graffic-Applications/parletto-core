@@ -24,8 +24,9 @@ class AuditLogCsv
   # carriage return can too, after the spreadsheet trims them
   FORMULA_START = /\A[=+\-@\t\r]/
 
-  def initialize(organization:, kind: nil, actor_id: nil)
+  def initialize(organization:, exported_by:, kind: nil, actor_id: nil)
     @organization = organization
+    @exported_by = exported_by
     @kind = kind
     @actor_id = actor_id
   end
@@ -34,7 +35,12 @@ class AuditLogCsv
     "audit-log-#{@organization.slug}-#{Date.current.strftime('%Y%m%d')}.csv"
   end
 
+  # The download is itself an audit event (PCORE-303), recorded once the rows
+  # have been read so it is not in its own file. The ensure also records a
+  # download the client dropped, with the rows written until then. Rack runs
+  # this after the action has returned, outside any request transaction.
   def each
+    rows = 0
     yield BOM + self.class.row(HEADER)
     each_event do |event|
       yield self.class.row([
@@ -47,7 +53,10 @@ class AuditLogCsv
         event.target_name,
         JSON.generate(event.metadata)
       ])
+      rows += 1
     end
+  ensure
+    record_export(rows)
   end
 
   # One CRLF-terminated line
@@ -62,6 +71,16 @@ class AuditLogCsv
   end
 
   private
+
+  # Only the filters that were set, and actor_id as a number, so nothing the
+  # client typed is stored as text
+  def record_export(rows)
+    filters = {}
+    filters[:kind] = @kind if @kind.present?
+    filters[:actor_id] = @actor_id.to_i if @actor_id.present?
+    AuditEvent.record!(organization: @organization, actor: @exported_by, action: "audit_log_exported",
+      metadata: { format: "csv", rows: rows, filters: filters })
+  end
 
   def each_event
     events = @organization.audit_events.filtered(kind: @kind, actor_id: @actor_id)

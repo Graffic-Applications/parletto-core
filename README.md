@@ -265,7 +265,7 @@ Web Push needs HTTPS (http://localhost is fine for trying it) and a browser that
 
 ### Audit log
 
-**Not in v0.1.2.** Owners can download the audit log from Organization Settings → Audit log → "Download CSV", with the page's Kind and Member filters applied (`GET /api/v1/audit_events.csv`, owners' sessions only, newest first, at most the 50,000 newest matching events); the columns are the time in UTC, the actor's name and email, the action key, the target and the metadata as JSON.
+**Not in v0.1.2.** Owners can download the audit log from Organization Settings → Audit log → "Download CSV", with the page's Kind and Member filters applied (`GET /api/v1/audit_events.csv`, owners' sessions only, newest first, at most the 50,000 newest matching events); the columns are the time in UTC, the actor's name and email, the action key, the target and the metadata as JSON. Each download is itself recorded in the log as "downloaded the audit log as CSV (N rows)" with the filters that were set, after its own rows are read, so it shows up in the next download rather than its own.
 
 ### Deleting an account
 

@@ -4,7 +4,8 @@ module Api
     # Newest first, PAGE_SIZE at a time; pass next_before as before for older ones.
     # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289).
     # /api/v1/audit_events.csv is the whole filtered log as a download
-    # (PCORE-291, see AuditLogCsv), for the session only: bots get 403.
+    # (PCORE-291, see AuditLogCsv), for the session only: bots get 403. Each
+    # download is recorded as audit_log_exported (PCORE-303).
     class AuditEventsController < BaseController
       PAGE_SIZE = 50
 
@@ -87,7 +88,8 @@ module Api
       # The whole filtered log as CSV (PCORE-291), streamed. Last-Modified
       # keeps Rack::ETag from reading it all first to hash it.
       def send_csv(kind)
-        csv = AuditLogCsv.new(organization: current_organization, kind: kind, actor_id: params[:actor_id].presence)
+        csv = AuditLogCsv.new(organization: current_organization, exported_by: current_user, kind: kind,
+          actor_id: params[:actor_id].presence)
         headers["Content-Type"] = "text/csv; charset=utf-8"
         headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "attachment", filename: csv.filename)
         headers["Cache-Control"] = "no-store"
