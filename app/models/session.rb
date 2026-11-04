@@ -15,11 +15,13 @@ class Session < ApplicationRecord
   # Every sign-out (Logout, "Sign out" and "Sign out all other sessions",
   # a password change or reset, deleting the account) destroys the row, so a
   # websocket still open from that browser stops getting broadcasts at once.
-  # It reconnects without a session row and is rejected (PCORE-277).
+  # It is told not to reconnect (it would be rejected without a session row,
+  # PCORE-277), so the web app checks at once and goes to the sign-in page
+  # (PCORE-279).
   after_destroy_commit :disconnect_cable
 
   def disconnect_cable
-    ActionCable.server.remote_connections.where(current_user: user, current_session: self).disconnect
+    ActionCable.server.remote_connections.where(current_user: user, current_session: self).disconnect(reconnect: false)
   end
 
   # Check if session is expired

@@ -11,6 +11,12 @@ class SessionsController < ApplicationController
     # A fresh instance has nobody to log in as, so start at sign-up.
     return redirect_to signup_path if User.none?
 
+    # The web app sends a device signed out elsewhere here (PCORE-279).
+    # Redirect so a reload doesn't repeat the notice.
+    if params[:signed_out].present?
+      return redirect_to login_path, notice: "You were signed out of this device."
+    end
+
     render html: "", layout: "react"
   end
 

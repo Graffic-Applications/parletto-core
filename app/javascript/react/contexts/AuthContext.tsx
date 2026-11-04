@@ -16,6 +16,10 @@ import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
 import { browserTimeZone } from "../lib/utils/localTime";
+import {
+  UNAUTHORIZED_EVENT,
+  confirmSignedOut,
+} from "../lib/utils/signedOut";
 
 interface AuthContextType {
   user: User | null;
@@ -115,6 +119,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (signedIn) dropLegacyDrafts();
   }, [signedIn]);
+
+  // A 401 while signed in may mean this device was signed out elsewhere
+  // (PCORE-279), for example a phone that had no live connection
+  useEffect(() => {
+    if (userId === undefined) return;
+    const onUnauthorized = () => void confirmSignedOut(userId);
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [userId]);
 
   useEffect(() => {
     if (!user) return;

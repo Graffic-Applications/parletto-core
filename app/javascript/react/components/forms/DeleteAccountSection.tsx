@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { usersService } from "../../lib/services/users";
+import { setSigningOut } from "../../lib/utils/signedOut";
 
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
@@ -30,12 +31,14 @@ export const DeleteAccountSection: React.FC<{ navigate?: (url: string) => void }
   const handleConfirm = async () => {
     setError(null);
     setSubmitting(true);
+    setSigningOut(true);
     try {
       const response = await usersService.deleteAccount({
         current_password: currentPassword,
       });
       navigate(response.redirect_url || "/login");
     } catch (err: unknown) {
+      setSigningOut(false);
       const maybeErr = err as { data?: { errors?: unknown }; message?: string };
       const errors = maybeErr.data?.errors;
       setError(

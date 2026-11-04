@@ -225,7 +225,7 @@ class SessionTest < ActiveSupport::TestCase
     channel = internal_channel(@session)
     @session.destroy!
 
-    assert_broadcast_on(channel, type: "disconnect", reconnect: true)
+    assert_broadcast_on(channel, type: "disconnect", reconnect: false)
     assert_broadcasts(channel, 1)
   end
 

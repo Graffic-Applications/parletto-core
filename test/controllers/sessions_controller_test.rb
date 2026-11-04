@@ -9,6 +9,17 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # PCORE-279: the web app lands a device signed out elsewhere here
+  test "new with signed_out shows the notice once" do
+    get login_path(signed_out: 1)
+
+    assert_redirected_to login_path
+    assert_equal "You were signed out of this device.", flash[:notice]
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, 'data-toast-notice-value="You were signed out of this device."'
+  end
+
   test "new sends a fresh instance with no users to sign-up" do
     User.stub(:none?, true) do
       get new_session_path

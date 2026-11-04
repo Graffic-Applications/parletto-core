@@ -6,6 +6,7 @@ import {
   TWO_FACTOR_REQUIRED_CODE,
   redirectToTwoFactorSetup,
 } from "./utils/twoFactorRequired";
+import { notifyUnauthorized } from "./utils/signedOut";
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
@@ -81,6 +82,9 @@ class ApiClient {
         headers,
         credentials: "same-origin",
       });
+
+      // Possibly signed out on another device (PCORE-279)
+      if (response.status === 401) notifyUnauthorized();
 
       // If returnRawResponse is true, return the Response object directly
       if (returnRawResponse) {
