@@ -2,7 +2,7 @@
 
 **Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
 
-A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to, and only for five actions: list its channels, read a channel's messages, post a message, reply in a thread and react.
+A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for six actions: list its channels, read a channel's messages, poll its event feed, post a message, reply in a thread and react.
 
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
@@ -14,15 +14,17 @@ Only organization owners manage bots.
 2. Click "New bot", give it a name (2 to 50 characters) and, if you like, an avatar image (up to 5 MB), then "Create bot".
 3. The token is shown once, with Copy. Copy it then: only a digest of it is stored, so nobody can show it again. It starts with `pbot_`. The list shows only its first characters (such as `pbot_HHXtQG`) to tell tokens apart.
 
-The bot's user is in no organization. It isn't listed in Members or People, can't be mentioned or sent a DM, and can't log in. The audit log records "created the bot …".
+The bot's user is in no organization. It isn't listed in Members or People and can't log in. People who share a channel with it can mention it there and send it a DM (see [Mentions and DMs](#mentions-and-dms)). The audit log records "created the bot …".
 
 ## Add the bot to channels
 
 A new bot is in no channels and can do nothing. In its row in the Bots list, pick a channel from "Add to channel…". You can add it to any channel you are in, public or private, but not to DMs, and not to archived channels. Take it out of a channel with the × next to the channel's name.
 
+The channels it is in decide who can reach it: everyone in one of them, guests included, can @mention it there and open a DM with it. The Bots list shows only its channels, not its DMs.
+
 ## Revoke a bot
 
-"Revoke" in the bot's row stops the token at once: the next request with it is a `401`. The bot leaves all its channels. Messages it posted stay, with its name. The audit log records "revoked the bot …". To replace a leaked token, revoke the bot and create a new one.
+"Revoke" in the bot's row stops the token at once: the next request with it is a `401`. The bot leaves all its channels and DMs. Its DMs become read-only for the person in them. Messages it posted stay, with its name. The audit log records "revoked the bot …". To replace a leaked token, revoke the bot and create a new one.
 
 ## Authenticate
 
@@ -43,7 +45,7 @@ Every response below is from a real request, shortened: `…` marks left-out fie
 
 ### List the bot's channels
 
-`GET /api/v1/channels` lists the channels the bot is in, sorted by name. DMs and archived channels are not included.
+`GET /api/v1/channels` lists the channels the bot is in, sorted by name, and its DMs. Archived channels are not included.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -67,7 +69,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel` or `private_channel`. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads.
 
 ### Read messages
 
@@ -131,7 +133,7 @@ Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-l
 
 #### Polling all of the bot's channels at once
 
-A bot in several channels, or one that needs to hear replies in threads, should poll `GET /api/v1/bot/events?after_id=MESSAGE_ID` instead: one request covers every channel the bot is in. It returns up to 20 new messages from all of those channels, oldest first. Top-level messages and thread replies are both included, also replies that weren't sent to the channel. Each event is a message like the ones above. Its `channel_id` says where it was posted, and `thread_root_id` is the id of the message a reply answers (`null` for a top-level message). The bot's own messages, deleted messages and DMs are left out. Membership is checked on every request, so a channel the bot was removed from drops out right away.
+A bot in several channels, or one that needs to hear replies in threads, should poll `GET /api/v1/bot/events?after_id=MESSAGE_ID` instead: one request covers every channel the bot is in. It returns up to 20 new messages from all of those channels, oldest first. Top-level messages and thread replies are both included, also replies that weren't sent to the channel. Each event is a message like the ones above. Its `channel_id` says where it was posted, and `thread_root_id` is the id of the message a reply answers (`null` for a top-level message). The bot's DMs are included, DMs between other people never are. The bot's own messages and deleted messages are left out. Membership is checked on every request, so a channel the bot was removed from drops out right away. Each event has `mentions_bot` (see [Mentions and DMs](#mentions-and-dms)).
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
@@ -233,10 +235,34 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
+## Mentions and DMs
+
+### Mentions
+
+In a channel the bot is in, people see it in the composer's @mention suggestions, with a BOT badge, and mention it like anyone else. It isn't suggested in other channels, and a mention of it there does nothing. Every message a bot reads has `mentions_bot`: `true` when the message @mentions this bot by name, in the channel timeline, in a thread reply or in a DM. Use it to answer only what is addressed to the bot in a channel shared with other people.
+
+```json
+{ "id": 42, "content": "<div class=\"trix-content\">\n  <div><span class=\"mention\">@Deploy bot</span> ship it</div>\n</div>", "mentions_bot": true, … }
+```
+
+- The mention is in `content` as `<span class="mention">@Name</span>`.
+- `@channel`, `@here` and user groups don't set `mentions_bot`.
+- `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
+- A mention never adds the bot to a channel or a thread, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
+
+### DMs
+
+A member or guest can open a DM with a bot they share a channel with (not a DM, not an archived channel): "Send direct message" in the bot's user popover, or the bot's name in New message, where bots have a BOT badge. A DM with a bot is that person and the bot alone. Picking a bot in New message replaces the other recipients, and owners can't add a bot to a DM between people.
+
+The bot doesn't start DMs. It finds them in [its channel list](#list-the-bots-channels) (`kind` is `direct_message`) and in [its event feed](#polling-all-of-the-bots-channels-at-once), and reads, posts, replies and reacts in them with the same endpoints as in a channel, with the DM's id as `:channel_id`. Every message the person sends there is for the bot, mention or not.
+
+When the bot is revoked, it leaves its DMs and they are archived. The person still sees the DM and its messages, under the bot's name, with "This conversation is read-only: the bot was revoked". Posting or replying there is a `403` with `{"errors":["This conversation is read-only."]}`.
+
 ## What a bot can't do
 
 - **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to, as a guest does. Channels of other organizations are a `404` too.
-- **DMs.** A bot can't be added to a DM or sent one.
+- **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`). Owners can't add it to a DM between people.
+- **Channels it shares with nobody.** People who share no channel with the bot can't mention it or open a DM with it.
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Everything else in `/api/v1`.** Editing or deleting messages, reading threads (new replies come through [the event feed](#polling-all-of-the-bots-channels-at-once) instead), search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
@@ -259,6 +285,7 @@ People using Parletto in the browser aren't affected by either limit.
 | `401` | No `Authorization` header | `{"success":false,"errors":["Please log in to access this page."]}` |
 | `403` | An endpoint bots can't use | `{"success":false,"errors":["Bots can't use this endpoint"]}` |
 | `403` | A top-level message in an announcement channel | `{"errors":["Only organization owners can post in this channel."]}` |
+| `403` | A message or reply in the DM of a revoked bot (for the person) | `{"errors":["This conversation is read-only."]}` |
 | `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted | `{"error":"Resource not found"}` |
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
 | `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 1000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
