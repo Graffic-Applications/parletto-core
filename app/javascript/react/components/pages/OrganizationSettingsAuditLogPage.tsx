@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AuditEvent, OrganizationMember } from "../../types";
 import {
   AUDIT_EVENT_KINDS,
+  auditEventsCsvUrl,
   auditEventsService,
 } from "../../lib/services/auditEvents";
 import { organizationsService } from "../../lib/services/organizations";
@@ -95,7 +96,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // webhooks created and deleted (PCORE-272), welcome message changes
 // (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
 // sign-in and password changes (PCORE-282), newest first. Filtered by kind
-// and member through ?kind=&actor_id= (PCORE-289).
+// and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
+// same filters (PCORE-291).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -252,6 +254,13 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
               {/* Linked to someone who has since left */}
               {actorMissing && <option value={actorId}>Former member</option>}
             </select>
+          </div>
+          <div className="flex items-end">
+            <Button asChild variant="outline">
+              <a href={auditEventsCsvUrl({ kind, actorId })} download>
+                Download CSV
+              </a>
+            </Button>
           </div>
         </div>
 
