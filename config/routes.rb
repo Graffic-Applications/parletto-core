@@ -243,6 +243,8 @@ Rails.application.routes.draw do
       end
       # Bot tokens, owners only (PCORE-254): destroy revokes. Owners add a bot
       # to channels here, not through the channel's member list.
+      # Everything new in the bot's channels, threads included (PCORE-294); bots only
+      get "bot/events", to: "bot_events#index"
       resources :bots, only: [ :index, :create, :destroy ] do
         member do
           post :channels, action: :add_channel

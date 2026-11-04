@@ -247,7 +247,10 @@ class Message < ApplicationRecord
   end
 
   def reactions_grouped_by_emoji
-    grouped = reactions.includes(:user).group_by(&:emoji)
+    # Preloaded reactions (with their users) are used as they are, so a page
+    # of messages doesn't run a query per message
+    records = reactions.loaded? ? reactions : reactions.includes(:user)
+    grouped = records.group_by(&:emoji)
     grouped.map do |emoji, reaction_records|
       {
         emoji: emoji,
