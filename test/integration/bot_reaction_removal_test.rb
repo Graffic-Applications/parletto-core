@@ -81,7 +81,7 @@ class BotReactionRemovalTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :not_found
-    assert_equal({ "errors" => [ "Reaction not found" ] }, response.parsed_body)
+    assert_equal({ "success" => false, "errors" => [ "Reaction not found" ] }, response.parsed_body)
     assert @message.reactions.exists?(user: @member, emoji: "👀")
     assert @message.reactions.exists?(user: @bot.user, emoji: "✅")
     assert_empty deliveries
