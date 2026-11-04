@@ -24,6 +24,15 @@ export const auditEventFilterParams = ({ kind, actorId }: AuditEventFilters) => 
   ...(actorId ? { actor_id: actorId } : {}),
 });
 
+// The whole filtered log as a CSV download (PCORE-291). A plain link: the
+// session cookie carries auth.
+export const auditEventsCsvUrl = (filters: AuditEventFilters = {}) => {
+  const query = new URLSearchParams(
+    Object.entries(auditEventFilterParams(filters)).map(([k, v]) => [k, String(v)])
+  ).toString();
+  return `/api/v1/audit_events.csv${query ? `?${query}` : ""}`;
+};
+
 // The current organization's audit log (PCORE-233), owners only. Pass the
 // previous page's next_before to get older events within the same filters.
 export const auditEventsService = {

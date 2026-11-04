@@ -128,4 +128,122 @@ class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
     get api_v1_audit_events_path, params: { actor_id: @member.id }, as: :json
     assert_response :forbidden
   end
+
+  # PCORE-291: the CSV download
+
+  def csv_lines
+    assert response.body.start_with?("﻿"), "starts with a UTF-8 BOM"
+    response.body.delete_prefix("﻿").split("\r\n")
+  end
+
+  test "owners download the whole log as CSV, newest first" do
+    now = Time.current.change(usec: 0)
+    channel = create_channel("launch")
+    AuditEvent.create!(organization: @organization, actor: @user, action: "channel_created", target: channel,
+      metadata: { name: "launch", private: false }, created_at: now - 2.minutes)
+    AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member,
+      created_at: now - 1.minute)
+    # 55 more than one JSON page: the CSV has no cursor
+    55.times { |i| record(@member, "password_changed", created_at: now - (3 + i).minutes) }
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv"
+    assert_response :success
+    assert_equal "text/csv; charset=utf-8", response.headers["Content-Type"]
+    assert_match(/attachment; filename="audit-log-#{@organization.slug}-#{Date.current.strftime('%Y%m%d')}\.csv"/,
+      response.headers["Content-Disposition"])
+
+    lines = csv_lines
+    assert_equal "time,actor_name,actor_email,action,target_type,target_id,target_name,metadata", lines.first
+    assert_equal 58, lines.length
+    assert_equal "#{(now - 1.minute).utc.iso8601},Filter Owner,audit-filter-owner@example.com,member_removed,User,#{@member.id},Filter Member,{}",
+      lines[1]
+    assert_equal %(#{(now - 2.minutes).utc.iso8601},Filter Owner,audit-filter-owner@example.com,channel_created,Channel,#{channel.id},launch,"{""name"":""launch"",""private"":false}"),
+      lines[2]
+    assert lines[3..].all? { |line| line.include?(",password_changed,") }
+  end
+
+  test "the CSV takes the same kind and actor_id filters" do
+    now = Time.current
+    record(@member, "two_factor_disabled", created_at: now - 1.minute)
+    record(@user, "two_factor_required", created_at: now - 2.minutes)
+    record(@member, "member_left", created_at: now - 3.minutes)
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv", params: { kind: "security" }
+    assert_equal %w[two_factor_disabled two_factor_required], csv_lines.drop(1).map { |l| l.split(",")[3] }
+
+    get "/api/v1/audit_events.csv", params: { kind: "security", actor_id: @member.id }
+    assert_equal %w[two_factor_disabled], csv_lines.drop(1).map { |l| l.split(",")[3] }
+
+    get "/api/v1/audit_events.csv", params: { kind: "channels" }
+    assert_equal 1, csv_lines.length
+
+    get "/api/v1/audit_events.csv", params: { kind: "everything" }
+    assert_response :unprocessable_entity
+  end
+
+  test "the CSV stops at MAX_ROWS, reading in batches" do
+    now = Time.current
+    7.times { |i| record(@member, "password_changed", created_at: now - i.minutes) }
+
+    log_in_as @user
+    stub_const(AuditLogCsv, :BATCH_SIZE, 2) do
+      stub_const(AuditLogCsv, :MAX_ROWS, 5) do
+        get "/api/v1/audit_events.csv"
+      end
+    end
+    times = csv_lines.drop(1).map { |l| l.split(",").first }
+    assert_equal 5, times.length
+    assert_equal times.sort.reverse, times
+    assert_equal now.utc.iso8601, times.first
+  end
+
+  test "CSV cells that look like formulas are escaped, and quotes, commas and newlines survive" do
+    @member.update!(name: "=HYPERLINK(\"http://evil.example\",\"x\")")
+    AuditEvent.create!(organization: @organization, actor: @member, action: "bot_created",
+      metadata: { name: "@SUM(A1)" })
+    AuditEvent.create!(organization: @organization, actor: @user, action: "channel_deleted",
+      metadata: { name: "a,b\nc" }, created_at: 1.minute.ago)
+
+    log_in_as @user
+    get "/api/v1/audit_events.csv"
+    body = response.body
+    assert_includes body, %(,"'=HYPERLINK(""http://evil.example"",""x"")",)
+    assert_includes body, %("{""name"":""@SUM(A1)""}")
+    assert_includes body, %("{""name"":""a,b\\nc""}")
+
+    assert_equal "'@SUM(A1)", AuditLogCsv.cell("@SUM(A1)")
+    assert_equal "'+1", AuditLogCsv.cell("+1")
+    assert_equal "'-1", AuditLogCsv.cell("-1")
+    assert_equal "'\tx", AuditLogCsv.cell("\tx")
+    assert_equal %("a,b\nc"), AuditLogCsv.cell("a,b\nc")
+    assert_equal "", AuditLogCsv.cell(nil)
+  end
+
+  test "members get 403 for the CSV" do
+    log_in_as @member
+    get "/api/v1/audit_events.csv"
+    assert_response :forbidden
+    assert_not_includes response.body, "time,actor_name"
+  end
+
+  test "bot tokens get 403 for the CSV" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "CSV bot")
+    bot.save!
+    get "/api/v1/audit_events.csv", headers: { "Authorization" => "Bearer #{bot.token}" }
+    assert_response :forbidden
+  end
+
+  private
+
+  def stub_const(klass, name, value)
+    original = klass.const_get(name)
+    klass.send(:remove_const, name)
+    klass.const_set(name, value)
+    yield
+  ensure
+    klass.send(:remove_const, name)
+    klass.const_set(name, original)
+  end
 end

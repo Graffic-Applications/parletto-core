@@ -227,6 +227,26 @@ describe("OrganizationSettingsAuditLogPage", () => {
     expect(select("audit-log-kind").value).toBe("");
   });
 
+  // PCORE-291
+  it("links Download CSV with the current filters", async () => {
+    listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
+    const link = () =>
+      Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "Download CSV")!;
+
+    await render();
+    expect(link().getAttribute("href")).toBe("/api/v1/audit_events.csv");
+    expect(link().hasAttribute("download")).toBe(true);
+
+    await choose("audit-log-kind", "security");
+    expect(link().getAttribute("href")).toBe("/api/v1/audit_events.csv?kind=security");
+
+    await choose("audit-log-member", "12");
+    expect(link().getAttribute("href")).toBe("/api/v1/audit_events.csv?kind=security&actor_id=12");
+
+    await choose("audit-log-kind", "");
+    expect(link().getAttribute("href")).toBe("/api/v1/audit_events.csv?actor_id=12");
+  });
+
   it("says so when a filter matches nothing", async () => {
     listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
     await render("?kind=integrations");
