@@ -233,7 +233,7 @@ curl -X POST -H "Content-Type: application/json" \
   https://parletto.example.com/hooks/YOUR_TOKEN
 ```
 
-The message shows the webhook's name with an APP badge. The text is plain (HTML shows as typed), up to 1,000 characters, and mentions such as `@channel` notify nobody. A success is `201` with `{"ok": true, "message_id": ...}`. A revoked or unknown URL, or an archived or deleted channel, is `404`; blank or too long text is `422`; a body over 16 KB is `413`; more than 30 posts a minute to one webhook is `429`. "Revoke" stops a URL at once. Keep the URL secret: anyone with it can post to the channel.
+The message shows the webhook's name with an APP badge. The text is plain (HTML shows as typed), up to 4,000 characters, and mentions such as `@channel` notify nobody. A success is `201` with `{"ok": true, "message_id": ...}`. A revoked or unknown URL, or an archived or deleted channel, is `404`; blank or too long text is `422`; a body over 16 KB is `413`; more than 30 posts a minute to one webhook is `429`. "Revoke" stops a URL at once. Keep the URL secret: anyone with it can post to the channel.
 
 Slack-format payloads work too, so tools that post to a Slack incoming webhook (GitHub Actions notifiers, Grafana, Sentry, Uptime Kuma, scripts) can point at the Parletto URL unchanged: a JSON body or a form with a `payload=<json>` field; `<https://…|label>` links become links (http and https only); without `text`, the text of section blocks and attachments (`pretext`, `text` or `fallback`) is posted; everything else (`username`, `icon_emoji`, `<!channel>`…) is ignored or shown as typed, and nobody is notified. A `payload=` form or an `Accept: text/plain` request gets Slack's plain `ok` with `200` instead of the JSON `201`.
 

@@ -156,7 +156,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
-`content` is read as HTML, like the message editor's output. Plain text works, but text that looks like a tag, such as `<branch>`, is read as one: escape `<` as `&lt;` to keep it. For formatting, send HTML such as `<div>Build <strong>passed</strong></div>`. Unsafe HTML is removed. The text can be up to 1,000 characters, not counting tags. Members in the channel are notified as for any message.
+`content` is read as HTML, like the message editor's output. Plain text works, but text that looks like a tag, such as `<branch>`, is read as one: escape `<` as `&lt;` to keep it. For formatting, send HTML such as `<div>Build <strong>passed</strong></div>`. Unsafe HTML is removed. The text can be up to 4,000 characters, not counting tags. Members in the channel are notified as for any message.
 
 ### Reply in a thread
 
@@ -237,7 +237,7 @@ People using Parletto in the browser aren't affected by either limit.
 | `403` | A top-level message in an announcement channel | `{"errors":["Only organization owners can post in this channel."]}` |
 | `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted | `{"error":"Resource not found"}` |
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
-| `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 1000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
+| `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 4000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
 | `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |
 
 ## Outgoing webhooks
