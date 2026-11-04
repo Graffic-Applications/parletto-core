@@ -271,6 +271,27 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 `content` is read as HTML, like the message editor's output. Plain text works, but text that looks like a tag, such as `<branch>`, is read as one: escape `<` as `&lt;` to keep it. For formatting, send HTML such as `<div>Build <strong>passed</strong></div>`. Unsafe HTML is removed. The text can be up to 4,000 characters, not counting tags. Members in the channel are notified as for any message.
 
+#### Retries
+
+When a request times out you can't tell whether it was posted. Send an `Idempotency-Key` header (any string up to 255 characters, such as a UUID made once per message) so a retry is safe:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: 6f1c2a9e-deploy-v1.2" \
+  -d '{"message": {"content": "Deployed v1.2 to production"}}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages"
+```
+
+- The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
+- It works for posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message). Retrying a reaction without a key would remove it again, because reactions toggle.
+- Keys belong to the bot: another bot's same key is a separate request.
+- The same key with a different path or body is a `422` `{"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
+- A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
+- A response that was a `429` or a `5xx` isn't kept, so a retry with the same key runs the request again.
+- Without the header, every request is run, as before. A blank header counts as none, and one over 255 characters is a `400`.
+
+Keys are kept in the server's cache. A server whose cache is cleared or full can forget a key before the 24 hours are up.
+
 ### Reply in a thread
 
 `POST /api/v1/channels/:channel_id/messages/:message_id/replies` replies in the thread of `:message_id`. If `:message_id` is itself a reply, the reply goes in the same thread. Set `"also_in_channel": true` in `message` to also show the reply in the channel.
@@ -418,6 +439,7 @@ People using Parletto in the browser aren't affected by either limit.
 |---|---|---|
 | `400` | The body has no `message` (for posts and replies) | `{"success":false,"errors":["Missing required parameter: message"]}` |
 | `400` | `/api/v1/bot/events` without `after_id` | `{"success":false,"errors":["after_id is required"]}` |
+| `400` | An `Idempotency-Key` over 255 characters | `{"errors":["Idempotency-Key must be at most 255 characters"]}` |
 | `401` | Unknown or revoked token | `{"success":false,"errors":["Invalid or revoked bot token"]}` |
 | `401` | No `Authorization` header | `{"success":false,"errors":["Please log in to access this page."]}` |
 | `403` | An endpoint bots can't use | `{"success":false,"errors":["Bots can't use this endpoint"]}` |
@@ -426,6 +448,8 @@ People using Parletto in the browser aren't affected by either limit.
 | `403` | Editing or deleting someone else's message | `{"errors":["You can only edit your own messages."]}`, `{"errors":["You can only delete your own messages."]}` |
 | `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `{"error":"Resource not found"}` |
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
+| `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `{"errors":["A request with this Idempotency-Key is in progress"]}` |
+| `422` | An `Idempotency-Key` reused with a different path or body | `{"errors":["Idempotency-Key reused with a different request"]}` |
 | `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 4000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
 | `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |
 

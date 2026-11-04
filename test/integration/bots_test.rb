@@ -476,4 +476,162 @@ class BotsTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
   end
+
+  # --- Retries (PCORE-316) -------------------------------------------------------
+
+  # The test environment's :null_store forgets every key
+  def with_idempotency_store(&block)
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new, &block)
+  end
+
+  def post_with_key(path, params, key: "retry-1", token: @token)
+    post path, params: params, headers: auth(token).merge("Idempotency-Key" => key), as: :json
+  end
+
+  test "the same Idempotency-Key twice posts once and replays the first response" do
+    with_idempotency_store do
+      assert_difference -> { @channel.messages.where(user: @bot.user).count }, 1 do
+        post_with_key messages_path, { message: { content: "<div>Deployed v1.3</div>" } }
+        assert_response :success
+        assert_nil response.headers["Idempotent-Replayed"]
+        first = response.body
+
+        post_with_key messages_path, { message: { content: "<div>Deployed v1.3</div>" } }
+        assert_response :success
+        assert_equal "true", response.headers["Idempotent-Replayed"]
+        assert_equal first, response.body
+        assert_equal "application/json", response.media_type
+      end
+    end
+  end
+
+  test "thread replies and reactions replay too" do
+    with_idempotency_store do
+      assert_difference -> { @root.replies.count }, 1 do
+        2.times { post_with_key "#{messages_path}/#{@root.id}/replies", { message: { content: "<div>Done</div>" } }, key: "reply" }
+      end
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+
+      2.times { post_with_key "#{messages_path}/#{@root.id}/reactions", { emoji: "🚀" }, key: "react" }
+      assert_response :success
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_equal 1, @root.reactions.where(user: @bot.user, emoji: "🚀").count
+    end
+  end
+
+  test "another bot's same Idempotency-Key is its own" do
+    other = Bot.build_for(organization: @organization, created_by: @user, name: "Other bot")
+    other.save!
+    other.user.ensure_membership_in(@channel)
+
+    with_idempotency_store do
+      assert_difference "Message.count", 2 do
+        post_with_key messages_path, { message: { content: "<div>same</div>" } }
+        post_with_key messages_path, { message: { content: "<div>same</div>" } }, token: other.token
+        assert_response :success
+        assert_nil response.headers["Idempotent-Replayed"]
+      end
+    end
+  end
+
+  test "an Idempotency-Key reused with a different body or path is a 422" do
+    with_idempotency_store do
+      post_with_key messages_path, { message: { content: "<div>first</div>" } }
+      assert_response :success
+
+      assert_no_difference "Message.count" do
+        post_with_key messages_path, { message: { content: "<div>second</div>" } }
+        assert_response :unprocessable_entity
+        assert_equal({ "errors" => [ "Idempotency-Key reused with a different request" ] }, response.parsed_body)
+
+        post_with_key "#{messages_path}/#{@root.id}/replies", { message: { content: "<div>first</div>" } }
+        assert_response :unprocessable_entity
+      end
+    end
+  end
+
+  test "without an Idempotency-Key, or with a blank one, every post counts" do
+    with_idempotency_store do
+      assert_difference "Message.count", 3 do
+        2.times { post messages_path, params: { message: { content: "<div>again</div>" } }, headers: auth, as: :json }
+        post_with_key messages_path, { message: { content: "<div>again</div>" } }, key: ""
+      end
+      assert_nil response.headers["Idempotent-Replayed"]
+    end
+  end
+
+  test "an Idempotency-Key over 255 characters is a 400" do
+    with_idempotency_store do
+      assert_no_difference "Message.count" do
+        post_with_key messages_path, { message: { content: "<div>long</div>" } }, key: "k" * 256
+      end
+      assert_response :bad_request
+
+      post_with_key messages_path, { message: { content: "<div>long</div>" } }, key: "k" * 255
+      assert_response :success
+    end
+  end
+
+  test "an Idempotency-Key is forgotten after 24 hours" do
+    with_idempotency_store do
+      post_with_key messages_path, { message: { content: "<div>daily</div>" } }
+
+      travel 24.hours + 1.second do
+        assert_difference "Message.count", 1 do
+          post_with_key messages_path, { message: { content: "<div>daily</div>" } }
+        end
+        assert_nil response.headers["Idempotent-Replayed"]
+      end
+    end
+  end
+
+  test "a replay doesn't count against the write limit, and a rate-limited request isn't remembered" do
+    with_idempotency_store do
+      with_rate_limit_store do
+        post_with_key messages_path, { message: { content: "<div>once</div>" } }
+        29.times { post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
+        assert_response :success
+
+        # The limit is used up, but the retry is answered from the first response
+        post_with_key messages_path, { message: { content: "<div>once</div>" } }
+        assert_response :success
+        assert_equal "true", response.headers["Idempotent-Replayed"]
+
+        post_with_key messages_path, { message: { content: "<div>later</div>" } }, key: "retry-2"
+        assert_rate_limited
+
+        travel 1.minute + 1.second do
+          assert_difference "Message.count", 1 do
+            post_with_key messages_path, { message: { content: "<div>later</div>" } }, key: "retry-2"
+          end
+          assert_response :success
+          assert_nil response.headers["Idempotent-Replayed"]
+        end
+      end
+    end
+  end
+
+  test "a retry while the first request is still running is a 409" do
+    with_idempotency_store do
+      # What the first request holds while it runs
+      cache_key = "idempotency:api/v1/bots:#{@bot.id}:#{Digest::SHA256.hexdigest("retry-1")}"
+      post_with_key messages_path, { message: { content: "<div>slow</div>" } }
+      Rails.cache.write(cache_key, Rails.cache.read(cache_key).merge(status: nil, body: nil))
+
+      assert_no_difference "Message.count" do
+        post_with_key messages_path, { message: { content: "<div>slow</div>" } }
+      end
+      assert_response :conflict
+    end
+  end
+
+  test "a session ignores the Idempotency-Key" do
+    log_in_as @member
+
+    with_idempotency_store do
+      assert_difference "Message.count", 2 do
+        2.times { post messages_path, params: { message: { content: "<div>person</div>" } }, headers: { "Idempotency-Key" => "k" }, as: :json }
+      end
+    end
+  end
 end
