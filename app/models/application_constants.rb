@@ -10,6 +10,6 @@ module ApplicationConstants
   MAX_FILE_SIZE = 5.megabytes
 
   # Message content
-  MAX_MESSAGE_LENGTH = 1000
+  MAX_MESSAGE_LENGTH = 4000 # People, bots and incoming webhooks alike (PCORE-295)
   THREAD_REPLIES_LIMIT = 50
 end
