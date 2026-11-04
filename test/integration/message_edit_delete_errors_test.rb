@@ -47,6 +47,76 @@ class MessageEditDeleteErrorsTest < ActionDispatch::IntegrationTest
     assert @message.reload.deleted?
   end
 
+  # PCORE-309
+  test "an owner deleting a member's message records message_deleted_by_owner without the content" do
+    log_in_as @user
+    assert_difference -> { AuditEvent.count }, 1 do
+      delete message_path, as: :json
+    end
+
+    event = AuditEvent.last
+    assert_equal "message_deleted_by_owner", event.action
+    assert_equal @organization, event.organization
+    assert_equal @user, event.actor
+    assert_equal @author, event.target
+    assert_equal({ "message_id" => @message.id, "channel_id" => @channel.id, "channel_name" => "edit-delete-errors",
+      "author_id" => @author.id, "app_message" => false, "thread_reply" => false }, event.metadata)
+    assert_not_includes event.metadata.to_json, "author's words"
+    assert_includes AuditEvent::KINDS["channels"], event.action
+  end
+
+  test "an owner deleting a thread reply in a direct message records it without a channel name" do
+    dm = Channel.find_or_create_dm([ @user.id, @author.id ], @organization)
+    root = dm.messages.create!(user: @user, content: "<div>root</div>")
+    reply = dm.messages.create!(user: @author, thread_root: root, content: "<div>reply</div>")
+
+    log_in_as @user
+    delete "/api/v1/channels/#{dm.id}/messages/#{reply.id}", as: :json
+
+    assert_response :success
+    event = AuditEvent.last
+    assert_equal "message_deleted_by_owner", event.action
+    assert_nil event.metadata["channel_name"]
+    assert event.metadata["thread_reply"]
+  end
+
+  test "an owner deleting an app message records it with no target" do
+    app_message = @channel.messages.create!(user: @user, app_name: "Deploys", content: "<div>shipped</div>")
+
+    log_in_as @user
+    assert_difference -> { AuditEvent.count }, 1 do
+      delete "/api/v1/channels/#{@channel.id}/messages/#{app_message.id}", as: :json
+    end
+
+    event = AuditEvent.last
+    assert_nil event.target
+    assert_nil event.metadata["author_id"]
+    assert event.metadata["app_message"]
+  end
+
+  test "deleting your own message records nothing, for a member or an owner" do
+    own = @channel.messages.create!(user: @user, content: "<div>mine</div>")
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      delete "/api/v1/channels/#{@channel.id}/messages/#{own.id}", as: :json
+    end
+    assert_response :success
+
+    log_in_as @author
+    assert_no_difference -> { AuditEvent.count } do
+      delete message_path, as: :json
+    end
+    assert_response :success
+  end
+
+  test "a member refused deleting someone else's message records nothing" do
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      delete message_path, as: :json
+    end
+    assert_response :forbidden
+  end
+
   test "editing a poll message answers 422 with the poll error" do
     poll_message = @channel.messages.create!(user: @author, content: "<div>Lunch?</div>")
     poll = Poll.build_from(question: "Lunch?", option_texts: %w[Pizza Soup])
