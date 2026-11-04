@@ -394,8 +394,11 @@ module Api
         render json: { success: true, sidebar_section_id: membership.sidebar_section_id, starred: membership.starred_at.present? }
       end
 
+      # A bot (PCORE-315) gets everyone, itself included, so a message's
+      # user_id always resolves, and never an email
       def members
-        members = @channel.users.where.not(id: current_user.id).select(*member_columns).order(:name)
+        members = @channel.users.select(*member_columns).order(:name)
+        members = members.where.not(id: current_user.id) unless current_bot
         # With the Guest badge (PCORE-252)
         render json: members.map { |member| member.as_json.merge(guest: current_organization.guest_user_ids.include?(member.id)) }
       end
@@ -466,7 +469,7 @@ module Api
 
       # bot marks a bot's user (PCORE-296), shown with a BOT badge
       def member_columns
-        show_member_emails? ? %i[id name email bot] : %i[id name bot]
+        show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
       end
 
       # Adds +user_id+ to +channel+, true if they weren't in it. A private
