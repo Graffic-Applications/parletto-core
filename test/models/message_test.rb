@@ -31,14 +31,14 @@ class MessageTest < ActiveSupport::TestCase
   end
 
   test "should validate content length" do
-    long_content = "<div>#{'a' * 1001}</div>"
+    long_content = "<div>#{'a' * 4001}</div>"
     message = Message.new(user: @user, channel: @channel, content: long_content)
     assert_not message.valid?
-    assert_includes message.errors[:content], "is too long (maximum is 1000 characters)"
+    assert_includes message.errors[:content], "is too long (maximum is 4000 characters)"
   end
 
   test "should accept content at max length" do
-    max_content = "<div>#{'a' * 1000}</div>"
+    max_content = "<div>#{'a' * 4000}</div>"
     message = Message.new(user: @user, channel: @channel, content: max_content)
     assert message.valid?
   end

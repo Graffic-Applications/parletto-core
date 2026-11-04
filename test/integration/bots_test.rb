@@ -219,6 +219,37 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_equal false, human["user"]["bot"]
   end
 
+  test "a bot posts and replies with up to 4,000 characters, and a person has the same limit (PCORE-295)" do
+    long_text = "a" * 3900
+    post messages_path, params: { message: { content: "<div>#{long_text}</div>" } }, headers: auth, as: :json
+    assert_response :success
+    posted = Message.find(response.parsed_body["message"]["id"])
+    assert_equal long_text, posted.plain_text
+
+    post "#{messages_path}/#{@root.id}/replies", params: { message: { content: "<div>#{long_text}</div>" } }, headers: auth, as: :json
+    assert_response :success
+    assert_equal long_text, Message.find(response.parsed_body["message"]["id"]).plain_text
+
+    get messages_path, headers: auth, as: :json
+    assert_includes response.parsed_body["messages"].map { |m| Nokogiri::HTML(m["content"]).text.strip }, long_text
+
+    too_long = "<div>#{'a' * 4001}</div>"
+    assert_no_difference -> { Message.count } do
+      post messages_path, params: { message: { content: too_long } }, headers: auth, as: :json
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Content is too long (maximum is 4000 characters)"
+
+      post "#{messages_path}/#{@root.id}/replies", params: { message: { content: too_long } }, headers: auth, as: :json
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Content is too long (maximum is 4000 characters)"
+
+      log_in_as @member
+      post messages_path, params: { message: { content: too_long } }, as: :json
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Content is too long (maximum is 4000 characters)"
+    end
+  end
+
   test "a revoked token is a 401" do
     @bot.revoke!
 
