@@ -27,6 +27,7 @@ class MessageCreationService
       MentionParserService.parse_and_create(message: message, organization: organization, sender_user: user)
       LinkPreviewJob.enqueue_for(message)
       OutgoingWebhookJob.enqueue_for(message)
+      WebPushJob.enqueue_for(message)
 
       # Auto-create thread participation for root messages (sender gets notifications by default)
       if message.thread_root_id.nil?

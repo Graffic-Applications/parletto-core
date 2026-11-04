@@ -1,0 +1,259 @@
+require "test_helper"
+require "minitest/mock"
+require "test_helpers/web_push_test_helper"
+
+# Who gets a Web Push for a new message (PCORE-286). Messages go through
+# MessageCreationService and ThreadReplyService, as from the API, and the
+# enqueued job runs with the push service stubbed.
+class WebPushJobTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+  include MessagesHelper
+  include WebPushTestHelper
+
+  setup do
+    # Presence lives in the cache, which is a null store in tests
+    @cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    @created_objects = []
+    @user = create_user("push-author@example.com", "Pat Author")
+    @organization = create_organization("Push Org")
+    @channel = create_channel("launch")
+    ChannelMembership.create!(user: @user, channel: @channel)
+    @ana = member("push-ana@example.com", "Ana Member")
+    @ben = member("push-ben@example.com", "Ben Member")
+    @ana_device = subscribe_device(@ana)
+    @ben_device = subscribe_device(@ben)
+    subscribe_device(@user)
+  end
+
+  teardown do
+    Rails.cache = @cache
+  end
+
+  test "a DM pushes to the other member with the sender as title" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+
+    pushes = deliver { post("<div>Got a minute?</div>", channel: dm) }
+
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    message = dm.messages.last
+    assert_equal({
+      "title" => "Pat Author",
+      "body" => "Got a minute?",
+      "tag" => "channel-#{dm.id}",
+      "url" => "/organizations/#{@organization.id}/channels/#{dm.id}?message=#{message.id}"
+    }, push_payload(pushes.sole))
+  end
+
+  test "an @mention pushes to the mentioned member only, titled with the channel" do
+    pushes = deliver { post("<div>#{chip('@Ana Member')} can you review?</div>") }
+
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    payload = push_payload(pushes.sole)
+    assert_equal "launch", payload["title"]
+    assert_equal "Pat Author: @Ana Member can you review?", payload["body"]
+    assert_equal "channel-#{@channel.id}", payload["tag"]
+  end
+
+  test "@channel pushes to every member but the author" do
+    pushes = deliver { post("<div>Heads up @channel</div>") }
+
+    assert_equal [ @ana_device, @ben_device ].map(&:endpoint).sort, pushes.map(&:url).sort
+  end
+
+  test "@here pushes to nobody, since only members with Parletto open are mentioned" do
+    Presence.connect(@organization.id, @ana.id, "ana-tab")
+
+    pushes = deliver { post("<div>@here standup?</div>") }
+
+    assert_equal 1, Mention.where(user: @ana).count
+    assert_empty pushes
+  end
+
+  test "a notification keyword pushes to the member who has it" do
+    NotificationKeyword.create!(user: @ben, keyword: "deploy")
+
+    pushes = deliver { post("<div>Starting the Deploy now</div>") }
+
+    assert_equal [ @ben_device.endpoint ], pushes.map(&:url)
+  end
+
+  test "a mention in a thread reply links to the thread" do
+    root = post("<div>Release notes</div>")
+
+    pushes = deliver { reply(root, "<div>#{chip('@Ben Member')} take a look</div>") }
+
+    reply_message = Message.where(thread_root_id: root.id).last
+    assert_equal "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}",
+      push_payload(pushes.sole)["url"]
+  end
+
+  test "a plain channel message pushes to nobody" do
+    assert_no_enqueued_jobs(only: WebPushJob) { post("<div>Morning all</div>") }
+  end
+
+  test "a member who muted the channel gets no push for @channel, but does for an @name" do
+    @ana.channel_memberships.find_by(channel: @channel).update!(notification_level: "muted")
+
+    assert_equal [ @ben_device.endpoint ], deliver { post("<div>@channel lunch</div>") }.map(&:url)
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} lunch</div>") }.map(&:url)
+  end
+
+  test "a DM that is muted or set to only mentions pushes nothing" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    membership = @ana.channel_memberships.find_by(channel: dm)
+
+    %w[muted mentions].each do |level|
+      membership.update!(notification_level: level)
+      assert_empty deliver { post("<div>ping</div>", channel: dm) }, level
+    end
+  end
+
+  test "a member who paused notifications gets no push until the pause ends" do
+    @ana.update!(notifications_paused_until: 1.hour.from_now)
+
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    @ana.update!(notifications_paused_until: 1.minute.ago)
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+  end
+
+  test "a member with Parletto open gets no push, even with their presence hidden" do
+    @ana.update!(presence_visible: false)
+    Presence.connect(@organization.id, @ana.id, "ana-tab")
+
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    Presence.disconnect(@organization.id, @ana.id, "ana-tab")
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+  end
+
+  test "the author never gets a push for their own message" do
+    pushes = deliver { post("<div>#{chip('@Pat Author')} note to self @channel</div>") }
+
+    assert_not_includes pushes.map(&:url), @user.push_subscriptions.sole.endpoint
+  end
+
+  test "a guest outside the channel gets no push for @channel or their name" do
+    guest = create_user("push-guest@example.com", "Gus Guest")
+    OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")
+    subscribe_device(guest)
+
+    pushes = deliver { post("<div>#{chip('@Gus Guest')} @channel</div>") }
+
+    assert_equal [ @ana_device, @ben_device ].map(&:endpoint).sort, pushes.map(&:url).sort
+  end
+
+  test "someone removed from the organization gets no push" do
+    @ana.organization_memberships.find_by(organization: @organization).destroy!
+
+    pushes = deliver { post("<div>@channel lunch</div>") }
+
+    assert_equal [ @ben_device.endpoint ], pushes.map(&:url)
+  end
+
+  test "a mentioned bot gets no push" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Deploy Bot")
+    bot.save!
+    ChannelMembership.create!(user: bot.user, channel: @channel)
+    # Bots can't subscribe; this one is forced, to be sure it's never used
+    subscribe_device(bot.user)
+
+    pushes = deliver { post("<div>#{chip('@Deploy Bot')} ship it</div>") }
+
+    assert Mention.exists?(user: bot.user)
+    assert_empty pushes
+  end
+
+  test "the body is plain text, at most 140 characters" do
+    pushes = deliver { post("<div><strong>Bold</strong> &amp; <em>#{'long ' * 60}</em> #{chip('@Ana Member')}</div>") }
+
+    body = push_payload(pushes.sole)["body"]
+    assert_operator body.length, :<=, 140
+    assert body.start_with?("Pat Author: Bold & long long")
+    assert_no_match(/[<>]/, push_payload(pushes.sole).values.join)
+  end
+
+  test "an attachment's contents are never sent" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("top secret contents"),
+      filename: "notes.txt", content_type: "text/plain")
+
+    pushes = deliver { post(%(<action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>), channel: dm) }
+
+    payload = push_payload(pushes.sole)
+    assert_not_includes payload.values.join, "top secret"
+    assert payload["body"].present?
+  end
+
+  test "a 404 or 410 deletes the subscription; a success records when it was used" do
+    gone = subscribe_device(@ana)
+    statuses = { gone.endpoint => 410, @ana_device.endpoint => 201 }
+
+    travel_to Time.zone.local(2026, 11, 4, 12) do
+      deliver(status: ->(url) { statuses.fetch(url) }) { post("<div>#{chip('@Ana Member')} hi</div>") }
+    end
+
+    assert_not PushSubscription.exists?(gone.id)
+    assert_equal Time.zone.local(2026, 11, 4, 12), @ana_device.reload.last_used_at
+  end
+
+  test "a failing push is logged and the other devices still get theirs" do
+    other = subscribe_device(@ana)
+    statuses = { @ana_device.endpoint => 500, other.endpoint => 201 }
+
+    pushes = deliver(status: ->(url) { statuses.fetch(url) }) { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    assert_equal 2, pushes.size
+    assert PushSubscription.exists?(@ana_device.id)
+    assert_nil @ana_device.reload.last_used_at
+    assert other.reload.last_used_at
+  end
+
+  test "a failure to enqueue never stops the message being created" do
+    WebPushJob.stub(:perform_later, ->(*) { raise "queue is down" }) do
+      message = post("<div>#{chip('@Ana Member')} hi</div>")
+      assert message.persisted?
+    end
+  end
+
+  test "a message deleted before the job runs pushes nothing" do
+    pushes = deliver do
+      message = post("<div>#{chip('@Ana Member')} oops</div>")
+      message.update!(deleted_at: Time.current)
+    end
+
+    assert_empty pushes
+  end
+
+  private
+
+  # Runs the block and then the WebPushJobs it enqueued, recording pushes
+  def deliver(status: 201)
+    capture_pushes(status: status) do
+      yield
+      perform_enqueued_jobs(only: WebPushJob)
+    end
+  end
+
+  def member(email, name)
+    user = create_user(email, name)
+    OrganizationMembership.create!(user: user, organization: @organization, role: "member")
+    ChannelMembership.create!(user: user, channel: @channel)
+    user
+  end
+
+  def post(content, channel: @channel)
+    MessageCreationService.create(params: { content: content }, user: @user, channel: channel, organization: @organization)
+  end
+
+  def reply(root, content)
+    ThreadReplyService.create(message: Message.new(content: content), user: @user, channel: @channel,
+      root_message: root, organization: @organization)
+  end
+
+  def chip(name)
+    %(<figure data-trix-attachment='{"content":"<span class=\\"mention\\">#{name}</span>","contentType":"text/x-mention"}'></figure>)
+  end
+end
