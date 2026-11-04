@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ApiError } from "../../lib/api";
 import { pushSubscriptionsService } from "../../lib/services/pushSubscriptions";
+import { Button } from "../ui";
 
 const SERVICE_WORKER_URL = "/service-worker.js";
 
@@ -18,6 +20,22 @@ const keyBytes = (base64url: string) => {
     .replace(/-/g, "+")
     .replace(/_/g, "/");
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+};
+
+const TEST_SENT =
+  "Sent. It should appear in a moment, even if you close this tab.";
+const NOT_SUBSCRIBED =
+  "This device is no longer subscribed. Turn the switch off and on again.";
+
+// The server's error (410 gone, 502 refused, 404 not this session's); a rate
+// limit or a network failure gets a plain message
+const testError = (error: unknown) => {
+  if (error instanceof ApiError && error.status === 429) {
+    return "Too many test notifications. Try again in a minute.";
+  }
+  if (error instanceof ApiError && error.status === 404) return NOT_SUBSCRIBED;
+  if (error instanceof ApiError && error.status > 0) return error.message;
+  return "Couldn't send the test notification. Please try again.";
 };
 
 const currentSubscription = async () => {
@@ -39,6 +57,12 @@ export const WebPushSection: React.FC = () => {
   );
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const on = enabled && permission === "granted";
 
   useEffect(() => {
     if (!supported || Notification.permission !== "granted") return;
@@ -88,8 +112,27 @@ export const WebPushSection: React.FC = () => {
     toast.success("This device won't be notified when Parletto is closed");
   };
 
+  const sendTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const subscription = await currentSubscription();
+      if (subscription) {
+        await pushSubscriptionsService.sendTest(subscription.endpoint);
+        setTestResult({ ok: true, text: TEST_SENT });
+      } else {
+        setTestResult({ ok: false, text: NOT_SUBSCRIBED });
+      }
+    } catch (error) {
+      setTestResult({ ok: false, text: testError(error) });
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const toggle = async (on: boolean) => {
     setSaving(true);
+    setTestResult(null);
     try {
       await (on ? turnOn() : turnOff());
     } catch (error) {
@@ -112,26 +155,49 @@ export const WebPushSection: React.FC = () => {
         When Parletto is closed
       </h3>
       {supported ? (
-        <div className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            id="web_push_enabled"
-            checked={enabled && permission === "granted"}
-            disabled={saving || permission === "denied"}
-            onChange={(e) => toggle(e.target.checked)}
-            className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
-          />
-          <label htmlFor="web_push_enabled" className="text-sm">
-            <span className="block font-medium text-gray-700">
-              Notify me on this device when Parletto is closed
-            </span>
-            <span className="block text-gray-500">
-              {permission === "denied"
-                ? "Notifications are blocked for Parletto in this browser. Allow them in your browser settings to turn this on."
-                : "Only this browser on this device. Notifications go through your browser vendor's push service."}
-            </span>
-          </label>
-        </div>
+        <>
+          <div className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="web_push_enabled"
+              checked={on}
+              disabled={saving || permission === "denied"}
+              onChange={(e) => toggle(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+            />
+            <label htmlFor="web_push_enabled" className="text-sm">
+              <span className="block font-medium text-gray-700">
+                Notify me on this device when Parletto is closed
+              </span>
+              <span className="block text-gray-500">
+                {permission === "denied"
+                  ? "Notifications are blocked for Parletto in this browser. Allow them in your browser settings to turn this on."
+                  : "Only this browser on this device. Notifications go through your browser vendor's push service."}
+              </span>
+            </label>
+          </div>
+          {on && (
+            <div className="mt-4 ml-7">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={testing || saving}
+                onClick={sendTest}
+              >
+                {testing ? "Sending..." : "Send a test notification"}
+              </Button>
+              {testResult && (
+                <p
+                  role="status"
+                  className={`mt-2 text-sm ${testResult.ok ? "text-gray-600" : "text-red-600"}`}
+                >
+                  {testResult.text}
+                </p>
+              )}
+            </div>
+          )}
+        </>
       ) : (
         <p className="text-sm">
           <span className="block font-medium text-gray-700">
