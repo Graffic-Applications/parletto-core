@@ -97,6 +97,25 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 `kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads.
 
+### List a channel's members
+
+`GET /api/v1/channels/:id/members` lists everyone in a channel or DM the bot is in, the bot included, sorted by name. The `user_id` on a message is the `id` here, so a bot can tell who it is answering and mention them by their current name.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/1/members"
+```
+
+```json
+[
+  { "id": 3, "name": "Gail Guest", "bot": false, "guest": true },
+  { "id": 1, "name": "Olive Owner", "bot": false, "guest": false },
+  { "id": 42, "name": "Spar agent", "bot": true, "guest": false }
+]
+```
+
+`bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. Emails are never included.
+
 ### Read messages
 
 `GET /api/v1/channels/:channel_id/messages` returns the newest 20 messages of the channel's timeline, oldest first. Thread replies are not included, except those also sent to the channel.
@@ -342,7 +361,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't mention it or open a DM with it.
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Reading threads (new replies come through [the event feed](#polling-all-of-the-bots-channels-at-once) instead), search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Reading threads (new replies come through [the event feed](#polling-all-of-the-bots-channels-at-once) instead), search, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
