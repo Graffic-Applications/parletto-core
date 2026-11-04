@@ -91,6 +91,68 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     assert_not_includes ids, before.id
   end
 
+  # PCORE-320
+  test "a cursor past the newest message gives an empty page, and a non-numeric one counts as 0" do
+    messages = send_messages(2)
+
+    get messages_path, params: { after_id: messages.last.id + 1000 }, headers: auth, as: :json
+    assert_response :success
+    assert_equal [], response.parsed_body["messages"]
+    assert_nil response.parsed_body["newest_id"]
+
+    get messages_path, params: { after_id: "abc" }, headers: auth, as: :json
+    assert_response :success
+    assert_equal messages.map(&:id), ids
+  end
+
+  test "a deleted message after the cursor comes back as a tombstone, like the index" do
+    seen, gone = send_messages(2)
+    gone.update!(deleted_at: Time.current)
+
+    get messages_path, params: { after_id: seen.id }, headers: auth, as: :json
+
+    assert_response :success
+    assert_equal [ gone.id ], ids
+    assert response.parsed_body["messages"].first["deleted"]
+    assert_equal "", response.parsed_body["messages"].first["content"]
+  end
+
+  test "polling writes no read state for the bot" do
+    messages = send_messages(2)
+    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
+
+    assert_no_changes -> { membership.reload.attributes } do
+      get messages_path, params: { after_id: messages.first.id }, headers: auth, as: :json
+    end
+    assert_response :success
+  end
+
+  # The rich text content used to be loaded once per message (PCORE-320)
+  test "a page does not run a query per message, after_id or not" do
+    seen = send_messages(1).first
+    send_messages(1)
+    get messages_path, params: { after_id: seen.id }, headers: auth, as: :json
+    few_after = count_queries { get messages_path, params: { after_id: seen.id }, headers: auth, as: :json }
+    few_index = count_queries { get messages_path, headers: auth, as: :json }
+
+    newer = send_messages(PAGE)
+    newer.first(3).each { |m| m.reactions.create!(user: @user, emoji: "👍") }
+    many_after = count_queries { get messages_path, params: { after_id: seen.id }, headers: auth, as: :json }
+    assert_equal PAGE, ids.length
+    many_index = count_queries { get messages_path, headers: auth, as: :json }
+    assert_equal PAGE, ids.length
+
+    assert_operator many_after, :<=, few_after + 2
+    assert_operator many_index, :<=, few_index + 2
+  end
+
+  def count_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+    count
+  end
+
   test "after_id with before_id or around is a 400" do
     messages = send_messages(3)
 

@@ -169,7 +169,7 @@ module Api
       def show
         return render_bot_channel if current_bot
 
-        membership =@channel.channel_memberships.find_by(user_id: current_user.id)
+        membership = @channel.channel_memberships.find_by(user_id: current_user.id)
 
         # Ensure users are loaded for DM channels
         if @channel.dm?
