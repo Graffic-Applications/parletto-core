@@ -27,4 +27,37 @@ class AuditLogSystemTest < ApplicationSystemTestCase
       assert_text "Audit Admin removed Removed Rita"
     end
   end
+
+  # PCORE-289
+  test "an admin picks Security and sees only the two-factor and password rows" do
+    now = Time.current
+    AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member, created_at: now - 4.minutes)
+    AuditEvent.create!(organization: @organization, actor: @user, action: "two_factor_required", created_at: now - 3.minutes)
+    AuditEvent.create!(organization: @organization, actor: @user, action: "message_retention_changed", metadata: { from: nil, to: 30 }, created_at: now - 2.minutes)
+    AuditEvent.create!(organization: @organization, actor: @member, action: "password_changed", created_at: now - 1.minute)
+
+    log_in_as(@user)
+    visit organization_organization_settings_audit_log_path(@organization)
+    within("ul[aria-label='Audit log']") { assert_text "Audit Admin set message retention to 30 days" }
+
+    select "Security", from: "Kind"
+    within("ul[aria-label='Audit log']") do
+      assert_text "Removed Rita changed their password"
+      assert_text "Audit Admin required two-factor sign-in"
+      assert_no_text "message retention"
+      assert_no_text "removed Removed Rita"
+      assert_selector "li", count: 2
+    end
+    assert_current_path(/kind=security/)
+
+    select "Removed Rita", from: "Member"
+    within("ul[aria-label='Audit log']") do
+      assert_text "Removed Rita changed their password"
+      assert_selector "li", count: 1
+    end
+    assert_current_path(/kind=security&actor_id=#{@member.id}/)
+
+    select "Channels", from: "Kind"
+    assert_text "No events of this kind yet."
+  end
 end

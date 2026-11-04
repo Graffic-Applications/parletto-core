@@ -36,6 +36,26 @@ class AuditEventTest < ActiveSupport::TestCase
     assert_not event.valid?
   end
 
+  # PCORE-289: a new action must be given a kind, or the filter would hide it
+  test "every action belongs to exactly one kind" do
+    all = AuditEvent::KINDS.values.flatten
+    assert_equal AuditEvent::ACTIONS.sort, all.sort
+    assert_equal all.uniq, all
+    assert_equal %w[membership channels security integrations settings], AuditEvent::KINDS.keys
+    assert AuditEvent::KINDS.frozen?
+  end
+
+  test "filtered narrows by kind and actor, and blank means no filter" do
+    other = create_user("audit-model-other@example.com", "Audit Other")
+    left = record(Time.current)
+    changed = AuditEvent.create!(organization: @organization, actor: other, action: "password_changed")
+
+    assert_equal [ changed ], @organization.audit_events.filtered(kind: "security").to_a
+    assert_equal [ left ], @organization.audit_events.filtered(actor_id: @user.id).to_a
+    assert_empty @organization.audit_events.filtered(kind: "membership", actor_id: other.id)
+    assert_equal 2, @organization.audit_events.filtered(kind: "", actor_id: nil).count
+  end
+
   test "go away with the organization" do
     record(Time.current)
     assert_difference -> { AuditEvent.count }, -1 do
