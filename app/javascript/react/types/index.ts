@@ -409,7 +409,9 @@ export type AuditEventAction =
   | "incoming_webhook_created"
   | "incoming_webhook_deleted"
   | "organization_exported"
-  | "organization_imported";
+  | "organization_imported"
+  // PCORE-303
+  | "audit_log_exported";
 
 export interface AuditEvent {
   id: number;
@@ -433,6 +435,10 @@ export interface AuditEvent {
     to_on?: boolean;
     // Incoming webhooks: the channel they post into (PCORE-293)
     channel_name?: string;
+    // audit_log_exported: data rows in the file and the filters set (PCORE-303)
+    format?: string;
+    rows?: number;
+    filters?: { kind?: string; actor_id?: number };
   };
   created_at: string;
 }
