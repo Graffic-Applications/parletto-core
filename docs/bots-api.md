@@ -2,7 +2,7 @@
 
 **Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
 
-A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for six actions: list its channels, read a channel's messages, poll its event feed, post a message, reply in a thread and react.
+A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread and react.
 
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
@@ -160,7 +160,7 @@ Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-l
 
 #### Polling all of the bot's channels at once
 
-A bot in several channels, or one that needs to hear replies in threads, should poll `GET /api/v1/bot/events?after_id=MESSAGE_ID` instead: one request covers every channel the bot is in. It returns up to 20 new messages from all of those channels, oldest first. Top-level messages and thread replies are both included, also replies that weren't sent to the channel. Each event is a message like the ones above. Its `channel_id` says where it was posted, and `thread_root_id` is the id of the message a reply answers (`null` for a top-level message). The bot's DMs are included, DMs between other people never are. The bot's own messages and deleted messages are left out. Membership is checked on every request, so a channel the bot was removed from drops out right away. Each event has `mentions_bot` (see [Mentions and DMs](#mentions-and-dms)).
+A bot in several channels, or one that needs to hear replies in threads, should poll `GET /api/v1/bot/events?after_id=MESSAGE_ID` instead: one request covers every channel the bot is in. It returns up to 20 new messages from all of those channels, oldest first. Top-level messages and thread replies are both included, also replies that weren't sent to the channel. Each event is a message like the ones above. Its `channel_id` says where it was posted, and `thread_root_id` is the id of the message a reply answers (`null` for a top-level message). The bot's DMs are included, DMs between other people never are. The bot's own messages and deleted messages are left out. Membership is checked on every request, so a channel the bot was removed from drops out right away. Each event has `mentions_bot` (see [Mentions and DMs](#mentions-and-dms)). To catch up a thread, for example after losing the cursor or for a thread started before the bot was added, [read it](#read-a-thread) instead of paging the whole feed.
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
@@ -180,6 +180,48 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "newest_id": 43
 }
 ```
+
+### Read one message
+
+`GET /api/v1/channels/:channel_id/messages/:message_id` returns one message of a channel or DM the bot is in, a top-level message or a reply, like the ones in [Read messages](#read-messages), with `channel_id`, `thread_root_id` and `mentions_bot`. A deleted message is a `404`, as is a message in a channel the bot isn't in or under another channel's id.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID"
+```
+
+```json
+{
+  "success": true,
+  "message": { "id": 43, "channel_id": 3, "thread_root_id": 17, "mentions_bot": true, "user": { "id": 2, "name": "Bob", … }, … }
+}
+```
+
+### Read a thread
+
+`GET /api/v1/channels/:channel_id/messages/:message_id/thread` returns the thread's first message as `root_message` and its newest 50 replies, oldest first, in a channel or DM the bot is in. If `:message_id` is a reply, it returns that reply's whole thread. For older replies, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/thread?before_id=43`. `?around=REPLY_ID` starts a few replies before that reply and runs to the newest. Each message has `mentions_bot`.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/thread"
+```
+
+```json
+{
+  "success": true,
+  "root_message": { "id": 17, "thread_root_id": null, "reply_count": 2, "mentions_bot": true, … },
+  "replies": [
+    { "id": 43, "thread_root_id": 17, "mentions_bot": false, … },
+    { "id": 44, "thread_root_id": 17, "user": { "id": 5, "name": "Deploy bot", "bot": true, … }, … }
+  ],
+  "has_more": false,
+  "oldest_id": 43
+}
+```
+
+- A thread whose first message is deleted, or a deleted reply's id, is a `404`. A deleted reply in a readable thread stays in its place with `"deleted": true` and empty `content`, as in the channel timeline.
+- Reading marks nothing as read: nobody's unread counts change, the bot's included.
+- Reading one message and reading a thread each count as one read.
 
 ### Post a message
 
@@ -237,8 +279,6 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
-A bot can't read a thread's replies: `GET …/messages/:message_id/thread` is a `403`.
-
 ### React to a message
 
 `POST /api/v1/channels/:channel_id/messages/:message_id/reactions` with an `emoji`. It toggles, as clicking a reaction does: the first call adds it (`"action": "added"`), the same call again removes it (`"action": "removed"`). Use an emoji character such as `🚀`, or `:name:` for one of the organization's custom emoji.
@@ -291,12 +331,12 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't mention it or open a DM with it.
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
-- **Everything else in `/api/v1`.** Editing or deleting messages, reading threads (new replies come through [the event feed](#polling-all-of-the-bots-channels-at-once) instead), search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Editing or deleting messages, search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
 After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
 
