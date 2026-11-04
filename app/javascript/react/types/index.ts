@@ -418,6 +418,8 @@ export type AuditEventAction =
   // PCORE-307
   | "channel_member_added"
   | "channel_member_removed"
+  // PCORE-309
+  | "message_deleted_by_owner"
   // PCORE-310
   | "channel_unarchived"
   | "member_invitation_rescinded";
@@ -443,7 +445,7 @@ export interface AuditEvent {
     from_on?: boolean;
     to_on?: boolean;
     // Incoming webhooks: the channel they post into (PCORE-293)
-    channel_name?: string;
+    channel_name?: string | null;
     // audit_log_exported: data rows in the file and the filters set (PCORE-303)
     format?: string;
     rows?: number;
@@ -458,6 +460,13 @@ export interface AuditEvent {
     user_name?: string;
     user_id?: number;
     self?: boolean;
+    // message_deleted_by_owner: never the content; channel_name is null in
+    // a direct message (PCORE-309)
+    message_id?: number;
+    channel_id?: number;
+    author_id?: number | null;
+    app_message?: boolean;
+    thread_reply?: boolean;
   };
   created_at: string;
 }

@@ -98,6 +98,10 @@ describe("describeAuditEvent", () => {
       { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Ada", user_id: 1, self: true } },
       "left #finance",
     ],
+    // PCORE-309
+    [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 2, channel_name: "general", author_id: 3, app_message: false, thread_reply: false } }, "deleted a message by Bob in #general"],
+    [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 4, channel_name: null, author_id: 3, app_message: false, thread_reply: true } }, "deleted a message by Bob in a direct message"],
+    [{ action: "message_deleted_by_owner", target: null, metadata: { message_id: 9, channel_id: 2, channel_name: "deploys", author_id: null, app_message: true, thread_reply: false } }, "deleted an app message in #deploys"],
     // PCORE-310
     [{ action: "channel_unarchived", metadata: { name: "old-project", private: false } }, "unarchived #old-project"],
     [{ action: "channel_unarchived", metadata: { name: "secret", private: true } }, "unarchived 🔒secret"],

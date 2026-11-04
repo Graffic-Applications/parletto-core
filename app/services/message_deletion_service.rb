@@ -21,6 +21,8 @@ class MessageDeletionService
     @message.update_column(:deleted_at, Time.current)
     @message.reload
 
+    record_moderation
+
     # A deleted message can't stay pinned
     if @message.pin&.destroy
       Pin.broadcast_change(channel: @message.channel, message_id: @message.id, pinned: false)
@@ -39,6 +41,25 @@ class MessageDeletionService
   end
 
   private
+
+  # An owner deleting someone else's message, or an app message, is logged
+  # (PCORE-309); an author deleting their own is not. The content is never
+  # stored. A direct message has no channel name.
+  def record_moderation
+    author = @message.author
+    return if author == @user
+
+    channel = @message.channel
+    AuditEvent.record!(organization: @organization, actor: @user, action: "message_deleted_by_owner",
+      target: author, metadata: {
+        message_id: @message.id,
+        channel_id: channel.id,
+        channel_name: channel.dm? ? nil : channel.name,
+        author_id: author&.id,
+        app_message: @message.app_message?,
+        thread_reply: @message.thread_root_id.present?
+      })
+  end
 
   def broadcast_deletion
     # Frontend will reload the message from API to get updated deleted state
