@@ -404,7 +404,12 @@ export type AuditEventAction =
   | "two_factor_requirement_removed"
   | "two_factor_enabled"
   | "two_factor_disabled"
-  | "password_changed";
+  | "password_changed"
+  // PCORE-293
+  | "incoming_webhook_created"
+  | "incoming_webhook_deleted"
+  | "organization_exported"
+  | "organization_imported";
 
 export interface AuditEvent {
   id: number;
@@ -426,6 +431,8 @@ export interface AuditEvent {
     // welcome_message_changed: whether it was on before and after (PCORE-259)
     from_on?: boolean;
     to_on?: boolean;
+    // Incoming webhooks: the channel they post into (PCORE-293)
+    channel_name?: string;
   };
   created_at: string;
 }

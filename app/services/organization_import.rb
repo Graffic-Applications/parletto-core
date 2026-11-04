@@ -80,6 +80,7 @@ class OrganizationImport
     list(export, "channels").each do |exported_channel|
       import_channel(exported_channel, messages_by_channel.fetch(exported_channel["id"], []))
     end
+    record_audit_event
     self
   end
 
@@ -196,6 +197,16 @@ class OrganizationImport
 
   def placeholder
     @placeholder ||= find_or_create_placeholder(name: PLACEHOLDER_NAME, email: "parletto-import-#{@organization.id}@parletto.invalid")
+  end
+
+  # PCORE-293. The operator runs the import without an account, so the
+  # placeholder is the actor and the log reads "Parletto import imported data
+  # into the organization". Only counts of what was created, never the path.
+  def record_audit_event
+    AuditEvent.record!(organization: @organization, actor: placeholder, action: "organization_imported",
+      metadata: { format: "json", by: "operator", users_created: @created_users.size,
+                  channels_created: @channels_created, messages_created: @messages, reactions_created: @reactions,
+                  pins_created: @pins, bookmarks_created: @bookmarks, custom_emojis_created: @emojis_created })
   end
 
   def import_custom_emojis(exported_emojis)

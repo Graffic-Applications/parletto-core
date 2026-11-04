@@ -67,7 +67,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
   test "channels, members, roles, messages, a thread, a reaction and a pin come across" do
     result = nil
-    assert_difference -> { User.count } => 1, -> { Message.count } => 5, -> { Reaction.count } => 2, -> { Pin.count } => 1 do
+    # Ana, and the "Parletto import" placeholder that records the audit event (PCORE-293)
+    assert_difference -> { User.count } => 2, -> { Message.count } => 5, -> { Reaction.count } => 2, -> { Pin.count } => 1 do
       result = import
     end
 
@@ -367,5 +368,38 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
     error = assert_raises(OrganizationImport::Error) { import }
     assert_includes error.message, "is not a Parletto organization export"
+  end
+
+  # PCORE-293
+  test "an import records one audit event by the Parletto import placeholder with counts of what it created" do
+    assert_difference -> { @target.audit_events.count }, 1 do
+      import
+    end
+
+    event = @target.audit_events.sole
+    assert_equal "organization_imported", event.action
+    assert_equal OrganizationImport::PLACEHOLDER_NAME, event.actor.name
+    assert_nil event.target
+    assert_equal({ "format" => "json", "by" => "operator", "users_created" => 1, "channels_created" => 3,
+                   "messages_created" => 5, "reactions_created" => 2, "pins_created" => 1, "bookmarks_created" => 2,
+                   "custom_emojis_created" => 1 }, event.metadata)
+    assert_not_includes event.metadata.to_json, @dir
+    assert_not_includes event.metadata.to_json, "parletto-test-organization-one"
+
+    # A second run is recorded too, with nothing created and the same placeholder
+    assert_no_difference -> { User.count } do
+      import
+    end
+    second = @target.audit_events.newest_first.first
+    assert_equal event.actor, second.actor
+    assert_equal 0, second.metadata["messages_created"]
+  end
+
+  test "a refused import records no audit event" do
+    File.write(@path, JSON.generate({ "hello" => "world" }))
+
+    assert_no_difference -> { AuditEvent.count } do
+      assert_raises(OrganizationImport::Error) { import }
+    end
   end
 end

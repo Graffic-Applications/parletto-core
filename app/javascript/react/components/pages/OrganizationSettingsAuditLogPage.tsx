@@ -85,6 +85,20 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return "turned off two-factor sign-in";
     case "password_changed":
       return "changed their password";
+    // PCORE-293
+    case "incoming_webhook_created":
+    case "incoming_webhook_deleted": {
+      const verb = event.action === "incoming_webhook_created" ? "created" : "deleted";
+      const name = event.metadata.name ?? target;
+      const channel = event.metadata.channel_name;
+      return channel
+        ? `${verb} the incoming webhook ${name} for #${channel}`
+        : `${verb} the incoming webhook ${name}`;
+    }
+    case "organization_exported":
+      return "exported the organization";
+    case "organization_imported":
+      return "imported data into the organization";
     default:
       return event.action;
   }

@@ -336,7 +336,11 @@ class OrganizationSettingsController < ApplicationController
   # PCORE-199: JSON archive of what the owner can read (see OrganizationExport)
   def export
     export = OrganizationExport.new(organization: @organization, user: current_user, base_url: request.base_url)
-    send_data export.to_json, type: :json, disposition: "attachment", filename: export.filename
+    json = export.to_json
+    # Recorded once the archive is built (PCORE-293), so it is not in this export itself
+    AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_exported",
+      metadata: { format: "json" })
+    send_data json, type: :json, disposition: "attachment", filename: export.filename
   end
 
   private

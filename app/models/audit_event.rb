@@ -5,7 +5,9 @@
 # created and deleted (PCORE-272), changes to the welcome message
 # (PCORE-259), whether two-factor sign-in is required (PCORE-276) and
 # members turning two-factor sign-in on or off or changing their password
-# (PCORE-282). Owners read it in Organization Settings → Audit log.
+# (PCORE-282), incoming webhooks created and deleted and the organization
+# exported or imported (PCORE-293). Owners read it in Organization Settings →
+# Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -32,6 +34,10 @@ class AuditEvent < ApplicationRecord
     two_factor_enabled
     two_factor_disabled
     password_changed
+    incoming_webhook_created
+    incoming_webhook_deleted
+    organization_exported
+    organization_imported
   ].freeze
 
   # The audit log's "Kind" filter (PCORE-289). Every action belongs to exactly
@@ -40,8 +46,8 @@ class AuditEvent < ApplicationRecord
     "membership" => %w[member_invited member_joined member_left member_removed member_role_changed].freeze,
     "channels" => %w[channel_created channel_archived channel_deleted].freeze,
     "security" => %w[two_factor_required two_factor_requirement_removed two_factor_enabled two_factor_disabled password_changed].freeze,
-    "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted].freeze,
-    "settings" => %w[message_retention_changed welcome_message_changed].freeze
+    "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted incoming_webhook_created incoming_webhook_deleted].freeze,
+    "settings" => %w[message_retention_changed welcome_message_changed organization_exported organization_imported].freeze
   }.freeze
 
   belongs_to :organization
