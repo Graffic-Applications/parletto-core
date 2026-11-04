@@ -12,6 +12,7 @@
 #   Not the channel members ThreadReplyService gave a participation only for
 #   the unread badge. The channel's notification level doesn't apply, as for
 #   the in-app thread notification, which only checks the thread's mute.
+#   ThreadParticipants is the one rule for both.
 #
 # Never the author, a bot, someone no longer in the organization or not in
 # the channel, or someone who paused notifications (PCORE-220). Nor someone
@@ -64,7 +65,7 @@ class WebPushJob < ApplicationJob
   def recipients(message)
     channel = message.channel
     mentioned_ids = message.mentions.pluck(:user_id).to_set
-    participant_ids = thread_participant_ids(message)
+    participant_ids = ThreadParticipants.ids(message)
     candidate_ids = mentioned_ids.to_a | participant_ids.to_a
     candidate_ids |= channel.channel_memberships.pluck(:user_id) if channel.dm?
     candidate_ids -= [ message.author.id ] if message.author
@@ -81,19 +82,6 @@ class WebPushJob < ApplicationJob
 
       !Presence.connected?(channel.organization_id, user.id)
     end
-  end
-
-  # For a reply: who wrote the root or an earlier reply still there, less
-  # those who muted the thread. Apps aren't anyone.
-  def thread_participant_ids(message)
-    return Set.new unless message.thread_root_id
-
-    authors = Message.where(id: message.thread_root_id)
-      .or(Message.where(thread_root_id: message.thread_root_id, id: ...message.id).not_deleted)
-      .where(app_name: [ nil, "" ])
-      .distinct.pluck(:user_id)
-    muted = ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
-    (authors - muted).to_set
   end
 
   # { title, body, tag, url }, as public/service-worker.js shows it. Plain
