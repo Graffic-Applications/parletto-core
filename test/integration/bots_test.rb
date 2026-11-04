@@ -396,8 +396,6 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :post, "/api/v1/channels" ],
       [ :post, "/api/v1/channels/#{@other_channel.id}/join" ],
       [ :get, "/api/v1/channels/#{@channel.id}/members" ],
-      [ :patch, "#{messages_path}/#{message.id}" ],
-      [ :delete, "#{messages_path}/#{message.id}" ],
       [ :post, "#{messages_path}/#{message.id}/mark_read" ],
       [ :get, "/api/v1/messages/search" ],
       [ :get, "/api/v1/incoming_webhooks" ],

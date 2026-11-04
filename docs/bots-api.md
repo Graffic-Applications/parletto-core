@@ -2,7 +2,7 @@
 
 **Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
 
-A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread and react.
+A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread, react, and edit or delete its own messages.
 
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
@@ -302,6 +302,56 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
+### Edit or delete a message
+
+A bot can edit and delete the messages and thread replies it posted, in a channel or DM it is in, as a person can their own. Use it to fix a typo or update a status note instead of posting again.
+
+`PATCH /api/v1/channels/:channel_id/messages/:message_id` replaces the message's `content`. It is read as for [a new message](#post-a-message), with the same 4,000-character limit. The message gets `"edited": true`, its old version is kept in the edit history that people can open, and members in the channel see the change right away. Newly mentioned people are notified. A poll can't be edited (`422`).
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"message": {"content": "Deployed v1.2.1 to production"}}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID"
+```
+
+```json
+{
+  "success": true,
+  "message": {
+    "id": 13,
+    "content": "<div class=\"trix-content\">\n  Deployed v1.2.1 to production\n</div>",
+    "user_id": 5,
+    "edited": true,
+    "deleted": false,
+    …
+  }
+}
+```
+
+`DELETE /api/v1/channels/:channel_id/messages/:message_id` deletes it, as "Delete" does for a person: people see "This message was deleted" in its place, reads return it with `"deleted": true` and an empty `content`, and it drops out of other bots' [event feed](#polling-all-of-the-bots-channels-at-once). Replies to a deleted message stay. A deleted message can't be edited any more (`404`).
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID"
+```
+
+```json
+{
+  "success": true,
+  "message": {
+    "id": 13,
+    "content": "",
+    "user_id": 5,
+    "deleted": true,
+    "deleted_at": "2026-11-04T10:12:03Z",
+    …
+  }
+}
+```
+
+Another person's or bot's message is a `403` with `{"errors":["You can only edit your own messages."]}` or `{"errors":["You can only delete your own messages."]}`. A bot is never an organization owner, so it can't delete others' messages as owners can. A message in a channel the bot isn't in, its own included, is a `404`. Each edit and deletion counts as one of the bot's [writes](#rate-limits).
+
 ## Mentions and DMs
 
 ### Mentions
@@ -321,7 +371,7 @@ In a channel the bot is in, people see it in the composer's @mention suggestions
 
 A member or guest can open a DM with a bot they share a channel with (not a DM, not an archived channel): "Send direct message" in the bot's user popover, or the bot's name in New message, where bots have a BOT badge. A DM with a bot is that person and the bot alone. Picking a bot in New message replaces the other recipients, and owners can't add a bot to a DM between people.
 
-The bot doesn't start DMs. It finds them in [its channel list](#list-the-bots-channels) (`kind` is `direct_message`) and in [its event feed](#polling-all-of-the-bots-channels-at-once), and reads, posts, replies and reacts in them with the same endpoints as in a channel, with the DM's id as `:channel_id`. Every message the person sends there is for the bot, mention or not.
+The bot doesn't start DMs. It finds them in [its channel list](#list-the-bots-channels) (`kind` is `direct_message`) and in [its event feed](#polling-all-of-the-bots-channels-at-once), and reads, posts, replies, reacts and edits or deletes its own messages in them with the same endpoints as in a channel, with the DM's id as `:channel_id`. Every message the person sends there is for the bot, mention or not.
 
 When the bot is revoked, it leaves its DMs and they are archived. The person still sees the DM and its messages, under the bot's name, with "This conversation is read-only: the bot was revoked". Posting or replying there is a `403` with `{"errors":["This conversation is read-only."]}`.
 
@@ -331,12 +381,13 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't mention it or open a DM with it.
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
-- **Everything else in `/api/v1`.** Editing or deleting messages, search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
+- **Everything else in `/api/v1`.** Search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can post, reply, react, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
 After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
 
@@ -353,7 +404,8 @@ People using Parletto in the browser aren't affected by either limit.
 | `403` | An endpoint bots can't use | `{"success":false,"errors":["Bots can't use this endpoint"]}` |
 | `403` | A top-level message in an announcement channel | `{"errors":["Only organization owners can post in this channel."]}` |
 | `403` | A message or reply in the DM of a revoked bot (for the person) | `{"errors":["This conversation is read-only."]}` |
-| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted | `{"error":"Resource not found"}` |
+| `403` | Editing or deleting someone else's message | `{"errors":["You can only edit your own messages."]}`, `{"errors":["You can only delete your own messages."]}` |
+| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `{"error":"Resource not found"}` |
 | `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
 | `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 4000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
 | `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |
