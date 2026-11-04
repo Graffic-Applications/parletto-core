@@ -404,7 +404,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :post, "/api/v1/bots" ],
       [ :get, "/api/v1/users/current" ],
       [ :get, "/api/v1/people" ],
-      [ :get, "/api/v1/channels/#{@channel.id}" ],
+      [ :patch, "/api/v1/channels/#{@channel.id}" ],
       [ :post, "/api/v1/channels" ],
       [ :post, "/api/v1/channels/#{@other_channel.id}/join" ],
       [ :post, "#{messages_path}/#{message.id}/mark_read" ],

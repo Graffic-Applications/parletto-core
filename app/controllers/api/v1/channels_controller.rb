@@ -167,7 +167,9 @@ module Api
       end
 
       def show
-        membership = @channel.channel_memberships.find_by(user_id: current_user.id)
+        return render_bot_channel if current_bot
+
+        membership =@channel.channel_memberships.find_by(user_id: current_user.id)
 
         # Ensure users are loaded for DM channels
         if @channel.dm?
@@ -507,7 +509,24 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
+        return set_bot_channel if current_bot && action_name == "show"
+
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
+      end
+
+      # A bot reads one channel (PCORE-319) only if it is in it, its DMs
+      # included, and only while it is active, as in the index. Anything else
+      # is the same 404 as a missing channel, so nothing about it is revealed.
+      def set_bot_channel
+        member_channel_ids = current_user.channel_memberships.select(:channel_id)
+        @channel = current_organization.channels.active.where(id: member_channel_ids).includes(:users).find_by(id: params[:id])
+        render json: { success: false, errors: [ "Resource not found" ] }, status: :not_found unless @channel
+      end
+
+      # The index's JSON for the channel, with how many are in it, the bot
+      # included. No messages: those are GET /api/v1/channels/:id/messages.
+      def render_bot_channel
+        render json: { channel: channel_json(@channel, include_dm_display_name: true).merge(member_count: @channel.users.size) }
       end
 
       # JSON params wrapping adds an empty "channel" hash to every JSON body,
