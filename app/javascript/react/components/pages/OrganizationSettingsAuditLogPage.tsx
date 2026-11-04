@@ -99,6 +99,11 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return "exported the organization";
     case "organization_imported":
       return "imported data into the organization";
+    // PCORE-303
+    case "audit_log_exported": {
+      const rows = event.metadata.rows ?? 0;
+      return `downloaded the audit log as CSV (${rows} ${rows === 1 ? "row" : "rows"})`;
+    }
     default:
       return event.action;
   }
@@ -111,7 +116,7 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
 // sign-in and password changes (PCORE-282), newest first. Filtered by kind
 // and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
-// same filters (PCORE-291).
+// same filters (PCORE-291) and is itself logged (PCORE-303).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

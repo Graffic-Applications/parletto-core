@@ -77,6 +77,9 @@ describe("describeAuditEvent", () => {
     [{ action: "incoming_webhook_deleted", metadata: { name: "CI" } }, "deleted the incoming webhook CI"],
     [{ action: "organization_exported", target: null, metadata: {} }, "exported the organization"],
     [{ action: "organization_imported", target: null, metadata: {} }, "imported data into the organization"],
+    // PCORE-303
+    [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 57, filters: {} } }, "downloaded the audit log as CSV (57 rows)"],
+    [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 1, filters: { kind: "security" } } }, "downloaded the audit log as CSV (1 row)"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });
