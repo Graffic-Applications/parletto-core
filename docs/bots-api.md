@@ -39,6 +39,32 @@ export PARLETTO_TOKEN=pbot_...
 
 A request with a bot token never uses a browser session, and the bot always acts in the organization it was created in. Keep the token secret: anyone who has it can read and post in the bot's channels.
 
+## Who the bot is
+
+`GET /api/v1/bot` tells the bot who it is, so it doesn't have to hard-code its own ids. It's a cheap read, handy to check a token works.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot"
+```
+
+```json
+{
+  "bot": {
+    "id": 3,
+    "name": "Deploy bot",
+    "user_id": 42,
+    "organization": { "id": 1, "name": "Acme" },
+    "created_at": "2026-11-04T09:12:40Z",
+    "last_used_at": "2026-11-04T10:03:18Z"
+  }
+}
+```
+
+- `user_id` is the bot's user: the `user_id` on every message it posted.
+- `name` is its current name, the one mentions of it show. `organization` is the organization it acts in, with its current name.
+- The token is never in the answer. With a browser session this is a `403`.
+
 ## Endpoints
 
 Every response below is from a real request, shortened: `…` marks left-out fields, and whitespace in `content` is trimmed. Every success is a `200`.
@@ -107,6 +133,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
+- The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
 
