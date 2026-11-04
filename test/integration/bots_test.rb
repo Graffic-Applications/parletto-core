@@ -750,4 +750,54 @@ class BotsTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  # --- Request ids (PCORE-323) ---------------------------------------------------
+
+  def assert_request_id
+    request_id = response.headers["X-Request-Id"]
+    assert_match(/\A[\w-]{20,}\z/, request_id)
+    request_id
+  end
+
+  test "every bot response carries an X-Request-Id, errors and 429s included" do
+    with_rate_limit_store do
+      get messages_path, headers: auth, as: :json
+      assert_response :success
+      first = assert_request_id
+
+      get "/api/v1/channels/0/messages", headers: auth, as: :json
+      assert_response :not_found
+      assert_not_equal first, assert_request_id
+
+      get messages_path, headers: auth("pbot_wrong"), as: :json
+      assert_response :unauthorized
+      assert_request_id
+
+      get "/api/v1/people", headers: auth, as: :json
+      assert_response :forbidden
+      assert_request_id
+
+      Api::V1::BaseController::BOT_WRITE_LIMIT.times { post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json }
+      post messages_path, params: { message: { content: "<div>one too many</div>" } }, headers: auth, as: :json
+      assert_rate_limited
+      assert_request_id
+    end
+  end
+
+  test "an idempotent replay gets its own X-Request-Id, not the first response's" do
+    with_idempotency_store do
+      post_with_key messages_path, { message: { content: "<div>once</div>" } }
+      first = assert_request_id
+
+      post_with_key messages_path, { message: { content: "<div>once</div>" } }
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_not_equal first, assert_request_id
+    end
+  end
+
+  test "an X-Request-Id the agent sends is the one answered" do
+    get messages_path, headers: auth.merge("X-Request-Id" => "agent-run-42-step-7"), as: :json
+    assert_response :success
+    assert_equal "agent-run-42-step-7", response.headers["X-Request-Id"]
+  end
 end
