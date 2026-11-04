@@ -207,8 +207,7 @@ module Api
             validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
             added_user_ids = validated_member_ids.filter_map do |user_id|
               next if user_id == current_user.id
-              membership = ChannelMembership.find_or_create_by(channel: channel, user_id: user_id)
-              user_id if membership.previously_new_record?
+              user_id if add_member(channel, user_id)
             end
             broadcast_new_channel_to(channel, User.where(id: added_user_ids))
           end
@@ -249,9 +248,7 @@ module Api
         if params[:member_ids].present?
           member_ids = Array(params[:member_ids]).map(&:to_i).uniq
           validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-          added_user_ids = validated_member_ids.select do |user_id|
-            ChannelMembership.find_or_create_by(channel: @channel, user_id: user_id).previously_new_record?
-          end
+          added_user_ids = validated_member_ids.select { |user_id| add_member(@channel, user_id) }
           broadcast_new_channel_to(@channel, User.where(id: added_user_ids))
         end
 
@@ -317,7 +314,10 @@ module Api
       def leave
         membership = current_user.channel_memberships.find_by(channel: @channel)
         if membership
-          membership.destroy
+          ChannelMembership.transaction do
+            membership.destroy!
+            AuditEvent.record_channel_membership!("channel_member_removed", channel: @channel, actor: current_user, user: current_user)
+          end
           render json: { success: true, message: "You've left ##{@channel.name}" }
         else
           render json: { error: "Not a member" }, status: :forbidden
@@ -460,6 +460,18 @@ module Api
       # bot marks a bot's user (PCORE-296), shown with a BOT badge
       def member_columns
         show_member_emails? ? %i[id name email bot] : %i[id name bot]
+      end
+
+      # Adds +user_id+ to +channel+, true if they weren't in it. A private
+      # channel logs who added them (PCORE-307).
+      def add_member(channel, user_id)
+        ChannelMembership.transaction do
+          membership = ChannelMembership.find_or_create_by(channel: channel, user_id: user_id)
+          next false unless membership.previously_new_record?
+
+          AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: current_user, user: membership.user)
+          true
+        end
       end
 
       # The audit log keeps the name the channel had at the time (PCORE-233).

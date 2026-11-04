@@ -267,7 +267,7 @@ To confirm the whole path works, including the browser's permission, the service
 
 ### Audit log
 
-**Not in v0.1.2.** Owners can download the audit log from Organization Settings → Audit log → "Download CSV", with the page's Kind and Member filters applied (`GET /api/v1/audit_events.csv`, owners' sessions only, newest first, at most the 50,000 newest matching events); the columns are the time in UTC, the actor's name and email, the action key, the target and the metadata as JSON. Each download is itself recorded in the log as "downloaded the audit log as CSV (N rows)" with the filters that were set, after its own rows are read, so it shows up in the next download rather than its own.
+**Not in v0.1.2.** Owners can download the audit log from Organization Settings → Audit log → "Download CSV", with the page's Kind and Member filters applied (`GET /api/v1/audit_events.csv`, owners' sessions only, newest first, at most the 50,000 newest matching events); the columns are the time in UTC, the actor's name and email, the action key, the target and the metadata as JSON. Each download is itself recorded in the log as "downloaded the audit log as CSV (N rows)" with the filters that were set, after its own rows are read, so it shows up in the next download rather than its own. Adding someone (a person or a bot) to a private channel, removing them and leaving it are recorded too ("added Alice to #finance", "removed Alice from #finance", "left #finance", under the Channels kind) with who did it, so an owner can see who gave a person access to a private channel and when; public channels and DMs are not recorded.
 
 ### Deleting an account
 

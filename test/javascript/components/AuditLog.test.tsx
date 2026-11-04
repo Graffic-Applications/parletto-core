@@ -80,6 +80,18 @@ describe("describeAuditEvent", () => {
     // PCORE-303
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 57, filters: {} } }, "downloaded the audit log as CSV (57 rows)"],
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 1, filters: { kind: "security" } } }, "downloaded the audit log as CSV (1 row)"],
+    [
+      { action: "channel_member_added", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "added Alice to #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "removed Alice from #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Ada", user_id: 1, self: true } },
+      "left #finance",
+    ],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

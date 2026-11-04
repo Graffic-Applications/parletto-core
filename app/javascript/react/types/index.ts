@@ -411,7 +411,9 @@ export type AuditEventAction =
   | "organization_exported"
   | "organization_imported"
   // PCORE-303
-  | "audit_log_exported";
+  | "audit_log_exported"
+  | "channel_member_added"
+  | "channel_member_removed";
 
 export interface AuditEvent {
   id: number;
@@ -439,6 +441,11 @@ export interface AuditEvent {
     format?: string;
     rows?: number;
     filters?: { kind?: string; actor_id?: number };
+    // Private channel membership (PCORE-307): channel_name is the channel,
+    // self is someone leaving on their own
+    user_name?: string;
+    user_id?: number;
+    self?: boolean;
   };
   created_at: string;
 }
