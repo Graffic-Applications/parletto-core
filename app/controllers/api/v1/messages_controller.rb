@@ -16,6 +16,7 @@ module Api
       def index
         base_scope = @channel.messages
           .in_channel_timeline
+          .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
