@@ -19,6 +19,18 @@ const channelLabel = (event: AuditEvent) => {
   return event.metadata.private ? `🔒${name}` : `#${name}`;
 };
 
+// "expires in 7 days, up to 10 uses" for join_link_created (PCORE-308)
+const joinLinkLimits = (event: AuditEvent) => {
+  const expiresIn = event.metadata.expires_in;
+  // "7_days" reads as "7 days"
+  const expiry =
+    !expiresIn || expiresIn === "never" ? "never expires" : `expires in ${expiresIn.replace("_", " ")}`;
+  const maxUses = event.metadata.max_uses;
+  return typeof maxUses === "number"
+    ? `${expiry}, up to ${maxUses} ${maxUses === 1 ? "use" : "uses"}`
+    : expiry;
+};
+
 // What happened, after the actor's name: "removed Bob"
 export const describeAuditEvent = (event: AuditEvent): string => {
   const target = event.target?.name ?? "someone";
@@ -104,6 +116,11 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       const rows = event.metadata.rows ?? 0;
       return `downloaded the audit log as CSV (${rows} ${rows === 1 ? "row" : "rows"})`;
     }
+    // PCORE-308
+    case "join_link_created":
+      return `created a join link (${joinLinkLimits(event)})`;
+    case "join_link_revoked":
+      return "revoked a join link";
     // PCORE-307
     case "channel_member_added":
     case "channel_member_removed": {
@@ -124,8 +141,9 @@ export const describeAuditEvent = (event: AuditEvent): string => {
 // (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
 // sign-in and password changes (PCORE-282), newest first. Filtered by kind
 // and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
-// same filters (PCORE-291) and is itself logged (PCORE-303). People added to
-// or removed from private channels too (PCORE-307).
+// same filters (PCORE-291) and is itself logged (PCORE-303), as are invite
+// links created and revoked (PCORE-308).
+// People added to or removed from private channels too (PCORE-307).
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

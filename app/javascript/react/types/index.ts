@@ -412,6 +412,10 @@ export type AuditEventAction =
   | "organization_imported"
   // PCORE-303
   | "audit_log_exported"
+  // PCORE-308
+  | "join_link_created"
+  | "join_link_revoked"
+  // PCORE-307
   | "channel_member_added"
   | "channel_member_removed";
 
@@ -441,6 +445,11 @@ export interface AuditEvent {
     format?: string;
     rows?: number;
     filters?: { kind?: string; actor_id?: number };
+    // Join links: the expiry chosen at creation, uses so far and the limit (PCORE-308)
+    expires_in?: string;
+    expires_at?: string | null;
+    max_uses?: number | null;
+    uses?: number;
     // Private channel membership (PCORE-307): channel_name is the channel,
     // self is someone leaving on their own
     user_name?: string;

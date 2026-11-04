@@ -3,6 +3,8 @@ module Api
     # Shareable invite links of the current organization (PCORE-231). Only
     # owners, shown as admins, list, create and revoke them. The link's URL
     # is only in the create response: the token is stored as a digest.
+    # Creating and revoking one is in the audit log (PCORE-308), with its
+    # expiry and uses but never the token or URL.
     class JoinLinksController < BaseController
       before_action :require_login
       before_action :require_organization
@@ -21,18 +23,29 @@ module Api
           return render json: { success: false, errors: [ "Expiry must be 1 day, 7 days, 30 days or never" ] }, status: :unprocessable_entity
         end
 
-        link = current_organization.join_links.create!(
-          created_by: current_user,
-          expires_at: OrganizationJoinLink.expires_at_for(expires_in),
-          max_uses: join_link_params[:max_uses].presence
-        )
+        link = OrganizationJoinLink.transaction do
+          current_organization.join_links.create!(
+            created_by: current_user,
+            expires_at: OrganizationJoinLink.expires_at_for(expires_in),
+            max_uses: join_link_params[:max_uses].presence
+          ).tap do |created|
+            AuditEvent.record!(organization: current_organization, actor: current_user, action: "join_link_created",
+              target: created, metadata: { expires_in: expires_in, max_uses: created.max_uses })
+          end
+        end
         render json: { success: true, join_link: join_link_json(link).merge(url: join_link_url(link.token)) }, status: :created
       end
 
       # Revoking keeps the row, so the link stays invalid rather than unknown
       def destroy
         link = current_organization.join_links.find(params[:id])
-        link.revoke!
+        unless link.revoked?
+          OrganizationJoinLink.transaction do
+            link.revoke!
+            AuditEvent.record!(organization: current_organization, actor: current_user, action: "join_link_revoked",
+              target: link, metadata: { uses: link.uses_count, max_uses: link.max_uses, expires_at: link.expires_at&.iso8601 })
+          end
+        end
         render json: { success: true }
       end
 
