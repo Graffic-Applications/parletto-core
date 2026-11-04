@@ -17,11 +17,13 @@ module WebPushTestHelper
     pushes
   end
 
-  # A subscription with a real P-256 key pair and auth secret
-  def subscribe_device(user, endpoint: "https://push.example.com/send/#{SecureRandom.hex(8)}")
+  # A subscription with a real P-256 key pair and auth secret, made in a
+  # session of its own that is signed in, as from Settings → Notifications
+  def subscribe_device(user, endpoint: "https://push.example.com/send/#{SecureRandom.hex(8)}",
+    session: user.sessions.create!(user_agent: "Push device", ip_address: "127.0.0.1", last_seen_at: Time.current))
     key = OpenSSL::PKey::EC.generate("prime256v1")
     auth = SecureRandom.random_bytes(16)
-    subscription = PushSubscription.create!(user: user, endpoint: endpoint,
+    subscription = PushSubscription.create!(user: user, session: session, endpoint: endpoint,
       p256dh: Base64.urlsafe_encode64(key.public_key.to_octet_string(:uncompressed), padding: false),
       auth: Base64.urlsafe_encode64(auth, padding: false))
     device_keys[subscription.endpoint] = [ key, auth ]

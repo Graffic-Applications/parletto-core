@@ -165,12 +165,12 @@ class PushSubscriptionsApiTest < ActionDispatch::IntegrationTest
     assert PushSubscription.exists?(endpoint: ENDPOINT)
   end
 
-  test "expired session cleanup keeps the subscription, with no session" do
+  test "expired session cleanup unsubscribes the device too (PCORE-299)" do
     old = @user.sessions.create!(user_agent: "Old", ip_address: "10.0.0.9", last_seen_at: 31.days.ago)
     subscription = PushSubscription.create!(user: @user, session: old, endpoint: ENDPOINT, p256dh: "k", auth: "a")
 
     Session.cleanup_expired
-    assert_nil subscription.reload.session_id
+    assert_not PushSubscription.exists?(subscription.id)
   end
 
   test "the derived VAPID key matches its private key and is stable across boots" do

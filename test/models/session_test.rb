@@ -188,6 +188,31 @@ class SessionTest < ActiveSupport::TestCase
     assert_equal 3, deleted_count
   end
 
+  test "cleanup_expired deletes the push subscriptions of expired sessions only" do
+    expired = @user.sessions.create!(user_agent: "Lost laptop", ip_address: "127.0.0.1", last_seen_at: 31.days.ago)
+    lost = PushSubscription.create!(user: @user, session: expired, endpoint: "https://push.example.com/lost", p256dh: "k", auth: "a")
+    kept = PushSubscription.create!(user: @user, session: @session, endpoint: "https://push.example.com/kept", p256dh: "k", auth: "a")
+    orphan = PushSubscription.create!(user: @user, endpoint: "https://push.example.com/orphan", p256dh: "k", auth: "a")
+
+    assert_equal 1, Session.cleanup_expired
+
+    assert_not Session.exists?(expired.id)
+    assert_not PushSubscription.exists?(lost.id)
+    assert_not PushSubscription.exists?(orphan.id)
+    assert PushSubscription.exists?(kept.id)
+    assert Session.exists?(@session.id)
+  end
+
+  test "cleanup_expired works through several batches with their subscriptions" do
+    subscriptions = 3.times.map do |i|
+      session = @user.sessions.create!(user_agent: "Old#{i}", ip_address: "127.0.0.1", last_seen_at: 40.days.ago)
+      PushSubscription.create!(user: @user, session: session, endpoint: "https://push.example.com/old#{i}", p256dh: "k", auth: "a")
+    end
+
+    assert_equal 3, Session.cleanup_expired(batch_size: 2)
+    assert_empty PushSubscription.where(id: subscriptions.map(&:id))
+  end
+
   # ============================================
   # Association Tests
   # ============================================
