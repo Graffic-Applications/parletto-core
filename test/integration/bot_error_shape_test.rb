@@ -171,6 +171,8 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
       assert_error_shape :not_found, [ "Not found" ]
       # Counted as one of the bot's reads
       assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+      # Quotable in a failure report (PCORE-323)
+      assert response.headers["X-Request-Id"].present?
     end
 
     # Without Accept: application/json too
