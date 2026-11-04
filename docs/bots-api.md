@@ -28,7 +28,7 @@ The channels it is in decide who can reach it: everyone in one of them, guests i
 
 ## Authenticate
 
-Send the token in an `Authorization: Bearer` header, and ask for JSON with `Accept: application/json` on every request. Without the `Accept` header the API answers `406` with `{"error":"Content-Type must be application/json"}`, even if you sent `Content-Type: application/json`. Requests with a body also need `Content-Type: application/json`.
+Send the token in an `Authorization: Bearer` header, and ask for JSON with `Accept: application/json` on every request. Without the `Accept` header the API answers `406` with `{"success":false,"errors":["Content-Type must be application/json"]}`, even if you sent `Content-Type: application/json`. Requests with a body also need `Content-Type: application/json`.
 
 The examples below use these variables. `CHANNEL_ID` and `MESSAGE_ID` come from the responses.
 
@@ -310,7 +310,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
 - It works for posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message). Retrying a reaction without a key would remove it again, because reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
-- The same key with a different path or body is a `422` `{"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
+- The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
 - A response that was a `429` or a `5xx` isn't kept, so a retry with the same key runs the request again.
 - Without the header, every request is run, as before. A blank header counts as none, and one over 255 characters is a `400`.
@@ -422,7 +422,7 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
 }
 ```
 
-Another person's or bot's message is a `403` with `{"errors":["You can only edit your own messages."]}` or `{"errors":["You can only delete your own messages."]}`. A bot is never an organization owner, so it can't delete others' messages as owners can. A message in a channel the bot isn't in, its own included, is a `404`. Each edit and deletion counts as one of the bot's [writes](#rate-limits).
+Another person's or bot's message is a `403` with `{"success":false,"errors":["You can only edit your own messages."]}` or `{"success":false,"errors":["You can only delete your own messages."]}`. A bot is never an organization owner, so it can't delete others' messages as owners can. A message in a channel the bot isn't in, its own included, is a `404`. Each edit and deletion counts as one of the bot's [writes](#rate-limits).
 
 ## Mentions and DMs
 
@@ -483,24 +483,34 @@ People using Parletto in the browser aren't affected by either limit.
 
 ## Errors
 
-| Status | When | Body |
+Every error a bot token gets, whatever the status, has the same body: `success` is `false` and `errors` is a list of one or more messages, so one code path reads them all:
+
+```json
+{"success":false,"errors":["Rate limit exceeded"]}
+```
+
+The status says what went wrong; the messages are for people and may change.
+
+| Status | When | `errors` |
 |---|---|---|
-| `400` | The body has no `message` (for posts and replies) | `{"success":false,"errors":["Missing required parameter: message"]}` |
-| `400` | `/api/v1/bot/events` without `after_id` | `{"success":false,"errors":["after_id is required"]}` |
-| `400` | An `Idempotency-Key` over 255 characters | `{"errors":["Idempotency-Key must be at most 255 characters"]}` |
-| `401` | Unknown or revoked token | `{"success":false,"errors":["Invalid or revoked bot token"]}` |
-| `401` | No `Authorization` header | `{"success":false,"errors":["Please log in to access this page."]}` |
-| `403` | An endpoint bots can't use | `{"success":false,"errors":["Bots can't use this endpoint"]}` |
-| `403` | A top-level message in an announcement channel | `{"errors":["Only organization owners can post in this channel."]}` |
-| `403` | A message or reply in the DM of a revoked bot (for the person) | `{"errors":["This conversation is read-only."]}` |
-| `403` | Editing or deleting someone else's message | `{"errors":["You can only edit your own messages."]}`, `{"errors":["You can only delete your own messages."]}` |
-| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `{"error":"Resource not found"}` |
-| `404` | Removing a reaction the bot hasn't made | `{"errors":["Reaction not found"]}` |
-| `406` | No `Accept: application/json` | `{"error":"Content-Type must be application/json"}` |
-| `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `{"errors":["A request with this Idempotency-Key is in progress"]}` |
-| `422` | An `Idempotency-Key` reused with a different path or body | `{"errors":["Idempotency-Key reused with a different request"]}` |
-| `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `{"errors":["Content can't be blank"]}`, `{"errors":["Content is too long (maximum is 4000 characters)"]}`, `{"errors":["Emoji is required"]}`, `{"errors":["Unknown emoji"]}` |
-| `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `{"success":false,"errors":["Rate limit exceeded"]}` |
+| `400` | The body has no `message` (for posts and replies) | `["Missing required parameter: message"]` |
+| `400` | `/api/v1/bot/events` without `after_id`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
+| `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
+| `401` | No `Authorization` header | `["Please log in to access this page."]` |
+| `403` | An endpoint bots can't use | `["Bots can't use this endpoint"]` |
+| `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
+| `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
+| `404` | A channel the bot isn't in, or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
+| `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
+| `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
+| `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |
+| `422` | An `Idempotency-Key` reused with a different path or body | `["Idempotency-Key reused with a different request"]` |
+| `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `["Content can't be blank"]`, `["Content is too long (maximum is 4000 characters)"]`, `["Emoji is required"]`, `["Unknown emoji"]` |
+| `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `["Rate limit exceeded"]` |
+| `500` | Something went wrong on the server | `["An unexpected error occurred. Please try again later."]` |
+
+A person posting in the DM of a revoked bot gets a `403` "This conversation is read-only." in the browser session's own shape, `{"errors":[...]}`.
 
 ## Outgoing webhooks
 

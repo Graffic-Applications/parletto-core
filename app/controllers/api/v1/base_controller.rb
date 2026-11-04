@@ -74,6 +74,31 @@ module Api
 
       private
 
+      # One error shape for bots (PCORE-322): every non-2xx answer to a bot
+      # token is {"success":false,"errors":[...]}, whatever rendered it (an
+      # action, a before_action, rescue_from, the idempotency checks or a
+      # replay). This wraps rescue_from, so it sees what that rendered too.
+      # People's responses keep their shapes.
+      def process_action(*)
+        result = super
+        normalize_bot_error_body if bot_token
+        result
+      end
+
+      # A bare "error" string goes into "errors"; other keys are dropped
+      def normalize_bot_error_body
+        return if response.status < 400
+        return unless response.body.blank? || response.media_type == "application/json"
+
+        body = JSON.parse(response.body) if response.body.present?
+        errors = body.is_a?(Hash) ? Array(body["errors"].presence || body["error"].presence) : []
+        errors = [ Rack::Utils::HTTP_STATUS_CODES.fetch(response.status, "Error") ] if errors.empty?
+        response.body = { success: false, errors: errors.map(&:to_s) }.to_json
+        response.content_type = "application/json"
+      rescue JSON::ParserError
+        nil
+      end
+
       def bot_token
         return @bot_token if defined?(@bot_token)
 
