@@ -14,6 +14,8 @@ class Channel < ApplicationRecord
 
   # The error for a message refused by postable_by? (PCORE-248)
   ONLY_OWNERS_CAN_POST_ERROR = "Only organization owners can post in this channel."
+  # The error for a message refused by read_only? (PCORE-296)
+  READ_ONLY_ERROR = "This conversation is read-only.".freeze
 
   # Names are free text. Surrounding spaces are dropped and inner runs of
   # whitespace become one space, so "Release  planning" and "Release planning"
@@ -88,9 +90,11 @@ class Channel < ApplicationRecord
   def self.find_or_create_dm(member_ids, organization)
     member_ids = Array(member_ids).map(&:to_i).uniq.sort
 
-    # Find existing DM with exactly these members
+    # Find existing DM with exactly these members. An archived one is the DM
+    # of a revoked bot (PCORE-296), left with only the person in it.
     existing = organization.channels
       .direct_messages
+      .not_archived
       .with_exact_members(member_ids)
       .first
 
@@ -191,6 +195,22 @@ class Channel < ApplicationRecord
     return false unless user
 
     !dm? && user.owner_of?(organization)
+  end
+
+  # A bot's DM once the bot is revoked (PCORE-296): archived, so nobody posts
+  # in it any more. Archived channels are otherwise left to the client.
+  def read_only?
+    dm? && archived?
+  end
+
+  # The members of a DM other than +viewer+, which name it. A revoked bot has
+  # left its DMs (PCORE-296), so a read-only DM is named after the bots that
+  # posted in it.
+  def dm_others(viewer)
+    others = users.where.not(id: viewer.id)
+    return others unless read_only? && !others.exists?
+
+    User.where(bot: true, id: messages.select(:user_id)).where.not(id: viewer.id)
   end
 
   # Check if channel is archived

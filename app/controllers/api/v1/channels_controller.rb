@@ -16,21 +16,20 @@ module Api
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
-        channels = current_organization.channels
-          .non_direct
-          .active
-          .where(id: member_channel_ids)
-          .includes(:channel_memberships)
-          .order(:name)
+        channels = current_organization.channels.active.where(id: member_channel_ids)
+        # A bot lists its DMs too (PCORE-296), named after the person in it
+        channels = channels.non_direct unless current_bot
+        channels = channels.includes(:channel_memberships).order(:name)
 
-        render json: { channels: channels.map { |c| channel_json(c) } }
+        render json: { channels: channels.map { |c| channel_json(c, include_dm_display_name: true) } }
       end
 
       def direct_messages
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
+        # A revoked bot's DM (PCORE-296) is archived but stays, read-only
         dms = current_organization.channels
           .direct_messages
-          .active
+          .not_deleted
           .where(id: member_channel_ids)
           .includes(:channel_memberships, :users)
           .order(Arel.sql("last_message_at DESC NULLS LAST"))
@@ -76,7 +75,7 @@ module Api
         # The quick switcher (PCORE-190) jumps to DMs too, named after the other members
         dms_with_scores = current_organization.channels
           .direct_messages
-          .active
+          .not_deleted
           .where(id: user_member_channel_ids.to_a)
           .includes(:users)
           .map do |dm|
@@ -105,11 +104,17 @@ module Api
         }
       end
 
+      # With include_bots=true (the New DM picker, PCORE-296), also the bots
+      # in a channel with the current user
       def dm_members
         members = dm_candidates.where.not(id: current_user.id)
                       .select(*member_columns)
                       .distinct
                       .order(:name)
+                      .to_a
+        if params[:include_bots] == "true"
+          members = (members + dm_bots.select(*member_columns).to_a).sort_by { |member| member.name.downcase }
+        end
         render json: members
       end
 
@@ -145,6 +150,9 @@ module Api
         member_ids = normalize_member_ids(params[:member_ids])
         member_ids << current_user.id unless member_ids.include?(current_user.id)
 
+        bot_ids = User.where(id: member_ids, bot: true).pluck(:id)
+        return create_bot_dm(member_ids, bot_ids) if bot_ids.any?
+
         validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id).sort
         if validated_member_ids != member_ids.sort
           return render json: { errors: [ "Invalid members" ] }, status: :unprocessable_entity
@@ -154,27 +162,7 @@ module Api
           return render json: { errors: [ "Guests can only message people they share a channel with" ] }, status: :forbidden
         end
 
-        channel = Channel.find_or_create_dm(member_ids, current_organization)
-        unless channel
-          return render json: { errors: [ "Failed to create direct message" ] }, status: :unprocessable_entity
-        end
-
-        current_user.ensure_membership_in(channel)
-
-        if params[:message]&.dig(:content).present?
-          message = MessageCreationService.create(
-            params: params[:message].permit(:content),
-            user: current_user,
-            channel: channel,
-            organization: current_organization
-          )
-          unless message.persisted?
-            return render json: { errors: message.errors.full_messages }, status: :unprocessable_entity
-          end
-        end
-
-        broadcast_new_channel_to(channel, channel.users)
-        render json: { success: true, channel_id: channel.id, redirect_url: channel_path(channel) }
+        open_dm(member_ids)
       end
 
       def show
@@ -414,6 +402,52 @@ module Api
         @show_member_emails = current_user.owner_of?(current_organization)
       end
 
+      # Finds or makes the DM of +member_ids+ (the current user among them),
+      # posts the first message if there is one, and answers with its id
+      def open_dm(member_ids)
+        channel = Channel.find_or_create_dm(member_ids, current_organization)
+        unless channel
+          return render json: { errors: [ "Failed to create direct message" ] }, status: :unprocessable_entity
+        end
+
+        current_user.ensure_membership_in(channel)
+
+        if params[:message]&.dig(:content).present?
+          message = MessageCreationService.create(
+            params: params[:message].permit(:content),
+            user: current_user,
+            channel: channel,
+            organization: current_organization
+          )
+          unless message.persisted?
+            return render json: { errors: message.errors.full_messages }, status: :unprocessable_entity
+          end
+        end
+
+        # A bot (PCORE-296) hears of it from its event feed
+        broadcast_new_channel_to(channel, channel.users.where(bot: false))
+        render json: { success: true, channel_id: channel.id, redirect_url: channel_path(channel) }
+      end
+
+      # A DM with a bot (PCORE-296) is one person and that bot, and the bot
+      # must be in a channel with them. Bots are never added to DMs between
+      # people. Guests follow the same rule: a shared channel is enough.
+      def create_bot_dm(member_ids, bot_ids)
+        if bot_ids.size > 1 || member_ids.size != 2
+          return render json: { errors: [ "A bot can only be in a direct message with one person" ] }, status: :unprocessable_entity
+        end
+        unless dm_bots.exists?(id: bot_ids.first)
+          return render json: { errors: [ "You can only message bots you share a channel with" ] }, status: :forbidden
+        end
+
+        open_dm(member_ids)
+      end
+
+      # The bots the current user may DM and find in the New DM picker
+      def dm_bots
+        Bot.users_sharing_channel_with(current_user, current_organization)
+      end
+
       # Whom the current user may start a DM with: the organization, or for a
       # guest only the people they share a channel with (PCORE-252)
       def dm_candidates
@@ -422,8 +456,9 @@ module Api
         current_organization.users
       end
 
+      # bot marks a bot's user (PCORE-296), shown with a BOT badge
       def member_columns
-        show_member_emails? ? %i[id name email] : %i[id name]
+        show_member_emails? ? %i[id name email bot] : %i[id name bot]
       end
 
       # The audit log keeps the name the channel had at the time (PCORE-233).
@@ -484,7 +519,7 @@ module Api
 
         # For DM channels, compute display name
         if include_dm_display_name && channel.dm?
-          other_users = channel.users.where.not(id: current_user.id)
+          other_users = channel.dm_others(current_user)
           # The sidebar shows the other member's presence (PCORE-201)
           json[:dm_user_ids] = other_users.ids
           if other_users.size == 1
@@ -498,8 +533,10 @@ module Api
         if include_members && channel.dm?
           # Ensure users are loaded
           channel.users.load if channel.users.loaded? == false
-          json[:members] = channel.users.reject { |u| u.id == current_user.id }.sort_by(&:name).map do |user|
-            member = { id: user.id, name: user.name }
+          others = channel.users.reject { |u| u.id == current_user.id }
+          others = channel.dm_others(current_user).to_a if others.empty?
+          json[:members] = others.sort_by(&:name).map do |user|
+            member = { id: user.id, name: user.name, bot: user.bot? }
             member[:email] = user.email if show_member_emails?
             member
           end
@@ -535,7 +572,9 @@ module Api
 
       # Same naming as channel_json's include_dm_display_name, from preloaded users
       def dm_display_name(channel)
-        others = channel.users.reject { |u| u.id == current_user.id }.sort_by(&:id)
+        others = channel.users.reject { |u| u.id == current_user.id }
+        others = channel.dm_others(current_user).to_a if others.empty?
+        others = others.sort_by(&:id)
         return others.first.name.to_s if others.size == 1
 
         others.first(3).map(&:name).join(", ") + (others.size > 3 ? ", …" : "")

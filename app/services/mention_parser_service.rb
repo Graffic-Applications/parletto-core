@@ -191,7 +191,18 @@ class MentionParserService
     users = organization.users.where(name: usernames)
     outside_guests = organization.organization_memberships.guests
       .where.not(user_id: message.channel.channel_memberships.select(:user_id)).select(:user_id)
-    users.where.not(id: outside_guests).to_a.reject { |user| user == sender_user } # Skip self-mentions
+    (users.where.not(id: outside_guests).to_a + resolve_bots(usernames))
+      .reject { |user| user == sender_user } # Skip self-mentions
+  end
+
+  # The organization's bots in this channel or DM can be mentioned too
+  # (PCORE-296). Their users are in no organization, so they're looked up
+  # through their channel membership; a bot elsewhere is never mentioned.
+  def resolve_bots(usernames)
+    User.where(name: usernames)
+      .where(id: organization.bots.active.select(:user_id))
+      .where(id: message.channel.channel_memberships.select(:user_id))
+      .to_a
   end
 
   # Step 3: Create Mention records for resolved users and auto-add to channel if not a member
@@ -201,6 +212,9 @@ class MentionParserService
     users.each do |user|
       mention = message.mentions.find_or_create_by(user: user)
       mentions_created << mention
+      # A bot is already in the channel and follows no threads: it reads the
+      # mention from its event feed (PCORE-296)
+      next if user.bot?
 
       # Auto-add mentioned user to channel if they're not already a member
       channel = message.channel
