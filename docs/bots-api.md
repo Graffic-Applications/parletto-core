@@ -129,6 +129,29 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-limits)), so poll every few seconds, not in a tight loop.
 
+#### Polling all of the bot's channels at once
+
+A bot in several channels, or one that needs to hear replies in threads, should poll `GET /api/v1/bot/events?after_id=MESSAGE_ID` instead: one request covers every channel the bot is in. It returns up to 20 new messages from all of those channels, oldest first. Top-level messages and thread replies are both included, also replies that weren't sent to the channel. Each event is a message like the ones above. Its `channel_id` says where it was posted, and `thread_root_id` is the id of the message a reply answers (`null` for a top-level message). The bot's own messages, deleted messages and DMs are left out. Membership is checked on every request, so a channel the bot was removed from drops out right away.
+
+Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID"
+```
+
+```json
+{
+  "success": true,
+  "events": [
+    { "id": 42, "channel_id": 1, "thread_root_id": null, "user": { "id": 2, "name": "Bob", … }, … },
+    { "id": 43, "channel_id": 3, "thread_root_id": 17, "also_in_channel": false, … }
+  ],
+  "has_more": false,
+  "newest_id": 43
+}
+```
+
 ### Post a message
 
 `POST /api/v1/channels/:channel_id/messages` with the text in `message.content`.
@@ -215,12 +238,12 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to, as a guest does. Channels of other organizations are a `404` too.
 - **DMs.** A bot can't be added to a DM or sent one.
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
-- **Everything else in `/api/v1`.** Editing or deleting messages, reading threads, search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Editing or deleting messages, reading threads (new replies come through [the event feed](#polling-all-of-the-bots-channels-at-once) instead), search, members, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can post, reply and react 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
 After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
 
@@ -231,6 +254,7 @@ People using Parletto in the browser aren't affected by either limit.
 | Status | When | Body |
 |---|---|---|
 | `400` | The body has no `message` (for posts and replies) | `{"success":false,"errors":["Missing required parameter: message"]}` |
+| `400` | `/api/v1/bot/events` without `after_id` | `{"success":false,"errors":["after_id is required"]}` |
 | `401` | Unknown or revoked token | `{"success":false,"errors":["Invalid or revoked bot token"]}` |
 | `401` | No `Authorization` header | `{"success":false,"errors":["Please log in to access this page."]}` |
 | `403` | An endpoint bots can't use | `{"success":false,"errors":["Bots can't use this endpoint"]}` |

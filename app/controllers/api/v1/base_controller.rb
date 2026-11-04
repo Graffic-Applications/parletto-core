@@ -13,6 +13,7 @@ module Api
       # organization checks pass for it here; the channel checks are the
       # ones everybody gets, through its channel memberships.
       BOT_ACTIONS = {
+        "api/v1/bot_events" => %w[index],
         "api/v1/channels" => %w[index],
         "api/v1/messages" => %w[index create replies reactions]
       }.freeze
