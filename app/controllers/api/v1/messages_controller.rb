@@ -121,6 +121,14 @@ module Api
         message = @channel.messages.find(params[:id])
         message_organization = @channel.organization
 
+        # A bot reads the message as in its other reads (PCORE-298); a deleted
+        # one is gone for it
+        if current_bot
+          return not_found if message.deleted?
+
+          return render json: { success: true, message: message_json(message) }
+        end
+
         # Allow message owner OR organization owner to view deleted message content
         unless message.user_id == current_user.id || current_user.owner_of?(message_organization)
           return render json: { errors: [ "Only message owners and organization owners can view deleted message content." ] }, status: :forbidden
@@ -227,16 +235,21 @@ module Api
       end
 
       def thread
-        root_message = @channel.messages.find(params[:id])
-        unless root_message.thread_root_id.nil?
-          root_message = root_message.thread_root_or_self
-        end
+        message = @channel.messages.find(params[:id])
+        root_message = message.thread_root_id.nil? ? message : message.thread_root_or_self
+        # For a bot (PCORE-298) a deleted message, or a thread whose root is
+        # deleted, is a 404 like in its other reads
+        return not_found if current_bot && (message.deleted? || root_message.deleted?)
+
         # Newest first, like the channel index: a page is the newest
         # THREAD_REPLIES_LIMIT replies, or those before before_id
         base_scope = root_message.replies
+          .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
+        # For mentions_bot (PCORE-296)
+        base_scope = base_scope.includes(:mentions) if current_bot
 
         page, has_more = thread_replies_page(base_scope)
         replies = page.reverse

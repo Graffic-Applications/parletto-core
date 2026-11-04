@@ -376,11 +376,13 @@ class BotsTest < ActionDispatch::IntegrationTest
         post "#{messages_path(channel)}/#{root.id}/replies", params: { message: { content: "<div>x</div>" } }, headers: auth, as: :json
       end
       assert_response :not_found, "replies in ##{channel.name}"
-    end
 
-    # Thread reads aren't on the allowlist at all
-    get "#{messages_path}/#{@root.id}/thread", headers: auth, as: :json
-    assert_response :forbidden
+      # Reading one message or a thread (PCORE-298) is a 404 there too
+      get "#{messages_path(channel)}/#{root.id}", headers: auth, as: :json
+      assert_response :not_found, "show in ##{channel.name}"
+      get "#{messages_path(channel)}/#{root.id}/thread", headers: auth, as: :json
+      assert_response :not_found, "thread in ##{channel.name}"
+    end
   end
 
   test "every other endpoint is a 403 for a bot" do

@@ -16,7 +16,8 @@ module Api
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
         "api/v1/channels" => %w[index members],
-        "api/v1/messages" => %w[index create update destroy replies reactions]
+        # show and thread (PCORE-298) let a bot catch up one thread
+        "api/v1/messages" => %w[index show thread create update destroy replies reactions]
       }.freeze
 
       # Only tokens that look like a bot's: the asset Worker sends its own
