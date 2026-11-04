@@ -2,6 +2,7 @@ module Api
   module V1
     # The audit log of the current organization (PCORE-233), owners only.
     # Newest first, PAGE_SIZE at a time; pass next_before as before for older ones.
+    # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289).
     class AuditEventsController < BaseController
       PAGE_SIZE = 50
 
@@ -11,7 +12,15 @@ module Api
       before_action :require_owner
 
       def index
-        events = current_organization.audit_events.newest_first.includes(:actor, :target)
+        kind = params[:kind].presence
+        if kind && !AuditEvent::KINDS.key?(kind)
+          return render(json: { error: "Unknown kind" }, status: :unprocessable_entity)
+        end
+
+        # Filtered by kind and actor (PCORE-289); next_before pages within that
+        events = current_organization.audit_events
+          .filtered(kind: kind, actor_id: params[:actor_id].presence)
+          .newest_first.includes(:actor, :target)
 
         if params[:before].present?
           cursor = parse_cursor(params[:before])
