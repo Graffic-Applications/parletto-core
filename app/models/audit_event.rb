@@ -34,6 +34,16 @@ class AuditEvent < ApplicationRecord
     password_changed
   ].freeze
 
+  # The audit log's "Kind" filter (PCORE-289). Every action belongs to exactly
+  # one kind; a model test checks that together they cover ACTIONS.
+  KINDS = {
+    "membership" => %w[member_invited member_joined member_left member_removed member_role_changed].freeze,
+    "channels" => %w[channel_created channel_archived channel_deleted].freeze,
+    "security" => %w[two_factor_required two_factor_requirement_removed two_factor_enabled two_factor_disabled password_changed].freeze,
+    "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted].freeze,
+    "settings" => %w[message_retention_changed welcome_message_changed].freeze
+  }.freeze
+
   belongs_to :organization
   belongs_to :actor, class_name: "User"
   belongs_to :target, polymorphic: true, optional: true
@@ -46,6 +56,16 @@ class AuditEvent < ApplicationRecord
   scope :before_cursor, ->(created_at:, id:) {
     where("audit_events.created_at < :created_at OR (audit_events.created_at = :created_at AND audit_events.id < :id)",
       created_at: created_at, id: id)
+  }
+
+  # The audit log filters (PCORE-289): a kind from KINDS and the member who
+  # acted, either may be blank. Call on an organization's events, so an actor
+  # from elsewhere matches nothing.
+  scope :filtered, ->(kind: nil, actor_id: nil) {
+    events = all
+    events = events.where(action: KINDS.fetch(kind)) if kind.present?
+    events = events.where(actor_id: actor_id) if actor_id.present?
+    events
   }
 
   def self.record!(organization:, actor:, action:, target: nil, metadata: {})
