@@ -16,7 +16,7 @@ module Api
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
         "api/v1/channels" => %w[index],
-        "api/v1/messages" => %w[index create replies reactions]
+        "api/v1/messages" => %w[index create update destroy replies reactions]
       }.freeze
 
       # Only tokens that look like a bot's: the asset Worker sends its own
@@ -28,7 +28,7 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
-        "api/v1/messages" => %w[create replies reactions]
+        "api/v1/messages" => %w[create update destroy replies reactions]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
