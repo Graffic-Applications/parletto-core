@@ -138,6 +138,45 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # PCORE-326: before, ParseError fell through to the StandardError catch-all
+  # and was a 500
+  test "a malformed JSON body is a 400, never stored or counted as a write" do
+    json_headers = { "Content-Type" => "application/json", "Accept" => "application/json" }
+    reactions_path = "#{messages_path}/#{@person_message.id}/reactions"
+
+    with_stores do
+      [ messages_path, reactions_path ].each do |path|
+        headers = auth.merge(json_headers, "Idempotency-Key" => "broken-#{path}")
+        2.times do
+          assert_no_difference -> { Message.count } do
+            post path, params: '{"message":', headers: headers
+          end
+          assert_error_shape :bad_request, [ "Request body is not valid JSON" ]
+          assert_nil response.headers["Idempotent-Replayed"]
+          assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Remaining"]
+        end
+      end
+
+      patch "#{messages_path}/#{@person_message.id}", params: "{nope", headers: auth.merge(json_headers)
+      assert_error_shape :bad_request, [ "Request body is not valid JSON" ]
+
+      # The same key with a fixed body runs the request
+      post messages_path, params: { message: { content: "<div>fixed</div>" } }.to_json,
+        headers: auth.merge(json_headers, "Idempotency-Key" => "broken-#{messages_path}")
+      assert_response :success
+      assert_nil response.headers["Idempotent-Replayed"]
+    end
+  end
+
+  test "a malformed JSON body from a person is a JSON 400 too" do
+    log_in_as @member
+    Rails.env.stub(:local?, false) do
+      post messages_path, params: '{"message":', headers: { "Content-Type" => "application/json", "Accept" => "application/json" }
+    end
+    assert_response :bad_request
+    assert_equal({ "success" => false, "errors" => [ "Request body is not valid JSON" ] }, response.parsed_body)
+  end
+
   test "a rate-limited bot gets the same body" do
     with_stores do
       Api::V1::BaseController::BOT_READ_LIMIT.times { get messages_path, headers: auth, as: :json }
