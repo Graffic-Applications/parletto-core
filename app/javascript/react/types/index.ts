@@ -415,6 +415,9 @@ export type AuditEventAction =
   // PCORE-308
   | "join_link_created"
   | "join_link_revoked"
+  // PCORE-307
+  | "channel_member_added"
+  | "channel_member_removed"
   // PCORE-309
   | "message_deleted_by_owner";
 
@@ -449,6 +452,11 @@ export interface AuditEvent {
     expires_at?: string | null;
     max_uses?: number | null;
     uses?: number;
+    // Private channel membership (PCORE-307): channel_name is the channel,
+    // self is someone leaving on their own
+    user_name?: string;
+    user_id?: number;
+    self?: boolean;
     // message_deleted_by_owner: never the content; channel_name is null in
     // a direct message (PCORE-309)
     message_id?: number;

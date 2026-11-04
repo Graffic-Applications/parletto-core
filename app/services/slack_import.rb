@@ -238,7 +238,7 @@ class SlackImport
       return
     end
 
-    MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: author)
+    MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: author, audit: false)
     ThreadParticipation.find_or_create_by!(user: author, root_message: root || message)
     ThreadParticipation.find_or_create_by!(user: root.user, root_message: root) if root
     @replies += 1 if root

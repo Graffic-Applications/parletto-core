@@ -5,23 +5,26 @@ class MentionParserService
   # @param organization [Organization] The organization to search for users in
   # @param sender_user [User] The user who sent the message (to skip self-mentions)
   # @param parsers [Array<Symbol>] Parsing strategies to use (default: [:html])
+  # @param audit [Boolean] Log people the mention adds to a private channel (PCORE-307)
   # @return [Array<Mention>] Array of created or found mention records
-  def self.parse_and_create(message:, organization:, sender_user:, parsers: [ :html ])
+  def self.parse_and_create(message:, organization:, sender_user:, parsers: [ :html ], audit: true)
     new(
       message: message,
       organization: organization,
       sender_user: sender_user,
-      parsers: parsers
+      parsers: parsers,
+      audit: audit
     ).parse_and_create
   end
 
-  attr_reader :message, :organization, :sender_user, :parsers
+  attr_reader :message, :organization, :sender_user, :parsers, :audit
 
-  def initialize(message:, organization:, sender_user:, parsers: [ :html ])
+  def initialize(message:, organization:, sender_user:, parsers: [ :html ], audit: true)
     @message = message
     @organization = organization
     @sender_user = sender_user
     @parsers = parsers
+    @audit = audit
   end
 
   # @channel notifies every member of the channel, @here only those online
@@ -219,7 +222,14 @@ class MentionParserService
       # Auto-add mentioned user to channel if they're not already a member
       channel = message.channel
       unless channel.channel_memberships.exists?(user: user)
-        ChannelMembership.create!(channel: channel, user: user)
+        # A private channel logs it as the sender adding them (PCORE-307),
+        # except in a Slack import, which replays history rather than granting access
+        ChannelMembership.transaction do
+          ChannelMembership.create!(channel: channel, user: user)
+          if audit
+            AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: sender_user, user: user)
+          end
+        end
         Rails.logger.debug "Auto-added user #{user.id} (#{user.name}) to channel #{channel.id} via mention"
       end
 

@@ -56,12 +56,22 @@ module Api
           .find_by(id: params[:channel_id])
         return render json: { errors: [ "Pick a channel you are in" ] }, status: :unprocessable_entity unless channel
 
-        @bot.user.ensure_membership_in(channel)
+        # Like a person, a bot added to a private channel is logged (PCORE-307)
+        ChannelMembership.transaction do
+          membership = @bot.user.ensure_membership_in(channel)
+          if membership.previously_new_record?
+            AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: current_user, user: @bot.user)
+          end
+        end
         render json: { success: true, bot: bot_json(@bot) }
       end
 
       def remove_channel
-        @bot.user.channel_memberships.find_by!(channel_id: params[:channel_id]).destroy!
+        membership = @bot.user.channel_memberships.find_by!(channel_id: params[:channel_id])
+        ChannelMembership.transaction do
+          membership.destroy!
+          AuditEvent.record_channel_membership!("channel_member_removed", channel: membership.channel, actor: current_user, user: @bot.user)
+        end
         render json: { success: true, bot: bot_json(@bot) }
       end
 

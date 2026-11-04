@@ -85,6 +85,19 @@ describe("describeAuditEvent", () => {
     [{ action: "join_link_created", metadata: { expires_in: "1_day", max_uses: 1 } }, "created a join link (expires in 1 day, up to 1 use)"],
     [{ action: "join_link_created", metadata: { expires_in: "never", max_uses: null } }, "created a join link (never expires)"],
     [{ action: "join_link_revoked", metadata: { uses: 3, max_uses: 10, expires_at: null } }, "revoked a join link"],
+    // PCORE-307
+    [
+      { action: "channel_member_added", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "added Alice to #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
+      "removed Alice from #finance",
+    ],
+    [
+      { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Ada", user_id: 1, self: true } },
+      "left #finance",
+    ],
     // PCORE-309
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 2, channel_name: "general", author_id: 3, app_message: false, thread_reply: false } }, "deleted a message by Bob in #general"],
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 4, channel_name: null, author_id: 3, app_message: false, thread_reply: true } }, "deleted a message by Bob in a direct message"],
