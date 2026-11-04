@@ -102,6 +102,13 @@ describe("describeAuditEvent", () => {
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 2, channel_name: "general", author_id: 3, app_message: false, thread_reply: false } }, "deleted a message by Bob in #general"],
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 4, channel_name: null, author_id: 3, app_message: false, thread_reply: true } }, "deleted a message by Bob in a direct message"],
     [{ action: "message_deleted_by_owner", target: null, metadata: { message_id: 9, channel_id: 2, channel_name: "deploys", author_id: null, app_message: true, thread_reply: false } }, "deleted an app message in #deploys"],
+    // PCORE-310
+    [{ action: "channel_unarchived", metadata: { name: "old-project", private: false } }, "unarchived #old-project"],
+    [{ action: "channel_unarchived", metadata: { name: "secret", private: true } }, "unarchived 🔒secret"],
+    [
+      { action: "member_invitation_rescinded", target: null, metadata: { email: "alice@example.com", role: "member" } },
+      "rescinded the invitation for alice@example.com",
+    ],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

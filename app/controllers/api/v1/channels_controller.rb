@@ -294,6 +294,7 @@ module Api
         end
 
         @channel.update!(archived_at: nil)
+        record_channel_event("channel_unarchived", @channel)
         render json: { success: true, message: "Channel unarchived successfully" }
       end
 

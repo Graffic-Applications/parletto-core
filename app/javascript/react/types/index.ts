@@ -419,7 +419,10 @@ export type AuditEventAction =
   | "channel_member_added"
   | "channel_member_removed"
   // PCORE-309
-  | "message_deleted_by_owner";
+  | "message_deleted_by_owner"
+  // PCORE-310
+  | "channel_unarchived"
+  | "member_invitation_rescinded";
 
 export interface AuditEvent {
   id: number;
