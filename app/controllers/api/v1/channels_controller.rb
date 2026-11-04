@@ -252,8 +252,14 @@ module Api
           broadcast_new_channel_to(@channel, User.where(id: added_user_ids))
         end
 
-        if attributes.present? && !@channel.update(attributes)
-          return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
+        if attributes.present?
+          updated = Channel.transaction do
+            next false unless @channel.update(attributes)
+
+            record_channel_update(@channel)
+            true
+          end
+          return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity unless updated
         end
 
         if @channel.saved_change_to_name? || @channel.saved_change_to_description? ||
@@ -482,6 +488,18 @@ module Api
 
         AuditEvent.record!(organization: current_organization, actor: current_user, action: action,
           target: channel, metadata: { name: channel.name, private: channel.private_channel? })
+      end
+
+      # A rename or a change to who can post (PCORE-314), with only what
+      # changed as [old, new]. The description is content, so it isn't logged.
+      def record_channel_update(channel)
+        return if channel.dm?
+
+        changes = channel.saved_changes.slice("name", "only_owners_can_post")
+        return if changes.empty?
+
+        AuditEvent.record!(organization: current_organization, actor: current_user, action: "channel_updated",
+          target: channel, metadata: { name: channel.name, private: channel.private_channel?, changes: changes })
       end
 
       # A deleted channel is gone, even for its members: every action 404s

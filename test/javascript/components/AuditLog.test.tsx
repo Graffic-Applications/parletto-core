@@ -117,6 +117,15 @@ describe("describeAuditEvent", () => {
     ],
     [{ action: "organization_icon_changed", target: null, metadata: { removed: false } }, "changed the organization icon"],
     [{ action: "organization_icon_changed", target: null, metadata: { removed: true } }, "removed the organization icon"],
+    // PCORE-314
+    [{ action: "channel_updated", metadata: { name: "launch", private: false, changes: { name: ["plans", "launch"] } } }, "renamed #plans to #launch"],
+    [{ action: "channel_updated", metadata: { name: "secret", private: true, changes: { name: ["hush", "secret"] } } }, "renamed 🔒hush to 🔒secret"],
+    [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { only_owners_can_post: [false, true] } } }, "made #news owners-only for posting"],
+    [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { only_owners_can_post: [true, false] } } }, "let everyone post in #news"],
+    [
+      { action: "channel_updated", metadata: { name: "news", private: false, changes: { name: ["general", "news"], only_owners_can_post: [false, true] } } },
+      "renamed #general to #news and made #news owners-only for posting",
+    ],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

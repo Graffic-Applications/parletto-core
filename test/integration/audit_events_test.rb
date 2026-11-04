@@ -246,6 +246,82 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert channel.reload.archived?
   end
 
+  # PCORE-314: editing a channel needs its members
+  def joined_channel(name)
+    channel = create_channel(name)
+    [ @user, @member ].each { |user| ChannelMembership.create!(channel: channel, user: user) }
+    channel
+  end
+
+  test "renaming a channel writes channel_updated with the old and new name" do
+    channel = joined_channel("plans")
+    log_in_as @user
+    assert_one_event("channel_updated", actor: @user, target: channel,
+      metadata: { name: "launch", private: false, changes: { "name" => %w[plans launch] } }) do
+      patch api_v1_channel_path(channel), params: { channel: { name: "launch", description: "Launch day" } }, as: :json
+    end
+    assert_response :success
+    assert_equal %w[name], last_event.metadata["changes"].keys
+    assert_includes @organization.audit_events.filtered(kind: "channels").pluck(:action), "channel_updated"
+
+    # The CSV keeps the name the channel had then
+    channel.update!(name: "shipped")
+    get "/api/v1/audit_events.csv", params: { kind: "channels" }
+    assert_includes response.body.lines[1], "channel_updated,Channel,#{channel.id},launch,"
+  end
+
+  test "toggling only owners can post writes channel_updated with the change" do
+    channel = joined_channel("news")
+    log_in_as @user
+    assert_one_event("channel_updated", actor: @user, target: channel,
+      metadata: { name: "news", private: false, changes: { "only_owners_can_post" => [ false, true ] } }) do
+      patch api_v1_channel_path(channel), params: { channel: { only_owners_can_post: true } }, as: :json
+    end
+    assert_response :success
+
+    assert_one_event("channel_updated", actor: @user, target: channel,
+      metadata: { changes: { "name" => %w[news announcements], "only_owners_can_post" => [ true, false ] } }) do
+      patch api_v1_channel_path(channel), params: { channel: { name: "announcements", only_owners_can_post: false } }, as: :json
+    end
+
+    # Sending the same value again changes nothing
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(channel), params: { channel: { name: "announcements", only_owners_can_post: false } }, as: :json
+    end
+    assert_response :success
+  end
+
+  test "editing only a channel's description writes nothing" do
+    channel = joined_channel("plans")
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(channel), params: { channel: { description: "What's next" } }, as: :json
+    end
+    assert_response :success
+    assert_equal "What's next", channel.reload.description
+  end
+
+  test "a DM, a refused or an invalid channel update writes nothing" do
+    dm = Channel.find_or_create_dm([ @user.id, @member.id ], @organization)
+    @created_objects << dm
+    channel = joined_channel("plans")
+    create_channel("taken")
+
+    log_in_as @user
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(dm), params: { channel: { name: "renamed-dm" } }, as: :json
+      patch api_v1_channel_path(channel), params: { channel: { name: "taken" } }, as: :json
+      assert_response :unprocessable_entity
+    end
+
+    log_in_as @member
+    assert_no_difference -> { AuditEvent.count } do
+      patch api_v1_channel_path(channel), params: { channel: { only_owners_can_post: true } }, as: :json
+    end
+    assert_response :forbidden
+    assert_not channel.reload.only_owners_can_post?
+  end
+
   # Private channel membership (PCORE-307)
 
   def create_private_channel(name)
