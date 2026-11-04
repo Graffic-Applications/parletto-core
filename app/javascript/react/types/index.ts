@@ -411,7 +411,10 @@ export type AuditEventAction =
   | "organization_exported"
   | "organization_imported"
   // PCORE-303
-  | "audit_log_exported";
+  | "audit_log_exported"
+  // PCORE-308
+  | "join_link_created"
+  | "join_link_revoked";
 
 export interface AuditEvent {
   id: number;
@@ -439,6 +442,11 @@ export interface AuditEvent {
     format?: string;
     rows?: number;
     filters?: { kind?: string; actor_id?: number };
+    // Join links: the expiry chosen at creation, uses so far and the limit (PCORE-308)
+    expires_in?: string;
+    expires_at?: string | null;
+    max_uses?: number | null;
+    uses?: number;
   };
   created_at: string;
 }

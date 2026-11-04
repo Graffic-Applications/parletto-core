@@ -111,6 +111,84 @@ class JoinLinksTest < ActionDispatch::IntegrationTest
     assert_not other_link.reload.revoked?
   end
 
+  # PCORE-308
+  test "creating a link records one audit event with its expiry and max uses but not its token" do
+    log_in_as @owner
+
+    assert_difference -> { @organization.audit_events.count }, 1 do
+      post "/api/v1/join_links", params: { join_link: { expires_in: "7_days", max_uses: 10 } }, as: :json
+    end
+    assert_response :created
+    url = response.parsed_body.dig("join_link", "url")
+    link = OrganizationJoinLink.find(response.parsed_body.dig("join_link", "id"))
+
+    event = @organization.audit_events.sole
+    assert_equal "join_link_created", event.action
+    assert_equal @owner, event.actor
+    assert_equal link, event.target
+    assert_equal "join link", event.target_name
+    assert_equal({ "expires_in" => "7_days", "max_uses" => 10 }, event.metadata)
+    token = url[%r{/join/([^/?]+)\z}, 1]
+    row = event.attributes.merge("target_name" => event.target_name).to_json
+    [ url, token, link.token_digest, "token" ].each { |secret| assert_not_includes row, secret }
+  end
+
+  test "a link that never expires and has no limit records that" do
+    log_in_as @owner
+
+    post "/api/v1/join_links", params: { join_link: { expires_in: "never" } }, as: :json
+
+    assert_response :created
+    assert_equal({ "expires_in" => "never", "max_uses" => nil }, @organization.audit_events.sole.metadata)
+  end
+
+  test "a refused create records no audit event" do
+    log_in_as @owner
+
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/join_links", params: { join_link: { expires_in: "1_year" } }, as: :json
+      assert_response :unprocessable_entity
+      post "/api/v1/join_links", params: { join_link: { expires_in: "1_day", max_uses: 0 } }, as: :json
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "revoking a link records one audit event with its uses and expiry" do
+    link = create_link(max_uses: 10)
+    link.join!(@outsider)
+    link = OrganizationJoinLink.find(link.id)
+    log_in_as @owner
+
+    assert_difference -> { @organization.audit_events.where(action: "join_link_revoked").count }, 1 do
+      delete "/api/v1/join_links/#{link.id}", as: :json
+    end
+    assert_response :success
+
+    event = @organization.audit_events.where(action: "join_link_revoked").sole
+    assert_equal @owner, event.actor
+    assert_equal [ "OrganizationJoinLink", link.id ], [ event.target_type, event.target_id ]
+    assert_equal({ "uses" => 1, "max_uses" => 10, "expires_at" => link.expires_at.iso8601 }, event.metadata)
+    assert_not_includes event.metadata.to_json, link.token_digest
+    assert_not event.metadata.key?("token")
+
+    assert_no_difference -> { AuditEvent.count }, "revoking it again records nothing" do
+      delete "/api/v1/join_links/#{link.id}", as: :json
+    end
+    assert_response :success
+  end
+
+  test "a member's create and revoke (403) record nothing" do
+    link = create_link
+    log_in_as @member
+
+    assert_no_difference -> { AuditEvent.count } do
+      post "/api/v1/join_links", params: { join_link: { expires_in: "7_days" } }, as: :json
+      assert_response :forbidden
+      delete "/api/v1/join_links/#{link.id}", as: :json
+      assert_response :forbidden
+    end
+  end
+
   # Opening and joining
 
   test "signed in, the link names the organization and POST joins it" do

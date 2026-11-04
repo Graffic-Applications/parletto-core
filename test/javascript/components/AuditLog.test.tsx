@@ -80,6 +80,11 @@ describe("describeAuditEvent", () => {
     // PCORE-303
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 57, filters: {} } }, "downloaded the audit log as CSV (57 rows)"],
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 1, filters: { kind: "security" } } }, "downloaded the audit log as CSV (1 row)"],
+    // PCORE-308
+    [{ action: "join_link_created", metadata: { expires_in: "7_days", max_uses: 10 } }, "created a join link (expires in 7 days, up to 10 uses)"],
+    [{ action: "join_link_created", metadata: { expires_in: "1_day", max_uses: 1 } }, "created a join link (expires in 1 day, up to 1 use)"],
+    [{ action: "join_link_created", metadata: { expires_in: "never", max_uses: null } }, "created a join link (never expires)"],
+    [{ action: "join_link_revoked", metadata: { uses: 3, max_uses: 10, expires_at: null } }, "revoked a join link"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });
