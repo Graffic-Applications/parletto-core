@@ -129,6 +129,13 @@ class BotMentionsAndDmsTest < ActionDispatch::IntegrationTest
     assert bot["bot"]
     assert_includes names(response.parsed_body), "Carl Colleague"
 
+    # Owners see people's emails, not the bot's placeholder
+    log_in_as @user
+    get "/api/v1/channels/dm_members", params: { include_bots: "true" }, as: :json
+    bot = response.parsed_body.find { |member| member["id"] == @bot.user_id }
+    assert_equal({ "id" => @bot.user_id, "name" => "Spar agent", "bot" => true }, bot)
+    assert response.parsed_body.find { |member| member["id"] == @member.id }["email"]
+
     log_in_as @colleague
     get "/api/v1/channels/dm_members", params: { include_bots: "true" }, as: :json
     assert_response :success

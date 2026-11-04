@@ -113,7 +113,8 @@ module Api
                       .order(:name)
                       .to_a
         if params[:include_bots] == "true"
-          members = (members + dm_bots.select(*member_columns).to_a).sort_by { |member| member.name.downcase }
+          # A bot's email is a placeholder, so never shown
+          members = (members + dm_bots.select(:id, :name, :bot).to_a).sort_by { |member| member.name.downcase }
         end
         render json: members
       end
