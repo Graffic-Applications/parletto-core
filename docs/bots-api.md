@@ -342,6 +342,8 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 Keys are kept in the server's cache. A server whose cache is cleared or full can forget a key before the 24 hours are up.
 
+[Handling 429s](#handling-429s) puts retries and the rate limit headers together in one loop.
+
 ### Reply in a thread
 
 `POST /api/v1/channels/:channel_id/messages/:message_id/replies` replies in the thread of `:message_id`. If `:message_id` is itself a reply, the reply goes in the same thread. Set `"also_in_channel": true` in `message` to also show the reply in the channel.
@@ -505,6 +507,44 @@ X-RateLimit-Reset: 42
 After 10 requests with an unknown or revoked token from one IP address within 3 minutes, further requests with a bad token from that address are a `429` instead of a `401`, until the 3 minutes are up. Requests with a valid token are never held back by this limit.
 
 People using Parletto in the browser aren't affected by either limit.
+
+### Handling 429s
+
+One recipe covers pacing and retries:
+
+- **`X-RateLimit-Remaining` is `0`:** wait `X-RateLimit-Reset` seconds before the next request of that kind (write or read).
+- **`429`:** wait `Retry-After` seconds, then send the same request again. It is always the whole window, so it is never too soon.
+- **A timeout, a `5xx` or a `409`:** send the same POST again with the same `Idempotency-Key` after a short pause. If the first one was posted, you get its response back with `Idempotent-Replayed: true`; if not, it runs now. See [Retries](#retries).
+- **Any other `4xx`:** don't retry. The request itself is wrong; read `errors` (see [Errors](#errors)).
+
+A minimal loop with `curl`, for one message:
+
+```bash
+KEY="deploy-v1.2-$(date +%s)-$$"   # made once per message, reused on every retry
+header() { tr -d '\r' < headers.txt | awk -v h="$1" 'tolower($1) == tolower(h) ":" { print $2 }' | tail -n 1; }
+
+for attempt in 1 2 3 4 5; do
+  STATUS=$(curl -sS --max-time 30 -o body.json -D headers.txt -w '%{http_code}' -X POST \
+    -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+    -H "Content-Type: application/json" -H "Idempotency-Key: $KEY" \
+    -d '{"message": {"content": "Deployed v1.2 to production"}}' \
+    "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages")
+
+  if [ "$STATUS" != 429 ] && [ "$(header X-RateLimit-Remaining)" = 0 ]; then
+    sleep "$(header X-RateLimit-Reset)"   # pace the next write
+  fi
+
+  case "$STATUS" in
+    2??) break ;;
+    429) sleep "$(header Retry-After)" ;;
+    409 | 5?? | 000) sleep $((attempt * 2)) ;;   # 000: timeout or no connection
+    *) cat body.json; exit 1 ;;
+  esac
+done
+case "$STATUS" in 2??) cat body.json ;; *) echo "Gave up after $attempt tries: $STATUS" >&2; exit 1 ;; esac
+```
+
+Only posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message) take an `Idempotency-Key`. Before resending an edit or a delete that timed out, [read the message](#read-one-message) to see whether it went through. Reads can always be retried.
 
 ## Errors
 
