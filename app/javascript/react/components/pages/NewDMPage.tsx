@@ -20,6 +20,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
+import { BotBadge } from "../ui/BotBadge";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
@@ -34,15 +35,6 @@ interface Member {
   // A bot in a channel with the user (PCORE-296)
   bot?: boolean;
 }
-
-const BotBadge: React.FC = () => (
-  <span
-    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
-    data-testid="bot-badge"
-  >
-    BOT
-  </span>
-);
 
 export const NewDMPage: React.FC = () => {
   const navigate = useNavigate();

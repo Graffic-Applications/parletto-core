@@ -113,7 +113,9 @@ export const channelsService = {
       sidebar_section_id: sidebarSectionId,
     }),
 
-  members: (id: number) =>
+  // `includeAddable` (PCORE-333) adds, marked addable, the people and active
+  // bots outside the channel, for someone who may add members to it
+  members: (id: number, options?: { includeAddable?: boolean }) =>
     api.get<
       Array<{
         id: number;
@@ -121,9 +123,11 @@ export const channelsService = {
         email?: string;
         guest?: boolean;
         bot?: boolean;
+        addable?: boolean;
       }>
     >(
-      `/api/v1/channels/${id}/members`
+      `/api/v1/channels/${id}/members`,
+      options?.includeAddable ? { include_addable: "true" } : undefined
     ),
 
   // `postable` (the forward dialog, PCORE-222) keeps only the channels the

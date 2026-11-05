@@ -15,6 +15,7 @@ import { usePresence } from "../../contexts/PresenceContext";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import { GuestBadge } from "../ui/GuestBadge";
+import { BotBadge } from "../ui/BotBadge";
 import { CustomStatus } from "../../types";
 
 interface ChannelMembersDialogProps {
@@ -33,9 +34,18 @@ interface MemberRowProps {
   status?: CustomStatus | null;
   // PCORE-252
   guest?: boolean;
+  // PCORE-347: added from Add people like a person
+  bot?: boolean;
 }
 
-const MemberRow: React.FC<MemberRowProps> = ({ name, email, online, status, guest }) => (
+const MemberRow: React.FC<MemberRowProps> = ({
+  name,
+  email,
+  online,
+  status,
+  guest,
+  bot,
+}) => (
   <li className="flex items-center gap-3 py-2">
     <div className="relative w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs shrink-0">
       {name.charAt(0).toUpperCase()}
@@ -46,6 +56,7 @@ const MemberRow: React.FC<MemberRowProps> = ({ name, email, online, status, gues
         <span className="truncate">{name}</span>
         <StatusEmoji status={status ?? null} />
         {guest && <GuestBadge />}
+        {bot && <BotBadge />}
       </div>
       {email && <div className="text-xs text-gray-500 truncate">{email}</div>}
     </div>
@@ -106,6 +117,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
               name={member.name}
               email={member.email}
               guest={member.guest}
+              bot={member.bot}
               online={isOnline(member.id)}
               status={statusFor(member.id)}
             />

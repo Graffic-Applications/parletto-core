@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { channelsService } from "@/lib/services/channels";
 import { useNavigate } from "react-router-dom";
+import { BotBadge } from "../ui/BotBadge";
 
 interface Member {
   id: number;
   name: string;
   // Organization owners only (PCORE-257): everyone else searches by name
   email?: string;
+  // An active bot of the organization (PCORE-347), added like a person
+  bot?: boolean;
 }
 
 export default function AddPeopleToChannelDialog({
@@ -37,14 +40,29 @@ export default function AddPeopleToChannelDialog({
   const memberDropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
+  // The people come from the DM list, guests included. The bots come from
+  // the channel's addable members (PCORE-347), which lists the active bots
+  // outside it to someone who may add members, as for an @mention.
   const fetchMembers = useCallback(async () => {
     try {
-      const response = await channelsService.dmMembers();
-      setMembers(response);
+      const [people, channelMembers] = await Promise.all([
+        channelsService.dmMembers(),
+        createdChannelId
+          ? channelsService.members(createdChannelId, { includeAddable: true })
+          : Promise.resolve([]),
+      ]);
+      const bots = channelMembers.filter(
+        (member) => member.bot && member.addable
+      );
+      setMembers(
+        [...people, ...bots].sort((a, b) =>
+          a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        )
+      );
     } catch (error) {
       console.error("Failed to fetch members:", error);
     }
-  }, []);
+  }, [createdChannelId]);
 
   useEffect(() => {
     if (showAddMembersDialog) {
@@ -187,6 +205,7 @@ export default function AddPeopleToChannelDialog({
                       className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
                     >
                       {member.name}
+                      {member.bot && <BotBadge />}
                       <button
                         type="button"
                         onClick={() => removeMember(member.id)}
@@ -210,6 +229,7 @@ export default function AddPeopleToChannelDialog({
               {memberSearchQuery && filteredMembers.length > 0 && (
                 <div
                   ref={memberDropdownRef}
+                  aria-label="People and bots to add"
                   className="absolute mt-1 z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
                 >
                   {filteredMembers.map((member) => (
@@ -223,8 +243,9 @@ export default function AddPeopleToChannelDialog({
                         {member.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-gray-900">
+                        <div className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
                           {member.name}
+                          {member.bot && <BotBadge />}
                         </div>
                         {member.email && (
                           <div className="text-xs text-gray-500">
