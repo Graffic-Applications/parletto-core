@@ -154,7 +154,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`.
 
 ### Read one channel
 
@@ -1272,6 +1272,30 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
 - A bot can't leave a DM: that is a `403` with `{"success":false,"errors":["A bot can't leave a DM"]}`, and the DM stays as it is.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Leaving counts as a [write](#rate-limits).
+
+### Mute a channel
+
+`PATCH /api/v1/channels/:id/notification_level` with a `level` sets how much a channel or DM the bot is in counts for the bot, as a person picks it in the channel menu, for example to quiet a busy channel the agent only reads now and then. `PATCH /api/v1/channels/:id/toggle_mute` switches between `muted` and `all`.
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json" -d '{"level":"muted"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/notification_level"
+```
+
+```json
+{ "success": true, "notification_level": "muted", "muted": true }
+```
+
+`toggle_mute` takes no body and answers with the same two fields.
+
+- `all` is the default: every message from others counts in the bot's `unread_count`. `mentions` counts the same for a bot: it only changes a person's desktop notifications.
+- `muted`: others' messages no longer raise the bot's unread count, and the channel is left out of [unreads](#unreads-in-all-of-the-bots-channels). A message that @mentions the bot is still in [its mentions](#list-the-bots-mentions).
+- The channel stays in [the channel list](#list-the-bots-channels), its messages and [event feed](#polling-all-of-the-bots-channels-at-once) as before: muting hides nothing.
+- The level is the bot's own: nobody else's changes. The bot reads it back as `membership.notification_level` and `membership.muted` in the channel list and [one channel](#read-one-channel).
+- An unknown or missing `level` is a `422` with `{"success":false,"errors":["Unknown notification level"]}`.
+- An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Each call counts as a [write](#rate-limits).
 
 ## Mentions and DMs
 
