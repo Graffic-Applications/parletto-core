@@ -29,6 +29,8 @@ module Api
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks (PCORE-355) in a channel the bot is in, as for any member
         "api/v1/channel_bookmarks" => %w[index create update destroy],
+        # Forwards (PCORE-360) from and to channels the bot is in
+        "api/v1/message_forwards" => %w[create],
         # Voting (PCORE-357) in a poll in a channel the bot is in, as for any
         # member; creating polls stays people-only
         "api/v1/polls" => %w[vote],
@@ -82,6 +84,7 @@ module Api
         "api/v1/channels" => %w[leave update],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
+        "api/v1/message_forwards" => %w[create],
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[vote]
       }.freeze
