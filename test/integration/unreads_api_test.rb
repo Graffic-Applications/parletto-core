@@ -111,6 +111,49 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_nil group_for(@alpha)
   end
 
+  # PCORE-359: the root author's participation is created with the first
+  # reply, after UnreadTracker ran, so it counts that reply itself
+  test "the first reply in the user's thread is on its thread badge, and reading the thread takes it off both" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    reply_in_thread(root, "An answer")
+
+    assert_equal [ 1, 1 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_response :success
+    assert_equal 0, badge(@alpha)
+    assert_nil group_for(@alpha)
+  end
+
+  test "the first reply in the user's thread sent to the channel too is taken off both by reading the thread" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    ThreadReplyService.create(message: Message.new(content: "<div>Here too</div>", also_in_channel: true), user: @other,
+                              channel: @alpha, root_message: root, organization: @organization)
+
+    assert_equal [ 1, 1 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_equal 0, badge(@alpha)
+  end
+
+  test "the root author's own first reply leaves their thread badge at 0" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    reply_in_thread(root, "Adding to it", user: @user)
+
+    assert_equal [ 0, 0 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+  end
+
+  test "deleting the first reply in the user's thread takes it off both badges" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    reply = reply_in_thread(root, "An answer")
+    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
+    assert_equal [ 1, 1 ], [ badge(@alpha), participation.unread_count ]
+
+    delete_message(reply, as: @other)
+
+    assert_equal [ 0, 0 ], [ badge(@alpha), participation.reload.unread_count ]
+  end
+
   test "a bot's reply in the user's thread through the bot API is listed" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Unreads bot")
     bot.save!
