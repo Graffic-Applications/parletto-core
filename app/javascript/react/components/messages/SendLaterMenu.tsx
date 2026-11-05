@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { addHours, startOfHour } from "date-fns";
 import { Clock } from "lucide-react";
 import { Button } from "../ui";
@@ -16,15 +17,24 @@ interface SendLaterMenuProps {
   onSchedule: (at: Date) => void;
 }
 
+// Viewport offsets of the fixed menu, in px
+type MenuPosition = { bottom: number; right: number };
+
 // "Send later" next to the composer (PCORE-219): in 1 hour, tomorrow at
 // 9 AM, or a custom date and time, all in the browser's time zone. On a
 // phone a long press on the send button opens the same menu.
+//
+// The button sits in the editor's toolbar row (PCORE-332), which clips what
+// overflows it, so the menu is portalled to the body and placed above the
+// button. The channel column's transform would offset a fixed menu inside it.
 export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
   open,
   onOpenChange,
   onSchedule,
 }) => {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<MenuPosition | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState("");
 
@@ -32,7 +42,12 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) onOpenChange(false);
+      const target = event.target as Node;
+      if (
+        !buttonRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      )
+        onOpenChange(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpenChange(false);
@@ -46,6 +61,23 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open, onOpenChange]);
+
+  // Above the button, right-aligned with it and kept inside the viewport
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const { clientWidth, clientHeight } = document.documentElement;
+      setPosition({
+        bottom: clientHeight - rect.top + 8,
+        right: Math.max(8, clientWidth - rect.right),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
 
   const openCustom = () => {
     onOpenChange(false);
@@ -68,51 +100,57 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
   };
 
   return (
-    <div ref={menuRef} className="relative shrink-0 mb-2">
+    <>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => onOpenChange(!open)}
-        className="p-3 md:p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
+        className="composer-action-button"
         aria-label="Send later"
         title="Send later"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <Clock className="w-5 h-5" />
+        <Clock className="w-4 h-4" />
       </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label="Send later"
-          className="absolute bottom-full left-0 mb-2 z-50 w-48 whitespace-nowrap bg-white rounded-md shadow-lg border border-gray-200 py-1"
-        >
-          <div className="px-3 py-1.5 text-xs font-semibold text-gray-500">
-            Send later
-          </div>
-          {SEND_LATER_PRESETS.map((preset) => (
+      {open &&
+        position &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label="Send later"
+            style={position}
+            className="fixed z-50 w-48 whitespace-nowrap bg-white rounded-md shadow-lg border border-gray-200 py-1"
+          >
+            <div className="px-3 py-1.5 text-xs font-semibold text-gray-500">
+              Send later
+            </div>
+            {SEND_LATER_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onOpenChange(false);
+                  onSchedule(preset.at(new Date()));
+                }}
+                className="block w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
             <button
-              key={preset.id}
               type="button"
               role="menuitem"
-              onClick={() => {
-                onOpenChange(false);
-                onSchedule(preset.at(new Date()));
-              }}
-              className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+              onClick={openCustom}
+              className="block w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
             >
-              {preset.label}
+              Custom time…
             </button>
-          ))}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={openCustom}
-            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
-          >
-            Custom time…
-          </button>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
       <Dialog open={customOpen} onOpenChange={setCustomOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -149,6 +187,6 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };

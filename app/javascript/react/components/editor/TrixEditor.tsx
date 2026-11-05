@@ -1,4 +1,5 @@
 import React, { useContext, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   useMentionAutocomplete,
   useSlashCommandAutocomplete,
@@ -72,6 +73,11 @@ interface TrixEditorProps {
    * form that owns the editor runs them on submit.
    */
   slashCommands?: SlashCommand[];
+  /**
+   * The composer's own buttons (Create poll, Send later), shown at the end
+   * of the toolbar row and sized like its buttons (PCORE-332).
+   */
+  toolbarActions?: React.ReactNode;
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -93,6 +99,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   className,
   onSubmit,
   slashCommands,
+  toolbarActions,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -116,11 +123,12 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   }, [initialContent, loadContent]);
 
   // Toolbar customisation and send button injection
-  useTrixToolbar({
+  const { actionsSlot } = useTrixToolbar({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     sendButtonTemplateSelector: shouldShowSendButton
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
+    withActionsSlot: !!toolbarActions,
   });
 
   // File uploads
@@ -265,6 +273,10 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
           {/* Template exists for selector, but button is created programmatically in useTrixToolbar */}
         </template>
       )}
+
+      {actionsSlot &&
+        toolbarActions &&
+        createPortal(toolbarActions, actionsSlot)}
 
       <UploadProgress
         isVisible={uploadState.isUploading || hasPendingUploads}
