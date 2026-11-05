@@ -40,6 +40,9 @@ module Api
         # The People directory (PCORE-363), to turn a user id into a name, as
         # a member who isn't an owner sees it: no emails
         "api/v1/people" => %w[index],
+        # The bot's own mentions (PCORE-362) in channels and DMs it is in, as
+        # a member's list scopes them
+        "api/v1/mentions" => %w[index],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
