@@ -60,7 +60,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :unauthorized, [ "Invalid or revoked bot token" ]
 
     # 403: an endpoint bots can't use
-    patch "/api/v1/channels/#{@channel.id}", headers: auth, as: :json
+    patch "/api/v1/channels/#{@channel.id}/archive", headers: auth, as: :json
     assert_error_shape :forbidden, [ "Bots can't use this endpoint" ]
 
     # 403: someone else's message
