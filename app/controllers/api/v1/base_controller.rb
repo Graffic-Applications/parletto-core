@@ -28,8 +28,9 @@ module Api
         # attachment (PCORE-345) downloads a file in a message;
         # edit_history (PCORE-358) shows what an edited message said before;
         # mark_read (PCORE-369) resets the bot's new replies in a thread;
-        # toggle_thread_mute (PCORE-373) stops or resumes counting them
-        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read toggle_thread_mute],
+        # toggle_thread_mute (PCORE-373) stops or resumes counting them;
+        # mark_unread (PCORE-381) moves the bot's own read point back
+        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute],
         # Pins (PCORE-344) in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks (PCORE-355) in a channel the bot is in, as for any member
@@ -120,7 +121,7 @@ module Api
       BOT_WRITE_ACTIONS = {
         "api/v1/channels" => %w[join leave update toggle_mute notification_level],
         "api/v1/channel_bookmarks" => %w[create update destroy],
-        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read toggle_thread_mute],
+        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],
         "api/v1/pins" => %w[create destroy],

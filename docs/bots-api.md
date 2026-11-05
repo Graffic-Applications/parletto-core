@@ -604,6 +604,24 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Channels the bot isn't in or left, archived and deleted channels, and other organizations' channels stay out.
 - The list counts as a [read](#rate-limits).
 
+#### Mark a message unread
+
+`POST /api/v1/channels/:channel_id/messages/:id/mark_unread` moves the bot's read point in a channel or DM back to just before a message, as "Mark unread" does for a person, so an agent can flag an instruction to come back to:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/mark_unread"
+```
+
+```json
+{ "success": true, "unread_count": 2, "last_read_at": "2026-11-05T08:59:59Z" }
+```
+
+- `unread_count` is the bot's new badge for the channel: the message itself, plus other people's top-level messages after it (and replies also sent to the channel). The channel and those messages show up in [Unreads in all of the bot's channels](#unreads-in-all-of-the-bots-channels).
+- Only the bot's own read point and badge change; people's counts stay as they are.
+- A reply only in a thread or a deleted message can't be marked (`404`), as for a person: the read point is the channel's. A channel the bot isn't in, another organization's, or a message from another channel is a `404` too.
+- Marking a message unread counts as a [write](#rate-limits).
+
 ### Search a channel
 
 `GET /api/v1/channels/:channel_id/messages/search?q=TEXT` finds messages in one channel or DM the bot is in whose text contains `q`, ignoring case, so an agent that restarted can find the thread it opened for a ticket without paging the whole history. It matches top-level messages and replies alike, newest first, with the same message JSON as [Read messages](#read-messages): `thread_root_id` says whether a result is a reply and which thread it belongs to, and a top-level message has `reply_count` and `last_reply_id`. Deleted messages aren't found. `q` is matched as plain text (`%` and `_` are literal) and cut to 200 characters.
