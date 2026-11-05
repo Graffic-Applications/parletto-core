@@ -317,6 +317,11 @@ module Api
       end
 
       def leave
+        # A DM with a bot stays as it is (PCORE-354): the person opened it
+        if current_bot && @channel.dm?
+          return render json: { success: false, errors: [ "A bot can't leave a DM" ] }, status: :forbidden
+        end
+
         membership = current_user.channel_memberships.find_by(channel: @channel)
         if membership
           ChannelMembership.transaction do
@@ -533,7 +538,7 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        return set_bot_channel if current_bot && action_name == "show"
+        return set_bot_channel if current_bot && %w[show leave].include?(action_name)
 
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
