@@ -22,7 +22,7 @@ The bot's user is in no organization. It isn't listed in Members or People and c
 
 A new bot is in no channels and can do nothing. In its row in the Bots list, pick a channel from "Add to channel…". You can add it to any channel you are in, public or private, but not to DMs, and not to archived channels. Take it out of a channel with the × next to the channel's name.
 
-Anyone who may add members to a channel can also add an active bot there by @mentioning it (see [Mentions](#mentions)).
+Anyone who may add members to a channel can also add an active bot there like a person. They can pick it in "Add people", when creating the channel or from the channel menu, where it is marked BOT. They can also @mention it (see [Mentions](#mentions)). The channel's Members list shows the bot with its BOT badge, and the Bots list shows the channel too, because both read the same membership.
 
 The channels it is in decide who can reach it: everyone in one of them, guests included, can @mention it there and open a DM with it. The Bots list shows only its channels, not its DMs.
 
