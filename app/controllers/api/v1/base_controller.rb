@@ -63,6 +63,7 @@ module Api
       # before authenticate_bot is, so it runs right after it and before the
       # rate limits.
       IDEMPOTENT_ACTIONS = {
+        "api/v1/message_forwards" => %w[create],
         "api/v1/messages" => %w[create replies reactions],
         "api/v1/pins" => %w[create],
         "api/v1/polls" => %w[vote],
