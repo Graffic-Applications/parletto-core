@@ -17,8 +17,9 @@ module Api
         "api/v1/bot_events" => %w[index],
         # show (PCORE-319) reads one channel the bot is in, without messages;
         # leave (PCORE-354) steps out of one, but not out of a DM;
-        # update (PCORE-356) sets its description only, as a member may
-        "api/v1/channels" => %w[index show members leave update],
+        # update (PCORE-356) sets its description only, as a member may;
+        # join (PCORE-374) a public channel, as a member, but not an archived one
+        "api/v1/channels" => %w[index show members join leave update],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
         # search (PCORE-336) finds messages by text in one channel;
@@ -111,7 +112,7 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
-        "api/v1/channels" => %w[leave update],
+        "api/v1/channels" => %w[join leave update],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],

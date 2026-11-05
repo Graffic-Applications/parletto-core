@@ -1164,6 +1164,27 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Setting and cancelling are [writes](#rate-limits); the list is a read.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
 
+### Join a channel
+
+`POST /api/v1/channels/:id/join` puts the bot in a public channel of its organization, as a person joins one, for example when a new project channel is created and the agent should follow it without an owner adding it.
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/join"
+```
+
+```json
+{ "success": true, "redirect_url": "/channels/42" }
+```
+
+- The channel then shows up in [the bot's channel list](#list-the-bots-channels) and [event feed](#polling-all-of-the-bots-channels-at-once), from its next poll, and the bot shows up in its members list.
+- People see no message in the channel and the audit log records nothing, the same as when a person joins.
+- Joining a channel the bot is already in is a `200` and changes nothing, so a retry is safe without an `Idempotency-Key`.
+- A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`, as for a person: those need someone to add the bot. An archived channel is a `403` with `{"success":false,"errors":["Channel is archived"]}`. People can join an archived public channel, but the bot couldn't list, read or leave it.
+- A deleted channel, another organization's channel and an id that doesn't exist are a `404`.
+- The bot needs the channel's id: it can't list public channels it isn't in.
+- Joining counts as a [write](#rate-limits).
+
 ### Leave a channel
 
 `DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
@@ -1177,7 +1198,7 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
 { "success": true, "message": "You've left #deploys" }
 ```
 
-- The channel drops out of [the bot's channel list](#list-the-bots-channels) and [event feed](#polling-all-of-the-bots-channels-at-once), and the bot drops out of its members list. Every request for it is then a `404`, as for any channel the bot isn't in. To come back, someone adds the bot again or @mentions it.
+- The channel drops out of [the bot's channel list](#list-the-bots-channels) and [event feed](#polling-all-of-the-bots-channels-at-once), and the bot drops out of its members list. Every request for it is then a `404`, as for any channel the bot isn't in. To come back, someone adds the bot again or @mentions it, or the bot [joins](#join-a-channel) a public channel again.
 - People see no message in the channel, the same as when a person leaves. A private channel's audit log records it.
 - A bot can't leave a DM: that is a `403` with `{"success":false,"errors":["A bot can't leave a DM"]}`, and the DM stays as it is.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
@@ -1276,13 +1297,13 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 
 ## What a bot can't do
 
-- **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to, as a guest does. Channels of other organizations are a `404` too.
+- **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. The one exception is [joining](#join-a-channel): a private channel or DM is a `403` there, as for a person. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to or [joined](#join-a-channel). It can join a public channel whose id it has, but can't list the ones it isn't in. Channels of other organizations are a `404` too.
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`) or [leave one](#leave-a-channel) (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Archived channels.** A channel archived while the bot is in it takes no new messages, thread replies or polls, from the bot or anyone: each is a `403` with `This channel is archived, so it takes no new messages.` A poll that closes there posts no results message. Unarchived, it takes them again.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** People's profiles and settings, joining channels, creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** People's profiles and settings, creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
