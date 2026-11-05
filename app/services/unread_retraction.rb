@@ -18,22 +18,24 @@
 class UnreadRetraction
   def initialize(messages)
     @messages = messages.to_a
-    @channel_user_ids = Set.new
-    @threads = Set.new
   end
 
   def apply!
     return self if @messages.empty?
 
     channel_decrements.each { |membership, count| decrement(membership, count) }
-    @channel_user_ids.merge(channel_decrements.map { |membership, _| membership.user_id })
     thread_decrements.each { |participation, count| decrement(participation, count) }
-    @threads.merge(thread_decrements.map { |participation, _| [ participation.user_id, participation.root_message_id ] })
     self
   end
 
+  # Only to those the channel still broadcasts to: not someone since removed
+  # from the organization
   def broadcast
-    User.where(id: @channel_user_ids.to_a).find_each do |user|
+    return if @messages.empty?
+
+    user_ids_by_channel = channel_decrements.group_by { |membership, _| membership.channel_id }
+      .transform_values { |pairs| pairs.map { |membership, _| membership.user_id } }
+    recipients(user_ids_by_channel).map(&:first).uniq.each do |user|
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "unread_counts",
         counts: user.unread_counts_for_channels,
@@ -41,20 +43,33 @@ class UnreadRetraction
       })
     end
 
-    @threads.each do |user_id, root_id|
-      participation = ThreadParticipation.includes(:user, :root_message).find_by(user_id: user_id, root_message_id: root_id)
-      next unless participation
-
-      NotificationBroadcaster.deliver(user: participation.user, payload: {
-        type: "thread_unread_counts",
-        root_message_id: root_id,
-        unread_count: participation.unread_count,
-        channel_id: participation.root_message.channel_id
-      })
+    participations_by_channel = thread_decrements.map(&:first)
+      .group_by { |participation| root_channel_ids[participation.root_message_id] }
+    recipients(participations_by_channel.transform_values { |list| list.map(&:user_id) }).each do |user, channel_id|
+      participations_by_channel[channel_id].select { |participation| participation.user_id == user.id }.each do |participation|
+        NotificationBroadcaster.deliver(user: user, payload: {
+          type: "thread_unread_counts",
+          root_message_id: participation.root_message_id,
+          unread_count: participation.reload.unread_count,
+          channel_id: channel_id
+        })
+      end
     end
   end
 
   private
+
+  # [user, channel_id] for each of the given users the channel broadcasts to
+  def recipients(user_ids_by_channel)
+    channels = Channel.where(id: user_ids_by_channel.keys).index_by(&:id)
+    user_ids_by_channel.flat_map do |channel_id, user_ids|
+      channels[channel_id].broadcast_recipients.where(id: user_ids).map { |user| [ user, channel_id ] }
+    end
+  end
+
+  def root_channel_ids
+    @root_channel_ids ||= replies.to_h { |reply| [ reply.thread_root_id, reply.channel_id ] }
+  end
 
   def decrement(record, count)
     record.class.where(id: record.id)
