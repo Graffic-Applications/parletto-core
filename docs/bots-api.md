@@ -251,7 +251,8 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   ],
   "has_more": false,
   "newest_id": 43,
-  "edits_cursor": "2026-11-04T10:15:02.481920Z_0"
+  "edits_cursor": "2026-11-04T10:15:02.481920Z_0",
+  "reactions_cursor": 118
 }
 ```
 
@@ -274,6 +275,28 @@ How the two cursors work together:
 - The first `edits_cursor`, from a poll without `edits_after`, starts at that moment, so edits made before it never come back. Without `edits_after` the feed lists new messages only, as before.
 - A malformed `edits_after` is a `400` `["edits_after is invalid"]`. If the bot loses the cursor, poll once without `edits_after` for a fresh one, and [read the thread](#read-a-thread) or [the message](#read-one-message) if it may have missed an edit.
 - An `"edited"` event with the same `id` and `edited_at` as one the bot already handled is the same edit, and safe to skip.
+
+##### Reactions
+
+The feed can also tell the bot when someone reacts to one of its own messages, so an owner can approve a proposal with ✅ instead of typing. Every answer has `reactions_cursor`, a number. Pass it back as `reactions_after` with the next poll, next to `after_id` (and `edits_after` if the bot uses it), and keep the new `reactions_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&reactions_after=$REACTIONS_CURSOR"
+```
+
+With `reactions_after`, the answer lists, after the new messages and edits, up to 20 reactions added to or removed from the bot's own messages since that cursor, oldest first:
+
+```json
+{ "event": "reaction", "id": 118, "action": "added", "emoji": "✅", "message_id": 40, "channel_id": 1, "thread_root_id": null, "user": { "id": 2, "name": "Bob" }, "reacted_at": "2026-11-04T10:15:02.481920Z" }
+```
+
+- `action` is `"added"` or `"removed"`, and `user` is whoever reacted. `message_id` is the bot's message, a top-level one or a reply (`thread_root_id`). A custom emoji is its `":name:"`.
+- Only reactions on the bot's own messages are listed, in the channels and DMs the bot is in now and on messages that aren't deleted. Reactions on other people's messages and the bot's own reactions never are.
+- Each change comes back once. Adding and then removing between two polls is two events, in that order, so the last one for a `message_id`, `user` and `emoji` is the current state. An `"add"` of a reaction that's already there changes nothing and lists nothing.
+- A reaction doesn't move `after_id`: `newest_id` is `null` when a page has only reactions. `has_more` is `true` when new messages, edits or reactions remain.
+- The first `reactions_cursor`, from a poll without `reactions_after`, starts at the newest reaction so far, so older ones never come back. `reactions_after=0` lists every reaction logged since this feature shipped. Without `reactions_after` there are no reaction events.
+- `reactions_after` that isn't a whole number is a `400` `["reactions_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; a message's current reactions are in [the message](#read-one-message).
 
 ### Read one message
 
@@ -618,7 +641,7 @@ The status says what went wrong; the messages are for people and may change.
 |---|---|---|
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
-| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after` or `reactions_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["reactions_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
