@@ -4,6 +4,9 @@ module Api
       include ApplicationConstants
       include MessagesHelper
 
+      # The "action" a reaction request may ask for, and what it answers (PCORE-337)
+      REACTION_ACTIONS = { "add" => "added", "remove" => "removed" }.freeze
+
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
@@ -14,14 +17,8 @@ module Api
       before_action :require_channel_membership, except: [ :index, :thread ]
 
       def index
-        base_scope = @channel.messages
-          .in_channel_timeline
-          .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
+        base_scope = with_message_json_includes(@channel.messages.in_channel_timeline)
           .order(created_at: :desc, id: :desc)
-        # For mentions_bot (PCORE-296)
-        base_scope = base_scope.includes(:mentions) if current_bot
 
         if params[:after_id].present?
           if params[:before_id].present? || params[:around].present?
@@ -49,6 +46,37 @@ module Api
           messages: messages_json(messages),
           has_more: has_more,
           oldest_id: oldest_id
+        }
+      end
+
+      # Text search in this one channel (PCORE-336), so a bot can find the
+      # thread it opened for a ticket without paging the history. The same
+      # match as message search (Message.search, a LIKE on plain text), roots
+      # and replies, newest first. Members only; before_id pages on.
+      def search
+        query = params[:q].to_s.squish.first(MessageSearchController::MAX_QUERY_LENGTH)
+        return render json: { success: false, errors: [ "q can't be blank" ] }, status: :bad_request if query.empty?
+
+        before = nil
+        if params[:before_id].present?
+          cursor = @channel.messages.find_by(id: params[:before_id])
+          return render json: { success: false, errors: [ "before_id is not a message in this channel" ] }, status: :bad_request unless cursor
+
+          before = { created_at: cursor.created_at, id: cursor.id }
+        end
+
+        scope = Message.search(query, user: current_user, organization: current_organization, before: before)
+          .where(channel_id: @channel.id)
+        page = with_message_json_includes(scope).limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        page = page.first(page_size)
+
+        render json: {
+          success: true,
+          query: query,
+          messages: messages_json(page),
+          has_more: has_more,
+          oldest_id: page.last&.id
         }
       end
 
@@ -163,8 +191,20 @@ module Api
           return render json: { errors: [ "Emoji must be a string" ] }, status: :unprocessable_entity
         end
 
-        # Toggle reaction: create if doesn't exist, delete if exists
+        # An optional "add" or "remove" makes a retry safe; without it the
+        # call toggles (PCORE-337). params[:action] is Rails' action name,
+        # so read the client's from the body or query string.
+        requested = request.request_parameters.fetch("action") { request.query_parameters["action"] }
+        unless requested.nil? || REACTION_ACTIONS.key?(requested)
+          return render json: { errors: [ "Action must be \"add\" or \"remove\"" ] }, status: :unprocessable_entity
+        end
+
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
+
+        # Already as asked: nothing changes, so nothing is broadcast
+        if (requested == "add" && reaction) || (requested == "remove" && !reaction)
+          return render json: { success: true, action: REACTION_ACTIONS[requested], message: message_json(message) }
+        end
 
         if reaction
           reaction.destroy
@@ -427,12 +467,21 @@ module Api
       end
 
       # A page of messages; a bot's reply counts take one query (PCORE-329)
+      # What MessagePresenter reads, so a page runs no query per message
+      def with_message_json_includes(scope)
+        scope = scope.with_rich_text_content
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+            forwarded_message: [ :user, { channel: :users } ])
+        # For mentions_bot (PCORE-296)
+        current_bot ? scope.includes(:mentions) : scope
+      end
+
       def messages_json(messages)
         options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : {}
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 
-      # ?limit= for the index and after_id pages (PCORE-327): above
+      # ?limit= for the index, after_id and search pages (PCORE-327): above
       # MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing, non-numeric or
       # below-1 value is MESSAGE_PAGE_SIZE. around keeps its fixed window.
       def page_size

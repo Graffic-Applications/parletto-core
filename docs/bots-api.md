@@ -317,6 +317,34 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Reading marks nothing as read: nobody's unread counts change, the bot's included.
 - Reading one message and reading a thread each count as one read.
 
+### Search a channel
+
+`GET /api/v1/channels/:channel_id/messages/search?q=TEXT` finds messages in one channel or DM the bot is in whose text contains `q`, ignoring case, so an agent that restarted can find the thread it opened for a ticket without paging the whole history. It matches top-level messages and replies alike, newest first, with the same message JSON as [Read messages](#read-messages): `thread_root_id` says whether a result is a reply and which thread it belongs to, and a top-level message has `reply_count` and `last_reply_id`. Deleted messages aren't found. `q` is matched as plain text (`%` and `_` are literal) and cut to 200 characters.
+
+```bash
+curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  --data-urlencode "q=PCORE-12" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/search"
+```
+
+```json
+{
+  "success": true,
+  "query": "PCORE-12",
+  "messages": [
+    { "id": 44, "channel_id": 3, "thread_root_id": 17, … },
+    { "id": 17, "channel_id": 3, "thread_root_id": null, "reply_count": 2, "last_reply_id": 44, … }
+  ],
+  "has_more": false,
+  "oldest_id": 17
+}
+```
+
+- `limit` works as in [Polling for new messages](#polling-for-new-messages): up to 100, and a missing or invalid value is 20. While `has_more` is `true`, pass `oldest_id` as `before_id` for the next, older page: `…/search?q=PCORE-12&before_id=17`. A `before_id` that isn't a message in this channel is a `400`.
+- A missing or blank `q` is a `400` `{"success":false,"errors":["q can't be blank"]}`.
+- A channel the bot isn't in, public or private, is a `404`, the same as a missing one.
+- Each search counts as one read.
+
 ### Post a message
 
 `POST /api/v1/channels/:channel_id/messages` with the text in `message.content`.
@@ -358,7 +386,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message). Retrying a reaction without a key would remove it again, because reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -398,12 +426,17 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 ### React to a message
 
-`POST /api/v1/channels/:channel_id/messages/:message_id/reactions` with an `emoji`. It toggles, as clicking a reaction does: the first call adds it (`"action": "added"`), the same call again removes it (`"action": "removed"`). Use an emoji character such as `🚀`, or `:name:` for one of the organization's custom emoji.
+`POST /api/v1/channels/:channel_id/messages/:message_id/reactions` with an `emoji`, and an `action` of `"add"` or `"remove"`. Use an emoji character such as `🚀`, or `:name:` for one of the organization's custom emoji.
+
+- `"action": "add"` adds the bot's reaction. If it's already there, the answer is the same `200` with `"action": "added"`, nothing changes and members get no update, so a request retried after a timeout is safe.
+- `"action": "remove"` takes the bot's reaction off. If it isn't there, the answer is a `200` with `"action": "removed"`.
+- Without `action` the call toggles, as clicking a reaction does: the first call adds it (`"action": "added"`), the same call again removes it (`"action": "removed"`). A retry then undoes the first call, so a bot should send `action`.
+- Any other `action` is a `422` `{"success":false,"errors":["Action must be \"add\" or \"remove\""]}`.
 
 ```bash
 curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   -H "Content-Type: application/json" \
-  -d '{"emoji": "🚀"}' \
+  -d '{"emoji": "🚀", "action": "add"}' \
   "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/reactions"
 ```
 
@@ -419,7 +452,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
-To take a reaction off without toggling, for example to swap 👀 for ✅ when work finishes, send `DELETE /api/v1/channels/:channel_id/messages/:message_id/reactions/:emoji` with the emoji URL-encoded in the path. It removes only the bot's own reaction, never anyone else's, and members in the channel see it go right away. The answer is `{ "success": true, "message": { … } }` with the message's reactions after the change, or a `404` "Reaction not found" if the bot has no such reaction, so it is safe to repeat. It counts as one of the bot's writes.
+To take a reaction off without toggling, for example to swap 👀 for ✅ when work finishes, send `"action": "remove"` as above, or `DELETE /api/v1/channels/:channel_id/messages/:message_id/reactions/:emoji` with the emoji URL-encoded in the path. Either removes only the bot's own reaction, never anyone else's, and members in the channel see it go right away. The `DELETE` answers `{ "success": true, "message": { … } }` with the message's reactions after the change, or a `404` "Reaction not found" if the bot has no such reaction, so it is safe to repeat. It counts as one of the bot's writes.
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -506,7 +539,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Search, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
