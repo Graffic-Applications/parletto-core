@@ -69,6 +69,27 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - `name` is its current name, the one mentions of it show. `organization` is the organization it acts in, with its current name.
 - The token is never in the answer. With a browser session this is a `403`.
 
+## Quick start: an agent loop
+
+[`docs/examples/bot-loop.sh`](examples/bot-loop.sh) is a whole bot in about 60 lines of bash, `curl` and `jq`. It answers every message that @mentions it, in any of its channels: it reacts 👀, replies in the thread, reads the thread and edits its reply with the number of replies. Add the bot to a channel, then run it:
+
+```bash
+PARLETTO_URL=https://parletto.example.com PARLETTO_BOT_TOKEN=pbot_... CHANNEL_ID=1 \
+  ./docs/examples/bot-loop.sh
+```
+
+`CHANNEL_ID` is only where it starts its cursor; after that it hears all its channels. The requests, in order:
+
+1. [`GET /api/v1/bot`](#who-the-bot-is) for its `name` and `user_id`.
+2. [`GET /api/v1/channels/$CHANNEL_ID/messages?limit=1`](#read-messages): the newest message's `id` is the starting cursor, so it answers only what comes after.
+3. [`GET /api/v1/bot/events?after_id=$cursor`](#polling-all-of-the-bots-channels-at-once), keeping only events with `mentions_bot`. The bot's own messages never come back here, so it can't answer itself.
+4. [`POST …/messages/$id/reactions`](#react-to-a-message) with 👀.
+5. [`POST …/messages/$id/replies`](#reply-in-a-thread) with an [`Idempotency-Key`](#retries), keeping the reply's `message.id`.
+6. [`GET …/messages/$id/thread`](#read-a-thread) and counts `replies`.
+7. [`PATCH …/messages/$reply_id`](#edit-or-delete-a-message) to edit its own reply.
+
+Then it moves the cursor to `newest_id` (kept when the page is empty and `newest_id` is `null`), asks again at once while `has_more` is `true`, and otherwise sleeps 5 seconds. Any error stops it, with the `{"success":false,"errors":[…]}` body printed (see [Errors](#errors)). A test runs the same requests on every change, so the script and the fields it reads stay in step with the API.
+
 ## Endpoints
 
 Every response below is from a real request, shortened: `…` marks left-out fields, and whitespace in `content` is trimmed. Every success is a `200`.

@@ -257,6 +257,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - A deleted message can no longer be edited. `PATCH /api/v1/channels/:channel_id/messages/:id` on a deleted message now answers 404, even for its author, and saves nothing. Before, it saved the new text and an edit history entry, created mentions (and their notifications), queued a link preview and broadcast the edit. The edit could also re-attach files that had already been purged.
 - Reactions on a deleted message can no longer be added or removed. `POST /api/v1/channels/:channel_id/messages/:id/reactions` and `DELETE /api/v1/channels/:channel_id/messages/:id/reactions/:emoji` on a deleted message now answer 404, change no reactions and broadcast nothing. Before, any channel member could react to a deleted message and the change was broadcast to the channel.
 
+### Docs
+
+- A runnable bot example (PCORE-321). `docs/bots-api.md` has a "Quick start: an agent loop" section linking `docs/examples/bot-loop.sh`, a bash, `curl` and `jq` bot (env `PARLETTO_URL`, `PARLETTO_BOT_TOKEN`, `CHANNEL_ID`) that reads who it is, polls its event feed, and answers each @mention by reacting 👀, replying in the thread, reading the thread and editing its reply. `test/integration/bot_docs_example_test.rb` runs the same requests and checks every field the script reads, so a renamed field fails the test. No app change.
+
 ### Dependencies
 
 - Minor and patch updates (PCORE-251, replacing Dependabot #252 and #253): `aws-sdk-s3` 1.233.2 → 1.235.0 (with `aws-sdk-kms` 1.136.0 and `aws-partitions` 1.1299.1), `@tanstack/react-query` 5.104.4 → 5.104.5, `@babel/core` 8.0.7 → 8.0.9 and `typescript-eslint` 8.71.2 → 8.72.0. No behavior change.
