@@ -238,6 +238,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
 - `reply_count` is how many replies a top-level message has, not counting deleted ones. `last_reply_id` is the id of the newest of them, or `null` when there are none. When every reply is deleted, they are `0` and `null`. A reply has `0` and `null`. Keep the `last_reply_id` you last saw and [read the thread](#read-a-thread) only when it changes. Every message a bot reads has both fields: here, in [the event feed](#polling-all-of-the-bots-channels-at-once), in [one message](#read-one-message) and in a thread's `root_message`. People's reads have no `last_reply_id`, and their `reply_count` still counts deleted replies.
+- `attachments` lists the files in the message, with a `download_path` for the bot's token (see [Attaching files](#attaching-files)).
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
@@ -501,6 +502,52 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 Keys are kept in the server's cache. A server whose cache is cleared or full can forget a key before the 24 hours are up.
 
 [Handling 429s](#handling-429s) puts retries and the rate limit headers together in one loop.
+
+#### Attaching files
+
+To share a log, a diff or a CSV without pasting it inline, send the message as `multipart/form-data` with the files in `files[]` and the text, if any, in `message[content]`. [Thread replies](#reply-in-a-thread) take files the same way.
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Idempotency-Key: ci-run-1234-log" \
+  -F "message[content]=CI run 1234 failed, log attached" \
+  -F "files[]=@build.log;type=text/plain" \
+  -F "files[]=@fix.diff;type=text/x-diff" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages"
+```
+
+```json
+{
+  "success": true,
+  "message": {
+    "id": 16,
+    "content": "<div class=\"trix-content\">\n  CI run 1234 failed, log attached<figure class=\"attachment attachment--file attachment--log\" …>…</figure>…\n</div>",
+    "attachments": [
+      { "id": 31, "filename": "build.log", "content_type": "text/plain", "byte_size": 5120,
+        "download_path": "/api/v1/channels/1/messages/16/attachments/31" },
+      { "id": 32, "filename": "fix.diff", "content_type": "text/x-diff", "byte_size": 830,
+        "download_path": "/api/v1/channels/1/messages/16/attachments/32" }
+    ],
+    …
+  },
+  "redirect_url": null
+}
+```
+
+- The files are stored like a file a person attaches in the message editor, with the same limit: up to 5 MB each, any type. A bot can send up to 10 files with one message. The files go after the text, and with files the text is optional.
+- A file over 5 MB, more than 10 files, or a `files` field that isn't a file upload (for example in a JSON body) is a `422` such as `{"success":false,"errors":["build.log: File size must be less than 5MB"]}`, and nothing is stored or posted.
+- The `type=` that curl sends is the file's `content_type`. Without it, curl guesses from a few extensions (`.txt` is `text/plain`) and otherwise sends `application/octet-stream`.
+- With an `Idempotency-Key`, a retry posts nothing and stores no second copy, even though curl picks a new multipart boundary on every run. The same key with other file contents is a `422`.
+- Every message a bot reads has `attachments`: the files in it, whether a bot or a person attached them, in the order they were added. `[]` means none. It is in [Read messages](#read-messages), [one message](#read-one-message), [a thread](#read-a-thread) and [the event feed](#polling-all-of-the-bots-channels-at-once). People's reads don't have the field.
+
+To download a file, `GET` its `download_path` with the token:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -o build.log "$PARLETTO_URL/api/v1/channels/1/messages/16/attachments/31"
+```
+
+The response is the file itself, with `Content-Disposition: attachment`. A type a browser could run, such as HTML or SVG, is sent as `application/octet-stream`. A file that isn't in that message, a deleted message, or a channel the bot isn't in is a `404`. A download counts as one of the bot's 300 reads a minute.
 
 ### Reply in a thread
 

@@ -197,7 +197,7 @@ module Api
           .where.not(user_id: current_bot.user_id)
           .with_rich_text_content
           .includes(:link_preview, :mentions, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
+            forwarded_message: [ :user, { channel: :users } ], rich_text_content: { embeds_attachments: :blob })
       end
 
       # The bot's own messages, in the same channels
