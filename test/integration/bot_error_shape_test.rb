@@ -241,6 +241,25 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :not_found, [ "Not found" ]
   end
 
+  # PCORE-326 meets PCORE-325: the catch-all is a BaseController too, so a
+  # bot's broken body is the same 400, before any rate limit. Callers without
+  # a bot token get the 404, since the catch-all never reads params.
+  test "a malformed JSON body to an unknown path is a 400 for a bot, never a 500" do
+    json_headers = { "Content-Type" => "application/json", "Accept" => "application/json" }
+    path = "/api/v1/channels/#{@channel.id}/mesages"
+
+    with_stores do
+      Rails.env.stub(:local?, false) do
+        post path, params: '{"message":', headers: auth.merge(json_headers)
+      end
+      assert_error_shape :bad_request, [ "Request body is not valid JSON" ]
+      assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Remaining"]
+    end
+
+    post path, params: '{"message":', headers: json_headers
+    assert_error_shape :not_found, [ "Not found" ]
+  end
+
   test "known paths are unaffected by the catch-all" do
     get messages_path, headers: auth, as: :json
     assert_response :success
