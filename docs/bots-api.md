@@ -501,6 +501,38 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Reading marks nothing as read: nobody's unread counts change, the bot's included.
 - Reading one message and reading a thread each count as one read.
 
+#### Threads you are in
+
+`GET /api/v1/threads` lists the threads the bot started or replied to, in the channels and DMs it is in, newest reply first, so an agent finds its open ticket threads without reading every channel. It is the list a person gets on their Threads page, with the same JSON, 30 a page:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/threads?page=1"
+```
+
+```json
+{
+  "threads": [
+    {
+      "id": 17,
+      "channel": { "id": 2, "name": "support", "kind": "public_channel" },
+      "root": { "id": 17, "excerpt": "Ticket: the deploy is stuck", "created_at": "2026-11-05T09:00:00Z", "user": { "id": 3, "name": "Ana" } },
+      "last_reply": { "id": 46, "excerpt": "It fails on CI", "created_at": "2026-11-05T10:12:03Z", "user": { "id": 3, "name": "Ana" } },
+      "reply_count": 3,
+      "new_reply_count": 2
+    }
+  ],
+  "page": 1,
+  "has_more": false
+}
+```
+
+- For the next page, ask for `?page=2` while `has_more` is `true`.
+- `new_reply_count` counts other people's replies since the bot took part in the thread, as a person's count does until they open it. A bot can't mark a thread read, so the count only grows. To know whether a thread has news, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
+- A thread joins the list once the bot [replies in it](#reply-in-a-thread), or when a person replies to a message the bot posted. A mention alone doesn't add it.
+- Channels the bot left, deleted channels and other organizations' channels stay out, as do deleted roots and threads whose replies are all deleted.
+- The list counts as a [read](#rate-limits).
+
 ### Search a channel
 
 `GET /api/v1/channels/:channel_id/messages/search?q=TEXT` finds messages in one channel or DM the bot is in whose text contains `q`, ignoring case, so an agent that restarted can find the thread it opened for a ticket without paging the whole history. It matches top-level messages and replies alike, newest first, with the same message JSON as [Read messages](#read-messages): `thread_root_id` says whether a result is a reply and which thread it belongs to, and a top-level message has `reply_count` and `last_reply_id`. Deleted messages aren't found. `q` is matched as plain text (`%` and `_` are literal) and cut to 200 characters.
