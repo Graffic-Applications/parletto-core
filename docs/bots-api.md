@@ -154,7 +154,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel).
 
 ### Read one channel
 
@@ -1312,6 +1312,25 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: appli
 - The channel stays in [the channel list](#list-the-bots-channels), its messages and [event feed](#polling-all-of-the-bots-channels-at-once) as before: muting hides nothing.
 - The level is the bot's own: nobody else's changes. The bot reads it back as `membership.notification_level` and `membership.muted` in the channel list and [one channel](#read-one-channel).
 - An unknown or missing `level` is a `422` with `{"success":false,"errors":["Unknown notification level"]}`.
+- An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Each call counts as a [write](#rate-limits).
+
+### Star a channel
+
+`PATCH /api/v1/channels/:id/star` with `starred` stars a channel or DM the bot is in for the bot, as a person stars it in the sidebar, for example to mark the channels the agent watches most. `"starred": false`, or no `starred`, takes the star off, as for a person.
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json" -d '{"starred":true}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/star"
+```
+
+```json
+{ "success": true, "starred": true, "sidebar_section_id": null }
+```
+
+- The star is the bot's own: nobody else's changes. The bot reads it back as `starred` in [the channel list](#list-the-bots-channels) and [one channel](#read-one-channel), and its starred channels come first in [unreads](#unreads-in-all-of-the-bots-channels).
+- Starring a starred channel again changes nothing. `sidebar_section_id` is always `null` for a bot, which has no sidebar sections.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Each call counts as a [write](#rate-limits).
 
