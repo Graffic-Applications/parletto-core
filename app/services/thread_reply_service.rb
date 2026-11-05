@@ -155,8 +155,24 @@ class ThreadReplyService
         # Check if thread is muted for this user (mentions bypass mute)
         is_muted = tp.muted || false
 
-        # Skip notification if muted and not mentioned
-        next if is_muted && !is_mentioned
+        # Muted and not mentioned: no notification, only the count update
+        # every channel member gets, so an open thread panel still fetches
+        # the reply (PCORE-348)
+        if is_muted && !is_mentioned
+          NotificationBroadcaster.deliver(user: tp.user, payload: {
+            type: "own_thread_reply",
+            organization_id: @organization.id,
+            channel_id: @message.channel.id,
+            channel_name: @message.channel.name,
+            root_message_id: root_id,
+            message_preview: @message.plain_text.truncate(50),
+            sender_name: @message.user.name,
+            timestamp: @message.created_at.iso8601,
+            message_html: reply_html,
+            replies_count: updated_replies_count
+          })
+          next
+        end
 
         NotificationBroadcaster.deliver(user: tp.user, payload: {
           type: "thread_reply",

@@ -34,19 +34,22 @@ export const messagesService = {
     ),
 
   // The newest page of a thread's replies, the page before beforeId, or (for
-  // a message link) everything from just before the reply `around` onwards
+  // a message link) everything from just before the reply `around` onwards.
+  // afterId: the replies after that one, oldest first (PCORE-348)
   thread: (
     channelId: number,
     messageId: number,
-    options: { beforeId?: number; around?: number } = {}
+    options: { beforeId?: number; around?: number; afterId?: number } = {}
   ) =>
     api.get<ThreadResponse>(
       `/api/v1/channels/${channelId}/messages/${messageId}/thread`,
-      options.beforeId !== undefined
-        ? { before_id: options.beforeId }
-        : options.around !== undefined
-          ? { around: options.around }
-          : undefined
+      options.afterId !== undefined
+        ? { after_id: options.afterId }
+        : options.beforeId !== undefined
+          ? { before_id: options.beforeId }
+          : options.around !== undefined
+            ? { around: options.around }
+            : undefined
     ),
 
   replies: (
