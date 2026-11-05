@@ -40,7 +40,7 @@ class BotChannelShowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ "channel" ], response.parsed_body.keys
     channel = response.parsed_body["channel"]
-    assert_equal listed.merge("member_count" => 3), channel
+    assert_equal listed.merge("member_count" => 3, "can_edit_description" => true), channel
     assert_equal "show-room", channel["name"]
     assert_equal "public_channel", channel["kind"]
     assert_equal "Where deploys are announced", channel["description"]
