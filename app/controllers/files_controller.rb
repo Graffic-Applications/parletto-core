@@ -1,5 +1,3 @@
-require "digest"
-
 class FilesController < ApplicationController
   include ApplicationConstants
   include OrganizationFileAccess
@@ -17,60 +15,12 @@ class FilesController < ApplicationController
       return render_error(errors: "No file provided", status: :unprocessable_entity)
     end
 
-    # Validate file size
-    if file.size > ApplicationConstants::MAX_FILE_SIZE
-      return render_error(errors: "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB", status: :unprocessable_entity)
+    # Same key, limit and storage as a bot posting files (PCORE-345)
+    if OrganizationFileUpload.too_large?(file)
+      return render_error(errors: OrganizationFileUpload.too_large_error, status: :unprocessable_entity)
     end
 
-    # Generate storage key at organizations/{organization_id}/files/{random_id}
-    # Note: This key is stored in the database. When uploading to R2, we strip
-    # the "organizations/" prefix because the Worker expects keys without it.
-    file_extension = File.extname(file.original_filename)
-    random_id = SecureRandom.alphanumeric(28)
-    storage_key = "organizations/#{@organization.id}/files/#{random_id}#{file_extension}"
-
-    # Calculate file metadata
-    file.rewind if file.respond_to?(:rewind)
-    checksum = Digest::MD5.base64digest(file.read)
-    file.rewind if file.respond_to?(:rewind)
-
-    # Create blob with custom key. Marked as identified and analyzed: both would
-    # download it by the database key, which isn't where R2 stores it (see below).
-    # Embedding it in a message would then fail to save, or queue an AnalyzeJob
-    # that can only fail. The uploader is recorded so only they may delete it
-    # while it's still a pending upload.
-    blob = ActiveStorage::Blob.new(
-      filename: file.original_filename,
-      content_type: file.content_type,
-      byte_size: file.size,
-      checksum: checksum,
-      metadata: { identified: true, analyzed: true, uploaded_by_id: current_user.id },
-      service_name: Rails.application.config.active_storage.service.to_s
-    )
-
-    # Save blob (auto-generates key)
-    blob.save!
-
-    # Update key to our custom value
-    blob.update_column(:key, storage_key)
-    blob.reload
-
-    # Upload file to R2
-    # Note: The Worker strips "organizations/" prefix when fetching from R2,
-    # so we need to upload with the key without that prefix
-    file.rewind if file.respond_to?(:rewind)
-    r2_key = blob.key.sub(%r{^organizations/}, "")
-    Rails.logger.info "Attempting to upload file to service: #{blob.service_name}, database key: #{blob.key}, R2 key: #{r2_key}"
-    begin
-      # Temporarily update the key for upload, then restore it
-      original_key = blob.key
-      blob.update_column(:key, r2_key)
-      blob.upload(file)
-      blob.update_column(:key, original_key)
-      blob.reload
-      Rails.logger.info "File uploaded successfully to R2 with key: #{r2_key}, database key restored to: #{blob.key}"
-
-    end
+    blob = OrganizationFileUpload.call(file: file, organization: @organization, user: current_user)
 
     # Generate CDN URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)

@@ -195,6 +195,8 @@ Rails.application.routes.draw do
             post :reactions
             delete "reactions/:emoji", to: "messages#destroy_reaction", constraints: { emoji: /[^\/]+/ }
             get :edit_history
+            # A file in the message, for a bot token (PCORE-345)
+            get "attachments/:attachment_id", to: "messages#attachment", as: :attachment
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id
