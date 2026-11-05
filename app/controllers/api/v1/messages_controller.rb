@@ -392,18 +392,25 @@ module Api
 
         # Get the previous unread count before updating it
         previous_unread_count = participation.unread_count
+        channel_membership = current_user.channel_memberships.find_by(channel: @channel)
+
+        # The channel badge loses only the unread replies it counted, which
+        # can be fewer than the thread's: a thread-only reply reaches it for
+        # those who wrote in the thread or are mentioned (PCORE-377)
+        channel_decrement = 0
+        if previous_unread_count > 0 && channel_membership
+          unread_replies = root_message.replies.not_deleted
+          unread_replies = unread_replies.where("created_at > ?", participation.last_read_at) if participation.last_read_at
+          channel_decrement = [ UnreadRetraction.new(unread_replies).channel_count(channel_membership), previous_unread_count ].min
+        end
 
         # Update thread participation
         participation.update!(unread_count: 0, last_read_at: Time.current)
 
-        # Decrement channel unread count by the number of unread messages in this thread
-        # (but ensure it doesn't go below 0)
-        if previous_unread_count > 0
-          channel_membership = current_user.channel_memberships.find_by(channel: @channel)
-          if channel_membership
-            new_channel_unread_count = [ channel_membership.unread_count - previous_unread_count, 0 ].max
-            channel_membership.update!(unread_count: new_channel_unread_count)
-          end
+        # Decrement channel unread count (but ensure it doesn't go below 0)
+        if channel_decrement > 0
+          new_channel_unread_count = [ channel_membership.unread_count - channel_decrement, 0 ].max
+          channel_membership.update!(unread_count: new_channel_unread_count)
         end
 
         # Send updated thread unread count to the client so the badge disappears

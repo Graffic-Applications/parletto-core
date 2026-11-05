@@ -98,6 +98,30 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     assert_not_nil participation.last_read_at
   end
 
+  # PCORE-377
+  test "marking read a thread the user never wrote in leaves the channel's other unread messages" do
+    root = MessageCreationService.create(params: { content: "<div>Root</div>" }, user: @user2, channel: @channel,
+      organization: @organization)
+    membership = @user.channel_memberships.find_by!(channel: @channel)
+    membership.mark_as_read!
+    MessageCreationService.create(params: { content: "<div>Unrelated</div>" }, user: @user2, channel: @channel,
+      organization: @organization)
+    2.times do |n|
+      travel_to((n + 1).minutes.from_now) do
+        assert ThreadReplyService.create(message: Message.new(content: "<div>Reply #{n}</div>"), user: @user2,
+          channel: @channel, root_message: root, organization: @organization).success
+      end
+    end
+    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
+    assert_equal 2, participation.unread_count
+    assert_equal 1, membership.reload.unread_count
+
+    post mark_read_api_v1_channel_message_path(@channel, root), params: { format: :json }
+
+    assert_equal 0, participation.reload.unread_count
+    assert_equal 1, membership.reload.unread_count
+  end
+
   test "thread reply unmutes sender participation if previously muted" do
     root = Message.create!(
       user: @user,
