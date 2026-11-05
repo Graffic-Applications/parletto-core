@@ -1198,6 +1198,41 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Setting and cancelling are [writes](#rate-limits); the list is a read.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
 
+### Find a channel to join
+
+`GET /api/v1/channels/search` lists the public channels of the bot's organization, the ones it is in and the ones it isn't, as a person's channel browser does, so the bot can find one to [join](#join-a-channel). Add `q` to match channel names; without it, up to 20 channels come back sorted by name.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/search?q=project"
+```
+
+```json
+{
+  "direct_messages": [],
+  "channels": [
+    {
+      "id": 42,
+      "name": "project-x",
+      "kind": "public_channel",
+      "description": "Project X",
+      "member_count": 5,
+      "is_member": false,
+      "archived": false,
+      "archived_at": null,
+      "score": 80
+    }
+  ]
+}
+```
+
+- `is_member` is `true` for a channel the bot is already in. Join one that is `false` with its `id`.
+- With `q`, only channels whose name matches are listed, best match first by `score`: 100 for the exact name, 80 for a prefix, 60 for a part of it, below 60 for its letters in order. Up to 20 come back. Narrow `q` if the channel you want isn't among them.
+- Private channels are never listed, not even the ones the bot is in, as in a person's browser: [the bot's channel list](#list-the-bots-channels) has those. DMs between people, deleted channels and other organizations' channels are never listed either.
+- Unlike a person's browser, archived channels aren't listed, since the bot can't join them.
+- `direct_messages` lists the bot's own DMs, named after the person in it, as a person's quick switcher does, up to 10, filtered by `q` too.
+- Each call counts as one [read](#rate-limits).
+
 ### Join a channel
 
 `POST /api/v1/channels/:id/join` puts the bot in a public channel of its organization, as a person joins one, for example when a new project channel is created and the agent should follow it without an owner adding it.
@@ -1216,7 +1251,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Joining a channel the bot is already in is a `200` and changes nothing, so a retry is safe without an `Idempotency-Key`.
 - A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`, as for a person: those need someone to add the bot. An archived channel is a `403` with `{"success":false,"errors":["Channel is archived"]}`. People can join an archived public channel, but the bot couldn't list, read or leave it.
 - A deleted channel, another organization's channel and an id that doesn't exist are a `404`.
-- The bot needs the channel's id: it can't list public channels it isn't in.
+- [Find a channel to join](#find-a-channel-to-join) lists the public channels with their ids.
 - Joining counts as a [write](#rate-limits).
 
 ### Leave a channel
@@ -1355,7 +1390,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 
 ## What a bot can't do
 
-- **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. The one exception is [joining](#join-a-channel): a private channel or DM is a `403` there, as for a person. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to or [joined](#join-a-channel). It can join a public channel whose id it has, but can't list the ones it isn't in. Channels of other organizations are a `404` too.
+- **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. The one exception is [joining](#join-a-channel): a private channel or DM is a `403` there, as for a person. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to or [joined](#join-a-channel). It can [list the public ones](#find-a-channel-to-join) and join them, but not read one before joining. Channels of other organizations are a `404` too.
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`) or [leave one](#leave-a-channel) (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
