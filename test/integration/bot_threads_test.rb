@@ -105,6 +105,58 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     assert_equal last.id, listed["last_reply"]["id"]
   end
 
+  # PCORE-369
+  test "marking a thread read resets the bot's new replies and its channel badge" do
+    ticket = root_in(@channel, "Ticket: flaky test")
+    bot_reply(ticket, "Which one?")
+    reply(ticket, "The login one", at: 1.minute.from_now)
+    reply(ticket, "It fails on CI", at: 2.minutes.from_now)
+    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
+    badge_before = membership.reload.unread_count
+    # Replies bump the channel badge too, so it drops by the thread's count
+    assert_operator badge_before, :>=, 2
+    member_participation = ThreadParticipation.find_by!(user: @member, root_message: ticket)
+    member_count = member_participation.unread_count
+    assert_equal 2, bot_threads["threads"].sole["new_reply_count"]
+
+    post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
+    assert_response :success
+    assert_equal({ "success" => true }, response.parsed_body)
+    assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+
+    assert_equal 0, bot_threads["threads"].sole["new_reply_count"]
+    assert_equal [ badge_before - 2, 0 ].max, membership.reload.unread_count
+    # The person's own count is untouched
+    assert_equal member_count, member_participation.reload.unread_count
+
+    reply(ticket, "Still failing", at: 3.minutes.from_now)
+    assert_equal 1, bot_threads["threads"].sole["new_reply_count"]
+  end
+
+  test "marking a reply read marks its whole thread read" do
+    ticket = root_in(@channel, "Ticket: slow page")
+    bot_reply(ticket, "Which page?")
+    last = reply(ticket, "The dashboard", at: 1.minute.from_now)
+
+    post "/api/v1/channels/#{@channel.id}/messages/#{last.id}/mark_read", headers: auth, as: :json
+    assert_response :success
+    assert_equal 0, bot_threads["threads"].sole["new_reply_count"]
+  end
+
+  test "marking a thread read in a channel the bot isn't in is a 404" do
+    outside = create_channel("bot-threads-outside")
+    @member.ensure_membership_in(outside)
+    root = root_in(outside, "Not for bots")
+
+    post "/api/v1/channels/#{outside.id}/messages/#{root.id}/mark_read", headers: auth, as: :json
+    assert_response :not_found
+    assert_not ThreadParticipation.exists?(user: @bot.user, root_message: root)
+
+    # A message from another channel the bot is in is a 404 too
+    post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/mark_read", headers: auth, as: :json
+    assert_response :not_found
+  end
+
   test "a channel the bot left drops out" do
     stays = root_in(@channel, "Stays")
     bot_reply(stays, "Here")
