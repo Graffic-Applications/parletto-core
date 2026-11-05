@@ -41,8 +41,8 @@ while true; do
     id=$(jq -r '.id' <<<"$event")
     base="/channels/$channel/messages/$id"
 
-    # 4. React, so people see the bot is on it.
-    api POST "$base/reactions" '{"emoji": "👀"}' >/dev/null
+    # 4. React, so people see the bot is on it. "add" makes a retry safe.
+    api POST "$base/reactions" '{"emoji": "👀", "action": "add"}' >/dev/null
 
     # 5. Reply in the thread. The key makes a retry of this reply safe.
     body=$(jq -n '{message: {content: "On it…"}}')

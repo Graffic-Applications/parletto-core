@@ -59,8 +59,8 @@ class BotDocsExampleTest < ActionDispatch::IntegrationTest
     assert_equal false, page["has_more"]
     base = "/channels/#{event["channel_id"]}/messages/#{event["id"]}"
 
-    # 4. React.
-    api(:post, "#{base}/reactions", { emoji: "👀" })
+    # 4. React. Sent twice, as a retry would be: "add" keeps one reaction.
+    2.times { assert_equal "added", api(:post, "#{base}/reactions", { emoji: "👀", action: "add" })["action"] }
     assert_equal [ "👀" ], mention.reload.reactions.map(&:emoji)
 
     # 5. Reply in the thread, with an Idempotency-Key.
@@ -93,7 +93,7 @@ class BotDocsExampleTest < ActionDispatch::IntegrationTest
       "api GET /bot", ".bot.name", ".bot.user_id",
       "/channels/$CHANNEL_ID/messages?limit=1", ".messages[-1].id",
       "/bot/events?after_id=$cursor", ".events[]", ".mentions_bot", ".channel_id", ".id",
-      "api POST \"$base/reactions\"", "api POST \"$base/replies\"", "Idempotency-Key: reply-to-$id", ".message.id",
+      "api POST \"$base/reactions\" '{\"emoji\": \"👀\", \"action\": \"add\"}'", "api POST \"$base/replies\"", "Idempotency-Key: reply-to-$id", ".message.id",
       "api GET \"$base/thread\"", ".replies | length",
       "api PATCH \"/channels/$channel/messages/$reply_id\"", ".message.edited",
       ".newest_id", ".has_more"
