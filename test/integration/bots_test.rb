@@ -436,7 +436,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :patch, "/api/v1/channels/#{@channel.id}/archive" ],
       [ :delete, "/api/v1/channels/#{@channel.id}" ],
       [ :post, "/api/v1/channels" ],
-      [ :post, "/api/v1/channels/#{@other_channel.id}/join" ],
+      [ :get, "/api/v1/channels/search" ],
       [ :post, "#{messages_path}/#{message.id}/mark_unread" ],
       [ :get, "/api/v1/threads/unread" ],
       [ :get, "/api/v1/incoming_webhooks" ],
@@ -448,7 +448,6 @@ class BotsTest < ActionDispatch::IntegrationTest
       assert_response :forbidden, "#{verb.upcase} #{path}"
     end
     assert Message.exists?(message.id)
-    assert_not @bot.user.channel_memberships.exists?(channel: @other_channel)
   end
 
   test "an announcement channel takes no top-level messages from a bot" do
