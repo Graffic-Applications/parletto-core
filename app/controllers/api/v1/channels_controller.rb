@@ -58,6 +58,10 @@ module Api
         elsif current_user_guest?
           # The browser shows a guest only the channels they were added to (PCORE-252)
           all_channels.where(id: user_member_channel_ids.to_a)
+        elsif current_bot
+          # A bot browses the public channels to join (PCORE-379), but not
+          # archived ones, which it could neither join nor read
+          all_channels.not_archived.where.not(kind: Channel.kinds[:private_channel])
         else
           all_channels.where.not(kind: Channel.kinds[:private_channel])
         end

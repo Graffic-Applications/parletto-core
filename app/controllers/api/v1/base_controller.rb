@@ -18,8 +18,9 @@ module Api
         # show (PCORE-319) reads one channel the bot is in, without messages;
         # leave (PCORE-354) steps out of one, but not out of a DM;
         # update (PCORE-356) sets its description only, as a member may;
-        # join (PCORE-374) a public channel, as a member, but not an archived one
-        "api/v1/channels" => %w[index show members join leave update],
+        # join (PCORE-374) a public channel, as a member, but not an archived one;
+        # search (PCORE-379) browses the public ones to join, no archived ones
+        "api/v1/channels" => %w[index show members join leave update search],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
         # search (PCORE-336) finds messages by text in one channel;
