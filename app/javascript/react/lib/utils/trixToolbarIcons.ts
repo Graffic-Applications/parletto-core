@@ -231,3 +231,26 @@ export function injectSendButton(
   }
 }
 
+
+/**
+ * Add an empty slot at the end of the toolbar row, before the send button if
+ * there is one, for the composer's own actions (PCORE-332). Returns the
+ * existing slot if the toolbar already has one.
+ */
+export function insertActionsSlot(toolbar: HTMLElement): HTMLElement | null {
+  const buttonRow = toolbar.querySelector<HTMLElement>(".trix-button-row");
+  if (!buttonRow) return null;
+
+  const existing = buttonRow.querySelector<HTMLElement>(
+    "[data-composer-actions]"
+  );
+  if (existing) return existing;
+
+  const slot = document.createElement("div");
+  slot.setAttribute("data-composer-actions", "true");
+  buttonRow.insertBefore(
+    slot,
+    buttonRow.querySelector("[data-trix-send-button]")
+  );
+  return slot;
+}

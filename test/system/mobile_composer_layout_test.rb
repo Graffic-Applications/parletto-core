@@ -63,6 +63,59 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     assert widths.all? { |width| width == 32 }, "toolbar buttons narrowed on desktop: #{widths.inspect}"
   end
 
+  # PCORE-332: Create poll and Send later sit in the toolbar row, the size of
+  # its buttons and on its line, and the Send later menu lists its items one
+  # under another inside the viewport.
+  [ 1280, 390 ].each do |width|
+    test "the poll and send later buttons line up with the toolbar at #{width}px" do
+      width < 768 ? emulate_phone(width) : cdp("Emulation.setDeviceMetricsOverride", width: width, height: 800, deviceScaleFactor: 1, mobile: false)
+      visit organization_organization_channel_path(@organization, @channel)
+      assert_text "Mobile root text"
+      assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+      assert_selector "form trix-toolbar [data-composer-actions] button[aria-label='Create poll']"
+      assert_selector "main", style: { transform: "none" }
+
+      rects = page.evaluate_script(<<~JS)
+        (function() {
+          const row = document.querySelector("form trix-toolbar .trix-button-row");
+          const rect = (el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height };
+          };
+          return {
+            bold: rect(row.querySelector(".trix-button")),
+            poll: rect(row.querySelector("button[aria-label='Create poll']")),
+            later: rect(row.querySelector("button[aria-label='Send later']")),
+            send: row.querySelector("[data-trix-send-button]") && rect(row.querySelector("[data-trix-send-button]")),
+          };
+        })()
+      JS
+      size = width < 768 ? 44 : 32
+      [ rects["bold"], rects["poll"], rects["later"] ].each do |rect|
+        assert_equal [ size, size ], [ rect["width"].round, rect["height"].round ], rects.inspect
+        assert_in_delta rects["bold"]["top"], rect["top"], 0.5, rects.inspect
+      end
+      assert_operator rects["poll"]["right"], :<=, rects["later"]["left"], rects.inspect
+      assert_operator rects["later"]["right"], :<=, width, rects.inspect
+      if width < 768
+        assert_in_delta rects["send"]["top"], rects["later"]["top"], 0.5, rects.inspect
+        assert_operator rects["later"]["right"], :<=, rects["send"]["left"], rects.inspect
+      end
+
+      find("button[aria-label='Send later']").click
+      items = page.evaluate_script(<<~JS)
+        [...document.querySelectorAll("[role='menu'] [role='menuitem']")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top, left: r.left, right: r.right };
+        })
+      JS
+      assert_equal 3, items.size
+      assert_equal items.map { |item| item["top"] }.sort, items.map { |item| item["top"] }, items.inspect
+      assert_equal 3, items.map { |item| item["top"] }.uniq.size, items.inspect
+      assert items.all? { |item| item["left"] >= 0 && item["right"] <= width }, items.inspect
+    end
+  end
+
   private
 
   def cdp(command, **params)

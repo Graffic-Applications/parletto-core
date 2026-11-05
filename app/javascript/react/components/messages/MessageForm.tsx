@@ -203,46 +203,46 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        className="flex gap-3 items-end transition-transform duration-150 ease-out"
+        className="transition-transform duration-150 ease-out"
       >
-        {!channelArchived && (
-          <button
-            type="button"
-            onClick={() => setPollDialogOpen(true)}
-            className="shrink-0 mb-2 ml-2 p-3 md:p-2 rounded-md text-gray-500 hover:text-parletto-plum hover:bg-gray-100 cursor-pointer"
-            aria-label="Create poll"
-            title="Create poll"
-          >
-            <BarChart3 className="w-5 h-5" />
-          </button>
-        )}
-        {!channelArchived && (
-          <SendLaterMenu
-            open={sendLaterOpen}
-            onOpenChange={setSendLaterOpen}
-            onSchedule={scheduleForm}
-          />
-        )}
-        {/* min-w-0 so the composer can narrow with the channel column, e.g.
-            next to the thread panel, instead of pushing it wider */}
-        <div className="flex-1 min-w-0">
-          <TrixEditor
-            inputId={`message_content_${channelId}`}
-            inputName="message[content]"
-            placeholder="Type a message…"
-            ariaLabel={ariaLabel}
-            channelId={channelId}
-            disabled={channelArchived}
-            uploadUrl={uploadUrl}
-            deleteUrl={deleteUrl}
-            maxFileSizeBytes={maxFileSize}
-            maxFileSizeMB={maxFileSizeMB}
-            showSendButton
-            onSubmit={() => submitForm()}
-            slashCommands={slashCommands.commands}
-            className="chat-trix-editor"
-          />
-        </div>
+        {/* Create poll and Send later sit in the editor's toolbar row, before
+            the send button, sized like the formatting buttons (PCORE-332) */}
+        <TrixEditor
+          inputId={`message_content_${channelId}`}
+          inputName="message[content]"
+          placeholder="Type a message…"
+          ariaLabel={ariaLabel}
+          channelId={channelId}
+          disabled={channelArchived}
+          uploadUrl={uploadUrl}
+          deleteUrl={deleteUrl}
+          maxFileSizeBytes={maxFileSize}
+          maxFileSizeMB={maxFileSizeMB}
+          showSendButton
+          onSubmit={() => submitForm()}
+          slashCommands={slashCommands.commands}
+          className="chat-trix-editor"
+          toolbarActions={
+            channelArchived ? undefined : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPollDialogOpen(true)}
+                  className="composer-action-button"
+                  aria-label="Create poll"
+                  title="Create poll"
+                >
+                  <BarChart3 className="w-4 h-4" />
+                </button>
+                <SendLaterMenu
+                  open={sendLaterOpen}
+                  onOpenChange={setSendLaterOpen}
+                  onSchedule={scheduleForm}
+                />
+              </>
+            )
+          }
+        />
       </form>
       <CreatePollDialog
         channelId={channelId}

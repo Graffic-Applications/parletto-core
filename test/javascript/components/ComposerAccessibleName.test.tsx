@@ -26,7 +26,7 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => ({
     "../../../app/javascript/react/lib/hooks/useSlashCommandAutocomplete"
   ).useSlashCommandAutocomplete,
   useTrixEditor: () => ({ editorRef: { current: null }, loadContent: jest.fn() }),
-  useTrixToolbar: jest.fn(),
+  useTrixToolbar: () => ({ actionsSlot: null }),
   useTrixFileUpload: () => ({
     isUploading: false,
     progress: 0,

@@ -14,7 +14,7 @@ const mockEditorRef = { current: null as HTMLElement | null };
 
 jest.mock("../../../app/javascript/react/lib/hooks", () => ({
   useTrixEditor: () => ({ editorRef: mockEditorRef, loadContent: jest.fn() }),
-  useTrixToolbar: jest.fn(),
+  useTrixToolbar: () => ({ actionsSlot: null }),
   useTrixFileUpload: () => ({
     isUploading: false,
     progress: 0,

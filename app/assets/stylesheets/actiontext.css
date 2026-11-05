@@ -23,6 +23,38 @@ trix-toolbar .trix-button-row [data-trix-send-button] {
   flex-shrink: 0;
 }
 
+/* The composer's Create poll and Send later buttons (PCORE-332), at the end
+   of the row before the send button, sized like the formatting buttons */
+trix-toolbar .trix-button-row [data-composer-actions] {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+trix-toolbar .trix-button-row [data-composer-actions] + [data-trix-send-button] {
+  margin-left: 0;
+}
+
+trix-toolbar .composer-action-button {
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  color: var(--color-gray-600, #4b5563);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+trix-toolbar .composer-action-button:hover,
+trix-toolbar .composer-action-button[aria-expanded="true"] {
+  background-color: var(--color-gray-200, #e5e7eb);
+  color: var(--color-gray-800, #1f2937);
+}
+
 trix-toolbar .trix-button-group {
   display: flex;
   align-items: center;
@@ -45,7 +77,7 @@ trix-toolbar .trix-dialog {
 }
 
 /* Buttons are 2rem wide but narrow to 1.5rem when the row is short of space
-   (a phone, with the Create poll button beside the composer), so the send
+   (a narrow column, with the composer's own buttons in the row), so the send
    button at the end of the row stays inside the composer instead of being
    pushed off it. The groups' min-width: 0 is what lets them shrink below 2rem a button. */
 trix-toolbar .trix-button {
@@ -144,6 +176,23 @@ trix-editor {
     height: 2.75rem;
     /* gray-50 ring, the toolbar background, over buttons scrolled beneath */
     box-shadow: 0 0 0 0.25rem var(--color-gray-50, oklch(98.5% 0.002 247.839));
+  }
+
+  /* Pinned just left of the send button, past its ring, so they stay in
+     view while the formatting buttons scroll beneath */
+  trix-toolbar .trix-button-row [data-composer-actions] {
+    gap: 0;
+    position: sticky;
+    right: 3rem;
+    z-index: 1;
+    margin-right: 0.25rem;
+    background-color: var(--color-gray-50, oklch(98.5% 0.002 247.839));
+    box-shadow: 0 0 0 0.25rem var(--color-gray-50, oklch(98.5% 0.002 247.839));
+  }
+
+  trix-toolbar .composer-action-button {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }
 

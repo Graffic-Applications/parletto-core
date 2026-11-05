@@ -21,7 +21,8 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => ({
     "../../../app/javascript/react/lib/hooks/useSlashCommandAutocomplete"
   ).useSlashCommandAutocomplete,
   useTrixEditor: () => ({ editorRef: { current: null }, loadContent: jest.fn() }),
-  useTrixToolbar: jest.fn(),
+  // The toolbar row is Trix's; Create poll and Send later render into it
+  useTrixToolbar: () => ({ actionsSlot: globalThis.document.body }),
   useTrixFileUpload: () => ({
     isUploading: false,
     progress: 0,
