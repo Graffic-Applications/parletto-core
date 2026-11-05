@@ -437,7 +437,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :delete, "/api/v1/channels/#{@channel.id}" ],
       [ :post, "/api/v1/channels" ],
       [ :get, "/api/v1/channels/direct_messages" ],
-      [ :post, "#{messages_path}/#{message.id}/mark_unread" ],
+      [ :post, "/api/v1/organizations/#{@organization.id}/mark_all_read" ],
       [ :get, "/api/v1/threads/unread" ],
       [ :get, "/api/v1/incoming_webhooks" ],
       [ :get, "/api/v1/audit_events" ]
