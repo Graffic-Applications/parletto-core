@@ -224,6 +224,40 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 `bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. Emails are never included.
 
+### List the organization's people
+
+`GET /api/v1/people` is the People directory: everyone in the bot's organization, as a member who isn't an owner sees it, sorted by name, 50 a page. Use it to turn a `user_id` from a message into a name when that person isn't in the channel at hand, and mention them by that name. `?q=` matches the name or the title, ignoring case, and `?page=2` gets the next page while `has_more` is `true`.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/people?q=designer"
+```
+
+```json
+{
+  "people": [
+    {
+      "id": 2,
+      "name": "Mia Member",
+      "title": "Product Designer",
+      "pronouns": "she/her",
+      "description": null,
+      "time_zone": "Europe/Berlin",
+      "guest": false,
+      "photo_url": null
+    },
+    { "id": 42, "name": "Spar agent", "bot": true, "can_message": false, "photo_url": null }
+  ],
+  "page": 1,
+  "has_more": false
+}
+```
+
+- Emails are never included: a bot is never an organization owner.
+- Guests are listed with `"guest": true`; deactivated people aren't listed.
+- The organization's active bots are listed too, the bot itself among them, with only `id`, `name`, `bot`, `can_message` and `photo_url`. `can_message` is always `false` for a bot token, because bots don't open DMs.
+- Only the bot's own organization's people are listed. The list counts as a [read](#rate-limits).
+
 ### Read messages
 
 `GET /api/v1/channels/:channel_id/messages` returns the newest 20 messages of the channel's timeline, oldest first. Thread replies are not included, except those also sent to the channel.
@@ -1005,7 +1039,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits

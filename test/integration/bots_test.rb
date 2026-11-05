@@ -433,7 +433,6 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :get, "/api/v1/bots" ],
       [ :post, "/api/v1/bots" ],
       [ :get, "/api/v1/users/current" ],
-      [ :get, "/api/v1/people" ],
       [ :patch, "/api/v1/channels/#{@channel.id}/archive" ],
       [ :delete, "/api/v1/channels/#{@channel.id}" ],
       [ :post, "/api/v1/channels" ],
@@ -804,7 +803,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       assert_response :unauthorized
       assert_request_id
 
-      get "/api/v1/people", headers: auth, as: :json
+      get "/api/v1/users/current", headers: auth, as: :json
       assert_response :forbidden
       assert_request_id
 
