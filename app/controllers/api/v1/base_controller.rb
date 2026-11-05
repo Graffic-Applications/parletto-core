@@ -18,8 +18,9 @@ module Api
         # show (PCORE-319) reads one channel the bot is in, without messages
         "api/v1/channels" => %w[index show members],
         # show and thread (PCORE-298) let a bot catch up one thread;
-        # destroy_reaction (PCORE-318) removes only the bot's own reaction
-        "api/v1/messages" => %w[index show thread create update destroy replies reactions destroy_reaction],
+        # destroy_reaction (PCORE-318) removes only the bot's own reaction;
+        # search (PCORE-336) finds messages by text in one channel
+        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze

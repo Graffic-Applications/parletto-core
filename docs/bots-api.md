@@ -296,6 +296,34 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Reading marks nothing as read: nobody's unread counts change, the bot's included.
 - Reading one message and reading a thread each count as one read.
 
+### Search a channel
+
+`GET /api/v1/channels/:channel_id/messages/search?q=TEXT` finds messages in one channel or DM the bot is in whose text contains `q`, ignoring case, so an agent that restarted can find the thread it opened for a ticket without paging the whole history. It matches top-level messages and replies alike, newest first, with the same message JSON as [Read messages](#read-messages): `thread_root_id` says whether a result is a reply and which thread it belongs to, and a top-level message has `reply_count` and `last_reply_id`. Deleted messages aren't found. `q` is matched as plain text (`%` and `_` are literal) and cut to 200 characters.
+
+```bash
+curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  --data-urlencode "q=PCORE-12" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/search"
+```
+
+```json
+{
+  "success": true,
+  "query": "PCORE-12",
+  "messages": [
+    { "id": 44, "channel_id": 3, "thread_root_id": 17, … },
+    { "id": 17, "channel_id": 3, "thread_root_id": null, "reply_count": 2, "last_reply_id": 44, … }
+  ],
+  "has_more": false,
+  "oldest_id": 17
+}
+```
+
+- `limit` works as in [Polling for new messages](#polling-for-new-messages): up to 100, and a missing or invalid value is 20. While `has_more` is `true`, pass `oldest_id` as `before_id` for the next, older page: `…/search?q=PCORE-12&before_id=17`. A `before_id` that isn't a message in this channel is a `400`.
+- A missing or blank `q` is a `400` `{"success":false,"errors":["q can't be blank"]}`.
+- A channel the bot isn't in, public or private, is a `404`, the same as a missing one.
+- Each search counts as one read.
+
 ### Post a message
 
 `POST /api/v1/channels/:channel_id/messages` with the text in `message.content`.
@@ -490,7 +518,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Search, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
