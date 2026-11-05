@@ -1301,6 +1301,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`) or [leave one](#leave-a-channel) (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
+- **Archived channels.** A channel archived while the bot is in it takes no new messages, thread replies or polls, from the bot or anyone: each is a `403` with `This channel is archived, so it takes no new messages.` A poll that closes there posts no results message. Unarchived, it takes them again.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
 - **Everything else in `/api/v1`.** People's profiles and settings, creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
@@ -1391,6 +1392,7 @@ The status says what went wrong; the messages are for people and may change.
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
 | `403` | An endpoint bots can't use | `["Bots can't use this endpoint"]` |
 | `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
+| `403` | A message, thread reply or poll in an archived channel | `["This channel is archived, so it takes no new messages."]` |
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
 | `403` | A bot's channel `PATCH` with anything but `description` | `["A bot can only change a channel's description"]` |
 | `403` | Setting the description of a private channel or a DM | `["Permission denied"]` |
