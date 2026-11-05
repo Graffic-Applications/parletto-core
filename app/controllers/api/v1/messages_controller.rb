@@ -274,6 +274,8 @@ module Api
         unless root_message.thread_root_id.nil?
           root_message = root_message.thread_root_or_self
         end
+        # For a bot (PCORE-373) a deleted thread is gone, as in its thread read
+        return not_found if current_bot && root_message.deleted?
 
         # Check if participation already exists
         participation = ThreadParticipation.find_by(user: current_user, root_message: root_message)
