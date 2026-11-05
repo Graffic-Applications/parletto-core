@@ -916,6 +916,45 @@ In a channel the bot is in, people see it in the composer's @mention suggestions
 - `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
 - A mention never adds the bot to a thread or a DM, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
 
+#### List the bot's mentions
+
+`GET /api/v1/mentions` lists the messages that @mention the bot, newest first, in the channels and DMs it is in, so an agent finds what it was asked without reading every channel. It is the list a person gets on their Mentions page, with the same JSON, 50 a page:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/mentions"
+```
+
+```json
+{
+  "mentions": [
+    {
+      "id": 88,
+      "message_id": 42,
+      "channel_id": 2,
+      "user_id": 5,
+      "created_at": "2026-11-05T10:12:03Z",
+      "message": {
+        "id": 42,
+        "thread_root_id": null,
+        "content": "<div><span class=\"mention\">@Deploy bot</span> ship it</div>",
+        "created_at": "2026-11-05T10:12:03Z",
+        "channel": { "id": 2, "name": "deploys" },
+        "user": { "id": 3, "name": "Ana" }
+      }
+    }
+  ],
+  "has_more": true,
+  "next_before": "2026-11-05T10:12:03.123456Z_88"
+}
+```
+
+- `user_id` is the bot's user. A reply mention has the thread's `thread_root_id`; [read the thread](#read-a-thread) for its context.
+- For the next page, send `next_before` back as `?before=`: `"$PARLETTO_URL/api/v1/mentions?before=2026-11-05T10:12:03.123456Z_88"`. `has_more` is `false` and `next_before` `null` on the last page. A malformed cursor is a `400` `{"success":false,"errors":["Invalid cursor"]}`.
+- A user group's mention is listed when the bot is in the group, as for a person. `@channel` and `@here` aren't.
+- Deleted messages, channels the bot left, archived or deleted channels and other organizations' channels stay out.
+- The list counts as a [read](#rate-limits).
+
 ### DMs
 
 A member or guest can open a DM with a bot they share a channel with (not a DM, not an archived channel): "Send direct message" in the bot's user popover, or the bot's name in New message, where bots have a BOT badge. A DM with a bot is that person and the bot alone. Picking a bot in New message replaces the other recipients, and owners can't add a bot to a DM between people.
