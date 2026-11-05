@@ -832,7 +832,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The comment is plain text; each line becomes a line of the message.
-- A forward counts as one of the bot's [writes](#rate-limits).
+- A forward counts as one of the bot's [writes](#rate-limits) and takes an [`Idempotency-Key`](#retries), so a retry after a timeout doesn't post it twice.
 - A message or a target channel the bot isn't in, a deleted message, an archived target and another organization's message or channel are a `404`.
 - In an [announcement channel](#what-a-bot-cant-do), a forward is a `403`, like any top-level message.
 
@@ -1167,7 +1167,7 @@ done
 case "$STATUS" in 2??) cat body.json ;; *) echo "Gave up after $attempt tries: $STATUS" >&2; exit 1 ;; esac
 ```
 
-Only posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message) and [scheduling](#schedule-a-message) take an `Idempotency-Key`. Before resending an edit or a delete that timed out, [read the message](#read-one-message) to see whether it went through. Reads can always be retried.
+Only posts, [thread replies](#reply-in-a-thread), [forwards](#forward-a-message), [reactions](#react-to-a-message) and [scheduling](#schedule-a-message) take an `Idempotency-Key`. Before resending an edit or a delete that timed out, [read the message](#read-one-message) to see whether it went through. Reads can always be retried.
 
 ## Errors
 
