@@ -598,7 +598,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-- `unread_count` is the bot's own badge for the channel: other people's messages since the bot's read point, and replies in [threads it is in](#threads-you-are-in). `more_count` is how many more there are after the 20 listed; read them with [Read messages](#read-messages).
+- `unread_count` is the bot's own badge for the channel: other people's messages since the bot's read point, and replies only in a thread when the bot started it or replied there before, or the reply mentions it (unless it [muted the thread](#threads-you-are-in)). `more_count` is how many more there are after the 20 listed; read them with [Read messages](#read-messages).
 - A message with `in_thread_only: true` is a thread reply; [read the thread](#read-a-thread) from `thread_root_id`. [Marking the thread read](#threads-you-are-in) takes its replies off the list and the badge.
 - Reading messages marks nothing as read, and a bot can't mark a whole channel read or everything read (`POST /api/v1/organizations/:id/mark_all_read` is a `403`), so a channel's top-level messages stay listed. Use the message ids as cursors, as in [Polling all of the bot's channels at once](#polling-all-of-the-bots-channels-at-once).
 - Channels the bot isn't in or left, archived and deleted channels, and other organizations' channels stay out.

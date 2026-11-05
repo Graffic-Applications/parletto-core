@@ -68,10 +68,10 @@ class BotThreadMuteTest < ActionDispatch::IntegrationTest
     bot_reply(ticket, "Fixed, closing")
     reply(ticket, "Thanks!", at: 1.minute.from_now)
     assert_equal 1, new_reply_count
-    # A thread-only reply never reaches a bot's channel badge, muted or not:
-    # ThreadReplyService bumps it only for broadcast recipients, which a bot
-    # (in no organization) isn't. Muting doesn't touch it either.
+    # The root, and a thread-only reply while the thread is unmuted
+    # (PCORE-376), are on the bot's channel badge, as a member's
     badge = channel_badge
+    assert_equal 2, badge
 
     toggle_mute(ticket)
     assert_response :success
@@ -90,7 +90,7 @@ class BotThreadMuteTest < ActionDispatch::IntegrationTest
 
     reply(ticket, "Back again", at: 4.minutes.from_now)
     assert_equal 2, new_reply_count
-    assert_equal badge, channel_badge
+    assert_equal badge + 1, channel_badge
   end
 
   test "a reply also sent to the channel isn't a new reply in a muted thread, but counts in the channel" do

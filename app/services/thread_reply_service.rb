@@ -122,9 +122,10 @@ class ThreadReplyService
     # Participants who have since left a private channel or DM (or the organization) get nothing
     recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
     # A bot's user is in no organization (PCORE-254), so the channel's bots
-    # are added: their badge counts a reply in their thread as a member's
-    # does (PCORE-376). A revoked bot has left its channels.
-    recipient_ids.merge(@message.channel.users.where(bot: true).pluck(:id))
+    # are added for participants only: their badge counts a reply in their
+    # thread as a member's does (PCORE-376). A revoked bot has left its
+    # channels.
+    participant_recipient_ids = recipient_ids | @message.channel.users.where(bot: true).pluck(:id)
 
     # Who wrote in the thread before this reply (PCORE-304). A participation
     # row alone, like the one every channel member gets below for the badge,
@@ -134,7 +135,7 @@ class ThreadReplyService
 
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
-      next unless recipient_ids.include?(tp.user_id)
+      next unless participant_recipient_ids.include?(tp.user_id)
       next unless tp.user_id == @message.user_id || author_ids.include?(tp.user_id) ||
         mentioned_user_ids.include?(tp.user_id)
 
