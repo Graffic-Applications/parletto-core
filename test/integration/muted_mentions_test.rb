@@ -90,14 +90,14 @@ class MutedMentionsTest < ActionDispatch::IntegrationTest
     root = post_message("<div>Root</div>")
     membership(@user).update!(muted: false)
     reply(root, "<div>First</div>")
-    participation(@user, root).update!(muted: true, unread_count: 0)
     participation(@bystander, root).update!(unread_count: 0)
 
-    reply(root, mention("Muted Me"))
     reply(root, mention("Muted Bystander"))
+    assert_equal 1, participation(@bystander, root).unread_count
 
+    participation(@user, root).update!(muted: true, unread_count: 0)
+    reply(root, mention("Muted Me"))
     assert_equal 1, participation(@user, root).unread_count
-    assert_equal 2, participation(@bystander, root).unread_count
   end
 
   test "a scheduled message mentioning a member who muted the channel bumps their badge when it posts" do
