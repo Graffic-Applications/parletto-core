@@ -181,6 +181,8 @@ class User < ApplicationRecord
       scheduled_messages.destroy_all
       notification_keywords.delete_all
       push_subscriptions.delete_all
+      # Their reactions stay, but not the bot feed's log of them (PCORE-338)
+      reaction_events.delete_all
       # Their webhooks would go on posting under their name (PCORE-229)
       created_incoming_webhooks.destroy_all
       created_outgoing_webhooks.destroy_all

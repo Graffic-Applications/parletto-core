@@ -191,6 +191,32 @@ class BotEventReactionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "deleting a message or an account deletes its reaction events" do
+    other = Message.create!(user: @bot.user, channel: @channel, content: "<div>Another</div>")
+    react(@bot_message, "✅")
+    react(other, "✅")
+    react(other, "👀", as: @user)
+    assert_equal 3, ReactionEvent.count
+
+    result = MessageDeletionService.delete(message: @bot_message, user: @user, organization: @organization)
+    assert result.success
+    assert_equal [ other.id ], ReactionEvent.distinct.pluck(:message_id)
+
+    @member.reload.anonymize!
+    assert_equal [ @user.id ], ReactionEvent.pluck(:user_id)
+
+    other.destroy!
+    assert_equal 0, ReactionEvent.count
+  end
+
+  test "destroying a user deletes their reaction events" do
+    react(@bot_message, "✅")
+    assert_difference -> { ReactionEvent.count }, -1 do
+      Reaction.where(user: @member).delete_all
+      @member.destroy!
+    end
+  end
+
   test "reactions on people's messages aren't logged" do
     assert_no_difference -> { ReactionEvent.count } do
       react(@start, "✅")

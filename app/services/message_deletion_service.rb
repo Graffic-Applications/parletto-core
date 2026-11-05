@@ -31,6 +31,9 @@ class MessageDeletionService
     # Nor saved by anyone (PCORE-206)
     @message.saved_messages.destroy_all
 
+    # Nor listed in its bot's event feed (PCORE-338)
+    @message.reaction_events.delete_all
+
     # Its files are already refused by OrganizationFileAccess; this removes them
     PurgeMessageAttachmentsJob.perform_later(@message)
 
