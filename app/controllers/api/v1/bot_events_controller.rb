@@ -15,6 +15,10 @@ module Api
     # to or removed from the bot's own messages, from the ReactionEvent log,
     # on a third cursor: the log's id.
     #
+    # With deletions_after (PCORE-341) it also lists messages at or before
+    # after_id deleted since that cursor, deleted_at plus id as for edits, so
+    # an agent stops acting on a withdrawn instruction. No content.
+    #
     # ?limit= (PCORE-339) sizes each page, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
@@ -30,6 +34,10 @@ module Api
         edits_cursor = parse_edits_cursor(params[:edits_after]) if params[:edits_after].present?
         if params[:edits_after].present? && edits_cursor.nil?
           return render json: { success: false, errors: [ "edits_after is invalid" ] }, status: :bad_request
+        end
+        deletions_cursor = parse_edits_cursor(params[:deletions_after]) if params[:deletions_after].present?
+        if params[:deletions_after].present? && deletions_cursor.nil?
+          return render json: { success: false, errors: [ "deletions_after is invalid" ] }, status: :bad_request
         end
         if params[:reactions_after].present? && !params[:reactions_after].to_s.match?(/\A\d+\z/)
           return render json: { success: false, errors: [ "reactions_after is invalid" ] }, status: :bad_request
@@ -50,6 +58,13 @@ module Api
           more_edits = edit_page.length > page_size
           edits = edit_page.first(page_size)
         end
+        deletions = []
+        more_deletions = false
+        if deletions_cursor
+          deletion_page = deletions_scope(after_id, *deletions_cursor).to_a
+          more_deletions = deletion_page.length > page_size
+          deletions = deletion_page.first(page_size)
+        end
         reactions = []
         more_reactions = false
         if params[:reactions_after].present?
@@ -64,14 +79,18 @@ module Api
           success: true,
           events: events.map { |m| present_event(m, "new", thread_summaries) } +
             edits.map { |m| present_event(m, "edited", thread_summaries) } +
+            deletions.map { |m| present_deletion(m) } +
             reactions.map { |r| present_reaction(r) },
-          has_more: has_more || more_edits || more_reactions,
+          has_more: has_more || more_edits || more_deletions || more_reactions,
           newest_id: events.last&.id,
           # The last edit while more are waiting, else now: every edit up to
           # now came back, and a message this page returns as new already
           # has its edited content, so it won't come back as an edit too.
           # Without edits_after it also starts at now: no backlog of old edits.
           edits_cursor: format_edits_cursor(*(more_edits ? [ edits.last.edited_at, edits.last.id ] : [ now, 0 ])),
+          # Likewise. A message deleted after now, which this page may have
+          # left out, comes back once as deleted on a later poll.
+          deletions_cursor: format_edits_cursor(*(more_deletions ? [ deletions.last.deleted_at, deletions.last.id ] : [ now, 0 ])),
           # The last reaction returned, else the caller's cursor. A first poll
           # without reactions_after starts at the newest in the log, so there
           # is no backlog. Ids only grow, so nothing logged later is skipped.
@@ -84,6 +103,17 @@ module Api
       def present_event(message, event, thread_summaries)
         { event: event, edited_at: message.edited_at&.iso8601(6) }
           .merge(MessagePresenter.present(message, organization: current_organization, thread_summaries: thread_summaries))
+      end
+
+      # Which message is gone and when, never what it said
+      def present_deletion(message)
+        {
+          event: "deleted",
+          id: message.id,
+          channel_id: message.channel_id,
+          thread_root_id: message.thread_root_id,
+          deleted_at: message.deleted_at.iso8601(6)
+        }
       end
 
       def present_reaction(reaction_event)
@@ -126,7 +156,18 @@ module Api
           .order(edited_at: :asc, id: :asc).limit(page_size + 1)
       end
 
-      # "2026-11-04T10:00:00.123456Z_42": edited_at to the microsecond, then
+      # Messages the bot could already have seen, deleted after the cursor, in
+      # the same channels as edits and never its own. Deleted only once, so
+      # each comes back once.
+      def deletions_scope(after_id, deleted_at, id)
+        Message.where(channel_id: visible_channel_ids)
+          .where.not(user_id: current_bot.user_id)
+          .where("messages.id <= ?", after_id)
+          .where("messages.deleted_at > :at OR (messages.deleted_at = :at AND messages.id > :id)", at: deleted_at, id: id)
+          .order(deleted_at: :asc, id: :asc).limit(page_size + 1)
+      end
+
+      # "2026-11-04T10:00:00.123456Z_42": edited_at (or deleted_at) to the microsecond, then
       # the message id to order edits made in the same microsecond
       def format_edits_cursor(edited_at, id)
         "#{edited_at.utc.iso8601(6)}_#{id}"
