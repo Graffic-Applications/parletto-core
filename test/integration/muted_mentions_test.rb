@@ -100,6 +100,20 @@ class MutedMentionsTest < ActionDispatch::IntegrationTest
     assert_equal 1, participation(@user, root).unread_count
   end
 
+  # PCORE-384: a "be safe" fallback bumped any participation left at 0,
+  # and only muted ones are left there
+  test "a reply that mentions someone else leaves a muted thread's badge at 0" do
+    root = post_message("<div>Root</div>")
+    reply(root, "<div>First</div>")
+    participation(@bystander, root).update!(muted: true, unread_count: 0)
+    participation(@user, root).update!(unread_count: 0)
+
+    reply(root, mention("Muted Me"))
+
+    assert_equal 0, participation(@bystander, root).unread_count
+    assert_equal 1, participation(@user, root).unread_count
+  end
+
   test "a scheduled message mentioning a member who muted the channel bumps their badge when it posts" do
     post "/api/v1/channels/#{@channel.id}/scheduled_messages",
       params: { content: mention("Muted Me"), send_at: 1.hour.from_now.iso8601 }, as: :json
