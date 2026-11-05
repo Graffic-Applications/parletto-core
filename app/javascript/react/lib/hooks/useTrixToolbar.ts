@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { RefObject } from "react";
 import type { TrixEditorElement } from "../types/trix";
 import {
@@ -7,6 +7,7 @@ import {
   removeUnwantedButtons,
   hideDefaultLinkDialog,
   injectSendButton,
+  insertActionsSlot,
 } from "../utils/trixToolbarIcons";
 import {
   captureLinkInfo,
@@ -23,13 +24,20 @@ export interface UseTrixToolbarOptions {
    * Defaults to '[data-trix-send-button-template]'.
    */
   sendButtonTemplateSelector?: string;
+  /**
+   * Add a slot at the end of the button row for the composer's own actions,
+   * returned once the toolbar is set up.
+   */
+  withActionsSlot?: boolean;
 }
 
 export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
   const {
     editorRef,
     sendButtonTemplateSelector = "[data-trix-send-button-template]",
+    withActionsSlot = false,
   } = options;
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const editor = editorRef.current as HTMLElement | null;
@@ -83,6 +91,9 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       if (sendButtonTemplateSelector) {
         injectSendButton(editor, toolbar, sendButtonTemplateSelector);
       }
+      if (withActionsSlot) {
+        setActionsSlot(insertActionsSlot(toolbar));
+      }
 
       // Link paste handler
       attachPasteListener(editor);
@@ -104,5 +115,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
     }
 
     // No explicit cleanup for toolbar modifications; they are tied to the editor's lifecycle
-  }, [editorRef, sendButtonTemplateSelector]);
+  }, [editorRef, sendButtonTemplateSelector, withActionsSlot]);
+
+  return { actionsSlot };
 };
