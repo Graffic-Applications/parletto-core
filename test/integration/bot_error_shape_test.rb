@@ -157,6 +157,81 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :internal_server_error, [ "An unexpected error occurred. Please try again later." ]
   end
 
+  # PCORE-325: an unmatched /api/v1 path is a JSON 404, not Rails' HTML page
+  test "an unknown path is a JSON 404 for a bot, a session and no auth" do
+    unknown = [
+      [ :get, "/api/v1/channel/#{@channel.id}" ],
+      [ :post, "/api/v1/channels/#{@channel.id}/mesages" ],
+      [ :delete, "/api/v1/no/such/path.json" ],
+      [ :get, "/api/v1" ]
+    ]
+
+    unknown.each do |verb, path|
+      send(verb, path, headers: auth, as: :json)
+      assert_error_shape :not_found, [ "Not found" ]
+      # Counted as one of the bot's reads
+      assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+      # Quotable in a failure report (PCORE-323)
+      assert response.headers["X-Request-Id"].present?
+    end
+
+    # Without Accept: application/json too
+    get "/api/v1/channel/#{@channel.id}", headers: auth
+    assert_error_shape :not_found, [ "Not found" ]
+
+    # A bad token is still a 401, so the catch-all is no way round the
+    # failed-token limit
+    get "/api/v1/channel/#{@channel.id}", headers: auth("#{Bot::TOKEN_PREFIX}nope"), as: :json
+    assert_error_shape :unauthorized, [ "Invalid or revoked bot token" ]
+
+    # No auth at all
+    unknown.each do |verb, path|
+      send(verb, path, as: :json)
+      assert_error_shape :not_found, [ "Not found" ]
+    end
+    get "/api/v1/channel/#{@channel.id}"
+    assert_error_shape :not_found, [ "Not found" ]
+
+    # A session
+    log_in_as @member
+    unknown.each do |verb, path|
+      send(verb, path, as: :json)
+      assert_error_shape :not_found, [ "Not found" ]
+    end
+    get "/api/v1/channel/#{@channel.id}"
+    assert_error_shape :not_found, [ "Not found" ]
+  end
+
+  test "known paths are unaffected by the catch-all" do
+    get messages_path, headers: auth, as: :json
+    assert_response :success
+
+    get "/api/v1/channels/#{@channel.id}/messages", as: :json
+    assert_error_shape :unauthorized, [ "Please log in to access this page." ]
+
+    log_in_as @member
+    get "/api/v1/users/current", as: :json
+    assert_response :success
+    get "/api/v1/channels/0/messages", as: :json
+    assert_equal({ "error" => "Resource not found" }, response.parsed_body)
+
+    routes = Rails.application.routes
+    assert_equal "api/v1/not_found", routes.recognize_path("/api/v1/channel/1")[:controller]
+    assert_equal "api/v1/messages", routes.recognize_path("/api/v1/channels/1/messages")[:controller]
+    assert_equal "api/v1/people", routes.recognize_path("/api/v1/people")[:controller]
+    # Outside /api/v1: Active Storage, the SPA and the rest keep their routes
+    assert_equal "active_storage/blobs/redirect",
+      routes.recognize_path("/rails/active_storage/blobs/redirect/abc/x.png")[:controller]
+    assert_raises(ActionController::RoutingError) { routes.recognize_path("/api/v2/channels") }
+
+    # Action Cable is still mounted, and other unknown paths keep Rails' page
+    get "/cable"
+    assert_not_equal "application/json", response.media_type
+    get "/no-such-page"
+    assert_response :not_found
+    assert_not_equal "application/json", response.media_type
+  end
+
   test "people's errors keep their shapes" do
     log_in_as @member
     get "/api/v1/channels/0/messages", as: :json
