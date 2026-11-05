@@ -21,8 +21,9 @@ module Api
         # join (PCORE-374) a public channel, as a member, but not an archived one;
         # toggle_mute and notification_level (PCORE-378) quiet one it is in;
         # star (PCORE-383) marks one it is in for itself;
+        # sidebar_section (PCORE-385) files one it is in under its own section;
         # search (PCORE-379) browses the public ones to join, no archived ones
-        "api/v1/channels" => %w[index show members join leave update toggle_mute notification_level star search],
+        "api/v1/channels" => %w[index show members join leave update toggle_mute notification_level star sidebar_section search],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
         # search (PCORE-336) finds messages by text in one channel;
@@ -72,6 +73,10 @@ module Api
         # "Remind me" (PCORE-372) on messages in channels and DMs the bot is
         # in, its own reminders only; a fired one comes back in bot_events
         "api/v1/message_reminders" => %w[index create destroy],
+        # The bot's own sidebar sections (PCORE-385), to file its channels
+        # under with channels#sidebar_section; renaming, moving and deleting
+        # them stay people-only
+        "api/v1/sidebar_sections" => %w[index create],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -88,7 +93,8 @@ module Api
         "api/v1/pins" => %w[create],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create],
-        "api/v1/scheduled_messages" => %w[create]
+        "api/v1/scheduled_messages" => %w[create],
+        "api/v1/sidebar_sections" => %w[create]
       }.freeze
       IDEMPOTENCY_KEY_MAX_LENGTH = 255
       IDEMPOTENCY_WINDOW = 24.hours
@@ -120,7 +126,7 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
-        "api/v1/channels" => %w[join leave update toggle_mute notification_level star],
+        "api/v1/channels" => %w[join leave update toggle_mute notification_level star sidebar_section],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],
@@ -128,7 +134,8 @@ module Api
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
-        "api/v1/scheduled_messages" => %w[create update destroy]
+        "api/v1/scheduled_messages" => %w[create update destroy],
+        "api/v1/sidebar_sections" => %w[create]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300

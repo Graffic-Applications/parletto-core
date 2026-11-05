@@ -40,6 +40,8 @@ class SidebarSection < ApplicationRecord
 
   def user_is_in_organization
     return if user.nil? || organization.nil?
+    # A bot's user is in no organization; it has sections in its bot's (PCORE-385)
+    return if user.bot? && Bot.active.exists?(user: user, organization: organization)
 
     errors.add(:organization, "is not one of yours") unless user.organization_memberships.exists?(organization: organization)
   end
