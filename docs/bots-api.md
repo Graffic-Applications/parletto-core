@@ -655,6 +655,35 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
   "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/reactions/%F0%9F%91%80"
 ```
 
+#### Custom emoji
+
+`GET /api/v1/custom_emojis` lists the organization's custom emoji, sorted by name, so a bot can react with `:shipit:` like a member. Only the bot's own organization's are listed, and only those work in a reaction: any other `:name:` is a `422` `{"success":false,"errors":["Unknown emoji"]}`.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/custom_emojis"
+```
+
+```json
+{
+  "success": true,
+  "custom_emojis": [
+    {
+      "id": 3,
+      "name": "shipit",
+      "url": "/uploads/organizations/1/icons/emoji-…",
+      "created_by": { "id": 2, "name": "Ana" },
+      "created_at": "2026-11-05T09:12:00Z"
+    }
+  ]
+}
+```
+
+- React with `":" + name + ":"`, for example `{"emoji": ":shipit:", "action": "add"}`.
+- `url` is for people's browsers to show the image: it is served to signed-in members, not to a bot token, so a bot uses the `name`.
+- The list counts as a [read](#rate-limits).
+- Adding and deleting custom emoji stay with organization owners: `POST` and `DELETE /api/v1/custom_emojis` are a `403` for a bot.
+
 ### Edit or delete a message
 
 A bot can edit and delete the messages and thread replies it posted, in a channel or DM it is in, as a person can their own. Use it to fix a typo or update a status note instead of posting again.
@@ -902,7 +931,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, creating polls, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
