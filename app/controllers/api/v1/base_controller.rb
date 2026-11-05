@@ -85,6 +85,18 @@ module Api
 
       private
 
+      # ?limit= for the messages index, after_id, search and thread after_id
+      # pages (PCORE-327, PCORE-340) and the bot event feed (PCORE-339):
+      # above MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing,
+      # non-numeric or below-1 value is MESSAGE_PAGE_SIZE. around keeps its
+      # fixed window.
+      def page_size
+        limit = Integer(params[:limit].to_s, 10, exception: false)
+        return ApplicationConstants::MESSAGE_PAGE_SIZE if limit.nil? || limit < 1
+
+        [ limit, ApplicationConstants::MAX_MESSAGE_PAGE_SIZE ].min
+      end
+
       # One error shape for bots (PCORE-322): every non-2xx answer to a bot
       # token is {"success":false,"errors":[...]}, whatever rendered it (an
       # action, a before_action, rescue_from, the idempotency checks or a
