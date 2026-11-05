@@ -5,6 +5,8 @@ require "test_helper"
 # Only channels the user is a member of, muted ones left out, up to 20
 # messages a group with the number of the others.
 class UnreadsApiTest < ActionDispatch::IntegrationTest
+  include ActionCable::TestHelper
+
   def setup
     @created_objects = []
     @user = create_user("unreads-api-me@example.com", "Unreads Me")
@@ -142,6 +144,99 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, badge(@alpha)
     group = group_for(@alpha)
     assert_equal [ [], 0, 1 ], group.values_at("messages", "more_count", "unread_count")
+  end
+
+  # PCORE-352: deleting a message takes it off the badges that counted it
+  def delete_message(message, as:)
+    log_in_as as
+    delete "/api/v1/channels/#{message.channel_id}/messages/#{message.id}", as: :json
+    assert_response :success
+    log_in_as @user
+  end
+
+  def unread_counts_sent(user)
+    broadcasts(NotificationsChannel.broadcasting_for(user)).map { |data| JSON.parse(data) }
+      .select { |data| data["type"] == "unread_counts" }
+  end
+
+  test "a message its author deletes comes off the badge, and the user is sent their counts" do
+    message = post_in(@alpha, "Oops")
+    assert_equal 1, badge(@alpha)
+
+    delete_message(message, as: @other)
+
+    assert_equal 0, badge(@alpha)
+    assert_nil group_for(@alpha)
+    assert_equal 0, unread_counts_sent(@user).last.dig("counts", @alpha.id.to_s)
+  end
+
+  test "a message an owner deletes comes off the badge; the rest stay counted" do
+    post_in(@alpha, "Keep", at: 20.minutes.ago)
+    message = post_in(@alpha, "Remove", at: 10.minutes.ago)
+    owner = create_user("unreads-api-owner@example.com", "Unreads Owner")
+    OrganizationMembership.create!(user: owner, organization: @organization, role: "owner")
+    ChannelMembership.create!(user: owner, channel: @alpha)
+    assert_equal 2, badge(@alpha)
+
+    delete_message(message, as: owner)
+
+    assert_equal 1, badge(@alpha)
+    assert_equal [ "Keep" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
+  end
+
+  test "a message before the read point leaves the badge alone" do
+    read = post_in(@alpha, "Seen", at: 2.hours.ago)
+    post_in(@alpha, "New", at: 10.minutes.ago)
+    roots_read(@alpha)
+    @alpha.channel_memberships.find_by!(user: @user).update!(unread_count: 1)
+
+    delete_message(read, as: @other)
+
+    assert_equal 1, badge(@alpha)
+  end
+
+  test "a muted channel's count only goes down for a message that mentions the user" do
+    membership = @alpha.channel_memberships.find_by!(user: @user)
+    membership.update!(muted: true)
+    plain = post_in(@alpha, "Plain")
+    mention = post_in(@alpha, "Hey")
+    Mention.create!(message: mention, user: @user)
+    membership.update!(unread_count: 1)
+
+    delete_message(plain, as: @other)
+    assert_equal 1, badge(@alpha)
+
+    delete_message(mention, as: @other)
+    assert_equal 0, badge(@alpha)
+  end
+
+  test "a reply only in the user's thread comes off the channel and thread badges" do
+    root = post_in(@alpha, "Their question", at: 2.hours.ago)
+    roots_read(@alpha)
+    reply_in_thread(root, "Mine too", user: @user)
+    reply = reply_in_thread(root, "An answer")
+    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
+    assert_equal [ 1, 1 ], [ badge(@alpha), participation.unread_count ]
+
+    delete_message(reply, as: @other)
+
+    assert_equal [ 0, 0 ], [ badge(@alpha), participation.reload.unread_count ]
+    assert_nil group_for(@alpha)
+  end
+
+  test "a reply in a thread the user already read leaves the badge alone" do
+    root = post_in(@alpha, "Their question", at: 2.hours.ago)
+    roots_read(@alpha)
+    reply_in_thread(root, "Mine too", user: @user)
+    reply = reply_in_thread(root, "An answer")
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_equal 0, badge(@alpha)
+    post_in(@alpha, "Something else")
+    assert_equal 1, badge(@alpha)
+
+    delete_message(reply, as: @other)
+
+    assert_equal 1, badge(@alpha)
   end
 
   test "only channels the user is a member of in the current organization" do

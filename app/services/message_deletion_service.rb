@@ -16,9 +16,15 @@ class MessageDeletionService
       return Result.new(success: false, error: "You can only delete your own messages.")
     end
 
+    # Off the unread badges that counted it (PCORE-352)
+    unread_retraction = UnreadRetraction.new([ @message ])
+
     # Soft-delete the message using update_column to bypass validations
     # This is safe because we're only setting deleted_at, not changing content
-    @message.update_column(:deleted_at, Time.current)
+    Message.transaction do
+      unread_retraction.apply!
+      @message.update_column(:deleted_at, Time.current)
+    end
     @message.reload
 
     record_moderation
@@ -39,6 +45,7 @@ class MessageDeletionService
 
     # Broadcast the deletion
     broadcast_deletion
+    unread_retraction.broadcast
 
     Result.new(success: true, message: @message)
   end

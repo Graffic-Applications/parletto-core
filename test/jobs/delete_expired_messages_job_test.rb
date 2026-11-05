@@ -5,6 +5,8 @@ require "test_helper"
 # entries and files. Pinned messages stay, other organizations are untouched,
 # and an organization without a retention period keeps everything.
 class DeleteExpiredMessagesJobTest < ActionDispatch::IntegrationTest
+  include ActionCable::TestHelper
+
   def setup
     @created_objects = []
     @user = create_user("retention-owner@example.com", "Retention Owner")
@@ -97,6 +99,38 @@ class DeleteExpiredMessagesJobTest < ActionDispatch::IntegrationTest
     DeleteExpiredMessagesJob.perform_now(batch_size: 2)
 
     assert messages.all? { |message| message.reload.deleted? }
+  end
+
+  # PCORE-352
+  test "takes the deleted messages off the unread badges that counted them, and sends unread_counts" do
+    @organization.update!(message_retention_days: 30)
+    membership = @channel.channel_memberships.find_by!(user: @member)
+    membership.update!(last_read_at: 100.days.ago, unread_count: 0)
+    root = post_message(@channel, "question", at: 40.days.ago)
+    reply = ->(user, text, at) {
+      travel_to(at) do
+        ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>"), user: user,
+          channel: @channel, root_message: root, organization: @organization).message
+      end
+    }
+    reply.call(@member, "my answer", 38.days.ago)
+    old_reply = reply.call(@user, "old answer", 35.days.ago)
+    post_message(@channel, "old", at: 31.days.ago)
+    recent = post_message(@channel, "recent", at: 1.day.ago)
+    participation = ThreadParticipation.find_by!(user: @member, root_message: root)
+    assert_equal [ 4, 1 ], [ membership.reload.unread_count, participation.unread_count ]
+
+    DeleteExpiredMessagesJob.perform_now
+
+    assert old_reply.reload.deleted?
+    assert_equal [ 1, 0 ], [ membership.reload.unread_count, participation.reload.unread_count ]
+    sent = broadcasts(NotificationsChannel.broadcasting_for(@member)).map { |data| JSON.parse(data) }
+    assert_equal 1, sent.select { |data| data["type"] == "unread_counts" }.last.dig("counts", @channel.id.to_s)
+
+    log_in_as @member
+    get "/api/v1/unreads", as: :json
+    group = response.parsed_body["groups"].find { |g| g["id"] == @channel.id }
+    assert_equal [ recent.id ], group["messages"].map { |m| m["id"] }
   end
 
   test "purges the files of deleted messages, and only enqueues purges for messages with files" do
