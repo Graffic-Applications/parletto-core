@@ -40,6 +40,12 @@ module Api
 
       prepend_around_action :idempotent_request, if: -> { current_bot && idempotency_key }
 
+      # A bot's body that isn't valid JSON (PCORE-326) is a 400 before the
+      # idempotency checks and the rate limits, so it is never stored under
+      # an Idempotency-Key and doesn't count as a write. Prepended between
+      # them and bot_rate_limit_headers, so it still gets the headers.
+      prepend_before_action :parse_request_body, if: :current_bot
+
       # X-RateLimit-* headers (PCORE-317) on every response to a valid bot
       # token for an action it may use. Prepended before authenticate_bot is,
       # so it runs right after it and wraps the rate limits and everything
@@ -73,6 +79,8 @@ module Api
       # Error handling
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
       rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
+      # Otherwise the StandardError catch-all makes it a 500, for people too
+      rescue_from ActionDispatch::Http::Parameters::ParseError, with: :malformed_json
 
       private
 
@@ -264,6 +272,15 @@ module Api
 
       def not_found
         render json: { error: "Resource not found" }, status: :not_found
+      end
+
+      # Parses the body now, so a malformed one raises ParseError here
+      def parse_request_body
+        request.request_parameters
+      end
+
+      def malformed_json
+        render json: { success: false, errors: [ "Request body is not valid JSON" ] }, status: :bad_request
       end
 
       # For routes nested under a channel (/channels/:channel_id/...). A deleted
