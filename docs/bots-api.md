@@ -536,7 +536,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message) and [pins](#pin-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message) and [scheduled messages](#schedule-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -882,6 +882,41 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - A channel the bot isn't in, a poll from another channel and an option from another poll are a `404`.
 - A bot can't create polls (`403`).
 
+### Schedule a message
+
+A bot can schedule a message to post later in a channel or DM it is in, as a person uses "Send later", for example a reminder or a daily status, without staying awake until then. Its scheduled messages are private to it until they post. At `send_at` the message is posted with the bot as its author, exactly as if the bot had [posted it](#post-a-message) then: mentions, notifications and the live update are the same.
+
+`POST /api/v1/channels/:channel_id/scheduled_messages` with the `content` (HTML, as for a message) and an ISO 8601 `send_at` schedules one, and answers `201`:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"content": "<div>Daily status: all green</div>", "send_at": "2026-11-06T09:00:00Z"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/scheduled_messages"
+```
+
+```json
+{
+  "success": true,
+  "scheduled_message": {
+    "id": 12,
+    "channel_id": 2,
+    "organization_id": 1,
+    "content": "<div>Daily status: all green</div>",
+    "excerpt": "Daily status: all green",
+    "send_at": "2026-11-06T09:00:00Z"
+  }
+}
+```
+
+- `GET /api/v1/channels/:channel_id/scheduled_messages` lists the bot's own pending ones in that channel, soonest first, as `{ "success": true, "scheduled_messages": [ … ] }`. Nobody else's are listed, and nobody else sees the bot's.
+- `PATCH /api/v1/scheduled_messages/:id` with a new `content`, `send_at` or both edits one and answers with it in the same shape.
+- `DELETE /api/v1/scheduled_messages/:id` cancels one and answers `{ "success": true }`.
+- Scheduling, editing and cancelling are [writes](#rate-limits); the list is a read. Scheduling takes an [`Idempotency-Key`](#retries).
+- A `send_at` in the past, more than a year ahead or missing, or blank content, is a `422`. An archived channel is a `422`, and an announcement channel a `403`.
+- A channel the bot isn't in, another organization's channel, and a scheduled message that isn't the bot's, has already posted or was cancelled are a `404`. If the bot leaves the channel or is revoked, its pending ones there are cancelled unsent.
+- "Send now" stays people-only (`403`): to post right away, [post a message](#post-a-message).
+
 ### Leave a channel
 
 `DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
@@ -1037,7 +1072,7 @@ done
 case "$STATUS" in 2??) cat body.json ;; *) echo "Gave up after $attempt tries: $STATUS" >&2; exit 1 ;; esac
 ```
 
-Only posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message) take an `Idempotency-Key`. Before resending an edit or a delete that timed out, [read the message](#read-one-message) to see whether it went through. Reads can always be retried.
+Only posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message) and [scheduling](#schedule-a-message) take an `Idempotency-Key`. Before resending an edit or a delete that timed out, [read the message](#read-one-message) to see whether it went through. Reads can always be retried.
 
 ## Errors
 
