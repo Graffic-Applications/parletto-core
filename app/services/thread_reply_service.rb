@@ -28,6 +28,8 @@ class ThreadReplyService
 
     # A revoked bot's DM (PCORE-296) takes no replies either
     return Result.new(success: false, error: Channel::READ_ONLY_ERROR) if @channel.read_only?
+    # Nor does any other archived channel (PCORE-375)
+    return Result.new(success: false, error: Channel::ARCHIVED_ERROR) if @channel.archived?
 
     # Announcement channels (PCORE-248): anyone replies in a thread, but only
     # someone who can post in the channel also sends it there

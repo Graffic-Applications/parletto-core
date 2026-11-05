@@ -49,7 +49,8 @@ class ClosePollsJob < ApplicationJob
     )
     return if results.persisted?
 
-    # The creator left the channel, for instance. The poll still closes.
+    # The creator left the channel, or it was archived, for instance. The
+    # poll still closes.
     Rails.logger.info "[ClosePollsJob] No results message for poll #{poll.id}: #{results.errors.full_messages.to_sentence}"
   end
 
