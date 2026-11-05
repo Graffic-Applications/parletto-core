@@ -498,7 +498,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Deleted replies are left out of these pages, as they are from `reply_count` and `last_reply_id`, so once you're caught up `newest_id` is the root's `last_reply_id`. Compare it with the `last_reply_id` in your channel reads to know whether to poll the thread at all.
 - The cursor is just a number. A deleted reply's id works, an id from another thread counts as that position, and a non-numeric one counts as `0`. None of them is an error.
 - `after_id` can't be combined with `before_id` or `around` (`400`).
-- Reading marks nothing as read: nobody's unread counts change, the bot's included.
+- Reading marks nothing as read: nobody's unread counts change, the bot's included. To reset the bot's own count for a thread, [mark it read](#threads-you-are-in).
 - Reading one message and reading a thread each count as one read.
 
 #### Threads you are in
@@ -528,7 +528,14 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ```
 
 - For the next page, ask for `?page=2` while `has_more` is `true`.
-- `new_reply_count` counts other people's replies since the bot took part in the thread, as a person's count does until they open it. A bot can't mark a thread read, so the count only grows. To know whether a thread has news, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
+- `new_reply_count` counts other people's replies since the bot took part in the thread, as a person's count does until they open it. Once the bot has caught up, mark the thread read and the count goes back to `0` until someone else replies:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+    "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/mark_read"
+  ```
+
+  It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread, and its unread count for the channel drops by as much, never below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
 - A thread joins the list once the bot [replies in it](#reply-in-a-thread), or when a person replies to a message the bot posted. A mention alone doesn't add it.
 - Channels the bot left, deleted channels and other organizations' channels stay out, as do deleted roots and threads whose replies are all deleted.
 - The list counts as a [read](#rate-limits).
