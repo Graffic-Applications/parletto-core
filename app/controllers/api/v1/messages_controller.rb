@@ -4,6 +4,9 @@ module Api
       include ApplicationConstants
       include MessagesHelper
 
+      # The "action" a reaction request may ask for, and what it answers (PCORE-337)
+      REACTION_ACTIONS = { "add" => "added", "remove" => "removed" }.freeze
+
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
@@ -163,8 +166,20 @@ module Api
           return render json: { errors: [ "Emoji must be a string" ] }, status: :unprocessable_entity
         end
 
-        # Toggle reaction: create if doesn't exist, delete if exists
+        # An optional "add" or "remove" makes a retry safe; without it the
+        # call toggles (PCORE-337). params[:action] is Rails' action name,
+        # so read the client's from the body or query string.
+        requested = request.request_parameters.fetch("action") { request.query_parameters["action"] }
+        unless requested.nil? || REACTION_ACTIONS.key?(requested)
+          return render json: { errors: [ "Action must be \"add\" or \"remove\"" ] }, status: :unprocessable_entity
+        end
+
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
+
+        # Already as asked: nothing changes, so nothing is broadcast
+        if (requested == "add" && reaction) || (requested == "remove" && !reaction)
+          return render json: { success: true, action: REACTION_ACTIONS[requested], message: message_json(message) }
+        end
 
         if reaction
           reaction.destroy
