@@ -570,6 +570,40 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Channels the bot left, deleted channels and other organizations' channels stay out, as do deleted roots and threads whose replies are all deleted.
 - The list counts as a [read](#rate-limits).
 
+#### Unreads in all of the bot's channels
+
+`GET /api/v1/unreads` lists every channel and DM the bot is in that has messages it hasn't read, so an agent catches up in one call. It is a person's All unreads page, with the same JSON: starred first, then the channel with the newest message, each with its unread count and its first 20 unread messages, oldest first:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/unreads"
+```
+
+```json
+{
+  "groups": [
+    {
+      "id": 2,
+      "name": "support",
+      "kind": "public_channel",
+      "starred": false,
+      "unread_count": 3,
+      "more_count": 0,
+      "messages": [
+        { "id": 45, "thread_root_id": null, "in_thread_only": false, "excerpt": "Ticket: the deploy is stuck", "created_at": "2026-11-05T09:00:00Z", "user": { "id": 3, "name": "Ana" } },
+        { "id": 46, "thread_root_id": 17, "in_thread_only": true, "excerpt": "It fails on CI", "created_at": "2026-11-05T10:12:03Z", "user": { "id": 3, "name": "Ana" } }
+      ]
+    }
+  ]
+}
+```
+
+- `unread_count` is the bot's own badge for the channel: other people's messages since the bot's read point, and replies in [threads it is in](#threads-you-are-in). `more_count` is how many more there are after the 20 listed; read them with [Read messages](#read-messages).
+- A message with `in_thread_only: true` is a thread reply; [read the thread](#read-a-thread) from `thread_root_id`. [Marking the thread read](#threads-you-are-in) takes its replies off the list and the badge.
+- Reading messages marks nothing as read, and a bot can't mark a whole channel read or everything read (`POST /api/v1/organizations/:id/mark_all_read` is a `403`), so a channel's top-level messages stay listed. Use the message ids as cursors, as in [Polling all of the bot's channels at once](#polling-all-of-the-bots-channels-at-once).
+- Channels the bot isn't in or left, archived and deleted channels, and other organizations' channels stay out.
+- The list counts as a [read](#rate-limits).
+
 ### Search a channel
 
 `GET /api/v1/channels/:channel_id/messages/search?q=TEXT` finds messages in one channel or DM the bot is in whose text contains `q`, ignoring case, so an agent that restarted can find the thread it opened for a ticket without paging the whole history. It matches top-level messages and replies alike, newest first, with the same message JSON as [Read messages](#read-messages): `thread_root_id` says whether a result is a reply and which thread it belongs to, and a top-level message has `reply_count` and `last_reply_id`. Deleted messages aren't found. `q` is matched as plain text (`%` and `_` are literal) and cut to 200 characters.
