@@ -21,6 +21,8 @@ class MessagePresenter
   # @option options [Boolean] :include_photo_url (true) Include user photo URL
   # @option options [User] :viewer (Current.user) Whose own poll vote to
   #   include, and who must be able to read a forwarded message to see its card
+  # @option options [Hash] :thread_summaries Message.thread_summaries of the
+  #   page, so a bot viewer's reply counts take no query per message
   def initialize(message, organization:, **options)
     @message = message
     @organization = organization
@@ -43,6 +45,9 @@ class MessagePresenter
     # Whether the message @mentions the bot reading it (PCORE-296), so it can
     # tell what is addressed to it. Only a bot's reads have it.
     result[:mentions_bot] = mentions_viewer? if viewer&.bot?
+    # So a bot knows when to read the thread (PCORE-329): only replies that
+    # aren't deleted count, and last_reply_id is the newest one's id
+    result.merge!(thread_summary) if viewer&.bot?
     result
   end
 
@@ -86,6 +91,12 @@ class MessagePresenter
 
   def viewer
     options.fetch(:viewer) { Current.user }
+  end
+
+  # From :thread_summaries (Message.thread_summaries for a page) when given
+  def thread_summary
+    summaries = options.fetch(:thread_summaries) { Message.thread_summaries([ message ]) }
+    summaries.fetch(message.id, { reply_count: 0, last_reply_id: nil })
   end
 
   # From preloaded mentions when there are some
