@@ -734,6 +734,42 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
 
 Another person's or bot's message is a `403` with `{"success":false,"errors":["You can only edit your own messages."]}` or `{"success":false,"errors":["You can only delete your own messages."]}`. A bot is never an organization owner, so it can't delete others' messages as owners can. A message in a channel the bot isn't in, its own included, is a `404`. Each edit and deletion counts as one of the bot's [writes](#rate-limits).
 
+### Forward a message
+
+`POST /api/v1/messages/:message_id/forward` with a `channel_id` forwards a message from a channel or DM the bot is in to another one it is in, as a person forwards one. Use it to route an instruction to the project it belongs to. The forward is a new message by the bot in the target, with the optional `comment` as its text and a card of the original. Members see it right away, with the bot as its author, and only those who can read the original see what the card says. It answers `201` with the forward:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"channel_id": 4, "comment": "For the billing project"}' \
+  "$PARLETTO_URL/api/v1/messages/$MESSAGE_ID/forward"
+```
+
+```json
+{
+  "success": true,
+  "message": {
+    "id": 21,
+    "channel_id": 4,
+    "content": "<div>For the billing project</div>",
+    "user": { "id": 5, "name": "Router bot", "bot": true, … },
+    "forwarded": {
+      "available": true,
+      "id": 13,
+      "channel_id": 2,
+      "excerpt": "Deploy the billing fix",
+      …
+    },
+    …
+  }
+}
+```
+
+- The comment is plain text; each line becomes a line of the message.
+- A forward counts as one of the bot's [writes](#rate-limits).
+- A message or a target channel the bot isn't in, a deleted message, an archived target and another organization's message or channel are a `404`.
+- In an [announcement channel](#what-a-bot-cant-do), a forward is a `403`, like any top-level message.
+
 ### Pin a message
 
 A bot can pin and unpin any message or thread reply in a channel or DM it is in, its own or anyone's, as any member can. Pins show in the channel header's Pinned list, and members see the change right away. Use it to keep one status or index message pinned and swap it for a newer one later.
