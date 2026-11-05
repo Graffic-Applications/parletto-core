@@ -29,6 +29,8 @@ module Api
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks (PCORE-355) in a channel the bot is in, as for any member
         "api/v1/channel_bookmarks" => %w[index create update destroy],
+        # Forwards (PCORE-360) from and to channels the bot is in
+        "api/v1/message_forwards" => %w[create],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -75,6 +77,7 @@ module Api
         "api/v1/channels" => %w[leave update],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
+        "api/v1/message_forwards" => %w[create],
         "api/v1/pins" => %w[create destroy]
       }.freeze
       BOT_WRITE_LIMIT = 30
