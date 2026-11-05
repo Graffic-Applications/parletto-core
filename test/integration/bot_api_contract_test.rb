@@ -54,6 +54,12 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/people#index" => { status: :not_acceptable, json: false },
     "api/v1/mentions#index" => { status: :bad_request, params: { before: "nope" } },
     "api/v1/threads#index" => { status: :not_acceptable, json: false },
+    "api/v1/scheduled_messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
+    "api/v1/scheduled_messages#create" => { status: :not_found, path: { channel_id: :other_channel },
+      params: { content: "<div>hi</div>", send_at: "2030-01-01T09:00:00Z" } },
+    "api/v1/scheduled_messages#update" => { status: :not_found, path: { id: :other_message },
+      params: { content: "<div>hi</div>" } },
+    "api/v1/scheduled_messages#destroy" => { status: :not_found, path: { id: :other_message } },
     "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
   }.freeze
 

@@ -46,6 +46,9 @@ module Api
         # The threads the bot started or replied to (PCORE-366), in channels
         # and DMs it is in, as on a member's Threads page
         "api/v1/threads" => %w[index],
+        # "Send later" (PCORE-365) in a channel the bot is in, its own
+        # scheduled messages only; send_now stays people-only
+        "api/v1/scheduled_messages" => %w[index create update destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -58,7 +61,8 @@ module Api
       IDEMPOTENT_ACTIONS = {
         "api/v1/messages" => %w[create replies reactions],
         "api/v1/pins" => %w[create],
-        "api/v1/polls" => %w[vote]
+        "api/v1/polls" => %w[vote],
+        "api/v1/scheduled_messages" => %w[create]
       }.freeze
       IDEMPOTENCY_KEY_MAX_LENGTH = 255
       IDEMPOTENCY_WINDOW = 24.hours
@@ -95,7 +99,8 @@ module Api
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
         "api/v1/message_forwards" => %w[create],
         "api/v1/pins" => %w[create destroy],
-        "api/v1/polls" => %w[vote]
+        "api/v1/polls" => %w[vote],
+        "api/v1/scheduled_messages" => %w[create update destroy]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
