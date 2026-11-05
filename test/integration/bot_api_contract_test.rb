@@ -31,6 +31,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
       params: { emoji: "👀" } },
     "api/v1/messages#destroy_reaction" => { status: :not_found,
       path: { channel_id: :other_channel, id: :other_message, emoji: :emoji } },
+    "api/v1/pins#index" => { status: :not_found, path: { channel_id: :other_channel } },
+    "api/v1/pins#create" => { status: :not_found, path: { channel_id: :other_channel }, params: { message_id: 1 } },
+    "api/v1/pins#destroy" => { status: :not_found, path: { channel_id: :other_channel, message_id: :other_message } },
     "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
   }.freeze
 

@@ -21,6 +21,8 @@ module Api
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
         # search (PCORE-336) finds messages by text in one channel
         "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction],
+        # Pins (PCORE-344) in a channel the bot is in, as for any member
+        "api/v1/pins" => %w[index create destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -31,7 +33,8 @@ module Api
       # before authenticate_bot is, so it runs right after it and before the
       # rate limits.
       IDEMPOTENT_ACTIONS = {
-        "api/v1/messages" => %w[create replies reactions]
+        "api/v1/messages" => %w[create replies reactions],
+        "api/v1/pins" => %w[create]
       }.freeze
       IDEMPOTENCY_KEY_MAX_LENGTH = 255
       IDEMPOTENCY_WINDOW = 24.hours
@@ -63,7 +66,8 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
-        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction]
+        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
+        "api/v1/pins" => %w[create destroy]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
