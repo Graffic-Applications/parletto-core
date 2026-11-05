@@ -63,6 +63,8 @@ interface MessageListProps {
   ariaLabel: string;
   // The thread composer's "Also send to #channel" checkbox, from alsoSendLabel
   alsoSendLabel?: string;
+  // An archived channel's threads show this note instead of the reply form
+  repliesClosedNote?: string;
   // The channel's last_read_at from before it was opened: the "New messages"
   // divider goes before the first message from someone else after it
   lastReadAt?: string | null;
@@ -110,6 +112,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       onJumpToLatest,
       ariaLabel,
       alsoSendLabel,
+      repliesClosedNote,
       lastReadAt,
       readStateReady = true,
     },
@@ -750,6 +753,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}
               alsoSendLabel={alsoSendLabel}
+              repliesClosedNote={repliesClosedNote}
               onClose={handleCloseThread}
               onReplyAdded={() => {
                 // Don't update reply count here - let the WebSocket notification handle it
