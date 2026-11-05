@@ -66,7 +66,11 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/saved_messages#index" => { status: :not_acceptable, json: false },
     "api/v1/saved_messages#create" => { status: :not_found, path: { message_id: :other_message } },
     "api/v1/saved_messages#destroy" => { status: :not_found, path: { message_id: :other_message } },
-    "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
+    "api/v1/message_reminders#index" => { status: :not_acceptable, json: false },
+    "api/v1/message_reminders#create" => { status: :not_found, path: { message_id: :other_message },
+      params: { remind_at: "2030-01-01T09:00:00Z" } },
+    "api/v1/message_reminders#destroy" => { status: :not_found, path: { id: :other_message } },
+    "api/v1/not_found#show" =>{ status: :not_found, path: { path: :unknown_path } }
   }.freeze
 
   def setup

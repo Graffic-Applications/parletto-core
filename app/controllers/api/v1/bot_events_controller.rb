@@ -19,6 +19,10 @@ module Api
     # after_id deleted since that cursor, deleted_at plus id as for edits, so
     # an agent stops acting on a withdrawn instruction. No content.
     #
+    # With reminders_after (PCORE-372) it also lists the bot's own "remind
+    # me" reminders that fired since that cursor, delivered_at plus id as for
+    # edits, since a reminder set later can fire sooner.
+    #
     # ?limit= (PCORE-339) sizes each page, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
@@ -41,6 +45,10 @@ module Api
         end
         if params[:reactions_after].present? && !params[:reactions_after].to_s.match?(/\A\d+\z/)
           return render json: { success: false, errors: [ "reactions_after is invalid" ] }, status: :bad_request
+        end
+        reminders_cursor = parse_edits_cursor(params[:reminders_after]) if params[:reminders_after].present?
+        if params[:reminders_after].present? && reminders_cursor.nil?
+          return render json: { success: false, errors: [ "reminders_after is invalid" ] }, status: :bad_request
         end
 
         # Before the reads, so an edit they miss is after the next cursor
@@ -72,6 +80,13 @@ module Api
           more_reactions = reaction_page.length > page_size
           reactions = reaction_page.first(page_size)
         end
+        reminders = []
+        more_reminders = false
+        if reminders_cursor
+          reminder_page = reminders_scope(*reminders_cursor).to_a
+          more_reminders = reminder_page.length > page_size
+          reminders = reminder_page.first(page_size)
+        end
         # Reply counts for the page's roots in one query (PCORE-329)
         thread_summaries = Message.thread_summaries(events + edits)
 
@@ -80,8 +95,9 @@ module Api
           events: events.map { |m| present_event(m, "new", thread_summaries) } +
             edits.map { |m| present_event(m, "edited", thread_summaries) } +
             deletions.map { |m| present_deletion(m) } +
-            reactions.map { |r| present_reaction(r) },
-          has_more: has_more || more_edits || more_deletions || more_reactions,
+            reactions.map { |r| present_reaction(r) } +
+            reminders.map { |r| present_reminder(r) },
+          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders,
           newest_id: events.last&.id,
           # The last edit while more are waiting, else now: every edit up to
           # now came back, and a message this page returns as new already
@@ -94,7 +110,9 @@ module Api
           # The last reaction returned, else the caller's cursor. A first poll
           # without reactions_after starts at the newest in the log, so there
           # is no backlog. Ids only grow, so nothing logged later is skipped.
-          reactions_cursor: reactions.last&.id || newest_reaction_id(params[:reactions_after])
+          reactions_cursor: reactions.last&.id || newest_reaction_id(params[:reactions_after]),
+          # As for edits: the last reminder while more are waiting, else now
+          reminders_cursor: format_edits_cursor(*(more_reminders ? [ reminders.last.delivered_at, reminders.last.id ] : [ now, 0 ]))
         }
       end
 
@@ -128,6 +146,31 @@ module Api
           user: { id: reaction_event.user.id, name: reaction_event.user.name },
           reacted_at: reaction_event.created_at.iso8601(6)
         }
+      end
+
+      # Which of the bot's reminders fired, on which message, and when
+      def present_reminder(reminder)
+        {
+          event: "reminder",
+          id: reminder.id,
+          message_id: reminder.message_id,
+          channel_id: reminder.message.channel_id,
+          thread_root_id: reminder.message.thread_root_id,
+          remind_at: reminder.remind_at.iso8601,
+          fired_at: reminder.delivered_at.iso8601(6)
+        }
+      end
+
+      # The bot's reminders that fired after the cursor, on messages it can
+      # still read, oldest first. Each fires once, so each comes back once.
+      def reminders_scope(delivered_at, id)
+        current_bot.user.message_reminders
+          .where("message_reminders.delivered_at > :at OR (message_reminders.delivered_at = :at AND message_reminders.id > :id)",
+            at: delivered_at, id: id)
+          .joins(:message).merge(Message.not_deleted)
+          .where(messages: { channel_id: visible_channel_ids })
+          .includes(:message)
+          .order(delivered_at: :asc, id: :asc).limit(page_size + 1)
       end
 
       # Reactions other users added to or removed from the bot's own messages,
