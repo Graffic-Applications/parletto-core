@@ -496,6 +496,7 @@ The status says what went wrong; the messages are for people and may change.
 | Status | When | `errors` |
 |---|---|---|
 | `400` | The body has no `message` (for posts and replies) | `["Missing required parameter: message"]` |
+| `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
 | `400` | `/api/v1/bot/events` without `after_id`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
