@@ -1063,6 +1063,35 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - Deleted messages, channels the bot left, archived or deleted channels and other organizations' channels stay out.
 - The list counts as a [read](#rate-limits).
 
+#### List the organization's user groups
+
+`GET /api/v1/user_groups` lists the bot's organization's user groups, sorted by handle, as any member sees them, so an agent can @mention the right team. Write `@handle` in a message to mention a group:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/user_groups"
+```
+
+```json
+{
+  "success": true,
+  "user_groups": [
+    { "id": 3, "handle": "ops", "name": "Operations", "member_ids": [2, 5, 9], "member_count": 3 }
+  ]
+}
+```
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -d '{"message":{"content":"<div>@ops the deploy failed</div>"}}' \
+  "$PARLETTO_URL/api/v1/channels/2/messages"
+```
+
+- `member_ids` are user ids; [the People directory](#list-the-organizations-people) turns them into names. Emails are never included.
+- A bot's `@handle` notifies the group's members who are in the channel, as a person's does. Members outside the channel aren't added or notified.
+- Creating, editing and deleting user groups stay with organization owners, in Settings → User groups: a `403` for a bot.
+- Only the bot's own organization's groups are listed. The list counts as a [read](#rate-limits).
+
 ### DMs
 
 A member or guest can open a DM with a bot they share a channel with (not a DM, not an archived channel): "Send direct message" in the bot's user popover, or the bot's name in New message, where bots have a BOT badge. A DM with a bot is that person and the bot alone. Picking a bot in New message replaces the other recipients, and owners can't add a bot to a DM between people.
@@ -1078,7 +1107,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
