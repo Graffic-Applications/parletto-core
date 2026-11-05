@@ -518,7 +518,7 @@ The status says what went wrong; the messages are for people and may change.
 
 | Status | When | `errors` |
 |---|---|---|
-| `400` | The body has no `message` (for posts and replies) | `["Missing required parameter: message"]` |
+| `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
 | `400` | `/api/v1/bot/events` without `after_id`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
@@ -533,7 +533,9 @@ The status says what went wrong; the messages are for people and may change.
 | `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
 | `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |
 | `422` | An `Idempotency-Key` reused with a different path or body | `["Idempotency-Key reused with a different request"]` |
-| `422` | Blank or too long content, a blank emoji or an unknown custom emoji | `["Content can't be blank"]`, `["Content is too long (maximum is 4000 characters)"]`, `["Emoji is required"]`, `["Unknown emoji"]` |
+| `422` | Blank content on a post, reply or edit: none, empty, or only whitespace (no-break and zero-width spaces and empty `<div>`s included) | `["Content can't be blank"]` |
+| `422` | Content over 4,000 characters of text on a post, reply or edit | `["Content is too long (maximum is 4000 characters)"]` |
+| `422` | A reaction with no emoji, one over 10 characters, one that isn't a string, or an unknown custom emoji | `["Emoji is required"]`, `["Emoji is too long (maximum is 10 characters)"]`, `["Emoji must be a string"]`, `["Unknown emoji"]` |
 | `429` | Over a [rate limit](#rate-limits): more than 30 writes or 300 reads a minute for the bot, or more than 10 bad tokens from your IP address in 3 minutes | `["Rate limit exceeded"]` |
 | `500` | Something went wrong on the server | `["An unexpected error occurred. Please try again later."]` |
 
