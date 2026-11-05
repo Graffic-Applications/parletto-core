@@ -55,6 +55,10 @@ module Api
         # Message search across the channels and DMs the bot is in
         # (PCORE-368), as for a member, but no archived channels
         "api/v1/message_search" => %w[index],
+        # The All unreads page (PCORE-376) for the channels and DMs the bot is
+        # in, from its own badges and read points, no archived channels;
+        # mark_all_read stays people-only
+        "api/v1/unreads" => %w[index],
         # "Send later" (PCORE-365) in a channel the bot is in, its own
         # scheduled messages only; send_now stays people-only
         "api/v1/scheduled_messages" => %w[index create update destroy],
