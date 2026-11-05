@@ -52,6 +52,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
       params: { option_id: 1 } },
     "api/v1/custom_emojis#index" => { status: :not_acceptable, json: false },
     "api/v1/people#index" => { status: :not_acceptable, json: false },
+    "api/v1/user_groups#index" => { status: :not_acceptable, json: false },
     "api/v1/mentions#index" => { status: :bad_request, params: { before: "nope" } },
     "api/v1/threads#index" => { status: :not_acceptable, json: false },
     "api/v1/scheduled_messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
