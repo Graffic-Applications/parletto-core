@@ -973,7 +973,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
   "success": true,
   "message": {
     "id": 31,
-    "content": "<div class=\"trix-content\">\n  📊 Poll: Which day for the release?\n</div>",
+    "content": "<div class=\"trix-content\">\n  <div>📊 Poll: Which day for the release?</div>\n</div>",
     "user": { "id": 5, "name": "Release bot", "bot": true, … },
     "poll": {
       "id": 7,
