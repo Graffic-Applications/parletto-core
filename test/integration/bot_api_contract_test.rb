@@ -42,6 +42,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
       path: { channel_id: :other_channel, id: :other_message, attachment_id: :other_message } },
     "api/v1/messages#edit_history" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
     "api/v1/messages#mark_read" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/messages#mark_unread" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
     "api/v1/messages#toggle_thread_mute" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
     "api/v1/pins#index" => { status: :not_found, path: { channel_id: :other_channel } },
     "api/v1/pins#create" => { status: :not_found, path: { channel_id: :other_channel }, params: { message_id: 1 } },
