@@ -644,7 +644,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [scheduled messages](#schedule-a-message) and [saves](#save-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message) and [saves](#save-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -955,6 +955,47 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 - An archived channel's bookmarks can be listed but not changed: that is a `403` with `{"success":false,"errors":["This channel is archived, so its bookmarks can't be changed"]}`.
 - A channel the bot isn't in, another organization's channel and a bookmark from another channel are a `404`.
 
+### Create a poll
+
+A bot can create a poll in a channel or DM it is in, as any member can, for example to ask the team "Which day for the release?" and act on the answer. The poll is posted as a message from the bot, with the question as its text, so members are notified and see it live as for any message.
+
+`POST /api/v1/channels/:channel_id/polls` with a `poll` of a `question`, 2 to 10 `options` and an optional `duration_minutes` creates it:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: release-day-poll-v1.3" \
+  -d '{"poll": {"question": "Which day for the release?", "options": ["Tuesday", "Thursday"], "duration_minutes": 1440}}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/polls"
+```
+
+```json
+{
+  "success": true,
+  "message": {
+    "id": 31,
+    "content": "<div class=\"trix-content\">\n  <div>📊 Poll: Which day for the release?</div>\n</div>",
+    "user": { "id": 5, "name": "Release bot", "bot": true, … },
+    "poll": {
+      "id": 7,
+      "message_id": 31,
+      "question": "Which day for the release?",
+      "options": [ { "id": 21, "text": "Tuesday", "votes_count": 0 }, { "id": 22, "text": "Thursday", "votes_count": 0 } ],
+      "total_votes": 0,
+      "my_option_id": null,
+      "closes_at": "2026-11-06T09:00:00Z",
+      "closed": false
+    },
+    …
+  }
+}
+```
+
+- With `duration_minutes`, the poll closes by itself at `closes_at`; without it, it stays open. [Read the message](#read-one-message) by its `id` for the counts.
+- Creating a poll is a [write](#rate-limits) and takes an [`Idempotency-Key`](#retries): a retry with the same key gets the same poll back and creates no second one.
+- A blank question, fewer than 2 or more than 10 options is a `422`.
+- In an announcement channel, where only owners can post, it is a `403` `{"success":false,"errors":["Only organization owners can post in this channel."]}`.
+- A channel the bot isn't in and another organization's channel are a `404`.
+
 ### Vote in a poll
 
 A bot can vote in a poll in a channel or DM it is in, as any member can, for example to answer a team's "Which day for the release?" poll. Every message a bot reads has `poll`: `null`, or the question, its `options` with their `id` and `votes_count`, `total_votes`, `my_option_id` (the bot's own vote, or `null`), `closes_at` and `closed`.
@@ -988,7 +1029,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Voting is a [write](#rate-limits) and takes an [`Idempotency-Key`](#retries).
 - A closed poll is a `422` `{"success":false,"errors":["This poll is closed."]}`, and so is a deleted one. [Read the message](#read-one-message) for its final results.
 - A channel the bot isn't in, a poll from another channel and an option from another poll are a `404`.
-- A bot can't create polls (`403`).
+- A bot can vote in its own polls, as anyone can.
 
 ### Schedule a message
 
@@ -1175,14 +1216,14 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** People's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** People's profiles and settings, joining channels, creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply, react, vote, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can post, reply, react, create polls, vote, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
-Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a post, reply, reaction, edit or deletion; reads for everything else), so it can slow down before it hits a `429`:
+Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a post, reply, reaction, poll, vote, edit or deletion; reads for everything else), so it can slow down before it hits a `429`:
 
 | Header | Meaning |
 |---|---|
