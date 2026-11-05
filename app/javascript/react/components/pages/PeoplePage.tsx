@@ -15,6 +15,7 @@ import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import { UserPopover } from "../ui/UserPopover";
 import { GuestBadge } from "../ui/GuestBadge";
+import { BotBadge } from "../ui/BotBadge";
 
 export const PEOPLE_SEARCH_PLACEHOLDER = "Search people by name or title";
 export const SEARCH_DELAY_MS = 250;
@@ -26,7 +27,9 @@ const noMatch = (query: string) => `No one matches “${query}”.`;
  * with their title, pronouns, custom status, presence and local time. The
  * search box asks the server, which matches the name or the title. A row
  * opens the user popover; Message opens the DM with them, creating it the
- * first time.
+ * first time. The organization's active bots are listed too (PCORE-349),
+ * with the BOT badge and only their name and photo; Message shows for a bot
+ * only when you share a channel with it (PCORE-296).
  */
 export const PeoplePage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -129,22 +132,26 @@ export const PeoplePage: React.FC = () => {
           <>
             <ul aria-label="People">
               {people.map((person) => {
-                const status = statusFor(person.id);
+                const bot = !!person.bot;
+                const status = bot ? null : statusFor(person.id);
                 const localTime = localTimeLine(
                   person.time_zone,
                   yourZone,
                   now
                 );
                 const isYou = person.id === currentUser?.id;
+                const canMessage = !isYou && (!bot || !!person.can_message);
                 return (
                   <li
                     key={person.id}
                     data-person-row={person.id}
+                    data-person-bot={bot || undefined}
                     className="flex items-center gap-2 pr-3 border-b border-gray-200"
                   >
                     <UserPopover
                       user={person}
                       openOnClick
+                      canMessage={canMessage}
                       className="flex-1 min-w-0"
                     >
                       <button
@@ -165,7 +172,7 @@ export const PeoplePage: React.FC = () => {
                               </span>
                             )}
                           </span>
-                          {isOnline(person.id) && (
+                          {!bot && isOnline(person.id) && (
                             <OnlineDot className="absolute bottom-0 right-0" />
                           )}
                         </span>
@@ -186,6 +193,7 @@ export const PeoplePage: React.FC = () => {
                             )}
                             <StatusEmoji status={status} />
                             {person.guest && <GuestBadge />}
+                            {bot && <BotBadge />}
                           </span>
                           {person.title && (
                             <span className="block text-gray-600 text-xs mt-0.5 truncate">
@@ -213,7 +221,7 @@ export const PeoplePage: React.FC = () => {
                         </span>
                       </button>
                     </UserPopover>
-                    {!isYou && (
+                    {canMessage && (
                       <button
                         type="button"
                         onClick={() => openDm(person)}

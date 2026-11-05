@@ -168,6 +168,41 @@ describe("PeoplePage", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  // PCORE-349: bots, isOnline would say 2 is online
+  const ledger = { id: 2, name: "Ledger bot", bot: true, can_message: true, photo_url: null };
+  const quiet = { id: 4, name: "Quiet bot", bot: true, can_message: false, photo_url: null };
+
+  it("lists bots with the BOT badge, no presence, and Message only when you may DM them", async () => {
+    list.mockResolvedValue({ people: [me, ledger, quiet], page: 1, has_more: false });
+    await render();
+
+    expect(row(2).getAttribute("data-person-bot")).toBe("true");
+    expect(row(1).hasAttribute("data-person-bot")).toBe(false);
+    expect(row(2).querySelector("[data-testid='bot-badge']")!.textContent).toBe("BOT");
+    expect(row(4).querySelector("[data-testid='bot-badge']")).not.toBeNull();
+    expect(row(1).querySelector("[data-testid='bot-badge']")).toBeNull();
+    expect(row(2).textContent).not.toContain("Online");
+    expect(row(2).textContent).not.toContain("On holiday");
+    expect(row(2).querySelector("button[aria-label='Message Ledger bot']")).not.toBeNull();
+    expect(row(4).querySelector("button[aria-label^='Message']")).toBeNull();
+  });
+
+  it("a bot's popover shows its name and BOT, and Send direct message only when allowed", async () => {
+    list.mockResolvedValue({ people: [me, ledger, quiet], page: 1, has_more: false });
+    await render();
+
+    await act(async () => (row(2).querySelector("button") as HTMLButtonElement).click());
+    const popover = document.body.querySelector("[role='dialog'][aria-label='Ledger bot']")!;
+    expect(popover.querySelector("[data-testid='bot-badge']")).not.toBeNull();
+    expect(popover.textContent).not.toContain("Online");
+    expect(popover.textContent).toContain("Send direct message");
+
+    await act(async () => (row(4).querySelector("button") as HTMLButtonElement).click());
+    const quietPopover = document.body.querySelector("[role='dialog'][aria-label='Quiet bot']")!;
+    expect(quietPopover.querySelector("[data-testid='bot-badge']")).not.toBeNull();
+    expect(quietPopover.textContent).not.toContain("Send direct message");
+  });
+
   it("clicking a row opens the user popover", async () => {
     await render();
 

@@ -16,7 +16,7 @@ Only organization owners manage bots.
 2. Click "New bot", give it a name (2 to 50 characters) and, if you like, an avatar image (up to 5 MB), then "Create bot".
 3. The token is shown once, with Copy. Copy it then: only a digest of it is stored, so nobody can show it again. It starts with `pbot_`. The list shows only its first characters (such as `pbot_HHXtQG`) to tell tokens apart.
 
-The bot's user is in no organization. It isn't listed in Members or People and can't log in. People who share a channel with it can mention it there and send it a DM (see [Mentions and DMs](#mentions-and-dms)). The audit log records "created the bot …".
+The bot's user is in no organization. It isn't listed in Members and can't log in. An active bot is listed in People, with its BOT badge and only its name and avatar, and anyone who shares a channel with it can message it from there (a guest sees only those bots). People who share a channel with it can mention it there and send it a DM (see [Mentions and DMs](#mentions-and-dms)). The audit log records "created the bot …".
 
 ## Add the bot to channels
 

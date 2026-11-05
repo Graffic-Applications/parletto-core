@@ -4,6 +4,10 @@ module Api
     # organization, by name, for any member to browse. ?q= matches the name
     # or the title. Emails go to owners only, as in Settings → Members. Guests
     # see only the people they share a channel with (PCORE-252).
+    # The organization's active bots are listed among them (PCORE-349), marked
+    # bot, with only their name and photo, and can_message when the current
+    # user may DM them (PCORE-296). A guest sees only the bots they share a
+    # channel with.
     # Custom status and presence come from PresenceChannel, not from here.
     class PeopleController < BaseController
       PER_PAGE = 50
@@ -23,9 +27,16 @@ module Api
         has_more = people.size > PER_PAGE
         people = people.first(PER_PAGE)
         include_email = current_user.owner_of?(current_organization)
+        messageable_bot_ids = people.any?(&:bot?) ? messageable_bots.where(id: people.map(&:id)).pluck(:id).to_set : Set.new
 
         render json: {
-          people: people.map { |person| person_json(person, include_email: include_email) },
+          people: people.map do |person|
+            if person.bot?
+              bot_json(person, can_message: messageable_bot_ids.include?(person.id))
+            else
+              person_json(person, include_email: include_email)
+            end
+          end,
           page: page,
           has_more: has_more
         }
@@ -33,15 +44,24 @@ module Api
 
       private
 
-      # A guest sees only the people they share a channel with (PCORE-252)
+      # A guest sees only the people they share a channel with (PCORE-252),
+      # and only the bots they share one with
       def people_scope
-        scope = current_organization.users.active
-        scope = scope.where(id: current_user.channel_mates_in(current_organization).select(:id)) if current_user.guest_of?(current_organization)
+        guest = current_user.guest_of?(current_organization)
+        people = User.where(id: current_organization.users.select(:id))
+        people = people.where(id: current_user.channel_mates_in(current_organization).select(:id)) if guest
+        bot_user_ids = guest ? messageable_bots.select(:id) : current_organization.bots.active.select(:user_id)
+        scope = people.or(User.where(id: bot_user_ids)).active
         query = params[:q].to_s.squish.downcase
         return scope if query.empty?
 
         pattern = "%#{User.sanitize_sql_like(query)}%"
         scope.where("LOWER(users.name) LIKE :q OR LOWER(COALESCE(users.title, '')) LIKE :q", q: pattern)
+      end
+
+      # The bots the current user may DM: those in a channel with them
+      def messageable_bots
+        @messageable_bots ||= Bot.users_sharing_channel_with(current_user, current_organization)
       end
 
       def person_json(user, include_email:)
@@ -54,10 +74,19 @@ module Api
           time_zone: user.time_zone,
           # The Guest badge (PCORE-252)
           guest: current_organization.guest_user_ids.include?(user.id),
-          photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil
+          photo_url: photo_url(user)
         }
         json[:email] = user.email if include_email
         json
+      end
+
+      # A bot's email is a placeholder, so never shown
+      def bot_json(user, can_message:)
+        { id: user.id, name: user.name, bot: true, can_message: can_message, photo_url: photo_url(user) }
+      end
+
+      def photo_url(user)
+        user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil
       end
     end
   end
