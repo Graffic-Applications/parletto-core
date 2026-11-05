@@ -5,6 +5,11 @@ module Api
     # channels polls once instead of once per channel, and hears replies in
     # threads it started. Same cursor contract as after_id on the channel
     # timeline (PCORE-270). Bots only.
+    #
+    # With edits_after (PCORE-335) it also lists edits to messages at or
+    # before after_id, so an agent sees a corrected instruction. Edits have
+    # their own cursor, edited_at plus id, because an edited message keeps
+    # its old id and after_id can only move forward.
     class BotEventsController < BaseController
       include ApplicationConstants
 
@@ -16,24 +21,73 @@ module Api
           return render json: { success: false, errors: [ "after_id is required" ] }, status: :bad_request
         end
 
-        page = events_scope.where("messages.id > ?", params[:after_id].to_i)
+        edits_cursor = parse_edits_cursor(params[:edits_after]) if params[:edits_after].present?
+        if params[:edits_after].present? && edits_cursor.nil?
+          return render json: { success: false, errors: [ "edits_after is invalid" ] }, status: :bad_request
+        end
+
+        # Before the reads, so an edit they miss is after the next cursor
+        now = Time.current
+        after_id = params[:after_id].to_i
+        page = events_scope.where("messages.id > ?", after_id)
           .order(id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
         has_more = page.length > MESSAGE_PAGE_SIZE
         events = page.first(MESSAGE_PAGE_SIZE)
+
+        edits = []
+        more_edits = false
+        if edits_cursor
+          edit_page = edits_scope(after_id, *edits_cursor).to_a
+          more_edits = edit_page.length > MESSAGE_PAGE_SIZE
+          edits = edit_page.first(MESSAGE_PAGE_SIZE)
+        end
         # Reply counts for the page's roots in one query (PCORE-329)
-        thread_summaries = Message.thread_summaries(events)
+        thread_summaries = Message.thread_summaries(events + edits)
 
         render json: {
           success: true,
-          events: events.map { |m|
-            MessagePresenter.present(m, organization: current_organization, thread_summaries: thread_summaries)
-          },
-          has_more: has_more,
-          newest_id: events.last&.id
+          events: events.map { |m| present_event(m, "new", thread_summaries) } +
+            edits.map { |m| present_event(m, "edited", thread_summaries) },
+          has_more: has_more || more_edits,
+          newest_id: events.last&.id,
+          # The last edit while more are waiting, else now: every edit up to
+          # now came back, and a message this page returns as new already
+          # has its edited content, so it won't come back as an edit too.
+          # Without edits_after it also starts at now: no backlog of old edits.
+          edits_cursor: format_edits_cursor(*(more_edits ? [ edits.last.edited_at, edits.last.id ] : [ now, 0 ]))
         }
       end
 
       private
+
+      def present_event(message, event, thread_summaries)
+        { event: event, edited_at: message.edited_at&.iso8601(6) }
+          .merge(MessagePresenter.present(message, organization: current_organization, thread_summaries: thread_summaries))
+      end
+
+      # Messages the bot could already have seen (id up to after_id), edited
+      # after the cursor. Each comes back once per poll that follows its edit,
+      # with its current content; two edits between polls are one event.
+      def edits_scope(after_id, edited_at, id)
+        events_scope.where("messages.id <= ?", after_id)
+          .where("messages.edited_at > :at OR (messages.edited_at = :at AND messages.id > :id)", at: edited_at, id: id)
+          .order(edited_at: :asc, id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA)
+      end
+
+      # "2026-11-04T10:00:00.123456Z_42": edited_at to the microsecond, then
+      # the message id to order edits made in the same microsecond
+      def format_edits_cursor(edited_at, id)
+        "#{edited_at.utc.iso8601(6)}_#{id}"
+      end
+
+      def parse_edits_cursor(value)
+        time, id = value.to_s.split("_", 2)
+        return unless id&.match?(/\A\d+\z/)
+
+        [ Time.iso8601(time), id.to_i ]
+      rescue ArgumentError
+        nil
+      end
 
       def require_bot
         return if current_bot
