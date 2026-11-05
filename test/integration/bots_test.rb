@@ -271,7 +271,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     get "/api/v1/bot", headers: auth, as: :json
 
     assert_response :success
-    assert_equal [ "bot" ], response.parsed_body.keys
+    assert_equal %w[bot rate_limits], response.parsed_body.keys.sort
     bot = response.parsed_body["bot"]
     assert_equal %w[created_at id last_used_at name organization user_id], bot.keys.sort
     assert_equal @bot.id, bot["id"]
@@ -299,6 +299,36 @@ class BotsTest < ActionDispatch::IntegrationTest
     @bot.revoke!
     get "/api/v1/bot", headers: auth, as: :json
     assert_response :unauthorized
+  end
+
+  # PCORE-342
+  test "who the bot is reports both rate limits, matching the headers on the same response" do
+    base = Api::V1::BaseController
+    window = base::BOT_LIMIT_WINDOW.to_i
+
+    with_rate_limit_store do
+      get "/api/v1/bot", headers: auth, as: :json
+      assert_response :success
+      limits = response.parsed_body["rate_limits"]
+      assert_equal %w[read write], limits.keys.sort
+      assert_equal({ "limit" => base::BOT_READ_LIMIT, "window_seconds" => window, "remaining" => base::BOT_READ_LIMIT - 1 },
+        limits["read"])
+      assert_equal({ "limit" => base::BOT_WRITE_LIMIT, "window_seconds" => window, "remaining" => base::BOT_WRITE_LIMIT },
+        limits["write"])
+      assert_equal response.headers["X-RateLimit-Limit"], limits["read"]["limit"].to_s
+      assert_equal response.headers["X-RateLimit-Remaining"], limits["read"]["remaining"].to_s
+
+      post messages_path, params: { message: { content: "<div>post</div>" } }, headers: auth, as: :json
+      assert_response :success
+      write_remaining = response.headers["X-RateLimit-Remaining"]
+
+      get "/api/v1/bot", headers: auth, as: :json
+      limits = response.parsed_body["rate_limits"]
+      assert_equal base::BOT_WRITE_LIMIT - 1, limits["write"]["remaining"]
+      assert_equal write_remaining, limits["write"]["remaining"].to_s
+      assert_equal base::BOT_READ_LIMIT - 2, limits["read"]["remaining"]
+      assert_equal response.headers["X-RateLimit-Remaining"], limits["read"]["remaining"].to_s
+    end
   end
 
   test "who the bot is counts as a bot read" do

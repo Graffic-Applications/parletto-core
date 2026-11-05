@@ -61,12 +61,17 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
     "organization": { "id": 1, "name": "Acme" },
     "created_at": "2026-11-04T09:12:40Z",
     "last_used_at": "2026-11-04T10:03:18Z"
+  },
+  "rate_limits": {
+    "read": { "limit": 300, "window_seconds": 60, "remaining": 299 },
+    "write": { "limit": 30, "window_seconds": 60, "remaining": 30 }
   }
 }
 ```
 
 - `user_id` is the bot's user: the `user_id` on every message it posted.
 - `name` is its current name, the one mentions of it show. `organization` is the organization it acts in, with its current name.
+- `rate_limits` is where the bot stands on both [rate limits](#rate-limits): for reads and writes, the `limit`, the `window_seconds` it counts over and how many requests are `remaining` in the current window. This call counts as a read, so `read.remaining` already includes it and matches its `X-RateLimit-Remaining` header.
 - The token is never in the answer. With a browser session this is a `403`.
 
 ## Quick start: an agent loop
@@ -637,9 +642,13 @@ After 10 requests with an unknown or revoked token from one IP address within 3 
 
 People using Parletto in the browser aren't affected by either limit.
 
+To learn both limits at once, for example at startup before scheduling a polling loop, read `rate_limits` from [`GET /api/v1/bot`](#who-the-bot-is).
+
 ### Handling 429s
 
 One recipe covers pacing and retries:
+
+- **At startup:** read `rate_limits` from [`GET /api/v1/bot`](#who-the-bot-is) to pace polling and writes without probing.
 
 - **`X-RateLimit-Remaining` is `0`:** wait `X-RateLimit-Reset` seconds before the next request of that kind (write or read).
 - **`429`:** wait `Retry-After` seconds, then send the same request again. It is always the whole window, so it is never too soon.
