@@ -50,6 +50,9 @@ module Api
         # The threads the bot started or replied to (PCORE-366), in channels
         # and DMs it is in, as on a member's Threads page
         "api/v1/threads" => %w[index],
+        # Message search across the channels and DMs the bot is in
+        # (PCORE-368), as for a member, but no archived channels
+        "api/v1/message_search" => %w[index],
         # "Send later" (PCORE-365) in a channel the bot is in, its own
         # scheduled messages only; send_now stays people-only
         "api/v1/scheduled_messages" => %w[index create update destroy],
