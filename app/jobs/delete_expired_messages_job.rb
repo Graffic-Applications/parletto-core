@@ -7,8 +7,9 @@
 # (MessageDeletionService): deleted_at is set, saved entries go and the files
 # are purged by PurgeMessageAttachmentsJob. Their reactions are deleted too,
 # with the bot feed's log of them (PCORE-338).
-# Pinned messages are kept. Nothing is broadcast; clients see the deletions
-# on their next load.
+# Pinned messages are kept. The unread badges that still counted them go down
+# (UnreadRetraction, PCORE-352) and their users get unread_counts; nothing
+# else is broadcast, clients see the deletions on their next load.
 #
 # Runs in batches, and messages that are already deleted are skipped, so a run
 # that stops halfway is finished by the next one.
@@ -37,12 +38,15 @@ class DeleteExpiredMessagesJob < ApplicationJob
     deleted = 0
     expired.in_batches(of: batch_size) do |batch|
       ids = batch.pluck(:id)
+      unread_retraction = UnreadRetraction.new(Message.where(id: ids))
       Message.transaction do
+        unread_retraction.apply!
         Message.where(id: ids).update_all(deleted_at: Time.current)
         Reaction.where(message_id: ids).delete_all
         ReactionEvent.where(message_id: ids).delete_all
         SavedMessage.where(message_id: ids).delete_all
       end
+      unread_retraction.broadcast
       ActiveJob.perform_all_later(with_files(ids).map { |message| PurgeMessageAttachmentsJob.new(message) })
       deleted += ids.size
     end
