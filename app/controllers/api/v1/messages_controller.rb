@@ -288,13 +288,15 @@ module Api
 
         # Newest first, like the channel index: a page is the newest
         # THREAD_REPLIES_LIMIT replies, or those before before_id
-        base_scope = root_message.replies
-          .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
-          .order(created_at: :desc, id: :desc)
-        # For mentions_bot (PCORE-296)
-        base_scope = base_scope.includes(:mentions) if current_bot
+        base_scope = with_message_json_includes(root_message.replies).order(created_at: :desc, id: :desc)
+
+        if params[:after_id].present?
+          if params[:before_id].present? || params[:around].present?
+            return render json: { errors: [ "after_id can't be combined with before_id or around" ] }, status: :bad_request
+          end
+
+          return render_thread_replies_after(root_message, base_scope)
+        end
 
         page, has_more = thread_replies_page(base_scope)
         replies = page.reverse
@@ -481,7 +483,8 @@ module Api
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 
-      # ?limit= for the index, after_id and search pages (PCORE-327): above
+      # ?limit= for the index, after_id, search and thread after_id pages
+      # (PCORE-327, PCORE-340): above
       # MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing, non-numeric or
       # below-1 value is MESSAGE_PAGE_SIZE. around keeps its fixed window.
       def page_size
@@ -537,6 +540,28 @@ module Api
           has_more: has_more,
           oldest_id: messages.first&.id,
           newest_id: messages.last&.id
+        }
+      end
+
+      # The replies after a cursor, for an agent following a long thread
+      # (PCORE-340): the oldest page_size replies after after_id, by id, like
+      # the channel's after_id read. The cursor is just a number, so an id
+      # from another thread or a non-numeric one (0) works too. Deleted
+      # replies are left out, so newest_id lines up with the root's
+      # last_reply_id (PCORE-329).
+      def render_thread_replies_after(root_message, base_scope)
+        page = base_scope.not_deleted.reorder(id: :asc).where("id > ?", params[:after_id].to_i)
+          .limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        replies = page.first(page_size)
+
+        render json: {
+          success: true,
+          root_message: message_json(root_message),
+          replies: messages_json(replies),
+          has_more: has_more,
+          oldest_id: replies.first&.id,
+          newest_id: replies.last&.id
         }
       end
 
