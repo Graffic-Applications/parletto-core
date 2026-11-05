@@ -557,7 +557,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
     "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/mark_read"
   ```
 
-  It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread, and its unread count for the channel drops by as much, never below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
+  It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread goes to `0`, and its unread count for the channel loses the thread's unread replies it counted: a reply also sent to the channel, or a thread-only reply in a thread the bot wrote in or that @mentions it. Other unread messages in the channel stay counted, and the count never goes below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
 - Once the bot is done with a thread, such as a closed ticket's, mute it so new replies stop counting. The same request unmutes it:
 
   ```bash

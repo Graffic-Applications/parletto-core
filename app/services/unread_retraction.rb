@@ -10,7 +10,8 @@
 # - ThreadParticipation#unread_count, for any reply (UnreadTracker and
 #   ThreadReplyService): everyone but its author with a participation not
 #   read since, unless they muted it and aren't mentioned. Opening the thread
-#   takes that count off the channel's too, so it goes down with it.
+#   takes the replies the channel's count holds off it too (channel_count),
+#   so it goes down with it.
 #
 # Counts never go below 0. Run apply! before the messages are marked deleted
 # (who wrote earlier in a thread leaves deleted replies out), then broadcast
@@ -55,6 +56,14 @@ class UnreadRetraction
         })
       end
     end
+  end
+
+  # How many of the messages the membership's channel badge counts. Marking
+  # a thread read takes these off it (PCORE-377): a thread's own count also
+  # holds replies the channel never counted, like those in a thread someone
+  # (or a bot) only opened.
+  def channel_count(membership)
+    @messages.count { |message| on_channel_badge?(message, membership) }
   end
 
   private
