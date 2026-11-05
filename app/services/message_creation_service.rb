@@ -18,6 +18,11 @@ class MessageCreationService
       return message.tap { |m| m.errors.add(:base, :read_only, message: Channel::READ_ONLY_ERROR) }
     end
 
+    # Nor does any other archived channel (PCORE-375), until it is unarchived
+    if channel.archived?
+      return message.tap { |m| m.errors.add(:base, :archived, message: Channel::ARCHIVED_ERROR) }
+    end
+
     # Announcement channels (PCORE-248): check forbidden? for a 403
     if enforce_posting_restriction && !channel.postable_by?(user)
       return message.tap { |m| m.errors.add(:base, :only_owners_can_post, message: Channel::ONLY_OWNERS_CAN_POST_ERROR) }
@@ -45,8 +50,8 @@ class MessageCreationService
   end
 
   # True for a message refused because the channel only lets owners post, or
-  # takes no posts at all
+  # takes no posts at all, or is archived
   def self.forbidden?(message)
-    message.errors.of_kind?(:base, :only_owners_can_post) || message.errors.of_kind?(:base, :read_only)
+    %i[only_owners_can_post read_only archived].any? { |kind| message.errors.of_kind?(:base, kind) }
   end
 end

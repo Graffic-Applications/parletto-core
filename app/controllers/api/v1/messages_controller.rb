@@ -363,7 +363,7 @@ module Api
         else
           errors = result.errors.presence || [ result.error ].compact
           errors = [ "Reply could not be created." ] if errors.empty?
-          forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR, Channel::READ_ONLY_ERROR ].include?(result.error)
+          forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR, Channel::READ_ONLY_ERROR, Channel::ARCHIVED_ERROR ].include?(result.error)
           render json: { errors: errors }, status: forbidden ? :forbidden : :unprocessable_entity
         end
       end

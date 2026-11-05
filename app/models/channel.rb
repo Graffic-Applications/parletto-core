@@ -16,6 +16,8 @@ class Channel < ApplicationRecord
   ONLY_OWNERS_CAN_POST_ERROR = "Only organization owners can post in this channel."
   # The error for a message refused by read_only? (PCORE-296)
   READ_ONLY_ERROR = "This conversation is read-only.".freeze
+  # The error for a message refused because the channel is archived (PCORE-375)
+  ARCHIVED_ERROR = "This channel is archived, so it takes no new messages.".freeze
 
   # Names are free text. Surrounding spaces are dropped and inner runs of
   # whitespace become one space, so "Release  planning" and "Release planning"
@@ -207,7 +209,8 @@ class Channel < ApplicationRecord
   end
 
   # A bot's DM once the bot is revoked (PCORE-296): archived, so nobody posts
-  # in it any more. Archived channels are otherwise left to the client.
+  # in it any more. Any other archived channel takes no new messages either
+  # (PCORE-375), but it can be unarchived.
   def read_only?
     dm? && archived?
   end
