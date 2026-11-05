@@ -67,15 +67,15 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
   end
 
   test "every BOT_ACTIONS action has a scenario and a route" do
-    missing = bot_actions - SCENARIOS.keys
-    assert_empty missing, "BOT_ACTIONS has actions with no scenario in #{self.class}::SCENARIOS: #{missing.join(", ")}. " \
-      "Add one that makes the action fail with a valid bot token."
+    problems = []
+    (bot_actions - SCENARIOS.keys).each do |key|
+      problems << "#{key} is in BOT_ACTIONS but has no scenario in #{self.class}::SCENARIOS: " \
+        "add one that makes it fail with a valid bot token"
+    end
+    (SCENARIOS.keys - bot_actions).each { |key| problems << "#{key} has a scenario but isn't in BOT_ACTIONS" }
+    bot_actions.select { |key| routes_for(key).empty? }.each { |key| problems << "#{key} is in BOT_ACTIONS but no route reaches it" }
 
-    stale = SCENARIOS.keys - bot_actions
-    assert_empty stale, "#{self.class}::SCENARIOS has actions that aren't in BOT_ACTIONS: #{stale.join(", ")}"
-
-    unrouted = bot_actions.select { |key| routes_for(key).empty? }
-    assert_empty unrouted, "BOT_ACTIONS has actions no route reaches: #{unrouted.join(", ")}"
+    assert problems.empty?, problems.join("\n")
   end
 
   test "every BOT_ACTIONS route fails in the bot error shape with the bot headers" do
@@ -100,7 +100,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
       end
     end
 
-    assert_empty problems, "Bot API contract broken:\n#{problems.join("\n")}"
+    assert problems.empty?, "Bot API contract broken:\n#{problems.join("\n")}"
   end
 
   private
@@ -114,7 +114,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     body = (JSON.parse(response.body) rescue nil)
     unless body.is_a?(Hash) && body.keys.sort == %w[errors success] && body["success"] == false &&
         body["errors"].is_a?(Array) && body["errors"].any? && body["errors"].all?(String)
-      problems << "#{label}: body #{response.body}, expected {\"success\":false,\"errors\":[String,...]} and nothing else"
+      problems << "#{label}: body #{response.body.truncate(200)}, expected {\"success\":false,\"errors\":[String,...]} and nothing else"
     end
 
     problems << "#{label}: no X-Request-Id" if response.headers["X-Request-Id"].blank?
