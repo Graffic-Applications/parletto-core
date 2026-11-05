@@ -51,6 +51,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/polls#vote" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
       params: { option_id: 1 } },
     "api/v1/custom_emojis#index" => { status: :not_acceptable, json: false },
+    "api/v1/people#index" => { status: :not_acceptable, json: false },
     "api/v1/mentions#index" => { status: :bad_request, params: { before: "nope" } },
     "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
   }.freeze

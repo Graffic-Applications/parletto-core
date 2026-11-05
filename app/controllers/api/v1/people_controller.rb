@@ -9,6 +9,8 @@ module Api
     # user may DM them (PCORE-296). A guest sees only the bots they share a
     # channel with.
     # Custom status and presence come from PresenceChannel, not from here.
+    # A bot token (PCORE-363) reads it as a member who isn't an owner, so
+    # without emails; a bot can't open DMs, so can_message is always false.
     class PeopleController < BaseController
       PER_PAGE = 50
 
@@ -61,6 +63,8 @@ module Api
 
       # The bots the current user may DM: those in a channel with them
       def messageable_bots
+        return User.none if current_bot
+
         @messageable_bots ||= Bot.users_sharing_channel_with(current_user, current_organization)
       end
 
