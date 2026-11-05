@@ -54,9 +54,12 @@ class ThreadReplyService
       # Always ensure notifications are ON when replying (unmute if previously muted)
       sender_participation.update!(muted: false) if sender_participation.muted
 
-      # Ensure participation for root author (create if doesn't exist, but don't force unmute)
+      # Ensure participation for root author (create if doesn't exist, but don't force unmute).
+      # One created now missed UnreadTracker, so it counts this reply itself
+      # (PCORE-359), as the channel badge does, unless the root author wrote it
       ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message) do |tp|
         tp.muted = false
+        tp.unread_count = @message.author == @root_message.user ? 0 : 1
       end
 
       # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
