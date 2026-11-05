@@ -223,6 +223,12 @@ module Api
       end
 
       def update
+        # A bot (PCORE-356) sets the description and nothing else: renaming,
+        # members and the posting restriction stay with people
+        if current_bot && (params.key?(:member_ids) || bot_channel_fields.any? { |field| field != "description" })
+          return render json: { success: false, errors: [ "A bot can only change a channel's description" ] }, status: :forbidden
+        end
+
         # A blank description clears the topic, so it is kept when compacting
         attributes = channel_params.compact_blank
         attributes[:description] = channel_params[:description] if channel_params.key?(:description)
@@ -538,7 +544,7 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        return set_bot_channel if current_bot && %w[show leave].include?(action_name)
+        return set_bot_channel if current_bot && %w[show leave update].include?(action_name)
 
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
@@ -555,7 +561,15 @@ module Api
       # The index's JSON for the channel, with how many are in it, the bot
       # included. No messages: those are GET /api/v1/channels/:id/messages.
       def render_bot_channel
-        render json: { channel: channel_json(@channel, include_dm_display_name: true).merge(member_count: @channel.users.size) }
+        render json: { channel: channel_json(@channel, include_dm_display_name: true)
+          .merge(member_count: @channel.users.size, can_edit_description: @channel.can_be_edited_by?(current_user)) }
+      end
+
+      # Every field a bot's PATCH sends under "channel", permitted or not, so
+      # one it may not change is refused rather than ignored
+      def bot_channel_fields
+        fields = params[:channel]
+        fields.is_a?(ActionController::Parameters) ? fields.keys : []
       end
 
       # JSON params wrapping adds an empty "channel" hash to every JSON body,
