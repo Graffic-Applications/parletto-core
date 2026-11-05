@@ -504,6 +504,7 @@ The status says what went wrong; the messages are for people and may change.
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
 | `404` | A channel the bot isn't in, an archived channel when [reading one channel](#read-one-channel), or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
 | `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
+| `404` | A path under `/api/v1` that doesn't exist, such as a typo (`/api/v1/channel/1`), whatever the method, `Accept` header or auth. With a valid token it counts as one of the bot's reads; a bad token is still the `401` above | `["Not found"]` |
 | `406` | No `Accept: application/json` | `["Content-Type must be application/json"]` |
 | `409` | A [retry](#retries) while the request with the same `Idempotency-Key` is still running | `["A request with this Idempotency-Key is in progress"]` |
 | `422` | An `Idempotency-Key` reused with a different path or body | `["Idempotency-Key reused with a different request"]` |
