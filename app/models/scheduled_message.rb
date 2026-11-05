@@ -37,12 +37,14 @@ class ScheduledMessage < ApplicationRecord
 
   # Whether the user can still post it: the channel isn't deleted or
   # archived, they are still in it and in its organization, and it doesn't
-  # only let owners post unless they are one (PCORE-248)
+  # only let owners post unless they are one (PCORE-248). A bot's user
+  # (PCORE-365) is in no organization: its bot must be the channel's
+  # organization's and not revoked.
   def postable?
     !user.deleted? && !channel.deleted? && channel.archived_at.nil? &&
       channel.postable_by?(user) &&
       user.channel_memberships.exists?(channel_id: channel_id) &&
-      user.organization_memberships.exists?(organization_id: channel.organization_id)
+      in_channel_organization?
   end
 
   # Marks it sent unless another run already did, or it was cancelled or
@@ -70,6 +72,14 @@ class ScheduledMessage < ApplicationRecord
   end
 
   private
+
+  def in_channel_organization?
+    if user.bot?
+      Bot.active.exists?(user_id: user_id, organization_id: channel.organization_id)
+    else
+      user.organization_memberships.exists?(organization_id: channel.organization_id)
+    end
+  end
 
   def send_at_in_range
     return if send_at.nil?
