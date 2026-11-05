@@ -17,6 +17,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channels#show" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#members" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#join" => { status: :forbidden, path: { id: :private_channel } },
+    "api/v1/channels#search" => { status: :not_acceptable, json: false },
     "api/v1/channels#leave" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#update" => { status: :not_found, path: { id: :other_channel },
       params: { channel: { description: "Status" } } },
