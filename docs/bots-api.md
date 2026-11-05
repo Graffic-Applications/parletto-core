@@ -246,13 +246,34 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 {
   "success": true,
   "events": [
-    { "id": 42, "channel_id": 1, "thread_root_id": null, "user": { "id": 2, "name": "Bob", … }, … },
-    { "id": 43, "channel_id": 3, "thread_root_id": 17, "also_in_channel": false, … }
+    { "event": "new", "edited_at": null, "id": 42, "channel_id": 1, "thread_root_id": null, "user": { "id": 2, "name": "Bob", … }, … },
+    { "event": "new", "edited_at": null, "id": 43, "channel_id": 3, "thread_root_id": 17, "also_in_channel": false, … }
   ],
   "has_more": false,
-  "newest_id": 43
+  "newest_id": 43,
+  "edits_cursor": "2026-11-04T10:15:02.481920Z_0"
 }
 ```
+
+##### Edits
+
+When a person edits a message the bot may already have read, for example to fix a typo in an instruction, the feed can tell the bot. Each event has `event`, `"new"` for a message after `after_id` and `"edited"` for an edit, and `edited_at`, the time of the message's latest edit to the microsecond (`null` if it was never edited). Every answer also has `edits_cursor`, an opaque string. Pass it back as `edits_after` with the next poll, next to `after_id`, and keep the new `edits_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&edits_after=$EDITS_CURSOR"
+```
+
+With `edits_after`, the answer lists, after the new messages, up to 20 messages with an id up to `after_id` that were edited after that cursor, oldest edit first. Each is the whole message as it is now, with its current `content`, its own `id` and `"event": "edited"`. The same messages are visible as for new ones: the bot's channels and its own DMs, never other people's DMs, channels the bot isn't in, deleted messages or its own.
+
+How the two cursors work together:
+
+- An edit doesn't move `after_id`. `newest_id` is still the newest new message, `null` when a page has only edits, so the bot never reprocesses the messages in between.
+- Each edit comes back once. A message edited twice between two polls comes back once, with its latest content. A message a page returns as new already has its edited content, so it doesn't come back as an edit as well.
+- `has_more` is `true` when new messages or edits remain. Ask again at once with both new cursors.
+- The first `edits_cursor`, from a poll without `edits_after`, starts at that moment, so edits made before it never come back. Without `edits_after` the feed lists new messages only, as before.
+- A malformed `edits_after` is a `400` `["edits_after is invalid"]`. If the bot loses the cursor, poll once without `edits_after` for a fresh one, and [read the thread](#read-a-thread) or [the message](#read-one-message) if it may have missed an edit.
+- An `"edited"` event with the same `id` and `edited_at` as one the bot already handled is the same edit, and safe to skip.
 
 ### Read one message
 
@@ -564,7 +585,7 @@ The status says what went wrong; the messages are for people and may change.
 |---|---|---|
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
-| `400` | `/api/v1/bot/events` without `after_id`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
