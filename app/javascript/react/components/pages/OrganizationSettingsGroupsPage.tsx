@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { OrganizationMember, UserGroup } from "../../types";
+import { UserGroup } from "../../types";
 import { organizationsService } from "../../lib/services/organizations";
+import { botsService } from "../../lib/services/bots";
 import { userGroupsService } from "../../lib/services/userGroups";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { BotBadge } from "../ui/BotBadge";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -19,10 +21,18 @@ const errorText = (err: unknown, fallback: string) => {
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
+// A person of the organization, or one of its active bots (PCORE-350)
+interface GroupMember {
+  id: number;
+  name: string;
+  email?: string;
+  bot?: boolean;
+}
+
 interface GroupFormDialogProps {
   open: boolean;
   group: UserGroup | null;
-  members: OrganizationMember[];
+  members: GroupMember[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -57,7 +67,7 @@ const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
     return members.filter(
       (member) =>
         member.name.toLowerCase().includes(query) ||
-        member.email.toLowerCase().includes(query)
+        member.email?.toLowerCase().includes(query)
     );
   }, [members, filter]);
 
@@ -184,9 +194,12 @@ const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
                     <span className="min-w-0 truncate text-gray-900">
                       {member.name}
                     </span>
-                    <span className="min-w-0 truncate text-gray-500">
-                      {member.email}
-                    </span>
+                    {member.bot && <BotBadge />}
+                    {member.email && (
+                      <span className="min-w-0 truncate text-gray-500">
+                        {member.email}
+                      </span>
+                    )}
                   </label>
                 ))
               )}
@@ -220,7 +233,7 @@ export const OrganizationSettingsGroupsPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentOrganization } = useOrganization();
   const [groups, setGroups] = useState<UserGroup[]>([]);
-  const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -241,11 +254,22 @@ export const OrganizationSettingsGroupsPage: React.FC = () => {
     if (!orgId) return;
     const load = async () => {
       try {
-        const [, membersResponse] = await Promise.all([
+        // The active bots can be members too (PCORE-350), listed with the people
+        const [, membersResponse, botsResponse] = await Promise.all([
           fetchGroups(),
           organizationsService.getMembers(orgId),
+          botsService.list(),
         ]);
-        setMembers(membersResponse.members);
+        const bots = botsResponse.bots.map((bot) => ({
+          id: bot.user_id,
+          name: bot.name,
+          bot: true,
+        }));
+        setMembers(
+          [...membersResponse.members, ...bots].sort((a, b) =>
+            a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+          )
+        );
       } catch (error) {
         console.error("Failed to load user groups:", error);
         setLoadError("Failed to load user groups. Please try again.");
