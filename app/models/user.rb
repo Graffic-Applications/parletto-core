@@ -213,9 +213,11 @@ class User < ApplicationRecord
   end
 
   # Get unread counts for all channels this user is a member of
-  # Excludes muted channels (muted channels don't show badges)
+  # Excludes muted channels (muted channels don't show badges), and archived
+  # or deleted ones, which the Unreads page leaves out (PCORE-353). Their
+  # unread_count stays, so unarchiving brings it back.
   def unread_counts_for_channels
-    current_channel_memberships.includes(:channel).each_with_object({}) do |membership, counts|
+    current_channel_memberships.merge(Channel.active).includes(:channel).each_with_object({}) do |membership, counts|
       # Only include non-muted channels in the counts
       unless membership.muted
         counts[membership.channel.id] = membership.unread_count
@@ -224,9 +226,10 @@ class User < ApplicationRecord
   end
 
   # Get unread counts grouped by organization
-  # Excludes muted channels (muted channels don't contribute to organization badges)
+  # Excludes muted channels (muted channels don't contribute to organization
+  # badges), and archived or deleted ones as above
   def unread_counts_for_organizations
-    current_channel_memberships
+    current_channel_memberships.merge(Channel.active)
       .includes(channel: :organization)
       .each_with_object({}) do |membership, org_counts|
         # Only include non-muted channels in the organization counts

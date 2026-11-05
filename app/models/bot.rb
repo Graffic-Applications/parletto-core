@@ -92,15 +92,18 @@ class Bot < ApplicationRecord
   # groups (PCORE-350). Its DMs are archived, which makes them read-only for
   # the person (PCORE-296). Its messages stay.
   def revoke!
-    transaction do
+    dms = transaction do
       now = Time.current
       update!(revoked_at: now)
-      organization.channels.direct_messages.not_archived
-        .where(id: user.channel_memberships.select(:channel_id))
-        .update_all(archived_at: now, updated_at: now)
+      dms = organization.channels.direct_messages.not_archived
+        .where(id: user.channel_memberships.select(:channel_id)).to_a
+      Channel.where(id: dms.map(&:id)).update_all(archived_at: now, updated_at: now)
       user.channel_memberships.destroy_all
       user.user_group_memberships.delete_all
+      dms
     end
+    # Archived, so the person's badges leave them out (PCORE-353)
+    dms.each(&:broadcast_unread_counts)
   end
 
   # Throttled like Session#touch_last_seen!, so a busy bot isn't a write per request
