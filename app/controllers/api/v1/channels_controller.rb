@@ -315,10 +315,16 @@ module Api
         if !@channel.public_channel? || (current_user_guest? && !@channel.channel_memberships.exists?(user: current_user))
           return render json: { error: "Permission denied" }, status: :forbidden
         end
+        # A bot sees only active channels (PCORE-374), so it can't join an
+        # archived one it could neither list nor leave
+        if current_bot && @channel.archived?
+          return render json: { error: "Channel is archived" }, status: :forbidden
+        end
 
         membership = current_user.ensure_membership_in(@channel)
-        # The joining tab refreshes its own sidebar; this reaches the user's other tabs
-        broadcast_new_channel_to(@channel, [ current_user ]) if membership.previously_new_record?
+        # The joining tab refreshes its own sidebar; this reaches the user's
+        # other tabs. A bot has none: it reads the channel from its event feed.
+        broadcast_new_channel_to(@channel, [ current_user ]) if membership.previously_new_record? && !current_bot
         render json: { success: true, redirect_url: channel_path(@channel) }
       end
 

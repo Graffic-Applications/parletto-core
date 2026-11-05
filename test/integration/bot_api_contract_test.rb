@@ -16,6 +16,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channels#index" => { status: :not_acceptable, json: false },
     "api/v1/channels#show" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#members" => { status: :not_found, path: { id: :other_channel } },
+    "api/v1/channels#join" => { status: :forbidden, path: { id: :private_channel } },
     "api/v1/channels#leave" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#update" => { status: :not_found, path: { id: :other_channel },
       params: { channel: { description: "Status" } } },
@@ -81,7 +82,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     @organization = create_organization("Bot Contract Org")
     @channel = create_channel("contract-room")
     @other_channel = create_channel("contract-other-room")
-    [ @channel, @other_channel ].each { |channel| ChannelMembership.create!(user: @user, channel: channel) }
+    @private_channel = Channel.create!(name: "contract-secret", organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects << @private_channel
+    [ @channel, @other_channel, @private_channel ].each { |channel| ChannelMembership.create!(user: @user, channel: channel) }
 
     @bot = Bot.build_for(organization: @organization, created_by: @user, name: "Contract bot")
     @bot.save!
@@ -102,6 +105,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     case name
     when :other_channel then @other_channel.id
     when :other_message then @other_message.id
+    when :private_channel then @private_channel.id
     when :emoji then "👀"
     when :unknown_path then "no/such/path"
     else raise ArgumentError, "Unknown path value #{name.inspect}"
