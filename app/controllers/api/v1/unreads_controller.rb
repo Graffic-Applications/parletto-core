@@ -3,15 +3,51 @@ module Api
     # The All unreads page (PCORE-235): every channel and DM of the current
     # organization the user has unread in, starred first, then newest
     # message first, each with its unread messages after the user's read
-    # point. Muted channels have no badge, so they are left out. Like the
-    # unread count, only messages from others in the channel's timeline count:
-    # roots, and replies also sent to the channel (PCORE-230). Two queries for
-    # the messages whatever the number of groups.
+    # point. Muted channels have no badge, so they are left out. Two queries
+    # for the messages whatever the number of groups.
+    #
+    # The one rule (PCORE-351): a group lists what its badge,
+    # ChannelMembership#unread_count, counts. That is messages from others
+    # after the channel's read point that are either in the channel's
+    # timeline (roots, and replies also sent to the channel, PCORE-230;
+    # UnreadTracker) or thread-only replies the user is a participant of:
+    # they wrote the root or an earlier reply, or the reply mentions them,
+    # and they haven't muted or since read the thread (ThreadReplyService
+    # bumps the badge for those, and opening the thread takes them off
+    # again). Opening the channel clears both, so both are listed here, a
+    # thread reply linking to its thread. A channel whose badge still counts
+    # something no longer listable (a deleted message) keeps its group, with
+    # no messages, so the page never comes up empty under a badge.
     class UnreadsController < BaseController
       include ChannelSummaries
 
       GROUP_MESSAGE_LIMIT = 20
       EXCERPT_LENGTH = 500
+
+      # A thread-only reply on the user's badge (ThreadReplyService): they
+      # have an unmuted participation not read since, and wrote the root or
+      # an earlier reply (ThreadParticipants.author_ids), or are mentioned.
+      # Bound to the current user through the joined channel_memberships row.
+      THREAD_REPLY_COUNTED = <<~SQL.squish
+        (messages.thread_root_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM thread_participations
+          WHERE thread_participations.root_message_id = messages.thread_root_id
+            AND thread_participations.user_id = channel_memberships.user_id
+            AND thread_participations.muted = FALSE
+            AND (thread_participations.last_read_at IS NULL OR messages.created_at > thread_participations.last_read_at)
+        ) AND (
+          EXISTS (
+            SELECT 1 FROM messages AS earlier
+            WHERE earlier.user_id = channel_memberships.user_id
+              AND (earlier.app_name IS NULL OR earlier.app_name = '')
+              AND (earlier.id = messages.thread_root_id
+                OR (earlier.thread_root_id = messages.thread_root_id AND earlier.id < messages.id AND earlier.deleted_at IS NULL))
+          ) OR EXISTS (
+            SELECT 1 FROM mentions
+            WHERE mentions.message_id = messages.id AND mentions.user_id = channel_memberships.user_id
+          )
+        ))
+      SQL
 
       before_action :require_login
       before_action :require_organization
@@ -23,9 +59,7 @@ module Api
 
         groups = memberships.filter_map do |membership|
           channel_messages = messages.fetch(membership.channel_id, [])
-          next if channel_messages.empty?
-
-          total = channel_messages.first.read_attribute(:unread_total).to_i
+          total = channel_messages.first&.read_attribute(:unread_total).to_i
           channel_summary(membership.channel).merge(
             starred: membership.starred_at.present?,
             unread_count: membership.unread_count,
@@ -57,7 +91,7 @@ module Api
 
         ranked = Message.not_deleted
           .where(channel_id: channel_ids)
-          .in_channel_timeline
+          .where("messages.thread_root_id IS NULL OR messages.also_in_channel = TRUE OR #{THREAD_REPLY_COUNTED}")
           .joins("INNER JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
           .where(channel_memberships: { user_id: current_user.id })
           .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
@@ -79,8 +113,10 @@ module Api
       def message_json(message)
         {
           id: message.id,
-          # Set for a reply also sent to the channel; its link opens the thread
+          # Set for a reply; its link opens the thread
           thread_root_id: message.thread_root_id,
+          # A reply only in its thread, not in the channel's timeline
+          in_thread_only: message.thread_root_id.present? && !message.also_in_channel?,
           excerpt: message.plain_text.to_s.squish.truncate(EXCERPT_LENGTH),
           created_at: message.created_at.iso8601,
           user: message.author_summary
