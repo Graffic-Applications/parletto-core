@@ -21,9 +21,12 @@ class UserGroup < ApplicationRecord
   validates :name, presence: true, length: { maximum: 50 }
   validate :handle_is_not_a_member_name
 
-  # Members are org members only; ids from elsewhere are dropped
+  # Members are org members and the org's active bots (PCORE-350); ids from
+  # elsewhere are dropped
   def member_ids=(ids)
-    self.user_ids = organization.users.where(id: Array(ids)).pluck(:id)
+    ids = Array(ids)
+    self.user_ids = organization.users.where(id: ids).pluck(:id) +
+      organization.bots.active.where(user_id: ids).pluck(:user_id)
   end
 
   private
