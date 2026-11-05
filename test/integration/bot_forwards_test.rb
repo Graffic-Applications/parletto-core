@@ -31,12 +31,12 @@ class BotForwardsTest < ActionDispatch::IntegrationTest
     { "Authorization" => "Bearer #{@token}" }
   end
 
-  def forward(message, to:, comment: nil)
+  def forward(message, to:, comment: nil, headers: auth)
     post "/api/v1/messages/#{message.id}/forward", params: { channel_id: to.id, comment: comment }.compact,
-      headers: auth, as: :json
+      headers: headers, as: :json
   end
 
-  # The rate limit counters are kept, for the block
+  # The rate limit counters and Idempotency-Keys are kept, for the block
   def with_stores(&block)
     memory_store = ActiveSupport::Cache::MemoryStore.new
     store = Api::V1::BaseController.cache_store
@@ -99,6 +99,23 @@ class BotForwardsTest < ActionDispatch::IntegrationTest
       assert_response :created
       assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
       assert_equal (Api::V1::BaseController::BOT_WRITE_LIMIT - 2).to_s, response.headers["X-RateLimit-Remaining"]
+    end
+  end
+
+  # PCORE-364
+  test "a retry with the same Idempotency-Key replays the first forward" do
+    with_stores do
+      headers = auth.merge("Idempotency-Key" => "forward-billing-1")
+      forward(@message, to: @project, comment: "For the billing project", headers: headers)
+      assert_response :created
+      first = response.body
+
+      forward(@message, to: @project, comment: "For the billing project", headers: headers)
+
+      assert_response :created
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_equal first, response.body
+      assert_equal 1, Message.where(forwarded_message: @message).count
     end
   end
 
