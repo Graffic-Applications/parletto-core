@@ -609,7 +609,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message) and [scheduled messages](#schedule-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [scheduled messages](#schedule-a-message) and [saves](#save-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -989,6 +989,39 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - A `send_at` in the past, more than a year ahead or missing, or blank content, is a `422`. An archived channel is a `422`, and an announcement channel a `403`.
 - A channel the bot isn't in, another organization's channel, and a scheduled message that isn't the bot's, has already posted or was cancelled are a `404`. If the bot leaves the channel or is revoked, its pending ones there are cancelled unsent.
 - "Send now" stays people-only (`403`): to post right away, [post a message](#post-a-message).
+
+### Save a message
+
+A bot can save a message or thread reply in a channel or DM it is in, as a person uses Saved, for example to keep a to-do list of the instructions it was given and unsave each one once it is done. Saves are private to the bot: nobody else sees them, and people's own saves stay out of its list.
+
+`POST /api/v1/messages/:message_id/save` saves one:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/messages/$MESSAGE_ID/save"
+```
+
+```json
+{
+  "success": true,
+  "saved_message": {
+    "id": 4,
+    "message_id": 13,
+    "channel_id": 2,
+    "thread_root_id": null,
+    "saved_at": "2026-11-05T10:12:03Z",
+    "channel": { "id": 2, "name": "ops", "kind": "public_channel" },
+    "message": { "id": 13, "excerpt": "Deploy v1.2 on Friday", "created_at": "2026-11-05T10:10:00Z", "user": { "id": 3, "name": "Ada" } }
+  }
+}
+```
+
+- Saving a message that is already saved is the same `200` with the existing save, so a retry is safe. An [`Idempotency-Key`](#retries) works too.
+- `DELETE /api/v1/messages/:message_id/save` unsaves it and answers `{ "success": true }`, also when it wasn't saved.
+- `GET /api/v1/saved_messages` lists the bot's saves, newest first, up to 100, as `{ "success": true, "saved_messages": [ … ], "message_ids": [ … ] }`, with every saved message's id in `message_ids`. A DM's `channel.name` is the person's name, and its `kind` is `direct_message`.
+- Saving and unsaving are [writes](#rate-limits); the list is a read.
+- Saves in a channel the bot left, deleted messages and deleted channels drop out of the list. Another organization's messages are never listed.
+- A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`.
 
 ### Leave a channel
 
