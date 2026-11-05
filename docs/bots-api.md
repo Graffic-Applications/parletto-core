@@ -20,6 +20,8 @@ The bot's user is in no organization. It isn't listed in Members or People and c
 
 A new bot is in no channels and can do nothing. In its row in the Bots list, pick a channel from "Add to channel…". You can add it to any channel you are in, public or private, but not to DMs, and not to archived channels. Take it out of a channel with the × next to the channel's name.
 
+Anyone who may add members to a channel can also add an active bot there by @mentioning it (see [Mentions](#mentions)).
+
 The channels it is in decide who can reach it: everyone in one of them, guests included, can @mention it there and open a DM with it. The Bots list shows only its channels, not its DMs.
 
 ## Revoke a bot
@@ -430,7 +432,7 @@ Another person's or bot's message is a `403` with `{"success":false,"errors":["Y
 
 ### Mentions
 
-In a channel the bot is in, people see it in the composer's @mention suggestions, with a BOT badge, and mention it like anyone else. It isn't suggested in other channels, and a mention of it there does nothing. Every message a bot reads has `mentions_bot`: `true` when the message @mentions this bot by name, in the channel timeline, in a thread reply or in a DM. Use it to answer only what is addressed to the bot in a channel shared with other people.
+In a channel the bot is in, people see it in the composer's @mention suggestions, with a BOT badge, and mention it like anyone else. In other channels it is suggested as "Not in channel, will be added", but only to people who may add members there: anyone but a guest in a public channel, an organization owner or the channel's creator in a private one, and nobody in a DM. Their mention adds the bot to the channel, logged in a private channel's audit log as if they had added it by hand, and the bot finds the message in its event feed. A mention of a bot outside the channel by anyone else does nothing (PCORE-333). Every message a bot reads has `mentions_bot`: `true` when the message @mentions this bot by name, in the channel timeline, in a thread reply or in a DM. Use it to answer only what is addressed to the bot in a channel shared with other people.
 
 ```json
 { "id": 42, "content": "<div class=\"trix-content\">\n  <div><span class=\"mention\">@Deploy bot</span> ship it</div>\n</div>", "mentions_bot": true, … }
@@ -439,7 +441,7 @@ In a channel the bot is in, people see it in the composer's @mention suggestions
 - The mention is in `content` as `<span class="mention">@Name</span>`.
 - `@channel`, `@here` and user groups don't set `mentions_bot`.
 - `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
-- A mention never adds the bot to a channel or a thread, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
+- A mention never adds the bot to a thread or a DM, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
 
 ### DMs
 
@@ -453,7 +455,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 
 - **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to, as a guest does. Channels of other organizations are a `404` too.
 - **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`). Owners can't add it to a DM between people.
-- **Channels it shares with nobody.** People who share no channel with the bot can't mention it or open a DM with it.
+- **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
 - **Everything else in `/api/v1`.** Search, people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
