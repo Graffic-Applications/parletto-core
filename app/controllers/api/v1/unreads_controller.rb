@@ -15,9 +15,10 @@ module Api
     # and they haven't muted or since read the thread (ThreadReplyService
     # bumps the badge for those, and opening the thread takes them off
     # again). Opening the channel clears both, so both are listed here, a
-    # thread reply linking to its thread. A channel whose badge still counts
-    # something no longer listable (a deleted message) keeps its group, with
-    # no messages, so the page never comes up empty under a badge.
+    # thread reply linking to its thread. Deleting a message takes it off the
+    # badge (UnreadRetraction, PCORE-352); a channel whose badge still counts
+    # something no longer listable keeps its group, with no messages, so the
+    # page never comes up empty under a badge.
     class UnreadsController < BaseController
       include ChannelSummaries
 
