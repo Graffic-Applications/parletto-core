@@ -5,6 +5,7 @@ import { Bot, Channel } from "../../types";
 import { botsService } from "../../lib/services/bots";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { BotBadge } from "../ui/BotBadge";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -15,12 +16,6 @@ const errorText = (err: unknown, fallback: string) => {
 
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
-
-const BotBadge: React.FC = () => (
-  <span className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide">
-    BOT
-  </span>
-);
 
 interface BotFormDialogProps {
   open: boolean;

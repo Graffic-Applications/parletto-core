@@ -205,13 +205,11 @@ module Api
           record_channel_event("channel_created", channel)
 
           if params[:member_ids].present?
-            member_ids = Array(params[:member_ids]).map(&:to_i).uniq
-            validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-            added_user_ids = validated_member_ids.filter_map do |user_id|
+            added_user_ids = addable_member_ids(params[:member_ids]).filter_map do |user_id|
               next if user_id == current_user.id
               user_id if add_member(channel, user_id)
             end
-            broadcast_new_channel_to(channel, User.where(id: added_user_ids))
+            broadcast_new_channel_to(channel, User.where(id: added_user_ids, bot: false))
           end
 
           render json: {
@@ -248,10 +246,8 @@ module Api
 
         # Handle member additions if provided
         if params[:member_ids].present?
-          member_ids = Array(params[:member_ids]).map(&:to_i).uniq
-          validated_member_ids = current_organization.users.where(id: member_ids).pluck(:id)
-          added_user_ids = validated_member_ids.select { |user_id| add_member(@channel, user_id) }
-          broadcast_new_channel_to(@channel, User.where(id: added_user_ids))
+          added_user_ids = addable_member_ids(params[:member_ids]).select { |user_id| add_member(@channel, user_id) }
+          broadcast_new_channel_to(@channel, User.where(id: added_user_ids, bot: false))
         end
 
         if attributes.present?
@@ -490,6 +486,16 @@ module Api
       # bot marks a bot's user (PCORE-296), shown with a BOT badge
       def member_columns
         show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
+      end
+
+      # The users of +member_ids+ that create and update add: the
+      # organization's people and its active bots (PCORE-347), which the
+      # Add people picker lists alongside them. A bot hears of it from its
+      # event feed, so the new_channel broadcast skips it.
+      def addable_member_ids(member_ids)
+        member_ids = Array(member_ids).map(&:to_i).uniq
+        current_organization.users.where(id: member_ids).pluck(:id) +
+          current_organization.bots.active.where(user_id: member_ids).pluck(:user_id)
       end
 
       # Adds +user_id+ to +channel+, true if they weren't in it. A private
