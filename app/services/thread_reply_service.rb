@@ -250,15 +250,10 @@ class ThreadReplyService
           muted: false
         )
       else
-        # Participation already existed, so the callback should have incremented it
-        # Reload to get the latest count
+        # Participation already existed, so UnreadTracker counted it unless
+        # it is muted, which a reply that doesn't mention them leaves alone
+        # (PCORE-384). Reload to get the latest count
         participation.reload
-        # If for some reason the callback didn't increment it (shouldn't happen, but be safe),
-        # increment it now (unless user is the sender)
-        if membership.user_id != @message.user_id && participation.unread_count == 0
-          participation.increment!(:unread_count)
-          participation.reload
-        end
       end
 
       # Notify all channel members about the thread count update
