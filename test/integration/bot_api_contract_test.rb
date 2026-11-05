@@ -49,6 +49,8 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channel_bookmarks#destroy" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
     "api/v1/message_forwards#create" => { status: :not_found, path: { message_id: :other_message },
       params: { channel_id: 1 } },
+    "api/v1/polls#create" => { status: :not_found, path: { channel_id: :other_channel },
+      params: { poll: { question: "Lunch?", options: %w[Pizza Sushi] } } },
     "api/v1/polls#vote" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
       params: { option_id: 1 } },
     "api/v1/custom_emojis#index" => { status: :not_acceptable, json: false },
