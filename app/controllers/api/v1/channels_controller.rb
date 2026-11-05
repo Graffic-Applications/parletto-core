@@ -556,7 +556,7 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level].include?(action_name)
+        return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level star].include?(action_name)
 
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
