@@ -88,9 +88,9 @@ class Bot < ApplicationRecord
     User.where(id: organization.bots.active.where(user_id: shared.select(:user_id)).select(:user_id))
   end
 
-  # The token stops working and the bot leaves its channels and DMs. Its DMs
-  # are archived, which makes them read-only for the person (PCORE-296). Its
-  # messages stay.
+  # The token stops working and the bot leaves its channels, DMs and user
+  # groups (PCORE-350). Its DMs are archived, which makes them read-only for
+  # the person (PCORE-296). Its messages stay.
   def revoke!
     transaction do
       now = Time.current
@@ -99,6 +99,7 @@ class Bot < ApplicationRecord
         .where(id: user.channel_memberships.select(:channel_id))
         .update_all(archived_at: now, updated_at: now)
       user.channel_memberships.destroy_all
+      user.user_group_memberships.delete_all
     end
   end
 

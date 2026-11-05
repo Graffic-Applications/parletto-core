@@ -42,7 +42,9 @@ class MentionParserService
     taken = KEYWORDS + groups.map(&:handle)
     usernames = usernames.reject { |name| taken.include?(name.downcase) }
 
-    mentions = usernames.empty? ? [] : create_mentions(resolve_users(usernames))
+    users = usernames.empty? ? [] : resolve_users(usernames)
+    users |= resolve_group_bots(groups)
+    mentions = users.empty? ? [] : create_mentions(users)
     mentions + create_keyword_mentions(keywords, groups) + create_notification_keyword_mentions
   end
 
@@ -211,6 +213,19 @@ class MentionParserService
     bots = User.where(name: usernames).where(id: organization.bots.active.select(:user_id))
     bots = bots.where(id: channel_member_ids) unless adds_members?
     bots.to_a
+  end
+
+  # A group's active bots are mentioned as by name (PCORE-350): added to the
+  # channel only if the sender may add members. Its people are mentioned by
+  # create_keyword_mentions, which leaves the bots out: they're in no
+  # organization.
+  def resolve_group_bots(groups)
+    return [] if groups.empty?
+
+    bot_ids = organization.bots.active.select(:user_id)
+    bots = User.where(id: UserGroupMembership.where(user_group: groups, user_id: bot_ids).select(:user_id))
+    bots = bots.where(id: channel_member_ids) unless adds_members?
+    bots.where.not(id: sender_user.id).to_a
   end
 
   def adds_members?

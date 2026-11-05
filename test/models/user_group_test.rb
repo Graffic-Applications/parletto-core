@@ -67,6 +67,34 @@ class UserGroupTest < ActiveSupport::TestCase
     assert_equal [ @user.id ], g.reload.user_ids
   end
 
+  test "the organization's active bots can be members, revoked or foreign ones can't (PCORE-350)" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Grouped bot")
+    bot.save!
+    revoked = Bot.build_for(organization: @organization, created_by: @user, name: "Revoked bot")
+    revoked.save!
+    revoked.revoke!
+    foreign = Bot.build_for(organization: Organization.create!(name: "Groups Model Bot Org"), created_by: @user, name: "Foreign bot")
+    foreign.save!
+    g = group("designers")
+    g.save!
+
+    g.member_ids = [ @user.id, bot.user_id, revoked.user_id, foreign.user_id ]
+
+    assert_equal [ @user.id, bot.user_id ].sort, g.reload.user_ids.sort
+  end
+
+  test "revoking a bot drops it from its groups (PCORE-350)" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Grouped bot")
+    bot.save!
+    g = group("designers")
+    g.save!
+    g.member_ids = [ @user.id, bot.user_id ]
+
+    bot.revoke!
+
+    assert_equal [ @user.id ], g.reload.user_ids
+  end
+
   test "leaving the organization drops the user from its groups" do
     member = create_user("groups-model-leaver@example.com", "Groups Leaver")
     membership = OrganizationMembership.create!(user: member, organization: @organization, role: "member")

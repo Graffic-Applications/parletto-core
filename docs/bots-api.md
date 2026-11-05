@@ -659,7 +659,7 @@ In a channel the bot is in, people see it in the composer's @mention suggestions
 ```
 
 - The mention is in `content` as `<span class="mention">@Name</span>`.
-- `@channel`, `@here` and user groups don't set `mentions_bot`.
+- `@channel` and `@here` don't set `mentions_bot`. A user group does when the bot is one of its members (PCORE-350): an organization owner adds the bot in Settings → User groups, and the group's mention then reaches it as an @mention of the bot would, adding it to the channel under the same rule. A revoked bot leaves its groups.
 - `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
 - A mention never adds the bot to a thread or a DM, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
 
