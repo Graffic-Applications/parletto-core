@@ -21,7 +21,9 @@ module Api
         channels = channels.non_direct unless current_bot
         channels = channels.includes(:channel_memberships).order(:name)
 
-        render json: { channels: channels.map { |c| channel_json(c, include_dm_display_name: true) } }
+        # A bot reads its own mute and notification level (PCORE-378) here,
+        # as a person's channel page has them
+        render json: { channels: channels.map { |c| channel_json(c, membership: current_bot && own_membership(c), include_dm_display_name: true) } }
       end
 
       def direct_messages
@@ -550,7 +552,7 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        return set_bot_channel if current_bot && %w[show leave update].include?(action_name)
+        return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level].include?(action_name)
 
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
@@ -564,10 +566,11 @@ module Api
         render json: { success: false, errors: [ "Resource not found" ] }, status: :not_found unless @channel
       end
 
-      # The index's JSON for the channel, with how many are in it, the bot
-      # included. No messages: those are GET /api/v1/channels/:id/messages.
+      # The index's JSON for the channel, the bot's membership included, with
+      # how many are in it, the bot included. No messages: those are
+      # GET /api/v1/channels/:id/messages.
       def render_bot_channel
-        render json: { channel: channel_json(@channel, include_dm_display_name: true)
+        render json: { channel: channel_json(@channel, membership: own_membership(@channel), include_dm_display_name: true)
           .merge(member_count: @channel.users.size, can_edit_description: @channel.can_be_edited_by?(current_user)) }
       end
 
