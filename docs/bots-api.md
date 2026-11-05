@@ -568,6 +568,41 @@ curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json"
 - A channel the bot isn't in, public or private, is a `404`, the same as a missing one.
 - Each search counts as one read.
 
+#### Search all of the bot's channels
+
+`GET /api/v1/messages/search?q=TEXT` is the search people use across the organization: it finds messages in every channel and DM the bot is in, so an agent finds an earlier instruction without knowing where it was given. Newest first, top-level messages and replies alike, 50 a page, with the same JSON and filters as for a member. Each result has a short `excerpt` around the match rather than the whole message; [read the message](#read-one-message) or [its thread](#read-a-thread) for the rest.
+
+```bash
+curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  --data-urlencode "q=from:ana deploy rule" \
+  "$PARLETTO_URL/api/v1/messages/search"
+```
+
+```json
+{
+  "query": "from:ana deploy rule",
+  "filters": { "channel": null, "dm": null, "from": "ana", "before": null, "after": null, "has_link": false },
+  "messages": [
+    {
+      "id": 88,
+      "created_at": "2026-11-05T10:12:03Z",
+      "thread_root_id": 17,
+      "excerpt": "The deploy rule changed: tag every release",
+      "channel": { "id": 2, "name": "deploys", "kind": "public_channel" },
+      "user": { "id": 3, "name": "Ana" }
+    }
+  ],
+  "has_more": true,
+  "next_before": "2026-11-05T10:12:03.123456Z_88"
+}
+```
+
+- Filters go in `q`, as in the search box: `in:deploys` (or `in:#deploys`) one channel, `in:@ana` the DMs with someone whose name starts with "ana", `from:ana` an author whose name starts with "ana" (`from:` with the bot's own name finds its messages), `before:2026-10-01` and `after:2026-10-01` (the day itself left out of both, in UTC unless `tz` is an IANA time zone such as `Europe/Madrid`), and `has:link`. Quotes allow spaces: `in:"release planning"`. `filters` echoes what was understood; a channel the bot isn't in comes back with `"id": null` and finds nothing.
+- For the next page, send `next_before` back as `?before=`. `has_more` is `false` and `next_before` `null` on the last page. A malformed cursor is a `400` `{"success":false,"errors":["Invalid cursor"]}`.
+- A missing or blank `q` finds nothing: `200` with an empty `messages`. `q` is cut to 200 characters.
+- Deleted messages, channels the bot isn't in or left, archived or deleted channels and other organizations' channels stay out. (People also search their archived channels; a bot doesn't, as in [its mentions](#list-the-bots-mentions).)
+- Each search counts as one read.
+
 ### Post a message
 
 `POST /api/v1/channels/:channel_id/messages` with the text in `message.content`.
@@ -1140,7 +1175,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** People's profiles and settings, joining channels, creating channels, creating polls, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits

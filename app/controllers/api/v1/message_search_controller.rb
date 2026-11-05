@@ -31,7 +31,7 @@ module Api
         page = Message.search(search.text, user: current_user, organization: current_organization,
           channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
-          has_link: search.has_link, time_zone: search_time_zone, before: before)
+          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?)
           .includes(:user, channel: :users)
           .limit(Message::SEARCH_LIMIT + 1)
           .to_a
@@ -64,6 +64,12 @@ module Api
         nil
       end
 
+      # People search their archived channels too; a bot (PCORE-368) only the
+      # channels and DMs it can still work in, as its mentions list scopes them
+      def search_archived?
+        current_bot.nil?
+      end
+
       # The browser's IANA time zone (`tz`), so before:/after: dates start at
       # the user's midnight. Unknown or missing means UTC.
       def search_time_zone
@@ -76,7 +82,8 @@ module Api
       def filters_json(search)
         channel = nil
         if search.channel_name
-          found = Message.search_channel(search.channel_name, user: current_user, organization: current_organization)
+          found = Message.search_channel(search.channel_name, user: current_user, organization: current_organization,
+            archived: search_archived?)
           channel = { id: found&.id, name: found&.name || search.channel_name }
         end
         {
