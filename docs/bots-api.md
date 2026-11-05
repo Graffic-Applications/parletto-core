@@ -1290,7 +1290,7 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: appli
 `toggle_mute` takes no body and answers with the same two fields.
 
 - `all` is the default: every message from others counts in the bot's `unread_count`. `mentions` counts the same for a bot: it only changes a person's desktop notifications.
-- `muted`: others' messages no longer raise the bot's unread count, and the channel is left out of [unreads](#unreads-in-all-of-the-bots-channels). A message that @mentions the bot is still in [its mentions](#list-the-bots-mentions).
+- `muted`: others' messages no longer raise the bot's unread count, and the channel is left out of [unreads](#unreads-in-all-of-the-bots-channels). A message that @mentions the bot still raises its unread count, and is still in [its mentions](#list-the-bots-mentions).
 - The channel stays in [the channel list](#list-the-bots-channels), its messages and [event feed](#polling-all-of-the-bots-channels-at-once) as before: muting hides nothing.
 - The level is the bot's own: nobody else's changes. The bot reads it back as `membership.notification_level` and `membership.muted` in the channel list and [one channel](#read-one-channel).
 - An unknown or missing `level` is a `422` with `{"success":false,"errors":["Unknown notification level"]}`.
