@@ -116,7 +116,7 @@ Start with only `after_id` (the newest `id` of a plain channel read). That first
 A page lists new messages, then edits, deletions and reactions. Each event's `event` says what to do:
 
 - `"new"`: a message or a thread reply. Act on it if it's for the bot (`mentions_bot`, or a DM). Replies in threads come in here too, so the feed alone hears every thread the bot is in.
-- `"edited"`: the whole message as it is now. Act on the new `content` if it changed an instruction. The same `id` and `edited_at` is the same edit: the script answers once per edit with `Idempotency-Key: edit-$id-$edited_at`.
+- `"edited"`: the whole message as it is now. Act on the new `content` if it changed an instruction. The same `id` and `edited_at` is the same edit: the script answers once per edit with `Idempotency-Key: edit-$id-$edited_at`. To see what the edit changed, read the message's [edit history](#edit-history).
 - `"deleted"`: stop acting on that `id`, and forget its thread cursor. An id the bot never handled is safe to skip.
 - `"reaction"`: someone `"added"` or `"removed"` an `emoji` on the bot's message `message_id`, for example ✅ to approve it.
 
@@ -394,6 +394,26 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 {
   "success": true,
   "message": { "id": 43, "channel_id": 3, "thread_root_id": 17, "mentions_bot": true, "user": { "id": 2, "name": "Bob", … }, … }
+}
+```
+
+#### Edit history
+
+`GET /api/v1/channels/:channel_id/messages/:message_id/edit_history` shows what an edited message said before, so the bot can see what an edit changed in an instruction. It is the answer a person in the channel gets: `current_version` with the current `content` and `updated_at`, and `edits`, each earlier version's `content` and `edited_at`, when it was replaced, newest first. A message that was never edited has an empty `edits`. A deleted message, even the bot's own, is a `404`, as is a message in a channel the bot isn't in or under another channel's id. It counts as a read.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/edit_history"
+```
+
+```json
+{
+  "success": true,
+  "current_version": { "content": "<div>Deploy tomorrow</div>", "updated_at": "2026-11-05T09:12:00Z" },
+  "edits": [
+    { "content": "<div>Deploy today</div>", "edited_at": "2026-11-05T09:12:00Z" },
+    { "content": "<div>Deploy now</div>", "edited_at": "2026-11-05T09:05:00Z" }
+  ]
 }
 ```
 
