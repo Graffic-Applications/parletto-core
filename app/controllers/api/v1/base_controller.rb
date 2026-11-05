@@ -157,8 +157,21 @@ module Api
       # The bucket this request counts against, with the cache key the
       # rate_limit above uses for it
       def bot_rate_limit_bucket
-        name, limit = bot_write? ? [ "write", BOT_WRITE_LIMIT ] : [ "read", BOT_READ_LIMIT ]
+        bot_rate_limit(bot_write? ? "write" : "read")
+      end
+
+      def bot_rate_limit(name)
+        limit = name == "write" ? BOT_WRITE_LIMIT : BOT_READ_LIMIT
         [ "rate-limit:api/v1/bots:#{name}:#{current_bot.id}", limit ]
+      end
+
+      # Where the bot stands on both limits (PCORE-342), from the same
+      # counters as the X-RateLimit-* headers, without counting
+      def bot_rate_limits
+        %w[read write].index_with do |name|
+          key, limit = bot_rate_limit(name)
+          { limit: limit, window_seconds: BOT_LIMIT_WINDOW.to_i, remaining: [ limit - cache_store.read(key).to_i, 0 ].max }
+        end
       end
 
       # Reads the counter without counting. Rails keeps no window start, so
