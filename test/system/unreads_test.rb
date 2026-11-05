@@ -67,4 +67,31 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @channels[1], message: @south.id)
     assert_selector "[data-message-id='#{@south.id}']", text: "South one"
   end
+
+  # PCORE-351: another member replies in the user's thread. The reply puts a
+  # badge on the channel and on Unreads, so the page lists it, and it opens
+  # in its thread.
+  test "a reply in the user's thread is listed under its badge and opens the thread" do
+    channel = @channels[0]
+    root = Message.create!(user: @user, channel: channel, content: "<div>My question</div>", created_at: 2.hours.ago)
+    @channels.each { |c| c.channel_memberships.find_by!(user: @user).update!(last_read_at: Time.current, unread_count: 0) }
+    reply = ThreadReplyService.create(message: Message.new(content: "<div>The thread answer</div>"), user: @other,
+                                      channel: channel, root_message: root, organization: @organization).message
+
+    visit organization_organization_home_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+    assert_match(/north-room\s*1/, channel_link(channel).text)
+    assert_match(/Unreads\s*1/, unreads_link.text)
+
+    unreads_link.click
+    group = find("section[data-unreads-group='#{channel.id}']")
+    within(group) do
+      assert_text "The thread answer"
+      assert_text "Replied in a thread"
+      find("a", text: "The thread answer").click
+    end
+
+    assert_current_path "/organizations/#{@organization.id}/channels/#{channel.id}/threads/#{root.id}?message=#{reply.id}"
+    assert_selector "[data-message-id='#{reply.id}']", text: "The thread answer"
+  end
 end

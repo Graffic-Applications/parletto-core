@@ -29,7 +29,7 @@ const GroupIcon: React.FC<{ group: UnreadGroup }> = ({ group }) => {
 /**
  * All unreads (PCORE-235): every channel and DM with unread messages, starred
  * first, then the newest message first, each with its unread messages after
- * the read point (up to 20). Each message opens with its message link; "Mark
+ * the read point (up to 20), thread replies on the badge too (PCORE-351). Each message opens with its message link; "Mark
  * as read" is the sidebar row's mark_as_read. The list is fetched again
  * whenever the organization's unread count changes, so new messages and
  * reads elsewhere show up.
@@ -143,6 +143,11 @@ export const UnreadsPage: React.FC = () => {
                         <span className="text-gray-500 text-xs">
                           {formatRelativeTime(message.created_at)}
                         </span>
+                        {message.in_thread_only && (
+                          <span className="text-gray-500 text-xs">
+                            Replied in a thread
+                          </span>
+                        )}
                       </div>
                       <div className="text-gray-800 text-sm line-clamp-3 break-words">
                         {message.excerpt || "(attachment)"}
@@ -151,6 +156,16 @@ export const UnreadsPage: React.FC = () => {
                   </li>
                 ))}
               </ul>
+              {/* The badge counts only what can't be listed, e.g. a
+                  deleted message (PCORE-351) */}
+              {group.messages.length === 0 && (
+                <Link
+                  to={`${base}/channels/${group.id}`}
+                  className="block px-4 pb-3 pt-1 text-sm font-medium text-parletto-plum hover:underline"
+                >
+                  Open {groupLabel(group)}
+                </Link>
+              )}
               {group.more_count > 0 && (
                 <Link
                   to={`${base}/channels/${group.id}`}

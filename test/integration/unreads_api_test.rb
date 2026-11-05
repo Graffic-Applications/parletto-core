@@ -67,6 +67,83 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ reply.id, root.id, "Also here" ], message.values_at("id", "thread_root_id", "excerpt")
   end
 
+  # PCORE-351: a reply only in its thread bumps the badge of the thread's
+  # participants (ThreadReplyService), so the page lists it too
+  def reply_in_thread(root, text, user: @other)
+    ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>"), user: user,
+                              channel: root.channel, root_message: root, organization: @organization).message
+  end
+
+  def badge(channel)
+    channel.channel_memberships.find_by!(user: @user).unread_count
+  end
+
+  # Roots posted before the read point still went through UnreadTracker
+  def roots_read(channel)
+    channel.channel_memberships.find_by!(user: @user).update!(unread_count: 0)
+  end
+
+  test "a reply in the user's thread is on the badge and listed, linking to its thread" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    reply = reply_in_thread(root, "An answer")
+
+    assert_equal 1, badge(@alpha)
+    group = group_for(@alpha)
+    assert_equal 1, group["unread_count"]
+    message = group["messages"].sole
+    assert_equal [ reply.id, root.id, true, "An answer" ], message.values_at("id", "thread_root_id", "in_thread_only", "excerpt")
+  end
+
+  test "a reply after one of the user's own replies is listed, and reading the thread takes it off both" do
+    root = post_in(@alpha, "Their question", at: 2.hours.ago)
+    roots_read(@alpha)
+    reply_in_thread(root, "Mine too", user: @user)
+    reply_in_thread(root, "Thanks")
+
+    assert_equal 1, badge(@alpha)
+    assert_equal [ "Thanks" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_response :success
+    assert_equal 0, badge(@alpha)
+    assert_nil group_for(@alpha)
+  end
+
+  test "a bot's reply in the user's thread through the bot API is listed" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Unreads bot")
+    bot.save!
+    bot.user.ensure_membership_in(@alpha)
+    root = post_in(@alpha, "Deploy please", user: @user, at: 2.hours.ago)
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/replies", params: { message: { content: "<div>Deployed</div>" } },
+      headers: { "Authorization" => "Bearer #{bot.token}" }, as: :json
+    assert_response :success
+
+    assert_equal 1, badge(@alpha)
+    message = group_for(@alpha)["messages"].sole
+    assert_equal [ "Deployed", "Unreads bot", true ], [ message["excerpt"], message.dig("user", "name"), message["in_thread_only"] ]
+  end
+
+  test "replies in threads the user isn't in, or muted, are on neither" do
+    theirs = post_in(@alpha, "Not mine", at: 2.hours.ago)
+    mine = post_in(@alpha, "Mine, muted", user: @user, at: 2.hours.ago)
+    ThreadParticipation.create!(user: @user, root_message: mine, muted: true)
+    roots_read(@alpha)
+    reply_in_thread(theirs, "Between others")
+    reply_in_thread(mine, "Muted reply")
+
+    assert_equal 0, badge(@alpha)
+    assert_nil group_for(@alpha)
+  end
+
+  test "a group whose badge counts only a deleted message is kept, without messages" do
+    post_in(@alpha, "Gone").update!(deleted_at: Time.current)
+
+    assert_equal 1, badge(@alpha)
+    group = group_for(@alpha)
+    assert_equal [ [], 0, 1 ], group.values_at("messages", "more_count", "unread_count")
+  end
+
   test "only channels the user is a member of in the current organization" do
     hidden = create_channel("unreads-hidden")
     ChannelMembership.find_or_create_by!(user: @other, channel: hidden)

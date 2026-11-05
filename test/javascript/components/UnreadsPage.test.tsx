@@ -36,9 +36,15 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
 
 const list = unreadsService.list as jest.Mock;
 
-const message = (id: number, excerpt: string, threadRootId: number | null = null) => ({
+const message = (
+  id: number,
+  excerpt: string,
+  threadRootId: number | null = null,
+  inThreadOnly = false
+) => ({
   id,
   thread_root_id: threadRootId,
+  in_thread_only: inThreadOnly,
   excerpt,
   created_at: new Date().toISOString(),
   user: { id: 2, name: "Grace" },
@@ -164,6 +170,30 @@ describe("UnreadsPage", () => {
 
     expect(list).toHaveBeenCalledTimes(2);
     expect(sections()).toHaveLength(1);
+  });
+
+  // PCORE-351: the badge counts a reply only in its thread
+  it("labels a reply only in its thread and opens it there", async () => {
+    list.mockResolvedValue({
+      groups: [{ ...groups[1], messages: [message(52, "In the thread", 50, true)] }],
+    });
+    await render();
+
+    const link = sections()[0].querySelector<HTMLAnchorElement>("li a");
+    expect(link?.getAttribute("href")).toBe(
+      "/organizations/7/channels/5/threads/50?message=52"
+    );
+    expect(link?.textContent).toContain("Replied in a thread");
+  });
+
+  it("keeps a group whose badge counts nothing it can list, with a link to the channel", async () => {
+    list.mockResolvedValue({ groups: [{ ...groups[1], messages: [] }] });
+    await render();
+
+    expect(sections()).toHaveLength(1);
+    const open = sections()[0].querySelector<HTMLAnchorElement>("a[href='/organizations/7/channels/5']:not(h3 a)");
+    expect(open?.textContent).toBe("Open Grace");
+    expect(container.textContent).not.toContain(UNREADS_EMPTY);
   });
 
   it("shows the empty state without unread", async () => {
