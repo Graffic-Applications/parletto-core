@@ -114,6 +114,18 @@ class Message < ApplicationRecord
   }
   scope :newest_reply_first, -> { order(Arel.sql("latest_replies.last_reply_at DESC"), id: :desc) }
 
+  # For bot reads (PCORE-329): per root among +messages+, how many replies
+  # aren't deleted and the newest one's id, in one query. replies_count
+  # counts deleted replies too. Roots with no live reply are left out.
+  def self.thread_summaries(messages)
+    root_ids = messages.select { |message| message.thread_root_id.nil? }.map(&:id)
+    return {} if root_ids.empty?
+
+    not_deleted.where(thread_root_id: root_ids).group(:thread_root_id)
+      .pluck(:thread_root_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(messages.id)"))
+      .to_h { |root_id, count, last_id| [ root_id, { reply_count: count, last_reply_id: last_id } ] }
+  end
+
   # Case-insensitive substring match on the stored plain text. LIKE treats %
   # and _ as wildcards, so they are escaped to match literally. LOWER on both
   # sides, by the database, because PostgreSQL's LIKE is case-sensitive.

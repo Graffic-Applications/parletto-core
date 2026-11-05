@@ -20,10 +20,14 @@ module Api
           .order(id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
         has_more = page.length > MESSAGE_PAGE_SIZE
         events = page.first(MESSAGE_PAGE_SIZE)
+        # Reply counts for the page's roots in one query (PCORE-329)
+        thread_summaries = Message.thread_summaries(events)
 
         render json: {
           success: true,
-          events: events.map { |m| MessagePresenter.present(m, organization: current_organization) },
+          events: events.map { |m|
+            MessagePresenter.present(m, organization: current_organization, thread_summaries: thread_summaries)
+          },
           has_more: has_more,
           newest_id: events.last&.id
         }

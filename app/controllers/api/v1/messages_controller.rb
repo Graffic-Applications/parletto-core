@@ -46,7 +46,7 @@ module Api
 
         render json: {
           success: true,
-          messages: messages.map { |m| message_json(m) },
+          messages: messages_json(messages),
           has_more: has_more,
           oldest_id: oldest_id
         }
@@ -262,7 +262,7 @@ module Api
         render json: {
           success: true,
           root_message: message_json(root_message),
-          replies: replies.map { |m| message_json(m) },
+          replies: messages_json(replies),
           has_more: has_more,
           oldest_id: replies.first&.id
         }
@@ -426,6 +426,12 @@ module Api
         MessagePresenter.present(message, organization: current_organization)
       end
 
+      # A page of messages; a bot's reply counts take one query (PCORE-329)
+      def messages_json(messages)
+        options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : {}
+        messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
+      end
+
       # ?limit= for the index and after_id pages (PCORE-327): above
       # MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing, non-numeric or
       # below-1 value is MESSAGE_PAGE_SIZE. around keeps its fixed window.
@@ -457,7 +463,7 @@ module Api
 
         render json: {
           success: true,
-          messages: messages.map { |m| message_json(m) },
+          messages: messages_json(messages),
           has_more: has_more,
           oldest_id: messages.first.id,
           has_newer: has_newer,
@@ -478,7 +484,7 @@ module Api
 
         render json: {
           success: true,
-          messages: messages.map { |m| message_json(m) },
+          messages: messages_json(messages),
           has_more: has_more,
           oldest_id: messages.first&.id,
           newest_id: messages.last&.id
