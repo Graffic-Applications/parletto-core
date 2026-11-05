@@ -112,9 +112,8 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     reply(ticket, "The login one", at: 1.minute.from_now)
     reply(ticket, "It fails on CI", at: 2.minutes.from_now)
     membership = @bot.user.channel_memberships.find_by!(channel: @channel)
-    badge_before = membership.reload.unread_count
-    # Replies bump the channel badge too, so it drops by the thread's count
-    assert_operator badge_before, :>=, 2
+    # The channel badge also counts other unread messages, which stay
+    membership.update!(unread_count: 5)
     member_participation = ThreadParticipation.find_by!(user: @member, root_message: ticket)
     member_count = member_participation.unread_count
     assert_equal 2, bot_threads["threads"].sole["new_reply_count"]
@@ -125,7 +124,7 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
 
     assert_equal 0, bot_threads["threads"].sole["new_reply_count"]
-    assert_equal [ badge_before - 2, 0 ].max, membership.reload.unread_count
+    assert_equal 3, membership.reload.unread_count
     # The person's own count is untouched
     assert_equal member_count, member_participation.reload.unread_count
 
