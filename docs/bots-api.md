@@ -558,6 +558,14 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   ```
 
   It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread, and its unread count for the channel drops by as much, never below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
+- Once the bot is done with a thread, such as a closed ticket's, mute it so new replies stop counting. The same request unmutes it:
+
+  ```bash
+  curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+    "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/thread/mute"
+  ```
+
+  It answers `{"success":true,"muted":true}`, or `"muted":false` after unmuting, as it does for a person. `MESSAGE_ID` is the root or any reply in the thread. While the thread is muted, other people's replies don't raise its `new_reply_count`, unless one @mentions the bot; the count keeps what it had, so mark the thread read first if you want it at `0`. The thread stays in the list. Unmuting makes new replies count again; replying in the thread unmutes it too. A reply also sent to the channel still counts in the channel, which goes by the channel's own mute. Only the bot's own setting changes. In a thread the bot hasn't taken part in, the first request follows it (`"muted":false`) and the next mutes it. A channel the bot isn't in, another organization's, a message from another channel or a deleted root is a `404`. Muting and unmuting count as a [write](#rate-limits).
 - A thread joins the list once the bot [replies in it](#reply-in-a-thread), or when a person replies to a message the bot posted. A mention alone doesn't add it.
 - Channels the bot left, deleted channels and other organizations' channels stay out, as do deleted roots and threads whose replies are all deleted.
 - The list counts as a [read](#rate-limits).
