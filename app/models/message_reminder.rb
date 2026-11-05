@@ -1,7 +1,9 @@
 # "Remind me about this" on a message (PCORE-217). Private to its user. At
 # remind_at, DeliverMessageRemindersJob sends them a "message_reminder" over
 # NotificationsChannel and sets delivered_at. Until then it is pending and
-# shows under Reminders on the Saved page, where it can be cancelled.
+# shows under Reminders on the Saved page, where it can be cancelled. A
+# bot's reminders (PCORE-372) come back fired as "reminder" events in
+# GET /api/v1/bot/events instead.
 class MessageReminder < ApplicationRecord
   EXCERPT_LENGTH = SavedMessage::EXCERPT_LENGTH
   # The latest preset is tomorrow at 9 AM; this leaves room for any time zone
@@ -20,12 +22,14 @@ class MessageReminder < ApplicationRecord
   scope :soonest_first, -> { order(:remind_at, :id) }
 
   # Whether the user can still read the message: it isn't deleted, nor is its
-  # channel, and they are still in the channel and its organization
+  # channel, and they are still in the channel and its organization. A bot's
+  # user is in no organization (PCORE-372): its unrevoked bot must be the
+  # channel organization's.
   def deliverable?
     channel = message.channel
     !message.deleted? && !channel.deleted? &&
       user.channel_memberships.exists?(channel_id: channel.id) &&
-      user.organization_memberships.exists?(organization_id: channel.organization_id)
+      in_organization?(channel.organization_id)
   end
 
   # Marks it delivered unless another run already did. True for the one run
@@ -56,6 +60,14 @@ class MessageReminder < ApplicationRecord
   end
 
   private
+
+  def in_organization?(organization_id)
+    if user.bot?
+      Bot.active.exists?(user_id: user_id, organization_id: organization_id)
+    else
+      user.organization_memberships.exists?(organization_id: organization_id)
+    end
+  end
 
   def remind_at_in_range
     return if remind_at.nil?
