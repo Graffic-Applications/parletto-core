@@ -109,11 +109,14 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
   test "marking a thread read resets the bot's new replies and its channel badge" do
     ticket = root_in(@channel, "Ticket: flaky test")
     bot_reply(ticket, "Which one?")
+    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
+    membership.mark_as_read!
+    # The channel badge also counts other unread messages, which stay
+    3.times { |n| root_in(@channel, "Unrelated #{n}", at: Time.current) }
     reply(ticket, "The login one", at: 1.minute.from_now)
     reply(ticket, "It fails on CI", at: 2.minutes.from_now)
-    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
-    # The channel badge also counts other unread messages, which stay
-    membership.update!(unread_count: 5)
+    # The bot wrote in the thread, so its badge counts the replies (PCORE-376)
+    assert_equal 5, membership.reload.unread_count
     member_participation = ThreadParticipation.find_by!(user: @member, root_message: ticket)
     member_count = member_participation.unread_count
     assert_equal 2, bot_threads["threads"].sole["new_reply_count"]
@@ -130,6 +133,45 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
 
     reply(ticket, "Still failing", at: 3.minutes.from_now)
     assert_equal 1, bot_threads["threads"].sole["new_reply_count"]
+  end
+
+  # PCORE-377
+  test "marking read a thread the bot only opened leaves its channel badge's other messages" do
+    ticket = root_in(@channel, "Ticket: flaky test")
+    # Opening the thread gives the bot a participation, without writing in it
+    post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
+    assert_response :success
+    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
+    membership.mark_as_read!
+    3.times { |n| root_in(@channel, "Unrelated #{n}", at: Time.current) }
+    2.times { |n| reply(ticket, "Reply #{n}", at: (n + 1).minutes.from_now) }
+    participation = ThreadParticipation.find_by!(user: @bot.user, root_message: ticket)
+    assert_equal 2, participation.unread_count
+    # Thread-only replies in a thread it never wrote in reach no badge
+    assert_equal 3, membership.reload.unread_count
+
+    post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
+    assert_response :success
+    assert_equal 0, participation.reload.unread_count
+    assert_equal 3, membership.reload.unread_count
+  end
+
+  test "marking a thread read takes a reply also sent to the channel off the bot's badge once" do
+    ticket = root_in(@channel, "Ticket: flaky test")
+    post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
+    membership = @bot.user.channel_memberships.find_by!(channel: @channel)
+    membership.mark_as_read!
+    root_in(@channel, "Unrelated", at: Time.current)
+    travel_to(1.minute.from_now) do
+      message = Message.new(content: "<div>Shipped</div>", also_in_channel: true)
+      assert ThreadReplyService.create(message: message, user: @member, channel: @channel,
+        root_message: ticket, organization: @organization).success
+    end
+    reply(ticket, "Thread only", at: 2.minutes.from_now)
+    assert_equal 2, membership.reload.unread_count
+
+    post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
+    assert_equal 1, membership.reload.unread_count
   end
 
   test "marking a reply read marks its whole thread read" do
