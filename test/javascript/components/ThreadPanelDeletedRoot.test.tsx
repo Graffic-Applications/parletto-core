@@ -147,3 +147,40 @@ describe("ThreadPanel with a deleted root", () => {
     expect(container.querySelector('[data-testid="reply-2"]')).not.toBeNull();
   });
 });
+
+describe("ThreadPanel in an archived channel (PCORE-380)", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("replaces the composer with the channel's note and keeps the replies", () => {
+    act(() => {
+      root.render(
+        <ThreadPanel
+          channelId={5}
+          rootMessage={{ id: 1, channel_id: 5 } as Message}
+          replies={[reply]}
+          organizationId={1}
+          repliesClosedNote="This channel is archived, so the thread takes no new replies."
+          onClose={jest.fn()}
+        />
+      );
+    });
+
+    expect(container.querySelector('[data-testid="thread-reply-form"]')).toBeNull();
+    expect(
+      container.querySelector('[data-testid="thread-closed-note"]')?.textContent
+    ).toBe("This channel is archived, so the thread takes no new replies.");
+    expect(container.querySelector('[data-testid="reply-2"]')).not.toBeNull();
+  });
+});
