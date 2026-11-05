@@ -84,6 +84,13 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_not_includes recipients(deliveries, "thread_unread_counts"), @muted.id
   end
 
+  # PCORE-348: so a thread panel they have open still shows the reply
+  test "a participant who muted the thread still gets one count-only own_thread_reply" do
+    deliveries = reply("<div>Second</div>")
+
+    assert_equal 1, recipients(deliveries, "own_thread_reply").count(@muted.id)
+  end
+
   test "a mentioned member who never wrote gets one thread_reply" do
     deliveries = reply("<div>Second <span>@#{@mentioned.name}</span></div>")
 
