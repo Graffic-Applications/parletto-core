@@ -31,6 +31,9 @@ module Api
         "api/v1/channel_bookmarks" => %w[index create update destroy],
         # Forwards (PCORE-360) from and to channels the bot is in
         "api/v1/message_forwards" => %w[create],
+        # Voting (PCORE-357) in a poll in a channel the bot is in, as for any
+        # member; creating polls stays people-only
+        "api/v1/polls" => %w[vote],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -42,7 +45,8 @@ module Api
       # rate limits.
       IDEMPOTENT_ACTIONS = {
         "api/v1/messages" => %w[create replies reactions],
-        "api/v1/pins" => %w[create]
+        "api/v1/pins" => %w[create],
+        "api/v1/polls" => %w[vote]
       }.freeze
       IDEMPOTENCY_KEY_MAX_LENGTH = 255
       IDEMPOTENCY_WINDOW = 24.hours
@@ -78,7 +82,8 @@ module Api
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
         "api/v1/message_forwards" => %w[create],
-        "api/v1/pins" => %w[create destroy]
+        "api/v1/pins" => %w[create destroy],
+        "api/v1/polls" => %w[vote]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
