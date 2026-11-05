@@ -10,6 +10,8 @@ module Api
     # before after_id, so an agent sees a corrected instruction. Edits have
     # their own cursor, edited_at plus id, because an edited message keeps
     # its old id and after_id can only move forward.
+    #
+    # ?limit= (PCORE-339) sizes both pages, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
 
@@ -30,16 +32,16 @@ module Api
         now = Time.current
         after_id = params[:after_id].to_i
         page = events_scope.where("messages.id > ?", after_id)
-          .order(id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
-        has_more = page.length > MESSAGE_PAGE_SIZE
-        events = page.first(MESSAGE_PAGE_SIZE)
+          .order(id: :asc).limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        events = page.first(page_size)
 
         edits = []
         more_edits = false
         if edits_cursor
           edit_page = edits_scope(after_id, *edits_cursor).to_a
-          more_edits = edit_page.length > MESSAGE_PAGE_SIZE
-          edits = edit_page.first(MESSAGE_PAGE_SIZE)
+          more_edits = edit_page.length > page_size
+          edits = edit_page.first(page_size)
         end
         # Reply counts for the page's roots in one query (PCORE-329)
         thread_summaries = Message.thread_summaries(events + edits)
@@ -71,7 +73,7 @@ module Api
       def edits_scope(after_id, edited_at, id)
         events_scope.where("messages.id <= ?", after_id)
           .where("messages.edited_at > :at OR (messages.edited_at = :at AND messages.id > :id)", at: edited_at, id: id)
-          .order(edited_at: :asc, id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA)
+          .order(edited_at: :asc, id: :asc).limit(page_size + 1)
       end
 
       # "2026-11-04T10:00:00.123456Z_42": edited_at to the microsecond, then

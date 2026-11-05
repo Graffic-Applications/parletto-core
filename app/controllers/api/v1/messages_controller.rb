@@ -483,17 +483,6 @@ module Api
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 
-      # ?limit= for the index, after_id, search and thread after_id pages
-      # (PCORE-327, PCORE-340): above
-      # MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing, non-numeric or
-      # below-1 value is MESSAGE_PAGE_SIZE. around keeps its fixed window.
-      def page_size
-        limit = Integer(params[:limit].to_s, 10, exception: false)
-        return MESSAGE_PAGE_SIZE if limit.nil? || limit < 1
-
-        [ limit, MAX_MESSAGE_PAGE_SIZE ].min
-      end
-
       # A page of channel history centred on one message, for message links.
       # A reply is centred on its thread root, and target_thread_root_id tells
       # the client to open that thread. A deleted or unknown message 404s like

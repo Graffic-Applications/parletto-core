@@ -237,6 +237,8 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too.
+
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID"
