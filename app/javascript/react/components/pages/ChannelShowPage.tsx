@@ -638,6 +638,14 @@ const ChannelShowPageContent: React.FC = () => {
             alsoSendLabel={
               postingRestricted ? undefined : alsoSendLabel(channel)
             }
+            // Archived channels refuse replies, like the composer (PCORE-380)
+            repliesClosedNote={
+              !channel.archived
+                ? undefined
+                : channel.kind === "direct_message"
+                  ? "This conversation is read-only: the bot was revoked."
+                  : "This channel is archived, so the thread takes no new replies."
+            }
             lastReadAt={readMarker.lastReadAt}
             readStateReady={readMarker.ready}
             // Replace the message link in history, so a reload or a copied

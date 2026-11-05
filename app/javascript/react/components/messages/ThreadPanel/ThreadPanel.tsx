@@ -40,6 +40,8 @@ interface ThreadPanelProps {
   organizationId: number;
   // Label of the composer's "Also send to #channel" checkbox; none without it
   alsoSendLabel?: string;
+  // Shown instead of the reply form when the channel is archived (PCORE-380)
+  repliesClosedNote?: string;
   onClose: () => void;
   onReplyAdded?: (message: Message) => void;
 }
@@ -54,6 +56,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   currentUserPhotoUrl,
   organizationId,
   alsoSendLabel,
+  repliesClosedNote,
   onClose,
   onReplyAdded,
 }) => {
@@ -357,7 +360,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         loadingOlder={loadingOlder}
       />
 
-      {readOnly ? null : rootDeleted ? (
+      {readOnly ? null : repliesClosedNote ? (
+        <p
+          data-testid="thread-closed-note"
+          className="border-t border-gray-200 px-4 py-3 text-sm text-gray-500 shrink-0"
+        >
+          {repliesClosedNote}
+        </p>
+      ) : rootDeleted ? (
         <p
           data-testid="thread-closed-note"
           className="border-t border-gray-200 px-4 py-3 text-sm text-gray-500 shrink-0"
