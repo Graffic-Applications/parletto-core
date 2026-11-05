@@ -44,6 +44,8 @@ class ThreadReplyService
         organization: @organization,
         sender_user: @user
       )
+      # The unread callbacks ran before the mentions existed
+      @message.count_mentions_past_mute!
       LinkPreviewJob.enqueue_for(@message)
       OutgoingWebhookJob.enqueue_for(@message)
       WebPushJob.enqueue_for(@message)
