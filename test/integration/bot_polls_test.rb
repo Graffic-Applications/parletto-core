@@ -1,10 +1,11 @@
 require "test_helper"
 
 # PCORE-357: with a bot token, the vote endpoint people use works on a poll in
-# a channel the bot is in, under the same rules as for a person. Voting is a
-# write and takes an Idempotency-Key; creating polls stays people-only.
+# a channel the bot is in, under the same rules as for a person. PCORE-371:
+# so does creating one. Both are writes and take an Idempotency-Key.
 class BotPollsTest < ActionDispatch::IntegrationTest
   include ActionCable::TestHelper
+  include ActiveJob::TestHelper
 
   def setup
     @created_objects = []
@@ -33,6 +34,11 @@ class BotPollsTest < ActionDispatch::IntegrationTest
     message.poll = Poll.build_from(question: "Lunch?", option_texts: %w[Pizza Sushi], duration_minutes: duration_minutes)
     message.save!
     message.poll
+  end
+
+  def create_poll(channel: @channel, headers: auth, **poll)
+    poll = { question: "Release day?", options: %w[Tuesday Thursday] }.merge(poll)
+    post "/api/v1/channels/#{channel.id}/polls", params: { poll: poll }, headers: headers, as: :json
   end
 
   def vote(option, poll: @poll, channel: @channel, headers: auth)
@@ -132,13 +138,116 @@ class BotPollsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test "creating a poll is still a 403 for a bot" do
-    assert_no_difference "Poll.count" do
-      post "/api/v1/channels/#{@channel.id}/polls", params: { poll: { question: "Lunch?", options: %w[Pizza Sushi] } },
-        headers: auth, as: :json
+  test "a bot creates a poll, as its author, and people see it and vote" do
+    assert_difference [ "Message.count", "Poll.count" ], 1 do
+      create_poll
+    end
+
+    assert_response :success
+    assert_equal true, response.parsed_body["success"]
+    json = response.parsed_body["message"]
+    assert_includes json["content"], "Poll: Release day?"
+    assert_equal "Release day?", json.dig("poll", "question")
+    assert_equal %w[Tuesday Thursday], json.dig("poll", "options").map { |o| o["text"] }
+    assert_equal 0, json.dig("poll", "total_votes")
+    assert_nil json.dig("poll", "my_option_id")
+    assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+
+    message = Message.find(json["id"])
+    assert_equal @bot.user, message.user
+    assert_equal @channel, message.channel
+    poll = message.poll
+
+    # Members get the usual new_message, with the poll in it
+    notification = broadcasts(NotificationsChannel.broadcasting_for(@user)).map { |b| ActiveSupport::JSON.decode(b) }
+      .find { |b| b["type"] == "new_message" }
+    assert_equal "Poll bot", notification["sender_name"]
+    assert_equal poll.id, notification.dig("message", "poll", "id")
+
+    # The bot votes in its own poll
+    vote(poll.options.second, poll: poll)
+    assert_response :success
+
+    log_in_as @user
+    get "/api/v1/channels/#{@channel.id}/messages", as: :json
+    poll_json = response.parsed_body["messages"].find { |m| m["id"] == message.id }["poll"]
+    assert_equal "Release day?", poll_json["question"]
+    assert_equal 1, poll_json["total_votes"]
+
+    post "/api/v1/channels/#{@channel.id}/polls/#{poll.id}/vote", params: { option_id: poll.options.first.id }, as: :json
+    assert_response :success
+    assert_equal 2, response.parsed_body.dig("poll", "total_votes")
+    assert_equal poll.options.first.id, response.parsed_body.dig("poll", "my_option_id")
+  end
+
+  test "a bot's poll with a duration closes on time" do
+    assert_enqueued_with(job: ClosePollsJob) do
+      create_poll(duration_minutes: 60)
+    end
+    assert_response :success
+    assert_not_nil response.parsed_body.dig("message", "poll", "closes_at")
+  end
+
+  test "a bot's poll is validated as a person's" do
+    assert_no_difference [ "Message.count", "Poll.count" ] do
+      create_poll(options: [ "Only one" ])
+      assert_response :unprocessable_entity
+      assert_equal false, response.parsed_body["success"]
+      assert response.parsed_body["errors"].any? { |e| e.include?("between 2 and 10") }
+
+      create_poll(question: " ")
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "creating a poll in a channel the bot isn't in is a 404" do
+    assert_no_difference [ "Message.count", "Poll.count" ] do
+      create_poll(channel: @other_channel)
+    end
+    assert_response :not_found
+    assert_equal({ "success" => false, "errors" => [ "Resource not found" ] }, response.parsed_body)
+  end
+
+  test "an announcement channel takes no poll from a bot" do
+    @channel.update!(only_owners_can_post: true)
+
+    assert_no_difference [ "Message.count", "Poll.count" ] do
+      create_poll
     end
     assert_response :forbidden
-    assert_equal [ "Bots can't use this endpoint" ], response.parsed_body["errors"]
+    assert_equal [ "Only organization owners can post in this channel." ], response.parsed_body["errors"]
+  end
+
+  test "creating a poll counts as a write" do
+    with_stores do
+      create_poll
+      assert_equal (Api::V1::BaseController::BOT_WRITE_LIMIT - 1).to_s, response.headers["X-RateLimit-Remaining"]
+
+      vote(@pizza)
+      assert_equal (Api::V1::BaseController::BOT_WRITE_LIMIT - 2).to_s, response.headers["X-RateLimit-Remaining"]
+    end
+  end
+
+  test "a poll created again with the same Idempotency-Key is the same poll" do
+    with_stores do
+      create_poll(headers: auth.merge("Idempotency-Key" => "poll-1"))
+      assert_response :success
+      first_body = response.body
+      remaining = response.headers["X-RateLimit-Remaining"]
+
+      assert_no_difference [ "Message.count", "Poll.count" ] do
+        create_poll(headers: auth.merge("Idempotency-Key" => "poll-1"))
+      end
+      assert_response :success
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_equal first_body, response.body
+      assert_equal remaining, response.headers["X-RateLimit-Remaining"]
+
+      # Another key is another poll
+      assert_difference "Poll.count", 1 do
+        create_poll(headers: auth.merge("Idempotency-Key" => "poll-2"))
+      end
+    end
   end
 
   test "voting counts as a write" do

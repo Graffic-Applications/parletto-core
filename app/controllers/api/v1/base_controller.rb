@@ -32,9 +32,9 @@ module Api
         "api/v1/channel_bookmarks" => %w[index create update destroy],
         # Forwards (PCORE-360) from and to channels the bot is in
         "api/v1/message_forwards" => %w[create],
-        # Voting (PCORE-357) in a poll in a channel the bot is in, as for any
-        # member; creating polls stays people-only
-        "api/v1/polls" => %w[vote],
+        # Voting (PCORE-357) and creating polls (PCORE-371) in a channel the
+        # bot is in, as for any member
+        "api/v1/polls" => %w[create vote],
         # The organization's custom emoji (PCORE-361), to react with :name:
         # as any member; adding and deleting them stays owner-only
         "api/v1/custom_emojis" => %w[index],
@@ -76,7 +76,7 @@ module Api
         "api/v1/message_reminders" => %w[create],
         "api/v1/messages" => %w[create replies reactions],
         "api/v1/pins" => %w[create],
-        "api/v1/polls" => %w[vote],
+        "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create],
         "api/v1/scheduled_messages" => %w[create]
       }.freeze
@@ -116,7 +116,7 @@ module Api
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],
         "api/v1/pins" => %w[create destroy],
-        "api/v1/polls" => %w[vote],
+        "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
         "api/v1/scheduled_messages" => %w[create update destroy]
       }.freeze
