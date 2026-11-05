@@ -168,6 +168,16 @@ class BotEventReactionsTest < ActionDispatch::IntegrationTest
     assert_equal [], poll["events"]
   end
 
+  test "limit sizes the reactions page too (PCORE-339)" do
+    poll
+    %w[a b c].each { |emoji| react(@bot_message, emoji) }
+
+    body = get_events(reactions_after: @reactions_cursor, limit: 2)
+    assert_equal %w[a b], body["events"].map { |e| e["emoji"] }
+    assert body["has_more"]
+    assert_equal %w[c], get_events(reactions_after: body["reactions_cursor"], limit: 2)["events"].map { |e| e["emoji"] }
+  end
+
   test "without reactions_after the feed has no reactions, and the first cursor skips older ones" do
     react(@bot_message, "✅")
 

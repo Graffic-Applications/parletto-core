@@ -14,6 +14,8 @@ module Api
     # With reactions_after (PCORE-338) it also lists reactions people added
     # to or removed from the bot's own messages, from the ReactionEvent log,
     # on a third cursor: the log's id.
+    #
+    # ?limit= (PCORE-339) sizes each page, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
 
@@ -37,23 +39,23 @@ module Api
         now = Time.current
         after_id = params[:after_id].to_i
         page = events_scope.where("messages.id > ?", after_id)
-          .order(id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
-        has_more = page.length > MESSAGE_PAGE_SIZE
-        events = page.first(MESSAGE_PAGE_SIZE)
+          .order(id: :asc).limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        events = page.first(page_size)
 
         edits = []
         more_edits = false
         if edits_cursor
           edit_page = edits_scope(after_id, *edits_cursor).to_a
-          more_edits = edit_page.length > MESSAGE_PAGE_SIZE
-          edits = edit_page.first(MESSAGE_PAGE_SIZE)
+          more_edits = edit_page.length > page_size
+          edits = edit_page.first(page_size)
         end
         reactions = []
         more_reactions = false
         if params[:reactions_after].present?
           reaction_page = reactions_scope(params[:reactions_after].to_i).to_a
-          more_reactions = reaction_page.length > MESSAGE_PAGE_SIZE
-          reactions = reaction_page.first(MESSAGE_PAGE_SIZE)
+          more_reactions = reaction_page.length > page_size
+          reactions = reaction_page.first(page_size)
         end
         # Reply counts for the page's roots in one query (PCORE-329)
         thread_summaries = Message.thread_summaries(events + edits)
@@ -106,7 +108,7 @@ module Api
           .where.not(user_id: current_bot.user_id)
           .where(message_id: bot_messages_scope.select(:id))
           .includes(:user, :message)
-          .order(id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA)
+          .order(id: :asc).limit(page_size + 1)
       end
 
       def newest_reaction_id(after)
@@ -121,7 +123,7 @@ module Api
       def edits_scope(after_id, edited_at, id)
         events_scope.where("messages.id <= ?", after_id)
           .where("messages.edited_at > :at OR (messages.edited_at = :at AND messages.id > :id)", at: edited_at, id: id)
-          .order(edited_at: :asc, id: :asc).limit(MESSAGE_PAGE_SIZE_WITH_EXTRA)
+          .order(edited_at: :asc, id: :asc).limit(page_size + 1)
       end
 
       # "2026-11-04T10:00:00.123456Z_42": edited_at to the microsecond, then
