@@ -209,6 +209,7 @@ module Api
         if reaction
           reaction.destroy
           action = "removed"
+          ReactionEvent.record(message: message, user: current_user, emoji: emoji, action: action)
         else
           # A custom emoji has to be one of the organization's (PCORE-239)
           custom_name = CustomEmoji.name_in_reaction(emoji)
@@ -218,6 +219,7 @@ module Api
 
           reaction = message.reactions.create!(user: current_user, emoji: emoji)
           action = "added"
+          ReactionEvent.record(message: message, user: current_user, emoji: emoji, action: action)
         end
 
         # Broadcast reaction changes
@@ -243,6 +245,7 @@ module Api
 
         if reaction
           reaction.destroy
+          ReactionEvent.record(message: message, user: current_user, emoji: emoji, action: "removed")
           broadcast_reaction_changes(message)
 
           # Reload message to get fresh reactions
