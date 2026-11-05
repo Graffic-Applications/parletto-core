@@ -1,0 +1,130 @@
+require "test_helper"
+
+# PCORE-334: every action in BOT_ACTIONS keeps the bot contract on failure
+# (PCORE-317, 322, 323, 325, 326): JSON, {"success":false,"errors":[...]},
+# X-Request-Id and the X-RateLimit-* headers. The actions come from
+# BOT_ACTIONS and their paths from the route set, so a new bot endpoint fails
+# here until it has a scenario below.
+class BotApiContractTest < ActionDispatch::IntegrationTest
+  # "controller#action" => how to make it fail with a valid bot token.
+  # path: the route's parameters, as symbols resolved by #path_value;
+  # params: the request body or query; json: false sends no Accept header,
+  # for actions that can't fail otherwise (a 406).
+  SCENARIOS = {
+    "api/v1/bot#show" => { status: :not_acceptable, json: false },
+    "api/v1/bot_events#index" => { status: :bad_request },
+    "api/v1/channels#index" => { status: :not_acceptable, json: false },
+    "api/v1/channels#show" => { status: :not_found, path: { id: :other_channel } },
+    "api/v1/channels#members" => { status: :not_found, path: { id: :other_channel } },
+    "api/v1/messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
+    "api/v1/messages#show" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/messages#thread" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/messages#create" => { status: :not_found, path: { channel_id: :other_channel },
+      params: { message: { content: "<div>hi</div>" } } },
+    "api/v1/messages#update" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
+      params: { message: { content: "<div>hi</div>" } } },
+    "api/v1/messages#destroy" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/messages#replies" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
+      params: { message: { content: "<div>hi</div>" } } },
+    "api/v1/messages#reactions" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
+      params: { emoji: "👀" } },
+    "api/v1/messages#destroy_reaction" => { status: :not_found,
+      path: { channel_id: :other_channel, id: :other_message, emoji: :emoji } },
+    "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
+  }.freeze
+
+  def setup
+    @created_objects = []
+    @user = create_user("bot-contract-owner@example.com", "Contract Owner")
+    @organization = create_organization("Bot Contract Org")
+    @channel = create_channel("contract-room")
+    @other_channel = create_channel("contract-other-room")
+    [ @channel, @other_channel ].each { |channel| ChannelMembership.create!(user: @user, channel: channel) }
+
+    @bot = Bot.build_for(organization: @organization, created_by: @user, name: "Contract bot")
+    @bot.save!
+    @bot.user.ensure_membership_in(@channel)
+    @other_message = @other_channel.messages.create!(user: @user, content: "<div>Not for bots</div>")
+  end
+
+  def bot_actions
+    Api::V1::BaseController::BOT_ACTIONS.flat_map { |controller, actions| actions.map { |action| "#{controller}##{action}" } }
+  end
+
+  def routes_for(key)
+    controller, action = key.split("#")
+    Rails.application.routes.routes.select { |route| route.defaults[:controller] == controller && route.defaults[:action] == action }
+  end
+
+  def path_value(name)
+    case name
+    when :other_channel then @other_channel.id
+    when :other_message then @other_message.id
+    when :emoji then "👀"
+    when :unknown_path then "no/such/path"
+    else raise ArgumentError, "Unknown path value #{name.inspect}"
+    end
+  end
+
+  test "every BOT_ACTIONS action has a scenario and a route" do
+    missing = bot_actions - SCENARIOS.keys
+    assert_empty missing, "BOT_ACTIONS has actions with no scenario in #{self.class}::SCENARIOS: #{missing.join(", ")}. " \
+      "Add one that makes the action fail with a valid bot token."
+
+    stale = SCENARIOS.keys - bot_actions
+    assert_empty stale, "#{self.class}::SCENARIOS has actions that aren't in BOT_ACTIONS: #{stale.join(", ")}"
+
+    unrouted = bot_actions.select { |key| routes_for(key).empty? }
+    assert_empty unrouted, "BOT_ACTIONS has actions no route reaches: #{unrouted.join(", ")}"
+  end
+
+  test "every BOT_ACTIONS route fails in the bot error shape with the bot headers" do
+    problems = []
+
+    (bot_actions & SCENARIOS.keys).each do |key|
+      scenario = SCENARIOS.fetch(key)
+      path_params = (scenario[:path] || {}).transform_values { |name| path_value(name) }
+
+      routes_for(key).each do |route|
+        path = route.format(path_params)
+        # match ... via: :all has no verb
+        verb = route.verb.presence&.downcase || "get"
+        headers = { "Authorization" => "Bearer #{@bot.token}" }
+        options = { headers: headers }
+        options[:params] = scenario[:params] if scenario[:params]
+        options[:as] = :json unless scenario[:json] == false
+
+        send(verb, path, **options)
+        label = "#{key} (#{verb.upcase} #{path})"
+        problems.concat(contract_problems(label, scenario[:status], key))
+      end
+    end
+
+    assert_empty problems, "Bot API contract broken:\n#{problems.join("\n")}"
+  end
+
+  private
+
+  def contract_problems(label, status, key)
+    problems = []
+    expected = Rack::Utils.status_code(status)
+    problems << "#{label}: status #{response.status}, expected #{expected}" unless response.status == expected
+    problems << "#{label}: Content-Type #{response.media_type.inspect}, expected application/json" unless response.media_type == "application/json"
+
+    body = (JSON.parse(response.body) rescue nil)
+    unless body.is_a?(Hash) && body.keys.sort == %w[errors success] && body["success"] == false &&
+        body["errors"].is_a?(Array) && body["errors"].any? && body["errors"].all?(String)
+      problems << "#{label}: body #{response.body}, expected {\"success\":false,\"errors\":[String,...]} and nothing else"
+    end
+
+    problems << "#{label}: no X-Request-Id" if response.headers["X-Request-Id"].blank?
+
+    write = Api::V1::BaseController::BOT_WRITE_ACTIONS.fetch(key.split("#").first, []).include?(key.split("#").last)
+    limit = write ? Api::V1::BaseController::BOT_WRITE_LIMIT : Api::V1::BaseController::BOT_READ_LIMIT
+    problems << "#{label}: X-RateLimit-Limit #{response.headers["X-RateLimit-Limit"].inspect}, expected #{limit}" unless response.headers["X-RateLimit-Limit"] == limit.to_s
+    %w[X-RateLimit-Remaining X-RateLimit-Reset].each do |header|
+      problems << "#{label}: no #{header}" unless response.headers[header].to_s.match?(/\A\d+\z/)
+    end
+    problems
+  end
+end
