@@ -48,6 +48,8 @@ class MessagePresenter
     # So a bot knows when to read the thread (PCORE-329): only replies that
     # aren't deleted count, and last_reply_id is the newest one's id
     result.merge!(thread_summary) if viewer&.bot?
+    # The files in the message (PCORE-345), with where the bot downloads them
+    result[:attachments] = attachments_attributes if viewer&.bot?
     result
   end
 
@@ -97,6 +99,25 @@ class MessagePresenter
   def thread_summary
     summaries = options.fetch(:thread_summaries) { Message.thread_summaries([ message ]) }
     summaries.fetch(message.id, { reply_count: 0, last_reply_id: nil })
+  end
+
+  # The organization files the message embeds, in the order they were added:
+  # a bot's or a person's alike. Other embeds (custom emoji, mentions) aren't
+  # files.
+  def attachments_attributes
+    return [] if message.deleted?
+
+    message.content.embeds.sort_by(&:id).map(&:blob)
+      .select { |blob| blob.key.start_with?("organizations/#{organization&.id}/files/") }
+      .map do |blob|
+        {
+          id: blob.id,
+          filename: blob.filename.to_s,
+          content_type: blob.content_type,
+          byte_size: blob.byte_size,
+          download_path: "/api/v1/channels/#{message.channel_id}/messages/#{message.id}/attachments/#{blob.id}"
+        }
+      end
   end
 
   # From preloaded mentions when there are some

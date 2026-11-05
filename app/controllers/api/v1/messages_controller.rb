@@ -6,6 +6,8 @@ module Api
 
       # The "action" a reaction request may ask for, and what it answers (PCORE-337)
       REACTION_ACTIONS = { "add" => "added", "remove" => "removed" }.freeze
+      # Files a bot may send with one message or reply (PCORE-345)
+      MAX_FILES_PER_MESSAGE = 10
 
       before_action :require_login
       before_action :require_organization
@@ -81,12 +83,17 @@ module Api
       end
 
       def create
+        files = message_files
+        return render_file_errors(files) if files.is_a?(String)
+
+        blobs = upload_message_files(files)
         message = MessageCreationService.create(
-          params: message_params,
+          params: message_params_with_files(blobs),
           user: current_user,
           channel: @channel,
           organization: current_organization
         )
+        blobs.each(&:purge) unless message.persisted?
 
         if message.persisted?
           render json: {
@@ -322,7 +329,11 @@ module Api
         # A deleted root can't take new replies; its existing replies stay readable
         return not_found if root_message.deleted?
 
-        message = Message.new(message_params)
+        files = message_files
+        return render_file_errors(files) if files.is_a?(String)
+
+        blobs = upload_message_files(files)
+        message = Message.new(message_params_with_files(blobs))
         # "Also send to #channel" (PCORE-230), only when replying
         message.also_in_channel = ActiveModel::Type::Boolean.new.cast(params.dig(:message, :also_in_channel)) || false
         result = ThreadReplyService.create(
@@ -332,6 +343,7 @@ module Api
           root_message: root_message,
           organization: current_organization
         )
+        blobs.each(&:purge) unless result.success
 
         if result.success
           # Get thread participation state for the current user to update UI
@@ -352,6 +364,21 @@ module Api
           forbidden = [ "No access", Channel::ONLY_OWNERS_CAN_POST_ERROR, Channel::READ_ONLY_ERROR ].include?(result.error)
           render json: { errors: errors }, status: forbidden ? :forbidden : :unprocessable_entity
         end
+      end
+
+      # A file in a message (PCORE-345), downloaded with a bot token. Only the
+      # files the message embeds, so reading one takes what reading the
+      # message does: being in the channel.
+      def attachment
+        message = @channel.messages.not_deleted.find(params[:id])
+        blob = message.content.embeds.map(&:blob).find { |embed| embed.id.to_s == params[:attachment_id].to_s }
+        return not_found unless blob
+
+        # Anything a browser could run is sent as binary, as UploadsController does
+        type = ActiveStorage.content_types_to_serve_as_binary.include?(blob.content_type) ?
+          ActiveStorage.binary_content_type : blob.content_type
+        send_data blob.service.download(PresignedUrlService.storage_key_for(blob)),
+          filename: blob.filename.to_s, type: type, disposition: :attachment
       end
 
       def mark_read
@@ -461,6 +488,54 @@ module Api
         params.require(:message).permit(:content)
       end
 
+      # A bot's files (PCORE-345): multipart files[] (or one file), checked
+      # before anything is stored. Returns the files, or the error as a string.
+      def message_files
+        return [] unless current_bot && params.key?(:files)
+
+        files = params[:files].is_a?(ActionDispatch::Http::UploadedFile) ? [ params[:files] ] : params[:files]
+        unless files.is_a?(Array) && files.all?(ActionDispatch::Http::UploadedFile)
+          return "files must be file uploads in a multipart/form-data request"
+        end
+        return "At most #{MAX_FILES_PER_MESSAGE} files per message" if files.size > MAX_FILES_PER_MESSAGE
+
+        too_large = files.find { |file| OrganizationFileUpload.too_large?(file) }
+        return "#{too_large.original_filename}: #{OrganizationFileUpload.too_large_error}" if too_large
+
+        files
+      end
+
+      def render_file_errors(error)
+        render json: { errors: [ error ] }, status: :unprocessable_entity
+      end
+
+      # Stored the way the composer stores them; if one fails, the ones
+      # before it go too
+      def upload_message_files(files)
+        blobs = []
+        files.each do |file|
+          blobs << OrganizationFileUpload.call(file: file, organization: current_organization, user: current_user)
+        end
+        blobs
+      rescue StandardError
+        blobs.each(&:purge)
+        raise
+      end
+
+      # The files go after the text, embedded as the composer embeds them, so
+      # the message renders like one a person posted with the same files.
+      # With files, the text is optional.
+      def message_params_with_files(blobs)
+        return message_params if blobs.empty?
+
+        content = params[:message].is_a?(ActionController::Parameters) ? message_params[:content].to_s : ""
+        attachments = blobs.map do |blob|
+          url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)&.dig(:url)
+          ActionText::Attachment.from_attachable(blob, url: url).to_html
+        end
+        { content: content + attachments.join }
+      end
+
       # An edit replaces the content, so leaving it out (or sending a list or
       # an object, which permit drops) is blank content, not a no-op 200
       def message_edit_params
@@ -477,8 +552,8 @@ module Api
         scope = scope.with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
-        # For mentions_bot (PCORE-296)
-        current_bot ? scope.includes(:mentions) : scope
+        # For mentions_bot (PCORE-296) and attachments (PCORE-345)
+        current_bot ? scope.includes(:mentions, rich_text_content: { embeds_attachments: :blob }) : scope
       end
 
       def messages_json(messages)

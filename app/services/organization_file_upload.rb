@@ -1,0 +1,70 @@
+require "digest"
+
+# Stores a file a message will embed, at organizations/{organization_id}/files/{random_id}.
+# The composer's upload (FilesController#create) and a bot's message with
+# files (PCORE-345) both come through here, so they share the key, the size
+# limit and the storage.
+class OrganizationFileUpload
+  class TooLarge < StandardError; end
+
+  def self.too_large?(file)
+    file.size > ApplicationConstants::MAX_FILE_SIZE
+  end
+
+  def self.too_large_error
+    "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB"
+  end
+
+  # @return [ActiveStorage::Blob]
+  def self.call(file:, organization:, user:)
+    raise TooLarge, too_large_error if too_large?(file)
+
+    # This key is stored in the database. When uploading to R2, we strip the
+    # "organizations/" prefix because the Worker expects keys without it.
+    file_extension = File.extname(file.original_filename)
+    random_id = SecureRandom.alphanumeric(28)
+    storage_key = "organizations/#{organization.id}/files/#{random_id}#{file_extension}"
+
+    # Calculate file metadata
+    file.rewind if file.respond_to?(:rewind)
+    checksum = Digest::MD5.base64digest(file.read)
+    file.rewind if file.respond_to?(:rewind)
+
+    # Create blob with custom key. Marked as identified and analyzed: both would
+    # download it by the database key, which isn't where R2 stores it (see below).
+    # Embedding it in a message would then fail to save, or queue an AnalyzeJob
+    # that can only fail. The uploader is recorded so only they may delete it
+    # while it's still a pending upload.
+    blob = ActiveStorage::Blob.new(
+      filename: file.original_filename,
+      content_type: file.content_type,
+      byte_size: file.size,
+      checksum: checksum,
+      metadata: { identified: true, analyzed: true, uploaded_by_id: user.id },
+      service_name: Rails.application.config.active_storage.service.to_s
+    )
+
+    # Save blob (auto-generates key)
+    blob.save!
+
+    # Update key to our custom value
+    blob.update_column(:key, storage_key)
+    blob.reload
+
+    # Upload file to R2
+    # Note: The Worker strips "organizations/" prefix when fetching from R2,
+    # so we need to upload with the key without that prefix
+    file.rewind if file.respond_to?(:rewind)
+    r2_key = blob.key.sub(%r{^organizations/}, "")
+    Rails.logger.info "Attempting to upload file to service: #{blob.service_name}, database key: #{blob.key}, R2 key: #{r2_key}"
+    # Temporarily update the key for upload, then restore it
+    original_key = blob.key
+    blob.update_column(:key, r2_key)
+    blob.upload(file)
+    blob.update_column(:key, original_key)
+    blob.reload
+    Rails.logger.info "File uploaded successfully to R2 with key: #{r2_key}, database key restored to: #{blob.key}"
+
+    blob
+  end
+end

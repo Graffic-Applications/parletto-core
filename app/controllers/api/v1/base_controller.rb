@@ -20,8 +20,9 @@ module Api
         "api/v1/channels" => %w[index show members leave],
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
-        # search (PCORE-336) finds messages by text in one channel
-        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction],
+        # search (PCORE-336) finds messages by text in one channel;
+        # attachment (PCORE-345) downloads a file in a message
+        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment],
         # Pins (PCORE-344) in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
@@ -217,7 +218,7 @@ module Api
         # The key is hashed so any characters fit; the fingerprint tells a
         # retry from a different request under the same key
         cache_key = "idempotency:api/v1/bots:#{current_bot.id}:#{Digest::SHA256.hexdigest(idempotency_key)}"
-        fingerprint = Digest::SHA256.hexdigest([ request.method, request.path, request.raw_post ].join("\n"))
+        fingerprint = Digest::SHA256.hexdigest([ request.method, request.path, idempotency_body ].join("\n"))
         claim = { fingerprint: fingerprint, status: nil, body: nil }
 
         until Rails.cache.write(cache_key, claim, unless_exist: true, expires_in: IDEMPOTENCY_CLAIM_WINDOW)
@@ -251,6 +252,25 @@ module Api
           Rails.cache.delete(cache_key)
         else
           Rails.cache.write(cache_key, claim.merge(status: response.status, body: response.body), expires_in: IDEMPOTENCY_WINDOW)
+        end
+      end
+
+      # A multipart body's boundary changes with every send (curl picks a
+      # random one), so a retry of a bot's files (PCORE-345) is told by its
+      # fields and each file's name, type and digest instead
+      def idempotency_body
+        return request.raw_post unless request.media_type == "multipart/form-data"
+
+        idempotency_value(request.request_parameters).to_json
+      end
+
+      def idempotency_value(value)
+        case value
+        when ActionDispatch::Http::UploadedFile
+          [ value.original_filename, value.content_type, Digest::SHA256.file(value.path).hexdigest ]
+        when Hash then value.to_h.sort.map { |key, item| [ key, idempotency_value(item) ] }
+        when Array then value.map { |item| idempotency_value(item) }
+        else value
         end
       end
 
