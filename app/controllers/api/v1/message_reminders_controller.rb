@@ -6,6 +6,8 @@ module Api
     # time (in 20 minutes, 1 hour, 3 hours, or tomorrow at 9 AM in its own
     # time zone) and DeliverMessageRemindersJob sends it then. The list shows
     # pending reminders for messages the user can still read, soonest first.
+    # Bots (PCORE-372) use it too, in the channels and DMs they are in; theirs
+    # come back fired in BotEventsController.
     class MessageRemindersController < BaseController
       include ChannelSummaries
 

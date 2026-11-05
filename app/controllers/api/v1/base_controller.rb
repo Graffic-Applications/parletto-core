@@ -59,6 +59,9 @@ module Api
         # Saved messages (PCORE-370) in channels and DMs the bot is in, its
         # own and private to it, as a member's Saved list
         "api/v1/saved_messages" => %w[index create destroy],
+        # "Remind me" (PCORE-372) on messages in channels and DMs the bot is
+        # in, its own reminders only; a fired one comes back in bot_events
+        "api/v1/message_reminders" => %w[index create destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -70,6 +73,7 @@ module Api
       # rate limits.
       IDEMPOTENT_ACTIONS = {
         "api/v1/message_forwards" => %w[create],
+        "api/v1/message_reminders" => %w[create],
         "api/v1/messages" => %w[create replies reactions],
         "api/v1/pins" => %w[create],
         "api/v1/polls" => %w[create vote],
@@ -110,6 +114,7 @@ module Api
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read],
         "api/v1/message_forwards" => %w[create],
+        "api/v1/message_reminders" => %w[create destroy],
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],

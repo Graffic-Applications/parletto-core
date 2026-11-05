@@ -330,7 +330,7 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
-To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, and with `reactions_after` the [reactions](#reactions) list.
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, and with `reminders_after` the [reminders](#reminders) list.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -348,7 +348,8 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "newest_id": 43,
   "edits_cursor": "2026-11-04T10:15:02.481920Z_0",
   "deletions_cursor": "2026-11-04T10:15:02.481920Z_0",
-  "reactions_cursor": 118
+  "reactions_cursor": 118,
+  "reminders_cursor": "2026-11-04T10:15:02.481920Z_0"
 }
 ```
 
@@ -414,6 +415,27 @@ With `reactions_after`, the answer lists, after the new messages and edits, up t
 - A reaction doesn't move `after_id`: `newest_id` is `null` when a page has only reactions. `has_more` is `true` when new messages, edits or reactions remain.
 - The first `reactions_cursor`, from a poll without `reactions_after`, starts at the newest reaction so far, so older ones never come back. `reactions_after=0` lists every reaction logged since this feature shipped. Without `reactions_after` there are no reaction events.
 - `reactions_after` that isn't a whole number is a `400` `["reactions_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; a message's current reactions are in [the message](#read-one-message).
+
+##### Reminders
+
+When one of the bot's own [reminders](#set-a-reminder) fires, the feed tells it, so an agent follows up on an instruction when it said it would. Every answer has `reminders_cursor`, an opaque string like `edits_cursor`. Pass it back as `reminders_after` with the next poll, next to `after_id` (and the other cursors the bot uses), and keep the new `reminders_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&reminders_after=$REMINDERS_CURSOR"
+```
+
+With `reminders_after`, the answer lists, after the other events, up to 20 (or `limit`) of the bot's reminders that fired after that cursor, in the order they fired:
+
+```json
+{ "event": "reminder", "id": 7, "message_id": 40, "channel_id": 1, "thread_root_id": null, "remind_at": "2026-11-05T11:00:00Z", "fired_at": "2026-11-05T11:00:01.204518Z" }
+```
+
+- `id` is the reminder's, `message_id` the message it was set on, a top-level one or a reply (`thread_root_id`). [Read the message](#read-one-message) for what it says now.
+- A reminder fires at `remind_at`, or a little after: `fired_at` is when it did. Each comes back once. A reminder doesn't move `after_id`: `newest_id` is `null` when a page has only reminders, and `has_more` is `true` while any kind of event remains.
+- A reminder on a message that was deleted, or in a channel the bot left by then, never fires and never comes back.
+- The first `reminders_cursor`, from a poll without `reminders_after`, starts at that moment, so reminders that fired before it never come back. Without `reminders_after` there are no reminder events. Start polling with it before the first reminder is due.
+- A malformed `reminders_after` is a `400` `["reminders_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; reminders that haven't fired yet are in `GET /api/v1/message_reminders`.
 
 ### Read one message
 
@@ -644,7 +666,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message) and [saves](#save-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message), [saves](#save-a-message) and [reminders](#set-a-reminder). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -1098,6 +1120,41 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Saving and unsaving are [writes](#rate-limits); the list is a read.
 - Saves in a channel the bot left, deleted messages and deleted channels drop out of the list. Another organization's messages are never listed.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`.
+
+### Set a reminder
+
+A bot can set a "remind me" reminder on a message or thread reply in a channel or DM it is in, as a person does from a message's menu, for example to check on a deploy an hour after it was asked for. When it fires, the bot gets a [`reminder` event](#reminders) in its feed. Reminders are private to the bot: nobody else sees them, and people's own reminders stay out of its list.
+
+`POST /api/v1/messages/:message_id/reminders` with `remind_at`, an ISO 8601 time, sets one:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -d '{"remind_at": "2026-11-05T11:00:00Z"}' \
+  "$PARLETTO_URL/api/v1/messages/$MESSAGE_ID/reminders"
+```
+
+```json
+{
+  "success": true,
+  "reminder": {
+    "id": 7,
+    "message_id": 40,
+    "channel_id": 1,
+    "thread_root_id": null,
+    "organization_id": 1,
+    "remind_at": "2026-11-05T11:00:00Z",
+    "channel": { "id": 1, "name": "ops", "kind": "public_channel" },
+    "message": { "id": 40, "excerpt": "Deploy v1.2 and tell me how it went", "created_at": "2026-11-05T09:58:00Z", "user": { "id": 3, "name": "Ada" } }
+  }
+}
+```
+
+- It answers `201`. `remind_at` must be in the future and at most 7 days ahead; otherwise, or when it is missing or not a time, the answer is a `422`.
+- Each request sets a new reminder, also on a message that already has one. Send an [`Idempotency-Key`](#retries) so a retry doesn't set two.
+- `GET /api/v1/message_reminders` lists the bot's reminders that haven't fired yet, soonest first, up to 100, as `{ "success": true, "reminders": [ … ] }`. A DM's `channel.name` is the person's name, and its `kind` is `direct_message`.
+- `DELETE /api/v1/message_reminders/:id` cancels one that hasn't fired and answers `{ "success": true }`. A reminder that already fired, or isn't the bot's, is a `404`.
+- Setting and cancelling are [writes](#rate-limits); the list is a read.
+- A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
 
 ### Leave a channel
 
