@@ -25,6 +25,8 @@ module Api
         "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment],
         # Pins (PCORE-344) in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
+        # Bookmarks (PCORE-355) in a channel the bot is in, as for any member
+        "api/v1/channel_bookmarks" => %w[index create update destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -69,6 +71,7 @@ module Api
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
         "api/v1/channels" => %w[leave],
+        "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction],
         "api/v1/pins" => %w[create destroy]
       }.freeze

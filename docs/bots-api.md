@@ -695,6 +695,49 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - To replace a status message, pin the new one, then unpin the old one.
 - A deleted message, a message from another channel and a channel the bot isn't in are a `404`.
 
+### Bookmarks
+
+A bot can list, add, edit and remove the bookmarks in the bar under the channel header of a channel or DM it is in, its own or anyone's, as any member can. Members see the change right away. Use it to keep the project's links, such as the open PR or a dashboard, one click away.
+
+`POST /api/v1/channels/:channel_id/bookmarks` with a `title` and an http or https `url` adds one at the end of the bar, and answers `201`:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "PR #42", "url": "https://github.com/acme/app/pull/42"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/bookmarks"
+```
+
+```json
+{
+  "success": true,
+  "bookmark": {
+    "id": 7,
+    "channel_id": 2,
+    "title": "PR #42",
+    "url": "https://github.com/acme/app/pull/42",
+    "position": 0,
+    "created_at": "2026-11-05T10:12:03Z",
+    "created_by": { "id": 5, "name": "Project bot" }
+  }
+}
+```
+
+`PATCH /api/v1/channels/:channel_id/bookmarks/:id` with a new `title`, `url` or both edits it, for example to point at the next PR, and answers with the bookmark in the same shape:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "PR #43", "url": "https://github.com/acme/app/pull/43"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/bookmarks/$BOOKMARK_ID"
+```
+
+- `GET /api/v1/channels/:channel_id/bookmarks` lists them in bar order as `{ "success": true, "bookmarks": [ … ] }`. It is a read; adding, editing and removing are [writes](#rate-limits).
+- `DELETE /api/v1/channels/:channel_id/bookmarks/:id` removes one and answers `{ "success": true }`.
+- A title over 80 characters, a URL that isn't http or https, or a 51st bookmark in the channel is a `422`.
+- An archived channel's bookmarks can be listed but not changed: that is a `403` with `{"success":false,"errors":["This channel is archived, so its bookmarks can't be changed"]}`.
+- A channel the bot isn't in, another organization's channel and a bookmark from another channel are a `404`.
+
 ### Leave a channel
 
 `DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
