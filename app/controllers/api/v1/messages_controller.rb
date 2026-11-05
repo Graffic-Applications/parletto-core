@@ -449,7 +449,9 @@ module Api
       def edit_history
         message = @channel.messages.find(params[:id])
 
-        # Like show: only the author and organization owners may read a deleted message
+        # Like show: only the author and organization owners may read a
+        # deleted message; for a bot (PCORE-358) it is gone, even its own
+        return not_found if current_bot && message.deleted?
         if message.deleted? && !(message.user_id == current_user.id || current_user.owner_of?(current_organization))
           return not_found
         end

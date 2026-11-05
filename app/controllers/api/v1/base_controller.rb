@@ -21,8 +21,9 @@ module Api
         # show and thread (PCORE-298) let a bot catch up one thread;
         # destroy_reaction (PCORE-318) removes only the bot's own reaction;
         # search (PCORE-336) finds messages by text in one channel;
-        # attachment (PCORE-345) downloads a file in a message
-        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment],
+        # attachment (PCORE-345) downloads a file in a message;
+        # edit_history (PCORE-358) shows what an edited message said before
+        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history],
         # Pins (PCORE-344) in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks (PCORE-355) in a channel the bot is in, as for any member

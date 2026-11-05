@@ -206,4 +206,48 @@ class BotMessageEditsTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
   end
+
+  # PCORE-358: what an edited instruction said before, as a person sees it
+  test "a bot reads the edit history of a person's message, as the person does" do
+    log_in_as @member
+    patch message_path(@person_message), params: { message: { content: "<div>Deploying today?</div>" } }, as: :json
+    assert_response :success
+    patch message_path(@person_message), params: { message: { content: "<div>Deploying tomorrow?</div>" } }, as: :json
+    assert_response :success
+    get "#{message_path(@person_message)}/edit_history", as: :json
+    assert_response :success
+    person_body = response.parsed_body
+
+    get "#{message_path(@person_message)}/edit_history", headers: auth, as: :json
+
+    assert_response :success
+    assert_equal person_body, response.parsed_body
+    assert_equal "Deploying tomorrow?", Nokogiri::HTML(response.parsed_body["current_version"]["content"]).text.strip
+    assert_equal [ "Deploying today?", "Deploying?" ],
+      response.parsed_body["edits"].map { |e| Nokogiri::HTML(e["content"]).text.strip }
+    assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+  end
+
+  test "a bot's edit history read is a 404 for a channel it isn't in or a deleted message" do
+    other_message = @other_channel.messages.create!(user: @member, content: "<div>Elsewhere</div>")
+    other_message.update!(content: "<div>Elsewhere, edited</div>")
+
+    get "#{message_path(other_message, @other_channel)}/edit_history", headers: auth, as: :json
+    assert_response :not_found
+    assert_equal({ "success" => false, "errors" => [ "Resource not found" ] }, response.parsed_body)
+
+    # Nor through a channel the bot is in
+    get "#{message_path(other_message)}/edit_history", headers: auth, as: :json
+    assert_response :not_found
+
+    # A deleted message is gone for the bot, even its own
+    edit @bot_message, "<div>Shipped</div>"
+    assert_response :success
+    [ @person_message, @bot_message ].each { |message| message.update!(deleted_at: Time.current) }
+    [ @person_message, @bot_message ].each do |message|
+      get "#{message_path(message)}/edit_history", headers: auth, as: :json
+      assert_response :not_found
+      assert_equal [ "Resource not found" ], response.parsed_body["errors"]
+    end
+  end
 end
