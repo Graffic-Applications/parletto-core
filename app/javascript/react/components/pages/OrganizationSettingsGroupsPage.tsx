@@ -176,7 +176,10 @@ const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
               className={`${inputClass} mb-2`}
               placeholder="Filter members"
             />
-            <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
+            <div
+              aria-label="People and bots in the group"
+              className="max-h-56 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100"
+            >
               {shownMembers.length === 0 ? (
                 <p className="px-3 py-2 text-sm text-gray-500">No members found</p>
               ) : (

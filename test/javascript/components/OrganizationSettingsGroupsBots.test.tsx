@@ -81,7 +81,7 @@ describe("OrganizationSettingsGroupsPage with bots", () => {
   });
 
   const rows = () =>
-    Array.from(document.querySelectorAll('[role="dialog"] fieldset label')) as HTMLLabelElement[];
+    Array.from(document.querySelectorAll('[aria-label="People and bots in the group"] label')) as HTMLLabelElement[];
 
   const openEditor = async () => {
     const edit = document.querySelector('button[aria-label="Edit @ops"]') as HTMLButtonElement;
