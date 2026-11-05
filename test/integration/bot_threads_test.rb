@@ -1,0 +1,142 @@
+require "test_helper"
+
+# PCORE-366: with a bot token, GET /api/v1/threads lists the threads the bot
+# started or replied to, in channels and DMs it is still in, with the JSON and
+# new reply counts a member gets. The organization comes from the token.
+class BotThreadsTest < ActionDispatch::IntegrationTest
+  def setup
+    @created_objects = []
+    @user = create_user("bot-threads-owner@example.com", "Olive Owner")
+    @organization = create_organization("Bot Threads Org")
+    @member = create_user("bot-threads-member@example.com", "Mia Member")
+    OrganizationMembership.create!(user: @member, organization: @organization, role: "member")
+    @channel = create_channel("bot-threads-room")
+    @other_channel = create_channel("bot-threads-other")
+    [ @user, @member ].each do |user|
+      user.ensure_membership_in(@channel)
+      user.ensure_membership_in(@other_channel)
+    end
+
+    @bot = Bot.build_for(organization: @organization, created_by: @user, name: "Ticket bot")
+    @bot.save!
+    @token = @bot.token
+    @bot.user.ensure_membership_in(@channel)
+    @bot.user.ensure_membership_in(@other_channel)
+  end
+
+  def auth
+    { "Authorization" => "Bearer #{@token}" }
+  end
+
+  def root_in(channel, text, user: @member, at: 2.hours.ago)
+    travel_to(at) do
+      MessageCreationService.create(params: { content: "<div>#{text}</div>" }, user: user, channel: channel,
+        organization: channel.organization).tap { |message| assert message.persisted?, message.errors.full_messages.inspect }
+    end
+  end
+
+  def reply(root, text, user: @member, at: Time.current)
+    travel_to(at) do
+      message = Message.new(content: "<div>#{text}</div>")
+      result = ThreadReplyService.create(message: message, user: user, channel: root.channel,
+        root_message: root, organization: root.channel.organization)
+      assert result.success, result.errors.inspect
+      message
+    end
+  end
+
+  # The bot replies through the API, as an agent does
+  def bot_reply(root, text)
+    post "/api/v1/channels/#{root.channel_id}/messages/#{root.id}/replies",
+      params: { message: { content: "<div>#{text}</div>" } }, headers: auth, as: :json
+    assert_response :success
+    Message.find(response.parsed_body["message"]["id"])
+  end
+
+  def bot_threads
+    get "/api/v1/threads", headers: auth, as: :json
+    assert_response :success
+    response.parsed_body
+  end
+
+  def listed_root_ids
+    bot_threads["threads"].map { |thread| thread["root"]["id"] }
+  end
+
+  test "a bot lists the threads it replied to and started, newest reply first, as a member sees them" do
+    ticket = root_in(@channel, "Ticket: the deploy is stuck")
+    bot_answer = bot_reply(ticket, "Looking into it")
+    started = root_in(@other_channel, "Nightly report", user: @bot.user, at: 3.hours.ago)
+    reply(started, "Thanks", at: 1.hour.ago)
+    untouched = root_in(@channel, "Not the bot's thread")
+    reply(untouched, "Someone else's reply")
+
+    body = bot_threads
+    assert_equal [ ticket.id, started.id ], body["threads"].map { |thread| thread["root"]["id"] }
+    assert_equal false, body["has_more"]
+    assert_equal 1, body["page"]
+
+    listed = body["threads"].first
+    assert_equal({ "id" => @member.id, "name" => "Mia Member" }, listed["root"]["user"])
+    assert_equal bot_answer.id, listed["last_reply"]["id"]
+    assert_equal({ "id" => @bot.user_id, "name" => "Ticket bot" }, listed["last_reply"]["user"])
+    assert_equal "Looking into it", listed["last_reply"]["excerpt"]
+    assert_equal 1, listed["reply_count"]
+    assert_equal 0, listed["new_reply_count"]
+    assert_equal @channel.id, listed["channel"]["id"]
+    assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+
+    # The same JSON a member gets for the same thread
+    log_in_as @member
+    get "/api/v1/threads", as: :json
+    member_view = response.parsed_body["threads"].find { |thread| thread["root"]["id"] == ticket.id }
+    assert_equal member_view.except("new_reply_count"), listed.except("new_reply_count")
+  end
+
+  test "a person's replies after the bot's count as new replies for the bot" do
+    ticket = root_in(@channel, "Ticket: flaky test")
+    bot_reply(ticket, "Which one?")
+    reply(ticket, "The login one", at: 1.minute.from_now)
+    last = reply(ticket, "It fails on CI", at: 2.minutes.from_now)
+
+    listed = bot_threads["threads"].sole
+    assert_equal 3, listed["reply_count"]
+    assert_equal 2, listed["new_reply_count"]
+    assert_equal last.id, listed["last_reply"]["id"]
+  end
+
+  test "a channel the bot left drops out" do
+    stays = root_in(@channel, "Stays")
+    bot_reply(stays, "Here")
+    leaves = root_in(@other_channel, "Goes")
+    bot_reply(leaves, "Here too")
+    assert_equal [ leaves.id, stays.id ], listed_root_ids
+
+    delete "/api/v1/channels/#{@other_channel.id}/leave", headers: auth, as: :json
+    assert_response :success
+
+    assert_equal [ stays.id ], listed_root_ids
+  end
+
+  test "another organization's threads never appear" do
+    mine = root_in(@channel, "Ours")
+    bot_reply(mine, "On it")
+
+    other_owner = create_user("bot-threads-elsewhere@example.com", "Elsa Elsewhere")
+    other_org = Organization.create!(name: "Bot Threads Elsewhere")
+    OrganizationMembership.create!(user: other_owner, organization: other_org, role: "owner")
+    foreign = Channel.create!(name: "elsewhere-room", organization: other_org, created_by: other_owner)
+    other_owner.ensure_membership_in(foreign)
+    # Even with a membership there, the bot's token is for its own organization
+    @bot.user.ensure_membership_in(foreign)
+    foreign_root = root_in(foreign, "Theirs", user: other_owner)
+    reply(foreign_root, "A reply from the bot's user", user: @bot.user)
+
+    assert_equal [ mine.id ], listed_root_ids
+  end
+
+  test "the sidebar's unread count stays people-only" do
+    get "/api/v1/threads/unread", headers: auth, as: :json
+    assert_response :forbidden
+  end
+end
