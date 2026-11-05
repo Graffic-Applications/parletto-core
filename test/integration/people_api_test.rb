@@ -85,6 +85,58 @@ class PeopleApiTest < ActionDispatch::IntegrationTest
     assert_not second["has_more"]
   end
 
+  # PCORE-349
+  test "the organization's active bots are listed by name, with no email, title or time zone" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Ledger bot")
+    bot.save!
+    revoked = Bot.build_for(organization: @organization, created_by: @user, name: "Old bot")
+    revoked.save!
+    revoked.revoke!
+    other_org = Organization.find_by!(name: "People Api Other Org")
+    Bot.build_for(organization: other_org, created_by: @outsider, name: "Foreign bot").save!
+
+    log_in_as @user
+    body = list
+
+    assert_equal [ "carl Colleague", "Ledger bot", "Mia Member", "Olive Owner" ], body["people"].map { |p| p["name"] }
+    entry = body["people"].find { |p| p["id"] == bot.user_id }
+    assert_equal({ "id" => bot.user_id, "name" => "Ledger bot", "bot" => true, "can_message" => false, "photo_url" => nil }, entry)
+    assert_not_includes response.body, "bots.parletto.invalid"
+    assert_not_includes response.body, "Old bot"
+    assert_not_includes response.body, "Foreign bot"
+    body["people"].reject { |p| p["bot"] }.each { |person| assert_not person.key?("bot"), person.inspect }
+  end
+
+  test "a bot is messageable once it shares a channel with you, and search finds it by name" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Ledger bot")
+    bot.save!
+    channel = create_channel("people-api-bots")
+    [ @member, bot.user ].each { |user| user.ensure_membership_in(channel) }
+
+    log_in_as @member
+    assert_equal [ bot.user_id ], list(q: "LEDGER")["people"].map { |p| p["id"] }
+    assert_equal true, list(q: "ledger")["people"].first["can_message"]
+
+    log_in_as @colleague
+    assert_equal false, list(q: "ledger")["people"].first["can_message"]
+  end
+
+  test "a guest sees only the bots they share a channel with" do
+    shared_bot = Bot.build_for(organization: @organization, created_by: @user, name: "Shared bot")
+    shared_bot.save!
+    Bot.build_for(organization: @organization, created_by: @user, name: "Hidden bot").save!
+    guest = create_user("people-api-guest@example.com", "Gus Guest")
+    OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")
+    channel = create_channel("people-api-guest-bots")
+    [ guest, @member, shared_bot.user ].each { |user| user.ensure_membership_in(channel) }
+
+    log_in_as guest
+    body = list
+
+    assert_equal [ "Gus Guest", "Mia Member", "Shared bot" ], body["people"].map { |p| p["name"] }
+    assert_equal true, body["people"].last["can_message"]
+  end
+
   test "requires login" do
     get "/api/v1/people", as: :json
 
