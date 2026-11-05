@@ -32,6 +32,9 @@ module Api
         # Voting (PCORE-357) in a poll in a channel the bot is in, as for any
         # member; creating polls stays people-only
         "api/v1/polls" => %w[vote],
+        # The organization's custom emoji (PCORE-361), to react with :name:
+        # as any member; adding and deleting them stays owner-only
+        "api/v1/custom_emojis" => %w[index],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
