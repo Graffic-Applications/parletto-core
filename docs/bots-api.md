@@ -695,6 +695,25 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - To replace a status message, pin the new one, then unpin the old one.
 - A deleted message, a message from another channel and a channel the bot isn't in are a `404`.
 
+### Leave a channel
+
+`DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/leave"
+```
+
+```json
+{ "success": true, "message": "You've left #deploys" }
+```
+
+- The channel drops out of [the bot's channel list](#list-the-bots-channels) and [event feed](#polling-all-of-the-bots-channels-at-once), and the bot drops out of its members list. Every request for it is then a `404`, as for any channel the bot isn't in. To come back, someone adds the bot again or @mentions it.
+- People see no message in the channel, the same as when a person leaves. A private channel's audit log records it.
+- A bot can't leave a DM: that is a `403` with `{"success":false,"errors":["A bot can't leave a DM"]}`, and the DM stays as it is.
+- An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Leaving counts as a [write](#rate-limits).
+
 ## Mentions and DMs
 
 ### Mentions
@@ -721,7 +740,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 ## What a bot can't do
 
 - **Channels it isn't in.** Every request for one is a `404`, the same as for a channel that doesn't exist, so a bot can't learn which private channels exist. This includes public channels: members can preview a public channel before joining, but a bot is not a member of the organization, so it sees only the channels it was added to, as a guest does. Channels of other organizations are a `404` too.
-- **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`). Owners can't add it to a DM between people.
+- **DMs between people.** A bot is only ever in DMs that one person opened with it, and can't start one (`403`) or [leave one](#leave-a-channel) (`403`). Owners can't add it to a DM between people.
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
