@@ -29,6 +29,10 @@ class Message < ApplicationRecord
   validate :content_presence_and_length
   validate :attachments_finished_uploading
 
+  # Whitespace around the text, including the no-break and zero-width spaces
+  # String#strip keeps, so content of only those is blank (PCORE-328)
+  BLANK_TEXT_EDGES = /\A[[:space:]​-‍⁠﻿]+|[[:space:]​-‍⁠﻿]+\z/
+
   def has_attachments?
     html = get_html_content
     return false if html.blank?
@@ -306,7 +310,7 @@ class Message < ApplicationRecord
 
   def extract_plain_text_from_nokogiri(html)
     doc = Nokogiri::HTML::DocumentFragment.parse(html)
-    doc.text.to_s.strip
+    doc.text.to_s.gsub(BLANK_TEXT_EDGES, "")
   rescue StandardError
     nil
   end
@@ -314,7 +318,7 @@ class Message < ApplicationRecord
   def extract_plain_text_from_action_text
     return nil unless content.respond_to?(:to_plain_text)
 
-    content.to_plain_text.to_s.strip
+    content.to_plain_text.to_s.gsub(BLANK_TEXT_EDGES, "")
   rescue StandardError
     nil
   end
