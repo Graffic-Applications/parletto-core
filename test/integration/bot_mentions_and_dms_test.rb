@@ -101,17 +101,10 @@ class BotMentionsAndDmsTest < ActionDispatch::IntegrationTest
     assert event["mentions_bot"]
   end
 
-  test "a bot outside the channel, or revoked, is not mentioned" do
-    other = Bot.build_for(organization: @organization, created_by: @user, name: "Other agent")
-    other.save!
-    other.user.ensure_membership_in(@other_channel)
-
+  # A bot outside the channel is added by the mention (PCORE-333), see
+  # MentionAddsMembersTest
+  test "a revoked bot is not mentioned" do
     log_in_as @member
-    post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: mention("Other agent") } }, as: :json
-    assert_response :success
-    assert_empty Message.find(response.parsed_body["message"]["id"]).mentions
-    assert_not other.user.channel_memberships.exists?(channel: @channel)
-
     @bot.revoke!
     post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: mention("Spar agent") } }, as: :json
     assert_response :success

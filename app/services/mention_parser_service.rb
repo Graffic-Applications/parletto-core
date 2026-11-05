@@ -187,25 +187,40 @@ class MentionParserService
     end
   end
 
-  # Step 2: Resolve usernames to User objects. A mention doesn't pull a
-  # guest into a channel they weren't added to (PCORE-252), so guests outside
-  # the channel are left out.
+  # Step 2: Resolve usernames to User objects. Someone outside the channel
+  # is mentioned, and added, only if the sender may add members to it
+  # (PCORE-333), so a DM or a private channel never pulls anyone in for a
+  # plain member. A mention doesn't pull a guest into a channel they weren't
+  # added to either (PCORE-252).
   def resolve_users(usernames)
     users = organization.users.where(name: usernames)
-    outside_guests = organization.organization_memberships.guests
-      .where.not(user_id: message.channel.channel_memberships.select(:user_id)).select(:user_id)
-    (users.where.not(id: outside_guests).to_a + resolve_bots(usernames))
+    users = if adds_members?
+      outside_guests = organization.organization_memberships.guests.where.not(user_id: channel_member_ids).select(:user_id)
+      users.where.not(id: outside_guests)
+    else
+      users.where(id: channel_member_ids)
+    end
+    (users.to_a + resolve_bots(usernames))
       .reject { |user| user == sender_user } # Skip self-mentions
   end
 
-  # The organization's bots in this channel or DM can be mentioned too
-  # (PCORE-296). Their users are in no organization, so they're looked up
-  # through their channel membership; a bot elsewhere is never mentioned.
+  # The organization's active bots can be mentioned too (PCORE-296), and
+  # added like a person (PCORE-333). Their users are in no organization, so
+  # they're looked up through the organization's bots.
   def resolve_bots(usernames)
-    User.where(name: usernames)
-      .where(id: organization.bots.active.select(:user_id))
-      .where(id: message.channel.channel_memberships.select(:user_id))
-      .to_a
+    bots = User.where(name: usernames).where(id: organization.bots.active.select(:user_id))
+    bots = bots.where(id: channel_member_ids) unless adds_members?
+    bots.to_a
+  end
+
+  def adds_members?
+    return @adds_members if defined?(@adds_members)
+
+    @adds_members = message.channel.members_addable_by?(sender_user)
+  end
+
+  def channel_member_ids
+    message.channel.channel_memberships.select(:user_id)
   end
 
   # Step 3: Create Mention records for resolved users and auto-add to channel if not a member
@@ -215,9 +230,6 @@ class MentionParserService
     users.each do |user|
       mention = message.mentions.find_or_create_by(user: user)
       mentions_created << mention
-      # A bot is already in the channel and follows no threads: it reads the
-      # mention from its event feed (PCORE-296)
-      next if user.bot?
 
       # Auto-add mentioned user to channel if they're not already a member
       channel = message.channel
@@ -230,8 +242,13 @@ class MentionParserService
             AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: sender_user, user: user)
           end
         end
+        # Their sidebar lists it without a reload, as when added by hand. A
+        # bot hears of it from its event feed (PCORE-294).
+        broadcast_new_channel_to(user, channel) unless user.bot?
         Rails.logger.debug "Auto-added user #{user.id} (#{user.name}) to channel #{channel.id} via mention"
       end
+      # A bot follows no threads: it reads the mention from its event feed (PCORE-296)
+      next if user.bot?
 
       # Auto-create thread participation for mentioned users (notifications ON by default)
       # For root messages, use the message itself as root_message
@@ -248,6 +265,19 @@ class MentionParserService
     end
 
     mentions_created
+  end
+
+  # The "new_channel" event Api::V1::ChannelsController sends people it adds.
+  # Never a DM here: nobody is added to one.
+  def broadcast_new_channel_to(user, channel)
+    NotificationBroadcaster.deliver(user: user, payload: {
+      type: "new_channel",
+      channel_id: channel.id,
+      channel_name: channel.name,
+      channel_kind: channel.kind,
+      organization_id: channel.organization_id,
+      created_at: channel.created_at.iso8601
+    })
   end
 
   # Helper: Normalize username by removing @ prefix and whitespace

@@ -8,7 +8,7 @@ import type { Member } from "../../lib/hooks/useMentionAutocomplete";
  */
 export type SuggestionItem = Pick<
   Member,
-  "id" | "name" | "hint" | "group" | "bot"
+  "id" | "name" | "hint" | "group" | "bot" | "addable"
 > & {
   keyword?: string;
   /** Shown after the name, e.g. "[text]" for a slash command */
@@ -106,6 +106,17 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                       data-testid="bot-badge"
                     >
                       BOT
+                    </span>
+                  )}
+                  {/* Mentioning them adds them to the channel (PCORE-333) */}
+                  {member.addable && (
+                    <span
+                      className={`ml-2 text-xs ${
+                        isSelected ? "text-off-white/80" : "text-gray-500"
+                      }`}
+                      data-testid="mention-addable"
+                    >
+                      Not in channel, will be added
                     </span>
                   )}
                 </>
