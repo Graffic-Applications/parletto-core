@@ -293,6 +293,30 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ```
 
 - A thread whose first message is deleted, or a deleted reply's id, is a `404`. A deleted reply in a readable thread stays in its place with `"deleted": true` and empty `content`, as in the channel timeline.
+
+#### Following a thread
+
+An agent that follows one long thread, such as a ticket's, should read only the new replies. `?after_id=REPLY_ID` returns up to 20 replies that came after that one, oldest first, with `root_message`, `has_more` (more newer replies remain), `oldest_id` and `newest_id`, like [polling a channel](#polling-for-new-messages). Keep `newest_id` and pass it as the next `after_id`. While `has_more` is `true`, ask again at once. A page with no new replies has an empty `replies` and a `null` `newest_id`, so keep your old cursor. `after_id=0` starts from the first reply. `limit` works as on channel reads: up to 100 a page, and a missing, non-numeric, `0` or negative value gives 20. Without `after_id`, `limit` is ignored and the thread read is as above.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/thread?after_id=$NEWEST_ID&limit=100"
+```
+
+```json
+{
+  "success": true,
+  "root_message": { "id": 17, "reply_count": 4, "last_reply_id": 46, … },
+  "replies": [ { "id": 45, "thread_root_id": 17, … }, { "id": 46, "thread_root_id": 17, … } ],
+  "has_more": false,
+  "oldest_id": 45,
+  "newest_id": 46
+}
+```
+
+- Deleted replies are left out of these pages, as they are from `reply_count` and `last_reply_id`, so once you're caught up `newest_id` is the root's `last_reply_id`. Compare it with the `last_reply_id` in your channel reads to know whether to poll the thread at all.
+- The cursor is just a number. A deleted reply's id works, an id from another thread counts as that position, and a non-numeric one counts as `0`. None of them is an error.
+- `after_id` can't be combined with `before_id` or `around` (`400`).
 - Reading marks nothing as read: nobody's unread counts change, the bot's included.
 - Reading one message and reading a thread each count as one read.
 
