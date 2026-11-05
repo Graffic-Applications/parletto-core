@@ -73,6 +73,38 @@ class PeopleSystemTest < ApplicationSystemTestCase
     assert_equal [ dm ], @organization.channels.direct_messages.with_exact_members([ @member.id, @colleague.id ]).to_a
   end
 
+  # PCORE-349
+  test "an active bot is listed with the BOT badge and can be messaged" do
+    bot = Bot.build_for(organization: @organization, created_by: @owner, name: "Ledger bot")
+    bot.save!
+    revoked = Bot.build_for(organization: @organization, created_by: @owner, name: "Ledger old bot")
+    revoked.save!
+    revoked.revoke!
+    channel = create_channel("people-bots")
+    [ @member, bot.user ].each { |user| user.ensure_membership_in(channel) }
+
+    visit organization_organization_people_path(@organization)
+    assert_selector "[data-person-row]", count: 4
+    fill_in "Search people by name or title", with: "ledger"
+    assert_selector "[data-person-row]", count: 1
+    within(row(bot.user)) do
+      assert_selector "[data-testid='bot-badge']", text: "BOT"
+      assert_no_text "local time"
+    end
+    assert_no_text "Ledger old bot"
+
+    assert_selector "main", style: { transform: "none" }
+    row(bot.user).find("button", text: "Ledger bot").click
+    assert_selector "[role='dialog'][aria-label='Ledger bot'] [data-testid='bot-badge']"
+    find("body").send_keys(:escape)
+
+    find("button[aria-label='Message Ledger bot']").click
+    assert_current_path %r{/organizations/#{@organization.id}/channels/\d+\z}
+    dm = @organization.channels.direct_messages.with_exact_members([ @member.id, bot.user_id ]).first
+    assert dm, "the DM with the bot was created"
+    assert_current_path organization_organization_channel_path(@organization, dm)
+  end
+
   test "the page fits a 390px phone" do
     emulate_phone
     visit organization_organization_root_path(@organization)

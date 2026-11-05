@@ -9,6 +9,7 @@ import { Button } from "./Button";
 import { OnlineDot } from "./OnlineDot";
 import { StatusEmoji } from "./StatusEmoji";
 import { GuestBadge } from "./GuestBadge";
+import { BotBadge } from "./BotBadge";
 import { channelsService } from "../../lib/services/channels";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
@@ -16,7 +17,7 @@ import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 // directory (PCORE-255)
 type PopoverUser = Pick<
   User,
-  "id" | "name" | "title" | "pronouns" | "time_zone" | "guest"
+  "id" | "name" | "title" | "pronouns" | "time_zone" | "guest" | "bot"
 > & {
   photo_url?: string | null;
   description?: string | null;
@@ -31,6 +32,11 @@ interface UserPopoverProps {
    * People directory's rows (PCORE-255), which phones can tap too.
    */
   openOnClick?: boolean;
+  /**
+   * Shows "Send direct message". A bot in the People directory (PCORE-349)
+   * has it only when you share a channel with it (PCORE-296).
+   */
+  canMessage?: boolean;
   className?: string;
 }
 
@@ -38,6 +44,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   user,
   children,
   openOnClick = false,
+  canMessage = true,
   className = "inline-block",
 }) => {
   const [isVisible, setIsVisible] = useState(false);
@@ -265,7 +272,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                     <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
                   )}
                 </div>
-                {isOnline(user.id) && (
+                {!user.bot && isOnline(user.id) && (
                   <OnlineDot className="absolute bottom-0 right-0" />
                 )}
               </div>
@@ -282,6 +289,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                   )}
                   <StatusEmoji status={status} />
                   {user.guest && <GuestBadge />}
+                  {user.bot && <BotBadge />}
                 </div>
                 {/* Title and pronouns (PCORE-244), nothing when blank */}
                 {user.title && (
@@ -317,15 +325,17 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                 )}
               </div>
             </div>
-            <Button
-              onClick={handleSendDM}
-              disabled={isCreatingDM}
-              size="sm"
-              variant="outline"
-              className="w-full"
-            >
-              {isCreatingDM ? "Opening..." : "Send direct message"}
-            </Button>
+            {canMessage && (
+              <Button
+                onClick={handleSendDM}
+                disabled={isCreatingDM}
+                size="sm"
+                variant="outline"
+                className="w-full"
+              >
+                {isCreatingDM ? "Opening..." : "Send direct message"}
+              </Button>
+            )}
           </div>
         )}
     </div>
