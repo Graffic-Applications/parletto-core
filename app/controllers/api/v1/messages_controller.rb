@@ -82,7 +82,7 @@ module Api
 
         result = MessageEditService.update(
           message: message,
-          params: message_params,
+          params: message_edit_params,
           user: current_user,
           organization: current_organization
         )
@@ -157,6 +157,10 @@ module Api
         emoji = params[:emoji]
         if emoji.blank?
           return render json: { errors: [ "Emoji is required" ] }, status: :unprocessable_entity
+        end
+        # Not a number, a list or an object (PCORE-328)
+        unless emoji.is_a?(String)
+          return render json: { errors: [ "Emoji must be a string" ] }, status: :unprocessable_entity
         end
 
         # Toggle reaction: create if doesn't exist, delete if exists
@@ -404,8 +408,18 @@ module Api
 
       private
 
+      # A message that isn't an object (a string, a list) is as good as none,
+      # not a 500 (PCORE-328)
       def message_params
+        raise ActionController::ParameterMissing, :message unless params[:message].is_a?(ActionController::Parameters)
+
         params.require(:message).permit(:content)
+      end
+
+      # An edit replaces the content, so leaving it out (or sending a list or
+      # an object, which permit drops) is blank content, not a no-op 200
+      def message_edit_params
+        message_params.with_defaults(content: "")
       end
 
       def message_json(message)
