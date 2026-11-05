@@ -37,9 +37,9 @@ module Api
           base_scope = base_scope.where("id < ?", params[:before_id])
         end
 
-        page = base_scope.limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
-        has_more = page.length > MESSAGE_PAGE_SIZE
-        page = page.first(MESSAGE_PAGE_SIZE)
+        page = base_scope.limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        page = page.first(page_size)
         messages = page.reverse
 
         oldest_id = messages.first&.id
@@ -412,6 +412,16 @@ module Api
         MessagePresenter.present(message, organization: current_organization)
       end
 
+      # ?limit= for the index and after_id pages (PCORE-327): above
+      # MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing, non-numeric or
+      # below-1 value is MESSAGE_PAGE_SIZE. around keeps its fixed window.
+      def page_size
+        limit = Integer(params[:limit].to_s, 10, exception: false)
+        return MESSAGE_PAGE_SIZE if limit.nil? || limit < 1
+
+        [ limit, MAX_MESSAGE_PAGE_SIZE ].min
+      end
+
       # A page of channel history centred on one message, for message links.
       # A reply is centred on its thread root, and target_thread_root_id tells
       # the client to open that thread. A deleted or unknown message 404s like
@@ -443,14 +453,14 @@ module Api
       end
 
       # The next page forward from a cursor, for bots polling for new messages
-      # (PCORE-270): the oldest MESSAGE_PAGE_SIZE messages after after_id, by
+      # (PCORE-270): the oldest page_size messages after after_id, by
       # id so the cursor never skips one. The cursor is just a number, so a
       # deleted or unknown id works too. newest_id is the next cursor.
       def render_messages_after(base_scope)
         page = base_scope.reorder(id: :asc).where("id > ?", params[:after_id].to_i)
-          .limit(MESSAGE_PAGE_SIZE_WITH_EXTRA).to_a
-        has_more = page.length > MESSAGE_PAGE_SIZE
-        messages = page.first(MESSAGE_PAGE_SIZE)
+          .limit(page_size + 1).to_a
+        has_more = page.length > page_size
+        messages = page.first(page_size)
 
         render json: {
           success: true,
