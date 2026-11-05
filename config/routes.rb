@@ -184,6 +184,8 @@ Rails.application.routes.draw do
           get :members
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
+          # Text search in one channel (PCORE-336)
+          get :search, on: :collection
           member do
             get :thread
             post :replies
