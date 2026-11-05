@@ -402,7 +402,10 @@ module Api
         members = @channel.users.select(*member_columns).order(:name)
         members = members.where.not(id: current_user.id) unless current_bot
         # With the Guest badge (PCORE-252)
-        render json: members.map { |member| member.as_json.merge(guest: current_organization.guest_user_ids.include?(member.id)) }
+        guest_ids = current_organization.guest_user_ids
+        json = members.map { |member| member.as_json.merge(guest: guest_ids.include?(member.id)) }
+        json += addable_members_json(guest_ids) if params[:include_addable] == "true"
+        render json: json
       end
 
       private
@@ -467,6 +470,21 @@ module Api
         return current_user.channel_mates_in(current_organization) if current_user_guest?
 
         current_organization.users
+      end
+
+      # With include_addable (the composer's mention suggestions, PCORE-333):
+      # the people, not guests, and active bots of the organization who aren't
+      # in the channel, marked addable, after the members. Mentioning one adds
+      # them, so they're listed only to someone who may add members here.
+      def addable_members_json(guest_ids)
+        return [] unless @channel.members_addable_by?(current_user)
+
+        outside = User.active.where.not(id: @channel.channel_memberships.select(:user_id)).where.not(id: guest_ids.to_a)
+        people = outside.where(id: current_organization.users.select(:id))
+        bots = outside.where(id: current_organization.bots.active.select(:user_id))
+        # A bot's email is a placeholder, so never shown
+        people.or(bots).select(*member_columns).order(:name)
+          .map { |user| user.as_json(except: user.bot? ? :email : nil).merge(guest: false, addable: true) }
       end
 
       # bot marks a bot's user (PCORE-296), shown with a BOT badge

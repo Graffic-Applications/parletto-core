@@ -170,7 +170,10 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   const mentionAutocomplete = useMentionAutocomplete({
     membersUrl:
       mentionMembersUrl ||
-      (channelId ? `/api/v1/channels/${channelId}/members` : ""),
+      // With the people and bots a mention adds (PCORE-333)
+      (channelId
+        ? `/api/v1/channels/${channelId}/members?include_addable=true`
+        : ""),
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     enabled: !disabled && !!(mentionMembersUrl || channelId),
     offerKeywords: offerMentionKeywords,

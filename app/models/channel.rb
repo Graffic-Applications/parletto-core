@@ -175,6 +175,15 @@ class Channel < ApplicationRecord
     user.owner_of?(organization) || created_by_id == user.id
   end
 
+  # Whether an @mention by +user+ adds someone who isn't in the channel
+  # (PCORE-333): the same rule as adding members, and never a bot, which
+  # can't add members
+  def members_addable_by?(user)
+    return false if user.nil? || user.bot?
+
+    can_be_edited_by?(user)
+  end
+
   # Same as editing, except General keeps its name (see general_name_unchanged)
   def can_be_renamed_by?(user)
     can_be_edited_by?(user) && !general?

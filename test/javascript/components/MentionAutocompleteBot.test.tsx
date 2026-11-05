@@ -47,4 +47,37 @@ describe("MentionAutocompleteDropdown with a bot", () => {
     act(() => (options[1] as HTMLElement).click());
     expect(onSelect).toHaveBeenCalledWith(bot);
   });
+
+  // PCORE-333: people and bots outside the channel, whom a mention adds
+  it("says that someone outside the channel will be added", () => {
+    const onSelect = jest.fn();
+    const outsider = { id: 7, name: "Olga Outsider", addable: true };
+    act(() =>
+      root.render(
+        <MentionAutocompleteDropdown
+          isOpen
+          listboxId="mentions"
+          members={[
+            { id: 2, name: "Mia Member" },
+            outsider,
+            { id: 8, name: "Ledger bot", bot: true, addable: true },
+          ]}
+          selectedIndex={0}
+          position={{ top: 0, bottom: 0, left: 0, width: 200 }}
+          onSelectMember={onSelect}
+        />
+      )
+    );
+
+    const options = Array.from(document.querySelectorAll('[role="option"]'));
+    expect(options.map((o) => o.textContent)).toEqual([
+      "Mia Member",
+      "Olga OutsiderNot in channel, will be added",
+      "Ledger botBOTNot in channel, will be added",
+    ]);
+    expect(options[0].querySelector('[data-testid="mention-addable"]')).toBeNull();
+
+    act(() => (options[1] as HTMLElement).click());
+    expect(onSelect).toHaveBeenCalledWith(outsider);
+  });
 });

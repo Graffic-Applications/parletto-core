@@ -11,6 +11,8 @@ export interface Member {
   group?: string;
   /** A bot in the channel (PCORE-296), shown with a BOT badge */
   bot?: boolean;
+  /** Not in the channel: mentioning them adds them (PCORE-333) */
+  addable?: boolean;
   hint?: string;
 }
 
