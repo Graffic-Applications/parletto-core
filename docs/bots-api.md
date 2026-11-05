@@ -242,7 +242,7 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
-To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, and with `reactions_after` the [reactions](#reactions) list.
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, and with `reactions_after` the [reactions](#reactions) list.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -259,6 +259,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "has_more": false,
   "newest_id": 43,
   "edits_cursor": "2026-11-04T10:15:02.481920Z_0",
+  "deletions_cursor": "2026-11-04T10:15:02.481920Z_0",
   "reactions_cursor": 118
 }
 ```
@@ -282,6 +283,27 @@ How the two cursors work together:
 - The first `edits_cursor`, from a poll without `edits_after`, starts at that moment, so edits made before it never come back. Without `edits_after` the feed lists new messages only, as before.
 - A malformed `edits_after` is a `400` `["edits_after is invalid"]`. If the bot loses the cursor, poll once without `edits_after` for a fresh one, and [read the thread](#read-a-thread) or [the message](#read-one-message) if it may have missed an edit.
 - An `"edited"` event with the same `id` and `edited_at` as one the bot already handled is the same edit, and safe to skip.
+
+##### Deletions
+
+When a person deletes a message the bot may already have read, for example an owner withdrawing an instruction, the feed can tell the bot so it stops acting on it. Every answer has `deletions_cursor`, an opaque string like `edits_cursor`. Pass it back as `deletions_after` with the next poll, next to `after_id` (and the other cursors the bot uses), and keep the new `deletions_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&deletions_after=$DELETIONS_CURSOR"
+```
+
+With `deletions_after`, the answer lists, after the new messages and edits, up to 20 (or `limit`) messages with an id up to `after_id` that were deleted after that cursor, oldest deletion first. A deleted event says which message is gone and when, never what it said:
+
+```json
+{ "event": "deleted", "id": 40, "channel_id": 1, "thread_root_id": null, "deleted_at": "2026-11-04T10:15:02.481920Z" }
+```
+
+- The messages are the same as for edits: the bot's channels and its own DMs, never other people's DMs, channels the bot isn't in or the bot's own messages. A message deleted by its author, by an owner or by message retention is listed alike. A deleted thread root is one event: its replies aren't deleted with it.
+- Each deletion comes back once. A deletion doesn't move `after_id`: `newest_id` is `null` when a page has only deletions. `has_more` is `true` when new messages, edits, deletions or reactions remain.
+- A message deleted before the bot got it as new never comes back at all. Once in a while the bot may get a `"deleted"` event for an id it never handled, a message deleted while the poll was answered; skip it.
+- The first `deletions_cursor`, from a poll without `deletions_after`, starts at that moment, so older deletions never come back. Without `deletions_after` there are no deleted events.
+- A malformed `deletions_after` is a `400` `["deletions_after is invalid"]`. If the bot loses the cursor, poll once without `deletions_after` for a fresh one, and [read the message](#read-one-message) it's acting on to check it is still there.
 
 ##### Reactions
 
@@ -710,7 +732,7 @@ The status says what went wrong; the messages are for people and may change.
 |---|---|---|
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
-| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after` or `reactions_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["reactions_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, `deletions_after` or `reactions_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["deletions_after is invalid"]`, `["reactions_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
