@@ -782,6 +782,41 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 - An archived channel's bookmarks can be listed but not changed: that is a `403` with `{"success":false,"errors":["This channel is archived, so its bookmarks can't be changed"]}`.
 - A channel the bot isn't in, another organization's channel and a bookmark from another channel are a `404`.
 
+### Vote in a poll
+
+A bot can vote in a poll in a channel or DM it is in, as any member can, for example to answer a team's "Which day for the release?" poll. Every message a bot reads has `poll`: `null`, or the question, its `options` with their `id` and `votes_count`, `total_votes`, `my_option_id` (the bot's own vote, or `null`), `closes_at` and `closed`.
+
+`POST /api/v1/channels/:channel_id/polls/:poll_id/vote` with an `option_id` votes for that option:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"option_id": 22}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/polls/$POLL_ID/vote"
+```
+
+```json
+{
+  "success": true,
+  "poll": {
+    "id": 7,
+    "message_id": 31,
+    "question": "Which day for the release?",
+    "options": [ { "id": 21, "text": "Tuesday", "votes_count": 2 }, { "id": 22, "text": "Thursday", "votes_count": 1 } ],
+    "total_votes": 3,
+    "my_option_id": 22,
+    "closes_at": null,
+    "closed": false
+  }
+}
+```
+
+- A poll has one vote per member. Voting again moves the bot's vote to the new option; there is no un-vote. People see the new counts right away.
+- Voting is a [write](#rate-limits) and takes an [`Idempotency-Key`](#retries).
+- A closed poll is a `422` `{"success":false,"errors":["This poll is closed."]}`, and so is a deleted one. [Read the message](#read-one-message) for its final results.
+- A channel the bot isn't in, a poll from another channel and an option from another poll are a `404`.
+- A bot can't create polls (`403`).
+
 ### Leave a channel
 
 `DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
@@ -831,12 +866,12 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Channels it shares with nobody.** People who share no channel with the bot can't open a DM with it, and their mention of it adds it only where they may add members (see [Mentions](#mentions)).
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** Searching across the organization (a bot [searches one channel](#search-a-channel) at a time), people, joining channels, creating channels, creating polls, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply, react, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can post, reply, react, vote, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
 Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a post, reply, reaction, edit or deletion; reads for everything else), so it can slow down before it hits a `429`:
 

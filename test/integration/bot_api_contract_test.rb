@@ -46,6 +46,8 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channel_bookmarks#update" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
       params: { title: "Runbook" } },
     "api/v1/channel_bookmarks#destroy" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/polls#vote" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
+      params: { option_id: 1 } },
     "api/v1/not_found#show" => { status: :not_found, path: { path: :unknown_path } }
   }.freeze
 
