@@ -165,7 +165,8 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
       "also_in_channel": false,
       "created_at": "2026-10-29T11:56:17Z",
       "edited": false,
-      "reply_count": 0,
+      "reply_count": 2,
+      "last_reply_id": 44,
       "deleted": false,
       "user": { "id": 1, "name": "Alice Johnson", "guest": false, "bot": false, "photo_url": null, … },
       "reactions": [],
@@ -179,6 +180,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
+- `reply_count` is how many replies a top-level message has, not counting deleted ones. `last_reply_id` is the id of the newest of them, or `null` when there are none. When every reply is deleted, they are `0` and `null`. A reply has `0` and `null`. Keep the `last_reply_id` you last saw and [read the thread](#read-a-thread) only when it changes. Every message a bot reads has both fields: here, in [the event feed](#polling-all-of-the-bots-channels-at-once), in [one message](#read-one-message) and in a thread's `root_message`. People's reads have no `last_reply_id`, and their `reply_count` still counts deleted replies.
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
@@ -257,7 +259,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ```json
 {
   "success": true,
-  "root_message": { "id": 17, "thread_root_id": null, "reply_count": 2, "mentions_bot": true, … },
+  "root_message": { "id": 17, "thread_root_id": null, "reply_count": 2, "last_reply_id": 44, "mentions_bot": true, … },
   "replies": [
     { "id": 43, "thread_root_id": 17, "mentions_bot": false, … },
     { "id": 44, "thread_root_id": 17, "user": { "id": 5, "name": "Deploy bot", "bot": true, … }, … }
