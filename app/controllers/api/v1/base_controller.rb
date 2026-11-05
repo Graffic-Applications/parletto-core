@@ -40,6 +40,9 @@ module Api
         # The People directory (PCORE-363), to turn a user id into a name, as
         # a member who isn't an owner sees it: no emails
         "api/v1/people" => %w[index],
+        # The organization's user groups (PCORE-367), to @mention the right
+        # team, as any member lists them; managing them stays owner-only
+        "api/v1/user_groups" => %w[index],
         # The bot's own mentions (PCORE-362) in channels and DMs it is in, as
         # a member's list scopes them
         "api/v1/mentions" => %w[index],

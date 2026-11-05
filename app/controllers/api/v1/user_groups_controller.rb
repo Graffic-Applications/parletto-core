@@ -4,7 +4,9 @@ module Api
     # list them (the composer suggests them); only owners, shown as admins,
     # create, edit and delete them. A guest lists them too, but sees only the
     # members they share a channel with (PCORE-267); an @group in their
-    # message reaches only members of that channel anyway.
+    # message reaches only members of that channel anyway. A bot token
+    # (PCORE-367) lists them as a member does; the writes stay out of its
+    # BOT_ACTIONS.
     class UserGroupsController < BaseController
       before_action :require_login
       before_action :require_organization
