@@ -62,7 +62,15 @@ class BotChannelDescriptionTest < ActionDispatch::IntegrationTest
     edit({ description: "" })
 
     assert_response :success
-    assert_equal "", @channel.reload.description.to_s
+    assert_nil @channel.reload.description
+  end
+
+  test "a description over 250 characters is a 422" do
+    edit({ channel: { description: "x" * 251 } })
+
+    assert_response :unprocessable_entity
+    assert_equal({ "success" => false, "errors" => [ "Description is too long (maximum is 250 characters)" ] }, response.parsed_body)
+    assert_equal "Kickoff", @channel.reload.description
   end
 
   test "a name, member_ids or the posting restriction is a 403 and changes nothing" do

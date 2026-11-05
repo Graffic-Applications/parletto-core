@@ -176,10 +176,34 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
     "organization_id": 1,
     "archived": false,
     …
-    "member_count": 4
+    "member_count": 4,
+    "can_edit_description": false
   }
 }
 ```
+
+`can_edit_description` says whether the bot may [set the description](#set-a-channels-description): `true` in a public channel, `false` in a private channel or a DM.
+
+### Set a channel's description
+
+`PATCH /api/v1/channels/:id` with a `description` sets the line under the channel's name in the header, for example to keep a project's status current. It follows the rule for members: any member may set it in a public channel; in a private channel only its creator or an organization owner may, so a bot never can, nor in a DM. Members see the new description right away.
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"channel":{"description":"Status: PR #42 in review"}}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID"
+```
+
+```json
+{ "success": true, "channel": { "id": 1, "name": "deploys", "description": "Status: PR #42 in review", … } }
+```
+
+- An empty `description` clears it. Over 250 characters is a `422`.
+- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
+- A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`.
+- An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Setting the description counts as a [write](#rate-limits).
 
 ### List a channel's members
 
@@ -877,6 +901,8 @@ The status says what went wrong; the messages are for people and may change.
 | `403` | An endpoint bots can't use | `["Bots can't use this endpoint"]` |
 | `403` | A top-level message in an announcement channel | `["Only organization owners can post in this channel."]` |
 | `403` | Editing or deleting someone else's message | `["You can only edit your own messages."]`, `["You can only delete your own messages."]` |
+| `403` | A bot's channel `PATCH` with anything but `description` | `["A bot can only change a channel's description"]` |
+| `403` | Setting the description of a private channel or a DM | `["Permission denied"]` |
 | `404` | A channel the bot isn't in, an archived channel when [reading one channel](#read-one-channel), or a message that doesn't exist or was deleted (also for edits) | `["Resource not found"]` |
 | `404` | Removing a reaction the bot hasn't made | `["Reaction not found"]` |
 | `404` | A path under `/api/v1` that doesn't exist, such as a typo (`/api/v1/channel/1`), whatever the method, `Accept` header or auth. With a valid token it counts as one of the bot's reads; a bad token is still the `401` above | `["Not found"]` |
