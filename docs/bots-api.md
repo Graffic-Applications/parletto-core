@@ -4,6 +4,8 @@
 
 A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read one channel, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread, react, and edit or delete its own messages.
 
+Upgrading a server that bots use? See [Breaking changes and upgrade notes](#breaking-changes-and-upgrade-notes) for what a bot must change.
+
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
 ## Create a bot
@@ -629,3 +631,16 @@ The organization comes from the session, as for the rest of `/api/v1`. Bots can'
 - `DELETE /api/v1/outgoing_webhooks/:id` deletes it.
 
 Members and guests get a `403` from all four.
+
+## Breaking changes and upgrade notes
+
+Parletto is pre-1.0, so a change that breaks bot clients can land in a minor release. Each one is listed here, newest first, with what to change in the client, and in [CHANGELOG.md](../CHANGELOG.md) under "Changed" for the release it ships in. Check this list before you upgrade a server that bots talk to.
+
+Bot tokens aren't in v0.1.2, so these matter if your bot was written against `main` before the change. A bot written against the next release, or against this page, already does the right thing.
+
+| Change | Lands in | What a bot must change |
+|---|---|---|
+| `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id` (PCORE-329). A thread whose replies are all deleted is `0` | Unreleased (after v0.1.2) | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
+| An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits (PCORE-328) | Unreleased (after v0.1.2) | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
+| A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page (PCORE-325) | Unreleased (after v0.1.2) | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |
+| Every error a bot token gets has the body `{"success":false,"errors":["..."]}` (PCORE-322). The `404` "Resource not found" and `406` "Content-Type must be application/json" were `{"error":"..."}`, so the `error` key is gone. Other errors gain `"success":false` | Unreleased (after v0.1.2) | Read the messages from the `errors` list instead of `error`, and decide on the status code rather than exact bodies. |
