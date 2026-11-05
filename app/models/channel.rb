@@ -43,6 +43,8 @@ class Channel < ApplicationRecord
 
   # A deleted channel can't come back, so its incoming webhooks go with it (PCORE-229)
   after_update_commit -> { incoming_webhooks.destroy_all }, if: -> { saved_change_to_deleted_at? && deleted? }
+  # Badges leave out archived and deleted channels (PCORE-353)
+  after_update_commit :broadcast_unread_counts, if: -> { saved_change_to_archived_at? || saved_change_to_deleted_at? }
 
   scope :for_organization, ->(organization) { where(organization: organization) }
   scope :accessible_by_user, ->(user) {
@@ -126,6 +128,20 @@ class Channel < ApplicationRecord
     return in_channel unless public_channel?
 
     members.where(id: memberships.where.not(role: "guest").select(:user_id)).or(in_channel)
+  end
+
+  # Fresh unread_counts to the members it holds unread for, once archiving,
+  # unarchiving or deleting takes it off their badges or puts it back
+  # (PCORE-353). Muted members' unread was never on them.
+  def broadcast_unread_counts
+    unread_user_ids = channel_memberships.unmuted.where("unread_count > 0").select(:user_id)
+    broadcast_recipients.where(id: unread_user_ids).find_each do |user|
+      NotificationBroadcaster.deliver(user: user, payload: {
+        type: "unread_counts",
+        counts: user.unread_counts_for_channels,
+        organization_counts: user.unread_counts_for_organizations
+      })
+    end
   end
 
   # Whether +user+ can see the channel: a public one if they are a member of

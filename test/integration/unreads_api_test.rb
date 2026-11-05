@@ -310,6 +310,63 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @beta.id ], groups.map { |g| g["id"] }
   end
 
+  # PCORE-353: the Activity → Unreads badge agrees with the page, which
+  # leaves out archived and deleted channels
+  def organization_count
+    @user.unread_counts_for_organizations[@organization.id].to_i
+  end
+
+  test "archiving a channel takes its unread off the badges, and unarchiving puts it back" do
+    post_in(@alpha, "Before archiving")
+    post_in(@beta, "Elsewhere")
+    assert_equal 2, organization_count
+
+    patch "/api/v1/channels/#{@alpha.id}/archive", as: :json
+    assert_response :success
+
+    assert_equal 1, organization_count
+    assert_equal [ @beta.id ], groups.map { |g| g["id"] }
+    sent = unread_counts_sent(@user).last
+    assert_equal 1, sent.dig("organization_counts", @organization.id.to_s)
+    assert_not sent["counts"].key?(@alpha.id.to_s)
+    assert_equal 1, badge(@alpha), "the count itself stays"
+
+    patch "/api/v1/channels/#{@alpha.id}/unarchive", as: :json
+    assert_response :success
+
+    assert_equal 2, organization_count
+    assert_equal 2, unread_counts_sent(@user).last.dig("organization_counts", @organization.id.to_s)
+    assert_equal [ @alpha.id, @beta.id ].sort, groups.map { |g| g["id"] }.sort
+  end
+
+  test "deleting a channel takes its unread off the badges" do
+    post_in(@alpha, "Before deleting")
+    post_in(@beta, "Elsewhere")
+
+    delete "/api/v1/channels/#{@alpha.id}", as: :json
+    assert_response :success
+
+    assert_equal 1, organization_count
+    assert_equal [ @beta.id ], groups.map { |g| g["id"] }
+    assert_equal 1, unread_counts_sent(@user).last.dig("organization_counts", @organization.id.to_s)
+  end
+
+  test "a revoked bot's archived DM is off the badges" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Unreads bot")
+    bot.save!
+    dm = Channel.find_or_create_dm([ @user.id, bot.user.id ], @organization)
+    @created_objects << dm
+    dm.channel_memberships.find_by!(user: @user).update!(last_read_at: 1.hour.ago)
+    post_in(dm, "From the bot", user: bot.user)
+    assert_equal 1, organization_count
+
+    bot.revoke!
+
+    assert_equal 0, organization_count
+    assert_equal 0, unread_counts_sent(@user).last.dig("organization_counts", @organization.id.to_s).to_i
+    assert_empty groups
+  end
+
   test "caps a group at 20 messages and says how many more there are" do
     25.times { |i| post_in(@alpha, "Message #{i}", at: (50 - i).minutes.ago) }
 
