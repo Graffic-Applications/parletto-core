@@ -138,16 +138,18 @@ class Message < ApplicationRecord
   SEARCH_LIMIT = 50
 
   # The channels and DMs search reaches: the user's own, in this organization,
-  # not deleted. Archived channels stay in, since members can still read them.
-  def self.searchable_channels(user:, organization:)
-    organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
+  # not deleted. Archived channels stay in, since members can still read them,
+  # unless `archived` is false (a bot's org-wide search, PCORE-368).
+  def self.searchable_channels(user:, organization:, archived: true)
+    channels = organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
+    archived ? channels : channels.not_archived
   end
 
   # The channel `in:<name>` picks (Message::SearchQuery), among the user's
   # searchable channels only, so naming any other channel finds nothing. DMs
   # are not matched by name (see search_dms). Case-insensitive.
-  def self.search_channel(name, user:, organization:)
-    searchable_channels(user: user, organization: organization)
+  def self.search_channel(name, user:, organization:, archived: true)
+    searchable_channels(user: user, organization: organization, archived: archived)
       .where.not(kind: :dm)
       .find_by("LOWER(channels.name) = LOWER(?)", name.to_s.squish)
   end
@@ -155,7 +157,7 @@ class Message < ApplicationRecord
   # The DMs `in:@<name>` picks (PCORE-205): the user's DMs, group DMs too, with
   # someone else whose name starts with the prefix, case-insensitive. A DM
   # with yourself counts when your own name matches.
-  def self.search_dms(name_prefix, user:, organization:)
+  def self.search_dms(name_prefix, user:, organization:, archived: true)
     pattern = "#{sanitize_sql_like(name_prefix.to_s.squish)}%"
     solo_dms = ChannelMembership.group(:channel_id).having("COUNT(*) = 1").select(:channel_id)
     matching = ChannelMembership.joins(:user)
@@ -163,7 +165,7 @@ class Message < ApplicationRecord
       .where("channel_memberships.user_id <> :me OR channel_memberships.channel_id IN (:solo)",
         me: user.id, solo: solo_dms)
       .select(:channel_id)
-    searchable_channels(user: user, organization: organization).dm.where(id: matching)
+    searchable_channels(user: user, organization: organization, archived: archived).dm.where(id: matching)
   end
 
   # Messages matching the text in the channels and DMs the user is a member of
@@ -175,16 +177,17 @@ class Message < ApplicationRecord
   # case-insensitive. `sent_before` and `sent_after` (dates) leave out that day
   # and everything after or before it, with days in `time_zone` (UTC when
   # nil). `has_link` keeps messages with a link. `before` ({ created_at:, id: })
-  # continues after that message, for paging. Callers set the limit
+  # continues after that message, for paging. `archived: false` leaves out
+  # archived channels (see searchable_channels). Callers set the limit
   # (SEARCH_LIMIT per page).
   def self.search(text, user:, organization:, channel_name: nil, dm_member_prefix: nil, author_prefix: nil,
-                  sent_before: nil, sent_after: nil, has_link: false, time_zone: nil, before: nil)
-    channels = searchable_channels(user: user, organization: organization)
+                  sent_before: nil, sent_after: nil, has_link: false, time_zone: nil, before: nil, archived: true)
+    channels = searchable_channels(user: user, organization: organization, archived: archived)
     if channel_name.present?
-      channels = channels.where(id: search_channel(channel_name, user: user, organization: organization)&.id)
+      channels = channels.where(id: search_channel(channel_name, user: user, organization: organization, archived: archived)&.id)
     end
     if dm_member_prefix.present?
-      channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization).select(:id))
+      channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization, archived: archived).select(:id))
     end
     results = not_deleted
       .where(channel_id: channels.select(:id))
