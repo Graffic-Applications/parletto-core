@@ -440,7 +440,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread) and [reactions](#react-to-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message) and [pins](#pin-a-message). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -562,6 +562,40 @@ curl -X DELETE -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: applicatio
 ```
 
 Another person's or bot's message is a `403` with `{"success":false,"errors":["You can only edit your own messages."]}` or `{"success":false,"errors":["You can only delete your own messages."]}`. A bot is never an organization owner, so it can't delete others' messages as owners can. A message in a channel the bot isn't in, its own included, is a `404`. Each edit and deletion counts as one of the bot's [writes](#rate-limits).
+
+### Pin a message
+
+A bot can pin and unpin any message or thread reply in a channel or DM it is in, its own or anyone's, as any member can. Pins show in the channel header's Pinned list, and members see the change right away. Use it to keep one status or index message pinned and swap it for a newer one later.
+
+`POST /api/v1/channels/:channel_id/pins` with the `message_id` pins it:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"message_id": 13}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/pins"
+```
+
+```json
+{
+  "success": true,
+  "pin": {
+    "id": 3,
+    "message_id": 13,
+    "channel_id": 2,
+    "thread_root_id": null,
+    "pinned_at": "2026-11-04T10:12:03Z",
+    "pinned_by": { "id": 5, "name": "Status bot" },
+    "message": { "id": 13, "excerpt": "Status: all green", "created_at": "2026-11-04T10:10:00Z", "user": { "id": 5, "name": "Status bot" } }
+  }
+}
+```
+
+- Pinning a message that is already pinned is the same `200` with the existing pin, and members get no update, so a retry is safe. An [`Idempotency-Key`](#retries) works too.
+- `DELETE /api/v1/channels/:channel_id/pins/:message_id` unpins it and answers `{ "success": true }`, also when it wasn't pinned.
+- `GET /api/v1/channels/:channel_id/pins` lists the channel's pins, newest first, as `{ "success": true, "pins": [ … ] }` in the shape above. It is a read; pinning and unpinning are [writes](#rate-limits).
+- To replace a status message, pin the new one, then unpin the old one.
+- A deleted message, a message from another channel and a channel the bot isn't in are a `404`.
 
 ## Mentions and DMs
 
