@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_03_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_220000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -377,6 +377,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_170000) do
     t.index ["user_id"], name: "index_push_subscriptions_on_user_id"
   end
 
+  create_table "reaction_events", force: :cascade do |t|
+    t.integer "message_id", null: false
+    t.integer "user_id", null: false
+    t.string "emoji", null: false
+    t.string "action", null: false
+    t.datetime "created_at", null: false
+    t.index ["message_id"], name: "index_reaction_events_on_message_id"
+    t.index ["user_id"], name: "index_reaction_events_on_user_id"
+  end
+
   create_table "reactions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "emoji", null: false
@@ -545,6 +555,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_170000) do
   add_foreign_key "polls", "messages", on_delete: :cascade
   add_foreign_key "push_subscriptions", "sessions", on_delete: :nullify
   add_foreign_key "push_subscriptions", "users"
+  add_foreign_key "reaction_events", "messages"
+  add_foreign_key "reaction_events", "users"
   add_foreign_key "reactions", "messages"
   add_foreign_key "reactions", "users"
   add_foreign_key "saved_messages", "messages"
