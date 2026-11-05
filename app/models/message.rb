@@ -12,6 +12,8 @@ class Message < ApplicationRecord
   has_many :replies, class_name: "Message", foreign_key: :thread_root_id, dependent: :destroy
   has_many :thread_participations, foreign_key: :root_message_id, dependent: :destroy
   has_many :reactions, dependent: :destroy
+  # Reactions added and removed on a bot's message, for its event feed (PCORE-338)
+  has_many :reaction_events, dependent: :delete_all
   has_many :message_edits, dependent: :destroy
   has_one :poll, dependent: :destroy, autosave: true
   has_one :link_preview, dependent: :destroy

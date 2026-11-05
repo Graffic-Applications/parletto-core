@@ -5,7 +5,8 @@
 #
 # Messages are soft-deleted like a member deleting their own message
 # (MessageDeletionService): deleted_at is set, saved entries go and the files
-# are purged by PurgeMessageAttachmentsJob. Their reactions are deleted too.
+# are purged by PurgeMessageAttachmentsJob. Their reactions are deleted too,
+# with the bot feed's log of them (PCORE-338).
 # Pinned messages are kept. Nothing is broadcast; clients see the deletions
 # on their next load.
 #
@@ -39,6 +40,7 @@ class DeleteExpiredMessagesJob < ApplicationJob
       Message.transaction do
         Message.where(id: ids).update_all(deleted_at: Time.current)
         Reaction.where(message_id: ids).delete_all
+        ReactionEvent.where(message_id: ids).delete_all
         SavedMessage.where(message_id: ids).delete_all
       end
       ActiveJob.perform_all_later(with_files(ids).map { |message| PurgeMessageAttachmentsJob.new(message) })

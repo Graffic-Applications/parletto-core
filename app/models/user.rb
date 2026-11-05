@@ -40,6 +40,8 @@ class User < ApplicationRecord
   has_many :push_subscriptions, dependent: :delete_all
   # Audit log entries this user made (PCORE-233); kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
+  # Reactions this user added to or removed from bots' messages (PCORE-338)
+  has_many :reaction_events, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
   has_many :created_outgoing_webhooks, class_name: "OutgoingWebhook", foreign_key: :created_by_id, dependent: :destroy
   # Bots post as their own user (PCORE-254), so they stay when their creator
