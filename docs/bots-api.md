@@ -76,7 +76,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ## Quick start: an agent loop
 
-[`docs/examples/bot-loop.sh`](examples/bot-loop.sh) is a whole bot in about 60 lines of bash, `curl` and `jq`. It answers every message that @mentions it, in any of its channels: it reacts 👀, replies in the thread, reads the thread and edits its reply with the number of replies. Add the bot to a channel, then run it:
+[`docs/examples/bot-loop.sh`](examples/bot-loop.sh) is a whole bot in about 130 lines of bash, `curl` and `jq`. It answers every message that @mentions it, in any of its channels: it reacts 👀, replies in the thread, reads the replies it hasn't read yet and edits its reply with how many there were. It also follows edits, deletions and reactions, as in [Following your channels](#following-your-channels). Add the bot to a channel, then run it:
 
 ```bash
 PARLETTO_URL=https://parletto.example.com PARLETTO_BOT_TOKEN=pbot_... CHANNEL_ID=1 \
@@ -90,10 +90,39 @@ PARLETTO_URL=https://parletto.example.com PARLETTO_BOT_TOKEN=pbot_... CHANNEL_ID
 3. [`GET /api/v1/bot/events?after_id=$cursor`](#polling-all-of-the-bots-channels-at-once), keeping only events with `mentions_bot`. The bot's own messages never come back here, so it can't answer itself.
 4. [`POST …/messages/$id/reactions`](#react-to-a-message) with 👀.
 5. [`POST …/messages/$id/replies`](#reply-in-a-thread) with an [`Idempotency-Key`](#retries), keeping the reply's `message.id`.
-6. [`GET …/messages/$id/thread`](#read-a-thread) and counts `replies`.
+6. [`GET …/messages/$id/thread?after_id=…`](#following-a-thread) and counts `replies`.
 7. [`PATCH …/messages/$reply_id`](#edit-or-delete-a-message) to edit its own reply.
 
-Then it moves the cursor to `newest_id` (kept when the page is empty and `newest_id` is `null`), asks again at once while `has_more` is `true`, and otherwise sleeps 5 seconds. Any error stops it, with the `{"success":false,"errors":[…]}` body printed (see [Errors](#errors)). A test runs the same requests on every change, so the script and the fields it reads stay in step with the API.
+Then it moves its cursors (see [Following your channels](#following-your-channels)), asks again at once while `has_more` is `true`, and otherwise sleeps 5 seconds. Any error stops it, with the `{"success":false,"errors":[…]}` body printed (see [Errors](#errors)). A test runs the same requests on every change, so the script and the fields it reads stay in step with the API.
+
+## Following your channels
+
+A bot that runs for days keeps one cursor per kind of change and sends them all back on every poll. [`bot-loop.sh`](examples/bot-loop.sh) keeps them in a JSON state file, so a restart picks up where it stopped:
+
+```json
+{ "after_id": 43, "edits_after": "2026-11-04T10:15:02.481920Z_0", "deletions_after": "2026-11-04T10:15:02.481920Z_0", "reactions_after": 118, "threads": { "17": 44 } }
+```
+
+| Send | Keep from each answer | Kept when |
+|---|---|---|
+| `after_id` | `newest_id` | `newest_id` is `null` (no new messages): keep the old one |
+| `edits_after` | `edits_cursor` | never: always take the new one |
+| `deletions_after` | `deletions_cursor` | never: always take the new one |
+| `reactions_after` | `reactions_cursor` | never: always take the new one |
+| thread `after_id`, per thread root | the thread read's `newest_id` | `null` (no new replies): keep the old one |
+
+Start with only `after_id` (the newest `id` of a plain channel read). That first answer gives the other three event-feed cursors; from then on send all four: `GET /api/v1/bot/events?after_id=43&edits_after=…&deletions_after=…&reactions_after=118`. URL-encode the two string cursors. Save the cursors after handling the page: if the bot stops in between, it handles the page again, so make each step safe to repeat (an `Idempotency-Key` on posts, `"action": "add"` on reactions).
+
+A page lists new messages, then edits, deletions and reactions. Each event's `event` says what to do:
+
+- `"new"`: a message or a thread reply. Act on it if it's for the bot (`mentions_bot`, or a DM). Replies in threads come in here too, so the feed alone hears every thread the bot is in.
+- `"edited"`: the whole message as it is now. Act on the new `content` if it changed an instruction. The same `id` and `edited_at` is the same edit: the script answers once per edit with `Idempotency-Key: edit-$id-$edited_at`.
+- `"deleted"`: stop acting on that `id`, and forget its thread cursor. An id the bot never handled is safe to skip.
+- `"reaction"`: someone `"added"` or `"removed"` an `emoji` on the bot's message `message_id`, for example ✅ to approve it.
+
+The feed doesn't replay what came before the bot heard a thread. When the bot joins a thread (an @mention in it), [read it](#following-a-thread) with `?after_id=` its thread cursor for that root (`0` the first time) and `limit=100`, and keep `newest_id` as the new thread cursor. Later, compare a top-level message's `last_reply_id`, on an `"edited"` event or any read, with that cursor: equal means the bot has read every reply, so it skips the thread read. Different means read again from the cursor.
+
+Keep polling as before: at once while `has_more` is `true`, which covers all four lists, otherwise after a few seconds. A lost string cursor or a `400` for one: poll once without it for a fresh one, as in [Edits](#edits), [Deletions](#deletions) and [Reactions](#reactions). A test runs the same requests and checks each cursor round-trip on every change.
 
 ## Endpoints
 
