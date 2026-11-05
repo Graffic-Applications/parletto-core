@@ -4,7 +4,8 @@ module Api
     # member of a channel or DM in the current organization schedules a
     # message there; SendScheduledMessagesJob posts it at send_at. The list is
     # the user's pending ones in one channel, soonest first. Only the author
-    # sees, edits, sends now or cancels them; anyone else gets a 404.
+    # sees, edits, sends now or cancels them; anyone else gets a 404. A bot
+    # (PCORE-365) does the same in channels it is in, except send now.
     class ScheduledMessagesController < BaseController
       LIST_LIMIT = 100
 
