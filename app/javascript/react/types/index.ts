@@ -559,8 +559,10 @@ export interface MessagesResponse {
 export interface ThreadResponse {
   success: true;
   root_message: Message;
-  // Oldest first; has_more says older replies remain before oldest_id
+  // Oldest first; has_more says older replies remain before oldest_id, or
+  // with after_id, newer ones after newest_id
   replies: Message[];
   has_more: boolean;
   oldest_id: number | null;
+  newest_id?: number | null;
 }

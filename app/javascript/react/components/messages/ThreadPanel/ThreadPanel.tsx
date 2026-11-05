@@ -24,6 +24,10 @@ import { ThreadReplyForm } from "./ThreadReplyForm";
 import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
 import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 
+// The newest reply's id, or the root's when there are none (replies come after it)
+const newestReplyId = (replies: Message[], rootId: number) =>
+  replies.reduce((max, reply) => Math.max(max, reply.id), rootId);
+
 interface ThreadPanelProps {
   channelId: number;
   rootMessage: Message;
@@ -88,6 +92,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const prependScrollRef = useRef<{ height: number; top: number } | null>(
     null
   );
+  // The newest reply read from the server, where live replies are fetched
+  // from. Your own replies, added by the form, don't move it, so a reply
+  // posted just before yours is still fetched.
+  const newestIdRef = useRef(newestReplyId(initialReplies, rootMessage.id));
+  const newerRequestRef = useRef(0);
+  const newerFetchingRef = useRef(false);
+  const newerPendingRef = useRef(false);
 
   // useMessages only reads initialMessages on mount; when another thread is
   // opened into this panel, replace the replies with the new thread's
@@ -97,7 +108,49 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     setOldestId(oldestReplyId);
     setLoadingOlder(false);
     olderRequestRef.current++;
+    newestIdRef.current = newestReplyId(initialReplies, rootMessage.id);
+    newerRequestRef.current++;
+    newerFetchingRef.current = false;
+    newerPendingRef.current = false;
   }, [initialReplies, hasMoreReplies, oldestReplyId, setReplies]);
+
+  // A reply in this thread (PCORE-348). The notification doesn't carry the
+  // message, so fetch the replies after the newest one here. One fetch at a
+  // time: a reply arriving meanwhile fetches again once it's done.
+  const loadNewerReplies = useCallback(async () => {
+    if (newerFetchingRef.current) {
+      newerPendingRef.current = true;
+      return;
+    }
+    const requestId = newerRequestRef.current;
+    newerFetchingRef.current = true;
+    try {
+      let more = true;
+      while (more) {
+        newerPendingRef.current = false;
+        const response = await messagesService.thread(
+          channelId,
+          rootMessage.id,
+          { afterId: newestIdRef.current }
+        );
+        if (requestId !== newerRequestRef.current) return;
+        if (response.newest_id) newestIdRef.current = response.newest_id;
+        setReplies((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const added = response.replies.filter((m) => !seen.has(m.id));
+          if (added.length === 0) return prev;
+          return [...prev, ...added].sort((a, b) => a.id - b.id);
+        });
+        more = response.has_more || newerPendingRef.current;
+      }
+    } catch (error) {
+      console.error("Failed to load new replies:", error);
+    } finally {
+      if (requestId === newerRequestRef.current) {
+        newerFetchingRef.current = false;
+      }
+    }
+  }, [channelId, rootMessage.id, setReplies]);
 
   const loadOlderReplies = useCallback(async () => {
     if (!oldestId || loadingOlder) return;
@@ -198,6 +251,18 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         setRootDeleted(true);
       }
 
+      // Everyone with the thread open gets one of these for a reply in it,
+      // from a person or a bot, whether they wrote in the thread or not
+      if (
+        (data.type === "thread_reply" ||
+          data.type === "own_thread_reply" ||
+          data.type === "channel_reply") &&
+        data.channel_id === channelId &&
+        data.root_message_id === rootMessage.id
+      ) {
+        loadNewerReplies();
+      }
+
       // Handle new thread replies (specific to ThreadPanel)
       if (
         data.type === "new_message" &&
@@ -221,6 +286,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       handleReactionUpdate,
       handleLinkPreview,
       setReplies,
+      loadNewerReplies,
     ]
   );
 
