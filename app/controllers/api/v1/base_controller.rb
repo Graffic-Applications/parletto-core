@@ -37,6 +37,9 @@ module Api
         # The organization's custom emoji (PCORE-361), to react with :name:
         # as any member; adding and deleting them stays owner-only
         "api/v1/custom_emojis" => %w[index],
+        # The People directory (PCORE-363), to turn a user id into a name, as
+        # a member who isn't an owner sees it: no emails
+        "api/v1/people" => %w[index],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
