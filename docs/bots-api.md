@@ -1398,7 +1398,7 @@ In a channel the bot is in, people see it in the composer's @mention suggestions
 ```
 
 - The mention is in `content` as `<span class="mention">@Name</span>`.
-- `@channel` and `@here` don't set `mentions_bot`. A user group does when the bot is one of its members (PCORE-350): an organization owner adds the bot in Settings → User groups, and the group's mention then reaches it as an @mention of the bot would, adding it to the channel under the same rule. A revoked bot leaves its groups.
+- `@channel` and `@here` don't set `mentions_bot`. One of the bot's [keywords](#watch-for-keywords) does. A user group does when the bot is one of its members (PCORE-350): an organization owner adds the bot in Settings → User groups, and the group's mention then reaches it as an @mention of the bot would, adding it to the channel under the same rule. A revoked bot leaves its groups.
 - `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
 - A mention never adds the bot to a thread or a DM, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
 
@@ -1437,7 +1437,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 - `user_id` is the bot's user. A reply mention has the thread's `thread_root_id`; [read the thread](#read-a-thread) for its context.
 - For the next page, send `next_before` back as `?before=`: `"$PARLETTO_URL/api/v1/mentions?before=2026-11-05T10:12:03.123456Z_88"`. `has_more` is `false` and `next_before` `null` on the last page. A malformed cursor is a `400` `{"success":false,"errors":["Invalid cursor"]}`.
-- A user group's mention is listed when the bot is in the group, as for a person. `@channel` and `@here` aren't.
+- A user group's mention is listed when the bot is in the group, as for a person, and so is a message with one of [its keywords](#watch-for-keywords). `@channel` and `@here` aren't.
 - Deleted messages, channels the bot left, archived or deleted channels and other organizations' channels stay out.
 - The list counts as a [read](#rate-limits).
 
@@ -1470,6 +1470,34 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: applic
 - Creating, editing and deleting user groups stay with organization owners, in Settings → User groups: a `403` for a bot.
 - Only the bot's own organization's groups are listed. The list counts as a [read](#rate-limits).
 
+#### Watch for keywords
+
+A bot can have notification keywords, as a person adds them in Settings → Notifications, so an agent hears of a word it cares about, such as `deploy` or `incident`, without being @mentioned. A message with one of its keywords, in a channel the bot is in, then mentions the bot.
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: keyword-deploy" \
+  -d '{"notification_keyword":{"keyword":"Deploy"}}' \
+  "$PARLETTO_URL/api/v1/notification_keywords"
+```
+
+```json
+{ "notification_keyword": { "id": 7, "keyword": "deploy" } }
+```
+
+- `POST /api/v1/notification_keywords` adds one and answers `201`. The keyword is stored lowercase with its spaces squeezed, up to 40 characters, and a bot has up to 20. A blank, too long or duplicate keyword, or a 21st, is a `422` with the reason, as `{"success":false,"errors":["Keyword has already been taken"]}` or `["You can have up to 20 keywords"]`.
+- `GET /api/v1/notification_keywords` lists the bot's own as `{"notification_keywords":[{"id":7,"keyword":"deploy"}]}`, sorted by keyword. People's keywords are never listed.
+- `DELETE /api/v1/notification_keywords/:id` removes one of the bot's own and answers `{"success":true}`. Someone else's keyword is a `404` and stays.
+- Adding and removing count as [writes](#rate-limits); listing is a read. Adding takes an [`Idempotency-Key`](#retries): without one, a retry after a timeout is a `422` "already taken" when the first one went through.
+
+What a keyword does for the bot is what it does for a person:
+
+- It matches case-insensitively as a whole word: `deploy` matches "Deploy now" but not "redeploy" or "deploys". It matches the message's text, in a top-level message or a thread reply, not the names in mention chips.
+- A match creates a mention of the bot, like `@channel`: it is in [the bot's mentions](#list-the-bots-mentions), and the message has `mentions_bot: true` in every read and in the [event feed](#polling-all-of-the-bots-channels-at-once). The bot isn't added to a channel or a thread by it.
+- It never gets past a mute: in a channel the bot [muted](#mute-a-channel), or a thread it [muted](#threads-you-are-in) for a reply, a keyword doesn't mention it, unlike an @mention of the bot by name. Otherwise the message counts once in the bot's `unread_count`, as any message does.
+- The bot's own messages never mention it. Messages in another organization never do, nor in channels the bot isn't in.
+- As for any mention of a bot, there is no email, push or browser notification.
+
 ### DMs
 
 A member or guest can open a DM with a bot they share a channel with (not a DM, not an archived channel): "Send direct message" in the bot's user popover, or the bot's name in New message, where bots have a BOT badge. A DM with a bot is that person and the bot alone. Picking a bot in New message replaces the other recipients, and owners can't add a bot to a DM between people.
@@ -1486,7 +1514,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Archived channels.** A channel archived while the bot is in it takes no new messages, thread replies or polls, from the bot or anyone: each is a `403` with `This channel is archived, so it takes no new messages.` A poll that closes there posts no results message. Unarchived, it takes them again.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** People's profiles and settings, creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Everything else in `/api/v1`.** People's profiles and settings (the bot's own [keywords](#watch-for-keywords) aside), creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
