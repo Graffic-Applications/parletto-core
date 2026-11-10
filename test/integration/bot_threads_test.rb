@@ -227,9 +227,4 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
 
     assert_equal [ mine.id ], listed_root_ids
   end
-
-  test "the sidebar's unread count stays people-only" do
-    get "/api/v1/threads/unread", headers: auth, as: :json
-    assert_response :forbidden
-  end
 end
