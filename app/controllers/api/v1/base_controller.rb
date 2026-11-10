@@ -77,9 +77,9 @@ module Api
         # in, its own reminders only; a fired one comes back in bot_events
         "api/v1/message_reminders" => %w[index create destroy],
         # The bot's own sidebar sections (PCORE-385), to file its channels
-        # under with channels#sidebar_section; renaming, moving and deleting
-        # them stay people-only
-        "api/v1/sidebar_sections" => %w[index create],
+        # under with channels#sidebar_section, and to rename, move, collapse
+        # and delete (PCORE-390), as a member's
+        "api/v1/sidebar_sections" => %w[index create update destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -139,7 +139,7 @@ module Api
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
         "api/v1/scheduled_messages" => %w[create update destroy send_now],
-        "api/v1/sidebar_sections" => %w[create]
+        "api/v1/sidebar_sections" => %w[create update destroy]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
