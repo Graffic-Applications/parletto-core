@@ -192,7 +192,7 @@ export function injectSendButton(
   const buttonElement = document.createElement("button");
   buttonElement.type = "submit";
   buttonElement.className =
-    "bg-teal-600 hover:bg-teal-700 text-white font-medium p-2 rounded-full transition-colors flex items-center justify-center shadow-sm hover:shadow-md cursor-pointer";
+    "bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium p-2 rounded-full transition-colors flex items-center justify-center shadow-sm hover:shadow-md cursor-pointer";
   buttonElement.setAttribute("data-trix-send-button", "true");
   buttonElement.setAttribute("aria-label", "Send message");
 
