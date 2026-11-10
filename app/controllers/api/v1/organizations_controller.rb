@@ -344,8 +344,11 @@ module Api
       private
 
       # Organizations the user doesn't belong to are a 404, so ids aren't confirmed
+      # A bot's user is in no organization, so a bot (PCORE-386) finds only
+      # its own, and any other id is a 404
       def set_organization
-        @organization = current_user.organizations.find(params[:id])
+        organizations = current_bot ? Organization.where(id: current_bot.organization_id) : current_user.organizations
+        @organization = organizations.find(params[:id])
       end
 
       def organization_params
