@@ -108,7 +108,9 @@ class MentionParserService
   # Members with one of their notification keywords in the message
   # (PCORE-253) get a Mention, like @channel: nobody is added to the channel
   # or a thread, and members who muted the channel, or the thread for a
-  # reply, are left out. Never the author's own message.
+  # reply, are left out. Never the author's own message. A bot's keywords
+  # (PCORE-389) count too: its user is in no organization, so it is found
+  # through the organization's active bots.
   def create_notification_keyword_mentions
     memberships = message.channel.channel_memberships.unmuted
     memberships = memberships.where.not(user_id: message.author.id) if message.author
@@ -119,7 +121,9 @@ class MentionParserService
     user_ids = NotificationKeyword.matching_user_ids(typed_text, user_ids)
     return [] if user_ids.empty?
 
-    organization.users.active.where(id: user_ids).map do |user|
+    users = organization.users.active.where(id: user_ids).to_a +
+      User.where(id: user_ids).where(id: organization.bots.active.select(:user_id)).to_a
+    users.map do |user|
       message.mentions.find_or_create_by(user: user)
     end
   end

@@ -89,6 +89,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/sidebar_sections#update" => { status: :not_found, path: { id: :other_section },
       params: { sidebar_section: { name: "Renamed" } } },
     "api/v1/sidebar_sections#destroy" => { status: :not_found, path: { id: :other_section } },
+    "api/v1/notification_keywords#index" => { status: :not_acceptable, json: false },
+    "api/v1/notification_keywords#create" => { status: :unprocessable_content, params: { notification_keyword: { keyword: "" } } },
+    "api/v1/notification_keywords#destroy" => { status: :not_found, path: { id: :other_message } },
     "api/v1/not_found#show" =>{ status: :not_found, path: { path: :unknown_path } }
   }.freeze
 

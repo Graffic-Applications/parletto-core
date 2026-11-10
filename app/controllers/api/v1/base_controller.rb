@@ -80,6 +80,9 @@ module Api
         # under with channels#sidebar_section, and to rename, move, collapse
         # and delete (PCORE-390), as a member's
         "api/v1/sidebar_sections" => %w[index create update destroy],
+        # The bot's own notification keywords (PCORE-389): a message with one,
+        # in a channel the bot is in, mentions it as it would a person
+        "api/v1/notification_keywords" => %w[index create destroy],
         # Unmatched paths (PCORE-325): a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -93,6 +96,7 @@ module Api
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create],
         "api/v1/messages" => %w[create replies reactions],
+        "api/v1/notification_keywords" => %w[create],
         "api/v1/pins" => %w[create],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create],
@@ -134,6 +138,7 @@ module Api
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],
+        "api/v1/notification_keywords" => %w[create destroy],
         "api/v1/organizations" => %w[mark_all_read],
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
