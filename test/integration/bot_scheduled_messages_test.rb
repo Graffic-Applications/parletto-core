@@ -3,7 +3,7 @@ require "test_helper"
 # PCORE-365: with a bot token, "Send later" (PCORE-219) works in a channel the
 # bot is in, as for any member: schedule, list its own, edit and cancel. Its
 # scheduled messages stay private to it, and when one is due the job posts it
-# with the bot as its author. Send now stays people-only.
+# with the bot as its author. Since PCORE-387 it can also send its own now.
 class BotScheduledMessagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
@@ -127,13 +127,115 @@ class BotScheduledMessagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "send now stays people-only" do
-    ours = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Ours</div>", send_at: 1.hour.from_now)
+  def send_now(scheduled, headers: auth)
+    post "/api/v1/scheduled_messages/#{scheduled.id}/send_now", headers: headers, as: :json
+  end
 
-    post "/api/v1/scheduled_messages/#{ours.id}/send_now", headers: auth, as: :json
+  test "a bot sends its own now, as a write, posted with the bot as its author" do
+    ours = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Deploy is done</div>", send_at: 1.hour.from_now)
+    owner_membership = ChannelMembership.find_by!(user: @user, channel: @channel)
 
-    assert_response :forbidden
-    assert ours.reload.pending?
+    send_now(ours)
+
+    assert_response :success
+    assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+    message = @channel.messages.sole
+    assert_equal({ "success" => true, "message_id" => message.id }, response.parsed_body)
+    assert_equal [ @bot.user, "Deploy is done" ], [ message.user, message.plain_text.strip ]
+    assert_not message.app_message?
+    assert ours.reload.sent_at.present?, "marked sent, as for a person"
+    assert_equal message, ours.message
+    assert_equal 1, owner_membership.reload.unread_count
+
+    get "/api/v1/channels/#{@channel.id}/scheduled_messages", headers: auth, as: :json
+    assert_equal [], response.parsed_body["scheduled_messages"], "no longer pending"
+  end
+
+  test "sending it again, even with the same Idempotency-Key, doesn't post it twice" do
+    ours = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Once</div>", send_at: 1.hour.from_now)
+
+    with_stores do
+      headers = auth.merge("Idempotency-Key" => "send-now-once")
+      send_now(ours, headers: headers)
+      assert_response :success
+
+      send_now(ours, headers: headers)
+      assert_response :not_found, "already sent, as for a person"
+      send_now(ours)
+      assert_response :not_found
+    end
+
+    assert_equal 1, @channel.messages.count
+
+    # The job's own run for its old time finds it sent and does nothing
+    travel 2.hours do
+      SendScheduledMessagesJob.perform_now(ours)
+    end
+    assert_equal 1, @channel.messages.count
+  end
+
+  test "someone else's, a cancelled one, one in a channel the bot left or another organization's is a 404" do
+    theirs = ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>The owner's</div>", send_at: 1.hour.from_now)
+    other_bot = Bot.build_for(organization: @organization, created_by: @user, name: "Other bot")
+    other_bot.save!
+    other_bot.user.ensure_membership_in(@channel)
+    other_bots = ScheduledMessage.create!(user: other_bot.user, channel: @channel, content: "<div>Other bot's</div>", send_at: 1.hour.from_now)
+    cancelled = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Cancelled</div>", send_at: 1.hour.from_now)
+    cancelled.cancel!
+
+    [ theirs, other_bots, cancelled ].each do |scheduled|
+      send_now(scheduled)
+      assert_response :not_found
+      assert_equal false, response.parsed_body["success"]
+      assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+    end
+    assert theirs.reload.pending?
+    assert other_bots.reload.pending?
+
+    @organization = create_organization("Bot Scheduled Send Other Org")
+    foreign = create_channel("bot-scheduled-send-foreign-room")
+    @bot.user.ensure_membership_in(foreign)
+    foreign_one = ScheduledMessage.new(user: @bot.user, channel: foreign, content: "<div>Foreign</div>", send_at: 1.hour.from_now)
+    foreign_one.save!(validate: false)
+    send_now(foreign_one)
+    assert_response :not_found
+
+    left = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Left</div>", send_at: 1.hour.from_now)
+    @bot.user.channel_memberships.find_by!(channel: @channel).destroy!
+    send_now(left)
+    assert_response :not_found
+
+    assert_equal 0, Message.where(user: @bot.user).count
+  end
+
+  test "a deleted channel's is a 404, and an archived channel's is cancelled unsent, as for a person" do
+    archived = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Archived</div>", send_at: 1.hour.from_now)
+    @bot.user.ensure_membership_in(@other_channel)
+    deleted = ScheduledMessage.create!(user: @bot.user, channel: @other_channel, content: "<div>Deleted</div>", send_at: 1.hour.from_now)
+    @channel.update_columns(archived_at: Time.current)
+    @other_channel.update_columns(deleted_at: Time.current)
+
+    send_now(deleted)
+    assert_response :not_found
+    assert deleted.reload.pending?
+
+    send_now(archived)
+    assert_response :unprocessable_entity
+    assert_equal [ "The message could not be sent." ], response.parsed_body["errors"]
+    assert archived.reload.cancelled_at
+
+    assert_equal 0, Message.where(user: @bot.user).count
+  end
+
+  test "a person's send now is unchanged" do
+    theirs = ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>The owner's</div>", send_at: 1.hour.from_now)
+    log_in_as @user
+
+    post "/api/v1/scheduled_messages/#{theirs.id}/send_now", as: :json
+
+    assert_response :success
+    assert_equal [ @user ], @channel.messages.map(&:user)
+    assert_nil response.headers["X-RateLimit-Limit"]
   end
 
   test "a retry with the same Idempotency-Key schedules it once" do

@@ -1146,7 +1146,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Scheduling, editing and cancelling are [writes](#rate-limits); the list is a read. Scheduling takes an [`Idempotency-Key`](#retries).
 - A `send_at` in the past, more than a year ahead or missing, or blank content, is a `422`. An archived channel is a `422`, and an announcement channel a `403`.
 - A channel the bot isn't in, another organization's channel, and a scheduled message that isn't the bot's, has already posted or was cancelled are a `404`. If the bot leaves the channel or is revoked, its pending ones there are cancelled unsent.
-- "Send now" stays people-only (`403`): to post right away, [post a message](#post-a-message).
+- `POST /api/v1/scheduled_messages/:id/send_now` posts one of the bot's own pending ones at once, exactly as if it were due now, and answers `{ "success": true, "message_id": 31 }` with the posted message's id. It is no longer pending, so it drops out of the list. It is a [write](#rate-limits) and takes no `Idempotency-Key`: once sent, sending it again is a `404`, so a retry never posts it twice. If the channel was archived since, or the bot can no longer post there, it is cancelled unsent and the answer is a `422` `{"success":false,"errors":["The message could not be sent."]}`.
 
 ### Save a message
 
