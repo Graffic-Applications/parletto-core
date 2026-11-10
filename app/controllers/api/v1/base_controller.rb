@@ -55,8 +55,9 @@ module Api
         # a member's list scopes them
         "api/v1/mentions" => %w[index],
         # The threads the bot started or replied to (PCORE-366), in channels
-        # and DMs it is in, as on a member's Threads page
-        "api/v1/threads" => %w[index],
+        # and DMs it is in, as on a member's Threads page; unread (PCORE-388)
+        # is the sidebar dot's count of them with new replies
+        "api/v1/threads" => %w[index unread],
         # Message search across the channels and DMs the bot is in
         # (PCORE-368), as for a member, but no archived channels
         "api/v1/message_search" => %w[index],
