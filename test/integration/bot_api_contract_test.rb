@@ -67,6 +67,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/mentions#index" => { status: :bad_request, params: { before: "nope" } },
     "api/v1/message_search#index" => { status: :bad_request, params: { q: "bots", before: "nope" } },
     "api/v1/threads#index" => { status: :not_acceptable, json: false },
+    "api/v1/threads#unread" => { status: :not_acceptable, json: false },
     "api/v1/unreads#index" => { status: :not_acceptable, json: false },
     "api/v1/organizations#mark_all_read" => { status: :not_found, path: { id: :other_organization } },
     "api/v1/scheduled_messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
