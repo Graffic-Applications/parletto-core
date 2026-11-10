@@ -1383,9 +1383,18 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: appli
 
 - The bot reads it back as `sidebar_section_id` in [the channel list](#list-the-bots-channels) and [one channel](#read-one-channel). Only the bot's own membership changes.
 - A channel is in one place only, as for a person: filing a [starred](#star-a-channel) channel unstars it, and starring it takes it out of its section.
-- A blank or too long name, or more than 50 sections, is a `422`. Someone else's section, an archived channel, a channel the bot isn't in and another organization's channel are a `404`.
-- Creating a section and filing a channel each count as a [write](#rate-limits); creating one takes an [`Idempotency-Key`](#retries). Listing is a read.
-- Renaming, moving, collapsing and deleting a section stay people-only (`403`).
+`PATCH /api/v1/sidebar_sections/:id` with any of `sidebar_section.name`, `collapsed` and `position` renames, collapses or moves one of the bot's sections, as for a person. `position` is its 0-based place among the bot's sections, and the others move to make room. It answers the section as `POST` does:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json" -d '{"sidebar_section":{"name":"Agent","position":0}}' \
+  "$PARLETTO_URL/api/v1/sidebar_sections/7"
+```
+
+`DELETE /api/v1/sidebar_sections/:id` deletes one, answering `{"success":true}`. Its channels and DMs go back out of any section, as for a person, so their `sidebar_section_id` is `null` again.
+
+- A blank or too long name, or more than 50 sections, is a `422`. Someone else's section, a section in another organization, an archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Creating, changing and deleting a section and filing a channel each count as a [write](#rate-limits); creating one takes an [`Idempotency-Key`](#retries). Listing is a read.
 
 ## Mentions and DMs
 

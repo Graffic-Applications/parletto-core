@@ -86,6 +86,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/message_reminders#destroy" => { status: :not_found, path: { id: :other_message } },
     "api/v1/sidebar_sections#index" => { status: :not_acceptable, json: false },
     "api/v1/sidebar_sections#create" => { status: :unprocessable_content, params: { sidebar_section: { name: "" } } },
+    "api/v1/sidebar_sections#update" => { status: :not_found, path: { id: :other_section },
+      params: { sidebar_section: { name: "Renamed" } } },
+    "api/v1/sidebar_sections#destroy" => { status: :not_found, path: { id: :other_section } },
     "api/v1/notification_keywords#index" => { status: :not_acceptable, json: false },
     "api/v1/notification_keywords#create" => { status: :unprocessable_content, params: { notification_keyword: { keyword: "" } } },
     "api/v1/notification_keywords#destroy" => { status: :not_found, path: { id: :other_message } },
@@ -106,6 +109,8 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     @bot.save!
     @bot.user.ensure_membership_in(@channel)
     @other_message = @other_channel.messages.create!(user: @user, content: "<div>Not for bots</div>")
+    # A person's section: a bot's update or destroy of it is a 404
+    @other_section = @user.sidebar_sections.create!(organization: @organization, name: "Theirs")
   end
 
   def bot_actions
@@ -121,6 +126,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     case name
     when :other_channel then @other_channel.id
     when :other_message then @other_message.id
+    when :other_section then @other_section.id
     when :private_channel then @private_channel.id
     when :other_organization then other_organization.id
     when :emoji then "👀"
