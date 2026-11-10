@@ -44,4 +44,18 @@ describe("injectSendButton", () => {
     expect(paths).toContain("M6 12h16");
     expect(paths).not.toContain("M12 19l9 2-9-18-9 18 9-2zm0 0v-8");
   });
+
+  // PCORE-391: brand plum, not the old teal
+  it("colors the send button Parletto plum", () => {
+    const { editor, toolbar } = setupComposer();
+
+    injectSendButton(editor, toolbar, "[data-trix-send-button-template]");
+
+    const button = toolbar.querySelector<HTMLButtonElement>(
+      "button[data-trix-send-button]"
+    )!;
+    expect(button.classList).toContain("bg-parletto-plum");
+    expect(button.classList).toContain("hover:bg-parletto-plum/90");
+    expect(button.className).not.toMatch(/teal/);
+  });
 });
