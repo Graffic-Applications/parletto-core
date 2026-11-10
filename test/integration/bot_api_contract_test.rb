@@ -75,6 +75,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/scheduled_messages#update" => { status: :not_found, path: { id: :other_message },
       params: { content: "<div>hi</div>" } },
     "api/v1/scheduled_messages#destroy" => { status: :not_found, path: { id: :other_message } },
+    "api/v1/scheduled_messages#send_now" => { status: :not_found, path: { id: :other_message } },
     "api/v1/saved_messages#index" => { status: :not_acceptable, json: false },
     "api/v1/saved_messages#create" => { status: :not_found, path: { message_id: :other_message } },
     "api/v1/saved_messages#destroy" => { status: :not_found, path: { message_id: :other_message } },

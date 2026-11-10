@@ -67,8 +67,8 @@ module Api
         # own channels, DMs and threads only
         "api/v1/organizations" => %w[mark_all_read],
         # "Send later" (PCORE-365) in a channel the bot is in, its own
-        # scheduled messages only; send_now stays people-only
-        "api/v1/scheduled_messages" => %w[index create update destroy],
+        # scheduled messages only, and send_now (PCORE-387) posts one at once
+        "api/v1/scheduled_messages" => %w[index create update destroy send_now],
         # Saved messages (PCORE-370) in channels and DMs the bot is in, its
         # own and private to it, as a member's Saved list
         "api/v1/saved_messages" => %w[index create destroy],
@@ -137,7 +137,7 @@ module Api
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
-        "api/v1/scheduled_messages" => %w[create update destroy],
+        "api/v1/scheduled_messages" => %w[create update destroy send_now],
         "api/v1/sidebar_sections" => %w[create]
       }.freeze
       BOT_WRITE_LIMIT = 30
