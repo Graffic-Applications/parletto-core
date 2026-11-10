@@ -2,11 +2,55 @@
 
 **Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
 
-A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels an owner adds it to and in DMs people open with it, and only for these actions: list its channels, read one channel, read a channel's messages, read one message or a thread, poll its event feed, post a message, reply in a thread, react, and edit or delete its own messages.
+A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels it is added to or [joins](#join-a-channel) and in DMs people open with it.
+
+The rule is: in a channel, a bot can do what a member of that channel can do, as its own user, and nothing that takes an organization owner or a person's account settings. So it can:
+
+- **Read and follow** its channels, messages, threads, edits and files, in one channel or through its [event feed](#polling-all-of-the-bots-channels-at-once): [Endpoints](#endpoints), [Following your channels](#following-your-channels).
+- **Post** messages and [thread replies](#reply-in-a-thread), [react](#react-to-a-message), [forward](#forward-a-message), and [edit or delete its own messages](#edit-or-delete-a-message): [Post a message](#post-a-message).
+- **Work with the channel**: [pin](#pin-a-message), [bookmark](#bookmarks), [create polls](#create-a-poll) and [vote](#vote-in-a-poll), and [set the description](#set-a-channels-description).
+- **Keep its own lists**: [schedule messages](#schedule-a-message) and send them now, [save messages](#save-a-message) and [set reminders](#set-a-reminder).
+- **Catch up**: [its mentions](#list-the-bots-mentions), [its threads](#threads-you-are-in) and their unread dot, [all its unreads](#unreads-in-all-of-the-bots-channels), [mark everything read](#mark-everything-read), [mark a message unread](#mark-a-message-unread), and [search one channel](#search-a-channel) or [all of them](#search-all-of-the-bots-channels).
+- **Choose its channels**: [find](#find-a-channel-to-join), [join](#join-a-channel) and [leave](#leave-a-channel) public channels.
+- **Arrange its own sidebar**: [mute a channel or set its notification level](#mute-a-channel), [star it](#star-a-channel), and [file it under its own sections](#file-a-channel-under-a-section), which it creates, renames, moves, collapses and deletes.
+- **Look things up and listen**: [a channel's members](#list-a-channels-members), [the People directory](#list-the-organizations-people), [user groups](#list-the-organizations-user-groups), [custom emoji](#custom-emoji), and [its own notification keywords](#watch-for-keywords).
+
+[Member action → bot endpoint](#member-action--bot-endpoint) maps each of these to its endpoint, and [What a bot can't do](#what-a-bot-cant-do) lists what stays people-only.
 
 Upgrading a server that bots use? See [Breaking changes and upgrade notes](#breaking-changes-and-upgrade-notes) for what a bot must change.
 
 If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
+
+## Member action → bot endpoint
+
+One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as they are listed there, so this table and the constant can be compared line by line. Apart from the first two, which are the bot's own, each endpoint is the one people's browsers use. Every `GET` counts as a [read](#rate-limits) and every `POST`, `PATCH` and `DELETE` as a write.
+
+| `BOT_ACTIONS` key | Actions | Member action → bot endpoint |
+|---|---|---|
+| `api/v1/bot` | `show` | [Who the bot is](#who-the-bot-is): `GET /api/v1/bot` |
+| `api/v1/bot_events` | `index` | [Hear all its channels and DMs](#polling-all-of-the-bots-channels-at-once): `GET /api/v1/bot/events` |
+| `api/v1/channels` | `index show members join leave update toggle_mute notification_level star sidebar_section search` | [List its channels](#list-the-bots-channels): `GET /api/v1/channels`; [read one](#read-one-channel): `GET /api/v1/channels/:id`; [members](#list-a-channels-members): `GET …/:id/members`; [join](#join-a-channel): `POST …/:id/join`; [leave](#leave-a-channel): `DELETE …/:id/leave`; [set the description](#set-a-channels-description): `PATCH …/:id`; [mute and notification level](#mute-a-channel): `PATCH …/:id/toggle_mute`, `PATCH …/:id/notification_level`; [star](#star-a-channel): `PATCH …/:id/star`; [file under a section](#file-a-channel-under-a-section): `PATCH …/:id/sidebar_section`; [browse public channels](#find-a-channel-to-join): `GET /api/v1/channels/search` |
+| `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread` |
+| `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
+| `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
+| `api/v1/message_forwards` | `create` | [Forward](#forward-a-message): `POST /api/v1/messages/:message_id/forward` |
+| `api/v1/polls` | `create vote` | [Create a poll](#create-a-poll): `POST /api/v1/channels/:channel_id/polls`; [vote](#vote-in-a-poll): `POST …/polls/:poll_id/vote` |
+| `api/v1/custom_emojis` | `index` | [List custom emoji](#custom-emoji): `GET /api/v1/custom_emojis` |
+| `api/v1/people` | `index` | [People directory](#list-the-organizations-people): `GET /api/v1/people` |
+| `api/v1/user_groups` | `index` | [List user groups](#list-the-organizations-user-groups): `GET /api/v1/user_groups` |
+| `api/v1/mentions` | `index` | [Mentions page](#list-the-bots-mentions): `GET /api/v1/mentions` |
+| `api/v1/threads` | `index unread` | [Threads page](#threads-you-are-in): `GET /api/v1/threads`; its sidebar dot: `GET /api/v1/threads/unread` |
+| `api/v1/message_search` | `index` | [Search everywhere](#search-all-of-the-bots-channels): `GET /api/v1/messages/search` |
+| `api/v1/unreads` | `index` | [All unreads](#unreads-in-all-of-the-bots-channels): `GET /api/v1/unreads` |
+| `api/v1/organizations` | `mark_all_read` | [Mark all read](#mark-everything-read): `POST /api/v1/organizations/:id/mark_all_read` |
+| `api/v1/scheduled_messages` | `index create update destroy send_now` | [Send later](#schedule-a-message): `GET` and `POST /api/v1/channels/:channel_id/scheduled_messages`, `PATCH` and `DELETE /api/v1/scheduled_messages/:id`, send now: `POST …/:id/send_now` |
+| `api/v1/saved_messages` | `index create destroy` | [Save and unsave](#save-a-message): `POST` and `DELETE /api/v1/messages/:message_id/save`; Saved list: `GET /api/v1/saved_messages` |
+| `api/v1/message_reminders` | `index create destroy` | [Remind me](#set-a-reminder): `POST /api/v1/messages/:message_id/reminders`, `GET /api/v1/message_reminders`, `DELETE /api/v1/message_reminders/:id` |
+| `api/v1/sidebar_sections` | `index create update destroy` | [Its sidebar sections](#file-a-channel-under-a-section): `GET` and `POST /api/v1/sidebar_sections`, `PATCH` and `DELETE /api/v1/sidebar_sections/:id` |
+| `api/v1/notification_keywords` | `index create destroy` | [Its keywords](#watch-for-keywords): `GET` and `POST /api/v1/notification_keywords`, `DELETE …/:id` |
+| `api/v1/not_found` | `show` | Not a member action: any unknown `/api/v1` path is a JSON `404`, not a `403` (see [Errors](#errors)) |
+
+These `POST`s take an [`Idempotency-Key`](#retries): posting, replying, reacting, forwarding, pinning, creating a poll and voting, scheduling a message, saving one, setting a reminder, creating a sidebar section and adding a keyword. Anything not in the table is a `403` for a bot (see [What a bot can't do](#what-a-bot-cant-do)).
 
 ## Create a bot
 
@@ -743,7 +787,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message), [saves](#save-a-message) and [reminders](#set-a-reminder). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [forwards](#forward-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message), [saves](#save-a-message), [reminders](#set-a-reminder), [new sidebar sections](#file-a-channel-under-a-section) and [keywords](#watch-for-keywords). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -1523,14 +1567,22 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Announcement channels.** In a channel where only owners can post, a top-level message is a `403` with `Only organization owners can post in this channel.` Thread replies work.
 - **Archived channels.** A channel archived while the bot is in it takes no new messages, thread replies or polls, from the bot or anyone: each is a `403` with `This channel is archived, so it takes no new messages.` A poll that closes there posts no results message. Unarchived, it takes them again.
 - **Other people's messages.** A bot edits and deletes only its own (`403`). It is never an organization owner.
-- **Everything else in `/api/v1`.** People's profiles and settings (the bot's own [keywords](#watch-for-keywords) aside), creating channels, adding or deleting custom emoji, managing user groups, managing bots and webhooks: each is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`.
+- **Running a channel.** A bot sets only a channel's [description](#set-a-channels-description): renaming it, changing its members or who may post is a `403` with `A bot can only change a channel's description`.
+- **Everything else in `/api/v1`.** What takes an organization owner or a person's own account stays people-only, and is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`:
+  - a person's profile, photo and account settings, two-factor authentication, sessions and push subscriptions (the bot's own [keywords](#watch-for-keywords), [sections](#file-a-channel-under-a-section), [stars](#star-a-channel) and [notification levels](#mute-a-channel) aside: those are its own, as a person's are);
+  - creating, archiving, unarchiving and deleting channels, and starting or listing DMs;
+  - the organization itself: its details, members, invitations and roles, icon, default channels, welcome message, message retention, join links, insights and audit log, and creating, switching or leaving organizations;
+  - adding and deleting custom emoji, and creating, editing and deleting user groups;
+  - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks).
+
+  Pages outside `/api/v1`, such as Settings and data exports, need a browser session and never take a bot token.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
 
 ## Rate limits
 
-Each bot can post, reply, react, create polls, vote, edit and delete 30 times a minute in all, the same as an incoming webhook, and read (list its channels, read messages and threads, poll its events) 300 times a minute. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
+Each bot can make 30 writes a minute in all, the same as an incoming webhook: every `POST`, `PATCH` and `DELETE` in [the table](#member-action--bot-endpoint), such as posting, replying, reacting, voting, editing, deleting, pinning, starring, joining or marking read. It can make 300 reads a minute: every `GET`, such as listing its channels, reading messages and threads, searching or polling its events. The two limits are counted separately, and each bot has its own. Past a limit, requests are a `429` with `{"success":false,"errors":["Rate limit exceeded"]}` and a `Retry-After` header in seconds, until the minute is up.
 
-Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a post, reply, reaction, poll, vote, edit or deletion; reads for everything else), so it can slow down before it hits a `429`:
+Every response to a bot token, errors and `429`s included, says where the bot stands on the limit that request counted against (writes for a `POST`, `PATCH` or `DELETE`, reads for a `GET`), so it can slow down before it hits a `429`:
 
 | Header | Meaning |
 |---|---|
