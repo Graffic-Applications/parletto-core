@@ -5,6 +5,8 @@ require "test_helper"
 # /api/v1/channels/:id/sidebar_section files a channel or DM the bot is in
 # under one of them, or back with a null sidebar_section_id, as for a member.
 # The bot reads it back as "sidebar_section_id" on GET /api/v1/channels.
+# PCORE-390: PATCH and DELETE /api/v1/sidebar_sections/:id rename, move,
+# collapse and delete the bot's own sections, as for a member.
 class BotSidebarSectionTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -162,13 +164,92 @@ class BotSidebarSectionTest < ActionDispatch::IntegrationTest
     assert_includes section.errors[:organization], "is not one of yours"
   end
 
-  test "renaming, moving and deleting a section stay people-only" do
+  def update_section(section_id, attributes)
+    patch "/api/v1/sidebar_sections/#{section_id}", params: { sidebar_section: attributes }, headers: auth, as: :json
+  end
+
+  def listed_sections
+    get "/api/v1/sidebar_sections", headers: auth, as: :json
+    response.parsed_body["sidebar_sections"].map { |listed| [ listed["name"], listed["position"] ] }
+  end
+
+  test "a bot renames and collapses its section" do
     section_id = create_section("Watching")
 
-    patch "/api/v1/sidebar_sections/#{section_id}", params: { sidebar_section: { name: "Renamed" } }, headers: auth, as: :json
-    assert_response :forbidden
-    delete "/api/v1/sidebar_sections/#{section_id}", headers: auth, as: :json
-    assert_response :forbidden
+    update_section(section_id, { name: " Agent ", collapsed: true })
+    assert_response :success
+    assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+    assert_equal({ "sidebar_section" => { "id" => section_id, "name" => "Agent", "position" => 0, "collapsed" => true } },
+      response.parsed_body)
+
+    update_section(section_id, { collapsed: false })
+    assert_equal({ "id" => section_id, "name" => "Agent", "position" => 0, "collapsed" => false }, response.parsed_body["sidebar_section"])
+    assert_equal [ [ "Agent", 0 ] ], listed_sections
+  end
+
+  test "a bot moves its section, and the others make room" do
+    first = create_section("First")
+    create_section("Second")
+    create_section("Third")
+
+    update_section(first, { position: 2 })
+    assert_response :success
+    assert_equal 2, response.parsed_body.dig("sidebar_section", "position")
+    assert_equal [ [ "Second", 0 ], [ "Third", 1 ], [ "First", 2 ] ], listed_sections
+
+    update_section(first, { position: -5 })
+    assert_equal 0, response.parsed_body.dig("sidebar_section", "position")
+    assert_equal [ [ "First", 0 ], [ "Second", 1 ], [ "Third", 2 ] ], listed_sections
+  end
+
+  test "a blank or too long name is a 422, and the section keeps its name" do
+    section_id = create_section("Watching")
+
+    update_section(section_id, { name: " " })
+    assert_response :unprocessable_content
+    assert_equal({ "success" => false, "errors" => [ "Name can't be blank" ] }, response.parsed_body)
+    update_section(section_id, { name: "x" * 41 })
+    assert_response :unprocessable_content
+    assert_equal [ "Name is too long (maximum is 40 characters)" ], response.parsed_body["errors"]
     assert_equal "Watching", SidebarSection.find(section_id).name
+  end
+
+  test "a bot deletes its section and its channels go back" do
+    section_id = create_section("Watching")
+    file(section_id)
+
+    delete "/api/v1/sidebar_sections/#{section_id}", headers: auth, as: :json
+    assert_response :success
+    assert_equal({ "success" => true }, response.parsed_body)
+    assert_equal Api::V1::BaseController::BOT_WRITE_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+    assert_not SidebarSection.exists?(section_id)
+    assert_nil bot_membership.reload.sidebar_section_id
+    assert_nil listed_section_id
+    assert_empty listed_sections
+
+    delete "/api/v1/sidebar_sections/#{section_id}", headers: auth, as: :json
+    assert_response :not_found
+  end
+
+  test "someone else's or another organization's section is a 404 to rename, move or delete" do
+    theirs = @user.sidebar_sections.create!(organization: @organization, name: "Mine")
+    other_org = Organization.create!(name: "Bot Sidebar Section Away")
+    @created_objects << other_org
+    away = SidebarSection.new(user: @bot.user, organization: other_org, name: "Away")
+    away.save!(validate: false)
+
+    [ theirs, away ].each do |section|
+      update_section(section.id, { name: "Renamed", collapsed: true, position: 3 })
+      assert_response :not_found
+      assert_equal({ "success" => false, "errors" => [ "Resource not found" ] }, response.parsed_body)
+      delete "/api/v1/sidebar_sections/#{section.id}", headers: auth, as: :json
+      assert_response :not_found
+      section.reload
+      assert_equal [ false, 0 ], [ section.collapsed, section.position ]
+    end
+    assert_equal "Mine", theirs.name
+    assert_equal "Away", away.name
+    update_section(0, { name: "Renamed" })
+    assert_response :not_found
   end
 end

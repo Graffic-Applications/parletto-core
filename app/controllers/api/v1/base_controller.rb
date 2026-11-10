@@ -77,9 +77,9 @@ module Api
         # in, its own reminders only; a fired one comes back in bot_events
         "api/v1/message_reminders" => %w[index create destroy],
         # The bot's own sidebar sections (PCORE-385), to file its channels
-        # under with channels#sidebar_section; renaming, moving and deleting
-        # them stay people-only
-        "api/v1/sidebar_sections" => %w[index create],
+        # under with channels#sidebar_section, and to rename, move, collapse
+        # and delete (PCORE-390), as a member's
+        "api/v1/sidebar_sections" => %w[index create update destroy],
         # The bot's own notification keywords (PCORE-389): a message with one,
         # in a channel the bot is in, mentions it as it would a person
         "api/v1/notification_keywords" => %w[index create destroy],
@@ -144,7 +144,7 @@ module Api
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
         "api/v1/scheduled_messages" => %w[create update destroy send_now],
-        "api/v1/sidebar_sections" => %w[create]
+        "api/v1/sidebar_sections" => %w[create update destroy]
       }.freeze
       BOT_WRITE_LIMIT = 30
       BOT_READ_LIMIT = 300
