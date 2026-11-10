@@ -28,7 +28,7 @@
       .logo {
         font-size: 24px;
         font-weight: bold;
-        color: #0d9488;
+        color: #7b235e;
       }
       .content {
         max-width: 600px;
@@ -40,7 +40,7 @@
       }
       .button {
         display: inline-block;
-        background: #0d9488;
+        background: #7b235e;
         color: #ffffff !important;
         padding: 12px 24px;
         text-decoration: none;
@@ -82,7 +82,7 @@
                   <p>You requested to reset your password for your Parletto account. Click the button below to create a new password:</p>
                   
                   <p style="text-align: center;">
-                    <a href="<%= edit_password_url(@user.password_reset_token) %>" class="button" style="display: inline-block; background: #0d9488; color: #ffffff !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; margin: 20px 0;">Reset Password</a>
+                    <a href="<%= edit_password_url(@user.password_reset_token) %>" class="button" style="display: inline-block; background: #7b235e; color: #ffffff !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500; margin: 20px 0;">Reset Password</a>
                   </p>
                   
                   <p>This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.</p>
