@@ -24,6 +24,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channels#toggle_mute" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#notification_level" => { status: :not_found, path: { id: :other_channel }, params: { level: "muted" } },
     "api/v1/channels#star" => { status: :not_found, path: { id: :other_channel }, params: { starred: true } },
+    "api/v1/channels#sidebar_section" => { status: :not_found, path: { id: :other_channel }, params: { sidebar_section_id: nil } },
     "api/v1/messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
     "api/v1/messages#search" => { status: :not_found, path: { channel_id: :other_channel }, params: { q: "bots" } },
     "api/v1/messages#show" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
@@ -80,6 +81,8 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/message_reminders#create" => { status: :not_found, path: { message_id: :other_message },
       params: { remind_at: "2030-01-01T09:00:00Z" } },
     "api/v1/message_reminders#destroy" => { status: :not_found, path: { id: :other_message } },
+    "api/v1/sidebar_sections#index" => { status: :not_acceptable, json: false },
+    "api/v1/sidebar_sections#create" => { status: :unprocessable_content, params: { sidebar_section: { name: "" } } },
     "api/v1/not_found#show" =>{ status: :not_found, path: { path: :unknown_path } }
   }.freeze
 
