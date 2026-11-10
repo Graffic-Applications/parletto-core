@@ -62,9 +62,11 @@ module Api
         # (PCORE-368), as for a member, but no archived channels
         "api/v1/message_search" => %w[index],
         # The All unreads page (PCORE-376) for the channels and DMs the bot is
-        # in, from its own badges and read points, no archived channels;
-        # mark_all_read stays people-only
+        # in, from its own badges and read points, no archived channels
         "api/v1/unreads" => %w[index],
+        # "Mark all read" (PCORE-386) in the bot's own organization, for its
+        # own channels, DMs and threads only
+        "api/v1/organizations" => %w[mark_all_read],
         # "Send later" (PCORE-365) in a channel the bot is in, its own
         # scheduled messages only, and send_now (PCORE-387) posts one at once
         "api/v1/scheduled_messages" => %w[index create update destroy send_now],
@@ -132,6 +134,7 @@ module Api
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],
+        "api/v1/organizations" => %w[mark_all_read],
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
         "api/v1/saved_messages" => %w[create destroy],
