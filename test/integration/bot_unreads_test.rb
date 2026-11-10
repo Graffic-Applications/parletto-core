@@ -146,12 +146,4 @@ class BotUnreadsTest < ActionDispatch::IntegrationTest
 
     assert_equal [ @channel.id ], listed_channel_ids
   end
-
-  test "marking everything read stays people-only" do
-    post_in(@channel, "Unread")
-
-    post "/api/v1/organizations/#{@organization.id}/mark_all_read", headers: auth, as: :json
-    assert_response :forbidden
-    assert_equal [ @channel.id ], listed_channel_ids
-  end
 end

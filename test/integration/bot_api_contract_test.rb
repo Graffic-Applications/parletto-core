@@ -68,6 +68,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/message_search#index" => { status: :bad_request, params: { q: "bots", before: "nope" } },
     "api/v1/threads#index" => { status: :not_acceptable, json: false },
     "api/v1/unreads#index" => { status: :not_acceptable, json: false },
+    "api/v1/organizations#mark_all_read" => { status: :not_found, path: { id: :other_organization } },
     "api/v1/scheduled_messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
     "api/v1/scheduled_messages#create" => { status: :not_found, path: { channel_id: :other_channel },
       params: { content: "<div>hi</div>", send_at: "2030-01-01T09:00:00Z" } },
@@ -117,10 +118,15 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     when :other_channel then @other_channel.id
     when :other_message then @other_message.id
     when :private_channel then @private_channel.id
+    when :other_organization then other_organization.id
     when :emoji then "👀"
     when :unknown_path then "no/such/path"
     else raise ArgumentError, "Unknown path value #{name.inspect}"
     end
+  end
+
+  def other_organization
+    @other_organization ||= Organization.create!(name: "Bot Contract Elsewhere").tap { |org| @created_objects << org }
   end
 
   test "every BOT_ACTIONS action has a scenario and a route" do
