@@ -400,7 +400,8 @@ module Api
       # Lists the channel or DM under one of the current user's sidebar
       # sections, or back under Channels with a null sidebar_section_id
       # (PCORE-241). A star and a section exclude each other. Another user's section, or one from another
-      # organization, is a 404.
+      # organization, is a 404. A bot (PCORE-385) files a channel it is in under
+      # one of its own.
       def sidebar_section
         membership = current_user.channel_memberships.find_by(channel: @channel)
         unless membership
@@ -556,7 +557,7 @@ module Api
 
       # A deleted channel is gone, even for its members: every action 404s
       def set_channel
-        return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level star].include?(action_name)
+        return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level star sidebar_section].include?(action_name)
 
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end

@@ -154,7 +154,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel).
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`.
 
 ### Read one channel
 
@@ -1346,9 +1346,45 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: appli
 ```
 
 - The star is the bot's own: nobody else's changes. The bot reads it back as `starred` in [the channel list](#list-the-bots-channels) and [one channel](#read-one-channel), and its starred channels come first in [unreads](#unreads-in-all-of-the-bots-channels).
-- Starring a starred channel again changes nothing. `sidebar_section_id` is always `null` for a bot, which has no sidebar sections.
+- Starring a starred channel again changes nothing. Starring takes the channel out of the bot's [section](#file-a-channel-under-a-section), as for a person, so `sidebar_section_id` is always `null` in the answer.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Each call counts as a [write](#rate-limits).
+
+### File a channel under a section
+
+A bot has its own sidebar sections, as a person groups channels in their sidebar, for example to keep the channels an agent works in apart from the ones it only reads. Nobody else sees them.
+
+`POST /api/v1/sidebar_sections` with `sidebar_section.name` (up to 40 characters) creates one, last:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json" -d '{"sidebar_section":{"name":"Watching"}}' \
+  "$PARLETTO_URL/api/v1/sidebar_sections"
+```
+
+```json
+{ "sidebar_section": { "id": 7, "name": "Watching", "position": 0, "collapsed": false } }
+```
+
+`GET /api/v1/sidebar_sections` lists the bot's sections in order, as `{"sidebar_sections":[…]}`.
+
+`PATCH /api/v1/channels/:id/sidebar_section` with `sidebar_section_id` files a channel or DM the bot is in under one of its sections; `null`, or no `sidebar_section_id`, puts it back:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json" -d '{"sidebar_section_id":7}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/sidebar_section"
+```
+
+```json
+{ "success": true, "sidebar_section_id": 7, "starred": false }
+```
+
+- The bot reads it back as `sidebar_section_id` in [the channel list](#list-the-bots-channels) and [one channel](#read-one-channel). Only the bot's own membership changes.
+- A channel is in one place only, as for a person: filing a [starred](#star-a-channel) channel unstars it, and starring it takes it out of its section.
+- A blank or too long name, or more than 50 sections, is a `422`. Someone else's section, an archived channel, a channel the bot isn't in and another organization's channel are a `404`.
+- Creating a section and filing a channel each count as a [write](#rate-limits); creating one takes an [`Idempotency-Key`](#retries). Listing is a read.
+- Renaming, moving, collapsing and deleting a section stay people-only (`403`).
 
 ## Mentions and DMs
 
