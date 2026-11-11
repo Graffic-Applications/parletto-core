@@ -667,10 +667,6 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
         }
-        drafts={{ to: draftsPath, count: drafts.length }}
-        unreads={{ to: unreadsPath, count: organizationUnread }}
-        threads={{ to: threadsPath, hasNew: threadsWithNewReplies > 0 }}
-        people={{ to: peoplePath }}
         welcomeMessage={
           currentOrganization?.has_welcome_message
             ? { to: `/organizations/${currentOrganization.id}?welcome=1` }
