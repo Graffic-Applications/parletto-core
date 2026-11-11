@@ -1,7 +1,7 @@
 module MessagesHelper
   include ActionView::Helpers::NumberHelper
 
-  def highlight_mentions(content, organization: nil)
+  def highlight_mentions(content, organization: nil, channel: nil)
     # First, render the ActionText content properly so attachments are processed
     # ActionText needs to be rendered through the view system to process <action-text-attachment> tags
 
@@ -189,36 +189,48 @@ module MessagesHelper
     # Re-parse to process mentions (we need a fresh doc after the br removal)
     doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
 
-    # Pattern to match @mentions - capture everything after @ until whitespace, < or > (to avoid matching inside HTML tags and multi-word matches)
-    mention_pattern = /@([^\s<>]+)/
-
-    # Find all text nodes and process mentions that aren't already inside mention spans
-    # We need to collect nodes first because modifying during traversal can cause issues
+    # Typed text gets a chip only where MentionParserService makes a Mention
+    # (PCORE-397): @channel and @here, and an organization's user group
+    # handle, never in a DM. Any other @word (an email address, a name not
+    # picked from the suggestions) stays plain text. Mention chips from an
+    # attachment or a bot's span.mention are already in place. Text nodes
+    # are collected first because they're replaced
     text_nodes_to_process = []
     doc.traverse do |node|
       next unless node.text?
       next if node.ancestors.any? { |ancestor| ancestor.element? && ancestor["class"]&.include?("mention") }
-      text_nodes_to_process << node if node.content.match?(mention_pattern)
+      text_nodes_to_process << node if node.content.match?(UserGroup::HANDLE_PATTERN)
     end
+    # The channel is read only for a candidate, so a page of messages
+    # doesn't load each one's
+    text_nodes_to_process = [] if text_nodes_to_process.any? && channel&.dm?
 
-    # Process each text node
+    handles = text_nodes_to_process.flat_map { |node| node.content.scan(UserGroup::HANDLE_PATTERN).flatten.map(&:downcase) }
+    group_handles = handles.uniq - MentionParserService::KEYWORDS
+    groups = organization && group_handles.any? ? organization.user_groups.where(handle: group_handles).pluck(:handle) : []
+    chipped = MentionParserService::KEYWORDS + groups
+
     text_nodes_to_process.each do |node|
-      # Replace @mentions in this text node
-      new_content = node.content.gsub(mention_pattern) do |match|
-        username = $1
-        "<span class=\"mention\">@#{username}</span>"
-      end
+      text = node.content
+      new_content = +""
+      last = 0
+      text.scan(UserGroup::HANDLE_PATTERN) do
+        match = Regexp.last_match
+        next unless chipped.include?(match[1].downcase)
 
-      # If content changed, replace the text node with the new HTML
-      if new_content != node.content
-        # Parse the new content and replace the text node
-        fragment = Nokogiri::HTML::DocumentFragment.parse(new_content)
-        # Replace the text node with all children from the fragment
-        fragment.children.reverse.each do |child|
-          node.add_next_sibling(child)
-        end
-        node.remove
+        # Escaped: the text may hold a "<" typed as text
+        new_content << ERB::Util.html_escape(text[last...match.begin(0)])
+        new_content << %(<span class="mention">#{ERB::Util.html_escape(match[0])}</span>)
+        last = match.end(0)
       end
+      next if last.zero?
+
+      new_content << ERB::Util.html_escape(text[last..])
+      fragment = Nokogiri::HTML::DocumentFragment.parse(new_content)
+      fragment.children.reverse.each do |child|
+        node.add_next_sibling(child)
+      end
+      node.remove
     end
 
     # Mark @channel and @here (PCORE-218), so they can be told apart from a person

@@ -67,7 +67,7 @@ module Api
           message: {
             id: mention.message.id,
             thread_root_id: mention.message.thread_root_id,
-            content: highlight_mentions(mention.message.get_html_content, organization: current_organization),
+            content: highlight_mentions(mention.message.get_html_content, organization: current_organization, channel: mention.message.channel),
             created_at: mention.message.created_at.iso8601,
             channel: {
               id: mention.message.channel.id,
