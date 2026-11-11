@@ -8,28 +8,11 @@ import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
 import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
-import {
-  BellOff,
-  CheckCheck,
-  Inbox,
-  Keyboard,
-  MessagesSquare,
-  Pencil,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { BellOff, CheckCheck, Keyboard, Sparkles } from "lucide-react";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread (PCORE-207). */
   onMarkAllRead?: () => void;
-  /** The Drafts page of the current organization, in the phone menu (PCORE-227). */
-  drafts?: { to: string; count: number };
-  /** The Unreads page of the current organization, in the phone menu (PCORE-235). */
-  unreads?: { to: string; count: number };
-  /** The Threads page of the current organization, in the phone menu (PCORE-234). */
-  threads?: { to: string; hasNew: boolean };
-  /** The People directory of the current organization, in the phone menu (PCORE-255). */
-  people?: { to: string };
   /** Reopens the organization's welcome message on the dashboard, beside the
    * desktop gear and in the phone menu; set only when it has one (PCORE-259). */
   welcomeMessage?: { to: string };
@@ -39,10 +22,6 @@ const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
 
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
-  drafts,
-  unreads,
-  threads,
-  people,
   welcomeMessage,
 }) => {
   const { user } = useAuth();
@@ -292,81 +271,6 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                   Mark all as read
                 </span>
               </button>
-            )}
-            {unreads && (
-              <Link
-                to={unreads.to}
-                onClick={() => setShowMobileMenu(false)}
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  <Inbox className="w-5 h-5" />
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  Unreads
-                </span>
-                {unreads.count > 0 && (
-                  <span className="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full shrink-0">
-                    {unreads.count}
-                    <span className="sr-only"> unread</span>
-                  </span>
-                )}
-              </Link>
-            )}
-            {drafts && (
-              <Link
-                to={drafts.to}
-                onClick={() => setShowMobileMenu(false)}
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  <Pencil className="w-5 h-5" />
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  Drafts
-                </span>
-                {drafts.count > 0 && (
-                  <span className="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full shrink-0">
-                    {drafts.count}
-                    <span className="sr-only">
-                      {drafts.count === 1 ? " draft" : " drafts"}
-                    </span>
-                  </span>
-                )}
-              </Link>
-            )}
-            {threads && (
-              <Link
-                to={threads.to}
-                onClick={() => setShowMobileMenu(false)}
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  <MessagesSquare className="w-5 h-5" />
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  Threads
-                </span>
-                {threads.hasNew && (
-                  <span className="w-2 h-2 rounded-full bg-parletto-plum shrink-0">
-                    <span className="sr-only"> (new replies)</span>
-                  </span>
-                )}
-              </Link>
-            )}
-            {people && (
-              <Link
-                to={people.to}
-                onClick={() => setShowMobileMenu(false)}
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  <Users className="w-5 h-5" />
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  People
-                </span>
-              </Link>
             )}
             {welcomeMessage && (
               <Link

@@ -128,44 +128,26 @@ describe("OrganizationsSidebar", () => {
     );
   });
 
-  // PCORE-227: phones reach the Drafts page from the menu too
-  it("links to Drafts with its count in the mobile menu", async () => {
+  // PCORE-395: the main sidebar already lists Unreads, Drafts, Threads and
+  // People, so the phone menu doesn't repeat them
+  it("has no Unreads, Drafts, Threads or People rows in the mobile menu", async () => {
     mockUser = { id: 2, name: "Member" };
-    await render({ drafts: { to: "/organizations/1/drafts", count: 2 } });
+    await render({ onMarkAllRead: jest.fn() });
     await openMobileMenu();
 
-    const link = container.querySelector<HTMLAnchorElement>(
-      '[data-mobile-org-menu] a[href="/organizations/1/drafts"]',
-    );
-    expect(link?.textContent).toBe("Drafts2 drafts");
-  });
-
-  // PCORE-235: and the Unreads page, with the organization's unread count
-  it("links to Unreads with its count in the mobile menu", async () => {
-    mockUser = { id: 2, name: "Member" };
-    await render({ unreads: { to: "/organizations/1/unreads", count: 4 } });
-    await openMobileMenu();
-
-    const link = container.querySelector<HTMLAnchorElement>(
-      '[data-mobile-org-menu] a[href="/organizations/1/unreads"]',
-    );
-    expect(link?.textContent).toBe("Unreads4 unread");
-  });
-
-  // PCORE-234: and the Threads page, with a dot while a thread has new replies
-  it("links to Threads in the mobile menu, with a dot for new replies", async () => {
-    mockUser = { id: 2, name: "Member" };
-    await render({ threads: { to: "/organizations/1/threads", hasNew: true } });
-    await openMobileMenu();
-
-    const link = () =>
-      container.querySelector<HTMLAnchorElement>(
-        '[data-mobile-org-menu] a[href="/organizations/1/threads"]',
-      );
-    expect(link()?.textContent).toBe("Threads (new replies)");
-
-    await render({ threads: { to: "/organizations/1/threads", hasNew: false } });
-    expect(link()?.textContent).toBe("Threads");
+    const rows = Array.from(
+      container.querySelectorAll("[data-mobile-org-menu] a, [data-mobile-org-menu] button"),
+    ).map((row) => row.textContent?.trim());
+    expect(rows).toContain("Mark all as read");
+    expect(rows).toContain("Keyboard shortcuts");
+    for (const name of ["Unreads", "Drafts", "Threads", "People"]) {
+      expect(rows.some((row) => row?.startsWith(name))).toBe(false);
+    }
+    for (const page of ["unreads", "drafts", "threads", "people"]) {
+      expect(
+        container.querySelector(`[data-mobile-org-menu] a[href$="/${page}"]`),
+      ).toBeNull();
+    }
   });
 
   // PCORE-259: the welcome message reopens from beside the desktop gear and the phone menu
