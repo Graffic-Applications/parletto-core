@@ -15,7 +15,7 @@ class MessagesController < ApplicationController
     @message = @channel.messages.find(params[:id])
 
     # Verify user has access to this channel
-    unless current_user.channel_memberships.exists?(message: @message)
+    unless current_user.channel_memberships.exists?(channel: @channel)
       return render_error(errors: "You don't have access to this channel.", status: :forbidden)
     end
 

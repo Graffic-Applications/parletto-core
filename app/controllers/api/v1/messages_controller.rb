@@ -392,7 +392,7 @@ module Api
 
         # Get the previous unread count before updating it
         previous_unread_count = participation.unread_count
-        channel_membership = current_user.channel_memberships.find_by(message: @message)
+        channel_membership = current_user.channel_memberships.find_by(channel: @channel)
 
         # The channel badge loses only the unread replies it counted, which
         # can be fewer than the thread's: a thread-only reply reaches it for
@@ -438,7 +438,7 @@ module Api
         message = @channel.messages.find(params[:id])
         return not_found if message.deleted? || !message.in_channel_timeline?
 
-        membership = current_user.channel_memberships.find_by!(message: @message)
+        membership = current_user.channel_memberships.find_by!(channel: @channel)
         membership.mark_unread_from!(message)
 
         # Other tabs update their badges from this
