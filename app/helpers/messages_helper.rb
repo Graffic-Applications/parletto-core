@@ -1,7 +1,7 @@
 module MessagesHelper
   include ActionView::Helpers::NumberHelper
 
-  def highlight_mentions(content, organization: nil, channel: nil)
+  def highlight_mentions(content, organization: nil, message: nil)
     # First, render the ActionText content properly so attachments are processed
     # ActionText needs to be rendered through the view system to process <action-text-attachment> tags
 
@@ -201,9 +201,9 @@ module MessagesHelper
       next if node.ancestors.any? { |ancestor| ancestor.element? && ancestor["class"]&.include?("mention") }
       text_nodes_to_process << node if node.content.match?(UserGroup::HANDLE_PATTERN)
     end
-    # The channel is read only for a candidate, so a page of messages
-    # doesn't load each one's
-    text_nodes_to_process = [] if text_nodes_to_process.any? && channel&.dm?
+    # The message's channel is read only for a candidate, so a page of
+    # messages doesn't load each one's
+    text_nodes_to_process = [] if text_nodes_to_process.any? && message&.channel&.dm?
 
     handles = text_nodes_to_process.flat_map { |node| node.content.scan(UserGroup::HANDLE_PATTERN).flatten.map(&:downcase) }
     group_handles = handles.uniq - MentionParserService::KEYWORDS

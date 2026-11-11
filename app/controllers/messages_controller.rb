@@ -15,7 +15,7 @@ class MessagesController < ApplicationController
     @message = @channel.messages.find(params[:id])
 
     # Verify user has access to this channel
-    unless current_user.channel_memberships.exists?(channel: @channel)
+    unless current_user.channel_memberships.exists?(message: @message)
       return render_error(errors: "You don't have access to this channel.", status: :forbidden)
     end
 
@@ -26,7 +26,7 @@ class MessagesController < ApplicationController
 
     respond_to do |format|
       format.json do
-        content_html = ApplicationController.helpers.highlight_mentions(@message.content, organization: current_organization, channel: @channel)
+        content_html = ApplicationController.helpers.highlight_mentions(@message.content, organization: current_organization, message: @message)
 
         render json: {
           success: true,

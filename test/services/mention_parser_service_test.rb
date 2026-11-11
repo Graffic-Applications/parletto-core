@@ -58,7 +58,7 @@ class MentionParserServiceTest < ActiveSupport::TestCase
       message = Message.create!(user: @user, channel: @channel, content: content)
       @created_objects << message
       mentions = MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: @user)
-      html = helper.highlight_mentions(message.get_html_content, organization: @organization, channel: @channel)
+      html = helper.highlight_mentions(message.get_html_content, organization: @organization, message: message)
 
       assert_equal mentioned, mentions.any?, "mentions for #{content}"
       assert_equal mentioned, html.include?(%(class="mention")), "chip for #{content}"

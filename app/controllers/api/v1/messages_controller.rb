@@ -174,7 +174,7 @@ module Api
           success: true,
           message: {
             id: message.id,
-            content: highlight_mentions(message.get_html_content, organization: message_organization, channel: message.channel),
+            content: highlight_mentions(message.get_html_content, organization: message_organization, message: message),
             user: {
               name: message.user.name
             },
@@ -392,7 +392,7 @@ module Api
 
         # Get the previous unread count before updating it
         previous_unread_count = participation.unread_count
-        channel_membership = current_user.channel_memberships.find_by(channel: @channel)
+        channel_membership = current_user.channel_memberships.find_by(message: @message)
 
         # The channel badge loses only the unread replies it counted, which
         # can be fewer than the thread's: a thread-only reply reaches it for
@@ -438,7 +438,7 @@ module Api
         message = @channel.messages.find(params[:id])
         return not_found if message.deleted? || !message.in_channel_timeline?
 
-        membership = current_user.channel_memberships.find_by!(channel: @channel)
+        membership = current_user.channel_memberships.find_by!(message: @message)
         membership.mark_unread_from!(message)
 
         # Other tabs update their badges from this
@@ -469,12 +469,12 @@ module Api
 
         # Process content using helper (handles attachments and mentions)
         helper = ApplicationController.helpers
-        current_content = helper.highlight_mentions(message.content, organization: current_organization, channel: message.channel)
+        current_content = helper.highlight_mentions(message.content, organization: current_organization, message: message)
 
         # Build edit history data
         edit_history_data = edits.map do |edit|
           {
-            content: helper.highlight_mentions(edit.content, organization: current_organization, channel: message.channel),
+            content: helper.highlight_mentions(edit.content, organization: current_organization, message: message),
             edited_at: edit.edited_at.iso8601
           }
         end

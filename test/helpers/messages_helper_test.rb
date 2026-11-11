@@ -70,7 +70,7 @@ class MessagesHelperTest < ActionView::TestCase
 
   def render_message(content, channel: @channel)
     message = Message.create!(user: @user, channel: channel, content: content)
-    highlight_mentions(message.get_html_content, organization: @organization, channel: channel)
+    highlight_mentions(message.get_html_content, organization: @organization, message: message)
   end
 
   def chips(html)

@@ -88,7 +88,7 @@ class MessagePresenter
   def content
     return "" if message.deleted?
 
-    highlight_mentions(message.get_html_content, organization: organization, channel: message.channel)
+    highlight_mentions(message.get_html_content, organization: organization, message: message)
   end
 
   def viewer
