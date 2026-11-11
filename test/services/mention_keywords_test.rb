@@ -135,7 +135,8 @@ class MentionKeywordsTest < ActiveSupport::TestCase
     doc = Nokogiri::HTML::DocumentFragment.parse(html)
 
     assert_equal %w[channel here], doc.css("span.mention[data-mention-keyword]").map { |s| s["data-mention-keyword"] }
-    assert_equal 3, doc.css("span.mention").size
+    # A typed name isn't a mention (PCORE-397)
+    assert_equal 2, doc.css("span.mention").size
   end
 
   private

@@ -29,6 +29,42 @@ class MentionParserServiceTest < ActiveSupport::TestCase
     assert_match(/Unknown parser strategy: bogus/, log)
   end
 
+  test "an email address, a lone @, an unknown @word and a typed name mention nobody" do
+    message = Message.create!(user: @user, channel: @channel,
+      content: "<div>Spar (noreply@parletto.com), @ here @ 10am, @notauser and @Ana</div>")
+    @created_objects << message
+
+    mentions = MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: @user)
+
+    assert_empty mentions
+  end
+
+  # What gets a Mention is what gets a chip (PCORE-397)
+  test "a message renders a chip exactly when it mentions someone" do
+    UserGroup.create!(organization: @organization, handle: "designers", name: "Design team")
+    UserGroupMembership.create!(user_group: UserGroup.find_by!(handle: "designers"), user: @ana)
+    ChannelMembership.create!(user: @ana, channel: @channel)
+    helper = ApplicationController.helpers
+
+    {
+      "<div>Spar (noreply@parletto.com)</div>" => false,
+      "<div>@ 10am, @</div>" => false,
+      "<div>@notauser hello</div>" => false,
+      "<div>@Ana typed</div>" => false,
+      "<div>Hi #{mention('@Ana')}</div>" => true,
+      "<div>@channel</div>" => true,
+      "<div>@designers</div>" => true
+    }.each do |content, mentioned|
+      message = Message.create!(user: @user, channel: @channel, content: content)
+      @created_objects << message
+      mentions = MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: @user)
+      html = helper.highlight_mentions(message.get_html_content, organization: @organization, message: message)
+
+      assert_equal mentioned, mentions.any?, "mentions for #{content}"
+      assert_equal mentioned, html.include?(%(class="mention")), "chip for #{content}"
+    end
+  end
+
   private
 
   def capture_log

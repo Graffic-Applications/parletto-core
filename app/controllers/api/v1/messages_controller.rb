@@ -174,7 +174,7 @@ module Api
           success: true,
           message: {
             id: message.id,
-            content: highlight_mentions(message.get_html_content, organization: message_organization),
+            content: highlight_mentions(message.get_html_content, organization: message_organization, message: message),
             user: {
               name: message.user.name
             },
@@ -469,12 +469,12 @@ module Api
 
         # Process content using helper (handles attachments and mentions)
         helper = ApplicationController.helpers
-        current_content = helper.highlight_mentions(message.content, organization: current_organization)
+        current_content = helper.highlight_mentions(message.content, organization: current_organization, message: message)
 
         # Build edit history data
         edit_history_data = edits.map do |edit|
           {
-            content: helper.highlight_mentions(edit.content, organization: current_organization),
+            content: helper.highlight_mentions(edit.content, organization: current_organization, message: message),
             edited_at: edit.edited_at.iso8601
           }
         end

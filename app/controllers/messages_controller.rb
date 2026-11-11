@@ -26,7 +26,7 @@ class MessagesController < ApplicationController
 
     respond_to do |format|
       format.json do
-        content_html = ApplicationController.helpers.highlight_mentions(@message.content, organization: current_organization)
+        content_html = ApplicationController.helpers.highlight_mentions(@message.content, organization: current_organization, message: @message)
 
         render json: {
           success: true,
