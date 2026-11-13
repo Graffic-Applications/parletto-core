@@ -34,6 +34,7 @@ import {
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
+import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
@@ -82,7 +83,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(threadParticipationMuted ?? true);
+  const { isMuted, toggleThreadMute } = useThreadMute(
+    message,
+    threadParticipationMuted,
+    onThreadMuteChange
+  );
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
@@ -147,25 +152,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   // Toggle thread mute
   const handleToggleThreadMute = async () => {
     if (!isRootMessage || inThreadPanel) return;
-
-    const newMutedState = !isMuted;
-    setIsMuted(newMutedState);
-    onThreadMuteChange?.(newMutedState);
-
-    try {
-      const response = await messagesService.toggleThreadMute(
-        message.channel_id,
-        message.id
-      );
-      setIsMuted(response.muted);
-      onThreadMuteChange?.(response.muted);
-    } catch (error) {
-      if (!reportChannelNotFound(error, message.channel_id)) {
-        console.error("Failed to toggle thread mute:", error);
-      }
-      setIsMuted(!newMutedState);
-      onThreadMuteChange?.(!newMutedState);
-    }
+    await toggleThreadMute();
   };
 
   // Open thread panel
@@ -236,13 +223,6 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       onViewThread?.(message.id);
     }, 300);
   };
-
-  // Sync isMuted state with prop changes
-  useEffect(() => {
-    if (threadParticipationMuted !== undefined) {
-      setIsMuted(threadParticipationMuted);
-    }
-  }, [threadParticipationMuted]);
 
   // Handle emoji picker toggle
   const handleToggleEmojiPicker = () => {
@@ -663,11 +643,13 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
             {isRootMessage && !inThreadPanel && (
               <MenuItem
-                icon={isMuted ? BellOff : Bell}
+                icon={isMuted === true ? BellOff : Bell}
                 label={
-                  isMuted
-                    ? "Turn on thread notifications"
-                    : "Turn off thread notifications"
+                  isMuted === undefined
+                    ? "Thread notifications"
+                    : isMuted
+                      ? "Turn on thread notifications"
+                      : "Turn off thread notifications"
                 }
                 onClick={handleToggleThreadMute}
               />

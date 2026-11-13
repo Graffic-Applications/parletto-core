@@ -111,6 +111,16 @@ class MessageNotificationService
   # Per recipient: a forwarded card shows only to those who can read the original
   def message_json(user)
     MessagePresenter.present(message, organization: organization, viewer: user,
-      include_deleted: false, include_reactions: false, include_photo_url: false)
+      include_deleted: false, include_reactions: false, include_photo_url: false,
+      **thread_mute_options(user))
+  end
+
+  # Each recipient's thread bell (PCORE-416): the sender and anyone
+  # mentioned already follow a new root
+  def thread_mute_options(user)
+    return {} if user.bot? || !message.thread_root_id.nil?
+
+    @thread_mutes ||= ThreadParticipation.where(root_message_id: message.id).pluck(:user_id, :muted).to_h
+    { thread_mutes: @thread_mutes.key?(user.id) ? { message.id => @thread_mutes[user.id] } : {} }
   end
 end
