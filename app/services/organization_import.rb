@@ -1,11 +1,11 @@
-# PCORE-209: reads an OrganizationExport (PCORE-199) JSON file back into an
+# Reads an OrganizationExport JSON file back into an
 # existing organization, for example to move from app.parletto.com to your own
 # server. Run by the operator with `parletto:import:parletto`.
 #
 # Members are matched by email; missing ones get an account with the exported
 # name, title and pronouns and a random password; existing accounts keep
 # theirs. Exported owners join as members unless keep_owners is set, and both
-# lists are in the summary. Guests join as guests (PCORE-252). Someone who is already
+# lists are in the summary. Guests join as guests. Someone who is already
 # a member keeps their role. Messages by people who are not in the export's
 # member list (deleted accounts, people who left) post as one "Parletto import"
 # placeholder per organization, which can't sign in.
@@ -17,9 +17,9 @@
 # Attachments are only URLs in the export, so they are counted and skipped, and
 # a message with nothing but attachments is skipped.
 #
-# The message retention period (PCORE-249) is taken only when the organization
+# The message retention period is taken only when the organization
 # has none, so it never shortens one an owner already picked. The welcome
-# message (PCORE-259) likewise only fills in a blank one.
+# message likewise only fills in a blank one.
 #
 # Custom emoji come with their image. One whose name the organization already
 # uses is left alone, and one whose image is missing or not a PNG, GIF or WebP
@@ -183,7 +183,7 @@ class OrganizationImport
 
   def add_to_organization(user, exported_role)
     owner = exported_role == "owner"
-    # A guest stays a guest (PCORE-252), so the import never opens every channel to them
+    # A guest stays a guest, so the import never opens every channel to them
     role = exported_role == "guest" ? "guest" : (owner && @keep_owners ? "owner" : "member")
     membership = @organization.organization_memberships.find_or_create_by!(user: user) { |m| m.role = role }
     return unless owner
@@ -199,7 +199,7 @@ class OrganizationImport
     @placeholder ||= find_or_create_placeholder(name: PLACEHOLDER_NAME, email: "parletto-import-#{@organization.id}@parletto.invalid")
   end
 
-  # PCORE-293. The operator runs the import without an account, so the
+  # The operator runs the import without an account, so the
   # placeholder is the actor and the log reads "Parletto import imported data
   # into the organization". Only counts of what was created, never the path.
   def record_audit_event
@@ -427,7 +427,7 @@ class OrganizationImport
     @pins += 1
   end
 
-  # PCORE-246. A bookmark whose URL the channel already has is skipped, so a
+  # A bookmark whose URL the channel already has is skipped, so a
   # second import adds nothing; so is one past the cap or with a URL that is
   # not http or https.
   def import_bookmarks(channel, exported_bookmarks)

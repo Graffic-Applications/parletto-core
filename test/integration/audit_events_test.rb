@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-233: membership, role and channel changes each write one audit event,
+# Membership, role and channel changes each write one audit event,
 # which owners read through /api/v1/audit_events (organization from the session).
 class AuditEventsTest < ActionDispatch::IntegrationTest
   def setup
@@ -51,7 +51,6 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-310
   test "rescinding a pending invitation writes member_invitation_rescinded with the email, through the API and the settings page" do
     log_in_as @user
     [
@@ -96,7 +95,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # PCORE-306: the row keeps the name and role from before anonymization
+  # The row keeps the name and role from before anonymization
   test "deleting the account writes member_left in each organization, with the name it had" do
     other = create_organization("Audit Other Org")
     OrganizationMembership.create!(user: @member, organization: other, role: "guest")
@@ -216,7 +215,6 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-310
   test "unarchiving an archived channel writes channel_unarchived with the channel as target" do
     channel = create_channel("old-project")
     channel.update!(archived_at: 1.day.ago)
@@ -246,7 +244,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert channel.reload.archived?
   end
 
-  # PCORE-314: editing a channel needs its members
+  # Editing a channel needs its members
   def joined_channel(name)
     channel = create_channel(name)
     [ @user, @member ].each { |user| ChannelMembership.create!(channel: channel, user: user) }
@@ -322,7 +320,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_not channel.reload.only_owners_can_post?
   end
 
-  # Private channel membership (PCORE-307)
+  # Private channel membership
 
   def create_private_channel(name)
     channel = Channel.create!(name: name, organization: @organization, created_by: @user, kind: :private_channel)
@@ -432,7 +430,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_empty @organization.audit_events.filtered(kind: "membership").where(action: "channel_member_added")
   end
 
-  # Settings: the organization's name and icon (PCORE-312)
+  # Settings: the organization's name and icon
 
   def rename_organization(name)
     patch organization_organization_settings_details_path(@organization), params: { organization: { name: name } }, as: :json
@@ -572,7 +570,7 @@ class AuditEventsTest < ActionDispatch::IntegrationTest
     assert_equal "Audit Owner", export[:audit_events].first[:actor][:name]
   end
 
-  # PCORE-311: from and to, whole days in UTC
+  # From and to, whole days in UTC
 
   # Events at the edges of Oct 1, 2 and 3 (UTC), newest first
   def record_three_days

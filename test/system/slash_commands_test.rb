@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-224: slash commands in the composer. "/" opens a list of commands,
+# Slash commands in the composer. "/" opens a list of commands,
 # /shrug sends the text with the shrug and /topic changes the header topic
 # without sending a message.
 class SlashCommandsTest < ApplicationSystemTestCase

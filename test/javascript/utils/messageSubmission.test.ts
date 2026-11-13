@@ -1,5 +1,5 @@
 /**
- * GH #12 / PCORE-19: a message sent while an attachment was still uploading
+ * GH #12: a message sent while an attachment was still uploading
  * lost the attachment (or saved a broken image).
  */
 import {

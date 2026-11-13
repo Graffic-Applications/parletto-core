@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-289: GET /api/v1/audit_events narrows to a kind of event and to the
+# GET /api/v1/audit_events narrows to a kind of event and to the
 # member who acted, and next_before pages within the filtered set.
 class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
   def setup
@@ -129,7 +129,7 @@ class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  # PCORE-291: the CSV download
+  # The CSV download
 
   def csv_lines
     assert response.body.start_with?("﻿"), "starts with a UTF-8 BOM"
@@ -239,7 +239,7 @@ class Api::V1::AuditEventsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  # PCORE-303: each download is itself recorded
+  # Each download is itself recorded
 
   def last_export
     AuditEvent.where(organization: @organization, action: "audit_log_exported").order(:id).last

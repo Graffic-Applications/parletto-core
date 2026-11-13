@@ -3,7 +3,7 @@ class PasswordsController < ApplicationController
   skip_before_action :require_two_factor_setup
   before_action :set_user_by_token, only: %i[ edit update ]
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { rate_limited }
-  # Also per address, so one inbox cannot be flooded with reset mail from many IPs (PCORE-280)
+  # Also per address, so one inbox cannot be flooded with reset mail from many IPs
   rate_limit to: 10, within: 3.minutes, only: :create, name: "account",
     by: -> { reset_email }, if: -> { reset_email.present? }, with: -> { rate_limited }
 

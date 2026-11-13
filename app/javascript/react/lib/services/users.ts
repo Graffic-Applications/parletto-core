@@ -17,10 +17,10 @@ export interface User {
   status_text?: string | null;
   status_expires_at?: string | null;
   notifications_paused_until?: string | null;
-  // Words that notify the user like a mention (PCORE-253), lowercase
+  // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
   can_create_organization?: boolean;
-  // Two-factor sign-in (PCORE-271), only on the current user
+  // Two-factor sign-in, only on the current user
   two_factor_enabled?: boolean;
   recovery_codes_remaining?: number;
   created_at: string;
@@ -37,16 +37,16 @@ export const usersService = {
     show_link_previews?: boolean;
     presence_visible?: boolean;
   theme?: ThemePreference;
-    // IANA name (PCORE-240); empty or null clears
+    // IANA name; empty or null clears
     time_zone?: string | null;
-    // Title and pronouns (PCORE-244); empty or null clears
+    // Title and pronouns; empty or null clears
     title?: string | null;
     pronouns?: string | null;
-    // Custom status (PCORE-213); null clears
+    // Custom status; null clears
     status_emoji?: string | null;
     status_text?: string | null;
     status_expires_at?: string | null;
-    // Pause notifications (PCORE-220); null resumes
+    // Pause notifications; null resumes
     notifications_paused_until?: string | null;
     // Required when the email changes.
     current_password?: string;
@@ -63,7 +63,7 @@ export const usersService = {
       data
     ),
 
-  // Two-factor sign-in (PCORE-271). Setup makes a new secret each time.
+  // Two-factor sign-in. Setup makes a new secret each time.
   startTwoFactorSetup: () =>
     api.post<{ secret: string; otpauth_uri: string; qr_svg: string }>(
       '/api/v1/users/current/two_factor/setup'

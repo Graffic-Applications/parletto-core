@@ -1,5 +1,5 @@
 /**
- * PCORE-221: "Star" in a sidebar row's menu moves the channel or DM into a
+ * "Star" in a sidebar row's menu moves the channel or DM into a
  * "Starred" section above Channels and Direct messages, with its badge, and
  * "Unstar" puts it back in its own section.
  */
@@ -28,7 +28,7 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   },
 }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),

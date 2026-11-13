@@ -1,16 +1,16 @@
-# Sends a new message as a Web Push (PCORE-286) to the devices of the people
+# Sends a new message as a Web Push to the devices of the people
 # it is for, so they hear about it with Parletto closed. Pushes go to:
 #
 # - the other members of a DM, unless they set it to "Only mentions" or
 #   muted it
-# - for a new message in a channel (PCORE-411), from a person or a bot, the
+# - for a new message in a channel, from a person or a bot, the
 #   members whose notification level is "All messages", as the in-app
 #   notification does. Not for a thread reply, which goes by the thread.
 # - everyone with a Mention of it: an @name, @channel/@here, a user group or
 #   one of their notification keywords. MentionParserService already left
 #   out the members who muted the channel (bar a direct @name, which gets
 #   through mute like the in-app notification) and guests outside it.
-# - for a thread reply (PCORE-300), the thread's participants: the root's
+# - for a thread reply, the thread's participants: the root's
 #   author and the authors of earlier replies, unless they muted the thread.
 #   Not the channel members ThreadReplyService gave a participation only for
 #   the unread badge. The channel's notification level doesn't apply, as for
@@ -18,15 +18,14 @@
 #   ThreadParticipants is the one rule for both.
 #
 # Never the author, a bot, someone no longer in the organization or not in
-# the channel, or someone who paused notifications (PCORE-220). Nor someone
+# the channel, or someone who paused notifications. Nor someone
 # with Parletto open in the foreground: a live PresenceChannel subscription
 # from a visible page (Presence.active?, renewed every minute) means the
 # browser shows the in-app notification instead. A page that is hidden, such
-# as a PWA switched away from on a phone, keeps its cable but gets the push
-# (PCORE-413).
+# as a PWA switched away from on a phone, keeps its cable but gets the push.
 #
 # Only devices still signed in: a subscription whose session is gone or
-# expired (PCORE-299) is deleted instead, since that device can no longer
+# expired is deleted instead, since that device can no longer
 # open Parletto and shouldn't go on getting message previews.
 #
 # A push service answering 404 or 410 has dropped the subscription, so it is

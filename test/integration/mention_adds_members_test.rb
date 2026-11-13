@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-333: an @mention of someone of the organization, person or bot, who
+# An @mention of someone of the organization, person or bot, who
 # isn't in the channel adds them, if the sender may add members there. The
 # composer offers them, marked addable, to that sender only.
 class MentionAddsMembersTest < ActionDispatch::IntegrationTest
@@ -65,10 +65,10 @@ class MentionAddsMembersTest < ActionDispatch::IntegrationTest
     # Like a bot already in the channel, it follows no thread
     assert ThreadParticipation.exists?(user: @outsider, root_message: message)
     assert_not ThreadParticipation.exists?(user: @bot.user)
-    # A public channel logs nothing (PCORE-307)
+    # A public channel logs nothing
     assert_empty added_events(@channel)
 
-    # The bot gets the mention in its event feed (PCORE-294)
+    # The bot gets the mention in its event feed
     get "/api/v1/bot/events", params: { after_id: message.id - 1 }, headers: { "Authorization" => "Bearer #{@bot.token}" }, as: :json
     assert_response :success
     event = response.parsed_body["events"].sole

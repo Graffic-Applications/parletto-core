@@ -59,7 +59,7 @@ import {
   searchInChannelQuery,
 } from "../../lib/utils/messageSearchFilters";
 
-// Confirms the notification level picked in the header menu (PCORE-228)
+// Confirms the notification level picked in the header menu
 const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   all: "Notifying you of all messages",
   mentions: "Notifying you of mentions only",
@@ -228,17 +228,17 @@ const ChannelShowPageContent: React.FC = () => {
   const canRename = !!channel?.can_rename;
   // Any member of a public channel, creator or owner for a private one
   const canEditTopic = !!channel?.can_edit_description;
-  // Announcement channels (PCORE-248): owners set it, and everyone else gets
+  // Announcement channels: owners set it, and everyone else gets
   // a notice instead of the composer (the server refuses their posts too)
   const canSetPostingRestriction =
     isOwner && channel?.kind !== "direct_message";
   const postingRestricted =
     !!channel?.only_owners_can_post && userRole !== undefined && !isOwner;
   // A public channel the user hasn't joined opens read-only, with a Join bar
-  // in place of the composer (PCORE-258)
+  // in place of the composer
   const previewing = channel?.is_member === false;
 
-  // Shows a topic saved from the dialog or with /topic (PCORE-224)
+  // Shows a topic saved from the dialog or with /topic
   const applyTopic = (saved: Channel) => {
     queryClient.setQueryData<typeof channelData>(
       ["channel", channelId],
@@ -403,7 +403,7 @@ const ChannelShowPageContent: React.FC = () => {
   );
 
   // "Mark unread" holds the channel's reads while the user stays on it;
-  // opening it again marks it read as usual (PCORE-225)
+  // opening it again marks it read as usual
   useEffect(
     () => () => releaseUnreadHold(channelId),
     [channelId, releaseUnreadHold]
@@ -450,7 +450,7 @@ const ChannelShowPageContent: React.FC = () => {
     >
       <ChannelPreviewContext.Provider value={previewing}>
         <div id={CHANNEL_COLUMN_ID} className="h-full flex flex-col bg-white">
-          {/* Only a revoked bot's DM is archived (PCORE-296): read-only for good */}
+          {/* Only a revoked bot's DM is archived: read-only for good */}
           {channel.archived && channel.kind === "direct_message" && (
             <div className="bg-yellow-50 border-b border-yellow-200 px-4 py-3 flex items-center gap-2 shrink-0">
               <span className="text-sm text-yellow-800">
@@ -638,7 +638,7 @@ const ChannelShowPageContent: React.FC = () => {
             alsoSendLabel={
               postingRestricted ? undefined : alsoSendLabel(channel)
             }
-            // Archived channels refuse replies, like the composer (PCORE-380)
+            // Archived channels refuse replies, like the composer
             repliesClosedNote={
               !channel.archived
                 ? undefined

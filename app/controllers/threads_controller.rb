@@ -1,5 +1,5 @@
 # ThreadsController renders the Threads page of the React SPA.
-# Data is fetched via Api::V1::ThreadsController (PCORE-234).
+# Data is fetched via Api::V1::ThreadsController.
 class ThreadsController < ApplicationController
   before_action :require_login
   before_action :require_organization

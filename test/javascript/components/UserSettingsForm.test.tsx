@@ -1,5 +1,5 @@
 /**
- * PCORE-114: uploading a profile photo refreshes the current user. That must
+ * Uploading a profile photo refreshes the current user. That must
  * not reset the unsaved edits to the rest of the About Me form.
  */
 import { act } from "react";
@@ -47,7 +47,7 @@ jest.mock("../../../app/javascript/react/lib/services/sessions", () => ({
   sessionsService: { list: jest.fn().mockResolvedValue({ sessions: [] }) },
 }));
 
-// Never the host's zone (PCORE-240)
+// Never the host's zone
 jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
   ...jest.requireActual("../../../app/javascript/react/lib/utils/localTime"),
   browserTimeZone: () => "America/Sao_Paulo",
@@ -129,7 +129,6 @@ describe("UserSettingsForm", () => {
     });
   });
 
-  // PCORE-244
   it("shows the saved title and pronouns and saves them trimmed, empty to clear", async () => {
     mockServerUser.title = "Designer";
     mockServerUser.pronouns = "she/her";
@@ -190,7 +189,6 @@ describe("UserSettingsForm", () => {
     expect(field.textContent).toContain("Title is too long (maximum is 80 characters)");
   });
 
-  // PCORE-240
   it("picks the browser's time zone until one is saved, and saves the chosen one", async () => {
     mockServerUser.time_zone = null;
     await act(async () => {
@@ -224,7 +222,7 @@ describe("UserSettingsForm", () => {
     );
   });
 
-  // PCORE-122: an emptied description must be sent, not dropped from the payload.
+  // An emptied description must be sent, not dropped from the payload.
   it("submits an empty description when the field is cleared", async () => {
     mockServerUser.description = "Old bio";
     try {
@@ -257,7 +255,7 @@ describe("UserSettingsForm", () => {
     }
   });
 
-  // PCORE-167: an email change asks for the current password and shows the
+  // An email change asks for the current password and shows the
   // server's refusal next to it.
   it("asks for the current password only when the email changes", async () => {
     (usersService.update as jest.Mock).mockRejectedValue({

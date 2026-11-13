@@ -1,11 +1,11 @@
 require "test_helper"
 
-# PCORE-385: with a bot token, GET and POST /api/v1/sidebar_sections list and
+# With a bot token, GET and POST /api/v1/sidebar_sections list and
 # create the bot's own sidebar sections, and PATCH
 # /api/v1/channels/:id/sidebar_section files a channel or DM the bot is in
 # under one of them, or back with a null sidebar_section_id, as for a member.
 # The bot reads it back as "sidebar_section_id" on GET /api/v1/channels.
-# PCORE-390: PATCH and DELETE /api/v1/sidebar_sections/:id rename, move,
+# PATCH and DELETE /api/v1/sidebar_sections/:id rename, move,
 # collapse and delete the bot's own sections, as for a member.
 class BotSidebarSectionTest < ActionDispatch::IntegrationTest
   def setup

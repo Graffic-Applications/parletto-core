@@ -24,7 +24,7 @@ export interface NotificationOptions {
  * Handles browser notification API interactions.
  */
 export class BrowserNotifications {
-  // Pause notifications (PCORE-220): the signed-in user's
+  // Pause notifications: the signed-in user's
   // notifications_paused_until, kept in sync by AuthContext and the
   // notifications_paused broadcast
   private static pausedUntil: Date | null = null;
@@ -126,7 +126,7 @@ export class BrowserNotifications {
         // Focus the window
         window.focus();
 
-        // Navigate to the given page (a message link, PCORE-217) or to the
+        // Navigate to the given page (a message link) or to the
         // channel/thread if data is provided
         if (options.data) {
           const { channelId, rootMessageId, url: pageUrl } = options.data;

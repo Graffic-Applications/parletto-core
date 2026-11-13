@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-246: a member adds a bookmark from the channel header menu, sees it in
+# A member adds a bookmark from the channel header menu, sees it in
 # the bar under the header, and removes it. Another member's bookmark arrives
 # live over the cable.
 class ChannelBookmarksSystemTest < ApplicationSystemTestCase

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-234: GET /api/v1/threads lists the threads of the current
+# GET /api/v1/threads lists the threads of the current
 # organization the user started or replied to, in channels they are still a
 # member of, newest reply first, with new replies since they last opened it.
 class ThreadsApiTest < ActionDispatch::IntegrationTest

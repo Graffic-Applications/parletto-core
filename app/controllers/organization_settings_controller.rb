@@ -53,7 +53,7 @@ class OrganizationSettingsController < ApplicationController
     )
 
     result = service.upload
-    # Never the file name or URL (PCORE-312); there is no way to remove an icon yet
+    # Never the file name or URL; there is no way to remove an icon yet
     AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_icon_changed", metadata: { removed: false })
 
     render json: {
@@ -70,7 +70,7 @@ class OrganizationSettingsController < ApplicationController
 
   def update_server_settings
     attributes = organization_params
-    # Nobody locks the organization without a key of their own (PCORE-276)
+    # Nobody locks the organization without a key of their own
     if ActiveModel::Type::Boolean.new.cast(attributes[:require_two_factor]) && !current_user.two_factor_enabled?
       respond_to do |format|
         format.html do
@@ -89,7 +89,7 @@ class OrganizationSettingsController < ApplicationController
         AuditEvent.record!(organization: @organization, actor: current_user,
           action: @organization.require_two_factor? ? "two_factor_required" : "two_factor_requirement_removed")
       end
-      # Only an actual change of name (PCORE-312)
+      # Only an actual change of name
       if @organization.saved_change_to_name?
         from, to = @organization.saved_change_to_name
         AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_renamed",
@@ -347,11 +347,11 @@ class OrganizationSettingsController < ApplicationController
     end
   end
 
-  # PCORE-199: JSON archive of what the owner can read (see OrganizationExport)
+  # JSON archive of what the owner can read (see OrganizationExport)
   def export
     export = OrganizationExport.new(organization: @organization, user: current_user, base_url: request.base_url)
     json = export.to_json
-    # Recorded once the archive is built (PCORE-293), so it is not in this export itself
+    # Recorded once the archive is built, so it is not in this export itself
     AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_exported",
       metadata: { format: "json" })
     send_data json, type: :json, disposition: "attachment", filename: export.filename
@@ -391,7 +391,7 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def invitation_params
-    # The role is validated against OrganizationInvitation::ROLES (PCORE-264)
+    # The role is validated against OrganizationInvitation::ROLES
     params.require(:organization_invitation).permit(:email, channel_ids: [])
       .merge(role: params.dig(:organization_invitation, :role).to_s)
   end

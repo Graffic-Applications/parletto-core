@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-225: "Mark unread" on a message moves the user's read point in that
+# "Mark unread" on a message moves the user's read point in that
 # channel back to just before it, and sends the new counts to their tabs.
 class Api::V1::MessageMarkUnreadApiTest < ActionDispatch::IntegrationTest
   def setup

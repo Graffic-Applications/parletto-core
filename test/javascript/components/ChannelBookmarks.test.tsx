@@ -1,5 +1,5 @@
 /**
- * PCORE-246: the bookmarks bar under the channel header, its add/edit dialog,
+ * The bookmarks bar under the channel header, its add/edit dialog,
  * and the header menu's "Add bookmark".
  */
 import React, { act } from "react";

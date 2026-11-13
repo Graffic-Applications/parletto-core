@@ -11,17 +11,17 @@ import { useActionCable } from "../lib/hooks/useActionCable";
 import { CustomStatus } from "../types";
 
 /**
- * Who in the organization is connected right now (PCORE-201). Subscribing to
+ * Who in the organization is connected right now. Subscribing to
  * PresenceChannel is what makes the current user online; the server answers
  * with everyone online, then sends each change. Outside the provider (or
  * while disconnected) nobody is shown online.
  *
- * The same channel carries custom statuses (PCORE-213): all of them with the
+ * The same channel carries custom statuses: all of them with the
  * first message, then each change. They don't depend on being online, so a
  * disconnect keeps them; statusFor drops one once it has expired.
  *
  * The subscription also tells the server whether this page is in the
- * foreground (PCORE-413), on connect and on every visibilitychange. A hidden
+ * foreground, on connect and on every visibilitychange. A hidden
  * page stays online for the others, but Web Push no longer takes it for
  * someone looking, so a backgrounded phone app gets the push.
  */

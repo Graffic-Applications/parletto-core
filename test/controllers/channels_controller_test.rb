@@ -332,7 +332,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert json["success"]
   end
 
-  # PCORE-112: users added to a channel or DM hear about it on their
+  # Users added to a channel or DM hear about it on their
   # NotificationsChannel stream, so their sidebar updates without a reload.
   def new_channel_broadcasts_for(user)
     broadcasts(NotificationsChannel.broadcasting_for(user))
@@ -395,7 +395,7 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, new_channel_broadcasts_for(@user).size
   end
 
-  # PCORE-111: renaming a channel validates the name like create does and
+  # Renaming a channel validates the name like create does and
   # tells everyone who can see the channel, so sidebars and headers update live.
   def channel_updated_broadcasts_for(user)
     broadcasts(NotificationsChannel.broadcasting_for(user))

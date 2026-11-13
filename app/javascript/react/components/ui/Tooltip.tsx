@@ -23,7 +23,7 @@ const isKeyboardFocus = (element: Element) => {
 };
 
 // A small label above a control, shown after a short hover or right away on
-// keyboard focus (PCORE-415). The control keeps its own aria-label; this is
+// keyboard focus. The control keeps its own aria-label; this is
 // the visible counterpart. Rendered into <body> so a transformed ancestor
 // (the channel column slides in) can't throw off its fixed position.
 export const Tooltip: React.FC<TooltipProps> = ({

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-356: with a bot token, PATCH /api/v1/channels/:id sets the channel's
+# With a bot token, PATCH /api/v1/channels/:id sets the channel's
 # description where any member may (can_be_edited_by?), and people hear about
 # it. Anything else it sends (a name, member_ids, the posting restriction)
 # is a 403, and a channel the bot isn't in is a 404.

@@ -1,7 +1,7 @@
 require "test_helper"
 
-# PCORE-339: GET /api/v1/bot/events takes limit as channel reads do
-# (PCORE-327). Above 100 is clamped to 100; missing, non-numeric or below 1
+# GET /api/v1/bot/events takes limit as channel reads do.
+# Above 100 is clamped to 100; missing, non-numeric or below 1
 # is the default page size. has_more and newest_id follow the page.
 class BotEventsLimitTest < ActionDispatch::IntegrationTest
   PAGE = ApplicationConstants::MESSAGE_PAGE_SIZE

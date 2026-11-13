@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-415: a message's desktop hover bar keeps the quick reactions, Add
+# A message's desktop hover bar keeps the quick reactions, Add
 # reaction and Reply in thread, with a tooltip on each button, and puts the
 # rest of the actions behind "More actions".
 class MessageHoverToolbarTest < ApplicationSystemTestCase

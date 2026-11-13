@@ -5,7 +5,7 @@ class OrganizationInvitation < ApplicationRecord
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :token, presence: true, uniqueness: true
   validates :email, uniqueness: { scope: :organization_id, message: "has already been invited to this organization" }
-  # A guest invitation (PCORE-264) joins the invitee as a guest to the chosen
+  # A guest invitation joins the invitee as a guest to the chosen
   # channels only, so they never see General, the default channels or the
   # rest of the organization. Invite links stay member-only.
   ROLES = %w[member guest].freeze

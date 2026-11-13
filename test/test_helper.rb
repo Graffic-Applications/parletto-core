@@ -24,7 +24,7 @@ module ActiveSupport
     # another on the same thread. A test that sets it (directly, or through a
     # request whose user_timezone cookie reaches ApplicationController#set_time_zone)
     # would otherwise hand that zone to the next test, so records loaded there
-    # would render times with the wrong offset (PCORE-250).
+    # would render times with the wrong offset.
     setup { Time.zone = Time.zone_default }
 
     # Add more helper methods to be used by all tests here...

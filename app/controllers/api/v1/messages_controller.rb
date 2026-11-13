@@ -4,9 +4,9 @@ module Api
       include ApplicationConstants
       include MessagesHelper
 
-      # The "action" a reaction request may ask for, and what it answers (PCORE-337)
+      # The "action" a reaction request may ask for, and what it answers
       REACTION_ACTIONS = { "add" => "added", "remove" => "removed" }.freeze
-      # Files a bot may send with one message or reply (PCORE-345)
+      # Files a bot may send with one message or reply
       MAX_FILES_PER_MESSAGE = 10
 
       before_action :require_login
@@ -14,7 +14,7 @@ module Api
       before_action :require_organization_membership
       before_action :set_channel
       # Reading is open to anyone who can see the channel, so a public channel
-      # can be previewed before joining (PCORE-258); everything else is members only
+      # can be previewed before joining; everything else is members only
       before_action :require_channel_visibility, only: [ :index, :thread ]
       before_action :require_channel_membership, except: [ :index, :thread ]
 
@@ -51,7 +51,7 @@ module Api
         }
       end
 
-      # Text search in this one channel (PCORE-336), so a bot can find the
+      # Text search in this one channel, so a bot can find the
       # thread it opened for a ticket without paging the history. The same
       # match as message search (Message.search, a LIKE on plain text), roots
       # and replies, newest first. Members only; before_id pages on.
@@ -157,7 +157,7 @@ module Api
         message = @channel.messages.find(params[:id])
         message_organization = @channel.organization
 
-        # A bot reads the message as in its other reads (PCORE-298); a deleted
+        # A bot reads the message as in its other reads; a deleted
         # one is gone for it
         if current_bot
           return not_found if message.deleted?
@@ -193,13 +193,13 @@ module Api
         if emoji.blank?
           return render json: { errors: [ "Emoji is required" ] }, status: :unprocessable_entity
         end
-        # Not a number, a list or an object (PCORE-328)
+        # Not a number, a list or an object
         unless emoji.is_a?(String)
           return render json: { errors: [ "Emoji must be a string" ] }, status: :unprocessable_entity
         end
 
         # An optional "add" or "remove" makes a retry safe; without it the
-        # call toggles (PCORE-337). params[:action] is Rails' action name,
+        # call toggles. params[:action] is Rails' action name,
         # so read the client's from the body or query string.
         requested = request.request_parameters.fetch("action") { request.query_parameters["action"] }
         unless requested.nil? || REACTION_ACTIONS.key?(requested)
@@ -218,7 +218,7 @@ module Api
           action = "removed"
           ReactionEvent.record(message: message, user: current_user, emoji: emoji, action: action)
         else
-          # A custom emoji has to be one of the organization's (PCORE-239)
+          # A custom emoji has to be one of the organization's
           custom_name = CustomEmoji.name_in_reaction(emoji)
           if custom_name && !@channel.organization.custom_emojis.exists?(name: custom_name)
             return render json: { errors: [ "Unknown emoji" ] }, status: :unprocessable_entity
@@ -274,11 +274,11 @@ module Api
         unless root_message.thread_root_id.nil?
           root_message = root_message.thread_root_or_self
         end
-        # For a bot (PCORE-373) a deleted thread is gone, as in its thread read
+        # For a bot a deleted thread is gone, as in its thread read
         return not_found if current_bot && root_message.deleted?
 
-        # An optional "muted" sets the state the client showed it would
-        # (PCORE-416); without it the call toggles. No participation counts
+        # An optional "muted" sets the state the client showed it would;
+        # without it the call toggles. No participation counts
         # as muted, so the first toggle follows the thread.
         requested = params[:muted]
         unless requested.nil? || [ true, false, "true", "false" ].include?(requested)
@@ -295,7 +295,7 @@ module Api
       def thread
         message = @channel.messages.find(params[:id])
         root_message = message.thread_root_id.nil? ? message : message.thread_root_or_self
-        # For a bot (PCORE-298) a deleted message, or a thread whose root is
+        # For a bot a deleted message, or a thread whose root is
         # deleted, is a 404 like in its other reads
         return not_found if current_bot && (message.deleted? || root_message.deleted?)
 
@@ -337,7 +337,7 @@ module Api
 
         blobs = upload_message_files(files)
         message = Message.new(message_params_with_files(blobs))
-        # "Also send to #channel" (PCORE-230), only when replying
+        # "Also send to #channel", only when replying
         message.also_in_channel = ActiveModel::Type::Boolean.new.cast(params.dig(:message, :also_in_channel)) || false
         result = ThreadReplyService.create(
           message: message,
@@ -369,7 +369,7 @@ module Api
         end
       end
 
-      # A file in a message (PCORE-345), downloaded with a bot token. Only the
+      # A file in a message, downloaded with a bot token. Only the
       # files the message embeds, so reading one takes what reading the
       # message does: being in the channel.
       def attachment
@@ -397,7 +397,7 @@ module Api
 
         # The channel badge loses only the unread replies it counted, which
         # can be fewer than the thread's: a thread-only reply reaches it for
-        # those who wrote in the thread or are mentioned (PCORE-377)
+        # those who wrote in the thread or are mentioned
         channel_decrement = 0
         if previous_unread_count > 0 && channel_membership
           unread_replies = root_message.replies.not_deleted
@@ -432,7 +432,7 @@ module Api
         render json: { success: true }
       end
 
-      # "Mark unread" from a channel message on (PCORE-225). Replies (unless
+      # "Mark unread" from a channel message on. Replies (unless
       # also sent to the channel) and deleted messages can't be marked: the
       # read point is the channel's.
       def mark_unread
@@ -460,7 +460,7 @@ module Api
         message = @channel.messages.find(params[:id])
 
         # Like show: only the author and organization owners may read a
-        # deleted message; for a bot (PCORE-358) it is gone, even its own
+        # deleted message; for a bot it is gone, even its own
         return not_found if current_bot && message.deleted?
         if message.deleted? && !(message.user_id == current_user.id || current_user.owner_of?(current_organization))
           return not_found
@@ -493,14 +493,14 @@ module Api
       private
 
       # A message that isn't an object (a string, a list) is as good as none,
-      # not a 500 (PCORE-328)
+      # not a 500
       def message_params
         raise ActionController::ParameterMissing, :message unless params[:message].is_a?(ActionController::Parameters)
 
         params.require(:message).permit(:content)
       end
 
-      # A bot's files (PCORE-345): multipart files[] (or one file), checked
+      # A bot's files: multipart files[] (or one file), checked
       # before anything is stored. Returns the files, or the error as a string.
       def message_files
         return [] unless current_bot && params.key?(:files)
@@ -558,20 +558,20 @@ module Api
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
       end
 
-      # A person's thread bell state for the roots among these (PCORE-416)
+      # A person's thread bell state for the roots among these
       def thread_mute_options(messages)
         return {} if current_bot
 
         { thread_mutes: ThreadParticipation.muted_by_root(user: current_user, messages: messages) }
       end
 
-      # A page of messages; a bot's reply counts take one query (PCORE-329)
+      # A page of messages; a bot's reply counts take one query
       # What MessagePresenter reads, so a page runs no query per message
       def with_message_json_includes(scope)
         scope = scope.with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
-        # For mentions_bot (PCORE-296) and attachments (PCORE-345)
+        # For mentions_bot and attachments
         current_bot ? scope.includes(:mentions, rich_text_content: { embeds_attachments: :blob }) : scope
       end
 
@@ -610,8 +610,8 @@ module Api
         }
       end
 
-      # The next page forward from a cursor, for bots polling for new messages
-      # (PCORE-270): the oldest page_size messages after after_id, by
+      # The next page forward from a cursor, for bots polling for new messages:
+      # the oldest page_size messages after after_id, by
       # id so the cursor never skips one. The cursor is just a number, so a
       # deleted or unknown id works too. newest_id is the next cursor.
       def render_messages_after(base_scope)
@@ -629,12 +629,12 @@ module Api
         }
       end
 
-      # The replies after a cursor, for an agent following a long thread
-      # (PCORE-340): the oldest page_size replies after after_id, by id, like
+      # The replies after a cursor, for an agent following a long thread:
+      # the oldest page_size replies after after_id, by id, like
       # the channel's after_id read. The cursor is just a number, so an id
       # from another thread or a non-numeric one (0) works too. Deleted
       # replies are left out, so newest_id lines up with the root's
-      # last_reply_id (PCORE-329).
+      # last_reply_id.
       def render_thread_replies_after(root_message, base_scope)
         page = base_scope.not_deleted.reorder(id: :asc).where("id > ?", params[:after_id].to_i)
           .limit(page_size + 1).to_a

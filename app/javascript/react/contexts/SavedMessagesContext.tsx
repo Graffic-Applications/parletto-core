@@ -6,7 +6,7 @@ import { savedMessagesService } from "../lib/services/savedMessages";
 import { extractErrorMessage } from "../lib/utils/errorHandling";
 
 /**
- * The current user's saved messages in the organization (PCORE-206), shared
+ * The current user's saved messages in the organization, shared
  * by the sidebar's Saved count, the Saved page, the Save/Unsave action in each
  * message's menu and the bookmark on saved messages. Private to the user, so
  * there are no live updates: it refetches after a save or unsave and when the

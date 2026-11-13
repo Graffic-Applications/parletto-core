@@ -1,5 +1,5 @@
 /**
- * PCORE-224: "/" at the start of the composer lists the slash commands, each
+ * "/" at the start of the composer lists the slash commands, each
  * with a hint, in the mention list's listbox. The arrow keys move, and Enter
  * puts the command in the composer instead of sending.
  */

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-204: opening a channel with unread messages shows a "New messages"
+# Opening a channel with unread messages shows a "New messages"
 # separator before the first one and opens there; once read, it is gone.
 class UnreadDividerSystemTest < ApplicationSystemTestCase
   def setup

@@ -1,5 +1,5 @@
 /**
- * PCORE-231: owners create shareable invite links in Members settings, copy
+ * Owners create shareable invite links in Members settings, copy
  * the new link (shown once: the server keeps only a digest), see each link's
  * uses and revoke it. /join/:token joins, or says the link is no longer
  * valid, and the sign-up page names the organization the link is for.

@@ -39,20 +39,20 @@ class MessagePresenter
     result = base_attributes
     result.merge!(deleted_attributes) if options[:include_deleted]
     result[:user] = message.app_message? ? nil : user_attributes
-    # The incoming webhook that posted it (PCORE-229), shown with an APP badge
+    # The incoming webhook that posted it, shown with an APP badge
     result[:app] = message.app_message? ? { name: message.app_name } : nil
     result[:reactions] = reactions_attributes if options[:include_reactions]
     result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
-    # Whether the message @mentions the bot reading it (PCORE-296), so it can
+    # Whether the message @mentions the bot reading it, so it can
     # tell what is addressed to it. Only a bot's reads have it.
     result[:mentions_bot] = mentions_viewer? if viewer&.bot?
-    # So a bot knows when to read the thread (PCORE-329): only replies that
+    # So a bot knows when to read the thread: only replies that
     # aren't deleted count, and last_reply_id is the newest one's id
     result.merge!(thread_summary) if viewer&.bot?
-    # The files in the message (PCORE-345), with where the bot downloads them
+    # The files in the message, with where the bot downloads them
     result[:attachments] = attachments_attributes if viewer&.bot?
-    # The viewer's thread bell (PCORE-416): muted or not, nil when they
+    # The viewer's thread bell: muted or not, nil when they
     # aren't in the thread, which the server counts as muted
     if options.key?(:thread_mutes) && message.thread_root_id.nil?
       result[:thread_participation_muted] = options[:thread_mutes][message.id]
@@ -76,11 +76,11 @@ class MessagePresenter
     {
       id: message.id,
       content: content,
-      # nil for an app message (PCORE-229), so no client treats it as its own
+      # nil for an app message, so no client treats it as its own
       user_id: message.author&.id,
       channel_id: message.channel_id,
       thread_root_id: message.thread_root_id,
-      # A reply also shown in the channel's timeline (PCORE-230)
+      # A reply also shown in the channel's timeline
       also_in_channel: message.also_in_channel?,
       created_at: message.created_at.iso8601,
       updated_at: message.updated_at.iso8601,
@@ -136,7 +136,7 @@ class MessagePresenter
     end
   end
 
-  # The card of a forwarded message (PCORE-222). It is shown only to a viewer
+  # The card of a forwarded message. It is shown only to a viewer
   # who can still read the original, so a forward never leaks a private
   # channel or DM; everyone else gets just available: false.
   def forwarded_attributes
@@ -166,15 +166,15 @@ class MessagePresenter
     attrs = {
       id: message.user.id,
       name: message.user.name,
-      # No email: messages go to every member, also over cable (PCORE-257)
-      # The user popover's local time (PCORE-240)
+      # No email: messages go to every member, also over cable
+      # The user popover's local time
       time_zone: message.user.time_zone,
-      # Shown in the user popover (PCORE-244)
+      # Shown in the user popover
       title: message.user.title,
       pronouns: message.user.pronouns,
-      # The Guest badge in the user popover (PCORE-252)
+      # The Guest badge in the user popover
       guest: organization&.guest_user_ids&.include?(message.user.id) || false,
-      # Posted with a bot token (PCORE-254), shown with a BOT badge
+      # Posted with a bot token, shown with a BOT badge
       bot: message.user.bot?
     }
 

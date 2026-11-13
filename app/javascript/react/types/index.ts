@@ -4,7 +4,7 @@ import type { ThemePreference } from "../lib/utils/theme";
 // Core Entity Types
 // =============================================================================
 
-// A member's custom status (PCORE-213). expires_at null means "don't clear".
+// A member's custom status. expires_at null means "don't clear".
 export interface CustomStatus {
   emoji: string | null;
   text: string | null;
@@ -14,35 +14,35 @@ export interface CustomStatus {
 export interface User {
   id: number;
   name: string;
-  // Only on the current user and for organization owners (PCORE-257)
+  // Only on the current user and for organization owners
   email?: string;
   description?: string;
   photo_url?: string;
   show_link_previews?: boolean;
-  // False hides the user from everyone's online dots (PCORE-201)
+  // False hides the user from everyone's online dots
   presence_visible?: boolean;
-  // Light, Dark or Match system (PCORE-232)
+  // Light, Dark or Match system
   theme?: ThemePreference;
-  // IANA name for the popover's local time (PCORE-240), null until saved
+  // IANA name for the popover's local time, null until saved
   time_zone?: string | null;
-  // Profile (PCORE-244), null when blank
+  // Profile, null when blank
   title?: string | null;
   pronouns?: string | null;
-  // The Guest badge in the popover (PCORE-252)
+  // The Guest badge in the popover
   guest?: boolean;
-  // Custom status (PCORE-213), null unless set and unexpired
+  // Custom status, null unless set and unexpired
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
-  // Pause notifications (PCORE-220), null unless paused and unexpired
+  // Pause notifications, null unless paused and unexpired
   notifications_paused_until?: string | null;
-  // Words that notify the user like a mention (PCORE-253), lowercase
+  // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
-  // A bot's user (PCORE-254), shown with a BOT badge on its messages
+  // A bot's user, shown with a BOT badge on its messages
   bot?: boolean;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
   can_create_organization?: boolean;
-  // Two-factor sign-in (PCORE-271), only on the current user
+  // Two-factor sign-in, only on the current user
   two_factor_enabled?: boolean;
   recovery_codes_remaining?: number;
   created_at: string;
@@ -56,9 +56,9 @@ export interface Organization {
   icon_url?: string;
   member_count?: number;
   user_role?: OrganizationRole;
-  // Members reopen it from the org menu (PCORE-259)
+  // Members reopen it from the org menu
   has_welcome_message?: boolean;
-  // Members must turn on two-factor sign-in to use it (PCORE-276)
+  // Members must turn on two-factor sign-in to use it
   require_two_factor?: boolean;
   created_at: string;
   updated_at: string;
@@ -70,7 +70,7 @@ export interface Channel {
   // The channel's topic: optional plain text, at most 250 characters
   description?: string | null;
   kind: "public_channel" | "private_channel" | "direct_message";
-  // Announcement channel (PCORE-248): only organization owners post, others
+  // Announcement channel: only organization owners post, others
   // react and reply in threads
   only_owners_can_post?: boolean;
   organization_id: number;
@@ -82,14 +82,14 @@ export interface Channel {
   updated_at: string;
   // Starred by the current user: listed under Starred in the sidebar
   starred?: boolean;
-  // The current user's own sidebar section it is listed under (PCORE-241)
+  // The current user's own sidebar section it is listed under
   sidebar_section_id?: number | null;
   // Direct messages only: the other members, for their online dot
   dm_user_ids?: number[];
   members?: Array<{
     id: number;
     name: string;
-    // Organization owners only (PCORE-257)
+    // Organization owners only
     email?: string;
   }>;
 }
@@ -97,16 +97,16 @@ export interface Channel {
 export interface Message {
   id: number;
   content: string;
-  // Null for a message posted by an incoming webhook (PCORE-229)
+  // Null for a message posted by an incoming webhook
   user_id: number | null;
   channel_id: number;
   thread_root_id?: number;
-  // A reply also shown in the channel's timeline (PCORE-230)
+  // A reply also shown in the channel's timeline
   also_in_channel?: boolean;
   created_at: string;
   updated_at: string;
   user?: User | null;
-  // The incoming webhook that posted it, shown with an APP badge (PCORE-229)
+  // The incoming webhook that posted it, shown with an APP badge
   app?: { name: string } | null;
   reactions?: Array<{
     emoji: string;
@@ -114,7 +114,7 @@ export interface Message {
   }>;
   reply_count?: number;
   thread_unread_count?: number;
-  // The viewer's thread bell on a root message (PCORE-416): null when they
+  // The viewer's thread bell on a root message: null when they
   // aren't in the thread, which the server counts as muted
   thread_participation_muted?: boolean | null;
   edited?: boolean;
@@ -125,7 +125,7 @@ export interface Message {
   forwarded?: ForwardedMessage | null;
 }
 
-// The card of a forwarded message (PCORE-222). The server only fills it in
+// The card of a forwarded message. The server only fills it in
 // for viewers who can still read the original.
 export type ForwardedMessage =
   | { available: false }
@@ -140,8 +140,8 @@ export type ForwardedMessage =
       user: { id: number; name: string };
     };
 
-// A message pinned in its channel (PCORE-128)
-// A link in the bar under a channel's header (PCORE-246)
+// A message pinned in its channel
+// A link in the bar under a channel's header
 export interface ChannelBookmark {
   id: number;
   channel_id: number;
@@ -167,7 +167,7 @@ export interface Pin {
   };
 }
 
-// A message the current user saved for later (PCORE-206)
+// A message the current user saved for later
 export interface SavedMessage {
   id: number;
   message_id: number;
@@ -183,7 +183,7 @@ export interface SavedMessage {
   };
 }
 
-// "Remind me about this" on a message (PCORE-217): a pending one in the
+// "Remind me about this" on a message: a pending one in the
 // Reminders list, or a delivered one in its "message_reminder" notification
 export interface MessageReminder {
   id: number;
@@ -201,7 +201,7 @@ export interface MessageReminder {
   };
 }
 
-// A "Send later" message waiting to post (PCORE-219), private to its author
+// A "Send later" message waiting to post, private to its author
 export interface ScheduledMessage {
   id: number;
   channel_id: number;
@@ -243,7 +243,7 @@ export interface LinkPreview {
 // Channel-related Types
 // =============================================================================
 
-// Per-channel notification level (PCORE-228)
+// Per-channel notification level
 export type NotificationLevel = "all" | "mentions" | "muted";
 
 export interface ChannelMembership {
@@ -257,7 +257,7 @@ export interface ChannelMembership {
 
 export interface ChannelWithMembership extends Channel {
   membership?: ChannelMembership;
-  // False while previewing a public channel the user hasn't joined (PCORE-258)
+  // False while previewing a public channel the user hasn't joined
   is_member?: boolean;
   // Whether the current user may add members (see Channel#can_be_edited_by?)
   can_add_members?: boolean;
@@ -281,23 +281,23 @@ export interface OrganizationMembership {
   created_at: string;
 }
 
-/** Owners show as admins; a guest sees only the channels they're added to (PCORE-252) */
+/** Owners show as admins; a guest sees only the channels they're added to */
 export type OrganizationRole = "owner" | "member" | "guest";
 
 export interface OrganizationMember {
   id: number;
   name: string;
   email: string;
-  // Shown under the name (PCORE-244), null when blank
+  // Shown under the name, null when blank
   title?: string | null;
   photo_url?: string;
   role: OrganizationRole;
   joined_at: string;
-  // Sent to owners only (PCORE-288)
+  // Sent to owners only
   two_factor_enabled?: boolean;
 }
 
-/** A named group of organization members, mentioned as @handle (PCORE-223) */
+/** A named group of organization members, mentioned as @handle */
 export interface UserGroup {
   id: number;
   handle: string;
@@ -306,7 +306,7 @@ export interface UserGroup {
   member_count: number;
 }
 
-/** A user's own group of channels and DMs in the sidebar (PCORE-241) */
+/** A user's own group of channels and DMs in the sidebar */
 export interface CustomSidebarSection {
   id: number;
   name: string;
@@ -314,7 +314,7 @@ export interface CustomSidebarSection {
   collapsed: boolean;
 }
 
-/** Posts plain text into one channel from a secret URL (PCORE-229) */
+/** Posts plain text into one channel from a secret URL */
 export interface IncomingWebhook {
   id: number;
   name: string;
@@ -326,7 +326,7 @@ export interface IncomingWebhook {
   url?: string;
 }
 
-// Sends new messages of public channels to a URL (PCORE-272)
+// Sends new messages of public channels to a URL
 export interface OutgoingWebhook {
   id: number;
   name: string;
@@ -347,7 +347,7 @@ export interface OutgoingWebhook {
   token?: string;
 }
 
-// A bot of the organization (PCORE-254). It posts through /api/v1 with its
+// A bot of the organization. It posts through /api/v1 with its
 // token, as its own user (user_id), in the channels it was added to.
 export interface Bot {
   id: number;
@@ -364,9 +364,9 @@ export interface Bot {
   token?: string;
 }
 
-// An organization's own emoji (PCORE-239), used as :name: in messages and
+// An organization's own emoji, used as :name: in messages and
 // as ":name:" in reactions. url is served to members of the organization only.
-// A public channel in Organization settings → Default channels (PCORE-247).
+// A public channel in Organization settings → Default channels.
 // General is always joined, so it is default and can't be changed.
 export interface DefaultChannel {
   id: number;
@@ -380,12 +380,12 @@ export interface CustomEmoji {
   id: number;
   name: string;
   url: string | null;
-  // Null for a guest who shares no channel with the uploader (PCORE-267)
+  // Null for a guest who shares no channel with the uploader
   created_by: { id: number; name: string } | null;
   created_at: string;
 }
 
-// An entry of the organization audit log (PCORE-233). target.name is the
+// An entry of the organization audit log. target.name is the
 // user's current name ("Deleted user" once anonymized) or the channel's name
 // at the time of the event.
 export type AuditEventAction =
@@ -408,28 +408,20 @@ export type AuditEventAction =
   | "two_factor_enabled"
   | "two_factor_disabled"
   | "password_changed"
-  // PCORE-293
   | "incoming_webhook_created"
   | "incoming_webhook_deleted"
   | "organization_exported"
   | "organization_imported"
-  // PCORE-303
   | "audit_log_exported"
-  // PCORE-308
   | "join_link_created"
   | "join_link_revoked"
-  // PCORE-307
   | "channel_member_added"
   | "channel_member_removed"
-  // PCORE-309
   | "message_deleted_by_owner"
-  // PCORE-310
   | "channel_unarchived"
   | "member_invitation_rescinded"
-  // PCORE-312
   | "organization_renamed"
   | "organization_icon_changed"
-  // PCORE-314
   | "channel_updated";
 
 export interface AuditEvent {
@@ -439,52 +431,52 @@ export interface AuditEvent {
   target: { type: string; id: number; name: string | null } | null;
   metadata: {
     via?: "invitation" | "link";
-    // member_invited and member_joined (PCORE-264)
+    // member_invited and member_joined
     email?: string;
     role?: string;
     channels?: { name: string; private: boolean }[];
     account_deleted?: boolean;
-    // Roles, or retention days with null for forever (PCORE-249)
+    // Roles, or retention days with null for forever
     from?: string | number | null;
     to?: string | number | null;
     name?: string;
     private?: boolean;
-    // welcome_message_changed: whether it was on before and after (PCORE-259)
+    // welcome_message_changed: whether it was on before and after
     from_on?: boolean;
     to_on?: boolean;
-    // Incoming webhooks: the channel they post into (PCORE-293)
+    // Incoming webhooks: the channel they post into
     channel_name?: string | null;
-    // audit_log_exported: data rows in the file and the filters set (PCORE-303)
+    // audit_log_exported: data rows in the file and the filters set
     format?: string;
     rows?: number;
     filters?: { kind?: string; actor_id?: number };
-    // Join links: the expiry chosen at creation, uses so far and the limit (PCORE-308)
+    // Join links: the expiry chosen at creation, uses so far and the limit
     expires_in?: string;
     expires_at?: string | null;
     max_uses?: number | null;
     uses?: number;
-    // Private channel membership (PCORE-307): channel_name is the channel,
+    // Private channel membership: channel_name is the channel,
     // self is someone leaving on their own
     user_name?: string;
     user_id?: number;
     self?: boolean;
     // message_deleted_by_owner: never the content; channel_name is null in
-    // a direct message (PCORE-309)
+    // a direct message
     message_id?: number;
     channel_id?: number;
     author_id?: number | null;
     app_message?: boolean;
     thread_reply?: boolean;
     // organization_renamed uses from/to; organization_icon_changed says
-    // whether the icon was removed, never the file (PCORE-312)
+    // whether the icon was removed, never the file
     removed?: boolean;
-    // channel_updated: [old, new] for each setting that changed (PCORE-314)
+    // channel_updated: [old, new] for each setting that changed
     changes?: { name?: [string, string]; only_owners_can_post?: [boolean, boolean] };
   };
   created_at: string;
 }
 
-// Organization insights (PCORE-256), owners only: one window per period
+// Organization insights, owners only: one window per period
 export interface InsightsChannel {
   id: number;
   name: string;
@@ -506,7 +498,7 @@ export interface Insights {
   windows: InsightsWindow[];
 }
 
-// A shareable invite link (PCORE-231). url is only in the create response:
+// A shareable invite link. url is only in the create response:
 // the server keeps a digest of the token, not the token.
 export interface JoinLink {
   id: number;
@@ -523,7 +515,7 @@ export type JoinLinkExpiry = "1_day" | "7_days" | "30_days" | "never";
 
 export type InvitationRole = "member" | "guest";
 
-// A channel the invite form offers for a guest invitation (PCORE-264)
+// A channel the invite form offers for a guest invitation
 export interface GuestChannelChoice {
   id: number;
   name: string;
@@ -533,7 +525,7 @@ export interface GuestChannelChoice {
 export interface OrganizationInvitation {
   id: number;
   email: string;
-  // A guest invitation joins only channel_names (PCORE-264)
+  // A guest invitation joins only channel_names
   role: InvitationRole;
   channel_names: string[];
   invited_by_name: string;

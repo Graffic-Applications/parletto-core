@@ -13,7 +13,7 @@
 #   - organization files embedded in a message (or an earlier version of one): the
 #     current user must also be a member of that message's channel
 #   - user photos: the current user is that user or shares an organization with
-#     them, or the user is a bot of one of the current user's organizations (PCORE-254)
+#     them, or the user is a bot of one of the current user's organizations
 # Anything else, or a missing file, is a 404 so file existence isn't revealed.
 class UploadsController < ApplicationController
   include ActiveStorage::SetCurrent
@@ -49,7 +49,7 @@ class UploadsController < ApplicationController
   def authorized_key?(key)
     if (match = key.match(ORGANIZATION_KEY))
       organization = current_user.organizations.find_by(id: match[1].to_i)
-      # Not until two-factor sign-in is on, if the organization requires it (PCORE-276)
+      # Not until two-factor sign-in is on, if the organization requires it
       organization.present? && !current_user.two_factor_missing_for?(organization)
     elsif (match = key.match(USER_PHOTO_KEY))
       user_id = match[1].to_i

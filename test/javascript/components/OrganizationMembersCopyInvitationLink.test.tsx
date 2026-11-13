@@ -1,8 +1,8 @@
 /**
- * PCORE-156: without SMTP, each pending invitation row has "Copy link", so the
+ * Without SMTP, each pending invitation row has "Copy link", so the
  * owner can share the sign-up link after the invite notice is gone.
  *
- * PCORE-160: when an invitation is not emailed, how to share it is shown in
+ * When an invitation is not emailed, how to share it is shown in
  * the page rather than in a toast that stays open over the new row's Copy
  * link and Rescind buttons.
  */

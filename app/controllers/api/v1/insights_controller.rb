@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Organization insights (PCORE-256), owners only: for the last 7 and 30
+    # Organization insights, owners only: for the last 7 and 30
     # days, the members who posted out of all members, the messages posted, the
     # busiest channels and the members who joined. Computed from messages,
     # channels and organization memberships with a fixed number of aggregate

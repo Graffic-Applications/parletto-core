@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-222: POST /api/v1/messages/:message_id/forward posts a forward of a
+# POST /api/v1/messages/:message_id/forward posts a forward of a
 # message the user can read into a channel or DM they are a member of. Every
 # viewer of the forward gets its card only if they can read the original.
 class MessageForwardsApiTest < ActionDispatch::IntegrationTest

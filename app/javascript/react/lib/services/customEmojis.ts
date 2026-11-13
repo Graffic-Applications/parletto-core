@@ -1,7 +1,7 @@
 import api from "../api";
 import { CustomEmoji } from "../../types";
 
-// Custom emoji of the current organization (PCORE-239): members list them,
+// Custom emoji of the current organization: members list them,
 // owners add and delete them
 export const customEmojisService = {
   list: () =>

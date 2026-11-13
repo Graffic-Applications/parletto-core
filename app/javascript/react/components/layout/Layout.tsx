@@ -62,11 +62,11 @@ interface LayoutProps {
 }
 
 // The saved messages belong to the organization's pages: the sidebar counts
-// them and every message's menu can save one (PCORE-206). So does presence:
-// the sidebar, members dialog and user popovers show who is online (PCORE-201).
+// them and every message's menu can save one. So does presence:
+// the sidebar, members dialog and user popovers show who is online.
 // And reminders: set from a message's menu, listed on the Saved page and shown
-// as a toast when due, on any of its pages (PCORE-217). And custom emoji,
-// shown in every message and offered in every emoji picker (PCORE-239).
+// as a toast when due, on any of its pages. And custom emoji,
+// shown in every message and offered in every emoji picker.
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization } = useOrganization();
 
@@ -90,7 +90,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization, loading } = useOrganization();
   const savedMessages = useSavedMessages();
   const savedCount = savedMessages?.count ?? 0;
-  // Unsent composer drafts on this device (PCORE-227)
+  // Unsent composer drafts on this device
   const drafts = useDrafts(user?.id, currentOrganization?.id);
   const channelDraftIds = new Set(
     drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)
@@ -124,14 +124,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const savedPath = `/organizations/${organizationId ?? currentOrganization?.id}/saved`;
   const draftsPath = `/organizations/${organizationId ?? currentOrganization?.id}/drafts`;
   const unreadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/unreads`;
-  // The badge of every unmuted channel and DM here (PCORE-235)
+  // The badge of every unmuted channel and DM here
   const organizationUnread = currentOrganization
     ? organizationCounts[currentOrganization.id] || 0
     : 0;
   const threadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/threads`;
-  // Threads the user is in with replies they haven't seen (PCORE-234)
+  // Threads the user is in with replies they haven't seen
   const threadsWithNewReplies = useThreadsUnread(currentOrganization?.id);
-  // Everyone in the organization (PCORE-255)
+  // Everyone in the organization
   const peoplePath = `/organizations/${organizationId ?? currentOrganization?.id}/people`;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
@@ -139,18 +139,18 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const dmsNewPath = organizationId
     ? `/organizations/${organizationId}/dms/new`
     : "/dms/new";
-  // Ctrl/Cmd+K opens the same page as the magnifier below (PCORE-190)
+  // Ctrl/Cmd+K opens the same page as the magnifier below
   useQuickSwitcherShortcut(channelsNewPath);
   const shortcut = useQuickSwitcherShortcutHint();
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
-  // Shift+Esc or the organization menu clears every badge here (PCORE-207)
+  // Shift+Esc or the organization menu clears every badge here
   const markAllRead = useMarkAllRead(currentOrganization?.id, [
     ...channels.map((channel) => channel.id),
     ...directMessages.map((channel) => channel.id),
   ]);
 
   const starChannel = useStarChannel();
-  // The user's own sections (PCORE-241) and the dialogs that manage them
+  // The user's own sections and the dialogs that manage them
   const sidebarSections = useSidebarSections();
   const { sections: customSections } = sidebarSections;
   const [movingChannel, setMovingChannel] = useState<Channel | null>(null);
@@ -169,9 +169,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       : null;
 
   // Right click or long press on a row offers "Mark as read" while it has
-  // unread, the same mark_as_read as opening the channel (PCORE-215),
-  // "Star" or "Unstar" (PCORE-221), and "Move to section..." and "Remove from
-  // section" (PCORE-241)
+  // unread, the same mark_as_read as opening the channel,
+  // "Star" or "Unstar", and "Move to section..." and "Remove from
+  // section"
   const rowMenu = (channel: Channel, unreadCount: number) => [
     ...(unreadCount > 0
       ? [
@@ -301,13 +301,13 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   });
 
   // Starred rows move to their own section above Channels and Direct
-  // messages, channels first, each keeping its badge and menu (PCORE-221)
+  // messages, channels first, each keeping its badge and menu
   const starredItems = [
     ...channelItems.filter((_, i) => channels[i].starred),
     ...dmItems.filter((_, i) => directMessages[i].starred),
   ];
   // Rows in one of the user's sections leave Channels and Direct messages
-  // for it, channels first (PCORE-241)
+  // for it, channels first
   const unstarredChannelItems = channelItems.filter(
     (_, i) => !channels[i].starred && sectionOf(channels[i]) === null
   );
@@ -389,7 +389,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         title: "Activity",
         items: [
           // On phones the org root shows only this sidebar, so Home opens the
-          // dashboard. Desktop already shows it beside the sidebar (PCORE-180).
+          // dashboard. Desktop already shows it beside the sidebar.
           ...(organizationId
             ? [
                 {
@@ -554,10 +554,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
               aria-label={switcherLabel}
               aria-keyshortcuts={shortcut.ariaKeyShortcuts}
             >
-              {/* A bare magnifier doesn't say "other channels" to a newcomer (PCORE-176) */}
+              {/* A bare magnifier doesn't say "other channels" to a newcomer */}
               <span className="md:hidden text-xs font-medium">Browse</span>
               <Search className="w-4 h-4" />
-              {/* Phones have no keyboard shortcut to advertise (PCORE-196) */}
+              {/* Phones have no keyboard shortcut to advertise */}
               <kbd
                 aria-hidden="true"
                 className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"

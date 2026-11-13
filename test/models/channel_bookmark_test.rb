@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-246: a link in the bar under a channel's header. Only http and https
+# A link in the bar under a channel's header. Only http and https
 # URLs, a title of at most 80 characters, and at most 50 per channel.
 class ChannelBookmarkTest < ActiveSupport::TestCase
   def setup

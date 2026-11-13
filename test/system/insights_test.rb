@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-256: an admin opens Organization Settings → Insights from the settings
+# An admin opens Organization Settings → Insights from the settings
 # nav and sees who posted, how much, and the busiest channels.
 class InsightsSystemTest < ApplicationSystemTestCase
   def setup

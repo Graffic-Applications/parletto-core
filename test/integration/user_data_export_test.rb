@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-260: "Download my data". Every user downloads their own profile and
+# "Download my data". Every user downloads their own profile and
 # the messages they wrote, and nothing anybody else wrote or owns.
 class UserDataExportTest < ActionDispatch::IntegrationTest
   def setup

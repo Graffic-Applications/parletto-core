@@ -17,7 +17,7 @@ const CATEGORIES: ComponentProps<typeof EmojiPicker>["categories"] = [
   { category: Categories.FLAGS, name: "Flags" },
 ];
 
-// The emoji to react with: ":name:" for a custom emoji (PCORE-239)
+// The emoji to react with: ":name:" for a custom emoji
 export const pickedEmoji = (emojiData: EmojiClickData): string =>
   emojiData.isCustom ? `:${emojiData.emoji}:` : emojiData.emoji;
 

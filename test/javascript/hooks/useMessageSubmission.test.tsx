@@ -1,5 +1,5 @@
 /**
- * GH #12 / PCORE-19: submitting while an attachment is still uploading must
+ * GH #12: submitting while an attachment is still uploading must
  * not send (or clear the editor); it shows an "uploading" notice instead.
  */
 import React, { act, useRef } from "react";
@@ -103,7 +103,7 @@ describe("useMessageSubmission", () => {
     expect(toast.info).not.toHaveBeenCalled();
   });
 
-  // PCORE-117: Trix writes the hidden input on the frame after a keystroke,
+  // Trix writes the hidden input on the frame after a keystroke,
   // so an Enter right after typing must wait for it instead of sending the
   // text from before the last keystroke.
   describe("when Enter follows the last keystroke at once", () => {
@@ -157,7 +157,7 @@ describe("useMessageSubmission", () => {
       expect(toast.error).toHaveBeenCalledWith("boom");
     });
 
-    // PCORE-91: a 404 after losing access is handled by the channel page
+    // A 404 after losing access is handled by the channel page
     it("skips the error toast when onError handled the error", async () => {
       onError = jest.fn().mockReturnValue(true);
       act(() => root.render(<Harness />));
@@ -173,7 +173,7 @@ describe("useMessageSubmission", () => {
     });
   });
 
-  // PCORE-224: slash commands see the message before it is sent
+  // Slash commands see the message before it is sent
   describe("with an intercept", () => {
     const rerender = (result: unknown) => {
       intercept = jest.fn().mockResolvedValue(result);

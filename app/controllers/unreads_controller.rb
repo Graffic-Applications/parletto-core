@@ -1,5 +1,5 @@
 # UnreadsController renders the All unreads page of the React SPA.
-# Data is fetched via Api::V1::UnreadsController (PCORE-235).
+# Data is fetched via Api::V1::UnreadsController.
 class UnreadsController < ApplicationController
   before_action :require_login
   before_action :require_organization

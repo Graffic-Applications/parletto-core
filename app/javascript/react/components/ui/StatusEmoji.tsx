@@ -6,7 +6,7 @@ interface StatusEmojiProps {
   className?: string;
 }
 
-// A member's custom status emoji next to their name (PCORE-213). The text is
+// A member's custom status emoji next to their name. The text is
 // the tooltip, and screen readers hear it rather than the emoji's name.
 export const StatusEmoji: React.FC<StatusEmojiProps> = ({
   status,

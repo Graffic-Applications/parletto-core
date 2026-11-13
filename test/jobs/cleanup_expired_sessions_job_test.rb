@@ -1,7 +1,7 @@
 require "test_helper"
 
 # The daily cleanup (config/recurring.yml) also unsubscribes the devices of
-# the sessions it deletes, so they stop getting Web Pushes (PCORE-299)
+# the sessions it deletes, so they stop getting Web Pushes
 class CleanupExpiredSessionsJobTest < ActiveJob::TestCase
   setup do
     @user = users(:one)

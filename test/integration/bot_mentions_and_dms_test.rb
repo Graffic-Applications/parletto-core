@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-296: people can @mention a bot in the channels it is in and open a DM
+# People can @mention a bot in the channels it is in and open a DM
 # with a bot they share a channel with. The bot reads both through its usual
 # API: mentions_bot marks what is addressed to it. Revoking the bot leaves its
 # DMs read-only.
@@ -101,7 +101,7 @@ class BotMentionsAndDmsTest < ActionDispatch::IntegrationTest
     assert event["mentions_bot"]
   end
 
-  # A bot outside the channel is added by the mention (PCORE-333), see
+  # A bot outside the channel is added by the mention, see
   # MentionAddsMembersTest
   test "a revoked bot is not mentioned" do
     log_in_as @member

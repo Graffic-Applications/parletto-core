@@ -1,4 +1,4 @@
-# Deleting messages (PCORE-352) takes them off the badges that counted them.
+# Deleting messages takes them off the badges that counted them.
 # Counts are plain numbers, so who had a message counted is worked out again
 # from the rules that bumped them:
 #
@@ -59,7 +59,7 @@ class UnreadRetraction
   end
 
   # How many of the messages the membership's channel badge counts. Marking
-  # a thread read takes these off it (PCORE-377): a thread's own count also
+  # a thread read takes these off it: a thread's own count also
   # holds replies the channel never counted, like those in a thread someone
   # (or a bot) only opened.
   def channel_count(membership)

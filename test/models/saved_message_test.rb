@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-206: a user's saved messages
+# A user's saved messages
 class SavedMessageTest < ActiveSupport::TestCase
   def setup
     @created_objects = []

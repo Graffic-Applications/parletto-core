@@ -1,6 +1,6 @@
 import api from '../api';
 
-// Web Push on this device (PCORE-285). The subscription is the browser's
+// Web Push on this device. The subscription is the browser's
 // PushSubscription.toJSON(): { endpoint, keys: { p256dh, auth } }
 export interface PushSubscriptionPayload {
   endpoint?: string;
@@ -22,7 +22,7 @@ export const pushSubscriptionsService = {
       body: JSON.stringify({ push_subscription: { endpoint } }),
     }),
 
-  // One test notification to this device (PCORE-301)
+  // One test notification to this device
   sendTest: (endpoint: string) =>
     api.post<Record<string, never>>('/api/v1/push_subscriptions/test', {
       push_subscription: { endpoint },

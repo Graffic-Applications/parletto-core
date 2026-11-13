@@ -117,7 +117,7 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
     end
   end
 
-  # PCORE-413: a page switched away from keeps its cable and stays online for
+  # A page switched away from keeps its cable and stays online for
   # the others, but is no longer active, so Web Push reaches the device
   test "a subscription starts active and a hidden page stays online but not active" do
     subscribe organization_id: @organization.id
@@ -228,7 +228,7 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
     end
   end
 
-  # PCORE-213: custom statuses ride the presence stream, online or not
+  # Custom statuses ride the presence stream, online or not
   test "subscribing sends everyone's unexpired status" do
     @teammate.update!(status_emoji: "🌴", status_text: "On vacation")
     @user.update!(status_emoji: "📅", status_text: "In a meeting", status_expires_at: 1.minute.ago)
@@ -254,7 +254,7 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
     assert_no_broadcasts(@stream) { @user.update!(name: "Renamed") }
   end
 
-  # PCORE-262: a guest and the people they share no channel or DM with don't
+  # A guest and the people they share no channel or DM with don't
   # hear about each other
   def guest_setup
     @organization.organization_memberships.find_by(user: @user).update!(role: "guest")

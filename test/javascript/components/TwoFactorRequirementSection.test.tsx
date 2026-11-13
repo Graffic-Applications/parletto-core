@@ -1,5 +1,5 @@
 /**
- * PCORE-276: Settings → Details → "Require two-factor sign-in for all
+ * Settings → Details → "Require two-factor sign-in for all
  * members". The checkbox saves right away; it can't be turned on by an admin
  * without two-factor sign-in of their own.
  */
@@ -101,7 +101,7 @@ describe("TwoFactorRequirementSection", () => {
     expect(link.getAttribute("href")).toBe("/user/settings/about");
   });
 
-  it("links to the members without two-factor sign-in (PCORE-288)", async () => {
+  it("links to the members without two-factor sign-in", async () => {
     await render();
 
     const link = linkNamed("See who has not set it up yet");

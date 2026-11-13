@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-366: with a bot token, GET /api/v1/threads lists the threads the bot
+# With a bot token, GET /api/v1/threads lists the threads the bot
 # started or replied to, in channels and DMs it is still in, with the JSON and
 # new reply counts a member gets. The organization comes from the token.
 class BotThreadsTest < ActionDispatch::IntegrationTest
@@ -105,7 +105,6 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     assert_equal last.id, listed["last_reply"]["id"]
   end
 
-  # PCORE-369
   test "marking a thread read resets the bot's new replies and its channel badge" do
     ticket = root_in(@channel, "Ticket: flaky test")
     bot_reply(ticket, "Which one?")
@@ -115,7 +114,7 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     3.times { |n| root_in(@channel, "Unrelated #{n}", at: Time.current) }
     reply(ticket, "The login one", at: 1.minute.from_now)
     reply(ticket, "It fails on CI", at: 2.minutes.from_now)
-    # The bot wrote in the thread, so its badge counts the replies (PCORE-376)
+    # The bot wrote in the thread, so its badge counts the replies
     assert_equal 5, membership.reload.unread_count
     member_participation = ThreadParticipation.find_by!(user: @member, root_message: ticket)
     member_count = member_participation.unread_count
@@ -135,7 +134,6 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     assert_equal 1, bot_threads["threads"].sole["new_reply_count"]
   end
 
-  # PCORE-377
   test "marking read a thread the bot only opened leaves its channel badge's other messages" do
     ticket = root_in(@channel, "Ticket: flaky test")
     # Opening the thread gives the bot a participation, without writing in it

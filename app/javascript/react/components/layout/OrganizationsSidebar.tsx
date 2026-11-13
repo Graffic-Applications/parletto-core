@@ -11,10 +11,10 @@ import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContex
 import { BellOff, CheckCheck, Keyboard, Sparkles } from "lucide-react";
 
 interface OrganizationsSidebarProps {
-  /** Set only while the current organization has something unread (PCORE-207). */
+  /** Set only while the current organization has something unread. */
   onMarkAllRead?: () => void;
   /** Reopens the organization's welcome message on the dashboard, beside the
-   * desktop gear and in the phone menu; set only when it has one (PCORE-259). */
+   * desktop gear and in the phone menu; set only when it has one. */
   welcomeMessage?: { to: string };
 }
 
@@ -33,7 +33,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
-  // Pause notifications (PCORE-220)
+  // Pause notifications
   const { pausedUntil, resume: resumeNotifications } = useNotificationsPause();
   const pausedLabel = pausedUntil
     ? formatNotificationsPausedUntil(pausedUntil)
@@ -174,7 +174,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               />
             </svg>
           </button>
-          {/* Organization Settings Button - every member can open it to leave (PCORE-169) */}
+          {/* Organization Settings Button - every member can open it to leave */}
           {currentOrganization && (
             <Link
               to={`/organizations/${currentOrganization.id}/settings`}
@@ -182,7 +182,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               className="group w-11 h-11 flex items-center justify-end text-gray-500 hover:text-gray-700 shrink-0 -ml-4"
               title="Organization Settings"
             >
-              {/* 44px hit area, widened to the left of the 32px gear (PCORE-184) */}
+              {/* 44px hit area, widened to the left of the 32px gear */}
               <span className="w-8 h-8 rounded-lg flex items-center justify-center group-hover:bg-gray-200 transition-colors">
                 <svg
                   className="w-5 h-5"
@@ -212,7 +212,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
           className="group w-11 h-11 flex items-center justify-start shrink-0 -mr-3"
           title={user?.name || "User Settings"}
         >
-          {/* 44px hit area, widened to the right of the 32px avatar (PCORE-184) */}
+          {/* 44px hit area, widened to the right of the 32px avatar */}
           <span className="w-8 h-8 rounded-full flex items-center justify-center text-off-white font-semibold text-sm bg-parletto-plum group-hover:bg-parletto-plum/90 overflow-hidden transition-colors">
             {user?.photo_url ? (
               <img
@@ -286,7 +286,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
               </Link>
             )}
-            {/* A tablet or phone with a keyboard has the shortcuts too (PCORE-226) */}
+            {/* A tablet or phone with a keyboard has the shortcuts too */}
             <button
               type="button"
               onClick={() => {
@@ -445,7 +445,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
 
         {/* Bottom section with user menu and settings */}
         <div className="border-t border-gray-200 p-2 space-y-2">
-          {/* Mark all as read, beside the settings link (PCORE-207) */}
+          {/* Mark all as read, beside the settings link */}
           {onMarkAllRead && (
             <div className="relative group">
               <button
@@ -466,7 +466,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               </button>
             </div>
           )}
-          {/* Notifications paused (PCORE-220): click to resume */}
+          {/* Notifications paused: click to resume */}
           {pausedLabel && (
             <div className="relative group">
               <button
@@ -481,7 +481,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               </button>
             </div>
           )}
-          {/* The welcome message, reopened on the dashboard (PCORE-259) */}
+          {/* The welcome message, reopened on the dashboard */}
           {welcomeMessage && (
             <div className="relative group">
               <Link
@@ -494,7 +494,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               </Link>
             </div>
           )}
-          {/* Organization Settings Link - every member can open it to leave (PCORE-169) */}
+          {/* Organization Settings Link - every member can open it to leave */}
           {currentOrganization && (
             <div className="relative group">
               <Link

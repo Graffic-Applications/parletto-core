@@ -1,4 +1,4 @@
-# Sends new messages of chosen public channels to a URL (PCORE-272), the way
+# Sends new messages of chosen public channels to a URL, the way
 # Slack's outgoing webhooks do, so a bot gets them pushed instead of polling.
 # Owners (shown as admins) create and delete them in Organization Settings →
 # Integrations.

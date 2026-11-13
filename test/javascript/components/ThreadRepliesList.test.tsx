@@ -1,5 +1,5 @@
 /**
- * Tests for ThreadRepliesList deletes (PCORE-82): a refused delete in the
+ * Tests for ThreadRepliesList deletes: a refused delete in the
  * thread panel shows the server's specific error instead of failing silently.
  */
 import { act, createRef } from "react";

@@ -11,12 +11,12 @@ class MessageDeletionService
 
   def delete
     # Verify user owns the message OR is organization owner
-    # An app message (PCORE-229) is nobody's own, so only owners delete it
+    # An app message is nobody's own, so only owners delete it
     unless (@message.user_id == @user.id && !@message.app_message?) || @user.owner_of?(@organization)
       return Result.new(success: false, error: "You can only delete your own messages.")
     end
 
-    # Off the unread badges that counted it (PCORE-352)
+    # Off the unread badges that counted it
     unread_retraction = UnreadRetraction.new([ @message ])
 
     # Soft-delete the message using update_column to bypass validations
@@ -34,10 +34,10 @@ class MessageDeletionService
       Pin.broadcast_change(channel: @message.channel, message_id: @message.id, pinned: false)
     end
 
-    # Nor saved by anyone (PCORE-206)
+    # Nor saved by anyone
     @message.saved_messages.destroy_all
 
-    # Nor listed in its bot's event feed (PCORE-338)
+    # Nor listed in its bot's event feed
     @message.reaction_events.delete_all
 
     # Its files are already refused by OrganizationFileAccess; this removes them
@@ -52,8 +52,8 @@ class MessageDeletionService
 
   private
 
-  # An owner deleting someone else's message, or an app message, is logged
-  # (PCORE-309); an author deleting their own is not. The content is never
+  # An owner deleting someone else's message, or an app message, is logged;
+  # an author deleting their own is not. The content is never
   # stored. A direct message has no channel name.
   def record_moderation
     author = @message.author

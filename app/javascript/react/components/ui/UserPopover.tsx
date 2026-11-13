@@ -14,7 +14,7 @@ import { channelsService } from "../../lib/services/channels";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
 // What the popover shows: a message author, or a row of the People
-// directory (PCORE-255)
+// directory
 type PopoverUser = Pick<
   User,
   "id" | "name" | "title" | "pronouns" | "time_zone" | "guest" | "bot"
@@ -29,12 +29,12 @@ interface UserPopoverProps {
   /**
    * Opens on click (or Enter on a focused child button) instead of hover,
    * below the trigger, and stays open until a click outside or Escape. The
-   * People directory's rows (PCORE-255), which phones can tap too.
+   * People directory's rows, which phones can tap too.
    */
   openOnClick?: boolean;
   /**
-   * Shows "Send direct message". A bot in the People directory (PCORE-349)
-   * has it only when you share a channel with it (PCORE-296).
+   * Shows "Send direct message". A bot in the People directory
+   * has it only when you share a channel with it.
    */
   canMessage?: boolean;
   className?: string;
@@ -56,7 +56,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   const { user: currentUser } = useAuth();
   const { isOnline, statusFor } = usePresence();
   const status = statusFor(user.id);
-  // Their clock (PCORE-240), ticking while the popover is open
+  // Their clock, ticking while the popover is open
   const [now, setNow] = useState(() => new Date());
   const localTime = localTimeLine(
     user.time_zone,
@@ -291,7 +291,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                   {user.guest && <GuestBadge />}
                   {user.bot && <BotBadge />}
                 </div>
-                {/* Title and pronouns (PCORE-244), nothing when blank */}
+                {/* Title and pronouns, nothing when blank */}
                 {user.title && (
                   <div
                     className="text-gray-600 text-xs mt-0.5 break-words"

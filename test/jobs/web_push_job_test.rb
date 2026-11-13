@@ -2,7 +2,7 @@ require "test_helper"
 require "minitest/mock"
 require "test_helpers/web_push_test_helper"
 
-# Who gets a Web Push for a new message (PCORE-286). Messages go through
+# Who gets a Web Push for a new message. Messages go through
 # MessageCreationService and ThreadReplyService, as from the API, and the
 # enqueued job runs with the push service stubbed.
 class WebPushJobTest < ActiveSupport::TestCase
@@ -23,7 +23,7 @@ class WebPushJobTest < ActiveSupport::TestCase
     @ana = member("push-ana@example.com", "Ana Member")
     @ben = member("push-ben@example.com", "Ben Member")
     # On "Only mentions", so a test of a mention sees just that; those of a
-    # plain message (PCORE-411) set "All messages", the default
+    # plain message set "All messages", the default
     ChannelMembership.where(channel: @channel, user: [ @ana, @ben ]).update_all(notification_level: "mentions")
     @ana_device = subscribe_device(@ana)
     @ben_device = subscribe_device(@ben)
@@ -151,7 +151,7 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty deliver { reply(root, "<div>Adding one more</div>", user: @ana) }
   end
 
-  # PCORE-413: an installed PWA switched away from keeps its cable alive
+  # An installed PWA switched away from keeps its cable alive
   test "a thread reply pushes to the root's author whose only open page is hidden" do
     root = post("<div>Release notes</div>", user: @ana)
     Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
@@ -220,7 +220,6 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal [ @ben_device.endpoint ], deliver { post("<div>Morning all</div>") }.map(&:url)
   end
 
-  # PCORE-413
   test "a plain channel message pushes to a member on All messages whose only page is hidden" do
     all_messages(@ana)
     Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-169: a member leaves an organization from its settings and lands in
+# A member leaves an organization from its settings and lands in
 # another organization they belong to.
 class LeaveOrganizationTest < ApplicationSystemTestCase
   def setup

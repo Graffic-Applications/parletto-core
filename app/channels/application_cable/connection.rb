@@ -1,7 +1,7 @@
 module ApplicationCable
   class Connection < ActionCable::Connection::Base
     # By session too, so signing a session out can drop its open websocket
-    # (Session#disconnect_cable, PCORE-277)
+    # (Session#disconnect_cable)
     identified_by :current_user, :current_session
 
     def connect

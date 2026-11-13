@@ -1,5 +1,5 @@
 /**
- * PCORE-116: logged-out visitors on /login and /signup must not request the
+ * logged-out visitors on /login and /signup must not request the
  * current user (it can only 401) or log "Failed to fetch current user".
  */
 import { act } from "react";
@@ -12,7 +12,7 @@ jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { current: jest.fn(), update: jest.fn() },
 }));
 
-// Never the host's zone (PCORE-240)
+// Never the host's zone
 jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
   browserTimeZone: () => "Asia/Tokyo",
 }));
@@ -103,7 +103,6 @@ describe("AuthProvider", () => {
     expect(state()).toBe("Ana");
   });
 
-  // PCORE-240
   describe("time zone", () => {
     const update = () => usersService.update as jest.Mock;
     const serverUser = (time_zone: string | null) => ({

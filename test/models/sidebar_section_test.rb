@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-241: a user's own sidebar section in one organization. A channel
+# A user's own sidebar section in one organization. A channel
 # membership can only be listed under one of its user's sections in the
 # channel's organization, and deleting a section puts its channels back.
 class SidebarSectionTest < ActiveSupport::TestCase

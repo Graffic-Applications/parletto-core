@@ -29,7 +29,7 @@ interface SearchChannel {
   score?: number;
 }
 
-// One row of the quick switcher (PCORE-190): a channel or one of the user's DMs
+// One row of the quick switcher: a channel or one of the user's DMs
 type SearchResult =
   | { kind: "channel"; channel: SearchChannel }
   | { kind: "dm"; dm: DirectMessageSearchResult };
@@ -173,8 +173,8 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
-  // Opens it, or its read-only preview when the user isn't a member yet
-  // (PCORE-258): the row's Join button is what joins
+  // Opens it, or its read-only preview when the user isn't a member yet:
+  // the row's Join button is what joins
   const handleSelectChannel = (channel: SearchChannel) => {
     if (currentOrganization) {
       navigate(
@@ -289,7 +289,7 @@ export const ChannelNewForm: React.FC = () => {
     }
   };
 
-  // Guests are added to channels; they don't create them (PCORE-252)
+  // Guests are added to channels; they don't create them
   const isGuest = currentOrganization?.user_role === "guest";
 
   const shouldShowCreateOption = (): boolean => {
@@ -331,7 +331,7 @@ export const ChannelNewForm: React.FC = () => {
             className="w-full px-3 py-2 md:pr-16 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
             autoFocus
           />
-          {/* The shortcut that brings you back here, desktop only (PCORE-196) */}
+          {/* The shortcut that brings you back here, desktop only */}
           <kbd
             aria-hidden="true"
             className="hidden md:inline absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[10px] font-mono border rounded px-1 text-gray-400"

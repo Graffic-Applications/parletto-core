@@ -1,6 +1,6 @@
 require "test_helper"
 
-# A chip only where MentionParserService makes a Mention (PCORE-397)
+# A chip only where MentionParserService makes a Mention
 class MessagesHelperTest < ActionView::TestCase
   include MessagesHelper
 

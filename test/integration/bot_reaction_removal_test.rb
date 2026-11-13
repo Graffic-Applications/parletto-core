@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-318: a bot removes its own reaction with the route people use
+# A bot removes its own reaction with the route people use
 # (DELETE …/messages/:id/reactions/:emoji), so an agent can swap 👀 for ✅
 # when work finishes. Only the bot's own reaction goes; anyone else's is a
 # 404 and stays, and channels the bot isn't in stay a 404.
@@ -44,7 +44,7 @@ class BotReactionRemovalTest < ActionDispatch::IntegrationTest
     memory_store = ActiveSupport::Cache::MemoryStore.new
     store = Api::V1::BaseController.cache_store
     store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
-      # The X-RateLimit-* headers (PCORE-317) read the counters
+      # The X-RateLimit-* headers read the counters
       store.stub(:read, ->(*args, **kwargs) { memory_store.read(*args, **kwargs) }) do
         store.stub(:write, ->(*args, **kwargs) { memory_store.write(*args, **kwargs) }, &block)
       end

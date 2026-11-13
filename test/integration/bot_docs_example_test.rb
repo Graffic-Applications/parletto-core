@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-321: docs/examples/bot-loop.sh, the "Quick start: an agent loop" in
+# docs/examples/bot-loop.sh, the "Quick start: an agent loop" in
 # docs/bots-api.md, runs these requests in this order. Each assertion is a
 # field the script reads, so renaming one breaks this test before the docs
 # go stale.
@@ -96,7 +96,7 @@ class BotDocsExampleTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  # PCORE-343: "Following your channels". The script keeps every cursor in its
+  # "Following your channels". The script keeps every cursor in its
   # state and passes it back; each one has to round-trip.
   test "following your channels: each cursor the feed answers comes back on the next poll" do
     log_in_as @member

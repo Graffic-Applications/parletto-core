@@ -1,4 +1,4 @@
-// Local time in the user popover (PCORE-240). Time zones are IANA names, as
+// Local time in the user popover. Time zones are IANA names, as
 // the browser's Intl reports them and users.time_zone stores them.
 
 // The browser's own zone, or null if Intl can't tell

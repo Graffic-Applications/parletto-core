@@ -1,9 +1,9 @@
 require "test_helper"
 
-# PCORE-365: with a bot token, "Send later" (PCORE-219) works in a channel the
+# With a bot token, "Send later" works in a channel the
 # bot is in, as for any member: schedule, list its own, edit and cancel. Its
 # scheduled messages stay private to it, and when one is due the job posts it
-# with the bot as its author. Since PCORE-387 it can also send its own now.
+# with the bot as its author. It can also send its own now.
 class BotScheduledMessagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 

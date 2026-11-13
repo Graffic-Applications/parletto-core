@@ -1,5 +1,5 @@
 /**
- * PCORE-169: every member can leave an organization from its settings, after
+ * Every member can leave an organization from its settings, after
  * confirming. Afterwards the app opens another of their organizations, or
  * onboarding when they have none left.
  */

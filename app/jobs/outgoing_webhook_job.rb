@@ -1,4 +1,4 @@
-# Sends one new message to one outgoing webhook (PCORE-272) and posts the
+# Sends one new message to one outgoing webhook and posts the
 # "text" of its JSON response, if any, back to the channel as the webhook's
 # reply. The request goes through SafeHttpFetcher#post: only to public
 # addresses, never following a redirect, within 5 seconds.

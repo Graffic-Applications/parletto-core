@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-304: the first reply gives every channel member a ThreadParticipation
+# The first reply gives every channel member a ThreadParticipation
 # for the "View thread" link and badge. On later replies only the people who
 # wrote in the thread (and anyone mentioned) get "thread_reply", the browser
 # notification; everyone else keeps the count-only "own_thread_reply".
@@ -84,7 +84,7 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_not_includes recipients(deliveries, "thread_unread_counts"), @muted.id
   end
 
-  # PCORE-348: so a thread panel they have open still shows the reply
+  # So a thread panel they have open still shows the reply
   test "a participant who muted the thread still gets one count-only own_thread_reply" do
     deliveries = reply("<div>Second</div>")
 

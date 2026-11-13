@@ -2,7 +2,7 @@ require "test_helper"
 require "minitest/mock"
 require "test_helpers/web_push_test_helper"
 
-# PCORE-301: Settings → Notifications → "Send a test notification" pushes once
+# Settings → Notifications → "Send a test notification" pushes once
 # to this device, through the push service, so its person can see Web Push
 # work end to end. POST /api/v1/push_subscriptions/test with this browser's
 # endpoint; only the current user's subscription in the current session.

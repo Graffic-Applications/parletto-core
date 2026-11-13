@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-222: "Forward" in a message's menu posts it to a DM with a comment.
+# "Forward" in a message's menu posts it to a DM with a comment.
 # The DM shows the comment and a card of the original that opens it, and a
 # DM member who can't read the original's private channel only sees
 # "Original message unavailable".

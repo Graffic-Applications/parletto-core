@@ -30,9 +30,9 @@ import {
 interface Member {
   id: number;
   name: string;
-  // Organization owners only (PCORE-257): everyone else searches by name
+  // Organization owners only: everyone else searches by name
   email?: string;
-  // A bot in a channel with the user (PCORE-296)
+  // A bot in a channel with the user
   bot?: boolean;
 }
 
@@ -134,7 +134,7 @@ export const NewDMPage: React.FC = () => {
       if (prev.some((m) => m.id === member.id)) {
         return prev.filter((m) => m.id !== member.id);
       } else if (member.bot || prev.some((m) => m.bot)) {
-        // A DM with a bot is just you and the bot (PCORE-296)
+        // A DM with a bot is just you and the bot
         return [member];
       } else {
         return [...prev, member];

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-233: the order and cursor the audit log pages with
+# The order and cursor the audit log pages with
 class AuditEventTest < ActiveSupport::TestCase
   def setup
     @created_objects = []
@@ -36,7 +36,7 @@ class AuditEventTest < ActiveSupport::TestCase
     assert_not event.valid?
   end
 
-  # PCORE-289: a new action must be given a kind, or the filter would hide it
+  # A new action must be given a kind, or the filter would hide it
   test "every action belongs to exactly one kind" do
     all = AuditEvent::KINDS.values.flatten
     assert_equal AuditEvent::ACTIONS.sort, all.sort

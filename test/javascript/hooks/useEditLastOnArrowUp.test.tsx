@@ -1,5 +1,5 @@
 /**
- * PCORE-197: ArrowUp in an empty composer edits your most recent message;
+ * ArrowUp in an empty composer edits your most recent message;
  * with anything in the editor Trix keeps the key.
  */
 import { act, useRef } from "react";

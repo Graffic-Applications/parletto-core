@@ -1,5 +1,5 @@
 /**
- * PCORE-220: while notifications are paused, BrowserNotifications shows
+ * While notifications are paused, BrowserNotifications shows
  * none. Once the pause runs out, or is cleared, they show again.
  */
 import { BrowserNotifications } from "../../../app/javascript/react/lib/utils/browserNotifications";

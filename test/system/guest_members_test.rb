@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-252: an owner makes Mia a guest in Settings → Members and adds her to
+# An owner makes Mia a guest in Settings → Members and adds her to
 # #client-project. Mia then sees only that channel: not General, not
 # #internal-roadmap, in the sidebar or the channel browser, which offers her
 # no "Create Channel".

@@ -28,7 +28,7 @@ const isDialogOpen = (): boolean =>
   );
 
 /**
- * "Mark all as read" for the current organization (PCORE-207): clears every
+ * "Mark all as read" for the current organization: clears every
  * channel, DM and thread unread on the server, then the sidebar's badges.
  * Shift+Esc anywhere does the same while something is unread.
  */

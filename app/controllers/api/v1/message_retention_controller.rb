@@ -1,6 +1,6 @@
 module Api
   module V1
-    # How long the current organization keeps messages (PCORE-249). Owners,
+    # How long the current organization keeps messages. Owners,
     # shown as admins, pick 30, 90 or 365 days, or null to keep them forever
     # (the default). DeleteExpiredMessagesJob deletes older messages every night.
     class MessageRetentionController < BaseController

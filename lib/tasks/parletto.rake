@@ -32,7 +32,7 @@ namespace :parletto do
     puts link
   end
 
-  # PCORE-281. Read-only health check for self-hosters; all the work is in
+  # Read-only health check for self-hosters; all the work is in
   # Parletto::Doctor. Exits 1 when a check fails, 0 with only warnings.
   desc "Check this install's configuration (credentials, host, mail, storage, database, jobs) and print OK, WARN or FAIL for each"
   task doctor: :environment do
@@ -42,7 +42,7 @@ namespace :parletto do
   end
 
   namespace :two_factor do
-    # PCORE-275. For someone who lost both their authenticator app and their
+    # For someone who lost both their authenticator app and their
     # recovery codes. Only the server operator can do this: an organization
     # owner must not be able to weaken an account that spans organizations.
     desc "Turn off two-factor sign-in for a user who lost their app and recovery codes: parletto:two_factor:reset[EMAIL]"
@@ -64,7 +64,7 @@ namespace :parletto do
   end
 
   namespace :import do
-    # PCORE-208. All the work is in SlackImport; see docs/slack-import.md.
+    # All the work is in SlackImport; see docs/slack-import.md.
     desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export]"
     task :slack, [ :org_slug, :path ] => :environment do |_task, args|
       usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"'
@@ -84,7 +84,7 @@ namespace :parletto do
       abort "Some channels were not imported, see above." if import.channel_errors.any?
     end
 
-    # PCORE-209. All the work is in OrganizationImport.
+    # All the work is in OrganizationImport.
     desc "Import a Parletto organization export (JSON) into an organization: parletto:import:parletto[ORG_SLUG,/path/to/export.json] (IMPORT_KEEP_OWNERS=1 keeps exported owners as owners)"
     task :parletto, [ :org_slug, :path ] => :environment do |_task, args|
       usage = 'Usage: bin/rails "parletto:import:parletto[ORG_SLUG,/path/to/parletto-<slug>-<date>.json]"'

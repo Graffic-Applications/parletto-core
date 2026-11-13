@@ -1,6 +1,6 @@
 class OrganizationsController < ApplicationController
   before_action :require_login
-  # Starting or switching to another organization (PCORE-276)
+  # Starting or switching to another organization
   skip_before_action :require_two_factor_setup, only: [ :new, :create, :switch ]
   before_action :require_organization_creation_allowed, only: [ :create ]
   before_action :set_organization, only: [ :show ]

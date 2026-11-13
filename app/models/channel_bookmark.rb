@@ -1,4 +1,4 @@
-# A link pinned to the bar under a channel's header (PCORE-246): a doc, a
+# A link pinned to the bar under a channel's header: a doc, a
 # dashboard, a repo. Any member of the channel can add, edit or remove one.
 # Only http and https URLs are stored, so the bar never links to javascript:
 # or data:.

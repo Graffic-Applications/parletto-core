@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-276: owners require two-factor sign-in in Settings → Details; members
+# Owners require two-factor sign-in in Settings → Details; members
 # without it get only the setup page, and a 403 with the code
 # two_factor_required from /api/v1, until theirs is on.
 class OrganizationTwoFactorRequirementTest < ActionDispatch::IntegrationTest

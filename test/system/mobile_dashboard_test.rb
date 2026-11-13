@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-180: on a phone the organization root shows only the sidebar, so a
+# On a phone the organization root shows only the sidebar, so a
 # Home row at the top of it opens the dashboard, and its back button returns
 # to the sidebar. Desktop keeps the dashboard beside the sidebar, without Home.
 class MobileDashboardSystemTest < ApplicationSystemTestCase

@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { SimpleMarkdown } from '../ui/SimpleMarkdown';
 import { handleApiError } from '../../lib/utils/errorHandling';
 
-// The owner's welcome note on the dashboard (PCORE-259), shown once to people
+// The owner's welcome note on the dashboard, shown once to people
 // who join and again when they reopen it from the org menu.
 export const WelcomeMessageCard: React.FC<{
   text: string;

@@ -2,7 +2,7 @@ require "test_helper"
 require "rake"
 
 # Turning two-factor sign-in on or off and changing the password go in the
-# audit log of every organization the user is in at that moment (PCORE-282)
+# audit log of every organization the user is in at that moment
 class AccountSecurityAuditTest < ActionDispatch::IntegrationTest
   setup do
     @user = users(:one)

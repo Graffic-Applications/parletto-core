@@ -1,5 +1,5 @@
 /**
- * PCORE-190: the channel search lists the user's DMs beside channels, and
+ * The channel search lists the user's DMs beside channels, and
  * works from the keyboard as a listbox driven by the input.
  */
 import { act } from "react";
@@ -160,7 +160,7 @@ describe("quick switcher results", () => {
     expect(pathname).toBe("/organizations/7/channels/1");
   });
 
-  // PCORE-196; jsdom's navigator.platform is "" so this is the non-Mac hint
+  // jsdom's navigator.platform is "" so this is the non-Mac hint
   it("mentions DMs in the placeholder and shows the shortcut", () => {
     expect(input().placeholder).toBe("Search channels and direct messages, or create a channel…");
     expect(input().getAttribute("aria-keyshortcuts")).toBe("Control+K");

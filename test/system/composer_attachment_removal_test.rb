@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-96: a pending image in the composer has a remove (x) button, and
+# A pending image in the composer has a remove (x) button, and
 # removing a pending upload (button or Backspace) deletes it on the server once
 # the undo window has passed. Sending and undo must not delete it.
 class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
@@ -23,7 +23,7 @@ class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
     find("#{UPLOADED_FIGURE} .attachment-delete").click
 
     assert_no_selector "trix-editor figure"
-    # PCORE-120: it must leave Trix's document too, or the next render brings it back
+    # It must leave Trix's document too, or the next render brings it back
     sleep 1
     assert_no_selector "trix-editor figure", wait: 0
     assert_equal 0, evaluate_script(%(document.querySelector("trix-editor").editor.getDocument().getAttachments().length))
@@ -101,7 +101,7 @@ class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
 
   # The undo window is a timer set while the composer handles
   # trix-attachment-remove. Hold such timers until end_undo_window, so a slow
-  # machine can't run out the window before the test undoes (PCORE-185), and
+  # machine can't run out the window before the test undoes, and
   # record the DELETE requests the page sends.
   def hold_undo_window
     page.execute_script(<<~JS)

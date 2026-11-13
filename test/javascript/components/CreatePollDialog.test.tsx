@@ -1,5 +1,5 @@
 /**
- * Tests for CreatePollDialog (PCORE-17): building a poll from the composer.
+ * Tests for CreatePollDialog: building a poll from the composer.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-235: another user posts in two channels; the sidebar's Unreads entry
+# Another user posts in two channels; the sidebar's Unreads entry
 # carries the total, the Unreads page shows both channels with their
 # messages, and Mark as read on one clears it there and its sidebar badge.
 class UnreadsSystemTest < ApplicationSystemTestCase
@@ -68,7 +68,7 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     assert_selector "[data-message-id='#{@south.id}']", text: "South one"
   end
 
-  # PCORE-351: another member replies in the user's thread. The reply puts a
+  # Another member replies in the user's thread. The reply puts a
   # badge on the channel and on Unreads, so the page lists it, and it opens
   # in its thread.
   test "a reply in the user's thread is listed under its badge and opens the thread" do

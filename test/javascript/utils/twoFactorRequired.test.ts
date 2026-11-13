@@ -1,5 +1,5 @@
 /**
- * PCORE-276: a 403 with the code two_factor_required opens the
+ * A 403 with the code two_factor_required opens the
  * organization's two-factor setup page, coming back afterwards.
  */
 import {

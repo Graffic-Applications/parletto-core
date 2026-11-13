@@ -33,7 +33,7 @@ interface MessageFormProps {
   onMessageSent?: () => void;
   /** ArrowUp in the empty composer: edit your last message, true if one opened */
   onEditLast?: () => boolean;
-  /** Slash commands (PCORE-224): /topic is refused in DMs */
+  /** Slash commands: /topic is refused in DMs */
   isDirectMessage?: boolean;
   /** /topic is offered and allowed */
   canEditTopic?: boolean;
@@ -113,7 +113,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     onError: (error) => reportChannelNotFound(error, channelId),
   });
 
-  // "Send later" (PCORE-219): the composer's content is scheduled instead of
+  // "Send later": the composer's content is scheduled instead of
   // sent, and the composer clears as for a send
   const scheduleForm = (at: Date) =>
     submitForm({
@@ -210,7 +210,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         className="transition-transform duration-150 ease-out"
       >
         {/* Create poll and Send later sit in the editor's toolbar row, before
-            the send button, sized like the formatting buttons (PCORE-332) */}
+            the send button, sized like the formatting buttons */}
         <TrixEditor
           inputId={`message_content_${channelId}`}
           inputName="message[content]"

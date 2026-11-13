@@ -7,7 +7,7 @@ module Api
       # Ensure JSON format
       before_action :ensure_json_request
 
-      # Bot tokens (PCORE-254): "Authorization: Bearer <token>" authenticates
+      # Bot tokens: "Authorization: Bearer <token>" authenticates
       # as that bot, in its organization, for these actions only. Every other
       # action is a 403 for a bot. A bot is in no organization, so the
       # organization checks pass for it here; the channel checks are the
@@ -15,79 +15,79 @@ module Api
       BOT_ACTIONS = {
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
-        # show (PCORE-319) reads one channel the bot is in, without messages;
-        # leave (PCORE-354) steps out of one, but not out of a DM;
-        # update (PCORE-356) sets its description only, as a member may;
-        # join (PCORE-374) a public channel, as a member, but not an archived one;
-        # toggle_mute and notification_level (PCORE-378) quiet one it is in;
-        # star (PCORE-383) marks one it is in for itself;
-        # sidebar_section (PCORE-385) files one it is in under its own section;
-        # search (PCORE-379) browses the public ones to join, no archived ones
+        # show reads one channel the bot is in, without messages;
+        # leave steps out of one, but not out of a DM;
+        # update sets its description only, as a member may;
+        # join a public channel, as a member, but not an archived one;
+        # toggle_mute and notification_level quiet one it is in;
+        # star marks one it is in for itself;
+        # sidebar_section files one it is in under its own section;
+        # search browses the public ones to join, no archived ones
         "api/v1/channels" => %w[index show members join leave update toggle_mute notification_level star sidebar_section search],
-        # show and thread (PCORE-298) let a bot catch up one thread;
-        # destroy_reaction (PCORE-318) removes only the bot's own reaction;
-        # search (PCORE-336) finds messages by text in one channel;
-        # attachment (PCORE-345) downloads a file in a message;
-        # edit_history (PCORE-358) shows what an edited message said before;
-        # mark_read (PCORE-369) resets the bot's new replies in a thread;
-        # toggle_thread_mute (PCORE-373) stops or resumes counting them;
-        # mark_unread (PCORE-381) moves the bot's own read point back
+        # show and thread let a bot catch up one thread;
+        # destroy_reaction removes only the bot's own reaction;
+        # search finds messages by text in one channel;
+        # attachment downloads a file in a message;
+        # edit_history shows what an edited message said before;
+        # mark_read resets the bot's new replies in a thread;
+        # toggle_thread_mute stops or resumes counting them;
+        # mark_unread moves the bot's own read point back
         "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute],
-        # Pins (PCORE-344) in a channel the bot is in, as for any member
+        # Pins in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
-        # Bookmarks (PCORE-355) in a channel the bot is in, as for any member
+        # Bookmarks in a channel the bot is in, as for any member
         "api/v1/channel_bookmarks" => %w[index create update destroy],
-        # Forwards (PCORE-360) from and to channels the bot is in
+        # Forwards from and to channels the bot is in
         "api/v1/message_forwards" => %w[create],
-        # Voting (PCORE-357) and creating polls (PCORE-371) in a channel the
+        # Voting and creating polls in a channel the
         # bot is in, as for any member
         "api/v1/polls" => %w[create vote],
-        # The organization's custom emoji (PCORE-361), to react with :name:
+        # The organization's custom emoji, to react with :name:
         # as any member; adding and deleting them stays owner-only
         "api/v1/custom_emojis" => %w[index],
-        # The People directory (PCORE-363), to turn a user id into a name, as
+        # The People directory, to turn a user id into a name, as
         # a member who isn't an owner sees it: no emails
         "api/v1/people" => %w[index],
-        # The organization's user groups (PCORE-367), to @mention the right
+        # The organization's user groups, to @mention the right
         # team, as any member lists them; managing them stays owner-only
         "api/v1/user_groups" => %w[index],
-        # The bot's own mentions (PCORE-362) in channels and DMs it is in, as
+        # The bot's own mentions in channels and DMs it is in, as
         # a member's list scopes them
         "api/v1/mentions" => %w[index],
-        # The threads the bot started or replied to (PCORE-366), in channels
-        # and DMs it is in, as on a member's Threads page; unread (PCORE-388)
+        # The threads the bot started or replied to, in channels
+        # and DMs it is in, as on a member's Threads page; unread
         # is the sidebar dot's count of them with new replies
         "api/v1/threads" => %w[index unread],
-        # Message search across the channels and DMs the bot is in
-        # (PCORE-368), as for a member, but no archived channels
+        # Message search across the channels and DMs the bot is in,
+        # as for a member, but no archived channels
         "api/v1/message_search" => %w[index],
-        # The All unreads page (PCORE-376) for the channels and DMs the bot is
+        # The All unreads page for the channels and DMs the bot is
         # in, from its own badges and read points, no archived channels
         "api/v1/unreads" => %w[index],
-        # "Mark all read" (PCORE-386) in the bot's own organization, for its
+        # "Mark all read" in the bot's own organization, for its
         # own channels, DMs and threads only
         "api/v1/organizations" => %w[mark_all_read],
-        # "Send later" (PCORE-365) in a channel the bot is in, its own
-        # scheduled messages only, and send_now (PCORE-387) posts one at once
+        # "Send later" in a channel the bot is in, its own
+        # scheduled messages only, and send_now posts one at once
         "api/v1/scheduled_messages" => %w[index create update destroy send_now],
-        # Saved messages (PCORE-370) in channels and DMs the bot is in, its
+        # Saved messages in channels and DMs the bot is in, its
         # own and private to it, as a member's Saved list
         "api/v1/saved_messages" => %w[index create destroy],
-        # "Remind me" (PCORE-372) on messages in channels and DMs the bot is
+        # "Remind me" on messages in channels and DMs the bot is
         # in, its own reminders only; a fired one comes back in bot_events
         "api/v1/message_reminders" => %w[index create destroy],
-        # The bot's own sidebar sections (PCORE-385), to file its channels
+        # The bot's own sidebar sections, to file its channels
         # under with channels#sidebar_section, and to rename, move, collapse
-        # and delete (PCORE-390), as a member's
+        # and delete, as a member's
         "api/v1/sidebar_sections" => %w[index create update destroy],
-        # The bot's own notification keywords (PCORE-389): a message with one,
+        # The bot's own notification keywords: a message with one,
         # in a channel the bot is in, mentions it as it would a person
         "api/v1/notification_keywords" => %w[index create destroy],
-        # Unmatched paths (PCORE-325): a JSON 404, not a 403
+        # Unmatched paths: a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
 
-      # Retries (PCORE-316): a bot's POST with an Idempotency-Key is answered
+      # Retries: a bot's POST with an Idempotency-Key is answered
       # once; a repeat within 24 h gets the first response back without
       # creating anything or counting against the write limit. Prepended
       # before authenticate_bot is, so it runs right after it and before the
@@ -111,13 +111,13 @@ module Api
 
       prepend_around_action :idempotent_request, if: -> { current_bot && idempotency_key }
 
-      # A bot's body that isn't valid JSON (PCORE-326) is a 400 before the
+      # A bot's body that isn't valid JSON is a 400 before the
       # idempotency checks and the rate limits, so it is never stored under
       # an Idempotency-Key and doesn't count as a write. Prepended between
       # them and bot_rate_limit_headers, so it still gets the headers.
       prepend_before_action :parse_request_body, if: :current_bot
 
-      # X-RateLimit-* headers (PCORE-317) on every response to a valid bot
+      # X-RateLimit-* headers on every response to a valid bot
       # token for an action it may use. Prepended before authenticate_bot is,
       # so it runs right after it and wraps the rate limits and everything
       # else: a 429, an error and an idempotent replay, which skips the rate limits, all get
@@ -128,7 +128,7 @@ module Api
       # Bearer token to AssetAccessController
       prepend_before_action :authenticate_bot, if: :bot_token
 
-      # Rate limits for bots (PCORE-268), counted per bot after
+      # Rate limits for bots, counted per bot after
       # authenticate_bot and before any other work. Writes match incoming
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
@@ -167,7 +167,7 @@ module Api
       private
 
       # ?limit= for the messages index, after_id, search and thread after_id
-      # pages (PCORE-327, PCORE-340) and the bot event feed (PCORE-339):
+      # pages and the bot event feed:
       # above MAX_MESSAGE_PAGE_SIZE is clamped to it, and a missing,
       # non-numeric or below-1 value is MESSAGE_PAGE_SIZE. around keeps its
       # fixed window.
@@ -178,7 +178,7 @@ module Api
         [ limit, ApplicationConstants::MAX_MESSAGE_PAGE_SIZE ].min
       end
 
-      # One error shape for bots (PCORE-322): every non-2xx answer to a bot
+      # One error shape for bots: every non-2xx answer to a bot
       # token is {"success":false,"errors":[...]}, whatever rendered it (an
       # action, a before_action, rescue_from, the idempotency checks or a
       # replay). This wraps rescue_from, so it sees what that rendered too.
@@ -246,7 +246,7 @@ module Api
         [ "rate-limit:api/v1/bots:#{name}:#{current_bot.id}", limit ]
       end
 
-      # Where the bot stands on both limits (PCORE-342), from the same
+      # Where the bot stands on both limits, from the same
       # counters as the X-RateLimit-* headers, without counting
       def bot_rate_limits
         %w[read write].index_with do |name|
@@ -330,7 +330,7 @@ module Api
       end
 
       # A multipart body's boundary changes with every send (curl picks a
-      # random one), so a retry of a bot's files (PCORE-345) is told by its
+      # random one), so a retry of a bot's files is told by its
       # fields and each file's name, type and digest instead
       def idempotency_body
         return request.raw_post unless request.media_type == "multipart/form-data"
@@ -386,7 +386,7 @@ module Api
         super unless current_bot
       end
 
-      # A bot token is not a session (PCORE-276)
+      # A bot token is not a session
       def require_two_factor_setup
         super unless current_bot
       end
@@ -421,15 +421,15 @@ module Api
         not_found unless current_user.channel_memberships.exists?(channel: @channel)
       end
 
-      # Public channels are visible to the whole organization except guests
-      # (PCORE-252); private channels, DMs and guests need membership. The
+      # Public channels are visible to the whole organization except guests;
+      # private channels, DMs and guests need membership. The
       # channel browser lists the same channels, and this gate is what lets a
-      # public channel be previewed before joining (PCORE-258).
+      # public channel be previewed before joining.
       def require_channel_visibility
         not_found unless @channel.visible_to?(current_user)
       end
 
-      # Guests (PCORE-252) can't create channels, invite people or the like
+      # Guests can't create channels, invite people or the like
       def forbid_guests
         return unless current_user_guest?
 
@@ -443,7 +443,7 @@ module Api
       end
 
       # Whether the current user may learn about this person: anyone in the
-      # organization, or for a guest only their channel mates (PCORE-267)
+      # organization, or for a guest only their channel mates
       def user_visible?(user_id)
         visible_user_ids.nil? || visible_user_ids.include?(user_id)
       end

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-231: an owner creates a shareable invite link in Members settings; a
+# An owner creates a shareable invite link in Members settings; a
 # new person opens it, signs up through it and lands in the organization.
 class InviteLinksTest < ApplicationSystemTestCase
   setup do

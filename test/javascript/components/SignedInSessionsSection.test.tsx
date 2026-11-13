@@ -1,5 +1,5 @@
 /**
- * PCORE-273: "Where you're signed in" in Settings → About Me lists the
+ * "Where you're signed in" in Settings → About Me lists the
  * member's sessions and signs out one or all of the others.
  */
 import { act } from "react";

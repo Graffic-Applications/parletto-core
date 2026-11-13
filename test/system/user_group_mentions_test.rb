@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-223: an admin creates @designers in organization settings, then
+# An admin creates @designers in organization settings, then
 # mentions it from the composer's suggestions and sees it highlighted.
 class UserGroupMentionsTest < ApplicationSystemTestCase
   def setup
@@ -44,7 +44,7 @@ class UserGroupMentionsTest < ApplicationSystemTestCase
     within("[role='listbox'][aria-label='Mention suggestions']") do
       assert_text "Design team · 1 member"
       # Type in the same action as the click, like a fast typist: the
-      # trailing space used to be added later, after the "p" (PCORE-238)
+      # trailing space used to be added later, after the "p"
       option = find("[role='option'][data-mention-group='designers']")
       page.driver.browser.action.click(option.native).send_keys("please").perform
     end

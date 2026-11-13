@@ -1,4 +1,4 @@
-// Organizations that require two-factor sign-in (PCORE-276) answer a member
+// Organizations that require two-factor sign-in answer a member
 // without it with a 403 and this code. The API client then opens the
 // organization's setup page, returning to the current page afterwards.
 export const TWO_FACTOR_REQUIRED_CODE = "two_factor_required";

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-354: a bot leaves a channel it is in with the endpoint people use,
+# A bot leaves a channel it is in with the endpoint people use,
 # under the same rules: the channel drops out of its list and event feed and
 # out of the members list, with the same audit event and no system message.
 # A DM with a bot stays, and a channel it isn't in is a 404.

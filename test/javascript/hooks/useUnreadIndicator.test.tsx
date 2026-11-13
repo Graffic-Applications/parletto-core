@@ -1,5 +1,5 @@
 /**
- * PCORE-14 (GH #6): unread messages show as "(N) " in the tab title and a red
+ * GH #6: unread messages show as "(N) " in the tab title and a red
  * dot on the favicon. Both clear when everything is read.
  */
 import React, { act } from "react";

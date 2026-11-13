@@ -26,7 +26,7 @@ interface UseSlashCommandsOptions {
 }
 
 /**
- * Slash commands in the composer (PCORE-224): the commands to suggest, and the
+ * Slash commands in the composer: the commands to suggest, and the
  * submit intercept that runs them. /shrug and /me change the message; the
  * others call the existing channel and user APIs and send nothing. Unknown
  * commands are sent as typed, and "//" sends a literal "/".

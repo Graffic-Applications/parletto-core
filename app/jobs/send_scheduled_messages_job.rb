@@ -1,4 +1,4 @@
-# Posts "Send later" messages (PCORE-219) that are due, through
+# Posts "Send later" messages that are due, through
 # MessageCreationService, so mentions, unread counts, notifications and the
 # live broadcast are the same as for a message sent from the composer, and
 # created_at is the time it posts.

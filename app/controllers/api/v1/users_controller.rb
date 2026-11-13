@@ -8,7 +8,7 @@ module Api
       wrap_parameters :user, include: %i[name email description show_link_previews presence_visible theme time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
-      # The account itself, read by every page and edited in Settings → About Me (PCORE-276)
+      # The account itself, read by every page and edited in Settings → About Me
       skip_before_action :require_two_factor_setup
 
       def current
@@ -83,7 +83,7 @@ module Api
       end
 
       def user_json(user)
-        # An expired status reads as none (PCORE-213)
+        # An expired status reads as none
         status = user.custom_status
         {
           id: user.id,
@@ -99,11 +99,11 @@ module Api
           status_emoji: status&.dig(:emoji),
           status_text: status&.dig(:text),
           status_expires_at: status&.dig(:expires_at),
-          # An expired pause reads as none (PCORE-220)
+          # An expired pause reads as none
           notifications_paused_until: user.notifications_paused_until_active&.iso8601,
-          # Highlighted in messages (PCORE-253)
+          # Highlighted in messages
           notification_keywords: user.notification_keywords.order(:keyword).pluck(:keyword),
-          # Two-factor sign-in (PCORE-271)
+          # Two-factor sign-in
           two_factor_enabled: user.two_factor_enabled?,
           recovery_codes_remaining: user.recovery_codes_remaining,
           can_create_organization: SignupPolicy.can_create_organization?(user),

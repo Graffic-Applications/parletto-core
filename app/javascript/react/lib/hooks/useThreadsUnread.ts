@@ -12,8 +12,7 @@ export const THREAD_ACTIVITY = new Set([
 ]);
 
 /**
- * Calls onActivity on every cable message that can change the Threads page
- * (PCORE-234).
+ * Calls onActivity on every cable message that can change the Threads page.
  */
 export const useThreadActivity = (onActivity: () => void) => {
   useNotificationSubscription((data) => {
@@ -23,7 +22,7 @@ export const useThreadActivity = (onActivity: () => void) => {
 
 /**
  * How many of the user's threads in the organization have new replies, for
- * the sidebar's Threads dot (PCORE-234). Kept current over the cable.
+ * the sidebar's Threads dot. Kept current over the cable.
  */
 export const useThreadsUnread = (organizationId: number | undefined) => {
   const queryClient = useQueryClient();

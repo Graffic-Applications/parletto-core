@@ -1,5 +1,5 @@
 /**
- * PCORE-167: the "Change password" section of Settings → About Me.
+ * The "Change password" section of Settings → About Me.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

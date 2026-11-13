@@ -1,5 +1,5 @@
 /**
- * PCORE-415: the desktop hover bar on a message keeps the quick reactions,
+ * The desktop hover bar on a message keeps the quick reactions,
  * Add reaction and Reply in thread, and puts everything else behind a
  * "More actions" menu. Every button in the bar shows a tooltip on hover
  * (after a short delay) and on keyboard focus.

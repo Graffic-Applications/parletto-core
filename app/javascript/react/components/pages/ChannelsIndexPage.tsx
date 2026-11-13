@@ -50,9 +50,9 @@ export const ChannelsIndexPage: React.FC = () => {
   const queryClient = useQueryClient();
   const queryKey = ['dashboard', organizationId];
   const navigate = useNavigate();
-  // Opened from the phone sidebar's Home row, so phones need a way back (PCORE-180)
+  // Opened from the phone sidebar's Home row, so phones need a way back
   const isHomePage = useLocation().pathname.endsWith('/home');
-  // ?welcome reopens the welcome message from the org menu (PCORE-259)
+  // ?welcome reopens the welcome message from the org menu
   const [searchParams, setSearchParams] = useSearchParams();
   const welcomeReopened = searchParams.has('welcome');
 

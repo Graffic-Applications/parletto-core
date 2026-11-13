@@ -17,7 +17,7 @@ const channelLabel = (channel: Channel | undefined) => {
 
 /**
  * The unsent composer drafts of the organization on this device, newest
- * first (PCORE-227). Each opens its channel, or its thread, where the
+ * first. Each opens its channel, or its thread, where the
  * composer restores it; Discard deletes it.
  */
 export const DraftsPage: React.FC = () => {
@@ -34,7 +34,7 @@ export const DraftsPage: React.FC = () => {
     [...channels, ...directMessages].map((channel) => [channel.id, channel])
   );
 
-  // A thread draft from before PCORE-227 doesn't know its channel
+  // An older thread draft doesn't know its channel
   const pathFor = (draft: Draft) => {
     if (draft.channelId === null) return null;
     const channelPath = `/organizations/${organizationId}/channels/${draft.channelId}`;

@@ -1,7 +1,7 @@
 /**
- * The message search box understands `in:<channel>` and `from:<name>`
- * (PCORE-200), and `in:@<name>`, `before:`/`after:<YYYY-MM-DD>` and
- * `has:link` (PCORE-205). The server parses them (Message::SearchQuery) and
+ * The message search box understands `in:<channel>` and `from:<name>`,
+ * and `in:@<name>`, `before:`/`after:<YYYY-MM-DD>` and
+ * `has:link`. The server parses them (Message::SearchQuery) and
  * returns what it found; the client only builds and removes those tokens in
  * the box.
  */

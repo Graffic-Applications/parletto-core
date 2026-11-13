@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-197: ArrowUp in the empty composer edits your most recent message,
+# ArrowUp in the empty composer edits your most recent message,
 # in the channel and in a thread.
 class EditLastMessageTest < ApplicationSystemTestCase
   EDIT_EDITOR = "trix-editor[aria-label='Edit message']".freeze

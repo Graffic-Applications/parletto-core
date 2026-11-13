@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-382: mentions bypass mute, so a message that @mentions someone who
+# Mentions bypass mute, so a message that @mentions someone who
 # muted the channel, or the thread for a reply, still bumps their badge.
 # Mentions are parsed after the message is saved, after UnreadTracker's
 # callbacks, so this goes through the API rather than a Mention made by hand.
@@ -100,7 +100,7 @@ class MutedMentionsTest < ActionDispatch::IntegrationTest
     assert_equal 1, participation(@user, root).unread_count
   end
 
-  # PCORE-384: a "be safe" fallback bumped any participation left at 0,
+  # A "be safe" fallback bumped any participation left at 0,
   # and only muted ones are left there
   test "a reply that mentions someone else leaves a muted thread's badge at 0" do
     root = post_message("<div>Root</div>")

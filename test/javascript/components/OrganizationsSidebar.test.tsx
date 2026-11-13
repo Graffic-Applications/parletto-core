@@ -1,8 +1,8 @@
 /**
- * PCORE-157: with PARLETTO_SIGNUP=invite_only, "Create new organization" is
+ * With PARLETTO_SIGNUP=invite_only, "Create new organization" is
  * hidden from users the server would refuse, on desktop and in the mobile menu.
  *
- * PCORE-169: every member gets the organization settings link.
+ * Every member gets the organization settings link.
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -115,7 +115,7 @@ describe("OrganizationsSidebar", () => {
     expect(container.textContent).not.toContain("Create new organization");
   });
 
-  // PCORE-169: members open the settings too, to leave the organization
+  // Members open the settings too, to leave the organization
   it("links a member to the organization settings, on desktop to Membership", async () => {
     mockUser = { id: 2, name: "Member" };
     await render();
@@ -128,7 +128,7 @@ describe("OrganizationsSidebar", () => {
     );
   });
 
-  // PCORE-395: the main sidebar already lists Unreads, Drafts, Threads and
+  // The main sidebar already lists Unreads, Drafts, Threads and
   // People, so the phone menu doesn't repeat them
   it("has no Unreads, Drafts, Threads or People rows in the mobile menu", async () => {
     mockUser = { id: 2, name: "Member" };
@@ -150,7 +150,7 @@ describe("OrganizationsSidebar", () => {
     }
   });
 
-  // PCORE-259: the welcome message reopens from beside the desktop gear and the phone menu
+  // The welcome message reopens from beside the desktop gear and the phone menu
   it("links to the welcome message on desktop and in the mobile menu only when there is one", async () => {
     mockUser = { id: 2, name: "Member" };
     await render();

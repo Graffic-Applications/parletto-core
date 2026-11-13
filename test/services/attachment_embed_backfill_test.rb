@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-94: messages posted before the composer sent attachable sgids hold their
+# Messages posted before the composer sent attachable sgids hold their
 # files as remote images with no embed. The backfill links them to their blobs.
 class AttachmentEmbedBackfillTest < ActiveSupport::TestCase
   def setup

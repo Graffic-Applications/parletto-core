@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-209: exports organization one with OrganizationExport and imports the
+# Exports organization one with OrganizationExport and imports the
 # file into organization two in the same database. Ana's email is changed in
 # the file, so she stands for someone who has no account on the new server,
 # while Test User One (test1@example.com) is matched by email.
@@ -67,7 +67,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
   test "channels, members, roles, messages, a thread, a reaction and a pin come across" do
     result = nil
-    # Ana, and the "Parletto import" placeholder that records the audit event (PCORE-293)
+    # Ana, and the "Parletto import" placeholder that records the audit event
     assert_difference -> { User.count } => 2, -> { Message.count } => 5, -> { Reaction.count } => 2, -> { Pin.count } => 1 do
       result = import
     end
@@ -103,7 +103,6 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ root ], general.pins.map(&:message)
   end
 
-  # PCORE-252
   test "a guest is exported as a guest and imported as one, joining only the channels they were in" do
     @ana.organization_membership_for(@source).update!(role: "guest")
     write_export do |export|
@@ -119,7 +118,6 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert new_ana.channel_memberships.exists?(channel: target_channel("Release planning"))
   end
 
-  # PCORE-244
   test "a created account gets the exported title and pronouns; an existing one keeps its own" do
     @ana.update!(title: "Backend engineer", pronouns: "she/her")
     @owner.update!(title: "Founder")
@@ -158,7 +156,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ "Just between us" ], dm.messages.pluck(:plain_text)
   end
 
-  test "a created public channel keeps its default flag; a reused one and a private one don't take it (PCORE-247)" do
+  test "a created public channel keeps its default flag; a reused one and a private one don't take it" do
     design = @source.channels.create!(name: "Design", default_for_new_members: true)
     @source.channels.create!(name: "Ops", default_for_new_members: true)
     @owner.ensure_membership_in(design)
@@ -175,7 +173,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not target_channel("Release planning").default_for_new_members
   end
 
-  test "the message retention comes across when the organization has none, and never shortens its own (PCORE-249)" do
+  test "the message retention comes across when the organization has none, and never shortens its own" do
     @source.update!(message_retention_days: 90)
     write_export { |export| export }
 
@@ -190,7 +188,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not_includes result.summary, "Message retention"
   end
 
-  test "an export without a retention, or with an unknown one, keeps messages forever (PCORE-249)" do
+  test "an export without a retention, or with an unknown one, keeps messages forever" do
     import
     assert_nil @target.reload.message_retention_days
 
@@ -199,7 +197,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_nil @target.reload.message_retention_days
   end
 
-  test "the welcome message comes across only when the organization has none (PCORE-259)" do
+  test "the welcome message comes across only when the organization has none" do
     @source.update!(welcome_message: "Hello from the old server")
     write_export { |export| export }
 
@@ -214,7 +212,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not_includes result.summary, "Welcome message"
   end
 
-  test "an export without a welcome message, or with one that is too long, leaves it off (PCORE-259)" do
+  test "an export without a welcome message, or with one that is too long, leaves it off" do
     import
     assert_nil @target.reload.welcome_message
 
@@ -241,7 +239,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal 1, result.emojis_existing
   end
 
-  test "channel bookmarks come across in order, by their new accounts (PCORE-246)" do
+  test "channel bookmarks come across in order, by their new accounts" do
     result = import
 
     bookmarks = target_channel("General").channel_bookmarks.ordered
@@ -252,7 +250,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_includes result.summary, "Bookmarks: 2"
   end
 
-  test "an announcement channel stays owners-only (PCORE-248)" do
+  test "an announcement channel stays owners-only" do
     @planning.update!(only_owners_can_post: true)
     write_export { |export| export }
 
@@ -307,7 +305,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_nil Message.find_by(import_ref: "parletto:#{@reply.id}")
   end
 
-  test "custom emoji come across with their image, so :shipit: in messages and reactions shows it (PCORE-243)" do
+  test "custom emoji come across with their image, so :shipit: in messages and reactions shows it" do
     result = import
 
     assert_equal 1, result.emojis_created
@@ -370,7 +368,6 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_includes error.message, "is not a Parletto organization export"
   end
 
-  # PCORE-293
   test "an import records one audit event by the Parletto import placeholder with counts of what it created" do
     assert_difference -> { @target.audit_events.count }, 1 do
       import
@@ -378,7 +375,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
     event = @target.audit_events.sole
     assert_equal "organization_imported", event.action
-    # Not a rename or an icon change (PCORE-312)
+    # Not a rename or an icon change
     assert_not @target.audit_events.exists?(action: %w[organization_renamed organization_icon_changed])
     assert_equal OrganizationImport::PLACEHOLDER_NAME, event.actor.name
     assert_nil event.target

@@ -11,7 +11,7 @@ import {
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 
 /**
- * Notification keywords (PCORE-253): words that notify the user like an
+ * Notification keywords: words that notify the user like an
  * @mention when someone writes them in a channel the user is in. The
  * signed-in user's list is kept in step so messages highlight them at once.
  */

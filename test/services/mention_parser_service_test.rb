@@ -39,7 +39,7 @@ class MentionParserServiceTest < ActiveSupport::TestCase
     assert_empty mentions
   end
 
-  # What gets a Mention is what gets a chip (PCORE-397)
+  # What gets a Mention is what gets a chip
   test "a message renders a chip exactly when it mentions someone" do
     UserGroup.create!(organization: @organization, handle: "designers", name: "Design team")
     UserGroupMembership.create!(user_group: UserGroup.find_by!(handle: "designers"), user: @ana)

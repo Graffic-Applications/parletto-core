@@ -1,7 +1,7 @@
 require "application_system_test_case"
 require "net/http"
 
-# PCORE-348: with a thread open, a reply a bot posts through the bot API
+# With a thread open, a reply a bot posts through the bot API
 # shows in the panel without a reload, whether the viewer wrote in the
 # thread or not (or muted it).
 class BotThreadReplyLiveSystemTest < ApplicationSystemTestCase
@@ -32,7 +32,7 @@ class BotThreadReplyLiveSystemTest < ApplicationSystemTestCase
   end
 
   def start_thread(root_user:)
-    @root = MessageCreationService.create(params: { content: "<div>Can the bot look at PCORE-12?</div>" },
+    @root = MessageCreationService.create(params: { content: "<div>Can the bot look at ACME-12?</div>" },
       user: root_user, channel: @channel, organization: @organization)
     ThreadReplyService.create(message: Message.new(content: "<div>Seconded</div>"), user: @author,
       channel: @channel, root_message: @root, organization: @organization)

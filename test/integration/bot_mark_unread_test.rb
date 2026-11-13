@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-381: with a bot token, POST .../messages/:id/mark_unread moves the
+# With a bot token, POST .../messages/:id/mark_unread moves the
 # bot's own read point back to a message, as "Mark unread" does for a member,
 # so an agent can flag an instruction to come back to. Only the bot's badge
 # and its All unreads change.

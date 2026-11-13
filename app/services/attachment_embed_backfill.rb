@@ -1,4 +1,4 @@
-# PCORE-94: until the composer's upload response carried an attachable sgid,
+# Until the composer's upload response carried an attachable sgid,
 # ActionText couldn't find the blob behind an uploaded file and stored it as a
 # remote image, so messages had no embeds and the channel checks on files
 # (OrganizationFileAccess) didn't see them. This re-links those attachments:

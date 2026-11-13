@@ -1,5 +1,5 @@
 /**
- * PCORE-230: a thread reply also sent to the channel shows in the channel's
+ * A thread reply also sent to the channel shows in the channel's
  * timeline with a "replied to a thread" line, its message link; the thread
  * panel shows it as a plain reply.
  */

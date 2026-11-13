@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-111: "Rename channel" in the channel actions menu. The renamer's header
+# "Rename channel" in the channel actions menu. The renamer's header
 # and sidebar update, and so do other members', over their NotificationsChannel
 # stream, without a reload.
 class RenameChannelTest < ApplicationSystemTestCase

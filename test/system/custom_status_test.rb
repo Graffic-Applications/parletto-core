@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-213: a member sets a custom status in Settings → About Me, and others
+# A member sets a custom status in Settings → About Me, and others
 # see its emoji and text in the user popover.
 class CustomStatusTest < ApplicationSystemTestCase
   def setup

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-247: an owner marks #design as a default channel in Organization
+# An owner marks #design as a default channel in Organization
 # settings; someone who signs up through an invite link then has #design in
 # their sidebar next to General.
 class DefaultChannelsSystemTest < ApplicationSystemTestCase

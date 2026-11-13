@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-121: creating or renaming a channel to a name already used in the same
+# Creating or renaming a channel to a name already used in the same
 # organization (ignoring case and spacing) is refused with 422. The same name
 # in another organization is fine.
 class ChannelNameUniquenessTest < ActionDispatch::IntegrationTest

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-169: any member can leave an organization themselves.
+# Any member can leave an organization themselves.
 class Api::V1::OrganizationLeaveApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -64,7 +64,7 @@ class Api::V1::OrganizationLeaveApiTest < ActionDispatch::IntegrationTest
     assert @member.owner_of?(@organization)
   end
 
-  # PCORE-183: owning another organization used to make the owner count 2
+  # Owning another organization used to make the owner count 2
   test "the only owner is refused even when they own another organization" do
     @created_objects << (other_org = Organization.create!(name: "Second Org"))
     @created_objects << OrganizationMembership.create!(user: @user, organization: other_org, role: "owner")

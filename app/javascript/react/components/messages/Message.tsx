@@ -57,7 +57,7 @@ export const Message: React.FC<MessageProps> = ({
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
-  // Previewing a channel before joining it: nothing to act on (PCORE-258)
+  // Previewing a channel before joining it: nothing to act on
   const readOnly = useContext(ChannelPreviewContext);
 
   // Always call hooks - ThreadPanel is wrapped with providers
@@ -65,9 +65,9 @@ export const Message: React.FC<MessageProps> = ({
   const savedMessages = useSavedMessages();
   const isSaved =
     !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
-  // :name: of the organization's custom emoji shows the image (PCORE-239)
+  // :name: of the organization's custom emoji shows the image
   const { byName: customEmojis } = useCustomEmoji();
-  // The viewer's notification keywords are marked (PCORE-253)
+  // The viewer's notification keywords are marked
   const keywords = contextUser?.notification_keywords;
   const contentHtml = useMemo(
     () =>
@@ -92,7 +92,7 @@ export const Message: React.FC<MessageProps> = ({
     !!message.link_preview &&
     contextUser?.show_link_previews !== false;
 
-  // The thread bell (PCORE-416): the prop if given, else what the server
+  // The thread bell: the prop if given, else what the server
   // sent with the message; not being in the thread counts as muted
   const threadMuted =
     threadParticipationMuted ??
@@ -111,7 +111,7 @@ export const Message: React.FC<MessageProps> = ({
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
 
-  // Posted by an incoming webhook (PCORE-229): its name, no user
+  // Posted by an incoming webhook: its name, no user
   const app = message.app;
   const authorName = app?.name || message.user?.name || "Unknown User";
   const time = formatMessageTime(message.created_at);
@@ -213,7 +213,7 @@ export const Message: React.FC<MessageProps> = ({
                 APP
               </span>
             )}
-            {/* Posted with a bot token (PCORE-254) */}
+            {/* Posted with a bot token */}
             {!app && message.user?.bot && (
               <span
                 className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
@@ -229,7 +229,7 @@ export const Message: React.FC<MessageProps> = ({
                   (edited)
                 </span>
               )}
-              {/* Only the user who saved it sees this (PCORE-206) */}
+              {/* Only the user who saved it sees this */}
               {isSaved && (
                 <span
                   className="ml-1 inline-flex items-center text-parletto-plum"
@@ -260,7 +260,7 @@ export const Message: React.FC<MessageProps> = ({
               )}
             </span>
           </div>
-          {/* A thread reply also sent to the channel (PCORE-230) */}
+          {/* A thread reply also sent to the channel */}
           {message.also_in_channel && message.thread_root_id && !inThreadPanel && (
             <ThreadBroadcastLine
               channelId={message.channel_id}

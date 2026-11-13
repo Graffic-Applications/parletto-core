@@ -1,5 +1,5 @@
 /**
- * Tests for ThreadPanel with a deleted root (PCORE-138): the "Reply in thread"
+ * Tests for ThreadPanel with a deleted root: the "Reply in thread"
  * composer is replaced by a note, also when the root is deleted while the
  * panel is open, and the existing replies are still listed.
  */
@@ -148,7 +148,7 @@ describe("ThreadPanel with a deleted root", () => {
   });
 });
 
-describe("ThreadPanel in an archived channel (PCORE-380)", () => {
+describe("ThreadPanel in an archived channel", () => {
   let container: HTMLDivElement;
   let root: Root;
 

@@ -1,4 +1,4 @@
-# PCORE-199: an owner's JSON export of an organization (Settings → Details).
+# An owner's JSON export of an organization (Settings → Details).
 #
 # Holds what the exporting user can read: public channels, plus private channels
 # and DMs they are a member of. Private channels and DMs they are not in are left
@@ -43,11 +43,11 @@ class OrganizationExport
       name: @organization.name,
       slug: @organization.slug,
       created_at: @organization.created_at,
-      # Days messages are kept, nil for forever (PCORE-249)
+      # Days messages are kept, nil for forever
       message_retention_days: @organization.message_retention_days,
-      # Shown once to people who join, nil when off (PCORE-259)
+      # Shown once to people who join, nil when off
       welcome_message: @organization.welcome_message,
-      # Members must turn on two-factor sign-in to use it (PCORE-276)
+      # Members must turn on two-factor sign-in to use it
       require_two_factor: @organization.require_two_factor,
       exported_at: Time.current,
       parletto_version: Parletto::VERSION
@@ -59,12 +59,12 @@ class OrganizationExport
       user = membership.user
       { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone,
         title: user.title, pronouns: user.pronouns, role: membership.role, joined_at: membership.created_at,
-        # Whether it is on, never the secret or recovery codes (PCORE-288)
+        # Whether it is on, never the secret or recovery codes
         two_factor_enabled: user.two_factor_enabled? }
     end
   end
 
-  # PCORE-233, oldest first. Users by id; deleted users are no longer in
+  # The audit log, oldest first. Users by id; deleted users are no longer in
   # members, so their name comes along.
   def audit_events_data
     @organization.audit_events.includes(:actor).order(:created_at, :id).map do |event|
@@ -79,7 +79,7 @@ class OrganizationExport
     end
   end
 
-  # PCORE-254, revoked ones too, without their tokens. user_id is the user
+  # Bots, revoked ones too, without their tokens. user_id is the user
   # their messages and reactions are posted as.
   def bots_data
     @organization.bots.includes(:created_by).order(:created_at, :id).map do |bot|
@@ -88,14 +88,14 @@ class OrganizationExport
     end
   end
 
-  # PCORE-223; members by user id, as in members
+  # User groups; members by user id, as in members
   def user_groups_data
     @organization.user_groups.includes(:user_group_memberships).order(:handle).map do |group|
       { handle: group.handle, name: group.name, member_ids: group.user_group_memberships.map(&:user_id).sort }
     end
   end
 
-  # PCORE-243. The image is the file itself, base64, since emoji URLs are for
+  # Custom emoji. The image is the file itself, base64, since emoji URLs are for
   # members only and expire; nil when it is missing from storage.
   def custom_emojis_data
     @organization.custom_emojis.includes(image_attachment: :blob).order(:name).map do |emoji|
@@ -109,7 +109,7 @@ class OrganizationExport
     end
   end
 
-  # PCORE-241. Sections are private, so only the exporting user's own, with
+  # Sidebar sections. They are private, so only the exporting user's own, with
   # the exported channels and DMs listed under each
   def sidebar_sections_data
     channel_ids = @user.channel_memberships.where(channel_id: readable_channels.select(:id))
@@ -137,7 +137,7 @@ class OrganizationExport
         private: !channel.public_channel?,
         archived_at: channel.archived_at,
         only_owners_can_post: channel.only_owners_can_post,
-        # New members join it (PCORE-247)
+        # New members join it
         default_for_new_members: channel.default_for_new_members,
         created_at: channel.created_at
       }
@@ -147,7 +147,7 @@ class OrganizationExport
     end
   end
 
-  # PCORE-246, in bar order; created_by_id is a user id, as in members
+  # A channel bookmark, in bar order; created_by_id is a user id, as in members
   def bookmark_data(bookmark)
     { title: bookmark.title, url: bookmark.url, position: bookmark.position,
       created_by_id: bookmark.created_by_id, created_at: bookmark.created_at }

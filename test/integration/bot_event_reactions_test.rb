@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-338: with reactions_after, GET /api/v1/bot/events also lists
+# With reactions_after, GET /api/v1/bot/events also lists
 # reactions people add to or remove from the bot's own messages, once each,
 # on a cursor of their own, so an owner can approve with a ✅.
 class BotEventReactionsTest < ActionDispatch::IntegrationTest
@@ -25,7 +25,7 @@ class BotEventReactionsTest < ActionDispatch::IntegrationTest
     @bot.user.ensure_membership_in(@channel)
 
     @start = Message.create!(user: @member, channel: @channel, content: "<div>Before the cursor</div>")
-    @bot_message = Message.create!(user: @bot.user, channel: @channel, content: "<div>Ship PCORE-12?</div>")
+    @bot_message = Message.create!(user: @bot.user, channel: @channel, content: "<div>Ship ACME-12?</div>")
     @after_id = @bot_message.id
   end
 
@@ -168,7 +168,7 @@ class BotEventReactionsTest < ActionDispatch::IntegrationTest
     assert_equal [], poll["events"]
   end
 
-  test "limit sizes the reactions page too (PCORE-339)" do
+  test "limit sizes the reactions page too" do
     poll
     %w[a b c].each { |emoji| react(@bot_message, emoji) }
 

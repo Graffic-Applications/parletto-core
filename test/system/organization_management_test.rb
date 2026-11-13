@@ -31,7 +31,7 @@ class OrganizationManagementTest < ApplicationSystemTestCase
     assert organization.organization_invitations.exists?(email: "new@example.com")
   end
 
-  # PCORE-160: the notice about an invitation that was not emailed used to be a
+  # The notice about an invitation that was not emailed used to be a
   # toast that stayed open over the new row's Copy link and Rescind buttons.
   [ [ 1200, 800, false ], [ 390, 844, true ] ].each do |width, height, mobile|
     test "without email, the new invitation's Copy link works straight away at #{width}px" do
@@ -76,7 +76,6 @@ class OrganizationManagementTest < ApplicationSystemTestCase
     assert_equal "Updated Name", organization.reload.name
   end
 
-  # PCORE-199
   test "an owner sees the Export data section on Details and a member does not" do
     organization = create_organization("Test Organization")
     member = create_user("member-organization-management@example.com", "Test Member")

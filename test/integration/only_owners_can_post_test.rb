@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-248: announcement channels. With only_owners_can_post on, every way
+# Announcement channels. With only_owners_can_post on, every way
 # of posting to the channel timeline answers 403 for a member and works for an
 # organization owner. Members still react and reply in threads, and incoming
 # webhooks (set up by an owner) keep posting.

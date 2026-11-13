@@ -1,8 +1,8 @@
 class Session < ApplicationRecord
   belongs_to :user
   # Signing out a session also unsubscribes the browser it was in from Web
-  # Push (PCORE-285), and so does its expiry: cleanup_expired deletes them
-  # itself, since it skips callbacks (PCORE-299).
+  # Push, and so does its expiry: cleanup_expired deletes them
+  # itself, since it skips callbacks.
   has_many :push_subscriptions, dependent: :delete_all
 
   # Session expires after 30 days of inactivity
@@ -15,9 +15,8 @@ class Session < ApplicationRecord
   # Every sign-out (Logout, "Sign out" and "Sign out all other sessions",
   # a password change or reset, deleting the account) destroys the row, so a
   # websocket still open from that browser stops getting broadcasts at once.
-  # It is told not to reconnect (it would be rejected without a session row,
-  # PCORE-277), so the web app checks at once and goes to the sign-in page
-  # (PCORE-279).
+  # It is told not to reconnect (it would be rejected without a session row),
+  # so the web app checks at once and goes to the sign-in page.
   after_destroy_commit :disconnect_cable
 
   def disconnect_cable
@@ -41,11 +40,11 @@ class Session < ApplicationRecord
   # Returns the number of sessions deleted
   #
   # Their push subscriptions go first, so a device that can no longer sign
-  # in stops getting message previews (PCORE-299); the foreign key would
+  # in stops getting message previews; the foreign key would
   # otherwise keep them with no session. An expired session never becomes
   # active again (find_session_by_cookie destroys it), so the ids can't go
   # stale in between. Subscriptions already left without a session (by
-  # cleanups before PCORE-299) are deleted too: every subscription is made
+  # older cleanups) are deleted too: every subscription is made
   # with the session it was made in.
   def self.cleanup_expired(batch_size: 1000)
     deleted_count = 0

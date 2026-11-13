@@ -1,5 +1,5 @@
 /**
- * PCORE-259: the owner's welcome note is a dismissible card on the dashboard,
+ * The owner's welcome note is a dismissible card on the dashboard,
  * shown unasked once to people who join and again from ?welcome (the org menu).
  */
 import { act } from "react";

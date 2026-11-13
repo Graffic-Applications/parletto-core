@@ -1,4 +1,4 @@
-# A reaction added to or removed from a bot's message (PCORE-338), listed in
+# A reaction added to or removed from a bot's message, listed in
 # the bot's event feed (GET /api/v1/bot/events with reactions_after).
 # Removing a reaction deletes its row, so the feed reads this log instead.
 #

@@ -1,5 +1,5 @@
 /**
- * PCORE-296: the New DM picker asks for the bots the user shares a channel
+ * The New DM picker asks for the bots the user shares a channel
  * with too. A bot is shown with a BOT badge, and a DM with a bot is just the
  * user and that bot, so picking one replaces the other recipients.
  */

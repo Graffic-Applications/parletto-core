@@ -16,7 +16,7 @@ import { TwoFactorRequiredPage } from "../components/pages/TwoFactorRequiredPage
 export default [
   {
     // Only the setup, no sidebar: the organization's API is closed until
-    // two-factor sign-in is on (PCORE-276)
+    // two-factor sign-in is on
     path: "/organizations/:organizationId/two-factor-required",
     element: (
       <ProtectedRoute>
@@ -37,7 +37,7 @@ export default [
     ),
   },
   {
-    // The same dashboard, as a page phones can slide in from the sidebar (PCORE-180)
+    // The same dashboard, as a page phones can slide in from the sidebar
     path: "/organizations/:organizationId/home",
     element: (
       <ProtectedRoute>
@@ -158,7 +158,7 @@ export default [
     ),
   },
   {
-    // Everyone in the organization (PCORE-255)
+    // Everyone in the organization
     path: "/organizations/:organizationId/people",
     element: (
       <ProtectedRoute>

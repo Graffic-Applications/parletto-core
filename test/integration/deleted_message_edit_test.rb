@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-102: a deleted message can't be edited, not even by its author. PATCH
+# A deleted message can't be edited, not even by its author. PATCH
 # answers 404 like other access to a deleted message, and nothing is saved,
 # parsed, enqueued or broadcast.
 class DeletedMessageEditTest < ActionDispatch::IntegrationTest

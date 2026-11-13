@@ -1,4 +1,4 @@
-# PCORE-124: store each message's text without markup, so message search can
+# Store each message's text without markup, so message search can
 # match it with LIKE on both SQLite and PostgreSQL. Backfilled in batches so
 # no step loads every message at once.
 class AddPlainTextToMessages < ActiveRecord::Migration[8.1]

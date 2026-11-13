@@ -1,9 +1,9 @@
 require "test_helper"
 
-# PCORE-294: GET /api/v1/bot/events?after_id=:id is one feed per bot: new
+# GET /api/v1/bot/events?after_id=:id is one feed per bot: new
 # top-level messages and thread replies in every channel the bot is in, and
-# in its DMs (PCORE-296), oldest first, with the after_id paging of
-# PCORE-270. Bots only.
+# in its DMs, oldest first, with after_id paging.
+# Bots only.
 class BotEventsApiTest < ActionDispatch::IntegrationTest
   PAGE = ApplicationConstants::MESSAGE_PAGE_SIZE
 
@@ -85,7 +85,7 @@ class BotEventsApiTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body["newest_id"]
   end
 
-  # PCORE-296: a bot hears its own DMs only through the feed
+  # A bot hears its own DMs only through the feed
   test "messages in the bot's own DM, marked when they mention it" do
     dm = Channel.find_or_create_dm([ @member.id, @bot.user_id ], @organization)
     plain = post_message(dm)

@@ -8,7 +8,7 @@ export interface SidebarSectionInput {
   position?: number;
 }
 
-// The current user's own sidebar sections in the current organization (PCORE-241)
+// The current user's own sidebar sections in the current organization
 export const sidebarSectionsService = {
   list: () =>
     api.get<{ sidebar_sections: CustomSidebarSection[] }>(

@@ -1,7 +1,6 @@
 require "test_helper"
 require "rake"
 
-# PCORE-275
 class ParlettoTwoFactorResetTaskTest < ActiveSupport::TestCase
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:two_factor:reset")

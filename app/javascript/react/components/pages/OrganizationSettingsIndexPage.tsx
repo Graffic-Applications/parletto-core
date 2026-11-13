@@ -11,7 +11,7 @@ import { PageHeader } from "../layout/PageHeader";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
-// Every member's own settings for an organization: leaving it (PCORE-169)
+// Every member's own settings for an organization: leaving it
 export default function OrganizationSettingsIndexPage() {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

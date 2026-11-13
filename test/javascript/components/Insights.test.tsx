@@ -1,5 +1,5 @@
 /**
- * PCORE-256: Organization settings → Insights shows active members, messages,
+ * Organization settings → Insights shows active members, messages,
  * new members and the top channels for the last 7 days, or 30 on request.
  */
 import { act } from "react";

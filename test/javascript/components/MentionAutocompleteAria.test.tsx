@@ -1,5 +1,5 @@
 /**
- * PCORE-163: the @mention suggestion list was a plain div, so screen readers
+ * The @mention suggestion list was a plain div, so screen readers
  * were not told that suggestions existed or which one was highlighted. It is
  * now a listbox of options, and the composer points at it (aria-controls) and
  * at the highlighted option (aria-activedescendant) while it is open.

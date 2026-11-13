@@ -21,7 +21,7 @@ const channelLabel = (event: AuditEvent) => {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// A From or To date (PCORE-311). Typing a year makes the input report 0002,
+// A From or To date. Typing a year makes the input report 0002,
 // 0020, 0202 first, so only a cleared field or a four-digit year (from 1000)
 // reaches the filter; until then the field keeps what is being typed.
 const DateFilter: React.FC<{
@@ -57,7 +57,7 @@ const DateFilter: React.FC<{
   );
 };
 
-// "expires in 7 days, up to 10 uses" for join_link_created (PCORE-308)
+// "expires in 7 days, up to 10 uses" for join_link_created
 const joinLinkLimits = (event: AuditEvent) => {
   const expiresIn = event.metadata.expires_in;
   // "7_days" reads as "7 days"
@@ -73,7 +73,6 @@ const joinLinkLimits = (event: AuditEvent) => {
 export const describeAuditEvent = (event: AuditEvent): string => {
   const target = event.target?.name ?? "someone";
   switch (event.action) {
-    // PCORE-264
     case "member_invited": {
       const email = event.metadata.email ?? "someone";
       if (event.metadata.role !== "guest") return `invited ${email}`;
@@ -99,7 +98,6 @@ export const describeAuditEvent = (event: AuditEvent): string => {
     case "member_role_changed":
       // Owners are shown as admins, as on the Members page
       if (event.metadata.to === "owner") return `made ${target} an admin`;
-      // PCORE-252
       if (event.metadata.to === "guest") return `made ${target} a guest`;
       return `made ${target} a member`;
     case "channel_created":
@@ -123,19 +121,16 @@ export const describeAuditEvent = (event: AuditEvent): string => {
     case "welcome_message_changed":
       if (!event.metadata.to_on) return "turned off the welcome message";
       return event.metadata.from_on ? "edited the welcome message" : "turned on the welcome message";
-    // PCORE-276
     case "two_factor_required":
       return "required two-factor sign-in";
     case "two_factor_requirement_removed":
       return "stopped requiring two-factor sign-in";
-    // PCORE-282
     case "two_factor_enabled":
       return "turned on two-factor sign-in";
     case "two_factor_disabled":
       return "turned off two-factor sign-in";
     case "password_changed":
       return "changed their password";
-    // PCORE-293
     case "incoming_webhook_created":
     case "incoming_webhook_deleted": {
       const verb = event.action === "incoming_webhook_created" ? "created" : "deleted";
@@ -149,17 +144,14 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return "exported the organization";
     case "organization_imported":
       return "imported data into the organization";
-    // PCORE-303
     case "audit_log_exported": {
       const rows = event.metadata.rows ?? 0;
       return `downloaded the audit log as CSV (${rows} ${rows === 1 ? "row" : "rows"})`;
     }
-    // PCORE-308
     case "join_link_created":
       return `created a join link (${joinLinkLimits(event)})`;
     case "join_link_revoked":
       return "revoked a join link";
-    // PCORE-307
     case "channel_member_added":
     case "channel_member_removed": {
       const channel = `#${event.metadata.channel_name ?? event.target?.name ?? "a channel"}`;
@@ -167,7 +159,6 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       if (event.action === "channel_member_added") return `added ${user} to ${channel}`;
       return event.metadata.self ? `left ${channel}` : `removed ${user} from ${channel}`;
     }
-    // PCORE-309
     case "message_deleted_by_owner": {
       const where = event.metadata.channel_name
         ? `in #${event.metadata.channel_name}`
@@ -176,17 +167,15 @@ export const describeAuditEvent = (event: AuditEvent): string => {
         ? `deleted an app message ${where}`
         : `deleted a message by ${target} ${where}`;
     }
-    // PCORE-310
     case "channel_unarchived":
       return `unarchived ${channelLabel(event)}`;
     case "member_invitation_rescinded":
       return `rescinded the invitation for ${event.metadata.email ?? "someone"}`;
-    // PCORE-312
     case "organization_renamed":
       return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
     case "organization_icon_changed":
       return event.metadata.removed ? "removed the organization icon" : "changed the organization icon";
-    // PCORE-314: a rename, the posting restriction, or both on one row
+    // A rename, the posting restriction, or both on one row
     case "channel_updated": {
       const changes = event.metadata.changes ?? {};
       const prefix = event.metadata.private ? "🔒" : "#";
@@ -206,21 +195,21 @@ export const describeAuditEvent = (event: AuditEvent): string => {
   }
 };
 
-// Organization settings → Audit log (PCORE-233), for admins: who joined, left,
+// Organization settings → Audit log, for admins: who joined, left,
 // was removed or changed role, channel create, archive and delete, message
-// retention changes, bots created and revoked (PCORE-254) and outgoing
-// webhooks created and deleted (PCORE-272), welcome message changes
-// (PCORE-259), the two-factor requirement (PCORE-276) and members' two-factor
-// sign-in and password changes (PCORE-282), newest first. Filtered by kind
-// and member through ?kind=&actor_id= (PCORE-289); "Download CSV" takes the
-// same filters (PCORE-291) and is itself logged (PCORE-303), as are invite
-// links created and revoked (PCORE-308).
-// People added to or removed from private channels too (PCORE-307),
-// owners deleting other people's messages (PCORE-309), channels
-// unarchived and invitations rescinded (PCORE-310), the organization
-// renamed or its icon changed (PCORE-312), and channels renamed or made
-// owners-only for posting (PCORE-314).
-// From and To narrow it to a date range, as ?from=&to= (PCORE-311).
+// retention changes, bots created and revoked and outgoing
+// webhooks created and deleted, welcome message changes,
+// the two-factor requirement and members' two-factor
+// sign-in and password changes, newest first. Filtered by kind
+// and member through ?kind=&actor_id=; "Download CSV" takes the
+// same filters and is itself logged, as are invite
+// links created and revoked.
+// People added to or removed from private channels too,
+// owners deleting other people's messages, channels
+// unarchived and invitations rescinded, the organization
+// renamed or its icon changed, and channels renamed or made
+// owners-only for posting.
+// From and To narrow it to a date range, as ?from=&to=.
 export const OrganizationSettingsAuditLogPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

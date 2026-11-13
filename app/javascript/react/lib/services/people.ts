@@ -1,8 +1,8 @@
 import api from "../api";
 
-// A member of the current organization in the People directory (PCORE-255).
+// A member of the current organization in the People directory.
 // Status and presence come from PresenceContext. The organization's active
-// bots are listed too (PCORE-349), with only their name and photo.
+// bots are listed too, with only their name and photo.
 export interface Person {
   id: number;
   name: string;
@@ -11,13 +11,13 @@ export interface Person {
   description?: string | null;
   time_zone?: string | null;
   photo_url: string | null;
-  // The Guest badge (PCORE-252)
+  // The Guest badge
   guest?: boolean;
   // Owners only
   email?: string;
-  // A bot (PCORE-349), shown with the BOT badge
+  // A bot, shown with the BOT badge
   bot?: boolean;
-  // Bots only: you share a channel with it, so you may DM it (PCORE-296)
+  // Bots only: you share a channel with it, so you may DM it
   can_message?: boolean;
 }
 

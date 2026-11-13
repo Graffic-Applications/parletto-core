@@ -1,5 +1,5 @@
-# The second step of signing in for members with two-factor sign-in on
-# (PCORE-271). SessionsController#create checks the password and leaves the
+# The second step of signing in for members with two-factor sign-in on.
+# SessionsController#create checks the password and leaves the
 # user's id in the Rails session; the real session is only created here,
 # after a current code from their authenticator app or an unused recovery code.
 class TwoFactorSessionsController < ApplicationController

@@ -1,5 +1,5 @@
 /**
- * PCORE-234: the sidebar's Threads entry, after Drafts, with a dot while a
+ * The sidebar's Threads entry, after Drafts, with a dot while a
  * thread the user is in has new replies, kept current over the cable.
  */
 import React, { act } from "react";

@@ -1,5 +1,5 @@
 /**
- * PCORE-203: a channel's topic (description) in the channel header, and in the
+ * A channel's topic (description) in the channel header, and in the
  * channel browser / quick switcher results.
  */
 import { act } from "react";

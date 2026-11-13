@@ -42,7 +42,7 @@ interface ForwardMessageDialogProps {
 }
 
 /**
- * "Forward" from a message's menu (PCORE-222): pick a channel or DM you can
+ * "Forward" from a message's menu: pick a channel or DM you can
  * post in, with the quick switcher's search, and add an optional comment.
  * The forward is posted there with a card of the original.
  */

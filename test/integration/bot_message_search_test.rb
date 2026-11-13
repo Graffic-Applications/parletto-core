@@ -1,9 +1,9 @@
 require "test_helper"
 
-# PCORE-336: a bot searches one channel it is in by text
+# A bot searches one channel it is in by text
 # (GET /api/v1/channels/:channel_id/messages/search?q=), so an agent that
 # restarted can find the thread it opened for a ticket without paging the
-# history. Newest first, limit as in PCORE-327, the bot message JSON, and
+# history. Newest first, limit as in the channel message read, the bot message JSON, and
 # channels the bot isn't in stay a 404.
 class BotMessageSearchTest < ActionDispatch::IntegrationTest
   PAGE = ApplicationConstants::MESSAGE_PAGE_SIZE
@@ -49,18 +49,18 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
   end
 
   test "a bot finds the root it opened for a ticket, newest first, with thread info" do
-    older = post_message(user: @bot.user, content: "<div>PCORE-12 earlier note</div>")
-    root = post_message(user: @bot.user, content: "<div>Working on <strong>PCORE-12</strong>: add search</div>")
-    reply = post_message(content: "<div>Thanks for pcore-12</div>", thread_root: root)
-    post_message(content: "<div>PCORE-13 is a different ticket</div>")
-    post_message(@outside_channel, content: "<div>PCORE-12 elsewhere</div>")
+    older = post_message(user: @bot.user, content: "<div>ACME-12 earlier note</div>")
+    root = post_message(user: @bot.user, content: "<div>Working on <strong>ACME-12</strong>: add search</div>")
+    reply = post_message(content: "<div>Thanks for acme-12</div>", thread_root: root)
+    post_message(content: "<div>ACME-13 is a different ticket</div>")
+    post_message(@outside_channel, content: "<div>ACME-12 elsewhere</div>")
 
-    search(q: "PCORE-12")
+    search(q: "ACME-12")
 
     assert_response :success
     body = response.parsed_body
     assert_equal true, body["success"]
-    assert_equal "PCORE-12", body["query"]
+    assert_equal "ACME-12", body["query"]
     assert_equal [ reply.id, root.id, older.id ], ids
     assert_equal false, body["has_more"]
     assert_equal older.id, body["oldest_id"]
@@ -71,13 +71,13 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
     assert_nil found_root["thread_root_id"]
     assert_equal 1, found_root["reply_count"]
     assert_equal reply.id, found_root["last_reply_id"]
-    assert_includes found_root["content"], "PCORE-12"
+    assert_includes found_root["content"], "ACME-12"
   end
 
   test "a miss is an empty page, and deleted messages aren't found" do
-    post_message(content: "<div>PCORE-12 gone</div>").update!(deleted_at: Time.current)
+    post_message(content: "<div>ACME-12 gone</div>").update!(deleted_at: Time.current)
 
-    search(q: "PCORE-12")
+    search(q: "ACME-12")
 
     assert_response :success
     assert_equal [], ids
@@ -102,9 +102,9 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
   end
 
   test "a public channel the bot isn't in is a 404" do
-    post_message(@outside_channel, content: "<div>PCORE-12 here</div>")
+    post_message(@outside_channel, content: "<div>ACME-12 here</div>")
 
-    search(@outside_channel, q: "PCORE-12")
+    search(@outside_channel, q: "ACME-12")
 
     assert_bot_not_found
   end
@@ -113,12 +113,12 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
     secret = Channel.create!(name: "search-secret", organization: @organization, created_by: @user, kind: :private_channel)
     @created_objects << secret
     @user.ensure_membership_in(secret)
-    post_message(secret, user: @user, content: "<div>PCORE-12 secret</div>")
+    post_message(secret, user: @user, content: "<div>ACME-12 secret</div>")
 
-    search(secret, q: "PCORE-12")
+    search(secret, q: "ACME-12")
     assert_bot_not_found
 
-    get "/api/v1/channels/0/messages/search", params: { q: "PCORE-12" }, headers: auth, as: :json
+    get "/api/v1/channels/0/messages/search", params: { q: "ACME-12" }, headers: auth, as: :json
     assert_bot_not_found
   end
 
@@ -126,55 +126,55 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
     secret = Channel.create!(name: "search-member-secret", organization: @organization, created_by: @user, kind: :private_channel)
     @created_objects << secret
     [ @user, @bot.user ].each { |user| user.ensure_membership_in(secret) }
-    message = post_message(secret, user: @user, content: "<div>PCORE-12 secret</div>")
+    message = post_message(secret, user: @user, content: "<div>ACME-12 secret</div>")
 
-    search(secret, q: "PCORE-12")
+    search(secret, q: "ACME-12")
 
     assert_response :success
     assert_equal [ message.id ], ids
   end
 
   test "limit pages with before_id, and is clamped" do
-    messages = Array.new(MAX + 5) { |i| post_message(content: "<div>PCORE-7 note #{i}</div>") }
+    messages = Array.new(MAX + 5) { |i| post_message(content: "<div>ACME-7 note #{i}</div>") }
     newest_first = messages.reverse
 
-    search(q: "PCORE-7", limit: 3)
+    search(q: "ACME-7", limit: 3)
     assert_equal newest_first.first(3).map(&:id), ids
     assert response.parsed_body["has_more"]
 
-    search(q: "PCORE-7", limit: 3, before_id: response.parsed_body["oldest_id"])
+    search(q: "ACME-7", limit: 3, before_id: response.parsed_body["oldest_id"])
     assert_equal newest_first[3, 3].map(&:id), ids
 
-    search(q: "PCORE-7", limit: 500)
+    search(q: "ACME-7", limit: 500)
     assert_equal newest_first.first(MAX).map(&:id), ids
     assert response.parsed_body["has_more"]
 
     [ nil, 0, -1, "lots" ].each do |limit|
-      search(q: "PCORE-7", limit: limit)
+      search(q: "ACME-7", limit: limit)
       assert_equal PAGE, ids.length, "limit=#{limit.inspect}"
     end
   end
 
   test "a before_id from another channel is a 400" do
-    other = post_message(@outside_channel, content: "<div>PCORE-12</div>")
+    other = post_message(@outside_channel, content: "<div>ACME-12</div>")
 
-    search(q: "PCORE-12", before_id: other.id)
+    search(q: "ACME-12", before_id: other.id)
 
     assert_response :bad_request
     assert_equal false, response.parsed_body["success"]
   end
 
   test "a search counts as a read" do
-    search(q: "PCORE-12")
+    search(q: "ACME-12")
 
     assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
   end
 
   test "people who are members can search too" do
-    message = post_message(content: "<div>PCORE-12</div>")
+    message = post_message(content: "<div>ACME-12</div>")
     log_in_as(@member)
 
-    get "/api/v1/channels/#{@channel.id}/messages/search", params: { q: "pcore-12" }, as: :json
+    get "/api/v1/channels/#{@channel.id}/messages/search", params: { q: "acme-12" }, as: :json
 
     assert_response :success
     assert_equal [ message.id ], ids

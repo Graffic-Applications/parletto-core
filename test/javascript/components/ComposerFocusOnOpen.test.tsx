@@ -1,5 +1,5 @@
 /**
- * PCORE-414: opening a channel or DM puts the caret in its composer, and so
+ * Opening a channel or DM puts the caret in its composer, and so
  * does switching to another channel, so typing starts right away. Not on
  * phones (the keyboard would cover the messages), and not while a dialog, a
  * thread's reply composer or another field has the focus.

@@ -1,4 +1,4 @@
-// Parletto's service worker (PCORE-285): shows Web Push notifications while
+// Parletto's service worker: shows Web Push notifications while
 // Parletto is closed. Plain JS with no build step, served from the origin root
 // so its scope is the whole app, with Cache-Control: no-cache so a deploy's
 // change is picked up on the browser's next update check

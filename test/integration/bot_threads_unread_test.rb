@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-388: with a bot token, GET /api/v1/threads/unread (the Threads sidebar
+# With a bot token, GET /api/v1/threads/unread (the Threads sidebar
 # dot) counts the bot's own threads with new replies, in channels and DMs it is
 # still in, as it does for a member. The organization comes from the token.
 class BotThreadsUnreadTest < ActionDispatch::IntegrationTest

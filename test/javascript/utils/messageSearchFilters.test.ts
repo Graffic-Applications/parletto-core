@@ -1,5 +1,5 @@
 /**
- * PCORE-200: building and removing in:/from: tokens in the search box.
+ * Building and removing in:/from: tokens in the search box.
  */
 import {
   OPEN_MESSAGE_SEARCH_EVENT,
@@ -31,7 +31,7 @@ describe("removeSearchFilter", () => {
   });
 });
 
-describe("removeSearchFilter, PCORE-205 filters", () => {
+describe("removeSearchFilter, date, has: and in:@ filters", () => {
   it("takes out in:@ with quotes, dates and has:link", () => {
     expect(removeSearchFilter('in:@"ana l" deploy', "in")).toBe("deploy");
     expect(removeSearchFilter('in:#"release planning" deploy', "in")).toBe("deploy");

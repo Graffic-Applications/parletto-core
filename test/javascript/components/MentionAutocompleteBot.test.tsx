@@ -1,5 +1,5 @@
 /**
- * PCORE-296: a bot in the channel is offered in the @mention suggestions like
+ * A bot in the channel is offered in the @mention suggestions like
  * a member, with a BOT badge so people can tell it apart.
  */
 import { act } from "react";
@@ -48,7 +48,7 @@ describe("MentionAutocompleteDropdown with a bot", () => {
     expect(onSelect).toHaveBeenCalledWith(bot);
   });
 
-  // PCORE-333: people and bots outside the channel, whom a mention adds
+  // People and bots outside the channel, whom a mention adds
   it("says that someone outside the channel will be added", () => {
     const onSelect = jest.fn();
     const outsider = { id: 7, name: "Olga Outsider", addable: true };

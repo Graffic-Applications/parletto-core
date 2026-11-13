@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-234: a thread the user started gets a reply from someone else while
+# A thread the user started gets a reply from someone else while
 # the Threads page is open; the row shows "1 new reply" and the sidebar entry
 # a dot. Opening it lands on the reply in the thread panel and, back on the
 # page, both are gone.

@@ -1,5 +1,5 @@
 /**
- * PCORE-213: a member's custom status (emoji and short text) next to their
+ * A member's custom status (emoji and short text) next to their
  * name. PresenceChannel delivers every status, then each change; the members
  * dialog and user popover read them from PresenceProvider and drop expired
  * ones.

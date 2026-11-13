@@ -1,5 +1,5 @@
 /**
- * PCORE-130: scrolling to the top of a channel loads the previous page
+ * Scrolling to the top of a channel loads the previous page
  * (before_id) from a sentinel that is rendered while there is more history,
  * in the normal view and after a message link loaded the history around a
  * message.
@@ -227,7 +227,7 @@ describe("MessageList older messages", () => {
     expect(sentinel()?.textContent).toBe("");
   });
 
-  // PCORE-189: the list is a role="log" live region; only live messages
+  // The list is a role="log" live region; only live messages
   // should be read out, not a page of history scrolled into view
   it("is a log named after the conversation that stays quiet while an older page loads", async () => {
     render();

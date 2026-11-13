@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-247: owners mark public channels every new member joins, through
+# Owners mark public channels every new member joins, through
 # /api/v1/default_channels (organization from the session).
 class DefaultChannelsTest < ActionDispatch::IntegrationTest
   setup do

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-244: a member sets a title and pronouns in Settings → About Me. Others
+# A member sets a title and pronouns in Settings → About Me. Others
 # see them in the user popover, and the owner sees the title in the members
 # list. Blank ones show nothing.
 class ProfileTitlePronounsTest < ApplicationSystemTestCase

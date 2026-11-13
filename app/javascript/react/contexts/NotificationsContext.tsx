@@ -63,7 +63,7 @@ export interface NotificationData {
     users: Array<{ id: number; name: string }>;
   }>;
   link_preview?: LinkPreview | null;
-  // The recipient's notification level for the channel (PCORE-228)
+  // The recipient's notification level for the channel
   notification_level?: NotificationLevel;
   [key: string]: unknown;
 }
@@ -100,9 +100,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   const subscribersRef = useRef<Set<NotificationHandler>>(new Set());
   const subscriptionRef = useRef<Subscription | null>(null);
   const connectedRef = useRef(false);
-  // Channels to mark read once the subscription is confirmed (PCORE-216)
+  // Channels to mark read once the subscription is confirmed
   const pendingReadsRef = useRef<Set<number>>(new Set());
-  // Channels marked unread while open (PCORE-225): markAsRead leaves them
+  // Channels marked unread while open: markAsRead leaves them
   // alone until the user leaves the channel, or the read would undo it
   const heldUnreadRef = useRef<Set<number>>(new Set());
 
@@ -165,7 +165,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
                   ...("channel_description" in data && {
                     description: data.channel_description ?? null,
                   }),
-                  // Swaps the composer and the owners-only notice (PCORE-248)
+                  // Swaps the composer and the owners-only notice
                   ...("only_owners_can_post" in data && {
                     only_owners_can_post: !!data.only_owners_can_post,
                   }),
@@ -175,7 +175,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         );
         notifySubscribers(data);
       } else if (data.type === "notifications_paused") {
-        // Paused or resumed in another tab or on another device (PCORE-220)
+        // Paused or resumed in another tab or on another device
         const pausedUntil =
           typeof data.paused_until === "string" ? data.paused_until : null;
         setUser((current) =>
@@ -224,7 +224,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  // "Mark unread" from a message on (PCORE-225). A read still queued for
+  // "Mark unread" from a message on. A read still queued for
   // the channel is dropped, and later automatic reads are held, so it stays
   // unread while the user is on it. The unread_counts broadcast sets the badge.
   const markUnread = useCallback(
@@ -246,8 +246,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     heldUnreadRef.current.delete(channelId);
   }, []);
 
-  // Clear an organization's badges once the server has marked it all read
-  // (PCORE-207). The unread_counts broadcast that follows agrees with this.
+  // Clear an organization's badges once the server has marked it all read.
+  // The unread_counts broadcast that follows agrees with this.
   const markOrganizationRead = useCallback(
     (organizationId: number, channelIds: number[]) => {
       channelIds.forEach((id) => heldUnreadRef.current.delete(id));
@@ -299,8 +299,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
           console.log("WebSocket disconnected from NotificationsChannel");
           connectedRef.current = false;
           setIsConnected(false);
-          // The server closed it for good: signed out on another device
-          // (PCORE-279)? An ordinary drop reconnects on its own.
+          // The server closed it for good: signed out on another device?
+          // An ordinary drop reconnects on its own.
           if (willAttemptReconnect === false) void confirmSignedOut(userId);
         },
         rejected: () => {

@@ -1,5 +1,5 @@
 /**
- * PCORE-178: on a phone, choosing a quick reaction in the "Message options"
+ * On a phone, choosing a quick reaction in the "Message options"
  * sheet toggles the reaction and then closes the sheet, so the reaction pill
  * is visible on the message.
  */

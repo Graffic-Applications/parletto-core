@@ -1,5 +1,5 @@
 /**
- * PCORE-239: a message shows the organization's custom emoji inline for
+ * A message shows the organization's custom emoji inline for
  * :name:, and a reaction stored as ":name:" shows the image. After the emoji
  * is deleted both show ":name:" as text.
  */

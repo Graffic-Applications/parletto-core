@@ -23,7 +23,7 @@ export interface KeyboardShortcutSection {
   shortcuts: KeyboardShortcut[];
 }
 
-/** Every shortcut the app has. Add a line here with a new one (PCORE-226). */
+/** Every shortcut the app has. Add a line here with a new one. */
 export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
   {
     title: "General",
@@ -146,7 +146,7 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
             </dl>
           </section>
         ))}
-        {/* From the composer's own list, so the two can't drift (PCORE-224) */}
+        {/* From the composer's own list, so the two can't drift */}
         <section aria-label="Slash commands">
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
             Slash commands

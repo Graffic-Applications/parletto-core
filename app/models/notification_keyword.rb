@@ -1,4 +1,4 @@
-# A word a user wants to hear about (PCORE-253): a message containing it, in
+# A word a user wants to hear about: a message containing it, in
 # a channel they're in, notifies them like an @mention (MentionParserService).
 # Stored lowercase; matched case-insensitively as a whole word.
 class NotificationKeyword < ApplicationRecord

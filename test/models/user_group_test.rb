@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-223: a group handle is unique in its organization and can't be a
+# A group handle is unique in its organization and can't be a
 # keyword or a member's mention name.
 class UserGroupTest < ActiveSupport::TestCase
   def setup
@@ -67,7 +67,7 @@ class UserGroupTest < ActiveSupport::TestCase
     assert_equal [ @user.id ], g.reload.user_ids
   end
 
-  test "the organization's active bots can be members, revoked or foreign ones can't (PCORE-350)" do
+  test "the organization's active bots can be members, revoked or foreign ones can't" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Grouped bot")
     bot.save!
     revoked = Bot.build_for(organization: @organization, created_by: @user, name: "Revoked bot")
@@ -83,7 +83,7 @@ class UserGroupTest < ActiveSupport::TestCase
     assert_equal [ @user.id, bot.user_id ].sort, g.reload.user_ids.sort
   end
 
-  test "revoking a bot drops it from its groups (PCORE-350)" do
+  test "revoking a bot drops it from its groups" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Grouped bot")
     bot.save!
     g = group("designers")

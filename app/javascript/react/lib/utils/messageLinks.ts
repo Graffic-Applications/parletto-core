@@ -1,4 +1,4 @@
-// Links to a single message (PCORE-127). A message link is its channel URL, or
+// Links to a single message. A message link is its channel URL, or
 // its thread's URL for a reply, with ?message=:id. Opening one loads the
 // history around the message, scrolls to it and highlights it briefly.
 

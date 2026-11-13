@@ -10,7 +10,7 @@ interface Step {
   to: string | null;
 }
 
-// The owner's onboarding checklist on the dashboard (PCORE-245). The server
+// The owner's onboarding checklist on the dashboard. The server
 // ticks each step from the organization's state; this only links to where
 // each step is done.
 export const GetStartedCard: React.FC<{

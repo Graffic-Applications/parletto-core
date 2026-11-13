@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-122: emptying the About Me description and saving must clear it.
+# Emptying the About Me description and saving must clear it.
 class UserDescriptionClearTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []

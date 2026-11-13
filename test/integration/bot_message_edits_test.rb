@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-297: a bot edits and deletes the messages and thread replies it
+# A bot edits and deletes the messages and thread replies it
 # posted, with the rules a person has for their own messages. Anyone else's
 # message is a 403, a channel it isn't in a 404.
 class BotMessageEditsTest < ActionDispatch::IntegrationTest
@@ -207,7 +207,7 @@ class BotMessageEditsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-358: what an edited instruction said before, as a person sees it
+  # What an edited instruction said before, as a person sees it
   test "a bot reads the edit history of a person's message, as the person does" do
     log_in_as @member
     patch message_path(@person_message), params: { message: { content: "<div>Deploying today?</div>" } }, as: :json

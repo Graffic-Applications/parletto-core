@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-235: GET /api/v1/unreads lists, per channel or DM of the current
+# GET /api/v1/unreads lists, per channel or DM of the current
 # organization with unread, the unread messages after the user's read point.
 # Only channels the user is a member of, muted ones left out, up to 20
 # messages a group with the number of the others.
@@ -69,7 +69,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ reply.id, root.id, "Also here" ], message.values_at("id", "thread_root_id", "excerpt")
   end
 
-  # PCORE-351: a reply only in its thread bumps the badge of the thread's
+  # A reply only in its thread bumps the badge of the thread's
   # participants (ThreadReplyService), so the page lists it too
   def reply_in_thread(root, text, user: @other)
     ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>"), user: user,
@@ -111,7 +111,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_nil group_for(@alpha)
   end
 
-  # PCORE-359: the root author's participation is created with the first
+  # The root author's participation is created with the first
   # reply, after UnreadTracker ran, so it counts that reply itself
   test "the first reply in the user's thread is on its thread badge, and reading the thread takes it off both" do
     root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
@@ -189,7 +189,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [], 0, 1 ], group.values_at("messages", "more_count", "unread_count")
   end
 
-  # PCORE-352: deleting a message takes it off the badges that counted it
+  # Deleting a message takes it off the badges that counted it
   def delete_message(message, as:)
     log_in_as as
     delete "/api/v1/channels/#{message.channel_id}/messages/#{message.id}", as: :json
@@ -310,7 +310,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @beta.id ], groups.map { |g| g["id"] }
   end
 
-  # PCORE-353: the Activity → Unreads badge agrees with the page, which
+  # The Activity → Unreads badge agrees with the page, which
   # leaves out archived and deleted channels
   def organization_count
     @user.unread_counts_for_organizations[@organization.id].to_i

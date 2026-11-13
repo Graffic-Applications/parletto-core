@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-373: with a bot token, PATCH /api/v1/channels/:channel_id/messages/:id/thread/mute
+# With a bot token, PATCH /api/v1/channels/:channel_id/messages/:id/thread/mute
 # toggles the bot's ThreadParticipation#muted, as it does for a member, so an
 # agent stops counting replies on a ticket thread it has finished. Muted, a
 # reply no longer bumps new_reply_count on GET /api/v1/threads unless it
@@ -68,8 +68,8 @@ class BotThreadMuteTest < ActionDispatch::IntegrationTest
     bot_reply(ticket, "Fixed, closing")
     reply(ticket, "Thanks!", at: 1.minute.from_now)
     assert_equal 1, new_reply_count
-    # The root, and a thread-only reply while the thread is unmuted
-    # (PCORE-376), are on the bot's channel badge, as a member's
+    # The root, and a thread-only reply while the thread is unmuted,
+    # are on the bot's channel badge, as a member's
     badge = channel_badge
     assert_equal 2, badge
 

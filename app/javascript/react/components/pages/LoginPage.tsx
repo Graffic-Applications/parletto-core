@@ -52,7 +52,7 @@ export const LoginPage: React.FC = () => {
         (data as { two_factor_required?: boolean } | undefined)
           ?.two_factor_required
       ) {
-        // Not signed in yet: the code step comes first (PCORE-271)
+        // Not signed in yet: the code step comes first
         navigate("/login/two-factor");
       } else if (response.ok) {
         const finalRedirectUrl = redirectUrl || "/";

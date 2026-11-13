@@ -1,6 +1,6 @@
 import api from '../api';
 
-// Words that notify the current user like a mention (PCORE-253)
+// Words that notify the current user like a mention
 export interface NotificationKeyword {
   id: number;
   keyword: string;

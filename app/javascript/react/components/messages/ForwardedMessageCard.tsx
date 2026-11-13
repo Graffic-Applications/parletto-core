@@ -11,7 +11,7 @@ const channelLabel = (channel: { name: string; kind: string }) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
 
 /**
- * The quoted original under a forwarded message (PCORE-222): its author,
+ * The quoted original under a forwarded message: its author,
  * channel, time and an excerpt, linking to it with the message link. The
  * server leaves the details out when the viewer can't read the original, and
  * then the card only says it is unavailable.

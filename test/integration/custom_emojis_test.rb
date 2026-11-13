@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-239: owners add and delete custom emoji through /api/v1/custom_emojis;
+# Owners add and delete custom emoji through /api/v1/custom_emojis;
 # every member lists them and reacts with them. The images are served to
 # members of the organization only.
 class CustomEmojisTest < ActionDispatch::IntegrationTest

@@ -191,8 +191,8 @@ const WebhookFormDialog: React.FC<WebhookFormDialogProps> = ({
   );
 };
 
-// Organization settings → Integrations (PCORE-229), for admins: incoming
-// webhooks, outgoing webhooks (PCORE-272) and bots (PCORE-254)
+// Organization settings → Integrations, for admins: incoming
+// webhooks, outgoing webhooks and bots
 export const OrganizationSettingsIntegrationsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();

@@ -16,7 +16,7 @@ class ApplicationController < ActionController::Base
   before_action :load_channels_for_sidebar, if: :logged_in?
   before_action :load_organizations_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
-  # Organizations that require two-factor sign-in (PCORE-276): a member
+  # Organizations that require two-factor sign-in: a member
   # without it gets only the setup page. Bots have no session, so they pass.
   before_action :require_two_factor_setup, if: :logged_in?
   before_action :set_time_zone

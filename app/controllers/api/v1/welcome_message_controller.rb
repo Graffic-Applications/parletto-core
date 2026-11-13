@@ -1,6 +1,6 @@
 module Api
   module V1
-    # The current organization's welcome message (PCORE-259), owners only:
+    # The current organization's welcome message, owners only:
     # plain text or simple markdown, at most 2000 characters, blank to turn it
     # off. People who join afterwards see it once on the dashboard.
     class WelcomeMessageController < BaseController

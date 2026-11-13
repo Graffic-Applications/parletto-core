@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-355: with a bot token, the bookmarks endpoints people use work in a
+# With a bot token, the bookmarks endpoints people use work in a
 # channel the bot is in, as for any member: list, add, edit and remove, its
 # own bookmarks or anyone's. Archived channels stay read-only, and a channel
 # the bot isn't in is a 404.

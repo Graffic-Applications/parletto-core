@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-208: SlackImport on the hand-written export in
+# SlackImport on the hand-written export in
 # test/fixtures/files/slack_export (users Olive and Ben plus a bot, one
 # archived channel, a thread, a reaction, a bot message and a file).
 class SlackImportTest < ActionDispatch::IntegrationTest

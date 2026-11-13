@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-288: Settings → Members tells owners which members have two-factor
+# Settings → Members tells owners which members have two-factor
 # sign-in on, so they can see who a requirement would hold back. Only owners
 # get the field; the members list stays a fixed number of queries.
 class MemberTwoFactorStatusTest < ActionDispatch::IntegrationTest
@@ -57,7 +57,7 @@ class MemberTwoFactorStatusTest < ActionDispatch::IntegrationTest
 
   private
 
-  # Every query, cached ones too, so the count holds on PostgreSQL (PCORE-242)
+  # Every query, cached ones too, so the count holds on PostgreSQL
   def count_queries(&block)
     queries = []
     counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) }

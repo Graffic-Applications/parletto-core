@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-232: Light, Dark or Match system in Settings → Appearance. The choice
+# Light, Dark or Match system in Settings → Appearance. The choice
 # applies at once, is saved per user, and the dark class is on <html> again
 # after a reload. Match system follows prefers-color-scheme as it changes.
 class ThemeTest < ApplicationSystemTestCase

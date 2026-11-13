@@ -1,5 +1,5 @@
 /**
- * PCORE-204: opening a channel with unread messages shows a "New messages"
+ * Opening a channel with unread messages shows a "New messages"
  * separator before the first message from someone else created after the
  * read state captured on open, loading older pages up to it (or, past the
  * cap, "New messages above" at the top of the loaded history).
@@ -264,7 +264,6 @@ describe("MessageList unread divider", () => {
     expect(mockScrollDelayed).toHaveBeenCalled();
   });
 
-  // PCORE-225
   it("moves the separator above a message marked unread, without scrolling", async () => {
     render({ lastReadAt: readAfter(NEWEST) });
     await flush();

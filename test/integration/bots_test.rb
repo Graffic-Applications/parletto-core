@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-254: owners manage bots through /api/v1/bots; scripts send the bot's
+# Owners manage bots through /api/v1/bots; scripts send the bot's
 # token as "Authorization: Bearer <token>" to a few /api/v1 actions.
 class BotsTest < ActionDispatch::IntegrationTest
   def setup
@@ -35,7 +35,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     memory_store = ActiveSupport::Cache::MemoryStore.new
     store = Api::V1::BaseController.cache_store
     store.stub(:increment, ->(*args, **kwargs) { memory_store.increment(*args, **kwargs) }) do
-      # The X-RateLimit-* headers (PCORE-317) read the counters
+      # The X-RateLimit-* headers read the counters
       store.stub(:read, ->(*args, **kwargs) { memory_store.read(*args, **kwargs) }) do
         store.stub(:write, ->(*args, **kwargs) { memory_store.write(*args, **kwargs) }, &block)
       end
@@ -231,7 +231,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_equal false, human["user"]["bot"]
   end
 
-  test "a bot posts and replies with up to 4,000 characters, and a person has the same limit (PCORE-295)" do
+  test "a bot posts and replies with up to 4,000 characters, and a person has the same limit" do
     long_text = "a" * 3900
     post messages_path, params: { message: { content: "<div>#{long_text}</div>" } }, headers: auth, as: :json
     assert_response :success
@@ -262,7 +262,6 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-313
   test "a bot reads who it is, with the user_id of the messages it posts" do
     post messages_path, params: { message: { content: "<div>Deployed v1.2</div>" } }, headers: auth, as: :json
     assert_response :success
@@ -301,7 +300,6 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  # PCORE-342
   test "who the bot is reports both rate limits, matching the headers on the same response" do
     base = Api::V1::BaseController
     window = base::BOT_LIMIT_WINDOW.to_i
@@ -388,7 +386,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  # Channel preview (PCORE-258) lets members read public channels they aren't
+  # Channel preview lets members read public channels they aren't
   # in; a bot is in no organization, so it still reads only its own channels
   test "a bot reads and replies only in channels it was added to, despite channel preview" do
     @other_channel.messages.create!(user: @user, content: "<div>Not for bots</div>")
@@ -419,7 +417,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       end
       assert_response :not_found, "replies in ##{channel.name}"
 
-      # Reading one message or a thread (PCORE-298) is a 404 there too
+      # Reading one message or a thread is a 404 there too
       get "#{messages_path(channel)}/#{root.id}", headers: auth, as: :json
       assert_response :not_found, "show in ##{channel.name}"
       get "#{messages_path(channel)}/#{root.id}/thread", headers: auth, as: :json
@@ -457,7 +455,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  # --- Rate limits (PCORE-268) ---------------------------------------------------
+  # --- Rate limits ---------------------------------------------------
 
   test "bot writes are limited to 30 a minute per bot, reads and other bots are not held back" do
     other = Bot.build_for(organization: @organization, created_by: @user, name: "Other bot")
@@ -518,7 +516,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # --- Retries (PCORE-316) -------------------------------------------------------
+  # --- Retries -------------------------------------------------------
 
   # The test environment's :null_store forgets every key
   def with_idempotency_store(&block)
@@ -676,7 +674,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # --- Rate limit headers (PCORE-317) --------------------------------------------
+  # --- Rate limit headers --------------------------------------------
 
   test "bot reads show the read limit with remaining going down by one per call" do
     read_limit = Api::V1::BaseController::BOT_READ_LIMIT
@@ -780,7 +778,7 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # --- Request ids (PCORE-323) ---------------------------------------------------
+  # --- Request ids ---------------------------------------------------
 
   def assert_request_id
     request_id = response.headers["X-Request-Id"]

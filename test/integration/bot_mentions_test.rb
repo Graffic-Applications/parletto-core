@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-362: with a bot token, GET /api/v1/mentions lists the mentions of the
+# With a bot token, GET /api/v1/mentions lists the mentions of the
 # bot in channels and DMs it is in, newest first, with the JSON, before cursor
 # and page size a person gets. Channels it left, archived or deleted ones and
 # deleted messages stay out, and the organization comes from the token.

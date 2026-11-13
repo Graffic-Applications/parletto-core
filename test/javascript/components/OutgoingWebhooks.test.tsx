@@ -1,5 +1,5 @@
 /**
- * PCORE-272: Organization settings → Integrations → Outgoing webhooks lists
+ * Organization settings → Integrations → Outgoing webhooks lists
  * each webhook with its channels and last delivery, offers Enable for one
  * disabled by failures, and creates one for public channels only.
  */

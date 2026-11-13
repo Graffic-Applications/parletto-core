@@ -13,7 +13,7 @@ import { useAuth } from "../../contexts/AuthContext";
 export const MentionsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
-  // Notification keywords are marked, as in the channel (PCORE-253)
+  // Notification keywords are marked, as in the channel
   const keywords = useAuth().user?.notification_keywords;
   const [mentions, setMentions] = useState<Mention[]>([]);
   const [loading, setLoading] = useState(true);

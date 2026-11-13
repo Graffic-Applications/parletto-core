@@ -1,6 +1,6 @@
 /**
- * PCORE-227: the composer drafts in localStorage, listed per organization for
- * the Drafts page and the sidebar's pencil. PCORE-236: keyed by user too, and
+ * The composer drafts in localStorage, listed per organization for
+ * the Drafts page and the sidebar's pencil. Keyed by user too, and
  * removed on sign-out.
  */
 import {

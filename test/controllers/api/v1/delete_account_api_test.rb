@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-168: DELETE /api/v1/users/current anonymizes the account. It needs the
+# DELETE /api/v1/users/current anonymizes the account. It needs the
 # current password, refuses a sole owner whose organization has other members,
 # and keeps the messages the person wrote.
 class Api::V1::DeleteAccountApiTest < ActionDispatch::IntegrationTest

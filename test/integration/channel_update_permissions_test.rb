@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-108: PATCH /api/v1/channels/:id adds members and renames. DMs can't be
+# PATCH /api/v1/channels/:id adds members and renames. DMs can't be
 # changed that way at all, private channels only by an organization owner or
 # the channel creator, public channels by any member.
 class ChannelUpdatePermissionsTest < ActionDispatch::IntegrationTest
@@ -127,7 +127,7 @@ class ChannelUpdatePermissionsTest < ActionDispatch::IntegrationTest
     assert_equal "bruno-public", @public_channel.reload.name
   end
 
-  # PCORE-110: the channel header hides "Add people" using this flag
+  # The channel header hides "Add people" using this flag
   test "GET /channels/:id reports can_add_members matching what PATCH allows" do
     expectations = {
       [ @bruno, @public_channel ] => true,

@@ -19,7 +19,7 @@ export const SignUpPage: React.FC = () => {
   const invitedOrganization = invitedEmail
     ? document.body.dataset.signupInvitationOrganization
     : undefined;
-  // A shareable invite link (PCORE-231): the server names its organization
+  // A shareable invite link: the server names its organization
   // when the link can still be used
   const joinToken = invitationToken ? null : searchParams.get("join_token");
   const joinOrganization = joinToken

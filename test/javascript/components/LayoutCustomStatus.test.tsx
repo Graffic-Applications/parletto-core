@@ -1,5 +1,5 @@
 /**
- * PCORE-213: the sidebar shows a one-to-one DM partner's custom status emoji
+ * The sidebar shows a one-to-one DM partner's custom status emoji
  * after their name, from the presence channel.
  */
 import { act } from "react";
@@ -22,7 +22,7 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   },
 }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),

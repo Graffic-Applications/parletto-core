@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Dark theme (PCORE-232): the "dark" class on <html>, set by the React layout
+/* Dark theme: the "dark" class on <html>, set by the React layout
    and lib/utils/theme.ts from the user's Light, Dark or Match system choice. */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -40,7 +40,7 @@
   --font-sans: "Inter", sans-serif;
 }
 
-/* Dark palette (PCORE-232). Components keep their light-mode classes; the
+/* Dark palette. Components keep their light-mode classes; the
    variables behind them change here. bg-white is the surface, the gray scale
    is inverted, and brand and semantic colors get lighter text variants so
    they stay readable (WCAG AA) on dark surfaces. Filled buttons and badges
@@ -132,13 +132,13 @@ input[type="submit"] {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
-/* The viewer's notification keywords in message text (PCORE-253). Yellow
+/* The viewer's notification keywords in message text. Yellow
    100 is a dark tint in the dark theme, so the text stays readable. */
 mark.keyword-highlight {
   @apply bg-yellow-100 text-inherit rounded-sm px-0.5 font-semibold;
 }
 
-/* An organization's custom emoji in message text (PCORE-239): inline, the
+/* An organization's custom emoji in message text: inline, the
    height of a line, without the margins prose gives images */
 .custom-emoji,
 .prose img.custom-emoji {

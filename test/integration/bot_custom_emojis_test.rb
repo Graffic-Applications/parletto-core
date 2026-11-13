@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-361: with a bot token, GET /api/v1/custom_emojis lists the bot's
+# With a bot token, GET /api/v1/custom_emojis lists the bot's
 # organization's custom emoji, as for any member, so an agent can react with
 # :name:. Adding and deleting them stay owner-only, a 403 for a bot.
 class BotCustomEmojisTest < ActionDispatch::IntegrationTest

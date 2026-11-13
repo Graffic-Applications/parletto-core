@@ -16,7 +16,7 @@ const Stat: React.FC<{ label: string; value: string; detail?: string }> = ({
   </div>
 );
 
-// Organization settings → Insights (PCORE-256), for admins: for the last 7 or
+// Organization settings → Insights, for admins: for the last 7 or
 // 30 days, who posted out of all members, how many messages, the busiest
 // channels (quiet ones last, at 0) and who joined
 export const OrganizationSettingsInsightsPage: React.FC = () => {

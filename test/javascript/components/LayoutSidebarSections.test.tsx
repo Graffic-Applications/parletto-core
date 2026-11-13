@@ -1,5 +1,5 @@
 /**
- * PCORE-241: the user's own sidebar sections. "New section" in the Channels
+ * The user's own sidebar sections. "New section" in the Channels
  * header menu adds one; a row's "Move to section..." files the channel or DM
  * there and "Remove from section" puts it back. Sections collapse, rename,
  * reorder and delete from their own menu.
@@ -31,7 +31,7 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   },
 }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
@@ -89,7 +89,7 @@ jest.mock("../../../app/javascript/react/components/search/MessageSearch", () =>
 
 // Each test renders the whole Layout: ~150 ms alone, but when this file starts
 // while every jest worker is booting the first tests took 2.5 s and once went
-// over the 5 s default (PCORE-265). testTimeout in jest.config.js covers it.
+// over the 5 s default. testTimeout in jest.config.js covers it.
 
 const service = channelsService as jest.Mocked<typeof channelsService>;
 const sectionsService = sidebarSectionsService as jest.Mocked<typeof sidebarSectionsService>;

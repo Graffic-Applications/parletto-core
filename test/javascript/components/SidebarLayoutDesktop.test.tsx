@@ -1,5 +1,5 @@
 /**
- * PCORE-192: on desktop the content pane mounts at rest. The layout used to
+ * On desktop the content pane mounts at rest. The layout used to
  * render the phone variant first and learn the width in an effect, so after
  * every full page load the whole pane slid in from the right.
  */
@@ -79,7 +79,7 @@ describe("SidebarLayout on a first render", () => {
 });
 
 /**
- * PCORE-195: screen readers get the sidebar as a named navigation, the open
+ * Screen readers get the sidebar as a named navigation, the open
  * channel as the current page, and an unread badge as "3 unread messages".
  */
 describe("SidebarLayout for screen readers", () => {

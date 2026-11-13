@@ -6,7 +6,7 @@ import api from "../../lib/api";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
-// The second step of signing in with two-factor sign-in on (PCORE-271). The
+// The second step of signing in with two-factor sign-in on. The
 // password was right; the session starts once the code is.
 export const TwoFactorLoginPage: React.FC = () => {
   const navigate = useNavigate();

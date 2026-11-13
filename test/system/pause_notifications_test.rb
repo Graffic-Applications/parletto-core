@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-220: pause notifications in Settings → Notifications. The page and
+# Pause notifications in Settings → Notifications. The page and
 # the rail show "Notifications paused until ...", another open tab picks the
 # pause up at once, and Resume clears it everywhere.
 class PauseNotificationsTest < ApplicationSystemTestCase

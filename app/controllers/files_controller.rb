@@ -15,7 +15,7 @@ class FilesController < ApplicationController
       return render_error(errors: "No file provided", status: :unprocessable_entity)
     end
 
-    # Same key, limit and storage as a bot posting files (PCORE-345)
+    # Same key, limit and storage as a bot posting files
     if OrganizationFileUpload.too_large?(file)
       return render_error(errors: OrganizationFileUpload.too_large_error, status: :unprocessable_entity)
     end

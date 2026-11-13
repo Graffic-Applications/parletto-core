@@ -5,13 +5,13 @@ export interface Member {
   id: number;
   name: string;
   email: string;
-  /** Set on the @channel and @here suggestions (PCORE-218) */
+  /** Set on the @channel and @here suggestions */
   keyword?: "channel" | "here";
-  /** Set on a user group suggestion: its handle (PCORE-223) */
+  /** Set on a user group suggestion: its handle */
   group?: string;
-  /** A bot in the channel (PCORE-296), shown with a BOT badge */
+  /** A bot in the channel, shown with a BOT badge */
   bot?: boolean;
-  /** Not in the channel: mentioning them adds them (PCORE-333) */
+  /** Not in the channel: mentioning them adds them */
   addable?: boolean;
   hint?: string;
 }
@@ -230,7 +230,7 @@ export const useMentionAutocomplete = (
   );
 
   // Members or groups that arrive after the list opened join it: "@desi"
-  // typed before the groups loaded showed "No members found" (PCORE-238)
+  // typed before the groups loaded showed "No members found"
   useEffect(() => {
     if (isOpen) filterMembers(query);
   }, [isOpen, query, filterMembers]);
@@ -308,8 +308,8 @@ export const useMentionAutocomplete = (
         editor.editor.insertAttachment(attachment);
 
         // Add a space after the mention, in the same task: a key typed
-        // before a deferred insert landed between the mention and the space
-        // (PCORE-238). insertString leaves the caret after the space.
+        // before a deferred insert landed between the mention and the space.
+        // insertString leaves the caret after the space.
         editor.editor.insertString(" ");
       }
 
@@ -354,7 +354,7 @@ export const useMentionAutocomplete = (
         // Check for @ key press
         if (event.key === "@" && editorRef.current) {
           // The latest handler, not this render's: a late frame filtered
-          // with the groups from before they loaded (PCORE-238)
+          // with the groups from before they loaded
           requestAnimationFrame(() => {
             handleEditorChangeRef.current?.();
           });

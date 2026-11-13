@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-257: other people's emails go to organization owners only, as in
+# Other people's emails go to organization owners only, as in
 # Settings → Members. A member gets names from the New DM picker, the channel
 # members list and DM channels, and no message author carries an email.
 class MemberEmailPrivacyTest < ActionDispatch::IntegrationTest

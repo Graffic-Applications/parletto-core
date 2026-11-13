@@ -9,7 +9,7 @@ import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 export const INVALID_INVITE_LINK_MESSAGE = "This invite link is no longer valid";
 
 /**
- * A shareable invite link, /join/:token (PCORE-231). Signed in, one click
+ * A shareable invite link, /join/:token. Signed in, one click
  * joins the organization; signed out, the visitor signs up through the link
  * or logs in and comes back here. Revoked, expired, used-up and unknown links
  * all say the link is no longer valid.

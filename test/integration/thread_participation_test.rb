@@ -98,7 +98,6 @@ class ThreadParticipationFlowTest < ActionDispatch::IntegrationTest
     assert_not_nil participation.last_read_at
   end
 
-  # PCORE-377
   test "marking read a thread the user never wrote in leaves the channel's other unread messages" do
     root = MessageCreationService.create(params: { content: "<div>Root</div>" }, user: @user2, channel: @channel,
       organization: @organization)

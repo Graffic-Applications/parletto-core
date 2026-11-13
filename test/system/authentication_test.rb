@@ -68,7 +68,6 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_current_path login_path
   end
 
-  # PCORE-167
   test "user can change their password in settings and sign in with it" do
     log_in_as(@user)
 
@@ -89,7 +88,6 @@ class AuthenticationTest < ApplicationSystemTestCase
     assert_no_current_path login_path
   end
 
-  # PCORE-168
   test "user can delete their account and can no longer sign in" do
     log_in_as(@user)
 
@@ -103,7 +101,7 @@ class AuthenticationTest < ApplicationSystemTestCase
 
     assert_current_path login_path
     assert_text "Your account has been deleted."
-    # Screen readers get the flash from a polite live region (PCORE-188).
+    # Screen readers get the flash from a polite live region.
     assert_selector "[role=status]", text: "Your account has been deleted.", visible: :all
     assert @user.reload.deleted?
     assert_equal "Deleted user", @user.name

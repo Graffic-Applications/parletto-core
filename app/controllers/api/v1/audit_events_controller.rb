@@ -1,12 +1,12 @@
 module Api
   module V1
-    # The audit log of the current organization (PCORE-233), owners only.
+    # The audit log of the current organization, owners only.
     # Newest first, PAGE_SIZE at a time; pass next_before as before for older ones.
-    # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it (PCORE-289),
-    # as do from and to (PCORE-311): YYYY-MM-DD, whole days in UTC, inclusive.
+    # Optional kind (a key of AuditEvent::KINDS) and actor_id narrow it,
+    # as do from and to: YYYY-MM-DD, whole days in UTC, inclusive.
     # /api/v1/audit_events.csv is the whole filtered log as a download
-    # (PCORE-291, see AuditLogCsv), for the session only: bots get 403. Each
-    # download is recorded as audit_log_exported (PCORE-303).
+    # (see AuditLogCsv), for the session only: bots get 403. Each
+    # download is recorded as audit_log_exported.
     class AuditEventsController < BaseController
       PAGE_SIZE = 50
 
@@ -28,7 +28,7 @@ module Api
         end
         return send_csv(kind, from, to) if request.format.csv?
 
-        # Filtered by kind, actor (PCORE-289) and dates (PCORE-311); next_before
+        # Filtered by kind, actor and dates; next_before
         # pages within that
         events = current_organization.audit_events
           .filtered(kind: kind, actor_id: params[:actor_id].presence, from: from, to: to)
@@ -101,7 +101,7 @@ module Api
         { type: event.target_type, id: event.target_id, name: event.target_name }
       end
 
-      # The whole filtered log as CSV (PCORE-291), streamed. Last-Modified
+      # The whole filtered log as CSV, streamed. Last-Modified
       # keeps Rack::ETag from reading it all first to hash it.
       def send_csv(kind, from, to)
         csv = AuditLogCsv.new(organization: current_organization, exported_by: current_user, kind: kind,

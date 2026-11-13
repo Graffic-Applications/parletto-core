@@ -1,4 +1,4 @@
-# A shareable invite link (PCORE-231): anyone with the link can join the
+# A shareable invite link: anyone with the link can join the
 # organization, until it expires, runs out of uses or an owner revokes it.
 #
 # Only the SHA-256 digest of the token is stored, so the link itself is only

@@ -26,14 +26,14 @@ export const organizationsService = {
       }
     ),
 
-  // Owners only; turning it on needs the owner's own two-factor sign-in (PCORE-276)
+  // Owners only; turning it on needs the owner's own two-factor sign-in
   updateRequireTwoFactor: (id: number, requireTwoFactor: boolean) =>
     api.patch<{ success: true; organization: Organization }>(
       `/organizations/${id}/settings/details`,
       { organization: { require_two_factor: requireTwoFactor } }
     ),
 
-  // 204 No Content (PCORE-207)
+  // 204 No Content
   markAllRead: (id: number) =>
     api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
 
@@ -59,7 +59,7 @@ export const organizationsService = {
       guest_channel_choices: GuestChannelChoice[];
     }>(`/api/v1/organizations/${id}/members`),
 
-  // A guest invitation needs channelIds, the only channels they join (PCORE-264)
+  // A guest invitation needs channelIds, the only channels they join
   inviteMember: (
     id: number,
     email: string,

@@ -1,6 +1,6 @@
 class CreatePushSubscriptions < ActiveRecord::Migration[8.1]
   def change
-    # One browser's Web Push subscription (PCORE-285). The session it was made
+    # One browser's Web Push subscription. The session it was made
     # in, when known, so signing that session out removes it; expired sessions
     # are deleted without callbacks, which only clears the column.
     create_table :push_subscriptions do |t|

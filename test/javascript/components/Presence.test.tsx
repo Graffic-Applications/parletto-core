@@ -1,5 +1,5 @@
 /**
- * PCORE-201: a green dot, with a text alternative, on members who are
+ * A green dot, with a text alternative, on members who are
  * connected right now. PresenceChannel feeds PresenceProvider; the members
  * dialog and user popover read it.
  */
@@ -170,7 +170,7 @@ describe("presence in the user popover", () => {
   });
 });
 
-// PCORE-413: a page in the background stays online but tells the server, so
+// A page in the background stays online but tells the server, so
 // Web Push reaches the phone instead of an in-app notification nobody sees
 describe("reporting page visibility", () => {
   // setup.js makes it writable

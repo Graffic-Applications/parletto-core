@@ -33,7 +33,7 @@ const MIN_QUERY_LENGTH = 2;
 // The server squishes the query and keeps the first 200 characters
 const MAX_QUERY_LENGTH = 200;
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
-// How many channels and people the box shows above the messages (PCORE-419)
+// How many channels and people the box shows above the messages
 export const DIRECTORY_LIMIT = 5;
 // A filter narrows messages only, so the box then lists no channels or people
 const hasFilter = (text: string) => /(^|\s)(in|from|before|after|has):\S/i.test(text);
@@ -44,7 +44,7 @@ const DIRECTORY_ROW =
   "w-full flex items-center gap-2 text-left px-4 py-2 min-h-11 md:min-h-0 text-sm hover:bg-gray-50 focus:bg-gray-50 focus:outline-none disabled:opacity-60";
 
 // A channel or one of the user's DMs, best match first; channels lead DMs
-// on equal scores, as in the quick switcher (PCORE-190)
+// on equal scores, as in the quick switcher
 type PlaceResult =
   | { kind: "channel"; channel: ChannelSearchResult }
   | { kind: "dm"; dm: DirectMessageSearchResult };
@@ -64,7 +64,7 @@ interface MessageSearchProps {
 }
 
 // The filters the box understands, listed while it is focused and (nearly)
-// empty (PCORE-205)
+// empty
 const FILTER_HELP: { syntax: string; meaning: string }[] = [
   { syntax: "in:#channel", meaning: "in a channel" },
   { syntax: "in:@name", meaning: "in your DMs with someone" },
@@ -76,10 +76,10 @@ const FILTER_HELP: { syntax: string; meaning: string }[] = [
 
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
-// when it is a reply. Filters show as removable chips above the matches
-// (PCORE-200, PCORE-205). Plain text also lists, above the messages, the
-// channels and DMs the user can open and the people (bots too) of the
-// organization; picking a person opens the DM with them (PCORE-419).
+// when it is a reply. Filters show as removable chips above the matches.
+// Plain text also lists, above the messages, the channels and DMs the user
+// can open and the people (bots too) of the organization; picking a person
+// opens the DM with them.
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,7 +93,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
     return () => clearTimeout(timer);
   }, [input]);
 
-  // "Search in this channel" in a channel header fills in the box (PCORE-200)
+  // "Search in this channel" in a channel header fills in the box
   useEffect(() => {
     const onOpen = (event: Event) => {
       const { query: text } = (event as CustomEvent<OpenMessageSearchDetail>).detail;
@@ -133,7 +133,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
       staleTime: 30_000,
     });
 
-  // Channels and people for plain text (PCORE-419), from the quick switcher's
+  // Channels and people for plain text, from the quick switcher's
   // and the People page's endpoints
   const directoryEnabled = enabled && !hasFilter(query);
   const placesQuery = useQuery({
