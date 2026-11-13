@@ -136,13 +136,18 @@ class Message < ApplicationRecord
   # characters first narrows to the rows the messages_fts trigram index
   # matches. Trigram matching folds case for all of Unicode, LOWER only for
   # ASCII, so it finds a superset and the LIKE still decides (PCORE-438).
-  scope :matching_text, ->(query) {
+  # SQLite then reads the matching rows by id and sorts them, which is
+  # fastest across all the user's channels. `narrowed` (one channel, or some
+  # DMs) reads that channel newest first instead, checking each row against
+  # the matches (the + keeps SQLite from looking them up by id), so a common
+  # term stops after a page rather than reading every match in the org.
+  scope :matching_text, ->(query, narrowed: false) {
     query = query.to_s
     scope = where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query)}%")
     next scope unless query.length >= 3 && connection.adapter_name == "SQLite"
 
     phrase = %("#{query.gsub('"', '""')}")
-    scope.where("messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
+    scope.where("#{"+" if narrowed}messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
   }
 
   SEARCH_LIMIT = 50
@@ -182,7 +187,8 @@ class Message < ApplicationRecord
   # in this organization, newest first. Deleted messages are left out. Blank
   # text matches every message, so a filter alone lists the newest ones.
   # `channel_name` narrows to that channel (search_channel; none found means no
-  # results), `dm_member_prefix` to the DMs search_dms finds, and
+  # results), `channel_id` to that channel among them (in-channel search),
+  # `dm_member_prefix` to the DMs search_dms finds, and
   # `author_prefix` to authors whose name starts with it, all
   # case-insensitive. `sent_before` and `sent_after` (dates) leave out that day
   # and everything after or before it, with days in `time_zone` (UTC when
@@ -190,8 +196,9 @@ class Message < ApplicationRecord
   # continues after that message, for paging. `archived: false` leaves out
   # archived channels (see searchable_channels). Callers set the limit
   # (SEARCH_LIMIT per page).
-  def self.search(text, user:, organization:, channel_name: nil, dm_member_prefix: nil, author_prefix: nil,
-                  sent_before: nil, sent_after: nil, has_link: false, time_zone: nil, before: nil, archived: true)
+  def self.search(text, user:, organization:, channel_name: nil, channel_id: nil, dm_member_prefix: nil,
+                  author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, time_zone: nil,
+                  before: nil, archived: true)
     channels = searchable_channels(user: user, organization: organization, archived: archived)
     if channel_name.present?
       channels = channels.where(id: search_channel(channel_name, user: user, organization: organization, archived: archived)&.id)
@@ -202,7 +209,10 @@ class Message < ApplicationRecord
     results = not_deleted
       .where(channel_id: channels.select(:id))
       .order(created_at: :desc, id: :desc)
-    results = results.matching_text(text) if text.present?
+    results = results.where(channel_id: channel_id) if channel_id
+    if text.present?
+      results = results.matching_text(text, narrowed: channel_id.present? || channel_name.present? || dm_member_prefix.present?)
+    end
     if author_prefix.present?
       # An app message's author is its app name, not the webhook's creator
       results = results.joins(:user).where(

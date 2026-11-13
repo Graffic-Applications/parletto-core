@@ -265,7 +265,23 @@ class MessageSearchTest < ActiveSupport::TestCase
     next unless sqlite?
 
     assert_no_match(/messages_fts/, search("ok").to_sql)
-    assert_match(/messages_fts/, search("ok,").to_sql)
+    assert_match(/[^+]messages\.id IN \(SELECT rowid FROM messages_fts/, search("ok,").to_sql)
+  end
+
+  test "channel_id narrows to that channel, and the index only filters rows read newest first" do
+    other_channel = create_channel("search-also-mine")
+    ChannelMembership.create!(user: @user, channel: other_channel)
+    hit = send_message(@channel, "deploy here")
+    send_message(other_channel, "deploy there")
+    in_channel = Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id)
+
+    assert_equal [ hit ], in_channel.to_a
+    assert_match(/\+messages\.id IN \(SELECT rowid FROM messages_fts/, in_channel.to_sql) if sqlite?
+    assert_match(/\+messages\.id IN/, Message.search("deploy", user: @user, organization: @organization, channel_name: "search-mine").to_sql) if sqlite?
+
+    secret = Channel.create!(name: "search-secret-id", organization: @organization, kind: :private_channel, created_by: @other)
+    send_message(secret, "deploy secret")
+    assert_empty Message.search("deploy", user: @user, organization: @organization, channel_id: secret.id)
   end
 
   test "quotes and FTS syntax in a term match literally" do
