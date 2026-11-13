@@ -122,6 +122,30 @@ describe("useDraft", () => {
     focus.mockRestore();
   });
 
+  it("restores a draft on a phone without focusing the editor", () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
+    const focus = jest.spyOn(HTMLElement.prototype, "focus");
+    window.localStorage.setItem(KEY, "<div>Unsent</div>");
+
+    try {
+      render();
+
+      // Focus would pop the keyboard over the messages
+      expect(editor().value).toBe("<div>Unsent</div>");
+      expect(focus).not.toHaveBeenCalled();
+      expect(editor().editor.setSelectedRange).not.toHaveBeenCalled();
+    } finally {
+      focus.mockRestore();
+      window.matchMedia = matchMedia;
+    }
+  });
+
   it("removes the draft once the message is sent", () => {
     window.localStorage.setItem(KEY, "<div>Unsent</div>");
     render();
