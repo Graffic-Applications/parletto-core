@@ -117,6 +117,65 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
     end
   end
 
+  # PCORE-413: a page switched away from keeps its cable and stays online for
+  # the others, but is no longer active, so Web Push reaches the device
+  test "a subscription starts active and a hidden page stays online but not active" do
+    subscribe organization_id: @organization.id
+    assert Presence.active?(@organization.id, @user.id)
+
+    assert_no_broadcasts(@stream) do
+      perform :visibility, visible: false
+    end
+
+    assert Presence.connected?(@organization.id, @user.id)
+    assert_includes Presence.online_user_ids(@organization), @user.id
+    assert_not Presence.active?(@organization.id, @user.id)
+
+    perform :visibility, visible: true
+    assert Presence.active?(@organization.id, @user.id)
+  end
+
+  test "the heartbeat keeps a hidden page hidden" do
+    freeze_time
+    subscribe organization_id: @organization.id
+    perform :visibility, visible: false
+
+    travel Presence::TTL - 1.second
+    perform :heartbeat
+    travel Presence::TTL - 1.second
+
+    assert Presence.connected?(@organization.id, @user.id)
+    assert_not Presence.active?(@organization.id, @user.id)
+  end
+
+  test "a visible tab elsewhere keeps the user active while this one is hidden" do
+    Presence.connect(@organization.id, @user.id, "desktop-tab")
+    subscribe organization_id: @organization.id
+    perform :visibility, visible: false
+
+    assert Presence.active?(@organization.id, @user.id)
+
+    Presence.disconnect(@organization.id, @user.id, "desktop-tab")
+    assert_not Presence.active?(@organization.id, @user.id)
+  end
+
+  test "a page hidden once the user was removed drops out instead" do
+    subscribe organization_id: @organization.id
+    @user.organization_memberships.where(organization: @organization).destroy_all
+
+    perform :visibility, visible: false
+
+    assert_no_streams
+    assert_not Presence.connected?(@organization.id, @user.id)
+  end
+
+  test "an entry written before visibility was tracked counts as active" do
+    Rails.cache.write("presence/#{@organization.id}/#{@user.id}", { "old-tab" => Presence::TTL.from_now.to_i })
+
+    assert Presence.connected?(@organization.id, @user.id)
+    assert Presence.active?(@organization.id, @user.id)
+  end
+
   test "a member removed from the organization goes offline on the next heartbeat" do
     subscribe organization_id: @organization.id
     @user.organization_memberships.where(organization: @organization).destroy_all

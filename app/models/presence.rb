@@ -2,12 +2,17 @@
 # the database: each open PresenceChannel subscription keeps an entry in
 # Rails.cache, under one key per organization and user:
 #
-#   { subscription_id => expires_at (epoch seconds) }
+#   { subscription_id => [expires_at (epoch seconds), visible] }
 #
 # A user is online in an organization while any of their entries is live, so
 # closing one of several tabs leaves them online. Subscriptions renew their
 # entry every HEARTBEAT; one whose process died without unsubscribing simply
 # expires after TTL.
+#
+# visible is whether the page is in the foreground (PCORE-413): the client
+# reports document.visibilityState, so a PWA switched away from keeps its
+# cable, and stays online for the others, but is no longer looking. Only a
+# visible entry makes someone active?, which is what WebPushJob checks.
 #
 # Entries are kept for every user, but only users with presence_visible are
 # ever reported online.
@@ -29,8 +34,8 @@ module Presence
 
     # Adds or renews a subscription's entry. Returns true when the user has
     # just come online in the organization.
-    def connect(organization_id, user_id, subscription_id)
-      update(organization_id, user_id) { |entries| entries[subscription_id] = TTL.from_now.to_i }
+    def connect(organization_id, user_id, subscription_id, visible: true)
+      update(organization_id, user_id) { |entries| entries[subscription_id] = [ TTL.from_now.to_i, visible ] }
     end
 
     # Drops a subscription's entry. Returns true when the user has just gone
@@ -41,6 +46,12 @@ module Presence
 
     def connected?(organization_id, user_id)
       live(Rails.cache.read(key(organization_id, user_id))).any?
+    end
+
+    # Whether the user has Parletto open in the foreground somewhere: a live
+    # entry from a visible page
+    def active?(organization_id, user_id)
+      live(Rails.cache.read(key(organization_id, user_id))).any? { |_, (_, visible)| visible }
     end
 
     # The members of the organization whose presence and status +viewer+ may
@@ -114,7 +125,10 @@ module Presence
 
     def live(entries)
       now = Time.current.to_i
-      (entries || {}).select { |_, expires_at| expires_at > now }
+      # A bare expires_at was written before PCORE-413 by a page counted visible
+      (entries || {})
+        .transform_values { |entry| entry.is_a?(Array) ? entry : [ entry, true ] }
+        .select { |_, (expires_at, _)| expires_at > now }
     end
 
     # Read-modify-write without a lock: two tabs of one user subscribing at
