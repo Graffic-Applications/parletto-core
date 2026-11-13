@@ -15,15 +15,13 @@ class ListQueryCountsTest < ActionDispatch::IntegrationTest
 
   def count_queries(&block)
     count = 0
-    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
     count
   end
 
-  # Queries for a GET, after one untimed request
+  # Cache hits count too: the test's query cache can outlive a request
   def queries_for(path)
-    get path, as: :json
-    assert_response :success
     count_queries do
       get path, as: :json
       assert_response :success
