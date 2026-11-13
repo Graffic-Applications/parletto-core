@@ -30,6 +30,8 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
    - Set up the database
    - Seed sample data
 
+   You don't need a credentials file or `RAILS_MASTER_KEY` to develop or run the tests. The repository ships no encrypted credentials, so never commit a `*.yml.enc` or `*.key` file. See [Set up and start](README.md#set-up-and-start) for optional local credentials.
+
 3. **Start the development server:**
    ```bash
    bin/dev

@@ -94,8 +94,11 @@ Thumbs.db
 # Ignore Kamal deployment files
 .kamal/
 
-# Ignore credentials
+# Ignore credentials. The repository ships no encrypted credentials: each
+# install or contributor creates their own (see README and CONTRIBUTING).
 /config/credentials/*.key
+/config/credentials.yml.enc
+/config/credentials/*.yml.enc
 
 # Ignore local environment files
 .env.local
@@ -157,3 +160,7 @@ localhost-key.pem
 
 # Backups made by the README upgrade and backup steps (they hold user data).
 /backups/
+
+# Ignore key files for decrypting credentials and more.
+/config/credentials/*.key
+
