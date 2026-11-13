@@ -2,7 +2,7 @@ require "test_helper"
 
 # @designers mentions the group's members who are in the channel,
 # with the same rules as @channel.
-class MentionUserGroupsTest < ActiveSupport::TestCase
+class MentionUserGroupsTest < ActionDispatch::IntegrationTest
   include MessagesHelper
 
   setup do

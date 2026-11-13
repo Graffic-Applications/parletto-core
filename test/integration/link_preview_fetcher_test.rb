@@ -1,6 +1,6 @@
 require "test_helper"
 
-class LinkPreviewFetcherTest < ActiveSupport::TestCase
+class LinkPreviewFetcherTest < ActionDispatch::IntegrationTest
   # Stands in for SafeHttpFetcher: serves one canned page or raises.
   class StubHttp
     def initialize(body: nil, url: "https://example.com/post", error: nil)

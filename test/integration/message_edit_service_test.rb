@@ -1,6 +1,6 @@
 require "test_helper"
 
-class MessageEditServiceTest < ActiveSupport::TestCase
+class MessageEditServiceTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
     @user = create_user("edit-service-author@example.com", "Edit Author")
