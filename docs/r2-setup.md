@@ -227,7 +227,7 @@ Or configure a Worker route in the dashboard:
 ## Security Notes
 
 - **Never commit real credentials** to version control
-- Rails credentials are encrypted and can be safely committed
+- Rails credentials are encrypted, but keep the `*.yml.enc` files and their keys out of the repository anyway (`.gitignore` ignores both)
 - R2 buckets have no public access — only the Worker can read from them
 - Org bucket access is restricted by org membership via the cookie's `org_ids`
 - The CDN caches assets, but only authorized users can trigger cache population

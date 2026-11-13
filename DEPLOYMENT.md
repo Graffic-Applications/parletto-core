@@ -2,7 +2,7 @@
 
 This guide is for running Parletto in production on your own server. Start with the [Self-host with Docker](README.md#self-host-with-docker) section of the README, which covers building the image, creating production credentials, the storage volume, the environment variables and a first run. This file covers what comes after that: email, file uploads, backups, upgrades and troubleshooting.
 
-This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, the v0.1.2 image: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see the [README](README.md#quick-start-with-docker-compose)).
+This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, the v0.1.2 image: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see [Build the image from source](README.md#build-the-image-from-source) in the README).
 
 ## Table of Contents
 
@@ -49,15 +49,17 @@ Without a job runner the app still serves pages, but:
 - Link previews never appear under messages.
 - Password-reset emails are not sent.
 - Attachments of deleted messages, and uploads that were never attached to a message, are never deleted from storage.
+- "Remind me" reminders never arrive, and "Send later" messages are never posted.
+- Messages older than an organization's retention period (Settings → Details) are never deleted.
 - Expired sign-in sessions and finished job records pile up in the databases.
 
-The runner also starts the scheduler for the recurring tasks in `config/recurring.yml`: `clear_solid_queue_finished_jobs` (hourly), `cleanup_expired_sessions` (daily at 3am), `purge_abandoned_uploads` (hourly) and `close_due_polls` (every 5 minutes). To check that they are registered and a scheduler is running:
+The runner also starts the scheduler for the recurring tasks in `config/recurring.yml`: `clear_solid_queue_finished_jobs` (hourly), `cleanup_expired_sessions` (daily at 3am), `purge_abandoned_uploads` (hourly), `close_due_polls` (every 5 minutes), `deliver_due_message_reminders` and `send_due_scheduled_messages` (every minute), and `delete_expired_messages` (daily at 4am). To check that they are registered and a scheduler is running:
 
 ```bash
 docker exec parletto bin/rails runner 'puts "recurring tasks: #{SolidQueue::RecurringTask.count}, schedulers: #{SolidQueue::Process.where(kind: "Scheduler").count}"'
 ```
 
-Expect `recurring tasks: 4, schedulers: 1`. Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now. `bin/rails parletto:doctor` (not in v0.1.2) also checks that a worker checked in within 5 minutes and that every recurring task ran when it was due (see [Troubleshooting](#troubleshooting)).
+Expect `recurring tasks: 7, schedulers: 1` (on v0.1.2, which has only the first two tasks, `recurring tasks: 2`). Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now. `bin/rails parletto:doctor` (not in v0.1.2) also checks that a worker checked in within 5 minutes and that every recurring task ran when it was due (see [Troubleshooting](#troubleshooting)).
 
 ## TLS
 
@@ -148,7 +150,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
      secret_access_key: YOUR_SECRET_ACCESS_KEY
      bucket: your-bucket-name
      endpoint: https://your-account-id.r2.cloudflarestorage.com
-   # optional separate bucket for user photos; falls back to r2:
+   # optional: with this bucket set, user photos go there; any key left out is taken from r2:
    r2_user_photos:
      bucket: your-user-photos-bucket
    ```
