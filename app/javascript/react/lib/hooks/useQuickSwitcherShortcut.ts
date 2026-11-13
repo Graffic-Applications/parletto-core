@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import type { TrixEditorElement } from "../types/trix";
 
 /** id of the channel search input, so the shortcut can focus it in place. */
 export const QUICK_SWITCHER_INPUT_ID = "quick-switcher-input";
@@ -43,12 +44,21 @@ export const useQuickSwitcherShortcutHint = (): QuickSwitcherShortcutHint => {
 };
 
 /**
- * The shortcut is left alone inside the composer, where Trix binds Cmd+K to
- * "link", and while a modal dialog is open.
+ * The shortcut is left alone while a modal dialog is open, and in a
+ * composer with text selected, where Trix binds Cmd+K to "link". The
+ * composer has the focus once a channel opens (PCORE-414), so with just a
+ * caret Cmd+K still opens the switcher.
  */
 export const shouldIgnoreQuickSwitcher = (event: KeyboardEvent): boolean => {
   const target = event.target;
-  if (target instanceof Element && target.closest("trix-editor")) return true;
+  const editor =
+    target instanceof Element
+      ? target.closest<TrixEditorElement>("trix-editor")
+      : null;
+  if (editor) {
+    const range = editor.editor?.getSelectedRange();
+    if (!range || range[0] !== range[1]) return true;
+  }
   return !!document.querySelector(
     '[role="dialog"], [role="alertdialog"], dialog[open]'
   );
@@ -69,6 +79,8 @@ export const useQuickSwitcherShortcut = (switcherPath: string) => {
       if (shouldIgnoreQuickSwitcher(event)) return;
 
       event.preventDefault();
+      // Before Trix, which would open its link dialog as well
+      event.stopPropagation();
       const input = document.getElementById(QUICK_SWITCHER_INPUT_ID);
       if (input instanceof HTMLInputElement) {
         input.focus();
@@ -79,7 +91,8 @@ export const useQuickSwitcherShortcut = (switcherPath: string) => {
       navigate(switcherPath, { state });
     };
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    // Captured, so it runs before Trix's own keydown handler in a composer
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [navigate, switcherPath, here]);
 };

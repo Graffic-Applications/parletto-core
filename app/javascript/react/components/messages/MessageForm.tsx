@@ -8,6 +8,7 @@ import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
+import { useFocusComposerOnOpen } from "../../lib/hooks/useFocusComposerOnOpen";
 import { useSlashCommands } from "../../lib/hooks/useSlashCommands";
 import type { Channel } from "../../types";
 import { TypingIndicator } from "./TypingIndicator";
@@ -69,6 +70,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   );
 
   useEditLastOnArrowUp(formRef, channelArchived ? undefined : onEditLast);
+
+  // After useDraft, so a restored draft is in place first
+  useFocusComposerOnOpen(formRef, channelId, !channelArchived);
 
   const typingUsers = useTypingIndicator({
     channelId,
