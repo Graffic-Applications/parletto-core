@@ -131,14 +131,20 @@ export const channelsService = {
     ),
 
   // `postable` (the forward dialog, PCORE-222) keeps only the channels the
-  // user can post in: theirs, private ones too, and none archived
-  search: (query: string, options?: { postable?: boolean }) =>
+  // user can post in: theirs, private ones too, and none archived.
+  // `includePrivate` (the top search box, PCORE-419) adds the private
+  // channels the user is in to the public ones
+  search: (
+    query: string,
+    options?: { postable?: boolean; includePrivate?: boolean }
+  ) =>
     api.get<{
       channels: ChannelSearchResult[];
       direct_messages: DirectMessageSearchResult[];
     }>("/api/v1/channels/search", {
       q: query,
       ...(options?.postable ? { postable: "true" } : {}),
+      ...(options?.includePrivate ? { include_private: "true" } : {}),
     }),
 
   checkExistingDM: (memberIds: number[]) => {

@@ -4,6 +4,7 @@
  * PCORE-127: and links to the exact message (?message=:id).
  * PCORE-132: past the newest 50 matches, "Load older" fetches the next page by cursor.
  * PCORE-200: in:/from: filters show as removable chips; the channel header can open the box.
+ * PCORE-419: plain text also lists matching channels and people above the messages.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -12,14 +13,29 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MessageSearch, SEARCH_DEBOUNCE_MS } from "../../../app/javascript/react/components/search/MessageSearch";
 import { messageSearchService } from "../../../app/javascript/react/lib/services/messageSearch";
 import { openMessageSearch } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
+import { channelsService } from "../../../app/javascript/react/lib/services/channels";
+import { peopleService } from "../../../app/javascript/react/lib/services/people";
 
 jest.mock("../../../app/javascript/react/lib/services/messageSearch", () => ({
   messageSearchService: { search: jest.fn() },
+}));
+jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
+  channelsService: { search: jest.fn(), checkExistingDM: jest.fn(), createDM: jest.fn() },
+}));
+jest.mock("../../../app/javascript/react/lib/services/people", () => ({
+  peopleService: { list: jest.fn() },
+}));
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Me" } }),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const searchMock = messageSearchService.search as jest.Mock;
+const placesMock = channelsService.search as jest.Mock;
+const peopleMock = peopleService.list as jest.Mock;
+const checkDmMock = channelsService.checkExistingDM as jest.Mock;
+const createDmMock = channelsService.createDM as jest.Mock;
 
 const results = {
   query: "launch",
@@ -84,8 +100,8 @@ describe("MessageSearch", () => {
     });
   };
 
-  const input = () => container.querySelector<HTMLInputElement>('input[aria-label="Search messages"]')!;
-  const panel = () => container.querySelector('[aria-label="Message search results"]');
+  const input = () => container.querySelector<HTMLInputElement>('input[aria-label="Search people, channels and messages"]')!;
+  const panel = () => container.querySelector('[aria-label="Search results"]');
   const path = () => container.querySelector('[data-testid="path"]')!.textContent;
 
   const type = async (value: string) => {
@@ -107,6 +123,10 @@ describe("MessageSearch", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     searchMock.mockReset();
+    placesMock.mockReset().mockResolvedValue({ channels: [], direct_messages: [] });
+    peopleMock.mockReset().mockResolvedValue({ people: [], page: 1, has_more: false });
+    checkDmMock.mockReset();
+    createDmMock.mockReset();
   });
 
   afterEach(() => {
@@ -292,7 +312,7 @@ describe("MessageSearch", () => {
   it("mentions the filters in the placeholder", async () => {
     await render();
 
-    expect(input().placeholder).toBe("Search messages (in:, from:)");
+    expect(input().placeholder).toBe("Search (in:, from:)");
   });
 
   // PCORE-205
@@ -332,5 +352,185 @@ describe("MessageSearch", () => {
     await type("launch");
     expect(help()).toBeNull();
     expect(panel()).not.toBeNull();
+  });
+
+  // PCORE-419
+  describe("channels and people", () => {
+    const channel = (id: number, name: string, extra: object = {}) => ({
+      id,
+      name,
+      kind: "public_channel",
+      member_count: 3,
+      is_member: true,
+      archived: false,
+      score: 80,
+      ...extra,
+    });
+    const places = {
+      channels: [
+        channel(11, "launch-team", { kind: "private_channel", score: 90 }),
+        channel(12, "launch-ideas", { is_member: false, score: 70 }),
+      ],
+      direct_messages: [
+        { id: 21, name: "Lana Launch", score: 85 },
+        { id: 22, name: "Lana Launch, Bea", score: 60 },
+      ],
+    };
+    const people = {
+      people: [
+        { id: 31, name: "Lana Launch", title: "Launch lead", photo_url: null },
+        { id: 32, name: "Launch bot", bot: true, can_message: false, photo_url: null },
+        { id: 1, name: "Me", photo_url: null },
+      ],
+      page: 1,
+      has_more: false,
+    };
+
+    const section = (label: string) => panel()!.querySelector(`ul[aria-label="${label}"]`);
+    const rows = (label: string) => Array.from(section(label)?.querySelectorAll("button") ?? []);
+    const headings = () => Array.from(panel()!.querySelectorAll("h3")).map((h) => h.textContent);
+    const press = async (target: Element, key: string) => {
+      await act(async () => {
+        target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    };
+
+    beforeEach(() => {
+      searchMock.mockResolvedValue(results);
+      placesMock.mockResolvedValue(places);
+      peopleMock.mockResolvedValue(people);
+    });
+
+    it("lists matching channels and people above the messages", async () => {
+      await render();
+      await type("launch");
+
+      expect(placesMock).toHaveBeenCalledWith("launch", { includePrivate: true });
+      expect(peopleMock).toHaveBeenCalledWith("launch");
+      expect(headings()).toEqual(["Channels", "People", "Messages"]);
+      // Best match first; the one-to-one DM with Lana is listed as Lana
+      expect(rows("Channels").map((b) => b.textContent)).toEqual([
+        "launch-team",
+        "launch-ideasNot joined",
+        "Lana Launch, BeaDirect message",
+      ]);
+      expect(rows("People").map((b) => b.textContent)).toEqual([
+        "LLana LaunchLaunch lead",
+        "LLaunch botBOT",
+        "MMe(you)",
+      ]);
+      expect(panel()!.textContent).toContain("Launch moved to Monday");
+    });
+
+    it("shows at most five of each", async () => {
+      placesMock.mockResolvedValue({
+        channels: Array.from({ length: 8 }, (_, i) => channel(100 + i, `launch-${i}`)),
+        direct_messages: [],
+      });
+      peopleMock.mockResolvedValue({
+        people: Array.from({ length: 8 }, (_, i) => ({ id: 200 + i, name: `Launch ${i}`, photo_url: null })),
+        page: 1,
+        has_more: false,
+      });
+      await render();
+      await type("launch");
+
+      expect(rows("Channels")).toHaveLength(5);
+      expect(rows("People")).toHaveLength(5);
+    });
+
+    it("opens a channel or a DM", async () => {
+      await render();
+      await type("launch");
+
+      await act(async () => rows("Channels")[1].click());
+      expect(path()).toBe("/organizations/7/channels/12");
+      expect(panel()).toBeNull();
+
+      await type("launch ");
+      await act(async () => rows("Channels")[2].click());
+      expect(path()).toBe("/organizations/7/channels/22");
+    });
+
+    it("opens the DM with a person, creating it the first time", async () => {
+      checkDmMock.mockResolvedValueOnce({ exists: true, channel_id: 21 });
+      await render();
+      await type("launch");
+
+      await act(async () => rows("People")[0].click());
+      await flush();
+      expect(checkDmMock).toHaveBeenCalledWith([1, 31]);
+      expect(createDmMock).not.toHaveBeenCalled();
+      expect(path()).toBe("/organizations/7/channels/21");
+      expect(panel()).toBeNull();
+
+      checkDmMock.mockResolvedValueOnce({ exists: false });
+      createDmMock.mockResolvedValueOnce({ channel_id: 40 });
+      await type("lana");
+      await act(async () => rows("People")[0].click());
+      await flush();
+      expect(createDmMock).toHaveBeenCalledWith({ member_ids: [1, 31] });
+      expect(path()).toBe("/organizations/7/channels/40");
+    });
+
+    it("opens yourself, or a bot you can't message, on the People page", async () => {
+      await render();
+      await type("launch");
+
+      await act(async () => rows("People")[1].click());
+      expect(path()).toBe("/organizations/7/people");
+      expect(checkDmMock).not.toHaveBeenCalled();
+
+      await type("launch ");
+      await act(async () => rows("People")[2].click());
+      expect(path()).toBe("/organizations/7/people");
+      expect(checkDmMock).not.toHaveBeenCalled();
+    });
+
+    it("lists no channels or people for a filtered search", async () => {
+      searchMock.mockResolvedValue(filtered("in:general launch", { channel: { id: 3, name: "general" }, from: null }));
+      await render();
+      await type("in:general launch");
+
+      expect(placesMock).not.toHaveBeenCalled();
+      expect(peopleMock).not.toHaveBeenCalled();
+      expect(section("Channels")).toBeNull();
+      expect(headings()).toEqual([]);
+      expect(resultRows()).toHaveLength(2);
+    });
+
+    it("leaves out the sections when nothing else matches", async () => {
+      placesMock.mockResolvedValue({ channels: [], direct_messages: [] });
+      peopleMock.mockResolvedValue({ people: [], page: 1, has_more: false });
+      await render();
+      await type("launch");
+
+      expect(headings()).toEqual([]);
+      expect(resultRows()).toHaveLength(2);
+    });
+
+    it("moves through the rows with the arrow keys and back to the box", async () => {
+      await render();
+      await type("launch");
+      expect(panel()!.querySelectorAll("[data-search-option]")).toHaveLength(8);
+
+      await act(async () => input().focus());
+      await press(input(), "ArrowDown");
+      expect(document.activeElement).toBe(rows("Channels")[0]);
+      await press(document.activeElement!, "ArrowDown");
+      await press(document.activeElement!, "ArrowDown");
+      await press(document.activeElement!, "ArrowDown");
+      expect(document.activeElement).toBe(rows("People")[0]);
+      await press(document.activeElement!, "ArrowUp");
+      expect(document.activeElement).toBe(rows("Channels")[2]);
+      await act(async () => rows("Channels")[0].focus());
+      await press(rows("Channels")[0], "ArrowUp");
+      expect(document.activeElement).toBe(input());
+
+      await press(rows("People")[0], "Escape");
+      expect(panel()).toBeNull();
+      expect(input().value).toBe("");
+      expect(document.activeElement).toBe(input());
+    });
   });
 });

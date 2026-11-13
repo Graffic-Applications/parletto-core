@@ -16,23 +16,23 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   test "searching lists matches and opening a reply opens its thread" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages (in:, from:)", with: "offsite"
+    fill_in "Search (in:, from:)", with: "offsite"
 
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       assert_text "Kickoff agenda for the offsite"
       click_on "Offsite moved to Thursday"
     end
 
     assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root, message: @reply.id)
-    assert_no_selector "[aria-label='Message search results']"
+    assert_no_selector "[aria-label='Search results']"
     assert_text "Offsite moved to Thursday"
   end
 
   test "opening a top-level message opens its channel" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages (in:, from:)", with: "kickoff"
-    within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
+    fill_in "Search (in:, from:)", with: "kickoff"
+    within("[aria-label='Search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("#messages") { assert_text "Kickoff agenda for the offsite" }
@@ -45,8 +45,8 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_root_path(@organization)
     assert_no_selector "main"
 
-    fill_in "Search messages (in:, from:)", with: "kickoff"
-    within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
+    fill_in "Search (in:, from:)", with: "kickoff"
+    within("[aria-label='Search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("main #messages") do
@@ -69,9 +69,9 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_root_path(@organization)
     assert_selector "main", style: { transform: "none" }
 
-    fill_in "Search messages (in:, from:)", with: "in:general hello"
+    fill_in "Search (in:, from:)", with: "in:general hello"
 
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") { assert_text "in #General" }
       assert_text "hello from general"
       assert_no_text "hello from the room"
@@ -82,7 +82,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
       assert_text "hello from general"
       assert_no_selector "[aria-label='Search filters']"
     end
-    assert_field "Search messages (in:, from:)", with: "hello"
+    assert_field "Search (in:, from:)", with: "hello"
   end
 
   test "Search in this channel from the channel header fills in the search box" do
@@ -93,8 +93,8 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     find("button[aria-label='Channel actions']").click
     click_on "Search in this channel"
 
-    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
-    within("[aria-label='Message search results']") do
+    assert_field "Search (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") { assert_text "in #General" }
       assert_text "hello from general"
       assert_no_text "hello from the room"
@@ -112,8 +112,8 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
 
     assert_current_path organization_organization_root_path(@organization)
     assert_no_selector "main"
-    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
-    within("[aria-label='Message search results']") { assert_text "hello from general" }
+    assert_field "Search (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Search results']") { assert_text "hello from general" }
   ensure
     clear_phone_emulation
   end
@@ -139,16 +139,16 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     linked = Message.create!(user: @user, channel: @channel, content: %(<div>Offsite venue <a href="https://example.com/venue">map</a></div>))
     visit organization_organization_root_path(@organization)
 
-    find_field("Search messages (in:, from:)").click
+    find_field("Search (in:, from:)").click
     within("[aria-label='Search filters help']") do
       assert_text "has:link"
       assert_text "messages with a link"
       assert_text "in your DMs with someone"
     end
 
-    fill_in "Search messages (in:, from:)", with: "offsite has:link after:2020-01-01"
+    fill_in "Search (in:, from:)", with: "offsite has:link after:2020-01-01"
     assert_no_selector "[aria-label='Search filters help']"
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") do
         assert_text "has link"
         assert_text "after 2020-01-01"
