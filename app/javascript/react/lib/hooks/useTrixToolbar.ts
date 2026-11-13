@@ -55,7 +55,13 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
 
         button.addEventListener(
           "mousedown",
-          () => {
+          (event) => {
+            // Trix answers Cmd/Ctrl+K with a plain synthetic "mousedown" on
+            // this button and no click follows, so open the popover here
+            if (!(event instanceof MouseEvent)) {
+              showLinkPopover(editor, button, toolbar, captureLinkInfo(editor));
+              return;
+            }
             preCaptured = captureLinkInfo(editor);
           },
           true
