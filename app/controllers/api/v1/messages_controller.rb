@@ -277,16 +277,17 @@ module Api
         # For a bot (PCORE-373) a deleted thread is gone, as in its thread read
         return not_found if current_bot && root_message.deleted?
 
-        # Check if participation already exists
-        participation = ThreadParticipation.find_by(user: current_user, root_message: root_message)
-
-        if participation
-          # Toggle existing participation
-          participation.update!(muted: !participation.muted)
-        else
-          # Create new participation with notifications ON (muted=false)
-          participation = ThreadParticipation.create!(user: current_user, root_message: root_message, muted: false)
+        # An optional "muted" sets the state the client showed it would
+        # (PCORE-416); without it the call toggles. No participation counts
+        # as muted, so the first toggle follows the thread.
+        requested = params[:muted]
+        unless requested.nil? || [ true, false, "true", "false" ].include?(requested)
+          return render json: { errors: [ "muted must be true or false" ] }, status: :unprocessable_entity
         end
+
+        participation = ThreadParticipation.find_or_initialize_by(user: current_user, root_message: root_message)
+        currently_muted = participation.new_record? || participation.muted
+        participation.update!(muted: requested.nil? ? !currently_muted : ActiveModel::Type::Boolean.new.cast(requested))
 
         render json: { success: true, muted: participation.muted }
       end
@@ -554,7 +555,14 @@ module Api
       end
 
       def message_json(message)
-        MessagePresenter.present(message, organization: current_organization)
+        MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
+      end
+
+      # A person's thread bell state for the roots among these (PCORE-416)
+      def thread_mute_options(messages)
+        return {} if current_bot
+
+        { thread_mutes: ThreadParticipation.muted_by_root(user: current_user, messages: messages) }
       end
 
       # A page of messages; a bot's reply counts take one query (PCORE-329)
@@ -568,7 +576,7 @@ module Api
       end
 
       def messages_json(messages)
-        options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : {}
+        options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : thread_mute_options(messages)
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 
