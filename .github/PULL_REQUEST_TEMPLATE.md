@@ -14,8 +14,9 @@ Fixes #
 
 - [ ] Tests added or updated, and `bin/rails test` and `npm test` pass
 - [ ] `bin/rubocop` passes
-- [ ] `npm run lint` passes
+- [ ] `npm run lint` and `npm run typecheck` pass
+- [ ] CHANGELOG.md Unreleased updated for user-facing changes
 - [ ] README updated if setup changed
 - [ ] Screenshot included for UI changes
 
-<!-- CI runs on every push to a pull request and uses limited Actions minutes. Run the checks locally (or `bin/ci`) before pushing. -->
+<!-- Run `bin/ci` locally before pushing. -->
