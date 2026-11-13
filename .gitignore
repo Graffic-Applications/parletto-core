@@ -160,7 +160,3 @@ localhost-key.pem
 
 # Backups made by the README upgrade and backup steps (they hold user data).
 /backups/
-
-# Ignore key files for decrypting credentials and more.
-/config/credentials/*.key
-
