@@ -6,6 +6,14 @@
 
 Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
+## Project status
+
+Parletto is in early access and has not reached 1.0. The newest release is v0.1.2, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Parletto is self-hostable and released under the [MIT License](LICENSE).
+
+## Parletto and Parletto Pro
+
+This repository, parletto-core, is the open-source app. Parletto Pro is the hosted service at [app.parletto.com](https://app.parletto.com). It runs a private fork of parletto-core that takes every change from this repository by merge and adds what only the hosted service needs, such as its deployment setup. Features, fixes and the API are built here first, so what you self-host from `main` is the same chat app the hosted service runs. An organization on the hosted service can be exported and imported into your own server (see [Import a Parletto export](#import-a-parletto-export)).
+
 ## How it is built
 
 | Part | What it uses |
@@ -388,7 +396,11 @@ No Redis or external database is needed. R2 and CDN settings live in the credent
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and run `bin/ci` before pushing. Before a release tag, maintainers also run `bin/compose-smoke`, which checks the Docker Compose first run end to end (see [Releasing](CONTRIBUTING.md#releasing)). Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and run `bin/ci` before pushing. Before a release tag, maintainers also run `bin/compose-smoke`, which checks the Docker Compose first run end to end (see [Releasing](CONTRIBUTING.md#releasing)). Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Do not report vulnerabilities in public issues. Email them privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

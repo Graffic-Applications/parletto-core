@@ -4,8 +4,6 @@ This guide is for running Parletto in production on your own server. Start with 
 
 This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, the v0.1.2 image: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see the [README](README.md#quick-start-with-docker-compose)).
 
-Sections marked **(hosted deployment)** describe how the hosted version at app.parletto.com is deployed. They are kept for reference, and you do not need them to self-host.
-
 ## Table of Contents
 
 - [Server requirements](#server-requirements)
@@ -245,8 +243,6 @@ Start the dev server with `DEV_HOST` set, so Rails and Vite serve HTTP and accep
 DEV_HOST=dev.your-domain.com bin/dev
 cloudflared tunnel run <tunnel-name>
 ```
-
-`npm run dev:tunnel` is a shortcut hard-coded to `dev.parletto.com` **(hosted deployment)**. Use `DEV_HOST=... bin/dev` with your own domain.
 
 If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypasses the cache for `dev.your-domain.com`. If the tunnel returns EOF errors, the dev server was almost certainly started without `DEV_HOST`.
 
