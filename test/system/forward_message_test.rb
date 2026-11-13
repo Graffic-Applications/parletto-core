@@ -29,8 +29,7 @@ class ForwardMessageSystemTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }
 
     message = find("#messages [data-message-id='#{@original.id}']")
-    message.hover
-    within(message) { find("button[aria-label='Forward']").click }
+    choose_message_action(message, "Forward")
 
     within("[role='dialog']") do
       assert_text "Forward message"

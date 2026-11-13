@@ -21,8 +21,7 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
     assert_selector "button[aria-label='Pinned messages (1)']"
 
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
-    latest.hover
-    within(latest) { find("button[aria-label='Pin message']").click }
+    choose_message_action(latest, "Pin message")
 
     assert_selector "button[aria-label='Pinned messages (2)']"
     assert Pin.exists?(message: @messages.last, pinned_by: @user)
