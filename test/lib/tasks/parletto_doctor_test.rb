@@ -69,7 +69,10 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_nil error
     assert_match(/\AParletto doctor \(test\)\n/, out)
     assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto::VERSION)}, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
-    %w[Credentials Host Mail HTTPS Push Databases Uploads Disk\ space Migrations Integrity Jobs].each do |name|
+    checks = %w[Credentials Host Mail HTTPS Push Uploads Disk\ space Migrations Jobs]
+    # The doctor only checks database files and integrity on SQLite.
+    checks += %w[Databases Integrity] if ActiveRecord::Base.connection.adapter_name.match?(/sqlite/i)
+    checks.each do |name|
       assert_match(/^OK    #{name} /, out)
     end
     assert_no_match(/^(WARN|FAIL)/, out)
@@ -342,10 +345,12 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   test "database: integrity_check problems fail" do
     connection = ActiveRecord::Base.connection
     with_migration_context(MIGRATED) do
-      connection.stub(:select_values, [ "*** in database main ***" ]) do
-        result = line(doctor, "Integrity")
-        assert_equal :fail, result.status
-        assert_match "bin/restore", result.message
+      connection.stub(:adapter_name, "SQLite") do
+        connection.stub(:select_values, [ "*** in database main ***" ]) do
+          result = line(doctor, "Integrity")
+          assert_equal :fail, result.status
+          assert_match "bin/restore", result.message
+        end
       end
     end
   end
