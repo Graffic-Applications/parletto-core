@@ -136,19 +136,31 @@ class Message < ApplicationRecord
   # characters first narrows to the rows the messages_fts trigram index
   # matches. Trigram matching folds case for all of Unicode, LOWER only for
   # ASCII, so it finds a superset and the LIKE still decides (PCORE-438).
-  # SQLite then reads the matching rows by id and sorts them, which is
-  # fastest across all the user's channels. `narrowed` (one channel, or some
-  # DMs) reads that channel newest first instead, checking each row against
-  # the matches (the + keeps SQLite from looking them up by id), so a common
-  # term stops after a page rather than reading every match in the org.
+  # SQLite then reads every matching row by id and sorts them. When the
+  # search is `narrowed` (one channel, or some DMs) and the term matches
+  # COMMON_TERM_MATCHES messages or more in the whole database, the index is
+  # skipped: reading that channel newest first finds a page of a common term
+  # after a few hundred rows, sooner than reading all its matches.
+  COMMON_TERM_MATCHES = 2_000
+
   scope :matching_text, ->(query, narrowed: false) {
     query = query.to_s
     scope = where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query)}%")
     next scope unless query.length >= 3 && connection.adapter_name == "SQLite"
 
     phrase = %("#{query.gsub('"', '""')}")
-    scope.where("#{"+" if narrowed}messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
+    next scope if narrowed && text_index_matches(phrase, limit: COMMON_TERM_MATCHES) >= COMMON_TERM_MATCHES
+
+    scope.where("messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
   }
+
+  # How many messages messages_fts matches for an FTS5 +phrase+, counting up
+  # to +limit+
+  def self.text_index_matches(phrase, limit:)
+    connection.select_value(sanitize_sql([
+      "SELECT COUNT(*) FROM (SELECT 1 FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?)", phrase, limit
+    ]))
+  end
 
   SEARCH_LIMIT = 50
 
