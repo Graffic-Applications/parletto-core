@@ -93,5 +93,6 @@ module Authentication
       Current.session&.destroy
       Current.session = nil
       cookies.delete(:session_id)
+      AssetCookieService.delete_cookie(cookies)
     end
 end
