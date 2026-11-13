@@ -16,7 +16,8 @@ module Api
           .joins(:message)
           .merge(Message.not_deleted)
           .where(messages: { channel_id: member_channels.select(:id) })
-          .includes(message: [ :channel, :user ])
+          # The rich text too, or each mention loads its own
+          .includes(message: [ :rich_text_content, :channel, :user ])
           .order(created_at: :desc, id: :desc)
 
         if params[:before].present?
