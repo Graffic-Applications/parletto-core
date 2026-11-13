@@ -404,4 +404,4 @@ Do not report vulnerabilities in public issues. Email them privately as describe
 
 ## License
 
-Parletto is released under the [MIT License](LICENSE).
+Parletto is released under the [MIT License](LICENSE). Third-party icons and components copied into the repository keep their own notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
