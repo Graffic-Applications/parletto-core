@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { TrixEditorElement } from "../types/trix";
+import { isMobileDevice } from "../utils/browser_detection";
 import { readDraft, writeDraft } from "../utils/drafts";
 
 export const DRAFT_SAVE_DELAY_MS = 1000;
@@ -90,6 +91,8 @@ export function useDraft(
       const isEmpty = trix.getDocument().toString().trim() === "";
       if (draft && (isEmpty || switching)) {
         trix.loadHTML(draft);
+        // Not on phones, where focus pops the keyboard over the messages
+        if (isMobileDevice()) return;
         const length = trix.getDocument().getLength?.() ?? 0;
         // The length counts Trix's trailing newline; a range past the
         // text leaves the caret where it was
