@@ -182,6 +182,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Changed
 
+- A server running `main` after a release shows its version as, for example, `0.1.2+unreleased` in Settings and in `parletto:doctor`, so you can tell an upgrade to `main` from the release. ([#447](https://github.com/grafficmedia/parletto-core/pull/447))
 - The bot docs now start from the rule a bot follows (in a channel it can do what a member can) and include a table mapping each member action to its bot endpoint. ([#406](https://github.com/grafficmedia/parletto-core/pull/406))
 - **Breaking for bot clients:** an unknown `/api/v1` path is a JSON `404`, an edit without content and blank-looking content are a `422`, and `reply_count` in bot reads no longer counts deleted replies. See [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes). ([#344](https://github.com/grafficmedia/parletto-core/pull/344))
 - An @mention adds someone to a channel only if the sender may add members there, the same rule as "Add people". ([#339](https://github.com/grafficmedia/parletto-core/pull/339))
