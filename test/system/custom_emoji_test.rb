@@ -45,8 +45,7 @@ class CustomEmojiSystemTest < ApplicationSystemTestCase
     end
 
     message.hover
-    # The quick reactions share its title; the picker button comes last
-    within(message) { all("button[title='Add reaction']", minimum: 1).last.click }
+    within(message) { find("button[aria-label='Add reaction']").click }
     within(".EmojiPickerReact") do
       assert_text "Custom"
       find("button[data-unified='shipit']").click

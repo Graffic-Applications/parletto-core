@@ -15,6 +15,7 @@ import { Header } from "../../../app/javascript/react/components/layout/Header";
 import { pinsService } from "../../../app/javascript/react/lib/services/pins";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
 import type { Channel, Message, Pin } from "../../../app/javascript/react/types";
+import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -139,6 +140,7 @@ describe("pinned messages", () => {
 
   it("pins a message from the menu, then offers to unpin it", async () => {
     await renderInChannel(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
     list.mockResolvedValue({ success: true, pins: [pinFor(12)] });
 
     await act(async () => button("Pin message")!.click());
@@ -146,6 +148,8 @@ describe("pinned messages", () => {
 
     expect(pin).toHaveBeenCalledWith(3, 12);
     expect(toast.success).toHaveBeenCalledWith("Message pinned");
+    // The menu closed on the click; it offers Unpin when opened again
+    await openMoreMenu();
     expect(button("Pin message")).toBeUndefined();
     expect(button("Unpin message")).toBeDefined();
   });
@@ -155,6 +159,7 @@ describe("pinned messages", () => {
     await renderInChannel(
       <MessageContextMenu message={message({ id: 15, thread_root_id: 12 })} inThreadPanel />
     );
+    await openMoreMenu();
 
     await act(async () => button("Unpin message")!.click());
 
@@ -164,6 +169,7 @@ describe("pinned messages", () => {
   it("says so when pinning fails", async () => {
     pin.mockRejectedValue(new Error("boom"));
     await renderInChannel(<MessageContextMenu message={message()} />);
+    await openMoreMenu();
 
     await act(async () => button("Pin message")!.click());
 
@@ -180,9 +186,12 @@ describe("pinned messages", () => {
 
   it("offers no Pin for a deleted message or outside a channel page", async () => {
     await renderInChannel(<MessageContextMenu message={message({ deleted: true })} />);
+    await openMoreMenu();
     expect(button("Pin message")).toBeUndefined();
 
     await renderInChannel(<MessageContextMenu message={message()} />, false);
+
+    await openMoreMenu();
     expect(button("Pin message")).toBeUndefined();
   });
 
@@ -239,6 +248,7 @@ describe("pinned messages", () => {
 
   it("refreshes the pins when a member pins or unpins in this channel", async () => {
     await renderInChannel(<MessageContextMenu message={message()} />);
+    await openMoreMenu();
     expect(list).toHaveBeenCalledTimes(1);
     list.mockResolvedValue({ success: true, pins: [pinFor(12)] });
 

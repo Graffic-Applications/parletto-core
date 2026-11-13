@@ -31,7 +31,7 @@ class OnlyOwnersCanPostSystemTest < ApplicationSystemTestCase
 
     message = find("#messages [data-message-id='#{@announcement.id}']")
     message.hover
-    within(message) { all("button[title='Add reaction']", minimum: 1).first.click }
+    within(message) { find("button[aria-label='React with 👍']").click }
     within(message) { assert_selector "button[title='Announce Member']" }
     assert_equal 1, @announcement.reactions.where(user: @member).count
 

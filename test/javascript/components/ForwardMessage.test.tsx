@@ -12,6 +12,7 @@ import { ForwardedMessageCard } from "../../../app/javascript/react/components/m
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import type { Message } from "../../../app/javascript/react/types";
+import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -81,6 +82,7 @@ describe("forwarding a message", () => {
 
   it("searches postable destinations and forwards with the comment", async () => {
     render(<MessageContextMenu message={message} currentUserId={1} />);
+    await openMoreMenu();
 
     await act(async () => buttonNamed("Forward")!.click());
     await wait(300);
@@ -107,6 +109,7 @@ describe("forwarding a message", () => {
 
   it("can't forward until a destination is picked", async () => {
     render(<MessageContextMenu message={message} currentUserId={1} />);
+    await openMoreMenu();
 
     await act(async () => buttonNamed("Forward")!.click());
     await wait(300);
@@ -116,8 +119,9 @@ describe("forwarding a message", () => {
     expect(submit.disabled).toBe(true);
   });
 
-  it("doesn't offer Forward on a deleted message", () => {
+  it("doesn't offer Forward on a deleted message", async () => {
     render(<MessageContextMenu message={{ ...message, deleted: true }} currentUserId={1} />);
+    await openMoreMenu();
 
     expect(buttonNamed("Forward")).toBeUndefined();
   });

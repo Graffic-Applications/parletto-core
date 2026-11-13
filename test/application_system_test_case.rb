@@ -46,6 +46,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.logs.get(:browser).select { |entry| entry.level == "SEVERE" }.map(&:message)
   end
 
+  # Picks an action from a message's hover bar "More actions" menu
+  # (PCORE-415). The menu is rendered into <body>, outside the message.
+  def choose_message_action(message, action)
+    message.hover
+    within(message) { find("button[aria-label='More actions']").click }
+    within("[role='menu'][aria-label='More actions']") do
+      find("[role='menuitem']", text: action, exact_text: true).click
+    end
+  end
+
   # System tests drive a real browser, so log in through the login page
   # rather than posting to the session endpoint like integration tests do.
   def log_in_as(user, password: "parletto-demo-42")

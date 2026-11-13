@@ -21,8 +21,7 @@ class SavedMessagesSystemTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }
 
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
-    latest.hover
-    within(latest) { find("button[aria-label='Save message']").click }
+    choose_message_action(latest, "Save message")
 
     within(latest) { assert_selector "[data-testid='saved-marker']" }
     assert SavedMessage.exists?(user: @user, message: @messages.last)
@@ -48,8 +47,7 @@ class SavedMessagesSystemTest < ApplicationSystemTestCase
     assert_no_text "Loading older messages..."
 
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
-    latest.hover
-    within(latest) { find("button[aria-label='Unsave message']").click }
+    choose_message_action(latest, "Unsave message")
     within(latest) { assert_no_selector "[data-testid='saved-marker']" }
 
     find("nav a[href='#{organization_organization_saved_messages_path(@organization)}']").click

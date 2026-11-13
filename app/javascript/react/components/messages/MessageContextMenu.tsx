@@ -18,7 +18,13 @@ import {
   AlarmClock,
   MailOpen,
   Forward,
+  MoreHorizontal,
 } from "lucide-react";
+import {
+  SidebarRowMenu,
+  SidebarRowMenuItem,
+} from "../layout/SidebarRowMenu";
+import { Tooltip } from "../ui/Tooltip";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
@@ -77,8 +83,19 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
   const [showForwardDialog, setShowForwardDialog] = useState(false);
-  const reminderMenuRef = useRef<HTMLDivElement>(null);
-  const [reminderMenuOpen, setReminderMenuOpen] = useState(false);
+  // The "More actions" menu and the reminder times it leads to, both opened
+  // below the More button (PCORE-415)
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const [moreMenuAt, setMoreMenuAt] = useState<{ x: number; y: number } | null>(
+    null
+  );
+  const [reminderMenuAt, setReminderMenuAt] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  // A click on the More button while a menu is open first closes it on
+  // mousedown, as a click outside; that click mustn't open it again
+  const menuClosedAt = useRef(0);
 
   const isOwnMessage = currentUserId === message.user_id;
   // Poll messages can't be edited (the text mirrors the question)
@@ -172,25 +189,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     }
   }, [pickerOpen]);
 
-  // Close the reminder times when clicking outside them or pressing Escape
-  useEffect(() => {
-    if (!reminderMenuOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (!reminderMenuRef.current?.contains(event.target as Node)) {
-        setReminderMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setReminderMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [reminderMenuOpen]);
-
   // Handle edit history
   const handleEditHistory = () => {
     setShowEditHistoryDialog(true);
@@ -213,39 +211,151 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     }
   };
 
+  // Everything but reactions and replies lives behind "More actions", with
+  // the same rules as when each had its own button (PCORE-415)
+  const moreItems: SidebarRowMenuItem[] = [];
+  if (isRootMessage && !inThreadPanel) {
+    moreItems.push({
+      label:
+        isMuted === undefined
+          ? "Thread notifications"
+          : isMuted
+            ? "Turn on thread notifications"
+            : "Turn off thread notifications",
+      icon: isMuted === true ? BellOff : Bell,
+      onSelect: () => void handleToggleThreadMute(),
+    });
+  }
+  if (copyLink) {
+    moreItems.push({ label: "Copy link", icon: Link, onSelect: copyLink });
+  }
+  if (!message.deleted) {
+    moreItems.push({
+      label: "Forward",
+      icon: Forward,
+      onSelect: () => setShowForwardDialog(true),
+    });
+  }
+  if (channelPins && !message.deleted) {
+    moreItems.push({
+      label: isPinned ? "Unpin message" : "Pin message",
+      icon: isPinned ? PinOff : Pin,
+      onSelect: () => channelPins.togglePin(message),
+    });
+  }
+  if (savedMessages && !message.deleted) {
+    moreItems.push({
+      label: isSaved ? "Unsave message" : "Save message",
+      icon: isSaved ? BookmarkMinus : Bookmark,
+      onSelect: () => savedMessages.toggleSave(message),
+    });
+  }
+  if (messageReminders && !message.deleted) {
+    moreItems.push({
+      label: "Remind me",
+      icon: AlarmClock,
+      // The times open where the More menu was
+      onSelect: () => setReminderMenuAt(moreMenuAt),
+    });
+  }
+  if (onMarkUnread && isRootMessage && !inThreadPanel && !message.deleted) {
+    moreItems.push({
+      label: "Mark unread",
+      icon: MailOpen,
+      onSelect: () => onMarkUnread(message.id),
+    });
+  }
+  if (canEdit && !message.deleted) {
+    moreItems.push({
+      label: "Edit message",
+      icon: Pencil,
+      onSelect: () => onEdit?.(message.id),
+    });
+  }
+  if (message.edited) {
+    moreItems.push({
+      label: "View edit history",
+      icon: Clock,
+      onSelect: handleEditHistory,
+    });
+  }
+  if (isOwnMessage && !message.deleted) {
+    moreItems.push({
+      label: "Delete message",
+      icon: Trash2,
+      onSelect: () => setShowDeleteDialog(true),
+      danger: true,
+    });
+  }
+
+  const reminderItems: SidebarRowMenuItem[] = messageReminders
+    ? REMINDER_PRESETS.map((preset) => ({
+        label: preset.label,
+        onSelect: () => void messageReminders.remind(message, preset),
+      }))
+    : [];
+
+  // Escape or an item chosen puts focus back on the More button
+  const afterMenuClose = (restoreFocus: boolean) => {
+    if (restoreFocus) moreButtonRef.current?.focus();
+    else menuClosedAt.current = Date.now();
+  };
+
+  const barButtonClass =
+    "inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer";
+  const menuOpen = !!moreMenuAt || !!reminderMenuAt;
+
   return (
-    <span className="hidden sm:flex ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none opacity-0 group-hover:opacity-100 group-[.picker-open]:opacity-100 transition-opacity duration-150 z-50">
-      <span className="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto">
+    // Shown on hover, while a keyboard user is in it, and while its menu is open
+    <span
+      className={`hidden sm:flex ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none group-hover:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
+        menuOpen ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      <span
+        role="toolbar"
+        aria-label="Message actions"
+        className="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto"
+      >
         {/* Quick reaction buttons */}
         {QUICK_REACTIONS.map((emoji) => {
           const hasReacted = userHasReacted(emoji);
+          const label = hasReacted
+            ? `Remove ${emoji} reaction`
+            : `React with ${emoji}`;
           return (
-            <button
-              key={emoji}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleToggleReaction(emoji);
-              }}
-              className={`inline-flex items-center justify-center rounded py-1 px-1.5 text-sm hover:bg-gray-100 cursor-pointer ${
-                hasReacted ? "bg-parletto-plum/10" : "text-gray-500"
-              }`}
-              title={hasReacted ? "Remove reaction" : "Add reaction"}
-            >
-              {emoji}
-            </button>
+            <Tooltip key={emoji} label={label}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleToggleReaction(emoji);
+                }}
+                className={`inline-flex items-center justify-center rounded py-1 px-1.5 text-sm hover:bg-gray-100 cursor-pointer ${
+                  hasReacted ? "bg-parletto-plum/10" : "text-gray-500"
+                }`}
+                aria-label={label}
+                aria-pressed={hasReacted}
+              >
+                {emoji}
+              </button>
+            </Tooltip>
           );
         })}
 
         {/* Add reaction button (with emoji picker wrapper) */}
         <div ref={emojiPickerRef} className="inline-flex relative">
-          <button
-            onClick={handleToggleEmojiPicker}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title="Add reaction"
-          >
-            <SmilePlus className="w-4 h-4" />
-          </button>
+          <Tooltip label="Add reaction">
+            <button
+              type="button"
+              onClick={handleToggleEmojiPicker}
+              className={barButtonClass}
+              aria-label="Add reaction"
+            >
+              <SmilePlus className="w-4 h-4" />
+            </button>
+          </Tooltip>
           {pickerOpen && (
             <div
               ref={pickerContainerRef}
@@ -268,243 +378,92 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
 
         {/* Reply in thread button (only show when not in thread panel) */}
         {!inThreadPanel && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleOpenThread();
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title="Reply in thread"
-          >
-            <MessageSquareReply className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Mute/unmute thread button (only show for root messages, not in thread panel) */}
-        {isRootMessage && !inThreadPanel && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleToggleThreadMute();
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title={
-              isMuted === undefined
-                ? "Thread Notifications"
-                : isMuted
-                  ? "Thread Notifications Off"
-                  : "Thread Notifications On"
-            }
-          >
-            {isMuted === true ? (
-              <BellOff className="w-4 h-4" />
-            ) : (
-              <Bell className="w-4 h-4" />
-            )}
-          </button>
-        )}
-
-        {/* Copy a link to this message */}
-        {copyLink && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              copyLink();
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title="Copy link"
-            aria-label="Copy link"
-          >
-            <Link className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Forward to another channel or DM (PCORE-222) */}
-        {!message.deleted && (
-          <>
+          <Tooltip label="Reply in thread">
             <button
+              type="button"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setShowForwardDialog(true);
+                handleOpenThread();
               }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-              title="Forward"
-              aria-label="Forward"
+              className={barButtonClass}
+              aria-label="Reply in thread"
             >
-              <Forward className="w-4 h-4" />
+              <MessageSquareReply className="w-4 h-4" />
             </button>
-            <ForwardMessageDialog
-              isOpen={showForwardDialog}
-              onClose={() => setShowForwardDialog(false)}
-              message={message}
-            />
-          </>
+          </Tooltip>
         )}
 
-        {/* Pin or unpin, for any member, inside a channel page */}
-        {channelPins && !message.deleted && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              channelPins.togglePin(message);
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title={isPinned ? "Unpin message" : "Pin message"}
-            aria-label={isPinned ? "Unpin message" : "Pin message"}
-          >
-            {isPinned ? (
-              <PinOff className="w-4 h-4" />
-            ) : (
-              <Pin className="w-4 h-4" />
-            )}
-          </button>
-        )}
-
-        {/* Save for later or unsave, private to the user (PCORE-206) */}
-        {savedMessages && !message.deleted && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              savedMessages.toggleSave(message);
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title={isSaved ? "Unsave message" : "Save message"}
-            aria-label={isSaved ? "Unsave message" : "Save message"}
-          >
-            {isSaved ? (
-              <BookmarkMinus className="w-4 h-4" />
-            ) : (
-              <Bookmark className="w-4 h-4" />
-            )}
-          </button>
-        )}
-
-        {/* Remind me about this later, private to the user (PCORE-217) */}
-        {messageReminders && !message.deleted && (
-          <div ref={reminderMenuRef} className="inline-flex relative">
+        {/* The rest of the actions */}
+        {moreItems.length > 0 && (
+          <Tooltip label="More actions">
             <button
+              ref={moreButtonRef}
+              type="button"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setReminderMenuOpen(!reminderMenuOpen);
+                if (menuOpen || Date.now() - menuClosedAt.current < 300) return;
+                const rect = moreButtonRef.current!.getBoundingClientRect();
+                setMoreMenuAt({ x: rect.left, y: rect.bottom + 4 });
               }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-              title="Remind me"
-              aria-label="Remind me"
+              className={barButtonClass}
+              aria-label="More actions"
               aria-haspopup="menu"
-              aria-expanded={reminderMenuOpen}
+              aria-expanded={menuOpen}
             >
-              <AlarmClock className="w-4 h-4" />
+              <MoreHorizontal className="w-4 h-4" />
             </button>
-            {reminderMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Remind me"
-                className="absolute top-full right-0 mt-2 z-[9999] w-48 bg-white rounded-md shadow-lg border border-gray-200 py-1 pointer-events-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {REMINDER_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    role="menuitem"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setReminderMenuOpen(false);
-                      void messageReminders.remind(message, preset);
-                    }}
-                    className="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Mark the channel unread from this message on (PCORE-225) */}
-        {onMarkUnread && isRootMessage && !inThreadPanel && !message.deleted && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onMarkUnread(message.id);
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title="Mark unread"
-            aria-label="Mark unread"
-          >
-            <MailOpen className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Edit message button (only show for message owner) */}
-        {canEdit && !message.deleted && (
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onEdit?.(message.id);
-            }}
-            className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-            title="Edit message"
-          >
-            <Pencil className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Delete message button (only show for message owner, not if already deleted) */}
-        {isOwnMessage && !message.deleted && (
-          <>
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setShowDeleteDialog(true);
-              }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-error hover:bg-error/10 cursor-pointer"
-              title="Delete message"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-            <DeleteMessageDialog
-              isOpen={showDeleteDialog}
-              onClose={() => setShowDeleteDialog(false)}
-              onConfirm={handleDeleteConfirm}
-              isDeleting={isDeleting}
-            />
-          </>
-        )}
-
-        {/* View edit history button (show for everyone if message has been edited) */}
-        {message.edited && (
-          <>
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleEditHistory();
-              }}
-              className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-              title="View edit history"
-            >
-              <Clock className="w-4 h-4" />
-            </button>
-            <EditHistoryDialog
-              isOpen={showEditHistoryDialog}
-              onClose={() => setShowEditHistoryDialog(false)}
-              messageId={message.id}
-              channelId={message.channel_id}
-            />
-          </>
+          </Tooltip>
         )}
       </span>
+
+      {moreMenuAt && (
+        <SidebarRowMenu
+          label="More actions"
+          items={moreItems}
+          position={moreMenuAt}
+          onClose={(restoreFocus) => {
+            setMoreMenuAt(null);
+            afterMenuClose(restoreFocus);
+          }}
+        />
+      )}
+      {reminderMenuAt && (
+        <SidebarRowMenu
+          label="Remind me"
+          items={reminderItems}
+          position={reminderMenuAt}
+          onClose={(restoreFocus) => {
+            setReminderMenuAt(null);
+            afterMenuClose(restoreFocus);
+          }}
+        />
+      )}
+
+      {!message.deleted && (
+        <ForwardMessageDialog
+          isOpen={showForwardDialog}
+          onClose={() => setShowForwardDialog(false)}
+          message={message}
+        />
+      )}
+      {isOwnMessage && !message.deleted && (
+        <DeleteMessageDialog
+          isOpen={showDeleteDialog}
+          onClose={() => setShowDeleteDialog(false)}
+          onConfirm={handleDeleteConfirm}
+          isDeleting={isDeleting}
+        />
+      )}
+      {message.edited && (
+        <EditHistoryDialog
+          isOpen={showEditHistoryDialog}
+          onClose={() => setShowEditHistoryDialog(false)}
+          messageId={message.id}
+          channelId={message.channel_id}
+        />
+      )}
     </span>
   );
 };

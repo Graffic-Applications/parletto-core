@@ -22,9 +22,8 @@ class MessageRemindersSystemTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }
 
     row = find("#messages [data-message-id='#{@message.id}']")
-    row.hover
-    within(row) do
-      find("button[aria-label='Remind me']").click
+    choose_message_action(row, "Remind me")
+    within("[role='menu'][aria-label='Remind me']") do
       find("[role='menuitem']", text: "In 20 minutes").click
     end
 
