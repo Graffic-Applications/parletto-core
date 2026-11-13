@@ -7,8 +7,8 @@ import { Channel, ChannelWithMembership, CustomSidebarSection } from "../../type
 import { useOrganization } from "../../contexts/OrganizationContext";
 
 /**
- * The current user's own sidebar sections in the current organization
- * (PCORE-241), and what the sidebar does with them. Collapsing and filing a
+ * The current user's own sidebar sections in the current organization,
+ * and what the sidebar does with them. Collapsing and filing a
  * channel show at once and are put back if the server refuses.
  */
 export const useSidebarSections = () => {

@@ -30,7 +30,7 @@ const isDialogOpen = (): boolean =>
 
 /**
  * "?" outside a text field, or Ctrl/Cmd+/ anywhere, opens the keyboard
- * shortcuts dialog (PCORE-226). Ctrl/Cmd+/ closes it again; another open
+ * shortcuts dialog. Ctrl/Cmd+/ closes it again; another open
  * dialog keeps its keys.
  */
 export const useKeyboardShortcutsHelp = (

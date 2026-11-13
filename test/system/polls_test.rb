@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-125: a poll end to end in the browser. One member creates it from the
+# A poll end to end in the browser. One member creates it from the
 # composer, another votes and changes their vote while the creator watches the
 # counts live, and once its duration runs out both see the final results.
 class PollsTest < ApplicationSystemTestCase
@@ -102,9 +102,9 @@ class PollsTest < ApplicationSystemTestCase
   private
 
   # Clicks land where Selenium measured the button. On a full page load the
-  # channel pane first slides in from the right (PCORE-192), so a click made
-  # mid-slide hits the composer instead of "Create poll" and no dialog opens
-  # (PCORE-186). Click once Trix has built its toolbar and the pane is at
+  # channel pane first slides in from the right, so a click made
+  # mid-slide hits the composer instead of "Create poll" and no dialog opens.
+  # Click once Trix has built its toolbar and the pane is at
   # rest, then wait for the dialog's own open animation before "Add option".
   def open_create_poll_dialog
     assert_selector "trix-toolbar"

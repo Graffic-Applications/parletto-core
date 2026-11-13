@@ -33,7 +33,7 @@ class ChannelMembershipTest < ActiveSupport::TestCase
     assert_includes membership.errors[:unread_count], "must be greater than or equal to 0"
   end
 
-  # Notification level (PCORE-228)
+  # Notification level
   test "notification level defaults to all and accepts only all, mentions or muted" do
     membership = ChannelMembership.new(user: @user, channel: @channel)
     assert_equal "all", membership.notification_level

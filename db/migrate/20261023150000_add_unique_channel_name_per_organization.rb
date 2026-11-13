@@ -1,4 +1,4 @@
-# Channel names become unique per organization, ignoring case (PCORE-121).
+# Channel names become unique per organization, ignoring case.
 #
 # Before the index can be added, existing names are brought in line with the
 # model: whitespace is squished, and any name used more than once in an

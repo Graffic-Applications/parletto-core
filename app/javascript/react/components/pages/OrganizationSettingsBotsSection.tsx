@@ -327,7 +327,7 @@ interface BotsSectionProps {
   channels: Channel[];
 }
 
-// Organization settings → Integrations → Bots (PCORE-254), for admins
+// Organization settings → Integrations → Bots, for admins
 export const OrganizationSettingsBotsSection: React.FC<BotsSectionProps> = ({
   channels,
 }) => {

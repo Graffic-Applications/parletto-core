@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-255: a member opens People from the sidebar, searches for a colleague
+# A member opens People from the sidebar, searches for a colleague
 # they share no channel with, opens their popover and messages them; the DM
 # is created. On a 390px phone the page fits the screen.
 class PeopleSystemTest < ApplicationSystemTestCase
@@ -73,7 +73,6 @@ class PeopleSystemTest < ApplicationSystemTestCase
     assert_equal [ dm ], @organization.channels.direct_messages.with_exact_members([ @member.id, @colleague.id ]).to_a
   end
 
-  # PCORE-349
   test "an active bot is listed with the BOT badge and can be messaged" do
     bot = Bot.build_for(organization: @organization, created_by: @owner, name: "Ledger bot")
     bot.save!

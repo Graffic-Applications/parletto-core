@@ -3,7 +3,7 @@ import { Message } from "../../types";
 import { messagesService } from "../services/messages";
 import { reportChannelNotFound } from "../utils/channelAccess";
 
-// The thread bell of a root message (PCORE-416), shared by the hover bar and
+// The thread bell of a root message, shared by the hover bar and
 // the phone bottom sheet. undefined is an unknown state: it isn't guessed,
 // a click lets the server toggle and shows its answer. A known state is
 // flipped optimistically and the server is asked for exactly that state, so

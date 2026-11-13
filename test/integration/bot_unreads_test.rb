@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-376: with a bot token, GET /api/v1/unreads lists the channels and DMs
+# With a bot token, GET /api/v1/unreads lists the channels and DMs
 # the bot is in with unread, from its own badges and read points, with the
 # JSON and limits a member gets. The organization comes from the token.
 class BotUnreadsTest < ActionDispatch::IntegrationTest

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-234: Message.threads_involving lists the roots a user wrote or
+# Message.threads_involving lists the roots a user wrote or
 # replied to that have a reply left, newest reply first.
 class MessageThreadsInvolvingTest < ActiveSupport::TestCase
   def setup

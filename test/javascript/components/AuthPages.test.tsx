@@ -1,5 +1,5 @@
 /**
- * PCORE-15 (GH #8): the login, sign-up, forgot and reset password pages share
+ * GH #8: the login, sign-up, forgot and reset password pages share
  * AuthLayout. The redesign must keep every field, link and submit flow intact.
  */
 import { act } from "react";

@@ -1,5 +1,5 @@
 /**
- * PCORE-128: pin and unpin from the message menu (desktop and mobile), and the
+ * Pin and unpin from the message menu (desktop and mobile), and the
  * channel header's Pinned list, which opens a message with its ?message= link.
  */
 import React, { act } from "react";

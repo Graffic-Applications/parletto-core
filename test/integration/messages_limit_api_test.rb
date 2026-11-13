@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-327: GET /api/v1/channels/:id/messages takes ?limit= for the index and
+# GET /api/v1/channels/:id/messages takes ?limit= for the index and
 # after_id pages. Above 100 is clamped to 100; missing, non-numeric or below 1
 # is the default page size. around keeps its fixed window.
 class MessagesLimitApiTest < ActionDispatch::IntegrationTest
@@ -157,7 +157,7 @@ class MessagesLimitApiTest < ActionDispatch::IntegrationTest
     assert_equal messages.last(7).map(&:id), ids
   end
 
-  # The rich text preload from PCORE-320 has to hold for the biggest page
+  # The rich text preload has to hold for the biggest page
   test "a page of 100 does not run a query per message" do
     seen = send_messages(1).first
     send_messages(1)

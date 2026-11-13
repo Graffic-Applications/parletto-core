@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-277: the websocket is identified by the session cookie, so a
+# The websocket is identified by the session cookie, so a
 # signed-out session can't reconnect and can be disconnected by itself.
 class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
   setup do

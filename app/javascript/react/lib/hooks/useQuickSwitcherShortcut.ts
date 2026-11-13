@@ -31,7 +31,7 @@ export const isMacPlatform = (): boolean => {
   return /mac|iphone|ipad|ipod/i.test(platform);
 };
 
-/** Cmd on macOS, Ctrl elsewhere, matching the key each platform expects (PCORE-196). */
+/** Cmd on macOS, Ctrl elsewhere, matching the key each platform expects. */
 export const getQuickSwitcherShortcutHint = (): QuickSwitcherShortcutHint =>
   isMacPlatform()
     ? { kbd: "⌘K", label: "⌘K", ariaKeyShortcuts: "Meta+K" }
@@ -46,7 +46,7 @@ export const useQuickSwitcherShortcutHint = (): QuickSwitcherShortcutHint => {
 /**
  * The shortcut is left alone while a modal dialog is open, and in a
  * composer with text selected, where Trix binds Cmd+K to "link". The
- * composer has the focus once a channel opens (PCORE-414), so with just a
+ * composer has the focus once a channel opens, so with just a
  * caret Cmd+K still opens the switcher.
  */
 export const shouldIgnoreQuickSwitcher = (event: KeyboardEvent): boolean => {
@@ -66,7 +66,7 @@ export const shouldIgnoreQuickSwitcher = (event: KeyboardEvent): boolean => {
 
 /**
  * Ctrl/Cmd+K anywhere in the app opens the channel search (the sidebar
- * magnifier's page) with its input focused (PCORE-190).
+ * magnifier's page) with its input focused.
  */
 export const useQuickSwitcherShortcut = (switcherPath: string) => {
   const navigate = useNavigate();

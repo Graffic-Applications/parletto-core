@@ -1,5 +1,5 @@
 /**
- * PCORE-189: the message list was an unnamed pile of divs. Each list is now a
+ * The message list was an unnamed pile of divs. Each list is now a
  * role="log" named after its conversation (the composer's name minus the
  * verb), and each message is an article named by its author and time.
  */

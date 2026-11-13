@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-219: "Send later" from the composer
+# "Send later" from the composer
 class ScheduledMessageTest < ActiveSupport::TestCase
   def setup
     @created_objects = []

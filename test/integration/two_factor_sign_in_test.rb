@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# Two-factor sign-in with an authenticator app (PCORE-271)
+# Two-factor sign-in with an authenticator app
 class TwoFactorSignInTest < ActionDispatch::IntegrationTest
   setup do
     @user = users(:one)

@@ -25,7 +25,6 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to onboarding_organizations_path
   end
 
-  # PCORE-278
   test "sign-up refuses a password shorter than 8 characters or commonly used" do
     [ "seven-7", "12345678", "new.person" ].each do |weak|
       assert_no_difference("User.count") do

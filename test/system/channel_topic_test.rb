@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-203: a member sets a channel's topic from the header. It shows next to
+# A member sets a channel's topic from the header. It shows next to
 # the name, is still there after a reload, and reaches other members live.
 class ChannelTopicTest < ApplicationSystemTestCase
   def setup

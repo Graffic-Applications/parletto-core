@@ -1,6 +1,6 @@
 import api from '../api';
 
-// Where the current user is signed in (PCORE-273)
+// Where the current user is signed in
 export interface SignedInSession {
   id: number;
   user_agent: string | null;

@@ -18,7 +18,6 @@ class UserTest < ActiveSupport::TestCase
     assert user.valid?
   end
 
-  # PCORE-240
   test "time zone is optional and must be an IANA name" do
     assert_nil @user.time_zone
     assert @user.valid?
@@ -39,7 +38,6 @@ class UserTest < ActiveSupport::TestCase
     assert @user.valid?
   end
 
-  # PCORE-244
   test "title and pronouns are optional, stripped, blank as nil, and length-capped" do
     assert_nil @user.title
     assert_nil @user.pronouns
@@ -121,7 +119,6 @@ class UserTest < ActiveSupport::TestCase
     assert_includes user.errors[:password], "can't be blank"
   end
 
-  # PCORE-278
   test "a password needs at least 8 characters" do
     user = User.new(name: "John Doe", email: "test@example.com", password: "seven-7", password_confirmation: "seven-7")
     assert_not user.valid?
@@ -332,7 +329,7 @@ class UserTest < ActiveSupport::TestCase
     end
   end
 
-  # PCORE-168: Delete account
+  # Delete account
   test "anonymize! keeps the user's messages, pins and DMs and blanks out who they were" do
     teammate = create_user("anonymize-teammate@example.com", "Teammate")
     OrganizationMembership.create!(user: teammate, organization: @organization, role: "owner")

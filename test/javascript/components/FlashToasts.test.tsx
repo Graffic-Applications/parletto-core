@@ -1,5 +1,5 @@
 /**
- * PCORE-188: the Rails flash shown as toasts is announced by screen readers.
+ * The Rails flash shown as toasts is announced by screen readers.
  * The notice goes to a role="status" region and the alert to a role="alert"
  * region. Both are in the DOM, empty, before the message is put in them.
  */

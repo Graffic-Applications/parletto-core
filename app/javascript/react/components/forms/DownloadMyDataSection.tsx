@@ -1,8 +1,8 @@
 import React from "react";
 import { Download } from "lucide-react";
 
-// "Download my data" in Settings → About Me, above "Delete account"
-// (PCORE-260). A plain link: the server streams the JSON as an attachment.
+// "Download my data" in Settings → About Me, above "Delete account".
+// A plain link: the server streams the JSON as an attachment.
 export const DownloadMyDataSection: React.FC = () => (
   <section
     aria-labelledby="download-my-data-heading"

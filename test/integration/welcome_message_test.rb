@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-259: owners write a welcome message through /api/v1/welcome_message
+# Owners write a welcome message through /api/v1/welcome_message
 # (organization from the session); the dashboard shows it once to people who
 # join afterwards, and dismissing it is kept per membership.
 class WelcomeMessageTest < ActionDispatch::IntegrationTest

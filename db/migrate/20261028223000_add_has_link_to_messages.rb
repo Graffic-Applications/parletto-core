@@ -1,4 +1,4 @@
-# PCORE-205: whether a message has an http(s) link, for the `has:link` search
+# Whether a message has an http(s) link, for the `has:link` search
 # filter. Stored because plain_text keeps a link's label, not its href.
 # Backfilled in batches, looking only at bodies that mention http at all.
 class AddHasLinkToMessages < ActiveRecord::Migration[8.1]

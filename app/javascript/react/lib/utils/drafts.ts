@@ -1,14 +1,14 @@
-// Unsent composer drafts, kept per channel and thread in localStorage (GH #15,
-// PCORE-22), so they stay on this device. The Drafts page and the sidebar's
-// pencil list them (PCORE-227).
+// Unsent composer drafts, kept per channel and thread in localStorage (GH #15),
+// so they stay on this device. The Drafts page and the sidebar's
+// pencil list them.
 //
 // A key is `draft:<user>:<org>:<scope>:<id>`. Its value is JSON with the
 // html, when it was saved and, for a thread, its channel (the key only has the
-// root message). Values written before PCORE-227 are the bare html and stay
+// root message). Older values are the bare html and stay
 // readable, without a time or a thread's channel.
 //
 // The user is in the key so a shared browser never shows one person's drafts
-// to the next, and sign-out removes the user's drafts (PCORE-236). Keys from
+// to the next, and sign-out removes the user's drafts. Keys from
 // before that (`draft:<org>:<scope>:<id>`) can't be told apart by user, so
 // they are dropped.
 

@@ -69,13 +69,13 @@ interface TrixEditorProps {
    */
   onSubmit?: () => void;
   /**
-   * Slash commands suggested when "/" starts the message (PCORE-224). The
+   * Slash commands suggested when "/" starts the message. The
    * form that owns the editor runs them on submit.
    */
   slashCommands?: SlashCommand[];
   /**
    * The composer's own buttons (Create poll, Send later), shown at the end
-   * of the toolbar row and sized like its buttons (PCORE-332).
+   * of the toolbar row and sized like its buttons.
    */
   toolbarActions?: React.ReactNode;
 }
@@ -170,7 +170,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   const mentionAutocomplete = useMentionAutocomplete({
     membersUrl:
       mentionMembersUrl ||
-      // With the people and bots a mention adds (PCORE-333)
+      // With the people and bots a mention adds
       (channelId
         ? `/api/v1/channels/${channelId}/members?include_addable=true`
         : ""),

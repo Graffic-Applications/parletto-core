@@ -9,7 +9,7 @@ import { Button } from "../ui";
 // One string so it can be found in the built bundle
 const WELCOME_HELP = "Shown once to people who join";
 
-// The "Welcome message" section of Settings → Details (PCORE-259), for
+// The "Welcome message" section of Settings → Details, for
 // admins. People who join after it is saved see it once on the dashboard and
 // can reopen it from the org menu. Leaving it blank turns it off.
 export const WelcomeMessageSection: React.FC = () => {

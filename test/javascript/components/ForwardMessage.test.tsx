@@ -1,5 +1,5 @@
 /**
- * PCORE-222: "Forward" in the message menu opens a dialog to pick a channel
+ * "Forward" in the message menu opens a dialog to pick a channel
  * or DM the user can post in, with an optional comment, and a forwarded
  * message shows a card of the original, or that it is unavailable.
  */

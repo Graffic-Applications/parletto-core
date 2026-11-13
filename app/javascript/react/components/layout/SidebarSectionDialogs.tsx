@@ -11,7 +11,7 @@ import {
 import { Button, Input } from "../ui";
 import { CustomSidebarSection } from "../../types";
 
-// Same limit as the server (PCORE-241)
+// Same limit as the server
 const MAX_NAME_LENGTH = 40;
 
 interface SectionNameDialogProps {

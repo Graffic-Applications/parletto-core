@@ -1,5 +1,5 @@
 /**
- * PCORE-206: save and unsave from the message menu (desktop and mobile), the
+ * Save and unsave from the message menu (desktop and mobile), the
  * bookmark on saved messages, the sidebar's Saved entry with its count, and
  * the Saved page.
  */
@@ -20,7 +20,7 @@ import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
@@ -28,14 +28,14 @@ jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   },
 }));
 
-// The organization's custom emoji (PCORE-239)
+// The organization's custom emoji
 jest.mock("../../../app/javascript/react/lib/services/customEmojis", () => ({
   customEmojisService: {
     list: jest.fn().mockResolvedValue({ success: true, custom_emojis: [] }),
   },
 }));
 
-// The sidebar's own sections (PCORE-241)
+// The sidebar's own sections
 jest.mock("../../../app/javascript/react/lib/services/sidebarSections", () => ({
   sidebarSectionsService: {
     list: jest.fn().mockResolvedValue({ sidebar_sections: [] }),

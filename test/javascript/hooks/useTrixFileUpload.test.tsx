@@ -1,5 +1,5 @@
 /**
- * PCORE-96: removing a pending upload from the composer (Backspace, Delete or
+ * Removing a pending upload from the composer (Backspace, Delete or
  * the x button) deletes it on the server once the undo window has passed.
  * Trix also fires trix-attachment-remove when the editor is cleared to send,
  * or reloaded for an edit or a draft, and those must never delete anything.

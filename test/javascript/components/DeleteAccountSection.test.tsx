@@ -1,5 +1,5 @@
 /**
- * PCORE-168: the "Delete account" section of Settings → About Me.
+ * The "Delete account" section of Settings → About Me.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

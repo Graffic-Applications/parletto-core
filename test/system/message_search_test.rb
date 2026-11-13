@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-124: search from the sidebar, then open a result.
+# Search from the sidebar, then open a result.
 class MessageSearchSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -38,7 +38,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     within("#messages") { assert_text "Kickoff agenda for the offsite" }
   end
 
-  # PCORE-173: on a phone the org home shows only the sidebar, and opening a
+  # On a phone the org home shows only the sidebar, and opening a
   # result used to change the URL while the sidebar stayed on screen.
   test "on a phone, opening a result from a freshly loaded org home slides the channel in" do
     emulate_phone
@@ -56,7 +56,6 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     clear_phone_emulation
   end
 
-  # PCORE-200
   def filter_fixture
     @general = @organization.channels.find_by!(name: "General")
     ChannelMembership.find_or_create_by!(user: @user, channel: @general)
@@ -118,7 +117,6 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     clear_phone_emulation
   end
 
-  # PCORE-419
   def directory_fixture
     @mine = Channel.create!(name: "zephyr-private", organization: @organization, created_by: @user, kind: :private_channel)
     @hidden = Channel.create!(name: "zephyr-hidden", organization: @organization, created_by: @user, kind: :private_channel)
@@ -187,7 +185,6 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     cdp("Emulation.setTouchEmulationEnabled", enabled: false)
   end
 
-  # PCORE-205
   test "the focused box lists the filters, and has:link with a date narrows the matches" do
     linked = Message.create!(user: @user, channel: @channel, content: %(<div>Offsite venue <a href="https://example.com/venue">map</a></div>))
     visit organization_organization_root_path(@organization)

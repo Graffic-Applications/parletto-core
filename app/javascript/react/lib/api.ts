@@ -83,7 +83,7 @@ class ApiClient {
         credentials: "same-origin",
       });
 
-      // Possibly signed out on another device (PCORE-279)
+      // Possibly signed out on another device
       if (response.status === 401) notifyUnauthorized();
 
       // If returnRawResponse is true, return the Response object directly

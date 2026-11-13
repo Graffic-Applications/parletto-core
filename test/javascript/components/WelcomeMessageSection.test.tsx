@@ -1,5 +1,5 @@
 /**
- * PCORE-259: Settings → Details → Welcome message. Owners write it with a live
+ * Settings → Details → Welcome message. Owners write it with a live
  * preview; blank turns it off. Saving refreshes the organizations so the org
  * menu offers it.
  */

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-253: add a keyword in Settings → Notifications; a teammate's message
+# Add a keyword in Settings → Notifications; a teammate's message
 # with it raises the channel's badge live, lists it in Your Mentions, and
 # marks the word in the message.
 class NotificationKeywordsTest < ApplicationSystemTestCase

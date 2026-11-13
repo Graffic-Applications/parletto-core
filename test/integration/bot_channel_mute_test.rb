@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-378: with a bot token, PATCH /api/v1/channels/:id/toggle_mute and
+# With a bot token, PATCH /api/v1/channels/:id/toggle_mute and
 # /notification_level change the bot's own ChannelMembership in a channel or
 # DM it is in, as they do for a member, so an agent quiets a busy channel it
 # only reads. Muted, a plain message no longer bumps the bot's badge nor

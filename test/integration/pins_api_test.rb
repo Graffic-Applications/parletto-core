@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-128: pinned messages per channel. GET/POST /api/v1/channels/:id/pins
+# Pinned messages per channel. GET/POST /api/v1/channels/:id/pins
 # and DELETE /api/v1/channels/:id/pins/:message_id are scoped exactly like the
 # messages index: only members of the channel, in the current organization.
 class PinsApiTest < ActionDispatch::IntegrationTest

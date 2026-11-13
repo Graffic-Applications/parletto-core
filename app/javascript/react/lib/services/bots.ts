@@ -1,7 +1,7 @@
 import api from "../api";
 import { Bot } from "../../types";
 
-// Bots of the current organization (PCORE-254), for owners
+// Bots of the current organization, for owners
 export const botsService = {
   list: () => api.get<{ success: true; bots: Bot[] }>("/api/v1/bots"),
 

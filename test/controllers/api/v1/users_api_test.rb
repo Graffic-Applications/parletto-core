@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-167: PATCH /api/v1/users/current needs the current password to change
+# PATCH /api/v1/users/current needs the current password to change
 # the email or password. Other fields save without it.
 class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
   include ActionCable::TestHelper
@@ -34,7 +34,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal false, response.parsed_body.dig("user", "presence_visible")
   end
 
-  # PCORE-213
   test "a custom status is set, read back, hidden once expired and cleared" do
     expires_at = 1.hour.from_now.change(usec: 0)
     patch "/api/v1/users/current", params: { status_emoji: "📅", status_text: "  In a meeting ", status_expires_at: expires_at.iso8601 }, as: :json
@@ -56,7 +55,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body.dig("user", "status_text")
   end
 
-  # PCORE-220
   test "pausing notifications is set, read back, reads as null once expired and cleared" do
     paused_until = 30.minutes.from_now.change(usec: 0)
     patch "/api/v1/users/current", params: { notifications_paused_until: paused_until.iso8601 }, as: :json
@@ -186,7 +184,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert Session.exists?(@other_session.id)
   end
 
-  # PCORE-278
   test "a new password shorter than 8 characters or commonly used is refused" do
     %w[seven-7 qwertyuiop].each do |weak|
       patch "/api/v1/users/current",
@@ -207,7 +204,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert @user.reload.authenticate("eight-88")
   end
 
-  # PCORE-232
   test "the theme defaults to Match system, saves, and is rendered on <html>" do
     get "/api/v1/users/current", as: :json
     assert_equal "system", response.parsed_body.dig("user", "theme")
@@ -233,7 +229,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal "system", @user.reload.theme
   end
 
-  # PCORE-240
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")
@@ -274,7 +269,6 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal "Europe/Berlin", @user.reload.time_zone
   end
 
-  # PCORE-244
   test "title and pronouns round-trip, show on message authors and members, and clear" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "title")

@@ -1,9 +1,9 @@
 module Api
   module V1
-    # Shareable invite links of the current organization (PCORE-231). Only
+    # Shareable invite links of the current organization. Only
     # owners, shown as admins, list, create and revoke them. The link's URL
     # is only in the create response: the token is stored as a digest.
-    # Creating and revoking one is in the audit log (PCORE-308), with its
+    # Creating and revoking one is in the audit log, with its
     # expiry and uses but never the token or URL.
     class JoinLinksController < BaseController
       before_action :require_login

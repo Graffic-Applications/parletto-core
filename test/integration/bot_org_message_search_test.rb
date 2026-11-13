@@ -1,10 +1,10 @@
 require "test_helper"
 
-# PCORE-368: with a bot token, GET /api/v1/messages/search?q= (the org-wide
+# With a bot token, GET /api/v1/messages/search?q= (the org-wide
 # search people use) finds messages in every channel and DM the bot is in, so
 # an agent finds an earlier instruction without knowing the channel. Same JSON,
 # filters and before cursor as for a member; archived channels stay out for a
-# bot, as in its mentions list. Per-channel search is PCORE-336.
+# bot, as in its mentions list. Per-channel search is tested on its own.
 class BotOrgMessageSearchTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []

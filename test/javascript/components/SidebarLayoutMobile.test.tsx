@@ -1,5 +1,5 @@
 /**
- * PCORE-173: on a phone, the content pane shows for any route that is not the
+ * On a phone, the content pane shows for any route that is not the
  * sidebar itself, however the user got there. It used to show only after a
  * tap on a sidebar row, so a search result, the channel browser or New DM
  * changed the URL but left the sidebar on screen.

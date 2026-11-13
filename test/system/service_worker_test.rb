@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-285: the Web Push service worker is served from the origin root with
+# The Web Push service worker is served from the origin root with
 # no-cache and a JavaScript content type, so Chrome registers it for the
 # whole app. localhost counts as a secure context, so registering works here.
 class ServiceWorkerTest < ApplicationSystemTestCase

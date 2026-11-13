@@ -33,7 +33,7 @@ class PublicFileCacheControlTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the service worker gets no-cache (PCORE-285)" do
+  test "the service worker gets no-cache" do
     get "/service-worker.js"
     assert_response :success
     assert_equal "no-cache", response.headers["cache-control"]

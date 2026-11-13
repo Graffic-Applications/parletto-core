@@ -1,7 +1,7 @@
 require "application_system_test_case"
 require "net/http"
 
-# PCORE-229: an admin creates an incoming webhook in organization settings,
+# An admin creates an incoming webhook in organization settings,
 # a script posts to its URL, and the message appears in the channel under the
 # webhook's name with an APP badge. Revoking stops the URL.
 class IncomingWebhooksSystemTest < ApplicationSystemTestCase

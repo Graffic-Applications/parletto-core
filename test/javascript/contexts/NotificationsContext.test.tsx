@@ -1,5 +1,5 @@
 /**
- * Tests for the NotificationsChannel subscription lifecycle (PCORE-29: the
+ * Tests for the NotificationsChannel subscription lifecycle (the
  * cable connection opened before sign-in was rejected and never reconnected,
  * so messages did not appear live until a reload).
  */
@@ -74,7 +74,7 @@ describe("NotificationsProvider", () => {
     container.remove();
   });
 
-  // PCORE-220: a pause set in another tab or on another device
+  // A pause set in another tab or on another device
   it("applies a notifications_paused broadcast to the signed-in user", () => {
     mockUser = { id: 1 };
     render();
@@ -146,7 +146,7 @@ describe("NotificationsProvider", () => {
     expect(disconnectConsumer).toHaveBeenCalledTimes(1);
   });
 
-  // PCORE-279: signed out on another device, the server closes the cable
+  // Signed out on another device, the server closes the cable
   // with reconnect: false
   describe("disconnected", () => {
     const fetchMock = jest.fn();
@@ -198,7 +198,7 @@ describe("NotificationsProvider", () => {
     });
   });
 
-  describe("new_channel (PCORE-112)", () => {
+  describe("new_channel", () => {
     const receive = (data: Record<string, unknown>) => {
       const { received } = create.mock.calls[0][1];
       act(() => received(data));
@@ -247,7 +247,7 @@ describe("NotificationsProvider", () => {
     });
   });
 
-  describe("channel_updated (PCORE-111)", () => {
+  describe("channel_updated", () => {
     it("refreshes the sidebar and renames an open channel header in place", () => {
       const client = new QueryClient();
       client.setQueryData(["channels", 1], { channels: [] });
@@ -284,7 +284,7 @@ describe("NotificationsProvider", () => {
       });
     });
 
-    it("patches a new or cleared topic into an open channel header (PCORE-203)", () => {
+    it("patches a new or cleared topic into an open channel header", () => {
       const client = new QueryClient();
       client.setQueryData(["channel", 7], {
         channel: { id: 7, name: "planning", description: "Old topic" },
@@ -328,7 +328,7 @@ describe("NotificationsProvider", () => {
     });
   });
 
-  describe("markAsRead (PCORE-216)", () => {
+  describe("markAsRead", () => {
     let markAsRead: (channelId: number) => void;
     const Grab = () => {
       markAsRead = useNotifications().markAsRead;
@@ -375,7 +375,7 @@ describe("NotificationsProvider", () => {
     });
   });
 
-  describe("markUnread (PCORE-225)", () => {
+  describe("markUnread", () => {
     let notifications: ReturnType<typeof useNotifications>;
     const Grab = () => {
       notifications = useNotifications();

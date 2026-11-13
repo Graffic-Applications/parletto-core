@@ -1,5 +1,5 @@
 /**
- * PCORE-218: in a channel the mention suggestions start with @channel and
+ * In a channel the mention suggestions start with @channel and
  * @here, each with a short hint. DMs (and anywhere without the channel
  * page's context) don't offer them.
  */

@@ -12,11 +12,11 @@ class Channel < ApplicationRecord
 
   enum :kind, { public_channel: 0, private_channel: 1, dm: 2 }
 
-  # The error for a message refused by postable_by? (PCORE-248)
+  # The error for a message refused by postable_by?
   ONLY_OWNERS_CAN_POST_ERROR = "Only organization owners can post in this channel."
-  # The error for a message refused by read_only? (PCORE-296)
+  # The error for a message refused by read_only?
   READ_ONLY_ERROR = "This conversation is read-only.".freeze
-  # The error for a message refused because the channel is archived (PCORE-375)
+  # The error for a message refused because the channel is archived
   ARCHIVED_ERROR = "This channel is archived, so it takes no new messages.".freeze
 
   # Names are free text. Surrounding spaces are dropped and inner runs of
@@ -38,12 +38,12 @@ class Channel < ApplicationRecord
                    unless: -> { dm? || deleted? }
   validate :general_name_unchanged, on: :update, if: :name_changed?
   validates :only_owners_can_post, absence: { message: "can't be turned on in a direct message" }, if: :dm?
-  # Only public channels can be default: new members join them without an invite (PCORE-247)
+  # Only public channels can be default: new members join them without an invite
   validate :default_only_when_public, if: :default_for_new_members?
 
-  # A deleted channel can't come back, so its incoming webhooks go with it (PCORE-229)
+  # A deleted channel can't come back, so its incoming webhooks go with it
   after_update_commit -> { incoming_webhooks.destroy_all }, if: -> { saved_change_to_deleted_at? && deleted? }
-  # Badges leave out archived and deleted channels (PCORE-353)
+  # Badges leave out archived and deleted channels
   after_update_commit :broadcast_unread_counts, if: -> { saved_change_to_archived_at? || saved_change_to_deleted_at? }
 
   scope :for_organization, ->(organization) { where(organization: organization) }
@@ -65,7 +65,7 @@ class Channel < ApplicationRecord
   scope :deleted, -> { where.not(deleted_at: nil) }
   scope :not_deleted, -> { where(deleted_at: nil) }
   scope :active, -> { not_archived.not_deleted }
-  # The channels every new member of the organization joins, besides General (PCORE-247)
+  # The channels every new member of the organization joins, besides General
   scope :new_member_defaults, -> { public_channels.active.where(default_for_new_members: true) }
 
   # Find a DM channel with exactly the given member IDs
@@ -95,7 +95,7 @@ class Channel < ApplicationRecord
     member_ids = Array(member_ids).map(&:to_i).uniq.sort
 
     # Find existing DM with exactly these members. An archived one is the DM
-    # of a revoked bot (PCORE-296), left with only the person in it.
+    # of a revoked bot, left with only the person in it.
     existing = organization.channels
       .direct_messages
       .not_archived
@@ -118,7 +118,7 @@ class Channel < ApplicationRecord
 
   # Users who may receive live events about this channel and its messages.
   # Public channels go to the whole organization except guests who aren't in
-  # them (PCORE-252). Private channels and DMs go only to their members, so
+  # them. Private channels and DMs go only to their members, so
   # their content never reaches anyone else.
   # Returns a fresh relation (never a cached association), so it always reflects current memberships.
   def broadcast_recipients
@@ -131,8 +131,8 @@ class Channel < ApplicationRecord
   end
 
   # Fresh unread_counts to the members it holds unread for, once archiving,
-  # unarchiving or deleting takes it off their badges or puts it back
-  # (PCORE-353). Muted members' unread was never on them.
+  # unarchiving or deleting takes it off their badges or puts it back.
+  # Muted members' unread was never on them.
   def broadcast_unread_counts
     unread_user_ids = channel_memberships.unmuted.where("unread_count > 0").select(:user_id)
     broadcast_recipients.where(id: unread_user_ids).find_each do |user|
@@ -145,11 +145,11 @@ class Channel < ApplicationRecord
   end
 
   # Whether +user+ can see the channel: a public one if they are a member of
-  # the organization but not a guest (PCORE-252), otherwise only as a member
+  # the organization but not a guest, otherwise only as a member
   # of the channel
   def visible_to?(user)
     return false unless user
-    # Only members who aren't guests: a bot's user (PCORE-254) is in no
+    # Only members who aren't guests: a bot's user is in no
     # organization, so it sees just the channels it was added to
     return true if public_channel? && user.organization_memberships.where(organization_id: organization_id).where.not(role: "guest").exists?
 
@@ -184,7 +184,7 @@ class Channel < ApplicationRecord
   # must already be a member). DMs are never edited: a different set of
   # people is a new DM. Private channels need an organization owner or the
   # channel creator; public channels are open to any member. Guests edit
-  # none (PCORE-252).
+  # none.
   def can_be_edited_by?(user)
     return false unless user
     return false if dm? || user.guest_of?(organization)
@@ -193,8 +193,8 @@ class Channel < ApplicationRecord
     user.owner_of?(organization) || created_by_id == user.id
   end
 
-  # Whether an @mention by +user+ adds someone who isn't in the channel
-  # (PCORE-333): the same rule as adding members, and never a bot, which
+  # Whether an @mention by +user+ adds someone who isn't in the channel:
+  # the same rule as adding members, and never a bot, which
   # can't add members
   def members_addable_by?(user)
     return false if user.nil? || user.bot?
@@ -207,7 +207,7 @@ class Channel < ApplicationRecord
     can_be_edited_by?(user) && !general?
   end
 
-  # Announcement channels (PCORE-248): with only_owners_can_post, only
+  # Announcement channels: with only_owners_can_post, only
   # organization owners post to the channel timeline. Everyone else can still
   # react and reply in threads. Incoming webhooks post regardless.
   def postable_by?(user)
@@ -224,15 +224,15 @@ class Channel < ApplicationRecord
     !dm? && user.owner_of?(organization)
   end
 
-  # A bot's DM once the bot is revoked (PCORE-296): archived, so nobody posts
-  # in it any more. Any other archived channel takes no new messages either
-  # (PCORE-375), but it can be unarchived.
+  # A bot's DM once the bot is revoked: archived, so nobody posts
+  # in it any more. Any other archived channel takes no new messages either,
+  # but it can be unarchived.
   def read_only?
     dm? && archived?
   end
 
   # The members of a DM other than +viewer+, which name it. A revoked bot has
-  # left its DMs (PCORE-296), so a read-only DM is named after the bots that
+  # left its DMs, so a read-only DM is named after the bots that
   # posted in it.
   def dm_others(viewer)
     others = users.where.not(id: viewer.id)

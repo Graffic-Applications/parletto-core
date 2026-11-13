@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-386: with a bot token, POST /api/v1/organizations/:id/mark_all_read
+# With a bot token, POST /api/v1/organizations/:id/mark_all_read
 # clears the bot's own badges and read points in every channel, DM and
 # thread it is in, in its own organization, as "Mark all read" does for a
 # member. Another organization is a 404.

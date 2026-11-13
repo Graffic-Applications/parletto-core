@@ -1,4 +1,4 @@
-# Who a thread reply is for (PCORE-300, PCORE-304): the people who wrote in
+# Who a thread reply is for: the people who wrote in
 # the thread before it, the root's author and the authors of earlier replies
 # still there. Apps aren't anyone. A ThreadParticipation alone doesn't make
 # someone a participant: ThreadReplyService gives every channel member one

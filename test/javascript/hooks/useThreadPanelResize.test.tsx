@@ -1,5 +1,5 @@
 /**
- * PCORE-136: the thread panel is fixed on the right, so the channel column
+ * The thread panel is fixed on the right, so the channel column
  * (header, messages, composer) gets a matching right margin, and the panel
  * narrows so the column keeps room for its header controls.
  */

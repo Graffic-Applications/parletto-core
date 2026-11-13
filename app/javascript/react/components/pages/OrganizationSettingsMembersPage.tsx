@@ -48,7 +48,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   >([]);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
-  // Inviting straight in as a guest to chosen channels (PCORE-264)
+  // Inviting straight in as a guest to chosen channels
   const [inviteRole, setInviteRole] = useState<InvitationRole>("member");
   const [inviteChannelIds, setInviteChannelIds] = useState<number[]>([]);
   const [guestChannelChoices, setGuestChannelChoices] = useState<
@@ -58,7 +58,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   const [errors, setErrors] = useState<string[]>([]);
   // How to share an invitation that was not emailed. Shown in the page, not
   // in a toast: a toast that stays open sits over the new row's Copy link
-  // and Rescind buttons (PCORE-160).
+  // and Rescind buttons.
   const [invitationNotice, setInvitationNotice] = useState<string | null>(
     null
   );
@@ -333,7 +333,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   };
 
 
-  // Only owners get each member's two-factor status (PCORE-288); the filter
+  // Only owners get each member's two-factor status; the filter
   // lives in the URL so Settings → Details can link straight to it
   const showTwoFactor = members.some(
     (member) => member.two_factor_enabled !== undefined
@@ -661,7 +661,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                             className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {/* Change Role: owner (shown as admin), member or guest (PCORE-252) */}
+                            {/* Change Role: owner (shown as admin), member or guest */}
                             {ROLE_ORDER.filter((role) => role !== member.role).map(
                               (role) => (
                                 <button

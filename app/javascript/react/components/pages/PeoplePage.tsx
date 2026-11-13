@@ -27,13 +27,13 @@ export interface PeopleState {
 const noMatch = (query: string) => `No one matches “${query}”.`;
 
 /**
- * People (PCORE-255): every member of the current organization, by name,
+ * People: every member of the current organization, by name,
  * with their title, pronouns, custom status, presence and local time. The
  * search box asks the server, which matches the name or the title. A row
  * opens the user popover; Message opens the DM with them, creating it the
- * first time. The organization's active bots are listed too (PCORE-349),
+ * first time. The organization's active bots are listed too,
  * with the BOT badge and only their name and photo; Message shows for a bot
- * only when you share a channel with it (PCORE-296).
+ * only when you share a channel with it.
  */
 export const PeoplePage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -43,7 +43,7 @@ export const PeoplePage: React.FC = () => {
   const navigate = useNavigate();
   const base = `/organizations/${organizationId}`;
 
-  // The top search box opens a person here, already searched (PCORE-419)
+  // The top search box opens a person here, already searched
   const location = useLocation();
   const [query, setQuery] = useState(
     () => (location.state as PeopleState | null)?.peopleQuery ?? ""

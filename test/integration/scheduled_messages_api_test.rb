@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-219: "Send later". POST /api/v1/channels/:id/scheduled_messages
+# "Send later". POST /api/v1/channels/:id/scheduled_messages
 # schedules one, GET lists the author's pending ones in that channel, and
 # PATCH, DELETE and POST send_now on /api/v1/scheduled_messages/:id edit,
 # cancel and post one. Private to the author.

@@ -1,4 +1,4 @@
-# Who is connected right now, per organization (PCORE-201). Nothing touches
+# Who is connected right now, per organization. Nothing touches
 # the database: each open PresenceChannel subscription keeps an entry in
 # Rails.cache, under one key per organization and user:
 #
@@ -9,7 +9,7 @@
 # entry every HEARTBEAT; one whose process died without unsubscribing simply
 # expires after TTL.
 #
-# visible is whether the page is in the foreground (PCORE-413): the client
+# visible is whether the page is in the foreground: the client
 # reports document.visibilityState, so a PWA switched away from keeps its
 # cable, and stays online for the others, but is no longer looking. Only a
 # visible entry makes someone active?, which is what WebPushJob checks.
@@ -17,10 +17,10 @@
 # Entries are kept for every user, but only users with presence_visible are
 # ever reported online.
 #
-# The same stream carries custom statuses (PCORE-213), which are not tied to
+# The same stream carries custom statuses, which are not tied to
 # being online: they come from the users table and are sent to everyone.
 #
-# Guests (PCORE-262) see presence and statuses only of the people they share
+# Guests see presence and statuses only of the people they share
 # a channel or DM with, and only those people see theirs; see visible_users.
 module Presence
   HEARTBEAT = 60.seconds
@@ -125,7 +125,7 @@ module Presence
 
     def live(entries)
       now = Time.current.to_i
-      # A bare expires_at was written before PCORE-413 by a page counted visible
+      # A bare expires_at is an older entry, written by a page counted visible
       (entries || {})
         .transform_values { |entry| entry.is_a?(Array) ? entry : [ entry, true ] }
         .select { |_, (expires_at, _)| expires_at > now }

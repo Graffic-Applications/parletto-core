@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Outgoing webhooks of the current organization (PCORE-272). Only owners,
+    # Outgoing webhooks of the current organization. Only owners,
     # shown as admins, list, create, enable and delete them. The token is in
     # the create response and nowhere else.
     class OutgoingWebhooksController < BaseController

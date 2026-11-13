@@ -1,7 +1,7 @@
 module Api
   module V1
-    # The current user's own sidebar sections in the current organization
-    # (PCORE-241). Another user's section is a 404, like one that doesn't exist.
+    # The current user's own sidebar sections in the current organization.
+    # Another user's section is a 404, like one that doesn't exist.
     class SidebarSectionsController < BaseController
       before_action :require_login
       before_action :require_organization

@@ -1,7 +1,7 @@
 /**
- * PCORE-49: creating a second organization from onboarding must open the new
+ * Creating a second organization from onboarding must open the new
  * organization, not the first one in the (name-ordered) organizations list.
- * PCORE-157: with PARLETTO_SIGNUP=invite_only, users the server would refuse
+ * With PARLETTO_SIGNUP=invite_only, users the server would refuse
  * see an explanation instead of the form.
  */
 import { act } from "react";

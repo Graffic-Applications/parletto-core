@@ -43,7 +43,7 @@ export const PollCard: React.FC<PollCardProps> = ({ poll: initialPoll, channelId
   }, [initialPoll]);
 
   const closed = hasEnded(poll);
-  // Only members vote: a channel previewed before joining shows the counts (PCORE-258)
+  // Only members vote: a channel previewed before joining shows the counts
   const readOnly = useContext(ChannelPreviewContext);
 
   // Stop taking votes when the duration runs out, before the close arrives

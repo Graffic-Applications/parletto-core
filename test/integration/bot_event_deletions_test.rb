@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-341: with deletions_after, GET /api/v1/bot/events also lists
+# With deletions_after, GET /api/v1/bot/events also lists
 # messages the bot could already have seen (id up to after_id) that were
 # deleted since that cursor, once each and without their content.
 class BotEventDeletionsTest < ActionDispatch::IntegrationTest

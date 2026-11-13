@@ -1,12 +1,12 @@
-# The VAPID key pair (RFC 8292) the server signs Web Push requests with
-# (PCORE-285). Browsers subscribe with the public key, and a push service only
+# The VAPID key pair (RFC 8292) the server signs Web Push requests with.
+# Browsers subscribe with the public key, and a push service only
 # accepts pushes for that subscription signed by the matching private key.
 #
 # Keys set in the credentials (web_push.vapid_public_key and
 # vapid_private_key, base64url: the raw 65-byte point and 32-byte scalar, as
 # `npx web-push generate-vapid-keys` prints them) win. Without them, the key
-# is derived from secret_key_base, like the Active Record encryption keys
-# (PCORE-271), so it stays the same across boots with no new variables.
+# is derived from secret_key_base, like the Active Record encryption keys,
+# so it stays the same across boots with no new variables.
 # Changing SECRET_KEY_BASE changes the key: every browser has to subscribe
 # again from Settings → Notifications.
 #
@@ -21,7 +21,7 @@ module WebPushKeys
       Base64.urlsafe_encode64(key.public_key.to_octet_string(:uncompressed), padding: false)
     end
 
-    # The OpenSSL::PKey::EC that signs the VAPID JWT (PCORE-286)
+    # The OpenSSL::PKey::EC that signs the VAPID JWT
     def key
       @key ||= from_credentials || derived
     end

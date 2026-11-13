@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-101: a deleted message's text (and its earlier versions) must not reach
+# A deleted message's text (and its earlier versions) must not reach
 # channel members through the message JSON. Lists, threads and the DELETE
 # answer send empty content; only show and edit_history give the text, and
 # only to the author and the organization owners.

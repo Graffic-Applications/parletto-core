@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-217: "Remind me about this" on a message
+# "Remind me about this" on a message
 class MessageReminderTest < ActiveSupport::TestCase
   def setup
     @created_objects = []

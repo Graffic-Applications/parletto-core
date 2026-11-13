@@ -1,6 +1,6 @@
 class CreateOutgoingWebhooks < ActiveRecord::Migration[8.1]
   def change
-    # Sends new messages of chosen public channels to a URL (PCORE-272)
+    # Sends new messages of chosen public channels to a URL
     create_table :outgoing_webhooks do |t|
       t.references :organization, null: false, foreign_key: true
       t.references :created_by, null: false, foreign_key: { to_table: :users }

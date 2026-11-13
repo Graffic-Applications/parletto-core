@@ -1,4 +1,4 @@
-# Sends one Web Push message to one PushSubscription (PCORE-286), with plain
+# Sends one Web Push message to one PushSubscription, with plain
 # OpenSSL rather than the web-push gem (see WebPushKeys):
 #
 # - the payload is encrypted for the browser with aes128gcm (RFC 8291 on

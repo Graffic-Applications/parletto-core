@@ -1,9 +1,9 @@
 require "test_helper"
 
-# PCORE-389: with a bot token, /api/v1/notification_keywords lists, adds and
+# With a bot token, /api/v1/notification_keywords lists, adds and
 # removes the bot user's own keywords, with the JSON a person gets. A
 # message with one of them, in a channel the bot is in, mentions the bot as
-# it does a person (PCORE-253): in its mentions list, as mentions_bot, and
+# it does a person: in its mentions list, as mentions_bot, and
 # not past a mute. Other organizations' messages never do.
 class BotNotificationKeywordsTest < ActionDispatch::IntegrationTest
   def setup

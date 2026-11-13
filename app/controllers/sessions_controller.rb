@@ -1,9 +1,9 @@
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
-  # Logging out works in an organization that requires two-factor sign-in (PCORE-276)
+  # Logging out works in an organization that requires two-factor sign-in
   skip_before_action :require_two_factor_setup
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { rate_limited }
-  # Also per account, so guesses spread over many addresses still stop (PCORE-280)
+  # Also per account, so guesses spread over many addresses still stop
   rate_limit to: 10, within: 3.minutes, only: :create, name: "account",
     by: -> { login_email }, if: -> { login_email.present? }, with: -> { rate_limited }
 
@@ -11,7 +11,7 @@ class SessionsController < ApplicationController
     # A fresh instance has nobody to log in as, so start at sign-up.
     return redirect_to signup_path if User.none?
 
-    # The web app sends a device signed out elsewhere here (PCORE-279).
+    # The web app sends a device signed out elsewhere here.
     # Redirect so a reload doesn't repeat the notice.
     if params[:signed_out].present?
       return redirect_to login_path, notice: "You were signed out of this device."
@@ -32,7 +32,7 @@ class SessionsController < ApplicationController
     login_params = params.require(:session).permit(:email, :password)
     user = User.authenticate_by(login_params)
     if user&.two_factor_enabled?
-      # The password was right; the session waits for a code (PCORE-271)
+      # The password was right; the session waits for a code
       session[:two_factor_user_id] = user.id
       session[:two_factor_started_at] = Time.current.to_i
       respond_to do |format|

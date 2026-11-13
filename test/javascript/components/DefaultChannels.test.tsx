@@ -1,5 +1,5 @@
 /**
- * PCORE-247: Organization settings → Default channels lists the public
+ * Organization settings → Default channels lists the public
  * channels with a checkbox each. General is always ticked and locked; ticking
  * another channel saves it as default.
  */

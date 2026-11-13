@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Draft, DRAFTS_CHANGED_EVENT, listDrafts } from "../utils/drafts";
 
 /**
- * The user's composer drafts in the organization on this device, newest first
- * (PCORE-227).
+ * The user's composer drafts in the organization on this device, newest first.
  * Updates when this tab saves or clears a draft, and on `storage` events from
  * other tabs.
  */

@@ -1,5 +1,5 @@
 /**
- * PCORE-416: the thread bell in the hover bar (under More since PCORE-415) and the phone sheet showed
+ * The thread bell in the hover bar (under More) and the phone sheet showed
  * "off" for every channel message, since the list never had the viewer's
  * thread state, so the first click on a followed thread muted it. The
  * server now sends thread_participation_muted (null: not in the thread,
@@ -60,7 +60,7 @@ describe("Thread bell", () => {
     });
   };
 
-  // The bell is an item in the hover bar's More menu (PCORE-415)
+  // The bell is an item in the hover bar's More menu
   const hoverBell = async () => {
     if (!document.querySelector("[role=menu]")) {
       await click(container.querySelector<HTMLButtonElement>("button[aria-label='More actions']")!);

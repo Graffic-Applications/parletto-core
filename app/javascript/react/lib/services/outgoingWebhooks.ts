@@ -1,7 +1,7 @@
 import api from "../api";
 import { OutgoingWebhook } from "../../types";
 
-// Outgoing webhooks of the current organization (PCORE-272), for owners
+// Outgoing webhooks of the current organization, for owners
 export const outgoingWebhooksService = {
   list: () =>
     api.get<{ success: true; outgoing_webhooks: OutgoingWebhook[] }>(

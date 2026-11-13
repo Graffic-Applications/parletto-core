@@ -1,5 +1,5 @@
 /**
- * PCORE-244: the user popover shows the person's pronouns beside their name
+ * The user popover shows the person's pronouns beside their name
  * and their title under it, and nothing for a blank one.
  */
 import { act } from "react";

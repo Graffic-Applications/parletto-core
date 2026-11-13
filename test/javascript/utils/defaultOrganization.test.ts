@@ -1,5 +1,5 @@
 /**
- * PCORE-45: opening bare "/" should land in the current/last organization,
+ * Opening bare "/" should land in the current/last organization,
  * not always the first one.
  */
 import { pickDefaultOrganization } from "../../../app/javascript/react/lib/utils/defaultOrganization";

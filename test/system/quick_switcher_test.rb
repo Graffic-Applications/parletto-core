@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-190: Ctrl/Cmd+K opens the channel search from anywhere in the app,
+# Ctrl/Cmd+K opens the channel search from anywhere in the app,
 # and Enter jumps to the best match.
 class QuickSwitcherTest < ApplicationSystemTestCase
   def setup

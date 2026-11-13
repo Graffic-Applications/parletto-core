@@ -172,7 +172,7 @@ class BroadcastRecipientsTest < ActionDispatch::IntegrationTest
 
   test "thread replies in public channels still reach participants who are not channel members" do
     root = post_message(@public_channel)
-    # The outsider replied while still a member (PCORE-304: writing in the
+    # The outsider replied while still a member (writing in the
     # thread is what makes a participant)
     Message.create!(user: @outsider, channel: @public_channel, thread_root: root, content: "earlier")
     ThreadParticipation.create!(user: @outsider, root_message: root, muted: false)
@@ -186,7 +186,7 @@ class BroadcastRecipientsTest < ActionDispatch::IntegrationTest
     assert_includes recipients(deliveries, "own_thread_reply"), @member.id
   end
 
-  # --- Removed from the organization (PCORE-133) ------------------------------
+  # --- Removed from the organization ------------------------------
   # Removal deletes only the organization membership; the removed user's
   # channel memberships stay, so they must not count as recipients.
 

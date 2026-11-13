@@ -1,5 +1,5 @@
 # DraftsController renders the Drafts page of the React SPA. Drafts live in
-# the browser's localStorage, so there is no API behind it (PCORE-227).
+# the browser's localStorage, so there is no API behind it.
 class DraftsController < ApplicationController
   before_action :require_login
   before_action :require_organization

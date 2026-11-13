@@ -1,7 +1,7 @@
 require "test_helper"
 require Rails.root.join("db/migrate/20261023150000_add_unique_channel_name_per_organization")
 
-# PCORE-121: the migration renames duplicate channel names with a numbered
+# The migration renames duplicate channel names with a numbered
 # suffix (oldest keeps its name), deletes nothing, then adds the unique index.
 # SQLite runs DDL inside the test transaction, so the index comes back on rollback.
 class AddUniqueChannelNamePerOrganizationTest < ActiveSupport::TestCase

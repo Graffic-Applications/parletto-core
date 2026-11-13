@@ -1,4 +1,4 @@
-// Custom emoji (PCORE-239). Messages keep :name: as text and reactions store
+// Custom emoji. Messages keep :name: as text and reactions store
 // ":name:"; these swap in the organization's image when it has an emoji by
 // that name. Unknown names, including deleted emoji, stay as text.
 

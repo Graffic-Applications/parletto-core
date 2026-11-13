@@ -1,9 +1,9 @@
 module Api
   module V1
-    # Incoming webhooks of the current organization (PCORE-229). Only owners,
+    # Incoming webhooks of the current organization. Only owners,
     # shown as admins, list, create and revoke them. The secret URL is in the
     # create response and nowhere else: only the token's digest is stored.
-    # Creating and revoking one is in the audit log (PCORE-293), with its name
+    # Creating and revoking one is in the audit log, with its name
     # and channel but never the URL.
     class IncomingWebhooksController < BaseController
       before_action :require_login

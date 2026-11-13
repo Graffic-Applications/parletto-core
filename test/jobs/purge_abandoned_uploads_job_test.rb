@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-118: files uploaded from the composer and never sent (the composer was
+# Files uploaded from the composer and never sent (the composer was
 # left, the tab closed) are purged once they are old enough. Sent files stay.
 class PurgeAbandonedUploadsJobTest < ActionDispatch::IntegrationTest
   def setup

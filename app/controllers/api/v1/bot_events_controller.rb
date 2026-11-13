@@ -1,29 +1,29 @@
 module Api
   module V1
-    # One feed per bot (PCORE-294): everything new in all the channels the bot
+    # One feed per bot: everything new in all the channels the bot
     # is in, top-level messages and thread replies alike, so a bot in several
     # channels polls once instead of once per channel, and hears replies in
     # threads it started. Same cursor contract as after_id on the channel
-    # timeline (PCORE-270). Bots only.
+    # timeline. Bots only.
     #
-    # With edits_after (PCORE-335) it also lists edits to messages at or
+    # With edits_after it also lists edits to messages at or
     # before after_id, so an agent sees a corrected instruction. Edits have
     # their own cursor, edited_at plus id, because an edited message keeps
     # its old id and after_id can only move forward.
     #
-    # With reactions_after (PCORE-338) it also lists reactions people added
+    # With reactions_after it also lists reactions people added
     # to or removed from the bot's own messages, from the ReactionEvent log,
     # on a third cursor: the log's id.
     #
-    # With deletions_after (PCORE-341) it also lists messages at or before
+    # With deletions_after it also lists messages at or before
     # after_id deleted since that cursor, deleted_at plus id as for edits, so
     # an agent stops acting on a withdrawn instruction. No content.
     #
-    # With reminders_after (PCORE-372) it also lists the bot's own "remind
+    # With reminders_after it also lists the bot's own "remind
     # me" reminders that fired since that cursor, delivered_at plus id as for
     # edits, since a reminder set later can fire sooner.
     #
-    # ?limit= (PCORE-339) sizes each page, clamped as on channel reads.
+    # ?limit= sizes each page, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
 
@@ -87,7 +87,7 @@ module Api
           more_reminders = reminder_page.length > page_size
           reminders = reminder_page.first(page_size)
         end
-        # Reply counts for the page's roots in one query (PCORE-329)
+        # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
 
         render json: {
@@ -232,7 +232,7 @@ module Api
       end
 
       # Membership is checked here, on every request, so a channel the bot was
-      # removed from drops out at once. Its own DMs count (PCORE-296), other
+      # removed from drops out at once. Its own DMs count, other
       # DMs and deleted channels never do.
       def events_scope
         Message.not_deleted

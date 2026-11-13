@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-273: a member signs out another session from "Where you're signed in"
+# A member signs out another session from "Where you're signed in"
 # in Settings → About Me.
 class SignedInSessionsSystemTest < ApplicationSystemTestCase
   SAFARI_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 " \
@@ -37,7 +37,7 @@ class SignedInSessionsSystemTest < ApplicationSystemTestCase
     assert_equal 1, @user.sessions.count
   end
 
-  # PCORE-279: the signed-out browser lands on the sign-in page with a notice
+  # The signed-out browser lands on the sign-in page with a notice
   # instead of sitting on a page whose every request fails
   test "a device signed out from another one goes to the sign-in page" do
     log_in_as(@user)

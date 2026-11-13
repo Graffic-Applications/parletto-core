@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-370: with a bot token, the Saved endpoints people use work for
+# With a bot token, the Saved endpoints people use work for
 # messages in channels and DMs the bot is in, as for a member, so an agent
 # keeps a to-do list of instructions. Saves are private to the bot; saving
 # and unsaving are writes, and saving twice is a 200 no-op.

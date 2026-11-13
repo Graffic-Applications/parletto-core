@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-380: an archived channel refuses thread replies (PCORE-375), so its
+# An archived channel refuses thread replies, so its
 # thread panel shows a note instead of the "Reply in thread" composer. The
 # replies already there stay readable.
 class ArchivedChannelThreadSystemTest < ApplicationSystemTestCase

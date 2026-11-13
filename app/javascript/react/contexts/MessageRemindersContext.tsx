@@ -17,7 +17,7 @@ import {
 } from "./NotificationsContext";
 
 /**
- * "Remind me about this" on a message (PCORE-217), private to the user. Holds
+ * "Remind me about this" on a message, private to the user. Holds
  * the pending reminders in the organization for the Reminders list on the
  * Saved page, sets one from a message's menu, and cancels one. When a
  * reminder comes due the server sends "message_reminder": this shows it as a

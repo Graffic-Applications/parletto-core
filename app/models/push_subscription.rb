@@ -1,7 +1,7 @@
-# A browser's Web Push subscription (PCORE-285), made from Settings →
+# A browser's Web Push subscription, made from Settings →
 # Notifications. The endpoint is the browser vendor's push service URL and
 # identifies the device; p256dh and auth are the keys a payload is encrypted
-# with. WebPushJob sends to it (PCORE-286).
+# with. WebPushJob sends to it.
 class PushSubscription < ApplicationRecord
   belongs_to :user
   belongs_to :session, optional: true

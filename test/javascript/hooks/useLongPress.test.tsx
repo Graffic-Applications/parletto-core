@@ -1,5 +1,5 @@
 /**
- * PCORE-54: after a long press opens the message bottom sheet, lifting the
+ * After a long press opens the message bottom sheet, lifting the
  * finger must not produce a click that dismisses the sheet straight away.
  */
 import React, { act } from "react";

@@ -1,5 +1,5 @@
 /**
- * PCORE-120: the remove (x) button removed only the figure from the DOM, so
+ * The remove (x) button removed only the figure from the DOM, so
  * the attachment stayed in Trix's document and came back on the next render
  * while its file was deleted on the server. Runs against the real Trix.
  */
@@ -91,7 +91,7 @@ describe("the remove button with a real Trix editor", () => {
   });
 });
 
-// PCORE-118: leaving the composer deletes the uploads still in Trix's document
+// Leaving the composer deletes the uploads still in Trix's document
 describe("PendingUploads#discard with a real Trix editor", () => {
   let editor: TrixEditorElement;
   let fetchMock: jest.Mock;

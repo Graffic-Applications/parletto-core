@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-360: with a bot token, POST /api/v1/messages/:message_id/forward (the
+# With a bot token, POST /api/v1/messages/:message_id/forward (the
 # route people use) forwards a message from a channel the bot is in to
 # another channel it is in, under the same rules as for a person. It counts
 # as a write.
@@ -102,7 +102,6 @@ class BotForwardsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-364
   test "a retry with the same Idempotency-Key replays the first forward" do
     with_stores do
       headers = auth.merge("Idempotency-Key" => "forward-billing-1")

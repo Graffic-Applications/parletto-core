@@ -1,8 +1,8 @@
 require "test_helper"
 
-# PCORE-200: in: and from: filters in the message search box
+# in: and from: filters in the message search box
 class Message::SearchQueryTest < ActiveSupport::TestCase
-  # The PCORE-200 keys; PCORE-205's filters are tested on their own below
+  # The in: and from: keys; the date, has: and in:@ filters are tested on their own below
   def parse(raw)
     Message::SearchQuery.new(raw).to_h.slice(:text, :channel_name, :author_prefix)
   end
@@ -36,7 +36,6 @@ class Message::SearchQueryTest < ActiveSupport::TestCase
                  parse("in:# from:\"\" login:ana"))
   end
 
-  # PCORE-205
   test "plain text has none of the new filters either" do
     query = Message::SearchQuery.new("deploy")
     assert_equal [ nil, nil, nil, false ], [ query.dm_member_prefix, query.before, query.after, query.has_link ]

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-222: a forward is a message with a forwarded_message. Its comment is
+# A forward is a message with a forwarded_message. Its comment is
 # optional, and its card shows only to viewers who can read the original.
 class Message::ForwardTest < ActiveSupport::TestCase
   def setup

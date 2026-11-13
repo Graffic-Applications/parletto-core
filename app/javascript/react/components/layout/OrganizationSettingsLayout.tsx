@@ -59,7 +59,7 @@ export const OrganizationSettingsLayout: React.FC<
   };
 
   const config: SidebarConfig = useMemo(() => {
-    // Details and Members are for owners; every member can leave (PCORE-169)
+    // Details and Members are for owners; every member can leave
     const items: SidebarNavItem[] = [
       ...(isOwner
         ? [
@@ -85,7 +85,7 @@ export const OrganizationSettingsLayout: React.FC<
               isActive: (pathname: string) =>
                 pathname.includes("/settings/groups"),
             },
-            // Custom emoji (PCORE-239)
+            // Custom emoji
             {
               icon: Smile,
               label: "Emoji",
@@ -93,7 +93,6 @@ export const OrganizationSettingsLayout: React.FC<
               isActive: (pathname: string) =>
                 pathname.includes("/settings/emoji"),
             },
-            // PCORE-247
             {
               icon: Hash,
               label: "Default channels",
@@ -101,7 +100,6 @@ export const OrganizationSettingsLayout: React.FC<
               isActive: (pathname: string) =>
                 pathname.includes("/settings/channels"),
             },
-            // PCORE-233
             {
               icon: History,
               label: "Audit log",
@@ -109,7 +107,6 @@ export const OrganizationSettingsLayout: React.FC<
               isActive: (pathname: string) =>
                 pathname.includes("/settings/audit-log"),
             },
-            // PCORE-256
             {
               icon: ChartColumn,
               label: "Insights",
@@ -128,7 +125,7 @@ export const OrganizationSettingsLayout: React.FC<
       },
     ];
     const sections = [{ title: "Settings", items }];
-    // Owners only, like the API behind it (PCORE-229)
+    // Owners only, like the API behind it
     if (isOwner) {
       sections.push({
         title: "Integrations",

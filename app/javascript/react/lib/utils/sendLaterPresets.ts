@@ -1,6 +1,6 @@
 import { addDays, addHours, format, setHours, startOfDay } from "date-fns";
 
-// The times "Send later" offers besides a custom one (PCORE-219). Tomorrow
+// The times "Send later" offers besides a custom one. Tomorrow
 // at 9 AM is in the browser's time zone; the server only gets the instant.
 export interface SendLaterPreset {
   id: "1h" | "tomorrow";

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-99: deleting a message (a soft delete) must make its files
+# Deleting a message (a soft delete) must make its files
 # unreachable. /uploads and the asset Worker's check (asset_access) answer 404
 # for them right away, and PurgeMessageAttachmentsJob then removes them from
 # the message, its edit history and storage.

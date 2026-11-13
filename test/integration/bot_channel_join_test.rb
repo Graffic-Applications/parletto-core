@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-374: a bot joins a public channel of its organization with the
+# A bot joins a public channel of its organization with the
 # endpoint people use, under the same rules: private channels and DMs need an
 # invite (403), deleted and other organizations' channels are a 404. Like a
 # person's join, there is no system message or audit event; the channel then

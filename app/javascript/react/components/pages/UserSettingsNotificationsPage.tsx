@@ -245,10 +245,10 @@ export const UserSettingsNotificationsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Web Push on this device (PCORE-285) */}
+        {/* Web Push on this device */}
         <WebPushSection />
 
-        {/* Pause notifications (PCORE-220) */}
+        {/* Pause notifications */}
         <section
           aria-labelledby="pause-notifications-heading"
           className="bg-white border border-gray-200 rounded-lg p-6 mt-6"
@@ -296,7 +296,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
           )}
         </section>
 
-        {/* Notification keywords (PCORE-253) */}
+        {/* Notification keywords */}
         <NotificationKeywordsSection />
 
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">

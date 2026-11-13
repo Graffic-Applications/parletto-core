@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-239: an admin adds :shipit: in Organization Settings → Emoji; a member
+# An admin adds :shipit: in Organization Settings → Emoji; a member
 # sends it in a message, where it shows as the image, and reacts with it from
 # the "Custom" group of the emoji picker.
 class CustomEmojiSystemTest < ApplicationSystemTestCase

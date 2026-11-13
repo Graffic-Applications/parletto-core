@@ -37,7 +37,7 @@ class ChannelTest < ActiveSupport::TestCase
     assert_includes channel.errors[:name], "is too long (maximum is 100 characters)"
   end
 
-  # PCORE-121: names are squished and unique per organization, ignoring case
+  # Names are squished and unique per organization, ignoring case
   test "squishes whitespace in the name" do
     channel = Channel.new(name: "  Release \t  planning  ", organization: @organization)
     assert_equal "Release planning", channel.name
@@ -380,7 +380,7 @@ class ChannelTest < ActiveSupport::TestCase
     assert_not channel.deleted?
   end
 
-  # Description (topic, PCORE-203)
+  # Description (topic)
   test "description is optional" do
     channel = Channel.new(name: "Topicless", organization: @organization)
     assert channel.valid?

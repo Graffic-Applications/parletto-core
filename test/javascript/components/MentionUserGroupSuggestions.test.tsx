@@ -1,5 +1,5 @@
 /**
- * PCORE-223: in a channel the organization's user groups are suggested after
+ * In a channel the organization's user groups are suggested after
  * @channel and @here and before people, with the member count as a hint.
  * DMs don't offer them.
  */
@@ -140,7 +140,7 @@ describe("user group suggestions", () => {
     ]);
   });
 
-  it("adds groups that load after the list opened (PCORE-238)", async () => {
+  it("adds groups that load after the list opened", async () => {
     let releaseGroups: () => void = () => {};
     fetchMock.mockImplementation((url: string) =>
       url === "/api/v1/user_groups"
@@ -167,7 +167,7 @@ describe("user group suggestions", () => {
     ]);
   });
 
-  it("keeps late groups when the frame after typing @ runs late (PCORE-238)", async () => {
+  it("keeps late groups when the frame after typing @ runs late", async () => {
     let releaseGroups: () => void = () => {};
     fetchMock.mockImplementation((url: string) =>
       url === "/api/v1/user_groups"
@@ -202,7 +202,7 @@ describe("user group suggestions", () => {
     ]);
   });
 
-  it("inserts the mention and its space at once, keeping the editor focused (PCORE-238)", async () => {
+  it("inserts the mention and its space at once, keeping the editor focused", async () => {
     await renderEditor(true);
     const calls: string[] = [];
     Object.assign((editor() as unknown as { editor: object }).editor, {

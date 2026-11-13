@@ -1,5 +1,5 @@
 /**
- * PCORE-347: Add people, after creating a channel or from its menu, lists the
+ * Add people, after creating a channel or from its menu, lists the
  * organization's active bots alongside people, from the channel's addable
  * members, with a BOT badge. A bot is picked and added like a person.
  */

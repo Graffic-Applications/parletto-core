@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-227: a channel with an unsent draft gets a pencil in the sidebar, the
+# A channel with an unsent draft gets a pencil in the sidebar, the
 # Drafts page lists it and opens it with the text back in the composer, and
 # sending it takes it off the list.
 class DraftsSystemTest < ApplicationSystemTestCase

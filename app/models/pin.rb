@@ -1,4 +1,4 @@
-# A message pinned in its channel (PCORE-128). Any channel member can pin or
+# A message pinned in its channel. Any channel member can pin or
 # unpin; a message has at most one pin. Deleting the message removes it.
 class Pin < ApplicationRecord
   EXCERPT_LENGTH = 140

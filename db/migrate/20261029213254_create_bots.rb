@@ -1,6 +1,6 @@
 class CreateBots < ActiveRecord::Migration[8.1]
   def change
-    # A bot posts as its own user row (PCORE-254), which never logs in
+    # A bot posts as its own user row, which never logs in
     add_column :users, :bot, :boolean, default: false, null: false
 
     create_table :bots do |t|

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-328: a bot's bad payload on a post, reply, edit or reaction is a 4xx
+# A bot's bad payload on a post, reply, edit or reaction is a 4xx
 # in the bot error shape that says what to fix, never a 500 or a success that
 # does nothing, so an agent fixes its payload instead of retrying
 class BotPayloadValidationTest < ActionDispatch::IntegrationTest

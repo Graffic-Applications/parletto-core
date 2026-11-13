@@ -35,7 +35,7 @@ const newRepliesLabel = (count: number) =>
   `${count} new ${count === 1 ? "reply" : "replies"}`;
 
 /**
- * Threads (PCORE-234): every thread the user started or replied to, in
+ * Threads: every thread the user started or replied to, in
  * channels and DMs they are still in, newest reply first. A row opens the
  * thread on its newest reply; the thread panel marks it read, which clears
  * "N new replies". The list is fetched again on every thread reply or read

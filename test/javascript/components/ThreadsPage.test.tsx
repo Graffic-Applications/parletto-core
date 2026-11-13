@@ -1,5 +1,5 @@
 /**
- * PCORE-234: the Threads page lists the threads the user started or replied
+ * The Threads page lists the threads the user started or replied
  * to, each linking to its newest reply in the thread, with "N new replies".
  */
 import React, { act } from "react";

@@ -25,7 +25,7 @@ module CurrentPasswordConfirmation
 
   # A new password gets the same rules as everywhere else (User validates
   # every password it is given). A saved new password goes in the audit log
-  # of each of the user's organizations (PCORE-282).
+  # of each of the user's organizations.
   def update_current_user(attributes)
     User.transaction do
       updated = current_user.update(attributes)

@@ -85,7 +85,6 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert_alert "Password confirmation doesn"
   end
 
-  # PCORE-278
   test "update (json) refuses a password shorter than 8 characters or commonly used" do
     token = @user.password_reset_token
     %w[seven-7 password1].each do |weak|
@@ -147,7 +146,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
     assert body["errors"].present?
   end
 
-  # --- Per-address rate limit (PCORE-280) ----------------------------------------
+  # --- Per-address rate limit ----------------------------------------
 
   test "the 11th reset request for one address from a new IP is refused and sends no mail" do
     with_rate_limit_store do

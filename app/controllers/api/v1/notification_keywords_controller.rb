@@ -1,6 +1,6 @@
 module Api
   module V1
-    # The current user's notification keywords (PCORE-253). They are the
+    # The current user's notification keywords. They are the
     # user's own, in every organization; another user's keyword is a 404.
     class NotificationKeywordsController < BaseController
       before_action :require_login

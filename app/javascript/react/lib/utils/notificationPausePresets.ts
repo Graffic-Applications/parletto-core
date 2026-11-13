@@ -1,6 +1,6 @@
 import { addDays, addHours, addMinutes, format, isToday, isTomorrow, setHours, startOfDay } from "date-fns";
 
-// How long "Pause notifications" lasts (PCORE-220). Tomorrow at 9 AM is in
+// How long "Pause notifications" lasts. Tomorrow at 9 AM is in
 // the browser's time zone; the server only gets the resulting instant.
 export interface NotificationPausePreset {
   id: "30m" | "1h" | "2h" | "tomorrow";

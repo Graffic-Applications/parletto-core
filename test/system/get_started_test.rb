@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-245: a new organization's owner gets a "Get started" checklist on the
+# A new organization's owner gets a "Get started" checklist on the
 # dashboard, ticked from real state, which they can dismiss for good.
 class GetStartedTest < ApplicationSystemTestCase
   def setup

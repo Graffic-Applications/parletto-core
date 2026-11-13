@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-276: in an organization that requires two-factor sign-in, a member
+# In an organization that requires two-factor sign-in, a member
 # without it sees only the setup page, sets it up there and lands back on the
 # channel they opened.
 class OrganizationTwoFactorRequirementSystemTest < ApplicationSystemTestCase

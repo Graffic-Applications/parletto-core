@@ -6,7 +6,7 @@ import { channelsService } from "../services/channels";
 /**
  * Opens the current user's DM with someone, creating it the first time; if
  * that fails, the New DM form with them picked. Shared by the People page
- * (PCORE-255) and the top search box (PCORE-419). `openingDmWith` is the id
+ * and the top search box. `openingDmWith` is the id
  * of the person whose DM is on its way, so a second click waits.
  */
 export function useOpenDirectMessage(organizationId: number | string | undefined) {

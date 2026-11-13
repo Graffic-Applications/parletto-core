@@ -1,6 +1,6 @@
-# PCORE-291: Organization Settings → Audit log → "Download CSV", the owner's
-# copy of the audit log with the page's filters (kind, actor_id; PCORE-289;
-# from and to Dates, whole days in UTC; PCORE-311) applied. Newest first, at
+# Organization Settings → Audit log → "Download CSV", the owner's
+# copy of the audit log with the page's filters (kind, actor_id;
+# from and to Dates, whole days in UTC) applied. Newest first, at
 # most MAX_ROWS rows.
 #
 # Columns hold the raw action key, not the sentence the page shows: the labels
@@ -38,7 +38,7 @@ class AuditLogCsv
     "audit-log-#{@organization.slug}-#{Date.current.strftime('%Y%m%d')}.csv"
   end
 
-  # The download is itself an audit event (PCORE-303), recorded once the rows
+  # The download is itself an audit event, recorded once the rows
   # have been read so it is not in its own file. The ensure also records a
   # download the client dropped, with the rows written until then. Rack runs
   # this after the action has returned, outside any request transaction.

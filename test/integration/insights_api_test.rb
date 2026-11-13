@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-256: owners read the current organization's insights (last 7 and 30
+# Owners read the current organization's insights (last 7 and 30
 # days) through /api/v1/insights, organization from the session.
 class InsightsApiTest < ActionDispatch::IntegrationTest
   def setup
@@ -151,7 +151,7 @@ class InsightsApiTest < ActionDispatch::IntegrationTest
 
   private
 
-  # Every query, cached ones too, so the count holds on PostgreSQL (PCORE-242)
+  # Every query, cached ones too, so the count holds on PostgreSQL
   def count_queries(&block)
     queries = []
     counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) }

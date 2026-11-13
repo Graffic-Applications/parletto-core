@@ -34,7 +34,7 @@ export interface DashboardThread {
   message: DashboardMessage;
 }
 
-// The owner's "Get started" checklist (PCORE-245); null when it isn't shown
+// The owner's "Get started" checklist; null when it isn't shown
 export interface DashboardGetStarted {
   invite_team: boolean;
   create_channel: boolean;
@@ -44,7 +44,7 @@ export interface DashboardGetStarted {
   channel_id: number | null;
 }
 
-// The owner's welcome note (PCORE-259); null when off. unseen shows the card
+// The owner's welcome note; null when off. unseen shows the card
 // unasked, to people who joined after it was turned on and haven't dismissed it.
 export interface DashboardWelcomeMessage {
   text: string;

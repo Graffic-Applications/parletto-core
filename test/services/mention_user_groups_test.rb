@@ -1,7 +1,7 @@
 require "test_helper"
 
-# @designers mentions the group's members who are in the channel (PCORE-223),
-# with the same rules as @channel (PCORE-218).
+# @designers mentions the group's members who are in the channel,
+# with the same rules as @channel.
 class MentionUserGroupsTest < ActiveSupport::TestCase
   include MessagesHelper
 

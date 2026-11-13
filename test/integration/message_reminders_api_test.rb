@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-217: "Remind me about this". POST /api/v1/messages/:id/reminders sets
+# "Remind me about this". POST /api/v1/messages/:id/reminders sets
 # one and schedules its delivery, GET /api/v1/message_reminders lists the
 # pending ones in the current organization, and DELETE
 # /api/v1/message_reminders/:id cancels one. Private to the user.

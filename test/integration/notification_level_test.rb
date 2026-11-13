@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-228: each member picks a notification level per channel: "all"
+# Each member picks a notification level per channel: "all"
 # (default), "mentions" or "muted". "mentions" keeps the unread badge and
 # leaves desktop notifications to the client, which skips plain messages,
 # so the level travels with every new_message and mention payload.
@@ -96,7 +96,7 @@ class NotificationLevelTest < ActionDispatch::IntegrationTest
     assert_not payloads.key?(@muted.id)
   end
 
-  test "a group mention (PCORE-223) reaches only mentions members as a mention, never muted ones" do
+  test "a group mention reaches only mentions members as a mention, never muted ones" do
     group = UserGroup.create!(organization: @organization, handle: "levelers", name: "Levelers")
     group.member_ids = [ @mentions_only.id, @muted.id ]
     @created_objects << group

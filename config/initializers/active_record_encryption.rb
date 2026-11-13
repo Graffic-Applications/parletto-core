@@ -1,4 +1,4 @@
-# Active Record encryption keys, used for two-factor secrets (PCORE-271).
+# Active Record encryption keys, used for two-factor secrets.
 #
 # Keys set in the credentials (active_record_encryption.primary_key,
 # deterministic_key and key_derivation_salt, from bin/rails

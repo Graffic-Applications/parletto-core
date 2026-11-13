@@ -100,7 +100,7 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert threads.first["last_reply_at"].present?
   end
 
-  # PCORE-245: the owner's "Get started" checklist, ticked from real state
+  # The owner's "Get started" checklist, ticked from real state
   def get_started
     get api_v1_dashboard_path, as: :json
     assert_response :success

@@ -1,8 +1,8 @@
 require "test_helper"
 
-# PCORE-347: Add people, when creating a channel and from a channel's menu,
+# Add people, when creating a channel and from a channel's menu,
 # adds the organization's active bots like people: the same endpoints and the
-# same rule (PCORE-108), private channels included. The bot settings page
+# same rule, private channels included. The bot settings page
 # reads the same memberships, so it lists the channel too.
 class ChannelAddBotsTest < ActionDispatch::IntegrationTest
   include ActionCable::TestHelper
@@ -57,7 +57,7 @@ class ChannelAddBotsTest < ActionDispatch::IntegrationTest
 
     assert member?(channel, @creator)
     assert member?(channel, @bot.user)
-    # Logged like a person added to a private channel (PCORE-307)
+    # Logged like a person added to a private channel
     assert AuditEvent.where(action: "channel_member_added", target: channel)
       .any? { |event| event.metadata["user_id"] == @bot.user_id }
   end

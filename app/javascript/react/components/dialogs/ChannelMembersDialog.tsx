@@ -28,13 +28,12 @@ interface ChannelMembersDialogProps {
 
 interface MemberRowProps {
   name: string;
-  // Organization owners only, besides the user's own (PCORE-257)
+  // Organization owners only, besides the user's own
   email?: string;
   online?: boolean;
   status?: CustomStatus | null;
-  // PCORE-252
   guest?: boolean;
-  // PCORE-347: added from Add people like a person
+  // Added from Add people like a person
   bot?: boolean;
 }
 

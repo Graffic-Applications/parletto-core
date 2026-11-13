@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-241: "New section" in the Channels header menu adds a section of the
+# "New section" in the Channels header menu adds a section of the
 # user's own, a row's "Move to section..." files the channel there, and both
 # survive a reload, collapsed state included. On a phone the menus and the
 # section toggle are finger-sized.

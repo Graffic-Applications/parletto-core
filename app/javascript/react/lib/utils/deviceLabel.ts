@@ -1,6 +1,6 @@
 /**
  * A short "Browser on OS" label for a stored user agent, for the list of
- * places you're signed in (PCORE-273). Order matters: Edge and Opera also
+ * places you're signed in. Order matters: Edge and Opera also
  * say "Chrome", Chrome also says "Safari", and Android also says "Linux".
  */
 const BROWSERS: [RegExp, string][] = [

@@ -69,7 +69,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onMarkUnread,
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
-  // The organization's own emoji, in a "Custom" group (PCORE-239)
+  // The organization's own emoji, in a "Custom" group
   const customEmojiPicker = useCustomEmojiPicker();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
@@ -84,7 +84,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
   const [showForwardDialog, setShowForwardDialog] = useState(false);
   // The "More actions" menu and the reminder times it leads to, both opened
-  // below the More button (PCORE-415)
+  // below the More button
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [moreMenuAt, setMoreMenuAt] = useState<{ x: number; y: number } | null>(
     null
@@ -212,7 +212,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   };
 
   // Everything but reactions and replies lives behind "More actions", with
-  // the same rules as when each had its own button (PCORE-415)
+  // the same rules as when each had its own button
   const moreItems: SidebarRowMenuItem[] = [];
   if (isRootMessage && !inThreadPanel) {
     moreItems.push({

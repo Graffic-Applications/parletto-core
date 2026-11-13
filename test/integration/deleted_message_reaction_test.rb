@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-106: reactions on a deleted message are gone like the message. Adding
+# Reactions on a deleted message are gone like the message. Adding
 # (POST toggle) or removing (DELETE reactions/:emoji) a reaction answers 404,
 # and no Reaction rows change and nothing is broadcast.
 class DeletedMessageReactionTest < ActionDispatch::IntegrationTest

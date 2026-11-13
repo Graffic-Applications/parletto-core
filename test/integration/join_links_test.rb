@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-231: owners manage shareable invite links through /api/v1/join_links
+# Owners manage shareable invite links through /api/v1/join_links
 # (organization from the session); anyone opens /join/:token, and signed-in
 # visitors join with a POST.
 class JoinLinksTest < ActionDispatch::IntegrationTest
@@ -111,7 +111,6 @@ class JoinLinksTest < ActionDispatch::IntegrationTest
     assert_not other_link.reload.revoked?
   end
 
-  # PCORE-308
   test "creating a link records one audit event with its expiry and max uses but not its token" do
     log_in_as @owner
 

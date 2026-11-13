@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-236: drafts are kept per user, so the next person on a shared browser
+# Drafts are kept per user, so the next person on a shared browser
 # never sees the previous one's draft, and Logout removes the user's drafts
 # from the browser.
 class DraftsSharedBrowserSystemTest < ApplicationSystemTestCase

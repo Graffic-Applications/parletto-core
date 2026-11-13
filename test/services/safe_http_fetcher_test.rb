@@ -247,7 +247,7 @@ class SafeHttpFetcherTest < ActiveSupport::TestCase
     end
   end
 
-  # --- post (outgoing webhooks, PCORE-272) ---
+  # --- post (outgoing webhooks) ---
 
   test "post returns the response whatever its status and content type" do
     @pages["https://example.com/hook"] = FakeResponse.new(code: 404, headers: { "Content-Type" => "application/json" }, chunks: [ "{}" ])

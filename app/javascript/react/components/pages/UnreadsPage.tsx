@@ -27,9 +27,9 @@ const GroupIcon: React.FC<{ group: UnreadGroup }> = ({ group }) => {
 };
 
 /**
- * All unreads (PCORE-235): every channel and DM with unread messages, starred
+ * All unreads: every channel and DM with unread messages, starred
  * first, then the newest message first, each with its unread messages after
- * the read point (up to 20), thread replies on the badge too (PCORE-351). Each message opens with its message link; "Mark
+ * the read point (up to 20), thread replies on the badge too. Each message opens with its message link; "Mark
  * as read" is the sidebar row's mark_as_read. The list is fetched again
  * whenever the organization's unread count changes, so new messages and
  * reads elsewhere show up.
@@ -157,7 +157,7 @@ export const UnreadsPage: React.FC = () => {
                 ))}
               </ul>
               {/* The badge counts only what can't be listed, e.g. a
-                  deleted message (PCORE-351) */}
+                  deleted message */}
               {group.messages.length === 0 && (
                 <Link
                   to={`${base}/channels/${group.id}`}

@@ -39,7 +39,7 @@ module SignupPolicy
     invitation if invitation&.email.to_s.strip.casecmp?(email.to_s.strip)
   end
 
-  # The usable shareable invite link a join token is for, or nil (PCORE-231).
+  # The usable shareable invite link a join token is for, or nil.
   # Any email can sign up with it: it counts as an invitation.
   def self.join_link(token)
     OrganizationJoinLink.find_usable(token)

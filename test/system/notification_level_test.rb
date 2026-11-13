@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-228: the channel header's actions menu sets the channel's
+# The channel header's actions menu sets the channel's
 # notification level: All messages, Only mentions or Muted. The pick is
 # checked in the menu and kept after a reload.
 class NotificationLevelSystemTest < ApplicationSystemTestCase

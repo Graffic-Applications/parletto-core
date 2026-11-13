@@ -2,7 +2,7 @@ require "digest"
 
 # Stores a file a message will embed, at organizations/{organization_id}/files/{random_id}.
 # The composer's upload (FilesController#create) and a bot's message with
-# files (PCORE-345) both come through here, so they share the key, the size
+# files both come through here, so they share the key, the size
 # limit and the storage.
 class OrganizationFileUpload
   class TooLarge < StandardError; end

@@ -17,8 +17,8 @@ interface PinnedMessagesDialogProps {
 }
 
 /**
- * The channel's pinned messages, newest pin first (PCORE-128). An entry opens
- * its message with the PCORE-127 message link, in its thread for a reply.
+ * The channel's pinned messages, newest pin first. An entry opens
+ * its message with its message link, in its thread for a reply.
  */
 export const PinnedMessagesDialog: React.FC<PinnedMessagesDialogProps> = ({
   isOpen,

@@ -25,7 +25,7 @@ const nameFromFile = (filename: string) =>
     .replace(/[^a-z0-9_-]/g, "")
     .slice(0, 50);
 
-// Organization settings → Emoji (PCORE-239), for admins: add an emoji (a name
+// Organization settings → Emoji, for admins: add an emoji (a name
 // and a small image) every member can use as :name:, or delete one
 export const OrganizationSettingsEmojiPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();

@@ -32,7 +32,7 @@ const focusIsTaken = (form: HTMLElement): boolean => {
 
 /**
  * Put the caret in the channel composer when a channel or DM opens, and
- * again when the same composer moves to another channel (PCORE-414), so
+ * again when the same composer moves to another channel, so
  * typing starts right away. Not on phones, where focus pops the keyboard
  * over the messages.
  */

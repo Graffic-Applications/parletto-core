@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-94: a file uploaded from the composer and posted in a message must
+# A file uploaded from the composer and posted in a message must
 # become an ActionText embed of that message, or the channel checks on
 # /uploads, the files download endpoint and file deletion don't apply to it.
 # These tests take the sgid from the real upload response, the way the
@@ -93,7 +93,7 @@ class ComposerAttachmentTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # PCORE-96: removing a pending upload from the composer deletes it
+  # Removing a pending upload from the composer deletes it
   test "the uploader can delete their own pending upload" do
     log_in_as @user
     upload = upload_from_composer

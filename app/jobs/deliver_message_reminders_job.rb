@@ -1,4 +1,4 @@
-# Delivers "Remind me about this" reminders (PCORE-217) that are due: the
+# Delivers "Remind me about this" reminders that are due: the
 # user gets a "message_reminder" over NotificationsChannel, which the app
 # shows as a toast and, when they allowed it, a browser notification.
 #

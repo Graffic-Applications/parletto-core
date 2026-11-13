@@ -1,4 +1,4 @@
-# Light, Dark or Match system (PCORE-232)
+# Light, Dark or Match system
 class AddThemeToUsers < ActiveRecord::Migration[8.1]
   def change
     add_column :users, :theme, :string, default: "system", null: false

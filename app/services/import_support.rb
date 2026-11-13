@@ -1,4 +1,4 @@
-# Shared by SlackImport (PCORE-208) and OrganizationImport (PCORE-209)
+# Shared by SlackImport and OrganizationImport
 module ImportSupport
   private
 

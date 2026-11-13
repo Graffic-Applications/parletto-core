@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-105: hard-loading a channel URL the user can't open renders the React
+# hard-loading a channel URL the user can't open renders the React
 # shell, the same as in-app navigation. The SPA asks the API, gets 404 and
 # shows "Channel not found". The shell itself carries no channel data.
 class ChannelNotFoundShellTest < ActionDispatch::IntegrationTest

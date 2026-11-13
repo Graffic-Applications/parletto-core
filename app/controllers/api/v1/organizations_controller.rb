@@ -4,7 +4,7 @@ module Api
       include InvitationDelivery
 
       before_action :require_login
-      # The list of organizations and moving to another one (PCORE-276)
+      # The list of organizations and moving to another one
       skip_before_action :require_two_factor_setup, only: [ :index, :create, :switch ]
       before_action :require_organization_creation_allowed, only: [ :create ]
       before_action :set_organization, only: [ :show, :switch, :upload_icon, :members, :invite_member, :rescind_invitation, :resend_invitation, :remove_member, :update_member_role, :leave, :mark_all_read ]
@@ -70,7 +70,7 @@ module Api
         )
 
         result = service.upload
-        # Never the file name or URL (PCORE-312); there is no way to remove an icon yet
+        # Never the file name or URL; there is no way to remove an icon yet
         AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_icon_changed", metadata: { removed: false })
 
         render json: { success: true, icon_url: result[:url] }
@@ -105,7 +105,7 @@ module Api
           members: members.map { |m| member_json(m, @organization, include_two_factor: include_two_factor) },
           pending_invitations: pending_invitations.map { |i| invitation_json(i, include_signup_url: share_links) },
           expired_invitations: expired_invitations.map { |i| invitation_json(i) },
-          # For the invite form's guest channel picker (PCORE-264)
+          # For the invite form's guest channel picker
           guest_channel_choices: OrganizationInvitation.guest_channel_choices(@organization, current_user).order(:name)
             .map { |c| { id: c.id, name: c.name, private: c.private_channel? } }
         }
@@ -266,7 +266,7 @@ module Api
       end
 
       # Clears every unread badge the current user has in the organization:
-      # channels and DMs, and the threads in them (PCORE-207)
+      # channels and DMs, and the threads in them
       def mark_all_read
         now = Time.current
         channels = @organization.channels
@@ -344,7 +344,7 @@ module Api
       private
 
       # Organizations the user doesn't belong to are a 404, so ids aren't confirmed
-      # A bot's user is in no organization, so a bot (PCORE-386) finds only
+      # A bot's user is in no organization, so a bot finds only
       # its own, and any other id is a 404
       def set_organization
         organizations = current_bot ? Organization.where(id: current_bot.organization_id) : current_user.organizations
@@ -356,7 +356,7 @@ module Api
       end
 
       def invitation_params
-        # The role is validated against OrganizationInvitation::ROLES (PCORE-264)
+        # The role is validated against OrganizationInvitation::ROLES
         params.require(:organization_invitation).permit(:email, channel_ids: [])
           .merge(role: params.dig(:organization_invitation, :role).to_s)
       end
@@ -369,9 +369,9 @@ module Api
           description: organization.description,
           icon_url: organization.icon.attached? ? PresignedUrlService.generate_for_organization_icon(organization: organization)&.dig(:url) : nil,
           user_role: membership&.role,
-          # Members reopen it from the org menu (PCORE-259)
+          # Members reopen it from the org menu
           has_welcome_message: organization.welcome_message.present?,
-          # Owners turn it on in Settings → Details (PCORE-276)
+          # Owners turn it on in Settings → Details
           require_two_factor: organization.require_two_factor,
           created_at: organization.created_at.iso8601,
           updated_at: organization.updated_at.iso8601
@@ -390,13 +390,13 @@ module Api
           id: user.id,
           name: user.name,
           email: user.email,
-          # Shown under the name in the members list (PCORE-244)
+          # Shown under the name in the members list
           title: user.title,
           photo_url: photo_url,
           role: membership&.role || "member",
           joined_at: membership&.created_at&.iso8601
         }
-        # For owners, before and after requiring it (PCORE-288). Reads
+        # For owners, before and after requiring it. Reads
         # otp_enabled_at, a users column, so no extra query per member.
         json[:two_factor_enabled] = user.two_factor_enabled? if include_two_factor
         json

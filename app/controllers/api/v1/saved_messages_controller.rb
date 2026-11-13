@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Messages the current user saved for later (PCORE-206), private to them.
+    # Messages the current user saved for later, private to them.
     # A message can be saved by a member of its channel in the current
     # organization; everyone else gets a 404, as for pins. Saving and unsaving
     # are idempotent. The list only shows messages in channels the user is

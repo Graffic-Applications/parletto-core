@@ -1,5 +1,5 @@
 /**
- * PCORE-225: "Mark unread" in the message menu (desktop) and the phone
+ * "Mark unread" in the message menu (desktop) and the phone
  * bottom sheet, for channel messages only.
  */
 import React, { act } from "react";

@@ -1,5 +1,5 @@
 /**
- * PCORE-121: channel names are unique per organization. When the server
+ * Channel names are unique per organization. When the server
  * refuses a name (422), the create form and the rename dialog show why.
  */
 import { act } from "react";

@@ -44,7 +44,7 @@ const currentSubscription = async () => {
 };
 
 /**
- * "Notify me on this device when Parletto is closed" (PCORE-285): registers
+ * "Notify me on this device when Parletto is closed": registers
  * the service worker, asks for permission and subscribes this browser to Web
  * Push. On is "this browser holds a subscription and may show
  * notifications"; that subscription is sent again on every visit, so it

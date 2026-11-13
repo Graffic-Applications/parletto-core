@@ -1,12 +1,12 @@
 module Api
   module V1
-    # "Where you're signed in" in Settings → About Me (PCORE-273): the current
+    # "Where you're signed in" in Settings → About Me: the current
     # user's active sessions, and signing out one or all of the others. A
     # session that isn't the user's own is a 404. The current one is signed
     # out with Logout, not here, so it's a 422.
     class SessionsController < BaseController
       before_action :require_login
-      # Signing out other sessions is part of the account (PCORE-276)
+      # Signing out other sessions is part of the account
       skip_before_action :require_two_factor_setup
 
       def index

@@ -1,5 +1,5 @@
 /**
- * PCORE-350: the user group editor's member picker lists the organization's
+ * The user group editor's member picker lists the organization's
  * active bots alongside people, with a BOT badge, and saves a picked bot like
  * a person.
  */

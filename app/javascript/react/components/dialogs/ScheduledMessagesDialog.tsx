@@ -26,7 +26,7 @@ interface ScheduledMessagesDialogProps {
   onChanged: () => void;
 }
 
-// The author's pending "Send later" messages in a channel (PCORE-219): edit
+// The author's pending "Send later" messages in a channel: edit
 // the text and time, send now, or cancel each one
 export const ScheduledMessagesDialog: React.FC<
   ScheduledMessagesDialogProps

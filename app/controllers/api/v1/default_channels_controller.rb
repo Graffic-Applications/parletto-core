@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Default channels of the current organization (PCORE-247). Owners, shown
+    # Default channels of the current organization. Owners, shown
     # as admins, mark public channels that every new member joins on top of
     # General. Existing members are not added.
     class DefaultChannelsController < BaseController

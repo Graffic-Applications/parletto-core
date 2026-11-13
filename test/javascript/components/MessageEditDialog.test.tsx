@@ -1,5 +1,5 @@
 /**
- * Tests for MessageEditDialog submission (PCORE-29: Save did a native GET
+ * Tests for MessageEditDialog submission (Save did a native GET
  * submit because the submit listener was attached before the Radix portal
  * mounted the form).
  */
@@ -105,7 +105,7 @@ describe("MessageEditDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("shows the server's specific error when the edit is refused (PCORE-82)", async () => {
+  it("shows the server's specific error when the edit is refused", async () => {
     const errors = ["You can only edit your own messages."];
     update.mockRejectedValue(new ApiError(errors.join(", "), 403, { errors }));
     setEditorContent("New text", "<div>New text<br></div>");

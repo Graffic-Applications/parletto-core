@@ -1,10 +1,10 @@
 require "test_helper"
 
-# PCORE-258: a public channel can be read before joining it. Its page, messages,
+# A public channel can be read before joining it. Its page, messages,
 # threads, pins and bookmarks are open to every member of the organization;
 # posting, replying, reacting and the other changes stay members only.
 # Private channels and DMs keep 404ing for non-members, and so does every
-# channel a guest (PCORE-252) wasn't added to.
+# channel a guest wasn't added to.
 class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -97,7 +97,7 @@ class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a guest can't preview a public channel they weren't added to (PCORE-252)" do
+  test "a guest can't preview a public channel they weren't added to" do
     guest = create_user("preview-api-guest@example.com", "Preview Guest")
     OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")
     Pin.create!(message: @message, channel: @channel, pinned_by: @author)

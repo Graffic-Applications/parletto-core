@@ -1,5 +1,5 @@
 /**
- * GH #16 / PCORE-23: bare URLs pasted or typed into the composer become links.
+ * GH #16: bare URLs pasted or typed into the composer become links.
  */
 import {
   attachAutoLinkListener,

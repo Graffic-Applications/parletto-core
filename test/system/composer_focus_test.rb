@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-414: opening a channel puts the caret in its composer, so typing
+# Opening a channel puts the caret in its composer, so typing
 # starts without a click; switching channels from the sidebar or the quick
 # switcher does the same. An open thread keeps its reply composer focused,
 # and phones are left alone (focus would pop the keyboard).

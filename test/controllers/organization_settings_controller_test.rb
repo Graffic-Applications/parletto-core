@@ -33,14 +33,13 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Updated Name", @organization.name
   end
 
-  # PCORE-169: the page with "Leave organization" is for every member
+  # The page with "Leave organization" is for every member
   test "a member can open the membership settings page" do
     log_in_as(@user2)
     get organization_organization_settings_membership_path(@organization)
     assert_response :success
   end
 
-  # PCORE-199
   test "an owner downloads the export as a JSON attachment named after the slug" do
     get organization_organization_settings_export_path(@organization)
 
@@ -54,7 +53,6 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[audit_events bots channels custom_emojis members messages organization sidebar_sections user_groups], body.keys.sort
   end
 
-  # PCORE-293
   test "downloading the export records one audit event that is not in the export itself" do
     assert_difference -> { @organization.audit_events.count }, 1 do
       get organization_organization_settings_export_path(@organization)
@@ -202,7 +200,7 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert @user.organization_membership_for(@organization).owner?
   end
 
-  # PCORE-183: owning another organization used to make the owner count 2
+  # Owning another organization used to make the owner count 2
   test "should not remove last owner who also owns another organization" do
     other_org = Organization.create!(name: "Second Organization")
     @created_objects << other_org

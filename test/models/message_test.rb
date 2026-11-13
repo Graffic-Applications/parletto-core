@@ -183,7 +183,6 @@ class MessageTest < ActiveSupport::TestCase
     assert_not reply.root?
   end
 
-  # PCORE-230
   test "in_channel_timeline holds roots and replies also sent to the channel" do
     root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
     plain = Message.create!(user: @user, channel: @channel, content: "<div>Reply</div>", thread_root: root)

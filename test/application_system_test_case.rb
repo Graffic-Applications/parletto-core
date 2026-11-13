@@ -18,14 +18,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # guard (list, then switch), and the page's own fetch all run one after
   # another before a page's first control renders. That takes about 0.1s on
   # an idle machine but passed Capybara's default 2s on a loaded one, and
-  # find/fill_in failed on a page still showing "Loading..." (PCORE-148).
+  # find/fill_in failed on a page still showing "Loading...".
   # Matchers return as soon as the element shows up, so this only lengthens
   # how long a real failure takes to report.
   Capybara.default_max_wait_time = 5
 
   # The reused Chrome also keeps localStorage between tests, and the rolled
   # back database hands out the same ids again, so a composer draft from one
-  # test showed as a "Draft" label in the next test's sidebar (PCORE-236).
+  # test showed as a "Draft" label in the next test's sidebar.
   # Leaving a page with a composer can itself save a pending draft (it
   # flushes on pagehide), so first move to a static page of the app, where
   # nothing writes, and clear the storage there, before the session reset.
@@ -46,8 +46,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.logs.get(:browser).select { |entry| entry.level == "SEVERE" }.map(&:message)
   end
 
-  # Picks an action from a message's hover bar "More actions" menu
-  # (PCORE-415). The menu is rendered into <body>, outside the message.
+  # Picks an action from a message's hover bar "More actions" menu.
+  # The menu is rendered into <body>, outside the message.
   def choose_message_action(message, action)
     message.hover
     within(message) { find("button[aria-label='More actions']").click }

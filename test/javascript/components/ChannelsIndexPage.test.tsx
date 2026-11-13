@@ -1,5 +1,5 @@
 /**
- * PCORE-16 (GH #9): the /channels landing page is an organization dashboard
+ * GH #9: the /channels landing page is an organization dashboard
  * with unread channels, recent mentions and recent threads widgets.
  */
 import { act } from "react";
@@ -114,7 +114,6 @@ describe("ChannelsIndexPage dashboard", () => {
     expect(container.textContent).toContain("Threads you join will show up here.");
   });
 
-  // PCORE-245
   const getStarted = {
     invite_team: true,
     create_channel: false,

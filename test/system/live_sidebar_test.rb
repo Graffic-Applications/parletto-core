@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-112: being added to a channel or DM shows up in the other user's
+# Being added to a channel or DM shows up in the other user's
 # sidebar live, over their NotificationsChannel stream, without a reload.
 class LiveSidebarTest < ApplicationSystemTestCase
   def setup
@@ -31,7 +31,7 @@ class LiveSidebarTest < ApplicationSystemTestCase
       assert_text "Olive Owner"
       assert_no_text "No recent DMs"
 
-      # PCORE-195: a named navigation, and the unread badge reads as a count
+      # A named navigation, and the unread badge reads as a count
       nav = "nav[aria-label='Channels and direct messages']"
       assert_selector "#{nav} a", text: "Olive Owner"
       assert_selector "#{nav} a span.sr-only", text: "unread message", visible: :all

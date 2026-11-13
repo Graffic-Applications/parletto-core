@@ -1,7 +1,6 @@
 require "test_helper"
 require "rake"
 
-# PCORE-281
 class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   QueueProcess = Struct.new(:kind, :last_heartbeat_at, :created_at, keyword_init: true)
   MIGRATED = Struct.new(:needs_migration?).new(false)
@@ -128,7 +127,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
-  # PCORE-287: a fresh Compose quick start has neither; in-app links use the request host
+  # A fresh Compose quick start has neither; in-app links use the request host
   test "host: only warns in production when ACTION_MAILER_HOST is unset or local and SMTP is not configured" do
     with_default_url_options(host: "example.com") do
       result = line(doctor(env: {}, production: true), "Host")
@@ -162,7 +161,6 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_match(/^0 failures, 2 warnings\.$/, out)
   end
 
-  # PCORE-290
   test "https: warns in production with DISABLE_SSL=true, OK with SSL enforced or outside production" do
     result = line(doctor(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true), "HTTPS")
     assert_equal :warn, result.status
@@ -219,7 +217,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
-  # PCORE-305. Socket.tcp is stubbed: the tests never connect to the network.
+  # Socket.tcp is stubbed: the tests never connect to the network.
   def push_line(doctor)
     doctor.results.select { |r| r.name == "Push" }.last
   end

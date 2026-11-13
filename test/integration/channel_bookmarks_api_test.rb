@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-246: the bookmarks bar under a channel's header.
+# The bookmarks bar under a channel's header.
 # GET/POST /api/v1/channels/:id/bookmarks and PATCH/DELETE
 # /api/v1/channels/:id/bookmarks/:bookmark_id are for members of the channel
 # only. Archived channels are read-only.

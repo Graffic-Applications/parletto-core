@@ -1,4 +1,4 @@
-# Keeps incoming webhook tokens (PCORE-229) out of the logs. The token is a
+# Keeps incoming webhook tokens out of the logs. The token is a
 # path segment (/hooks/:token), and filter_parameters only covers parameters:
 # the "Started POST" line logs the path itself. This sits before
 # Rails::Rack::Logger, moves the token into the env for

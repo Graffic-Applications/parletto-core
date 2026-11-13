@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-273: /api/v1/sessions lists the current user's active sessions and
+# /api/v1/sessions lists the current user's active sessions and
 # signs out one or all of the others. Only ever the user's own.
 class SessionsApiTest < ActionDispatch::IntegrationTest
   FIREFOX_ON_LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0".freeze
@@ -30,7 +30,7 @@ class SessionsApiTest < ActionDispatch::IntegrationTest
     sessions_json.find { |s| s["current"] }["id"]
   end
 
-  # PCORE-277: records the session ids whose websockets were disconnected
+  # Records the session ids whose websockets were disconnected
   def spy_on_cable_disconnects
     disconnected = []
     remote_connections = ActionCable.server.remote_connections

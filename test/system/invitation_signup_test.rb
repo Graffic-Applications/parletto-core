@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-161: the sign-up page reached from an invitation link prefills the
+# The sign-up page reached from an invitation link prefills the
 # invited email and names the organization. Changing the email says the
 # invitation only works for the address it was sent to.
 class InvitationSignupTest < ApplicationSystemTestCase

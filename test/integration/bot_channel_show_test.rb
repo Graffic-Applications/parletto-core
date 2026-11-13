@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-319: a bot reads one channel or DM it is in, as the index lists it,
+# A bot reads one channel or DM it is in, as the index lists it,
 # with its member count, so it can confirm where it is posting. Any channel
 # it isn't in, an archived one or another organization's is a 404.
 class BotChannelShowTest < ActionDispatch::IntegrationTest

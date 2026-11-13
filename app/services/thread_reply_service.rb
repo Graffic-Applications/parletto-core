@@ -26,12 +26,12 @@ class ThreadReplyService
       return Result.new(success: false, error: "No access")
     end
 
-    # A revoked bot's DM (PCORE-296) takes no replies either
+    # A revoked bot's DM takes no replies either
     return Result.new(success: false, error: Channel::READ_ONLY_ERROR) if @channel.read_only?
-    # Nor does any other archived channel (PCORE-375)
+    # Nor does any other archived channel
     return Result.new(success: false, error: Channel::ARCHIVED_ERROR) if @channel.archived?
 
-    # Announcement channels (PCORE-248): anyone replies in a thread, but only
+    # Announcement channels: anyone replies in a thread, but only
     # someone who can post in the channel also sends it there
     if @message.also_in_channel? && !@channel.postable_by?(@user)
       return Result.new(success: false, error: Channel::ONLY_OWNERS_CAN_POST_ERROR)
@@ -59,8 +59,8 @@ class ThreadReplyService
       sender_participation.update!(muted: false) if sender_participation.muted
 
       # Ensure participation for root author (create if doesn't exist, but don't force unmute).
-      # One created now missed UnreadTracker, so it counts this reply itself
-      # (PCORE-359), as the channel badge does, unless the root author wrote it
+      # One created now missed UnreadTracker, so it counts this reply itself,
+      # as the channel badge does, unless the root author wrote it
       ThreadParticipation.find_or_create_by!(user: @root_message.user, root_message: @root_message) do |tp|
         tp.muted = false
         tp.unread_count = @message.author == @root_message.user ? 0 : 1
@@ -125,13 +125,13 @@ class ThreadReplyService
 
     # Participants who have since left a private channel or DM (or the organization) get nothing
     recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
-    # A bot's user is in no organization (PCORE-254), so the channel's bots
+    # A bot's user is in no organization, so the channel's bots
     # are added for participants only: their badge counts a reply in their
-    # thread as a member's does (PCORE-376). A revoked bot has left its
+    # thread as a member's does. A revoked bot has left its
     # channels.
     participant_recipient_ids = recipient_ids | @message.channel.users.where(bot: true).pluck(:id)
 
-    # Who wrote in the thread before this reply (PCORE-304). A participation
+    # Who wrote in the thread before this reply. A participation
     # row alone, like the one every channel member gets below for the badge,
     # leaves a member to the count-only update below, as Web Push does,
     # unless this reply mentions them.
@@ -169,7 +169,7 @@ class ThreadReplyService
 
         # Muted and not mentioned: no notification, only the count update
         # every channel member gets, so an open thread panel still fetches
-        # the reply (PCORE-348)
+        # the reply
         if is_muted && !is_mentioned
           NotificationBroadcaster.deliver(user: tp.user, payload: {
             type: "own_thread_reply",
@@ -251,8 +251,8 @@ class ThreadReplyService
         )
       else
         # Participation already existed, so UnreadTracker counted it unless
-        # it is muted, which a reply that doesn't mention them leaves alone
-        # (PCORE-384). Reload to get the latest count
+        # it is muted, which a reply that doesn't mention them leaves alone.
+        # Reload to get the latest count
         participation.reload
       end
 
@@ -288,7 +288,7 @@ class ThreadReplyService
     end
   end
 
-  # "Also send to #channel" (PCORE-230): open channel timelines append the
+  # "Also send to #channel": open channel timelines append the
   # reply. It is "channel_reply" rather than "new_message" so nobody gets a
   # second desktop notification on top of the thread_reply one, and the
   # channel's unread count (bumped once by UnreadTracker) goes to everyone.

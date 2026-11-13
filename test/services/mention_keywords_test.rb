@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# @channel and @here (PCORE-218)
+# @channel and @here
 class MentionKeywordsTest < ActiveSupport::TestCase
   include MessagesHelper
 
@@ -135,7 +135,7 @@ class MentionKeywordsTest < ActiveSupport::TestCase
     doc = Nokogiri::HTML::DocumentFragment.parse(html)
 
     assert_equal %w[channel here], doc.css("span.mention[data-mention-keyword]").map { |s| s["data-mention-keyword"] }
-    # A typed name isn't a mention (PCORE-397)
+    # A typed name isn't a mention
     assert_equal 2, doc.css("span.mention").size
   end
 

@@ -1,6 +1,6 @@
 /**
- * PCORE-202: the settings sidebar footer shows Parletto::VERSION, which the
- * React layout renders on <body> as data-parletto-version. PCORE-236: Logout
+ * The settings sidebar footer shows Parletto::VERSION, which the
+ * React layout renders on <body> as data-parletto-version. Logout
  * removes the user's drafts from this browser.
  */
 import { act } from "react";

@@ -75,13 +75,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     refreshUser();
   }, []);
 
-  // Browser notifications stay quiet while the user has paused them (PCORE-220)
+  // Browser notifications stay quiet while the user has paused them
   const notificationsPausedUntil = user?.notifications_paused_until ?? null;
   useEffect(() => {
     BrowserNotifications.setPausedUntil(notificationsPausedUntil);
   }, [notificationsPausedUntil]);
 
-  // Light, Dark or Match system (PCORE-232). Until the user loads, keep what
+  // Light, Dark or Match system. Until the user loads, keep what
   // the layout rendered, which is their saved choice or Match system.
   const savedTheme = user?.theme;
   const themePreference = isThemePreference(savedTheme)
@@ -91,7 +91,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       : "system";
   useEffect(() => applyTheme(themePreference), [themePreference]);
 
-  // Local time (PCORE-240): someone who never picked a time zone gets the
+  // Local time: someone who never picked a time zone gets the
   // browser's, saved silently once. A zone the server refuses stays unset.
   const timeZoneSavedFor = useRef<number | null>(null);
   const userId = user?.id;
@@ -114,14 +114,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [userId, needsTimeZone]);
 
   // Drafts saved before they were keyed by user have no known owner
-  // (PCORE-236)
   const signedIn = user !== null;
   useEffect(() => {
     if (signedIn) dropLegacyDrafts();
   }, [signedIn]);
 
-  // A 401 while signed in may mean this device was signed out elsewhere
-  // (PCORE-279), for example a phone that had no live connection
+  // A 401 while signed in may mean this device was signed out elsewhere,
+  // for example a phone that had no live connection
   useEffect(() => {
     if (userId === undefined) return;
     const onUnauthorized = () => void confirmSignedOut(userId);

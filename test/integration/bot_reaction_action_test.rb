@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-337: POST …/messages/:id/reactions takes an optional "action", "add"
+# POST …/messages/:id/reactions takes an optional "action", "add"
 # or "remove", so a bot retrying after a timeout doesn't undo its own
 # reaction. Without it the call still toggles.
 class BotReactionActionTest < ActionDispatch::IntegrationTest

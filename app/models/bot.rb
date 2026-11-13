@@ -1,4 +1,4 @@
-# A bot token (PCORE-254): scripts and bots send it as
+# A bot token: scripts and bots send it as
 # "Authorization: Bearer <token>" to read and post through /api/v1, for the
 # few actions in Api::V1::BaseController::BOT_ACTIONS. Owners (shown as
 # admins) create and revoke bots in Organization Settings → Integrations, and
@@ -10,7 +10,7 @@
 # messages, replies and reactions have an author like anyone's. That user is
 # in no organization: it is not listed with the members, gets no email and
 # can't log in. People who share a channel with it can mention it there and
-# open a DM with it (PCORE-296). Revoking keeps both rows, so what the bot
+# open a DM with it. Revoking keeps both rows, so what the bot
 # posted keeps its name, but the token stops working and the bot leaves its
 # channels and DMs.
 class Bot < ApplicationRecord
@@ -81,7 +81,7 @@ class Bot < ApplicationRecord
   end
 
   # Users of the organization's active bots that are in a channel with +user+
-  # (not a DM, not archived or deleted): the bots +user+ may DM (PCORE-296)
+  # (not a DM, not archived or deleted): the bots +user+ may DM
   def self.users_sharing_channel_with(user, organization)
     shared = ChannelMembership.where(channel_id: organization.channels.non_direct.active.select(:id))
       .where(channel_id: user.channel_memberships.select(:channel_id))
@@ -89,8 +89,8 @@ class Bot < ApplicationRecord
   end
 
   # The token stops working and the bot leaves its channels, DMs and user
-  # groups (PCORE-350). Its DMs are archived, which makes them read-only for
-  # the person (PCORE-296). Its messages stay.
+  # groups. Its DMs are archived, which makes them read-only for
+  # the person. Its messages stay.
   def revoke!
     dms = transaction do
       now = Time.current
@@ -102,7 +102,7 @@ class Bot < ApplicationRecord
       user.user_group_memberships.delete_all
       dms
     end
-    # Archived, so the person's badges leave them out (PCORE-353)
+    # Archived, so the person's badges leave them out
     dms.each(&:broadcast_unread_counts)
   end
 

@@ -1,5 +1,5 @@
 /**
- * PCORE-127: "Copy link" in the message menu copies the message's absolute
+ * "Copy link" in the message menu copies the message's absolute
  * URL, and the mentions list links to the exact message.
  */
 import React, { act } from "react";

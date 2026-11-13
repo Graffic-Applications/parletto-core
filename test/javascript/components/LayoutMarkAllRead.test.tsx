@@ -1,5 +1,5 @@
 /**
- * PCORE-207: "Mark all as read" in the organization menu and on Shift+Esc
+ * "Mark all as read" in the organization menu and on Shift+Esc
  * clears every unread badge of the current organization.
  */
 import { act } from "react";
@@ -28,7 +28,7 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   },
 }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
@@ -133,7 +133,7 @@ describe("Mark all as read", () => {
     );
   };
 
-  // The channel and DM rows' badges; the Unreads row has the total (PCORE-235)
+  // The channel and DM rows' badges; the Unreads row has the total
   const badges = () =>
     Array.from(
       container.querySelectorAll('nav a:not([href$="/unreads"]) .bg-parletto-plum')

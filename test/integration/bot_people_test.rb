@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-363: with a bot token, GET /api/v1/people lists the bot's
+# With a bot token, GET /api/v1/people lists the bot's
 # organization's people, as for a member who isn't an owner, so an agent
 # turns a user id into a name. No emails; guests and deactivated users as
 # for a member; bots keep their bot flag, and a bot can DM nobody.

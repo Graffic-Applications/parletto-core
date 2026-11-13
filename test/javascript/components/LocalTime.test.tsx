@@ -1,5 +1,5 @@
 /**
- * PCORE-240: the user popover shows the person's local time, "3:42 PM local
+ * The user popover shows the person's local time, "3:42 PM local
  * time", and how far ahead or behind your own clock it is. The clock is fixed
  * and both zones are named, so the host's zone never matters.
  */

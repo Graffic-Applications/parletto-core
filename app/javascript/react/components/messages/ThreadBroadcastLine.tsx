@@ -6,7 +6,7 @@ import { messagePath } from "../../lib/utils/messageLinks";
 export const THREAD_BROADCAST_TEXT = "replied to a thread";
 
 /**
- * The line over a thread reply sent with "Also send to #channel" (PCORE-230)
+ * The line over a thread reply sent with "Also send to #channel"
  * where it shows in the channel's timeline. It is the reply's message link,
  * which opens the thread on the reply.
  */

@@ -1,6 +1,6 @@
 import api from "../api";
 
-// How long the current organization keeps messages (PCORE-249), owners only.
+// How long the current organization keeps messages, owners only.
 // days is null when messages are kept forever, the default.
 export interface MessageRetention {
   success: true;

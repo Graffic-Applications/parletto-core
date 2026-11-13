@@ -1,5 +1,5 @@
 /**
- * PCORE-258: a public channel the user hasn't joined opens as a read-only
+ * A public channel the user hasn't joined opens as a read-only
  * preview, with a Join bar where the composer goes. Joining swaps in the
  * composer in place.
  */
@@ -115,7 +115,7 @@ const flush = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-describe("ChannelShowPage previewing a public channel (PCORE-258)", () => {
+describe("ChannelShowPage previewing a public channel", () => {
   let container: HTMLDivElement;
   let root: Root;
 

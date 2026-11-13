@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-419: the top search box asks the channel search for include_private,
+# The top search box asks the channel search for include_private,
 # which adds the private channels the user is in to the public ones. Private
 # channels they are not in, other organizations' and deleted channels stay
 # hidden; without the flag the channel browser still leaves private ones out.

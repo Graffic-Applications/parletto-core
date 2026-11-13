@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-264: an owner invites Gail as a guest to #client-project from
+# An owner invites Gail as a guest to #client-project from
 # Settings → Members. Once she joins, she sees only that channel: not General
 # and not #internal-roadmap.
 class GuestInvitationsSystemTest < ApplicationSystemTestCase

@@ -1,4 +1,4 @@
-# A thread reply sent with "Also send to #channel" (PCORE-230) shows in the
+# A thread reply sent with "Also send to #channel" shows in the
 # channel's timeline too
 class AddAlsoInChannelToMessages < ActiveRecord::Migration[8.1]
   def change

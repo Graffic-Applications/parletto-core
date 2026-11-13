@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-138: a deleted root message takes no new thread replies. POST replies
+# A deleted root message takes no new thread replies. POST replies
 # answers 404 like the other deleted-message actions and creates nothing, while
 # the replies it already had stay readable through GET thread.
 class DeletedThreadReplyTest < ActionDispatch::IntegrationTest

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-248: in an announcement channel a member sees a notice instead of the
+# In an announcement channel a member sees a notice instead of the
 # composer, but still reacts and replies in threads. An owner turns the
 # setting on from the channel header menu.
 class OnlyOwnersCanPostSystemTest < ApplicationSystemTestCase

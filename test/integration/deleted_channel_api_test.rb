@@ -1,8 +1,8 @@
 require "test_helper"
 
-# PCORE-107: a deleted channel is gone, even for its members. Every messages
+# A deleted channel is gone, even for its members. Every messages
 # and polls endpoint nested under it answers 404, as GET /api/v1/channels/:id
-# does since PCORE-105, and nothing is changed or broadcast.
+# does, and nothing is changed or broadcast.
 class DeletedChannelApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []

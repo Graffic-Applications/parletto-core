@@ -14,7 +14,7 @@ Rails.application.routes.draw do
   get    "login",  to: "sessions#new"
   post   "login", to: "sessions#create"
   delete "logout", to: "sessions#destroy"
-  # Two-factor sign-in (PCORE-271): the code step after a correct password
+  # Two-factor sign-in: the code step after a correct password
   get  "login/two-factor", to: "two_factor_sessions#new", as: :new_two_factor_session
   post "login/two-factor", to: "two_factor_sessions#create", as: :two_factor_session
 
@@ -23,7 +23,7 @@ Rails.application.routes.draw do
   get "users/new", to: redirect(path: "/signup", status: 301)
   resources :users, only: [ :create ]
 
-  # Shareable invite links (PCORE-231): anyone with the link joins the organization
+  # Shareable invite links: anyone with the link joins the organization
   get "join/:token", to: "join_links#show", as: :join_link
   post "join/:token", to: "join_links#create"
 
@@ -34,7 +34,7 @@ Rails.application.routes.draw do
   get "user/settings/notifications", to: "user_settings#notifications", as: "user_settings_notifications"
   get "user/settings/about", to: "user_settings#index", as: "user_settings_about"
   get "user/settings/appearance", to: "user_settings#index", as: "user_settings_appearance"
-  # "Download my data" (PCORE-260): the current user's own data as JSON
+  # "Download my data": the current user's own data as JSON
   get "user/settings/export", to: "user_data_exports#show", as: "user_data_export"
 
   # Onboarding routes
@@ -55,7 +55,7 @@ Rails.application.routes.draw do
     end
     resources :organization_invitations, only: [ :create ], path: "invitations"
 
-    # Members without two-factor sign-in, when the organization requires it (PCORE-276)
+    # Members without two-factor sign-in, when the organization requires it
     get "two-factor-required", to: "two_factor_requirements#show", as: "two_factor_required"
 
     # Organization Settings
@@ -65,19 +65,19 @@ Rails.application.routes.draw do
     delete "settings/details", to: "organization_settings#destroy", as: "organization_settings_destroy"
     get "settings/export", to: "organization_settings#export", as: "organization_settings_export"
     get "settings/members", to: "organization_settings#members", as: "organization_settings_members"
-    # Owners: user groups, managed through /api/v1/user_groups (PCORE-223)
+    # Owners: user groups, managed through /api/v1/user_groups
     get "settings/groups", to: "organization_settings#groups", as: "organization_settings_groups"
-    # Owners: incoming webhooks, managed through /api/v1/incoming_webhooks (PCORE-229)
+    # Owners: incoming webhooks, managed through /api/v1/incoming_webhooks
     get "settings/integrations", to: "organization_settings#integrations", as: "organization_settings_integrations"
-    # Owners: custom emoji, managed through /api/v1/custom_emojis (PCORE-239)
+    # Owners: custom emoji, managed through /api/v1/custom_emojis
     get "settings/emoji", to: "organization_settings#emoji", as: "organization_settings_emoji"
-    # Owners: default channels, managed through /api/v1/default_channels (PCORE-247)
+    # Owners: default channels, managed through /api/v1/default_channels
     get "settings/channels", to: "organization_settings#default_channels", as: "organization_settings_default_channels"
-    # Owners: the audit log, read through /api/v1/audit_events (PCORE-233)
+    # Owners: the audit log, read through /api/v1/audit_events
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
-    # Owners: active members and message volume, read through /api/v1/insights (PCORE-256)
+    # Owners: active members and message volume, read through /api/v1/insights
     get "settings/insights", to: "organization_settings#insights", as: "organization_settings_insights"
-    # Any member: the page to leave the organization (PCORE-169)
+    # Any member: the page to leave the organization
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
     delete "settings/members/:user_id", to: "organization_settings#remove_member", as: "organization_settings_remove_member"
@@ -97,7 +97,7 @@ Rails.application.routes.draw do
 
     # Organization-scoped React routes (renders React app, React Router handles routing)
     get "", to: "channels#index", as: "organization_root"
-    # The dashboard as a content page, opened from the phone sidebar's Home row (PCORE-180)
+    # The dashboard as a content page, opened from the phone sidebar's Home row
     get "home", to: "channels#index", as: "organization_home"
     get "channels/new", to: "channels#index", as: "organization_new_channel"
     get "channels/:id", to: "channels#show", as: "organization_channel"
@@ -106,11 +106,11 @@ Rails.application.routes.draw do
     get "mentions", to: "mentions#index", as: "organization_mentions"
     get "saved", to: "saved_messages#index", as: "organization_saved_messages"
     get "drafts", to: "drafts#index", as: "organization_drafts"
-    # Every channel and DM with unread messages on one page (PCORE-235)
+    # Every channel and DM with unread messages on one page
     get "unreads", to: "unreads#index", as: "organization_unreads"
-    # Threads the user started or replied to (PCORE-234)
+    # Threads the user started or replied to
     get "threads", to: "threads#index", as: "organization_threads"
-    # Everyone in the organization (PCORE-255)
+    # Everyone in the organization
     get "people", to: "people#index", as: "organization_people"
   end
 
@@ -141,11 +141,11 @@ Rails.application.routes.draw do
       patch "users/current", to: "users#update"
       delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"
-      # Two-factor sign-in (PCORE-271): setup, turn on, turn off
+      # Two-factor sign-in: setup, turn on, turn off
       post "users/current/two_factor/setup", to: "two_factor#setup"
       post "users/current/two_factor", to: "two_factor#create"
       delete "users/current/two_factor", to: "two_factor#destroy"
-      # Where you're signed in (PCORE-273): list, sign out one, sign out all others
+      # Where you're signed in: list, sign out one, sign out all others
       resources :sessions, only: [ :index, :destroy ]
       delete "sessions", to: "sessions#destroy_others"
 
@@ -184,7 +184,7 @@ Rails.application.routes.draw do
           get :members
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
-          # Text search in one channel (PCORE-336)
+          # Text search in one channel
           get :search, on: :collection
           member do
             get :thread
@@ -195,14 +195,14 @@ Rails.application.routes.draw do
             post :reactions
             delete "reactions/:emoji", to: "messages#destroy_reaction", constraints: { emoji: /[^\/]+/ }
             get :edit_history
-            # A file in the message, for a bot token (PCORE-345)
+            # A file in the message, for a bot token
             get "attachments/:attachment_id", to: "messages#attachment", as: :attachment
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id
-        # Links in the bar under the channel header (PCORE-246)
+        # Links in the bar under the channel header
         resources :bookmarks, only: [ :index, :create, :update, :destroy ], controller: "channel_bookmarks"
-        # "Send later", private to the author (PCORE-219)
+        # "Send later", private to the author
         resources :scheduled_messages, only: [ :index, :create ]
         resources :polls, only: [ :create ] do
           member do
@@ -212,46 +212,46 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
-      # Saved messages, private to the current user (PCORE-206)
+      # Saved messages, private to the current user
       get "saved_messages", to: "saved_messages#index"
       post "messages/:message_id/save", to: "saved_messages#create", as: :save_message
       delete "messages/:message_id/save", to: "saved_messages#destroy"
-      # "Remind me about this", private to the current user (PCORE-217)
+      # "Remind me about this", private to the current user
       resources :message_reminders, only: [ :index, :destroy ]
       post "messages/:message_id/reminders", to: "message_reminders#create", as: :remind_message
-      # Forward to another channel or DM the user is in (PCORE-222)
+      # Forward to another channel or DM the user is in
       post "messages/:message_id/forward", to: "message_forwards#create", as: :forward_message
       resources :scheduled_messages, only: [ :update, :destroy ] do
         post :send_now, on: :member
       end
       get "messages/search", to: "message_search#index", as: :message_search
-      # "@designers" (PCORE-223); the organization is the current one
+      # "@designers"; the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
-      # Words that notify the current user like a mention (PCORE-253)
+      # Words that notify the current user like a mention
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 
-      # Web Push on this device (PCORE-285): the VAPID key to subscribe with,
+      # Web Push on this device: the VAPID key to subscribe with,
       # then subscribe or unsubscribe by endpoint, or send this device a test
-      # notification (PCORE-301)
+      # notification
       get "push/vapid_public_key", to: "push_subscriptions#vapid_public_key"
       post "push_subscriptions", to: "push_subscriptions#create"
       post "push_subscriptions/test", to: "push_subscriptions#send_test"
       delete "push_subscriptions", to: "push_subscriptions#destroy"
 
-      # Private to the current user, in the current organization (PCORE-241)
+      # Private to the current user, in the current organization
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]
-      # Owners only (PCORE-229); the organization is the current one
+      # Owners only; the organization is the current one
       resources :incoming_webhooks, only: [ :index, :create, :destroy ]
-      # Outgoing webhooks, owners only (PCORE-272): enable turns one back on
+      # Outgoing webhooks, owners only: enable turns one back on
       # after repeated failures disabled it
       resources :outgoing_webhooks, only: [ :index, :create, :destroy ] do
         post :enable, on: :member
       end
-      # Bot tokens, owners only (PCORE-254): destroy revokes. Owners add a bot
+      # Bot tokens, owners only: destroy revokes. Owners add a bot
       # to channels here, not through the channel's member list.
-      # Who the bot is: id, name, user_id, organization (PCORE-313); bots only
+      # Who the bot is: id, name, user_id, organization; bots only
       get "bot", to: "bot#show"
-      # Everything new in the bot's channels, threads included (PCORE-294); bots only
+      # Everything new in the bot's channels, threads included; bots only
       get "bot/events", to: "bot_events#index"
       resources :bots, only: [ :index, :create, :destroy ] do
         member do
@@ -259,39 +259,39 @@ Rails.application.routes.draw do
           delete "channels/:channel_id", action: :remove_channel, as: :channel
         end
       end
-      # Shareable invite links of the current organization, owners only (PCORE-231)
+      # Shareable invite links of the current organization, owners only
       resources :join_links, only: [ :index, :create, :destroy ]
-      # The current organization's custom emoji (PCORE-239): members list them,
+      # The current organization's custom emoji: members list them,
       # owners add and delete them
       resources :custom_emojis, only: [ :index, :create, :destroy ]
-      # Public channels every new member joins, owners only (PCORE-247)
+      # Public channels every new member joins, owners only
       resources :default_channels, only: [ :index, :update ]
-      # How long the current organization keeps messages, owners only (PCORE-249)
+      # How long the current organization keeps messages, owners only
       resource :message_retention, only: [ :show, :update ], controller: "message_retention"
-      # Shown once to people who join the current organization, owners only (PCORE-259)
+      # Shown once to people who join the current organization, owners only
       resource :welcome_message, only: [ :show, :update ], controller: "welcome_message"
-      # The current organization's audit log, owners only (PCORE-233)
+      # The current organization's audit log, owners only
       get "audit_events", to: "audit_events#index"
-      # Active members, messages and busiest channels of the current organization, owners only (PCORE-256)
+      # Active members, messages and busiest channels of the current organization, owners only
       get "insights", to: "insights#show"
       get "dashboard", to: "dashboard#show"
       delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
       delete "dashboard/welcome_message", to: "dashboard#dismiss_welcome_message"
-      # The All unreads page of the current organization (PCORE-235)
+      # The All unreads page of the current organization
       get "unreads", to: "unreads#index"
-      # The Threads page of the current organization and its sidebar dot (PCORE-234)
+      # The Threads page of the current organization and its sidebar dot
       get "threads", to: "threads#index"
       get "threads/unread", to: "threads#unread"
-      # The People directory of the current organization (PCORE-255)
+      # The People directory of the current organization
       get "people", to: "people#index"
 
-      # Any other /api/v1 path is a JSON 404 (PCORE-325), not Rails' HTML
+      # Any other /api/v1 path is a JSON 404, not Rails' HTML
       # page. Keep it last so it shadows no route above.
       match "(*path)", to: "not_found#show", via: :all, format: false
     end
   end
 
-  # Incoming webhooks (PCORE-229): the secret URL scripts post to. No session;
+  # Incoming webhooks: the secret URL scripts post to. No session;
   # IncomingWebhookTokenFilter has already moved the token out of the path.
   post "hooks/:token", to: "incoming_webhooks#create", as: :incoming_webhook_post
 

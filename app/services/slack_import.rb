@@ -1,4 +1,4 @@
-# PCORE-208: imports an unzipped Slack workspace export (users.json,
+# Imports an unzipped Slack workspace export (users.json,
 # channels.json and one folder of YYYY-MM-DD.json files per channel) into an
 # existing organization. Run by the operator with `parletto:import:slack`.
 #

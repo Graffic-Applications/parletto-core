@@ -3,7 +3,7 @@ require "net/http"
 require "socket"
 
 # Fetches a page from the public internet for a server-side feature (link
-# previews), or POSTs to one (outgoing webhooks, PCORE-272), with guards
+# previews), or POSTs to one (outgoing webhooks), with guards
 # against server-side request forgery:
 #
 # - only http and https on their default ports, no credentials in the URL

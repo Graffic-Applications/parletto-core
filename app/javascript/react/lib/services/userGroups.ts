@@ -7,7 +7,7 @@ export interface UserGroupInput {
   member_ids?: number[];
 }
 
-// User groups of the current organization (PCORE-223)
+// User groups of the current organization
 export const userGroupsService = {
   list: () =>
     api.get<{ success: true; user_groups: UserGroup[] }>("/api/v1/user_groups"),

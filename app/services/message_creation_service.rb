@@ -13,17 +13,17 @@ class MessageCreationService
       return message.tap { |m| m.errors.add(:base, "You don't have access to this channel.") }
     end
 
-    # A revoked bot's DM (PCORE-296) takes no new messages
+    # A revoked bot's DM takes no new messages
     if channel.read_only?
       return message.tap { |m| m.errors.add(:base, :read_only, message: Channel::READ_ONLY_ERROR) }
     end
 
-    # Nor does any other archived channel (PCORE-375), until it is unarchived
+    # Nor does any other archived channel, until it is unarchived
     if channel.archived?
       return message.tap { |m| m.errors.add(:base, :archived, message: Channel::ARCHIVED_ERROR) }
     end
 
-    # Announcement channels (PCORE-248): check forbidden? for a 403
+    # Announcement channels: check forbidden? for a 403
     if enforce_posting_restriction && !channel.postable_by?(user)
       return message.tap { |m| m.errors.add(:base, :only_owners_can_post, message: Channel::ONLY_OWNERS_CAN_POST_ERROR) }
     end

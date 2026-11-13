@@ -1,5 +1,5 @@
 /**
- * PCORE-204: the read state for the "New messages" divider is taken from a
+ * The read state for the "New messages" divider is taken from a
  * channel response fetched while the channel is open, before it is marked
  * read, and stays the same until another channel is opened.
  */

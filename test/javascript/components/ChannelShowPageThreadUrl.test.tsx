@@ -1,5 +1,5 @@
 /**
- * Tests for opening the thread panel from a thread URL (PCORE-46: a hard
+ * Tests for opening the thread panel from a thread URL (a hard
  * reload on /channels/:id/threads/:rootId left the panel closed because the
  * page tried to open the thread before the message list had mounted).
  */

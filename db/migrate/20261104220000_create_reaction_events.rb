@@ -1,6 +1,6 @@
 class CreateReactionEvents < ActiveRecord::Migration[8.1]
   def change
-    # Reactions added to and removed from a bot's messages (PCORE-338), for
+    # Reactions added to and removed from a bot's messages, for
     # the bot event feed. Removing a reaction deletes its row, so the feed
     # can't read removals from reactions. Rows are never updated; the id is
     # the feed's cursor.

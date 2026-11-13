@@ -1,4 +1,4 @@
-# Web Push without a network (PCORE-286): SafeHttpFetcher.post is stubbed to
+# Web Push without a network: SafeHttpFetcher.post is stubbed to
 # record each push and answer with a canned status, and a subscription's key
 # pair is kept so the test can decrypt what was sent to it, as the browser
 # would.

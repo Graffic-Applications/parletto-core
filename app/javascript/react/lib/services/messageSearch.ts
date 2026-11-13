@@ -14,7 +14,7 @@ export interface MessageSearchResult {
   user: { id: number; name: string };
 }
 
-// The filters the server found in the query (PCORE-200, PCORE-205). A channel
+// The filters the server found in the query. A channel
 // that matches none of the user's channels has a null id. `dm` is the name
 // from `in:@name`; dates are YYYY-MM-DD.
 export interface MessageSearchFilters {

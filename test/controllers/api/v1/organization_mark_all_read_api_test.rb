@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-207: one action clears every unread channel, DM and thread badge the
+# One action clears every unread channel, DM and thread badge the
 # current user has in an organization.
 class Api::V1::OrganizationMarkAllReadApiTest < ActionDispatch::IntegrationTest
   def setup

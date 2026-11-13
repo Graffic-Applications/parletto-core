@@ -1,5 +1,5 @@
 # PeopleController renders the People page of the React SPA.
-# Data is fetched via Api::V1::PeopleController (PCORE-255).
+# Data is fetched via Api::V1::PeopleController.
 class PeopleController < ApplicationController
   before_action :require_login
   before_action :require_organization

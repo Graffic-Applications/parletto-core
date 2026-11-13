@@ -78,7 +78,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onMarkUnread,
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
-  // The organization's own emoji, in a "Custom" group (PCORE-239)
+  // The organization's own emoji, in a "Custom" group
   const customEmojiPicker = useCustomEmojiPicker();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);

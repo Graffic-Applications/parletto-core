@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Web Push on the current device (PCORE-285), from Settings →
+    # Web Push on the current device, from Settings →
     # Notifications. The browser subscribes with the VAPID public key, then
     # sends its PushSubscription here. People only: a bot token is a 403.
     class PushSubscriptionsController < BaseController
@@ -39,7 +39,7 @@ module Api
         render json: { success: true }
       end
 
-      # POST with push_subscription: { endpoint } (PCORE-301): sends one test
+      # POST with push_subscription: { endpoint }: sends one test
       # notification to this device, so its person can see the whole path
       # (permission, service worker, push service, encryption) work. Only a
       # subscription of the current user made in the current session; the

@@ -1,5 +1,5 @@
 /**
- * PCORE-221: the star toggle in the channel header.
+ * The star toggle in the channel header.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

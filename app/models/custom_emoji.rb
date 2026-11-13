@@ -1,4 +1,4 @@
-# An organization's own emoji (PCORE-239), like :shipit:. Owners, shown as
+# An organization's own emoji, like :shipit:. Owners, shown as
 # admins, add and delete them in Organization Settings; any member can type
 # :name: in a message or react with it. The image is stored under
 # organizations/:id/icons/, so it is served to members only, the way the

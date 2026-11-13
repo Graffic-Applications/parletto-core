@@ -35,7 +35,7 @@ export const messagesService = {
 
   // The newest page of a thread's replies, the page before beforeId, or (for
   // a message link) everything from just before the reply `around` onwards.
-  // afterId: the replies after that one, oldest first (PCORE-348)
+  // afterId: the replies after that one, oldest first
   thread: (
     channelId: number,
     messageId: number,
@@ -78,21 +78,20 @@ export const messagesService = {
       `/api/v1/channels/${channelId}/messages/${messageId}/mark_read`
     ),
 
-  // "Mark unread" from a channel message on (PCORE-225)
+  // "Mark unread" from a channel message on
   markUnread: (channelId: number, messageId: number) =>
     api.post<{ success: true; unread_count: number; last_read_at: string }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/mark_unread`
     ),
 
   // Forward to a channel or DM the user is in, with an optional comment
-  // (PCORE-222)
   forward: (messageId: number, channelId: number, comment: string) =>
     api.post<{ success: true; message: Message }>(
       `/api/v1/messages/${messageId}/forward`,
       { channel_id: channelId, comment }
     ),
 
-  // With muted, sets that state rather than toggling (PCORE-416)
+  // With muted, sets that state rather than toggling
   toggleThreadMute: (channelId: number, messageId: number, muted?: boolean) =>
     api.patch<{ success: true; muted: boolean }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/thread/mute`,

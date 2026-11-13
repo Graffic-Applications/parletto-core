@@ -9,7 +9,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # PCORE-279: the web app lands a device signed out elsewhere here
+  # The web app lands a device signed out elsewhere here
   test "new with signed_out shows the notice once" do
     get login_path(signed_out: 1)
 
@@ -51,7 +51,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_empty cookies[:session_id]
   end
 
-  # --- Per-account rate limit (PCORE-280) ----------------------------------------
+  # --- Per-account rate limit ----------------------------------------
 
   test "the 11th attempt at one account from a new IP is refused" do
     with_rate_limit_store do

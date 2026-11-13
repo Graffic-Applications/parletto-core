@@ -12,7 +12,7 @@ import { KeyboardShortcutsDialog } from "../components/dialogs/KeyboardShortcuts
 const KeyboardShortcutsContext = createContext<() => void>(() => {});
 
 /**
- * The "Keyboard shortcuts" dialog (PCORE-226). It sits above every route, as
+ * The "Keyboard shortcuts" dialog. It sits above every route, as
  * user settings render outside Layout and link to it too. The keys only work
  * once signed in.
  */

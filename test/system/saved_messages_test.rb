@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-206: save a message from its menu, find it under Saved in the sidebar,
+# Save a message from its menu, find it under Saved in the sidebar,
 # open it from there, and unsave it.
 class SavedMessagesSystemTest < ApplicationSystemTestCase
   def setup

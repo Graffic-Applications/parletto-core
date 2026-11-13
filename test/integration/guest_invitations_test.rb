@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-264: an owner invites someone straight in as a guest to chosen
+# An owner invites someone straight in as a guest to chosen
 # channels, so they never join as a full member: no General, no default
 # channels, and no preview of the other public channels.
 class GuestInvitationsTest < ActionDispatch::IntegrationTest

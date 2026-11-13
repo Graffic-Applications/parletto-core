@@ -1,5 +1,5 @@
 /**
- * PCORE-257: dm_members sends other people's emails to organization owners
+ * dm_members sends other people's emails to organization owners
  * only. A member's picker gets names alone and searches by name; an owner's
  * still matches and shows emails.
  */

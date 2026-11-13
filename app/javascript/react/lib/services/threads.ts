@@ -7,7 +7,7 @@ export interface ThreadMessage {
   user: { id: number | null; name: string };
 }
 
-// A thread the user started or replied to (PCORE-234)
+// A thread the user started or replied to
 export interface ThreadSummary {
   // The root message's id
   id: number;

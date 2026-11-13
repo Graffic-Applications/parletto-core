@@ -1,5 +1,5 @@
 /**
- * PCORE-129: the mentions page shows the newest 50 and a "Load older" button
+ * The mentions page shows the newest 50 and a "Load older" button
  * that fetches the next page with the `before` cursor until the list is exhausted.
  */
 import { act } from "react";

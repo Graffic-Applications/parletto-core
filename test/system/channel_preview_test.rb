@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-258: a public channel the user hasn't joined opens as a read-only
+# A public channel the user hasn't joined opens as a read-only
 # preview from the channel browser, with a Join bar where the composer goes.
 # Joining swaps in the composer without a reload.
 class ChannelPreviewTest < ApplicationSystemTestCase

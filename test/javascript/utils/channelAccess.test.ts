@@ -1,5 +1,5 @@
 /**
- * PCORE-91: 404s from channel-scoped requests (the API's answer for
+ * 404s from channel-scoped requests (the API's answer for
  * non-members of private channels and DMs) are reported to the channel page.
  */
 import { ApiError } from "../../../app/javascript/react/lib/api";
