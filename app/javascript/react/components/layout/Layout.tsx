@@ -628,7 +628,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // Wait for organizations to load before checking currentOrganization
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="h-full flex items-center justify-center">
         <div className="text-gray-600">Loading...</div>
       </div>
     );
@@ -662,7 +662,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col md:flex-row">
+    <div className="h-full flex flex-col md:flex-row">
       <OrganizationsSidebar
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined

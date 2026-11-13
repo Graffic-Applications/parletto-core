@@ -93,15 +93,15 @@ export const OnboardingCreateOrganizationPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="h-screen flex-1 flex items-center justify-center p-8 bg-gray-50">
+      <div className="h-full flex-1 flex items-center justify-center p-8 bg-gray-50">
         <div className="text-gray-600">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex-1 flex items-center justify-center p-8 bg-gray-50">
-      <div className="w-full max-w-md">
+    <div className="h-full flex-1 flex overflow-y-auto p-8 bg-gray-50">
+      <div className="w-full max-w-md m-auto">
         <div className="bg-white rounded-lg shadow-sm overflow-hidden border border-gray-200">
           <div className="bg-white text-gray-900 p-6 text-center border-b border-gray-200">
             <img

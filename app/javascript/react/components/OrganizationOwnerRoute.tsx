@@ -66,7 +66,7 @@ export const OrganizationOwnerRoute: React.FC<OrganizationOwnerRouteProps> = ({
 
   if (loading || isOwner === null) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="h-full flex items-center justify-center">
         <div className="text-gray-600">Loading...</div>
       </div>
     );
