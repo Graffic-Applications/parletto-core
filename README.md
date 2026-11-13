@@ -87,6 +87,8 @@ The `Dockerfile` builds a production image. The image runs Rails behind [Thruste
 
 ### Quick start with Docker Compose
 
+There are two ways to get the image: pull the prebuilt one, as below, or [build it from source](#build-the-image-from-source) in a clone of this repository, which needs no registry access and works on any architecture.
+
 A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Fetch both from the release tag, so they match the image:
 
 ```bash
@@ -109,7 +111,11 @@ This runs the `latest` image, which is the newest release (v0.1.2). To stay on a
 
 > **Release or `main`?** This README is from `main`, which has features that v0.1.2 does not have yet: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Sections that describe them are marked **Not in v0.1.2**. The v0.1.2 image ignores those variables without any warning and does not have the command. To use them before the next release, build from source on `main` as shown below. To read the docs for exactly the version you run, open the [README at that tag](https://github.com/grafficmedia/parletto-core/blob/v0.1.2/README.md).
 
-To build from source instead (for example on an arm64 host, or to get the features that are on `main` but not yet released), create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
+If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image, or with `failed to read dockerfile`, build from source instead.
+
+#### Build the image from source
+
+Build from source on an arm64 host, when the prebuilt image can't be pulled, or to get the features that are on `main` but not yet released. Create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
 
 ```bash
 git clone https://github.com/grafficmedia/parletto-core.git
@@ -121,7 +127,9 @@ docker compose up -d --build
 
 The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` in that install's `.env` (for example `parletto-core:staging`) so its builds get their own tag. **Not in v0.1.2:** the v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
-Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
+#### Open it and sign up
+
+These steps are the same for the prebuilt image and a source build. Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
 
 Open http://localhost:3000 (or the `PARLETTO_PORT` you chose) and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
 
@@ -354,7 +362,7 @@ docker run -d --name parletto --restart unless-stopped \
   parletto
 ```
 
-Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
+Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails, delivers reminders and "Send later" messages and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
 
 Open `https://chat.example.com` and sign up. A fresh production database has no accounts. The demo users exist only in development.
 
@@ -381,7 +389,7 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `SECRET_KEY_BASE` | Without credentials | Signs sessions and cookies, and (without `active_record_encryption` credentials) derives the key that encrypts two-factor sign-in secrets. It overrides `secret_key_base` in the credentials. Keep it stable, because changing it signs everyone out and members with two-factor sign-in on must use a recovery code and set it up again. |
 | `DISABLE_SSL` | No | Set to `true` to stop forcing HTTPS. Use it only for a trial on http://localhost or behind a proxy that serves the app over plain HTTP. |
 | `TLS_DOMAIN` | Recommended | Domain(s) Thruster gets a Let's Encrypt certificate for. Leave it unset if a reverse proxy in front of the container terminates TLS. |
-| `SOLID_QUEUE_IN_PUMA` | Yes, or run `bin/jobs` | Set to `true` to run the job runner inside the web process, as `docker-compose.yml` already does. Otherwise run `bin/jobs` in a second container with the same volume. Without a job runner, polls never close or post results, link previews never appear, password-reset emails are not sent, and abandoned uploads are never deleted. See [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required). |
+| `SOLID_QUEUE_IN_PUMA` | Yes, or run `bin/jobs` | Set to `true` to run the job runner inside the web process, as `docker-compose.yml` already does. Otherwise run `bin/jobs` in a second container with the same volume. Without a job runner, polls never close or post results, link previews never appear, password-reset emails are not sent, reminders and "Send later" messages never arrive, and abandoned uploads are never deleted. See [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required). |
 | `ACTION_MAILER_HOST` | For email | Host used in links in invitation and password-reset emails. Defaults to `example.com`. |
 | `SMTP_ADDRESS` | For email | **Not in v0.1.2** (on v0.1.2, use the `smtp` credentials). SMTP server, for example `smtp.example.com`. Without it (or an `smtp` section in the credentials), no email is sent. |
 | `SMTP_PORT` | No | **Not in v0.1.2.** Defaults to `587`. STARTTLS is used when the server offers it. |

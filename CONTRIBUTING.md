@@ -221,7 +221,7 @@ Maintainers cut releases from `main`. Versions follow [Semantic Versioning](http
    bin/compose-smoke
    ```
 
-   It builds the image from the checkout with `docker-compose.yml`, starts it as its own Compose project on a free port, waits for `/up`, then signs up the first user, creates an organization, posts a message and sends an invitation with no SMTP configured. It ends with `PASS` and removes its own containers, volume and image, and nothing else. It does not run in CI. Do not tag if it fails.
+   It builds the image from the checkout with `docker-compose.yml`, starts it as its own Compose project on a free port, waits for `/up`, then signs up the first user, creates an organization, posts a message and sends an invitation with no SMTP configured, resets the owner's password with `bin/rails parletto:reset_password` and logs in with the new one, and requires `bin/rails parletto:doctor` to pass. It ends with `PASS` and removes its own containers, volume and image, and nothing else. It does not run in CI. Do not tag if it fails.
 3. **Tag the merge commit on `main` and push the tag:**
 
    ```bash
