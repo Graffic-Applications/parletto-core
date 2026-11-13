@@ -73,6 +73,18 @@ class ComposerFocusTest < ApplicationSystemTestCase
     # switcher does not open
     assert_selector ".trix-dialog--link[data-trix-active]", visible: :all
     assert_current_path organization_organization_channel_path(@organization, @general)
+
+    # The app's link popover opens with the selection as the link text,
+    # ready for the URL
+    within "[data-trix-link-popover]" do
+      assert_field "Link text", with: "docs"
+      assert_selector "input#trix-link-url:focus"
+    end
+    page.send_keys("example.com")
+    click_button "Add Link"
+
+    assert_no_selector "[data-trix-link-popover]"
+    assert_selector "#{COMPOSER} a[href='https://example.com']", text: "docs"
   end
 
   test "an open thread keeps the focus in its reply composer" do
