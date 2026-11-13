@@ -216,6 +216,127 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_empty search("draft")
   end
 
+  def sqlite?
+    Message.connection.adapter_name == "SQLite"
+  end
+
+  # Ids the messages_fts trigram index matches for +term+ (SQLite only)
+  def fts_ids(term)
+    Message.connection.select_values(
+      Message.sanitize_sql([ "SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?", %("#{term}") ])
+    )
+  end
+
+  def assert_fts_intact
+    Message.connection.execute("INSERT INTO messages_fts(messages_fts, rank) VALUES ('integrity-check', 1)")
+  end
+
+  test "edits move the message in the search index" do
+    message = send_message(@channel, "first draft of the plan")
+    message.update!(content: "<div>final version</div>")
+
+    assert_empty search("draft")
+    assert_equal [ message ], search("FINAL").to_a
+    next unless sqlite?
+
+    assert_empty fts_ids("draft")
+    assert_equal [ message.id ], fts_ids("final")
+    assert_fts_intact
+  end
+
+  test "a hard delete leaves the search index" do
+    message = send_message(@channel, "short lived announcement")
+    message.destroy!
+
+    assert_empty search("announcement")
+    next unless sqlite?
+
+    assert_empty fts_ids("announcement")
+    assert_fts_intact
+  end
+
+  test "terms of 3 or more characters use the trigram index, shorter ones a plain scan" do
+    ok = send_message(@channel, "OK, shipping")
+    send_message(@channel, "nothing here")
+
+    assert_equal [ ok ], search("ok").to_a
+    assert_equal [ ok ], search("k,").to_a
+    assert_equal [ ok ], search("ok,").to_a
+    next unless sqlite?
+
+    assert_no_match(/messages_fts/, search("ok").to_sql)
+    assert_match(/messages_fts/, search("ok,").to_sql)
+  end
+
+  test "channel_id narrows to that channel, among the user's own" do
+    other_channel = create_channel("search-also-mine")
+    ChannelMembership.create!(user: @user, channel: other_channel)
+    hit = send_message(@channel, "deploy here")
+    send_message(other_channel, "deploy there")
+    secret = Channel.create!(name: "search-secret-id", organization: @organization, kind: :private_channel, created_by: @other)
+    send_message(secret, "deploy secret")
+
+    assert_equal [ hit ], Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id).to_a
+    assert_empty Message.search("deploy", user: @user, organization: @organization, channel_id: secret.id)
+  end
+
+  test "a narrowed search skips the index for a term with many matches" do
+    hit = send_message(@channel, "deploy here")
+    narrowed = -> { Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id) }
+    by_name = -> { Message.search("deploy", user: @user, organization: @organization, channel_name: "search-mine") }
+
+    # SQLite filters by messages_fts; PostgreSQL's index needs lower(plain_text) as is
+    uses_index = ->(relation) { relation.to_sql.match?(sqlite? ? /messages_fts/ : /LOWER\(messages\.plain_text\) LIKE/) }
+
+    assert_equal 1, Message.text_index_matches("DEPLOY", limit: 5)
+    assert uses_index.(narrowed.call)
+    Message.stub(:text_index_matches, Message::COMMON_TERM_MATCHES) do
+      assert_not uses_index.(narrowed.call)
+      assert_not uses_index.(by_name.call)
+      assert uses_index.(search("deploy"))
+      assert_equal [ hit ], narrowed.call.to_a
+    end
+  end
+
+  test "the search index builds from existing messages, and building it again changes nothing" do
+    message = send_message(@channel, "written before the index")
+    connection = Message.connection
+    Message::TextSearchIndex.drop(connection)
+    Message::TextSearchIndex.create(connection)
+    Message::TextSearchIndex.create(connection)
+
+    assert_equal [ message ], search("before the").to_a
+    if sqlite?
+      assert_equal [ message.id ], fts_ids("before the")
+      assert_fts_intact
+    end
+  end
+
+  test "channel ids go into the search SQL as literals" do
+    assert_match(/"messages"\."channel_id" (= |IN \(|IN \([\d, ]*, )#{@channel.id}\b/, search("deploy").to_sql)
+  end
+
+  test "quotes and FTS syntax in a term match literally" do
+    quoted = send_message(@channel, %(she said "ship it" and it's done))
+    send_message(@channel, "ship it now OR NEVER")
+
+    assert_equal [ quoted ], search(%("ship it")).to_a
+    assert_equal [ quoted ], search("it's").to_a
+    assert_empty search("ship OR now")
+    assert_empty search("ship*")
+    assert_empty search("%_%")
+  end
+
+  test "case folding stays the database's LOWER, not the index's" do
+    send_message(@channel, "Éclair for everyone")
+
+    assert_equal 1, search("éclair").count unless sqlite?
+    # SQLite's LOWER folds ASCII only, as before the index; the trigram index
+    # folds É too, so it narrows to this message and the LIKE leaves it out
+    assert_empty search("éclair") if sqlite?
+    assert_equal 1, search("Éclair").count
+  end
+
   test "the migration backfills plain text from the rich text body" do
     require Rails.root.join("db/migrate/20261023170000_add_plain_text_to_messages")
     message = send_message(@channel, "backfill <i>me</i>")

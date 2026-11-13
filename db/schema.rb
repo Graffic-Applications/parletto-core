@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_13_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_13_160000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -574,4 +574,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_150000) do
   add_foreign_key "user_group_memberships", "users"
   add_foreign_key "user_groups", "organizations"
   add_foreign_key "users", "organizations", column: "last_organization_id", on_delete: :nullify
+
+  # Message search's index: an FTS5 table and triggers on SQLite, pg_trgm on PostgreSQL
+  Message::TextSearchIndex.create(connection)
 end
