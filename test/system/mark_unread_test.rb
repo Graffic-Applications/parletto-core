@@ -46,8 +46,7 @@ class MarkUnreadSystemTest < ApplicationSystemTestCase
     within(channel_link) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
 
     middle = find("#messages [data-message-id='#{@messages[2].id}']")
-    middle.hover
-    within(middle) { find("button[aria-label='Mark unread']").click }
+    choose_message_action(middle, "Mark unread")
 
     # Lines 3, 4 and 5 are unread again
     assert_badge 3

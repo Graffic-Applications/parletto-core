@@ -1,5 +1,5 @@
 /**
- * PCORE-416: the thread bell in the hover bar and the phone sheet showed
+ * PCORE-416: the thread bell in the hover bar (under More since PCORE-415) and the phone sheet showed
  * "off" for every channel message, since the list never had the viewer's
  * thread state, so the first click on a followed thread muted it. The
  * server now sends thread_participation_muted (null: not in the thread,
@@ -60,8 +60,16 @@ describe("Thread bell", () => {
     });
   };
 
-  const hoverBell = () =>
-    container.querySelector<HTMLButtonElement>('button[title^="Thread Notifications"]')!;
+  // The bell is an item in the hover bar's More menu (PCORE-415)
+  const hoverBell = async () => {
+    if (!document.querySelector("[role=menu]")) {
+      await click(container.querySelector<HTMLButtonElement>("button[aria-label='More actions']")!);
+    }
+    return Array.from(document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")).find((b) =>
+      /thread notifications/i.test(b.textContent || "")
+    )!;
+  };
+  const hoverBellLabel = async () => (await hoverBell()).textContent;
 
   const sheetBell = () =>
     Array.from(document.querySelectorAll("button")).find((b) =>
@@ -93,43 +101,43 @@ describe("Thread bell", () => {
     it("shows a followed thread as on, and one click mutes it", async () => {
       render(<Message message={message({ thread_participation_muted: false })} currentUserId={1} />);
 
-      expect(hoverBell().title).toBe("Thread Notifications On");
-      await click(hoverBell());
+      expect(await hoverBellLabel()).toBe("Turn off thread notifications");
+      await click(await hoverBell());
 
       expect(toggleThreadMute).toHaveBeenCalledTimes(1);
       expect(toggleThreadMute).toHaveBeenCalledWith(3, 12, true);
-      expect(hoverBell().title).toBe("Thread Notifications Off");
+      expect(await hoverBellLabel()).toBe("Turn on thread notifications");
     });
 
     it("shows a thread the viewer isn't in as off, and one click follows it", async () => {
       render(<Message message={message({ thread_participation_muted: null })} currentUserId={1} />);
 
-      expect(hoverBell().title).toBe("Thread Notifications Off");
-      await click(hoverBell());
+      expect(await hoverBellLabel()).toBe("Turn on thread notifications");
+      await click(await hoverBell());
 
       expect(toggleThreadMute).toHaveBeenCalledWith(3, 12, false);
-      expect(hoverBell().title).toBe("Thread Notifications On");
+      expect(await hoverBellLabel()).toBe("Turn off thread notifications");
     });
 
     it("shows a muted thread as off, and one click unmutes it", async () => {
       render(<Message message={message({ thread_participation_muted: true })} currentUserId={1} />);
 
-      expect(hoverBell().title).toBe("Thread Notifications Off");
-      await click(hoverBell());
+      expect(await hoverBellLabel()).toBe("Turn on thread notifications");
+      await click(await hoverBell());
 
       expect(toggleThreadMute).toHaveBeenCalledWith(3, 12, false);
-      expect(hoverBell().title).toBe("Thread Notifications On");
+      expect(await hoverBellLabel()).toBe("Turn off thread notifications");
     });
 
     it("doesn't guess an unknown state: the server toggles and its answer shows", async () => {
       toggleThreadMute.mockResolvedValue({ success: true, muted: true });
       render(<Message message={message()} currentUserId={1} />);
 
-      expect(hoverBell().title).toBe("Thread Notifications");
-      await click(hoverBell());
+      expect(await hoverBellLabel()).toBe("Thread notifications");
+      await click(await hoverBell());
 
       expect(toggleThreadMute).toHaveBeenCalledWith(3, 12, undefined);
-      expect(hoverBell().title).toBe("Thread Notifications Off");
+      expect(await hoverBellLabel()).toBe("Turn on thread notifications");
     });
 
     it("goes back to what it showed when the request fails", async () => {
@@ -137,9 +145,9 @@ describe("Thread bell", () => {
       toggleThreadMute.mockRejectedValue(new Error("offline"));
       render(<Message message={message({ thread_participation_muted: false })} currentUserId={1} />);
 
-      await click(hoverBell());
+      await click(await hoverBell());
 
-      expect(hoverBell().title).toBe("Thread Notifications On");
+      expect(await hoverBellLabel()).toBe("Turn off thread notifications");
     });
   });
 
