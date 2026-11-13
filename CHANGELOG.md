@@ -201,6 +201,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - The unused `POST /api/v1/organizations/:organization_id/files`, `GET .../files/download` and `DELETE .../files/:id` endpoints. Files uploaded through them got a random storage key outside `organizations/:id/files/`, so they could never be downloaded or deleted again. The composer uploads, downloads and removes files through `/organizations/:organization_id/files`, which is unchanged.
 - `GET /organizations/:organization_id/files/download` no longer takes an `sgid=` parameter. Nothing generated an sgid it could resolve, so it always answered 404. Look files up with `key=`.
+- `config/credentials/development.yml.enc` and the `action_text:test_url_migration` rake task (PCORE-401). The repository now ships no encrypted credentials: development and the tests run with empty credentials, and `.gitignore` covers `config/credentials.yml.enc` and `config/credentials/*.yml.enc` so a contributor's own file stays local (README "Set up and start"). The rake task was a one-off dry run for the December 2025 attachment URL migration, and its sample input was a real (long expired) R2 presigned URL. Pro: the merge deletes pro's `config/credentials/development.yml.enc` too, unless pro keeps it (`git checkout HEAD^1 -- config/credentials/development.yml.enc` in the merge); pro's tracked `production.yml.enc` is unaffected, because `.gitignore` doesn't untrack files. No migration, no route, the JS bundle is unchanged.
 
 ### Security
 

@@ -57,6 +57,8 @@ Open **http://localhost:3000** and sign in with a seeded account: `alice@example
 
 In development, uploads are stored on local disk and served by the app, so avatars, organization icons and attachments display without any extra setup. Background jobs (link previews, poll closes) run inside the web process with Active Job's in-memory `async` adapter, so there is no separate job runner to start. Jobs still waiting when you stop `bin/dev` are dropped. Emails such as password resets and invitations are not sent: each one is written to a file in `tmp/mail/`, named after the recipient, so you can open the reset link from there.
 
+Development needs no credentials file or key. The repository ships none, and without `config/credentials/development.yml.enc` the app reads empty credentials and uses the defaults above. To try R2 storage, SMTP or a tunnel host locally, run `bin/rails credentials:edit --environment development` and add the keys you need from `config/credentials.example.yml`. That creates `config/credentials/development.yml.enc` and `config/credentials/development.key`, which `.gitignore` keeps out of commits.
+
 > If `localhost.pem` and `localhost-key.pem` exist in the project root, Puma serves HTTPS on port 3000 instead. This is only needed for the CDN signed-cookie flow. See [DEPLOYMENT.md](DEPLOYMENT.md#local-https-and-cloudflare-tunnel-optional).
 
 ### Everyday commands
