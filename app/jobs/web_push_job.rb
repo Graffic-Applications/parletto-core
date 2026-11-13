@@ -3,6 +3,9 @@
 #
 # - the other members of a DM, unless they set it to "Only mentions" or
 #   muted it
+# - for a new message in a channel (PCORE-411), from a person or a bot, the
+#   members whose notification level is "All messages", as the in-app
+#   notification does. Not for a thread reply, which goes by the thread.
 # - everyone with a Mention of it: an @name, @channel/@here, a user group or
 #   one of their notification keywords. MentionParserService already left
 #   out the members who muted the channel (bar a direct @name, which gets
@@ -34,11 +37,10 @@ class WebPushJob < ApplicationJob
 
   BODY_LENGTH = 140
 
-  # Enqueues the job for a message that may notify someone. Never raises
-  # into message creation.
+  # Enqueues the job for a new message: any of them may notify someone, now
+  # that a plain one goes to the members on "All messages". Never raises into
+  # message creation.
   def self.enqueue_for(message)
-    return unless message.channel.dm? || message.thread_root_id || message.mentions.exists?
-
     perform_later(message)
   rescue StandardError => e
     Rails.logger.error("WebPushJob: not enqueued for message #{message.id}: #{e.class}: #{e.message}")
@@ -67,7 +69,11 @@ class WebPushJob < ApplicationJob
     mentioned_ids = message.mentions.pluck(:user_id).to_set
     participant_ids = ThreadParticipants.ids(message)
     candidate_ids = mentioned_ids.to_a | participant_ids.to_a
-    candidate_ids |= channel.channel_memberships.pluck(:user_id) if channel.dm?
+    if channel.dm?
+      candidate_ids |= channel.channel_memberships.pluck(:user_id)
+    elsif !message.thread_root_id
+      candidate_ids |= channel.channel_memberships.where(notification_level: "all").pluck(:user_id)
+    end
     candidate_ids -= [ message.author.id ] if message.author
 
     memberships = channel.channel_memberships.where(user_id: candidate_ids).index_by(&:user_id)
