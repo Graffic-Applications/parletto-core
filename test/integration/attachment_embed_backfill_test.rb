@@ -2,7 +2,7 @@ require "test_helper"
 
 # Messages posted before the composer sent attachable sgids hold their
 # files as remote images with no embed. The backfill links them to their blobs.
-class AttachmentEmbedBackfillTest < ActiveSupport::TestCase
+class AttachmentEmbedBackfillTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
     @user = create_user("backfill-author@example.com", "Backfill Author")
