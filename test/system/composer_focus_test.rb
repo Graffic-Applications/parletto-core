@@ -65,8 +65,7 @@ class ComposerFocusTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @general)
     assert_selector "#{COMPOSER}:focus"
     page.send_keys("docs")
-    assert_selector COMPOSER, text: "docs"
-    page.execute_script("document.querySelector(arguments[0]).editor.setSelectedRange([0, 4])", COMPOSER)
+    select_composer_text("docs")
 
     page.send_keys([ trix_modifier, "k" ])
 
@@ -97,6 +96,24 @@ class ComposerFocusTest < ApplicationSystemTestCase
   end
 
   private
+
+  # Select all of the composer's text. Trix renders the last keystrokes a
+  # little later and puts the caret back at the end, so the selection is
+  # retried until it holds after a pause
+  def select_composer_text(text)
+    whole = [ 0, text.length ]
+    page.document.synchronize do
+      page.execute_script(<<~JS, COMPOSER, text)
+        const editor = document.querySelector(arguments[0]).editor;
+        if (editor.getDocument().toString().trim() === arguments[1]) {
+          editor.setSelectedRange([0, arguments[1].length]);
+        }
+      JS
+      sleep 0.2
+      range = page.evaluate_script("document.querySelector(arguments[0]).editor.getSelectedRange()", COMPOSER)
+      raise Capybara::ExpectationNotMet, "composer selection is #{range.inspect}" unless range == whole
+    end
+  end
 
   # Trix reads Cmd on macOS and Ctrl elsewhere; the switcher takes either
   def trix_modifier
