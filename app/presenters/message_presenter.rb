@@ -23,6 +23,8 @@ class MessagePresenter
   #   include, and who must be able to read a forwarded message to see its card
   # @option options [Hash] :thread_summaries Message.thread_summaries of the
   #   page, so a bot viewer's reply counts take no query per message
+  # @option options [Hash] :thread_mutes ThreadParticipation.muted_by_root
+  #   for the viewer; with it, a root message has thread_participation_muted
   def initialize(message, organization:, **options)
     @message = message
     @organization = organization
@@ -50,6 +52,11 @@ class MessagePresenter
     result.merge!(thread_summary) if viewer&.bot?
     # The files in the message (PCORE-345), with where the bot downloads them
     result[:attachments] = attachments_attributes if viewer&.bot?
+    # The viewer's thread bell (PCORE-416): muted or not, nil when they
+    # aren't in the thread, which the server counts as muted
+    if options.key?(:thread_mutes) && message.thread_root_id.nil?
+      result[:thread_participation_muted] = options[:thread_mutes][message.id]
+    end
     result
   end
 

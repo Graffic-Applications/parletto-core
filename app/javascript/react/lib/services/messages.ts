@@ -92,9 +92,11 @@ export const messagesService = {
       { channel_id: channelId, comment }
     ),
 
-  toggleThreadMute: (channelId: number, messageId: number) =>
+  // With muted, sets that state rather than toggling (PCORE-416)
+  toggleThreadMute: (channelId: number, messageId: number, muted?: boolean) =>
     api.patch<{ success: true; muted: boolean }>(
-      `/api/v1/channels/${channelId}/messages/${messageId}/thread/mute`
+      `/api/v1/channels/${channelId}/messages/${messageId}/thread/mute`,
+      muted === undefined ? undefined : { muted }
     ),
 
   editHistory: (channelId: number, messageId: number) =>

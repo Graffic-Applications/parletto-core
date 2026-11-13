@@ -33,6 +33,7 @@ import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
+import { useThreadMute } from "../../lib/hooks/useThreadMute";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -67,7 +68,11 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(threadParticipationMuted ?? true);
+  const { isMuted, toggleThreadMute } = useThreadMute(
+    message,
+    threadParticipationMuted,
+    onThreadMuteChange
+  );
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
@@ -123,28 +128,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   // Toggle thread mute
   const handleToggleThreadMute = async () => {
     if (!isRootMessage || inThreadPanel) return;
-
-    // Optimistically update the state immediately
-    const newMutedState = !isMuted;
-    setIsMuted(newMutedState);
-    onThreadMuteChange?.(newMutedState);
-
-    try {
-      const response = await messagesService.toggleThreadMute(
-        message.channel_id,
-        message.id
-      );
-      // Sync with server response in case it differs
-      setIsMuted(response.muted);
-      onThreadMuteChange?.(response.muted);
-    } catch (error) {
-      if (!reportChannelNotFound(error, message.channel_id)) {
-        console.error("Failed to toggle thread mute:", error);
-      }
-      // Revert on error
-      setIsMuted(!newMutedState);
-      onThreadMuteChange?.(!newMutedState);
-    }
+    await toggleThreadMute();
   };
 
   // Open thread panel
@@ -152,13 +136,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     if (inThreadPanel) return;
     onViewThread?.(message.id);
   };
-
-  // Sync isMuted state with prop changes
-  useEffect(() => {
-    if (threadParticipationMuted !== undefined) {
-      setIsMuted(threadParticipationMuted);
-    }
-  }, [threadParticipationMuted]);
 
   // Handle emoji picker toggle
   const handleToggleEmojiPicker = (e: React.MouseEvent) => {
@@ -314,10 +291,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
             }}
             className="inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
             title={
-              isMuted ? "Thread Notifications Off" : "Thread Notifications On"
+              isMuted === undefined
+                ? "Thread Notifications"
+                : isMuted
+                  ? "Thread Notifications Off"
+                  : "Thread Notifications On"
             }
           >
-            {isMuted ? (
+            {isMuted === true ? (
               <BellOff className="w-4 h-4" />
             ) : (
               <Bell className="w-4 h-4" />
