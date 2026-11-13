@@ -1,6 +1,7 @@
 /**
  * PCORE-190: Ctrl/Cmd+K opens the channel search from anywhere, but leaves
- * the composer (Trix binds Cmd+K to "link") and open dialogs alone.
+ * open dialogs alone, and a composer with text selected (Trix binds Cmd+K
+ * to "link").
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -87,16 +88,39 @@ describe("useQuickSwitcherShortcut", () => {
     expect(seen.pathname).toBe("/organizations/7/channels/3");
   });
 
-  it("leaves Cmd+K to Trix inside the composer", () => {
+  // A composer whose selection runs from `start` to `end`
+  const composerText = (start: number, end: number) => {
     const editor = document.createElement("trix-editor");
+    Object.assign(editor, { editor: { getSelectedRange: () => [start, end] } });
     const inner = document.createElement("div");
     editor.appendChild(inner);
     document.body.appendChild(editor);
+    return { editor, inner };
+  };
+
+  it("leaves Cmd+K to Trix in a composer with text selected", () => {
+    const { editor, inner } = composerText(0, 5);
+    const trixKeydown = jest.fn();
+    editor.addEventListener("keydown", trixKeydown);
 
     const event = press({ metaKey: true }, inner);
 
     expect(event.defaultPrevented).toBe(false);
+    expect(trixKeydown).toHaveBeenCalled();
     expect(seen.pathname).toBe("/organizations/7/channels/3");
+  });
+
+  // PCORE-414: the composer has the focus once a channel opens
+  it("opens the switcher from a composer with just a caret, before Trix sees it", () => {
+    const { editor, inner } = composerText(3, 3);
+    const trixKeydown = jest.fn();
+    editor.addEventListener("keydown", trixKeydown);
+
+    const event = press({ metaKey: true }, inner);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(trixKeydown).not.toHaveBeenCalled();
+    expect(seen.pathname).toBe(SWITCHER);
   });
 
   it("focuses the search input when the switcher is already showing", () => {
