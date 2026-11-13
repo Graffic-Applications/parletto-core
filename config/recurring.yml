@@ -34,7 +34,7 @@ production:
     class: SendScheduledMessagesJob
     schedule: every minute
 
-  # Message retention (PCORE-249); only organizations whose owners picked a period
+  # Message retention; only organizations whose owners picked a period
   delete_expired_messages:
     class: DeleteExpiredMessagesJob
     schedule: at 4am every day
