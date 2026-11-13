@@ -220,6 +220,14 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal [ @ben_device.endpoint ], deliver { post("<div>Morning all</div>") }.map(&:url)
   end
 
+  # PCORE-413
+  test "a plain channel message pushes to a member on All messages whose only page is hidden" do
+    all_messages(@ana)
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>Morning all</div>") }.map(&:url)
+  end
+
   test "a plain channel message pushes nothing to its author, a paused member or one gone from the org" do
     all_messages(@ana, @ben)
     @ana.update!(notifications_paused_until: 1.hour.from_now)
