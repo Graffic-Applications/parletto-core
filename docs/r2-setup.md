@@ -204,7 +204,7 @@ Or configure a Worker route in the dashboard:
 
 ## How It Works
 
-1. **Cookie issuance**: When a user logs in, Rails issues a `parletto_assets` cookie via `POST /api/v1/auth/asset_token`. The cookie contains `{ user_id, org_ids[], exp }` signed with HMAC-SHA256.
+1. **Cookie issuance**: When a user logs in, Rails issues a `parletto_assets` cookie via `POST /api/v1/auth/asset_token`. The cookie contains `{ user_id, org_ids[], session_id, exp }` signed with HMAC-SHA256. Logout and account deletion delete it, and the file check in `/api/v1/auth/asset_access` refuses it once its session is signed out.
 
 2. **URL generation**: Rails generates static CDN URLs: `https://{cdn_host}/{key}`
 
