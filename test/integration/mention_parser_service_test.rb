@@ -1,6 +1,6 @@
 require "test_helper"
 
-class MentionParserServiceTest < ActiveSupport::TestCase
+class MentionParserServiceTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
     @user = create_user("mention-parser-author@example.com", "Parser Author")

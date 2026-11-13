@@ -2,7 +2,7 @@ require "test_helper"
 require "minitest/mock"
 
 # @channel and @here
-class MentionKeywordsTest < ActiveSupport::TestCase
+class MentionKeywordsTest < ActionDispatch::IntegrationTest
   include MessagesHelper
 
   setup do

@@ -2,7 +2,7 @@ require "test_helper"
 
 # An owner's export holds what they can read, and nothing from the
 # private channels and DMs they are not a member of.
-class OrganizationExportTest < ActiveSupport::TestCase
+class OrganizationExportTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
     @user = create_user("export-owner@example.com", "Export Owner")

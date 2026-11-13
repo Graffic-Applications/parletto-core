@@ -2,7 +2,7 @@ require "test_helper"
 require "minitest/mock"
 require "test_helpers/web_push_test_helper"
 
-class WebPushTest < ActiveSupport::TestCase
+class WebPushTest < ActionDispatch::IntegrationTest
   include WebPushTestHelper
 
   # RFC 8291, Appendix A

@@ -3,7 +3,7 @@ require "test_helper"
 # Photos and icons are stored without the "users/" or "organizations/" prefix
 # of their database key (the asset Worker reads them that way), so stock
 # Active Storage reads such as AnalyzeJob must still find the file.
-class ActiveStorageUploadServiceTest < ActiveSupport::TestCase
+class ActiveStorageUploadServiceTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   def setup

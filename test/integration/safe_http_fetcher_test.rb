@@ -2,7 +2,7 @@ require "test_helper"
 
 # No real network: DNS goes through a stub resolver and HTTP through fake
 # connections that serve canned responses.
-class SafeHttpFetcherTest < ActiveSupport::TestCase
+class SafeHttpFetcherTest < ActionDispatch::IntegrationTest
   class FakeResponse
     def initialize(code:, headers: {}, chunks: [])
       @code = code
