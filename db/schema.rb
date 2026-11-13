@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_13_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_13_160000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -574,4 +574,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_150000) do
   add_foreign_key "user_group_memberships", "users"
   add_foreign_key "user_groups", "organizations"
   add_foreign_key "users", "organizations", column: "last_organization_id", on_delete: :nullify
+
+  # Virtual tables defined in this database.
+  # Note that virtual tables may not work with other database engines. Be careful if changing database.
+  create_virtual_table "messages_fts", "fts5", ["plain_text", "content='messages'", "content_rowid='id'", "tokenize='trigram'"]
+
+  # Triggers defined in this database (config/initializers/sqlite_schema_triggers.rb).
+  execute <<~SQL
+    CREATE TRIGGER messages_fts_after_delete AFTER DELETE ON messages BEGIN
+      INSERT INTO messages_fts(messages_fts, rowid, plain_text) VALUES ('delete', old.id, old.plain_text);
+    END
+  SQL
+  execute <<~SQL
+    CREATE TRIGGER messages_fts_after_insert AFTER INSERT ON messages BEGIN
+      INSERT INTO messages_fts(rowid, plain_text) VALUES (new.id, new.plain_text);
+    END
+  SQL
+  execute <<~SQL
+    CREATE TRIGGER messages_fts_after_update AFTER UPDATE OF plain_text ON messages BEGIN
+      INSERT INTO messages_fts(messages_fts, rowid, plain_text) VALUES ('delete', old.id, old.plain_text);
+      INSERT INTO messages_fts(rowid, plain_text) VALUES (new.id, new.plain_text);
+    END
+  SQL
 end

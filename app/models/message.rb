@@ -131,8 +131,18 @@ class Message < ApplicationRecord
   # Case-insensitive substring match on the stored plain text. LIKE treats %
   # and _ as wildcards, so they are escaped to match literally. LOWER on both
   # sides, by the database, because PostgreSQL's LIKE is case-sensitive.
+  # PostgreSQL serves this LIKE from a pg_trgm index on lower(plain_text). On
+  # SQLite a leading-wildcard LIKE reads every row, so a term of 3 or more
+  # characters first narrows to the rows the messages_fts trigram index
+  # matches. Trigram matching folds case for all of Unicode, LOWER only for
+  # ASCII, so it finds a superset and the LIKE still decides (PCORE-438).
   scope :matching_text, ->(query) {
-    where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query.to_s)}%")
+    query = query.to_s
+    scope = where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query)}%")
+    next scope unless query.length >= 3 && connection.adapter_name == "SQLite"
+
+    phrase = %("#{query.gsub('"', '""')}")
+    scope.where("messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
   }
 
   SEARCH_LIMIT = 50
