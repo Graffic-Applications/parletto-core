@@ -63,12 +63,25 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     file&.unlink
   end
 
+  test "Version shows the plain release number on a release build" do
+    Parletto.stub(:version, Parletto::VERSION) do
+      assert_equal "Parletto #{Parletto::VERSION}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.", line(doctor, "Version").message
+    end
+  end
+
+  test "Version marks a build of main after the release" do
+    Parletto.stub(:version, "#{Parletto::VERSION}+unreleased") do
+      assert_equal "Parletto #{Parletto::VERSION}+unreleased (#{Parletto::VERSION} plus unreleased changes), Ruby #{RUBY_VERSION}, Rails #{Rails.version}.",
+        line(doctor, "Version").message
+    end
+  end
+
   test "prints OK for every check and exits 0 on a healthy install" do
     out, error = with_migration_context(MIGRATED) { run_task(doctor) }
 
     assert_nil error
     assert_match(/\AParletto doctor \(test\)\n/, out)
-    assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto::VERSION)}, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
+    assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto.version)}.*, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
     checks = %w[Credentials Host Mail HTTPS Push Uploads Disk\ space Migrations Jobs]
     # The doctor only checks database files and integrity on SQLite.
     checks += %w[Databases Integrity] if ActiveRecord::Base.connection.adapter_name.match?(/sqlite/i)

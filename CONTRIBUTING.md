@@ -223,7 +223,7 @@ Add one bullet under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the m
 
 ## Releasing
 
-Maintainers cut releases from `main`. Versions follow [Semantic Versioning](https://semver.org/). The tag is the version, and `Parletto::VERSION` in [lib/parletto.rb](lib/parletto.rb) must match it: Settings shows it at the bottom of the sidebar, and organization exports record it.
+Maintainers cut releases from `main`. Versions follow [Semantic Versioning](https://semver.org/). The tag is the version, and `Parletto::VERSION` in [lib/parletto.rb](lib/parletto.rb) must match it: Settings shows it at the bottom of the sidebar, `parletto:doctor` prints it, and organization exports record it. Settings and the doctor add `+unreleased` (for example `0.1.2+unreleased`) while `## [Unreleased]` in CHANGELOG.md has anything under it, so a build of `main` after a release doesn't look like the release. Keep that section empty at the tag.
 
 1. **Update the changelog and the version.** In a pull request, rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and update the compare links at the bottom. Set `Parletto::VERSION` in [lib/parletto.rb](lib/parletto.rb) to `"X.Y.Z"` in the same pull request; `test/lib/parletto_version_test.rb` fails until it matches the newest `## [X.Y.Z]` heading in CHANGELOG.md. Also update the docs for the new version: change the release tag in the README's Compose quick start (the two `curl` URLs, the version named after them and the link to the README at that tag), and remove the **Not in vA.B.C** notes in README.md, DEPLOYMENT.md and `.env.example` for features this release ships. Merge it.
 2. **Run the Compose smoke test on `main`:**
