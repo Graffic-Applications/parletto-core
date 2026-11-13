@@ -84,6 +84,6 @@ gem "lucide-rails", "~> 0.7.4"
 
 gem "vite_rails", "~> 3.11"
 
-# Two-factor sign-in (PCORE-271): authenticator app codes and the setup QR code as SVG
+# Two-factor sign-in: authenticator app codes and the setup QR code as SVG
 gem "rotp", "~> 6.4"
 gem "rqrcode", "~> 3.2"

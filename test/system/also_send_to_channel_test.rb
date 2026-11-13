@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-230: "Also send to #channel" under the thread composer posts the
+# "Also send to #channel" under the thread composer posts the
 # reply in the channel's timeline too, with a "replied to a thread" link
 # back to it in its thread.
 class AlsoSendToChannelTest < ApplicationSystemTestCase

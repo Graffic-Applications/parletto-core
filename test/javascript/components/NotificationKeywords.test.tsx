@@ -1,5 +1,5 @@
 /**
- * PCORE-253: Settings → Notifications lists the user's keywords, adds one
+ * Settings → Notifications lists the user's keywords, adds one
  * (showing the server's reason when refused), removes one, stops at 20, and
  * keeps the signed-in user's list in step for highlighting.
  */

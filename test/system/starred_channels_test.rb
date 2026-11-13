@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-221: star a channel from its header and it moves to a "Starred"
+# Star a channel from its header and it moves to a "Starred"
 # section at the top of the sidebar, keeping its unread badge. It is still
 # starred after a reload, and "Unstar" in the row's menu puts it back under
 # Channels.

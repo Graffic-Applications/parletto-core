@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-207: one click on "Mark all as read" clears every unread badge in the
+# One click on "Mark all as read" clears every unread badge in the
 # sidebar, they stay cleared after a reload, and the channel opened next has
 # no "New messages" divider.
 class MarkAllReadSystemTest < ApplicationSystemTestCase
@@ -53,7 +53,7 @@ class MarkAllReadSystemTest < ApplicationSystemTestCase
     end
     assert_no_button "Mark all as read"
 
-    # PCORE-204's "New messages" divider follows last_read_at, so none shows
+    # The "New messages" divider follows last_read_at, so none shows
     channel_link(@channels[0]).click
     assert_selector "#messages [data-message-id]", text: "Unread 1"
     assert_no_selector "[role='separator'][aria-label='New messages']"

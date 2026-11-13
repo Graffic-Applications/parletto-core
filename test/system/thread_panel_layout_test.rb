@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-136: with a thread open, the channel column shrinks next to the thread
+# With a thread open, the channel column shrinks next to the thread
 # panel, so the header's Pinned button and channel menu stay clickable.
 class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   def setup
@@ -33,7 +33,7 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   # The page loads in steps: the channel with its header ("Loading
   # channel..."), then its messages ("Loading messages...") and the thread side
   # by side. Under load the whole chain can take longer than one wait, so wait
-  # for each step in turn (PCORE-212).
+  # for each step in turn.
   def open_thread
     visit organization_organization_channel_thread_path(@organization, @channel, @root)
     assert_selector "button[aria-label='Channel actions']"

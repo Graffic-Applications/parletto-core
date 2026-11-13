@@ -1,7 +1,7 @@
 import api from "../api";
 import { DefaultChannel } from "../../types";
 
-// Default channels of the current organization (PCORE-247), owners only:
+// Default channels of the current organization, owners only:
 // public channels every new member joins besides General
 export const defaultChannelsService = {
   list: () =>

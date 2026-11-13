@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-127: GET /api/v1/channels/:id/messages?around=:message_id loads the
+# GET /api/v1/channels/:id/messages?around=:message_id loads the
 # history around one message for message links. It is scoped exactly like the
 # index: only members of the channel, in the current organization, get it.
 class MessagesAroundApiTest < ActionDispatch::IntegrationTest

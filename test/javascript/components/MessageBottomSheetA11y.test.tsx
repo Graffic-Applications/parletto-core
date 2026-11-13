@@ -1,5 +1,5 @@
 /**
- * PCORE-177: the long-press "Message options" sheet is a labelled modal
+ * The long-press "Message options" sheet is a labelled modal
  * dialog that takes focus, gives it back on close and closes on Escape,
  * and its reaction buttons have accessible names.
  */

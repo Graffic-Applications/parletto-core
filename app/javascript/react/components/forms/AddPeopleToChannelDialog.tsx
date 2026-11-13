@@ -7,9 +7,9 @@ import { BotBadge } from "../ui/BotBadge";
 interface Member {
   id: number;
   name: string;
-  // Organization owners only (PCORE-257): everyone else searches by name
+  // Organization owners only: everyone else searches by name
   email?: string;
-  // An active bot of the organization (PCORE-347), added like a person
+  // An active bot of the organization, added like a person
   bot?: boolean;
 }
 
@@ -41,7 +41,7 @@ export default function AddPeopleToChannelDialog({
   const navigate = useNavigate();
 
   // The people come from the DM list, guests included. The bots come from
-  // the channel's addable members (PCORE-347), which lists the active bots
+  // the channel's addable members, which lists the active bots
   // outside it to someone who may add members, as for an @mention.
   const fetchMembers = useCallback(async () => {
     try {

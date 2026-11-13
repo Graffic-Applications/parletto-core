@@ -18,8 +18,8 @@ export interface SidebarNavItem {
   badgeLabel?: { one: string; other: string };
   // Only on phones (hidden from md up)
   mobileOnly?: boolean;
-  // Opened by a right click or a long press on the row, e.g. "Mark as read"
-  // (PCORE-215). Without items the row keeps the browser's own menu.
+  // Opened by a right click or a long press on the row, e.g. "Mark as read".
+  // Without items the row keeps the browser's own menu.
   menuItems?: SidebarRowMenuItem[];
 }
 
@@ -27,7 +27,7 @@ export interface SidebarSection {
   title: string;
   // React key, when the title may not be unique (a user's own section)
   key?: string;
-  // A user's own section (PCORE-241), marked data-custom-sidebar-section
+  // A user's own section, marked data-custom-sidebar-section
   customSectionId?: number;
   // Collapsible: the title is a button that hides and shows the rows
   collapsed?: boolean;
@@ -79,7 +79,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 }) => {
   const location = useLocation();
   // Known on the first render, so on desktop the content pane mounts at rest
-  // instead of starting the phone slide-in from the right (PCORE-192)
+  // instead of starting the phone slide-in from the right
   const [isDesktop, setIsDesktop] = useState(isDesktopWidth);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
 
@@ -95,7 +95,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 
   // Whether the content pane shows follows the current location alone, so any
   // navigation (a search result, a header link, a redirect) slides it in on
-  // mobile, not only a tap on a sidebar row (PCORE-173)
+  // mobile, not only a tap on a sidebar row
   const showContent = shouldShowContent();
 
   // Slide forward when the content appears, back when the sidebar returns.
@@ -234,7 +234,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 };
 
 // The title of a collapsible section, as a button that hides and shows its
-// rows (PCORE-241). The title stays the button's whole text, so it reads and
+// rows. The title stays the button's whole text, so it reads and
 // matches like a plain title.
 function SectionToggle({ section }: { section: SidebarSection }) {
   const Chevron = section.collapsed ? ChevronRight : ChevronDown;

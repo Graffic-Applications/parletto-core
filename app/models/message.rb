@@ -12,7 +12,7 @@ class Message < ApplicationRecord
   has_many :replies, class_name: "Message", foreign_key: :thread_root_id, dependent: :destroy
   has_many :thread_participations, foreign_key: :root_message_id, dependent: :destroy
   has_many :reactions, dependent: :destroy
-  # Reactions added and removed on a bot's message, for its event feed (PCORE-338)
+  # Reactions added and removed on a bot's message, for its event feed
   has_many :reaction_events, dependent: :delete_all
   has_many :message_edits, dependent: :destroy
   has_one :poll, dependent: :destroy, autosave: true
@@ -20,9 +20,9 @@ class Message < ApplicationRecord
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
-  # The "Send later" row that posted it, if any (PCORE-219)
+  # The "Send later" row that posted it, if any
   has_one :scheduled_message, dependent: :nullify
-  # The message this one forwards (PCORE-222), shown as a card under the
+  # The message this one forwards, shown as a card under the
   # comment to viewers who can still read it (see readable_by?)
   belongs_to :forwarded_message, class_name: "Message", optional: true
   has_many :forwards, class_name: "Message", foreign_key: :forwarded_message_id,
@@ -32,7 +32,7 @@ class Message < ApplicationRecord
   validate :attachments_finished_uploading
 
   # Whitespace around the text, including the no-break and zero-width spaces
-  # String#strip keeps, so content of only those is blank (PCORE-328)
+  # String#strip keeps, so content of only those is blank
   BLANK_TEXT_EDGES = /\A[[:space:]​-‍⁠﻿]+|[[:space:]​-‍⁠﻿]+\z/
 
   def has_attachments?
@@ -98,10 +98,10 @@ class Message < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
   scope :not_deleted, -> { where(deleted_at: nil) }
   # What a channel's main timeline shows: root messages, and replies sent
-  # with "Also send to #channel" (PCORE-230)
+  # with "Also send to #channel"
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
-  # The Threads page (PCORE-234): roots +user+ wrote, or replied to, that have
+  # The Threads page: roots +user+ wrote, or replied to, that have
   # a reply left. latest_replies.last_reply_at is the newest reply's time, for
   # newest_reply_first. Readability (channel membership) is up to the caller.
   scope :threads_involving, ->(user) {
@@ -116,7 +116,7 @@ class Message < ApplicationRecord
   }
   scope :newest_reply_first, -> { order(Arel.sql("latest_replies.last_reply_at DESC"), id: :desc) }
 
-  # For bot reads (PCORE-329): per root among +messages+, how many replies
+  # For bot reads: per root among +messages+, how many replies
   # aren't deleted and the newest one's id, in one query. replies_count
   # counts deleted replies too. Roots with no live reply are left out.
   def self.thread_summaries(messages)
@@ -139,7 +139,7 @@ class Message < ApplicationRecord
 
   # The channels and DMs search reaches: the user's own, in this organization,
   # not deleted. Archived channels stay in, since members can still read them,
-  # unless `archived` is false (a bot's org-wide search, PCORE-368).
+  # unless `archived` is false (a bot's org-wide search).
   def self.searchable_channels(user:, organization:, archived: true)
     channels = organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id))
     archived ? channels : channels.not_archived
@@ -154,7 +154,7 @@ class Message < ApplicationRecord
       .find_by("LOWER(channels.name) = LOWER(?)", name.to_s.squish)
   end
 
-  # The DMs `in:@<name>` picks (PCORE-205): the user's DMs, group DMs too, with
+  # The DMs `in:@<name>` picks: the user's DMs, group DMs too, with
   # someone else whose name starts with the prefix, case-insensitive. A DM
   # with yourself counts when your own name matches.
   def self.search_dms(name_prefix, user:, organization:, archived: true)
@@ -235,7 +235,7 @@ class Message < ApplicationRecord
     forwarded_message_id.present?
   end
 
-  # Posted by an incoming webhook (PCORE-229): shown under the webhook's name,
+  # Posted by an incoming webhook: shown under the webhook's name,
   # as nobody's own message, though user_id holds the webhook's creator
   def app_message?
     app_name.present?

@@ -1,5 +1,5 @@
 /**
- * PCORE-420: on a phone the DM composer showed no way to attach a photo. The
+ * On a phone the DM composer showed no way to attach a photo. The
  * attach button was there, last in the toolbar row, but beneath the Create
  * poll, Send later and Send buttons pinned at the row's right end. The phone
  * stylesheet now pins it at the left end. Runs the real Trix and the real
@@ -177,7 +177,7 @@ describe("the DM composer's attach button on a phone", () => {
       position: "sticky",
       left: "0",
     });
-    // 44px tap target (PCORE-174)
+    // 44px tap target
     expect(phoneStyle(attach)).toMatchObject({
       width: "2.75rem",
       height: "2.75rem",

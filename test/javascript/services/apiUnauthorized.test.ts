@@ -1,5 +1,5 @@
 /**
- * PCORE-279: every 401 from the API client tells the app, which checks
+ * Every 401 from the API client tells the app, which checks
  * whether this device was signed out elsewhere.
  */
 import api from "@/lib/api";

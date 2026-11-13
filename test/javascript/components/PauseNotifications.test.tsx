@@ -1,5 +1,5 @@
 /**
- * PCORE-220: pause notifications from Settings → Notifications for 30
+ * Pause notifications from Settings → Notifications for 30
  * minutes, 1 hour, 2 hours or until tomorrow at 9 AM. While paused the page
  * says until when, with Resume, and BrowserNotifications stays quiet.
  */

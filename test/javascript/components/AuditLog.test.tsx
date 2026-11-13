@@ -1,9 +1,9 @@
 /**
- * PCORE-233: Organization settings → Audit log lists the events newest first
+ * Organization settings → Audit log lists the events newest first
  * as "<actor> <what happened>" and loads older pages with the cursor.
- * PCORE-289: the Kind and Member selects refetch with the filters, which live
+ * The Kind and Member selects refetch with the filters, which live
  * in the URL.
- * PCORE-311: so do the From and To dates.
+ * So do the From and To dates.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -68,25 +68,20 @@ describe("describeAuditEvent", () => {
     [{ action: "bot_revoked", metadata: { name: "CI bot" } }, "revoked the bot CI bot"],
     [{ action: "outgoing_webhook_created", metadata: { name: "Echo" } }, "created the outgoing webhook Echo"],
     [{ action: "outgoing_webhook_deleted", metadata: { name: "Echo" } }, "deleted the outgoing webhook Echo"],
-    // PCORE-282
     [{ action: "two_factor_enabled", target: null, metadata: {} }, "turned on two-factor sign-in"],
     [{ action: "two_factor_disabled", target: null, metadata: {} }, "turned off two-factor sign-in"],
     [{ action: "password_changed", target: null, metadata: {} }, "changed their password"],
-    // PCORE-293
     [{ action: "incoming_webhook_created", metadata: { name: "CI", channel_name: "deploys" } }, "created the incoming webhook CI for #deploys"],
     [{ action: "incoming_webhook_deleted", metadata: { name: "CI", channel_name: "deploys" } }, "deleted the incoming webhook CI for #deploys"],
     [{ action: "incoming_webhook_deleted", metadata: { name: "CI" } }, "deleted the incoming webhook CI"],
     [{ action: "organization_exported", target: null, metadata: {} }, "exported the organization"],
     [{ action: "organization_imported", target: null, metadata: {} }, "imported data into the organization"],
-    // PCORE-303
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 57, filters: {} } }, "downloaded the audit log as CSV (57 rows)"],
     [{ action: "audit_log_exported", target: null, metadata: { format: "csv", rows: 1, filters: { kind: "security" } } }, "downloaded the audit log as CSV (1 row)"],
-    // PCORE-308
     [{ action: "join_link_created", metadata: { expires_in: "7_days", max_uses: 10 } }, "created a join link (expires in 7 days, up to 10 uses)"],
     [{ action: "join_link_created", metadata: { expires_in: "1_day", max_uses: 1 } }, "created a join link (expires in 1 day, up to 1 use)"],
     [{ action: "join_link_created", metadata: { expires_in: "never", max_uses: null } }, "created a join link (never expires)"],
     [{ action: "join_link_revoked", metadata: { uses: 3, max_uses: 10, expires_at: null } }, "revoked a join link"],
-    // PCORE-307
     [
       { action: "channel_member_added", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Alice", user_id: 7, self: false } },
       "added Alice to #finance",
@@ -99,25 +94,21 @@ describe("describeAuditEvent", () => {
       { action: "channel_member_removed", target: { type: "Channel", id: 5, name: "finance" }, metadata: { channel_name: "finance", user_name: "Ada", user_id: 1, self: true } },
       "left #finance",
     ],
-    // PCORE-309
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 2, channel_name: "general", author_id: 3, app_message: false, thread_reply: false } }, "deleted a message by Bob in #general"],
     [{ action: "message_deleted_by_owner", target: { type: "User", id: 3, name: "Bob" }, metadata: { message_id: 9, channel_id: 4, channel_name: null, author_id: 3, app_message: false, thread_reply: true } }, "deleted a message by Bob in a direct message"],
     [{ action: "message_deleted_by_owner", target: null, metadata: { message_id: 9, channel_id: 2, channel_name: "deploys", author_id: null, app_message: true, thread_reply: false } }, "deleted an app message in #deploys"],
-    // PCORE-310
     [{ action: "channel_unarchived", metadata: { name: "old-project", private: false } }, "unarchived #old-project"],
     [{ action: "channel_unarchived", metadata: { name: "secret", private: true } }, "unarchived 🔒secret"],
     [
       { action: "member_invitation_rescinded", target: null, metadata: { email: "alice@example.com", role: "member" } },
       "rescinded the invitation for alice@example.com",
     ],
-    // PCORE-312
     [
       { action: "organization_renamed", target: null, metadata: { from: "Acme", to: "Acme Corp" } },
       'renamed the organization from "Acme" to "Acme Corp"',
     ],
     [{ action: "organization_icon_changed", target: null, metadata: { removed: false } }, "changed the organization icon"],
     [{ action: "organization_icon_changed", target: null, metadata: { removed: true } }, "removed the organization icon"],
-    // PCORE-314
     [{ action: "channel_updated", metadata: { name: "launch", private: false, changes: { name: ["plans", "launch"] } } }, "renamed #plans to #launch"],
     [{ action: "channel_updated", metadata: { name: "secret", private: true, changes: { name: ["hush", "secret"] } } }, "renamed 🔒hush to 🔒secret"],
     [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { only_owners_can_post: [false, true] } } }, "made #news owners-only for posting"],
@@ -285,7 +276,6 @@ describe("OrganizationSettingsAuditLogPage", () => {
     expect(select("audit-log-kind").value).toBe("");
   });
 
-  // PCORE-291
   it("links Download CSV with the current filters", async () => {
     listMock.mockResolvedValue({ audit_events: [], has_more: false, next_before: null });
     const link = () =>
@@ -313,7 +303,6 @@ describe("OrganizationSettingsAuditLogPage", () => {
     expect(container.textContent).not.toContain("Nothing has happened yet.");
   });
 
-  // PCORE-311
   it("refetches with From and To, puts them in the URL and the CSV link", async () => {
     listMock
       .mockResolvedValueOnce({ audit_events: [event(3), event(2)], has_more: false, next_before: null })

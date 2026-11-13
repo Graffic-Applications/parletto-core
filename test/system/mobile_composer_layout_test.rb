@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-137: on a phone the channel and thread composers fit the viewport, with
+# On a phone the channel and thread composers fit the viewport, with
 # the send button fully visible and no horizontal page scroll.
 class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
@@ -48,10 +48,10 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     assert_text "Mobile root text"
     # Trix renders its stock 14-button toolbar first; useTrixToolbar strips it
     # down to our 8 in a timeout after trix-initialize. Wait for that before
-    # measuring, or a slow machine measures the stock toolbar (PCORE-148).
+    # measuring, or a slow machine measures the stock toolbar.
     assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
-    # The channel pane also slides in on a full page load (PCORE-192). Mid-slide
-    # the fractional translateX makes a 32px button measure 31.99997 (PCORE-187),
+    # The channel pane also slides in on a full page load. Mid-slide
+    # the fractional translateX makes a 32px button measure 31.99997,
     # so measure once the pane is at rest.
     assert_selector "main", style: { transform: "none" }
 
@@ -63,7 +63,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     assert widths.all? { |width| width == 32 }, "toolbar buttons narrowed on desktop: #{widths.inspect}"
   end
 
-  # PCORE-332: Create poll and Send later sit in the toolbar row, the size of
+  # Create poll and Send later sit in the toolbar row, the size of
   # its buttons and on its line, and the Send later menu lists its items one
   # under another inside the viewport.
   [ 1280, 390 ].each do |width|
@@ -116,7 +116,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # PCORE-420: the attach button, last in the row, was hidden beneath the
+  # The attach button, last in the row, was hidden beneath the
   # pinned Create poll, Send later and Send buttons, so a DM on a phone showed
   # no way to attach a photo. It is pinned at the left end now, in view with
   # the row at rest and scrolled to its end, beside the formatting buttons.

@@ -1,5 +1,5 @@
 /**
- * PCORE-117: the first message of a brand-new DM was saved without its last
+ * The first message of a brand-new DM was saved without its last
  * character. Trix updates its document on `beforeinput` but only writes the
  * hidden input on the next animation frame, so an Enter pressed right after
  * the last keystroke read the stale value. The send must wait for that sync.

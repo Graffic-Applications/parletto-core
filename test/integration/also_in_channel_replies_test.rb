@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-230: a thread reply sent with "Also send to #channel" is a normal
+# A thread reply sent with "Also send to #channel" is a normal
 # reply that also shows in the channel's timeline. It counts once in the
 # channel's unread count, and live clients get it as a silent channel_reply.
 class AlsoInChannelRepliesTest < ActionDispatch::IntegrationTest

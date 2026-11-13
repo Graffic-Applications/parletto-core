@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-335: with edits_after, GET /api/v1/bot/events also lists edits to
+# With edits_after, GET /api/v1/bot/events also lists edits to
 # messages the bot could already have seen (id up to after_id), once per
 # edit, with their current content, on a cursor of their own.
 class BotEventEditsTest < ActionDispatch::IntegrationTest

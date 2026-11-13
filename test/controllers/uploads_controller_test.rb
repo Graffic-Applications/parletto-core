@@ -36,7 +36,6 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  # PCORE-276
   test "an organization that requires two-factor sign-in serves its files only to members who have it" do
     log_in_as(@user)
     url = upload_attachment
@@ -51,7 +50,7 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
-  # PCORE-254: a bot's user is in no organization, but its organization sees its avatar
+  # A bot's user is in no organization, but its organization sees its avatar
   test "a bot's avatar is visible to its organization only" do
     log_in_as(@user)
     post "/api/v1/bots", params: { bot: { name: "Pic bot", avatar: fixture_file_upload("avatar.png", "image/png") } },

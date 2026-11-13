@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-131: GET /api/v1/channels/:id/messages/:id/thread pages its replies
+# GET /api/v1/channels/:id/messages/:id/thread pages its replies
 # newest first, like the channel index: the newest THREAD_REPLIES_LIMIT, then
 # older pages with before_id. around=:reply_id (a message link) loads from just
 # before that reply through the newest.
@@ -110,7 +110,7 @@ class ThreadRepliesApiTest < ActionDispatch::IntegrationTest
     assert_equal replies.last(LIMIT).map(&:id), reply_ids
   end
 
-  # PCORE-138: a deleted root takes no new replies, but its replies stay readable
+  # A deleted root takes no new replies, but its replies stay readable
   test "a deleted root's replies still page and load around a link" do
     replies = send_replies(60)
     @root.update_columns(deleted_at: Time.current)

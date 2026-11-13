@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Bots of the current organization (PCORE-254). Only owners, shown as
+    # Bots of the current organization. Only owners, shown as
     # admins, list, create and revoke them and add them to channels. The token
     # is in the create response and nowhere else: only its digest is stored.
     class BotsController < BaseController
@@ -56,7 +56,7 @@ module Api
           .find_by(id: params[:channel_id])
         return render json: { errors: [ "Pick a channel you are in" ] }, status: :unprocessable_entity unless channel
 
-        # Like a person, a bot added to a private channel is logged (PCORE-307)
+        # Like a person, a bot added to a private channel is logged
         ChannelMembership.transaction do
           membership = @bot.user.ensure_membership_in(channel)
           if membership.previously_new_record?

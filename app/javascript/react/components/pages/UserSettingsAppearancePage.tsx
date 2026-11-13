@@ -16,7 +16,7 @@ const DESCRIPTIONS: Record<ThemePreference, string> = {
   system: "Follow your device's light or dark setting.",
 };
 
-// Light, Dark or Match system (PCORE-232). Saved as soon as it is picked;
+// Light, Dark or Match system. Saved as soon as it is picked;
 // AuthContext applies it from the user, so there is no reload.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();

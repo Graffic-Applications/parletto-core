@@ -1,5 +1,5 @@
-# Splits a message search query into its filters and the text to match
-# (PCORE-200, PCORE-205). `in:general` names a channel (case-insensitive, `#`
+# Splits a message search query into its filters and the text to match.
+# `in:general` names a channel (case-insensitive, `#`
 # optional), `in:@ana` the DMs with someone whose name starts with "ana", and
 # `from:ana` the start of an author's name (`@` optional). `before:2026-10-01`
 # and `after:2026-10-01` take a date (the day itself is left out of both), and

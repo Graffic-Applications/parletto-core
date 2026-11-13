@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-86: every API entry point that takes a channel, message, poll, file or
+# Every API entry point that takes a channel, message, poll, file or
 # organization id hides private channels, DMs and other organizations from
 # people who aren't in them. They get 404 (the same as a missing record, so
 # nothing is revealed) and nothing changes.
@@ -333,7 +333,7 @@ class AuthorizationAuditTest < ActionDispatch::IntegrationTest
     assert_not @organization.reload.icon.attached?
   end
 
-  # --- Incoming webhooks (PCORE-229) -------------------------------------------
+  # --- Incoming webhooks -------------------------------------------
 
   test "only owners of the organization manage its incoming webhooks" do
     channel = create_channel("audit-hooks")

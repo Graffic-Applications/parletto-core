@@ -1,4 +1,4 @@
-# Per-channel notification level (PCORE-228): "all" (default), "mentions"
+# Per-channel notification level: "all" (default), "mentions"
 # or "muted". It takes the place of the muted flag, so muted rows carry over.
 class ReplaceMutedWithNotificationLevelOnChannelMemberships < ActiveRecord::Migration[8.1]
   def up

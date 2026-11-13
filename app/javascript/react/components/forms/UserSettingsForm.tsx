@@ -18,7 +18,7 @@ export const UserSettingsForm: React.FC = () => {
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [description, setDescription] = useState(user?.description || "");
-  // Shown in the user popover and the members list (PCORE-244)
+  // Shown in the user popover and the members list
   const [title, setTitle] = useState(user?.title || "");
   const [pronouns, setPronouns] = useState(user?.pronouns || "");
   // Only asked for (and sent) when the email is being changed.
@@ -26,7 +26,7 @@ export const UserSettingsForm: React.FC = () => {
   const [showLinkPreviews, setShowLinkPreviews] = useState(
     user?.show_link_previews !== false
   );
-  // Local time (PCORE-240); the browser's zone until one is saved
+  // Local time; the browser's zone until one is saved
   const [timeZone, setTimeZone] = useState(
     user?.time_zone || browserTimeZone() || ""
   );
@@ -288,7 +288,7 @@ export const UserSettingsForm: React.FC = () => {
               )}
             </div>
 
-            {/* Title and pronouns (PCORE-244) */}
+            {/* Title and pronouns */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
                 <label
@@ -413,7 +413,7 @@ export const UserSettingsForm: React.FC = () => {
               )}
             </div>
 
-            {/* Time zone (PCORE-240) */}
+            {/* Time zone */}
             <div>
               <label
                 htmlFor="user_time_zone"

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-81: a poll created with a duration is closed when it runs out. The
+# A poll created with a duration is closed when it runs out. The
 # results are posted to the channel, mentioning the poll's creator, and the
 # channel gets the final counts.
 class ClosePollsJobTest < ActiveSupport::TestCase

@@ -1,4 +1,4 @@
-# A secret URL that posts plain text into one channel (PCORE-229), for
+# A secret URL that posts plain text into one channel, for
 # scripts, CI and monitoring. Owners (shown as admins) create and revoke them
 # in Organization Settings. Only a SHA-256 digest of the token is stored: the
 # full URL is shown once, at creation, and never again.
@@ -61,7 +61,7 @@ class IncomingWebhook < ApplicationRecord
     message
   end
 
-  # The text to post from a Slack-format payload (PCORE-237): its "text", or
+  # The text to post from a Slack-format payload: its "text", or
   # without one the text of its section blocks and its attachments (pretext,
   # then text or else fallback), one per line. Everything else (username,
   # icon_emoji, colors, fields, images...) is ignored. Nil if there is none.

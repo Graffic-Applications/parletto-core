@@ -1,5 +1,5 @@
 /**
- * PCORE-214: the initial content is loaded once. TrixEditor and the hook's
+ * The initial content is loaded once. TrixEditor and the hook's
  * readiness check both load it, and a second loadHTML put the caret back at
  * the start after autoFocus had moved it to the end.
  */

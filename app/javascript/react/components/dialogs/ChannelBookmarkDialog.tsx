@@ -31,7 +31,7 @@ interface ChannelBookmarkDialogProps {
   onNotFound?: (error: unknown) => boolean;
 }
 
-// Adds a bookmark to the channel's bar (PCORE-246), or edits one. A URL
+// Adds a bookmark to the channel's bar, or edits one. A URL
 // without a scheme gets https://, and an empty title becomes the URL's host.
 export const ChannelBookmarkDialog: React.FC<ChannelBookmarkDialogProps> = ({
   isOpen,

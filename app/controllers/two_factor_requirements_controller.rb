@@ -1,4 +1,4 @@
-# "Set up two-factor sign-in to continue" (PCORE-276): where members of an
+# "Set up two-factor sign-in to continue": where members of an
 # organization that requires two-factor sign-in land until theirs is on.
 # The page sets it up through /api/v1/users/current/two_factor, then goes
 # back to return_to.

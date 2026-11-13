@@ -1,7 +1,7 @@
 /**
- * PCORE-228: in an "Only mentions" channel a plain message shows no desktop
+ * In an "Only mentions" channel a plain message shows no desktop
  * notification, a mention (direct, @channel/@here or a group) still does.
- * A pause (PCORE-220) wins over every level.
+ * A pause wins over every level.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

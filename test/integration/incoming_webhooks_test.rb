@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-229: owners manage incoming webhooks through /api/v1/incoming_webhooks;
+# Owners manage incoming webhooks through /api/v1/incoming_webhooks;
 # scripts post to POST /hooks/:token with no session.
 class IncomingWebhooksTest < ActionDispatch::IntegrationTest
   def setup
@@ -84,7 +84,6 @@ class IncomingWebhooksTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  # PCORE-293
   test "creating a webhook records one audit event with its name and channel but not its URL" do
     log_in_as @user
 
@@ -235,7 +234,7 @@ class IncomingWebhooksTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
-  # --- Slack-format payloads (PCORE-237) ----------------------------------------
+  # --- Slack-format payloads ----------------------------------------
 
   def last_content
     Message.order(:id).last.content.to_s

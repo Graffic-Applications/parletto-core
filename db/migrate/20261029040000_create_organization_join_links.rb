@@ -1,4 +1,4 @@
-# Shareable invite links (PCORE-231). Only the SHA-256 digest of the token is
+# Shareable invite links. Only the SHA-256 digest of the token is
 # stored; the raw token is shown once, when the link is created.
 class CreateOrganizationJoinLinks < ActiveRecord::Migration[8.1]
   def change

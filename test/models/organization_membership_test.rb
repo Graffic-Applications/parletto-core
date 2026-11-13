@@ -108,7 +108,7 @@ class OrganizationMembershipTest < ActiveSupport::TestCase
     end
   end
 
-  test "a new member joins General and every default channel, skipping archived, deleted and other channels (PCORE-247)" do
+  test "a new member joins General and every default channel, skipping archived, deleted and other channels" do
     user2 = create_user("test11-organization-membership@example.com", "Test User Eleven")
     org = create_organization("Defaults Organization")
     general = org.channels.find_by(name: "General")
@@ -128,7 +128,7 @@ class OrganizationMembershipTest < ActiveSupport::TestCase
     assert_not_includes joined, random.id
   end
 
-  test "marking a channel default does not add existing members (PCORE-247)" do
+  test "marking a channel default does not add existing members" do
     design = Channel.create!(name: "design", organization: @organization)
     design.update!(default_for_new_members: true)
 

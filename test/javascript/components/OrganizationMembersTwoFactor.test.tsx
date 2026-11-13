@@ -1,5 +1,5 @@
 /**
- * PCORE-288: owners see which members have two-factor sign-in on, and can
+ * Owners see which members have two-factor sign-in on, and can
  * narrow the list to those without it. The API sends two_factor_enabled to
  * owners only; without it the page shows neither the badge nor the filter.
  */

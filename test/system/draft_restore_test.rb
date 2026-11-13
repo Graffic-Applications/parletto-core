@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-210: a composer draft restored after a reload leaves the caret after
+# A composer draft restored after a reload leaves the caret after
 # its text, so typing appends to the draft.
 class DraftRestoreTest < ApplicationSystemTestCase
   COMPOSER = "trix-editor[aria-label^='Message']".freeze

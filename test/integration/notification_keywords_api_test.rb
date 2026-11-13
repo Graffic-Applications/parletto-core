@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-253: /api/v1/notification_keywords lists, adds and removes the current
+# /api/v1/notification_keywords lists, adds and removes the current
 # user's keywords, and a message with one of them reaches the user like an
 # @mention: in Your Mentions and as a "mention" notification.
 class NotificationKeywordsApiTest < ActionDispatch::IntegrationTest

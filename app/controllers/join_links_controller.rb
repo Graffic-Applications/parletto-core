@@ -1,11 +1,11 @@
-# Opening a shareable invite link (PCORE-231). GET shows who the link is for;
+# Opening a shareable invite link. GET shows who the link is for;
 # joining is a POST, so another site cannot make a signed-in visitor join an
 # organization. A signed-out visitor signs up (/signup?join_token=...) or logs
 # in, and comes back here. Both actions are rate-limited like logging in, so
 # tokens cannot be guessed quickly.
 class JoinLinksController < ApplicationController
   allow_unauthenticated_access only: %i[ show create ]
-  # Joining another organization isn't held back by one requiring two-factor sign-in (PCORE-276)
+  # Joining another organization isn't held back by one requiring two-factor sign-in
   skip_before_action :require_two_factor_setup
   rate_limit to: 30, within: 3.minutes, only: :show, name: "join-link-show", with: -> { too_many_requests }
   rate_limit to: 10, within: 3.minutes, only: :create, name: "join-link-create", with: -> { too_many_requests }

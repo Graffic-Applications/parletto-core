@@ -39,7 +39,7 @@ const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum";
 
 /**
- * The bar under the channel header (PCORE-246): the channel's bookmarks as
+ * The bar under the channel header: the channel's bookmarks as
  * links that open in a new tab, each with a menu to edit or remove it. Hidden
  * while the channel has none; "Add bookmark" is then in the header menu.
  * Refetched whenever a member changes a bookmark.

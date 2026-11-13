@@ -1,5 +1,5 @@
 /**
- * Light, Dark or Match system (PCORE-232). The React layout sets the "dark"
+ * Light, Dark or Match system. The React layout sets the "dark"
  * class on <html> before first paint; this keeps it right afterwards, when
  * the user changes the setting or the OS switches while on Match system.
  */

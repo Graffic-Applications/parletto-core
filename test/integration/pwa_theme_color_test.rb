@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-391: the installed app's title and bottom bars use Parletto plum
+# The installed app's title and bottom bars use Parletto plum
 # (--color-parletto-plum, #7b235e), not the old teal.
 class PwaThemeColorTest < ActionDispatch::IntegrationTest
   PLUM = "#7b235e".freeze

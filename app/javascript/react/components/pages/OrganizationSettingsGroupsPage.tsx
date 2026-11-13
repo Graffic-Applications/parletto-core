@@ -21,7 +21,7 @@ const errorText = (err: unknown, fallback: string) => {
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
-// A person of the organization, or one of its active bots (PCORE-350)
+// A person of the organization, or one of its active bots
 interface GroupMember {
   id: number;
   name: string;
@@ -230,7 +230,7 @@ const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
   );
 };
 
-// Organization settings → User groups (PCORE-223), for admins
+// Organization settings → User groups, for admins
 export const OrganizationSettingsGroupsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -257,7 +257,7 @@ export const OrganizationSettingsGroupsPage: React.FC = () => {
     if (!orgId) return;
     const load = async () => {
       try {
-        // The active bots can be members too (PCORE-350), listed with the people
+        // The active bots can be members too, listed with the people
         const [, membersResponse, botsResponse] = await Promise.all([
           fetchGroups(),
           organizationsService.getMembers(orgId),

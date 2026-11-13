@@ -189,8 +189,8 @@ module MessagesHelper
     # Re-parse to process mentions (we need a fresh doc after the br removal)
     doc = Nokogiri::HTML::DocumentFragment.parse(html_content)
 
-    # Typed text gets a chip only where MentionParserService makes a Mention
-    # (PCORE-397): @channel and @here, and an organization's user group
+    # Typed text gets a chip only where MentionParserService makes a Mention:
+    # @channel and @here, and an organization's user group
     # handle, never in a DM. Any other @word (an email address, a name not
     # picked from the suggestions) stays plain text. Mention chips from an
     # attachment or a bot's span.mention are already in place. Text nodes
@@ -233,13 +233,13 @@ module MessagesHelper
       node.remove
     end
 
-    # Mark @channel and @here (PCORE-218), so they can be told apart from a person
+    # Mark @channel and @here, so they can be told apart from a person
     doc.css("span.mention").each do |span|
       keyword = span.text.strip[/\A@(channel|here)(?![\w-])/i, 1]
       span["data-mention-keyword"] = keyword.downcase if keyword
     end
 
-    # And user group handles (PCORE-223)
+    # And user group handles
     if organization
       spans = doc.css("span.mention").filter_map do |span|
         # The whole mention, bar trailing punctuation: "@Ana Smith" is a person

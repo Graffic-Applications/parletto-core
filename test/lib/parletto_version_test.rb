@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-202: Parletto::VERSION is bumped with CHANGELOG.md at release (see
+# Parletto::VERSION is bumped with CHANGELOG.md at release (see
 # CONTRIBUTING.md → Releasing), and the app shows it in the settings sidebar.
 class ParlettoVersionTest < ActionDispatch::IntegrationTest
   test "Parletto::VERSION is the newest release heading in CHANGELOG.md" do

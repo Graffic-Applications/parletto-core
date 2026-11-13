@@ -1,4 +1,4 @@
-# Fail fast when the Vite JS binary is missing (PCORE-65).
+# Fail fast when the Vite JS binary is missing.
 #
 # vite_ruby only uses config/vite.json "viteBinPath" when that file exists.
 # Otherwise it falls back to `npx vite`, and when node_modules has no vite,

@@ -6,7 +6,7 @@ import { Channel, ChannelWithMembership } from "../../types";
 import { useOrganization } from "../../contexts/OrganizationContext";
 
 /**
- * Stars or unstars a channel or DM for the current user (PCORE-221). The
+ * Stars or unstars a channel or DM for the current user. The
  * sidebar and the channel header change at once and are put back if the
  * server refuses.
  */
@@ -17,7 +17,7 @@ export const useStarChannel = () => {
 
   const setStarred = useCallback(
     (channelId: number, starred: boolean) => {
-      // A star takes it out of the user's sidebar section (PCORE-241)
+      // A star takes it out of the user's sidebar section
       const mark = (list: Channel[] | undefined) =>
         list?.map((channel) =>
           channel.id === channelId

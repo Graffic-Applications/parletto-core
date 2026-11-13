@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-249: owners pick how long the organization keeps messages through
+# Owners pick how long the organization keeps messages through
 # /api/v1/message_retention (organization from the session). Off by default.
 class MessageRetentionTest < ActionDispatch::IntegrationTest
   setup do

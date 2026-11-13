@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-133: once an owner removes someone from the organization, or someone
+# Once an owner removes someone from the organization, or someone
 # leaves a private channel, that person's very next request is refused. The
 # removed user keeps their browser session (and their channel memberships rows
 # for the organization), so every check has to look at the organization

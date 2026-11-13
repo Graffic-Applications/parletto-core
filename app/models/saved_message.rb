@@ -1,4 +1,4 @@
-# A message a user saved for later (PCORE-206). Private to that user: no one
+# A message a user saved for later. Private to that user: no one
 # else sees it, and the organization export leaves it out. Deleting the
 # message removes it.
 class SavedMessage < ApplicationRecord

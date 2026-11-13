@@ -1,12 +1,12 @@
 module Api
   module V1
-    # "Remind me about this" on a message (PCORE-217), private to the current
+    # "Remind me about this" on a message, private to the current
     # user. A member of the message's channel in the current organization can
     # set one; everyone else gets a 404, as for saves. The client picks the
     # time (in 20 minutes, 1 hour, 3 hours, or tomorrow at 9 AM in its own
     # time zone) and DeliverMessageRemindersJob sends it then. The list shows
     # pending reminders for messages the user can still read, soonest first.
-    # Bots (PCORE-372) use it too, in the channels and DMs they are in; theirs
+    # Bots use it too, in the channels and DMs they are in; theirs
     # come back fired in BotEventsController.
     class MessageRemindersController < BaseController
       include ChannelSummaries

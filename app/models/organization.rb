@@ -2,27 +2,26 @@ class Organization < ApplicationRecord
   has_many :organization_memberships, dependent: :destroy
   has_many :users, through: :organization_memberships
   has_many :organization_invitations, dependent: :destroy
-  # Before channels, which they belong to (PCORE-229)
+  # Before channels, which they belong to
   has_many :incoming_webhooks, dependent: :destroy
   has_many :outgoing_webhooks, dependent: :destroy
   has_many :join_links, class_name: "OrganizationJoinLink", dependent: :delete_all
   has_many :channels, dependent: :destroy
   # After channels, so the messages and reactions of each bot's user are gone
-  # when it is destroyed with the bot (PCORE-254)
+  # when it is destroyed with the bot
   has_many :bots, dependent: :destroy
   has_many :user_groups, dependent: :destroy
   has_many :sidebar_sections, dependent: :destroy
-  # Their images are purged with them (PCORE-239)
+  # Their images are purged with them
   has_many :custom_emojis, dependent: :destroy
-  # PCORE-233
   has_many :audit_events, dependent: :delete_all
 
   has_one_attached :icon
 
-  # Owners pick one in Settings → Details (PCORE-249); nil keeps messages
+  # Owners pick one in Settings → Details; nil keeps messages
   # forever. DeleteExpiredMessagesJob deletes older ones every night.
   MESSAGE_RETENTION_DAYS = [ 30, 90, 365 ].freeze
-  # Owners write it in Settings → Details (PCORE-259); blank turns it off
+  # Owners write it in Settings → Details; blank turns it off
   WELCOME_MESSAGE_MAX_LENGTH = 2000
 
   validates :name, presence: true, length: { minimum: 2, maximum: 100 }
@@ -37,7 +36,7 @@ class Organization < ApplicationRecord
 
   scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
 
-  # The owner's note shown once to people who join (PCORE-259), or nil when off.
+  # The owner's note shown once to people who join, or nil when off.
   # Only people who joined after it was turned on and haven't dismissed it get
   # the card on the dashboard; owners only see it in Settings → Details.
   def welcome_message_for(membership)
@@ -49,7 +48,7 @@ class Organization < ApplicationRecord
   end
 
   # Only this organization's memberships count, so a user who owns several
-  # organizations is still one owner here (PCORE-183)
+  # organizations is still one owner here
   def owners
     User.where(id: organization_memberships.owners.select(:user_id))
   end
@@ -58,7 +57,7 @@ class Organization < ApplicationRecord
     User.where(id: organization_memberships.members.select(:user_id))
   end
 
-  # Ids of the guests (PCORE-252), for the Guest badge. Memoized, so one
+  # Ids of the guests, for the Guest badge. Memoized, so one
   # query per request however many messages are presented.
   def guest_user_ids
     @guest_user_ids ||= organization_memberships.guests.pluck(:user_id).to_set

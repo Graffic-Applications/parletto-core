@@ -1,7 +1,7 @@
 require "test_helper"
 require "open3"
 
-# PCORE-285: a browser subscribes to Web Push from Settings → Notifications.
+# A browser subscribes to Web Push from Settings → Notifications.
 # /api/v1/push/vapid_public_key is the key it subscribes with, and
 # /api/v1/push_subscriptions stores or removes its subscription by endpoint.
 # Signing out the session it was made in removes it too. Nothing is sent yet.
@@ -165,7 +165,7 @@ class PushSubscriptionsApiTest < ActionDispatch::IntegrationTest
     assert PushSubscription.exists?(endpoint: ENDPOINT)
   end
 
-  test "expired session cleanup unsubscribes the device too (PCORE-299)" do
+  test "expired session cleanup unsubscribes the device too" do
     old = @user.sessions.create!(user_agent: "Old", ip_address: "10.0.0.9", last_seen_at: 31.days.ago)
     subscription = PushSubscription.create!(user: @user, session: old, endpoint: ENDPOINT, p256dh: "k", auth: "a")
 

@@ -4,7 +4,7 @@ interface OnlineDotProps {
   className?: string;
 }
 
-// The green "connected right now" dot (PCORE-201). Screen readers get the
+// The green "connected right now" dot. Screen readers get the
 // word, not the colour.
 export const OnlineDot: React.FC<OnlineDotProps> = ({ className = "" }) => (
   <span

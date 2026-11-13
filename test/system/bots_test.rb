@@ -1,7 +1,7 @@
 require "application_system_test_case"
 require "net/http"
 
-# PCORE-254: an admin creates a bot in organization settings and sees its
+# An admin creates a bot in organization settings and sees its
 # token once, adds it to a channel, a script posts with the token and the
 # message appears under the bot's name with a BOT badge. Revoking stops the
 # token.

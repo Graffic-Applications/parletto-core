@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Any /api/v1 path no route matches (PCORE-325), say a typo like
+    # Any /api/v1 path no route matches, say a typo like
     # /api/v1/channel/1: a JSON 404 in the bot error shape for everyone, with
     # a session, without one, and whatever the Accept header, so a client
     # that parses JSON still reads the failure. A valid bot token gets it as

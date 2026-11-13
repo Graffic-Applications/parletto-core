@@ -1,5 +1,5 @@
 /**
- * PCORE-260: the "Download my data" section of Settings → About Me.
+ * The "Download my data" section of Settings → About Me.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";

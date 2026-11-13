@@ -86,7 +86,7 @@ export const channelsService = {
       `/api/v1/channels/${id}/leave`
     ),
 
-  // All messages, only mentions or muted, for the current user (PCORE-228)
+  // All messages, only mentions or muted, for the current user
   setNotificationLevel: (id: number, level: NotificationLevel) =>
     api.patch<{
       success: true;
@@ -94,7 +94,7 @@ export const channelsService = {
       muted: boolean;
     }>(`/api/v1/channels/${id}/notification_level`, { level }),
 
-  // Stars or unstars it for the current user only (PCORE-221)
+  // Stars or unstars it for the current user only
   star: (id: number, starred: boolean) =>
     api.patch<{
       success: true;
@@ -103,7 +103,7 @@ export const channelsService = {
     }>(`/api/v1/channels/${id}/star`, { starred }),
 
   // Lists it under one of the user's sidebar sections, or back under
-  // Channels with null (PCORE-241)
+  // Channels with null
   setSidebarSection: (id: number, sidebarSectionId: number | null) =>
     api.patch<{
       success: true;
@@ -113,7 +113,7 @@ export const channelsService = {
       sidebar_section_id: sidebarSectionId,
     }),
 
-  // `includeAddable` (PCORE-333) adds, marked addable, the people and active
+  // `includeAddable` adds, marked addable, the people and active
   // bots outside the channel, for someone who may add members to it
   members: (id: number, options?: { includeAddable?: boolean }) =>
     api.get<
@@ -130,7 +130,7 @@ export const channelsService = {
       options?.includeAddable ? { include_addable: "true" } : undefined
     ),
 
-  // `postable` (the forward dialog, PCORE-222) keeps only the channels the
+  // `postable` (the forward dialog) keeps only the channels the
   // user can post in: theirs, private ones too, and none archived
   search: (query: string, options?: { postable?: boolean }) =>
     api.get<{
@@ -163,7 +163,7 @@ export const channelsService = {
       data
     ),
 
-  // `includeBots` (the New DM picker, PCORE-296) adds the bots in a channel
+  // `includeBots` (the New DM picker) adds the bots in a channel
   // with the user
   dmMembers: (options?: { includeBots?: boolean }) =>
     api.get<Array<{ id: number; name: string; email?: string; bot?: boolean }>>(

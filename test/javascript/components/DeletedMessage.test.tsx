@@ -1,5 +1,5 @@
 /**
- * PCORE-101: the message JSON sends a deleted message with empty content.
+ * The message JSON sends a deleted message with empty content.
  * The list still shows the "deleted" chip, and an organization owner still
  * reads the text through the show endpoint ("view deleted content").
  */

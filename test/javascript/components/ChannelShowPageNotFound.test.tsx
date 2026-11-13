@@ -1,5 +1,5 @@
 /**
- * PCORE-91: since PCORE-86 the API answers 404 for private channels and DMs
+ * The API answers 404 for private channels and DMs
  * the user isn't (or is no longer) a member of. The channel page must show a
  * clear "Channel not found" state with a way out, not a spinner or a silent
  * failure, both on a deep link and when access is lost while it is open.

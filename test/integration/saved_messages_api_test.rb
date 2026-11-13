@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-206: saved messages. GET /api/v1/saved_messages lists the current
+# Saved messages. GET /api/v1/saved_messages lists the current
 # user's saves in the current organization; POST and DELETE
 # /api/v1/messages/:id/save save and unsave. Only messages in channels the
 # user is a member of can be saved or are listed.

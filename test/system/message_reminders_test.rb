@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-217: set "Remind me" on a message from its menu, see it under
+# Set "Remind me" on a message from its menu, see it under
 # Reminders on the Saved page, and get the toast when it comes due.
 class MessageRemindersSystemTest < ApplicationSystemTestCase
   def setup

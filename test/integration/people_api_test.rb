@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-255: GET /api/v1/people lists the active members of the current
+# GET /api/v1/people lists the active members of the current
 # organization by name, for any member. Emails go to owners only.
 class PeopleApiTest < ActionDispatch::IntegrationTest
   def setup
@@ -85,7 +85,6 @@ class PeopleApiTest < ActionDispatch::IntegrationTest
     assert_not second["has_more"]
   end
 
-  # PCORE-349
   test "the organization's active bots are listed by name, with no email, title or time zone" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Ledger bot")
     bot.save!

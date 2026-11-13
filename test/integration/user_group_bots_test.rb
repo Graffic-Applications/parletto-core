@@ -1,8 +1,8 @@
 require "test_helper"
 
-# PCORE-350: an organization's active bots can be user group members. An
-# @group mention reaches each bot member as an @mention of that bot does
-# (PCORE-333): it is added to the channel only if the sender may add members,
+# An organization's active bots can be user group members. An
+# @group mention reaches each bot member as an @mention of that bot does:
+# it is added to the channel only if the sender may add members,
 # and it sees the mention in its event feed. Revoked bots drop out.
 class UserGroupBotsTest < ActionDispatch::IntegrationTest
   def setup

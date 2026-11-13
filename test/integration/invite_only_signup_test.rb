@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-150: PARLETTO_SIGNUP=invite_only closes sign-up to invited people and
+# PARLETTO_SIGNUP=invite_only closes sign-up to invited people and
 # limits who can create organizations. The default, open, changes nothing.
 class InviteOnlySignupTest < ActionDispatch::IntegrationTest
   setup do
@@ -188,7 +188,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-161: an invitation link prefills the invited email and names the
+  # An invitation link prefills the invited email and names the
   # organization, and a valid link used with another email says so.
 
   def mismatch_message
@@ -298,7 +298,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-157: the current user payload says whether the UI should offer "Create new organization"
+  # The current user payload says whether the UI should offer "Create new organization"
 
   def can_create_organization_flag
     get "/api/v1/users/current", as: :json

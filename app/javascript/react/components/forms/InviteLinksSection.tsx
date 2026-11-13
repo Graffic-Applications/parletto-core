@@ -26,8 +26,8 @@ const errorMessage = (err: unknown, fallback: string) => {
 };
 
 /**
- * Owners: shareable invite links anyone can use to join the organization
- * (PCORE-231). The server keeps only a digest of each link's token, so the
+ * Owners: shareable invite links anyone can use to join the organization.
+ * The server keeps only a digest of each link's token, so the
  * link can be copied right after it is created and not later; the list
  * shows each link's uses and expiry and revokes it.
  */

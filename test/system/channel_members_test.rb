@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
-# PCORE-110: the channel actions menu has "Members" for every channel and
-# "Add people" where PATCH member_ids is allowed (PCORE-108): any member of a
+# The channel actions menu has "Members" for every channel and
+# "Add people" where PATCH member_ids is allowed: any member of a
 # public channel, the creator or an organization owner of a private channel,
 # nobody in a DM.
 class ChannelMembersTest < ApplicationSystemTestCase
@@ -107,7 +107,7 @@ class ChannelMembersTest < ApplicationSystemTestCase
     end
   end
 
-  # PCORE-201: the page's own PresenceChannel subscription makes the viewer
+  # The page's own PresenceChannel subscription makes the viewer
   # online, and the dot says so in text, not only in colour
   test "members who are online have a green dot with a text alternative" do
     cache = Rails.cache

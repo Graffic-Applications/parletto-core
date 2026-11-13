@@ -1,5 +1,5 @@
 /**
- * PCORE-255: the People page lists the organization's members with title,
+ * The People page lists the organization's members with title,
  * pronouns, status, presence and local time; the search box asks the server
  * for name or title matches; Message opens the DM, creating it if needed.
  */
@@ -168,7 +168,7 @@ describe("PeoplePage", () => {
     expect(rows()).toHaveLength(3);
   });
 
-  // PCORE-349: bots, isOnline would say 2 is online
+  // Bots, isOnline would say 2 is online
   const ledger = { id: 2, name: "Ledger bot", bot: true, can_message: true, photo_url: null };
   const quiet = { id: 4, name: "Quiet bot", bot: true, can_message: false, photo_url: null };
 

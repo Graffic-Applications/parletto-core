@@ -1,13 +1,13 @@
 class ChannelMembership < ApplicationRecord
   belongs_to :user
   belongs_to :channel
-  # The user's own sidebar section it is listed under (PCORE-241)
+  # The user's own sidebar section it is listed under
   belongs_to :sidebar_section, optional: true
 
   validates :user_id, uniqueness: { scope: :channel_id }
   validates :unread_count, presence: true, numericality: { greater_than_or_equal_to: 0 }
 
-  # Per-channel notification level (PCORE-228). "mentions" only changes
+  # Per-channel notification level. "mentions" only changes
   # desktop notifications: plain messages still count as unread but do not
   # pop up. "muted" is the old mute: no badge, nothing but direct mentions.
   NOTIFICATION_LEVELS = %w[all mentions muted].freeze
@@ -27,7 +27,7 @@ class ChannelMembership < ApplicationRecord
     self.notification_level = ActiveModel::Type::Boolean.new.cast(value) ? "muted" : "all"
   end
 
-  # Leaving the channel cancels the messages they scheduled in it (PCORE-219)
+  # Leaving the channel cancels the messages they scheduled in it
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: channel_id) }
 
   # Only one of the member's own sections in the channel's organization
@@ -45,7 +45,7 @@ class ChannelMembership < ApplicationRecord
     )
   end
 
-  # "Mark unread" on a message (PCORE-225): the read point moves to just
+  # "Mark unread" on a message: the read point moves to just
   # before it, and the count is that message plus the later ones from
   # others. Read points are sent to the client to the second, so it goes
   # back to the second before the message for the divider to land on it.

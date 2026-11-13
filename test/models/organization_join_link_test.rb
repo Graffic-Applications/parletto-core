@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-231: shareable invite links. Only the token's digest is stored, and
+# Shareable invite links. Only the token's digest is stored, and
 # expiry, max uses and revoke are all checked here.
 class OrganizationJoinLinkTest < ActiveSupport::TestCase
   setup do

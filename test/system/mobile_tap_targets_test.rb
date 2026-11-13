@@ -1,8 +1,8 @@
 require "application_system_test_case"
 
-# PCORE-174: on a phone the channel header, thread header, "View thread" link
+# On a phone the channel header, thread header, "View thread" link
 # and composer toolbar controls each give a finger at least a 44x44px target,
-# and the composer still fits the screen. PCORE-175: so do the Pinned dialog
+# and the composer still fits the screen. So do the Pinned dialog
 # Close, the search Clear and the composer's Remove attachment.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
@@ -36,7 +36,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Tap root text"
     # Wait for useTrixToolbar to strip the stock toolbar down to our 8 buttons
-    # and add the send button (PCORE-148).
+    # and add the send button.
     assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
     assert_selector "form button[aria-label='Send message']"
 
@@ -61,7 +61,6 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets("button[aria-label='Back to channel']")
   end
 
-  # PCORE-176
   test "sidebar section actions and rows are 44px on a 390px phone" do
     emulate_phone
     visit organization_path(@organization)
@@ -77,7 +76,6 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
   end
 
-  # PCORE-184
   test "top bar Organization Settings and user avatar links are 44px on a 390px phone" do
     emulate_phone
     visit organization_path(@organization)
@@ -119,7 +117,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_no_selector "trix-editor figure"
   end
 
-  # PCORE-182: the pills share a flex-wrap row with the 44px "View thread"
+  # The pills share a flex-wrap row with the 44px "View thread"
   test "reaction pills are 44px on a 390px phone and wrap inside the message column" do
     add_reactions
     emulate_phone

@@ -1,5 +1,5 @@
 /**
- * PCORE-249: Settings → Details → Message retention. Keep forever is the
+ * Settings → Details → Message retention. Keep forever is the
  * default; picking a period saves it right away, under a warning line.
  */
 import { act } from "react";

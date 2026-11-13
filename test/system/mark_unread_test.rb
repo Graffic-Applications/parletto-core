@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-225: "Mark unread" on a middle message moves the read point back to
+# "Mark unread" on a middle message moves the read point back to
 # just before it. The sidebar counts it and the later ones, the "New
 # messages" separator moves above it, and it stays unread while the user is
 # on the channel. Opening the channel again marks it read as usual.

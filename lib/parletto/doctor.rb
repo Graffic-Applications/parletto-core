@@ -2,7 +2,7 @@ require "fugit" # Solid Queue's schedule parser, otherwise loaded with SolidQueu
 require "socket"
 
 module Parletto
-  # Health check for self-hosted installs (PCORE-281), run by
+  # Health check for self-hosted installs, run by
   # bin/rails parletto:doctor. Each check reads the configuration, the
   # databases or the storage volume and returns one line: OK, WARN or FAIL with
   # a sentence on how to fix it. Nothing here writes to the databases, the
@@ -102,7 +102,7 @@ module Parletto
     # options as the mailers (ACTION_MAILER_HOST in production). Links shown in
     # the app (invite and join links, exports) use the request's host instead,
     # so an unset or local host only FAILs once SMTP sends emails; until then,
-    # as on a fresh Compose quick start, it is a WARN (PCORE-287).
+    # as on a fresh Compose quick start, it is a WARN.
     def check_host
       options = ActionMailer::Base.default_url_options.to_h.symbolize_keys
       host = options[:host].to_s
@@ -152,8 +152,8 @@ module Parletto
       end
     end
 
-    # Web Push (PCORE-285) needs HTTPS: browsers only offer push on a secure
-    # origin. Same switch as config/environments/production.rb (PCORE-290).
+    # Web Push needs HTTPS: browsers only offer push on a secure
+    # origin. Same switch as config/environments/production.rb.
     def check_push
       [ check_https, check_web_push_key, check_push_reachability ]
     end
@@ -179,8 +179,8 @@ module Parletto
       result(:fail, "Push", "The Web Push key could not be built (#{e.class}): fix the web_push credentials or remove them to derive the key.")
     end
 
-    # A TCP connect to each browser vendor's push service, no request sent
-    # (PCORE-305). Only a WARN: a push service outage is not the install's fault.
+    # A TCP connect to each browser vendor's push service, no request sent.
+    # Only a WARN: a push service outage is not the install's fault.
     def check_push_reachability
       if @env["PARLETTO_DOCTOR_OFFLINE"] == "1"
         return result(:ok, "Push", "Push services not checked (PARLETTO_DOCTOR_OFFLINE=1).")

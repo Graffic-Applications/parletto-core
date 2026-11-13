@@ -38,7 +38,7 @@ export interface UseDraftReturn {
  * localStorage under `key`. Saves are debounced, flushed when the page is
  * hidden or the key changes, and the saved draft is loaded back into the
  * editor on mount. Pass a null key to disable. A thread draft passes its
- * `channelId`, so the Drafts page can open the thread (PCORE-227).
+ * `channelId`, so the Drafts page can open the thread.
  */
 export function useDraft(
   key: string | null,

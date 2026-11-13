@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-82: editing or deleting someone else's message must answer 403 with the
+# Editing or deleting someone else's message must answer 403 with the
 # specific reason, not the generic "Message could not be updated/deleted."
 # Non-members of the channel still get 404 (authorization audit).
 class MessageEditDeleteErrorsTest < ActionDispatch::IntegrationTest
@@ -47,7 +47,6 @@ class MessageEditDeleteErrorsTest < ActionDispatch::IntegrationTest
     assert @message.reload.deleted?
   end
 
-  # PCORE-309
   test "an owner deleting a member's message records message_deleted_by_owner without the content" do
     log_in_as @user
     assert_difference -> { AuditEvent.count }, 1 do

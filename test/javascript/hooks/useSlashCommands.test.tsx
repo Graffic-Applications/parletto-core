@@ -1,5 +1,5 @@
 /**
- * PCORE-224: running slash commands on send. /shrug and /me change the
+ * Running slash commands on send. /shrug and /me change the
  * message, the others call the existing channel and user APIs and send
  * nothing, unknown commands are sent as typed and "//" sends a literal "/".
  */

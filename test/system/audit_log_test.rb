@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-233: an admin removes a member on the Members page and sees it in
+# An admin removes a member on the Members page and sees it in
 # Organization Settings → Audit log.
 class AuditLogSystemTest < ApplicationSystemTestCase
   def setup
@@ -28,7 +28,6 @@ class AuditLogSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # PCORE-289
   test "an admin picks Security and sees only the two-factor and password rows" do
     now = Time.current
     AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member, created_at: now - 4.minutes)
@@ -61,7 +60,6 @@ class AuditLogSystemTest < ApplicationSystemTestCase
     assert_text "No events of this kind yet."
   end
 
-  # PCORE-311
   test "an admin narrows the log to a date range" do
     AuditEvent.create!(organization: @organization, actor: @user, action: "member_removed", target: @member, created_at: Time.utc(2026, 10, 1, 12))
     AuditEvent.create!(organization: @organization, actor: @user, action: "two_factor_required", created_at: Time.utc(2026, 10, 2, 12))

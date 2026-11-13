@@ -11,7 +11,7 @@ export interface JoinLinkInfo {
   redirect_url?: string;
 }
 
-// Shareable invite links of the current organization, owners only (PCORE-231)
+// Shareable invite links of the current organization, owners only
 export const joinLinksService = {
   list: () =>
     api.get<{ success: true; join_links: JoinLink[] }>("/api/v1/join_links"),

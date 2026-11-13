@@ -1,8 +1,8 @@
 /**
- * PCORE-91: the remove (x) button on composer and edit-dialog attachments.
+ * The remove (x) button on composer and edit-dialog attachments.
  * Only files uploaded from this editor are deleted on the server; attachments
  * already in the message being edited stay (the server refuses with a 404).
- * PCORE-96: image previews get the button too, and the file is deleted once
+ * Image previews get the button too, and the file is deleted once
  * the undo window has passed.
  */
 import {

@@ -5,7 +5,7 @@ class MentionParserService
   # @param organization [Organization] The organization to search for users in
   # @param sender_user [User] The user who sent the message (to skip self-mentions)
   # @param parsers [Array<Symbol>] Parsing strategies to use (default: [:html])
-  # @param audit [Boolean] Log people the mention adds to a private channel (PCORE-307)
+  # @param audit [Boolean] Log people the mention adds to a private channel
   # @return [Array<Mention>] Array of created or found mention records
   def self.parse_and_create(message:, organization:, sender_user:, parsers: [ :html ], audit: true)
     new(
@@ -27,8 +27,8 @@ class MentionParserService
     @audit = audit
   end
 
-  # @channel notifies every member of the channel, @here only those online
-  # (PCORE-218). Both win over a user named "channel" or "here".
+  # @channel notifies every member of the channel, @here only those online.
+  # Both win over a user named "channel" or "here".
   KEYWORDS = %w[channel here].freeze
   KEYWORD_PATTERN = /(?<![\w@.])@(channel|here)(?![\w-])/i
 
@@ -60,7 +60,7 @@ class MentionParserService
     (chips + typed).uniq
   end
 
-  # The organization's user groups mentioned by handle (PCORE-223), typed or
+  # The organization's user groups mentioned by handle, typed or
   # picked from the suggestions, like the keywords. DMs have none.
   def extract_groups(usernames)
     return [] if message.channel.dm?
@@ -106,10 +106,10 @@ class MentionParserService
   end
 
   # Members with one of their notification keywords in the message
-  # (PCORE-253) get a Mention, like @channel: nobody is added to the channel
+  # get a Mention, like @channel: nobody is added to the channel
   # or a thread, and members who muted the channel, or the thread for a
   # reply, are left out. Never the author's own message. A bot's keywords
-  # (PCORE-389) count too: its user is in no organization, so it is found
+  # count too: its user is in no organization, so it is found
   # through the organization's active bots.
   def create_notification_keyword_mentions
     memberships = message.channel.channel_memberships.unmuted
@@ -194,10 +194,10 @@ class MentionParserService
   end
 
   # Step 2: Resolve usernames to User objects. Someone outside the channel
-  # is mentioned, and added, only if the sender may add members to it
-  # (PCORE-333), so a DM or a private channel never pulls anyone in for a
+  # is mentioned, and added, only if the sender may add members to it,
+  # so a DM or a private channel never pulls anyone in for a
   # plain member. A mention doesn't pull a guest into a channel they weren't
-  # added to either (PCORE-252).
+  # added to either.
   def resolve_users(usernames)
     users = organization.users.where(name: usernames)
     users = if adds_members?
@@ -210,8 +210,8 @@ class MentionParserService
       .reject { |user| user == sender_user } # Skip self-mentions
   end
 
-  # The organization's active bots can be mentioned too (PCORE-296), and
-  # added like a person (PCORE-333). Their users are in no organization, so
+  # The organization's active bots can be mentioned too, and
+  # added like a person. Their users are in no organization, so
   # they're looked up through the organization's bots.
   def resolve_bots(usernames)
     bots = User.where(name: usernames).where(id: organization.bots.active.select(:user_id))
@@ -219,7 +219,7 @@ class MentionParserService
     bots.to_a
   end
 
-  # A group's active bots are mentioned as by name (PCORE-350): added to the
+  # A group's active bots are mentioned as by name: added to the
   # channel only if the sender may add members. Its people are mentioned by
   # create_keyword_mentions, which leaves the bots out: they're in no
   # organization.
@@ -253,7 +253,7 @@ class MentionParserService
       # Auto-add mentioned user to channel if they're not already a member
       channel = message.channel
       unless channel.channel_memberships.exists?(user: user)
-        # A private channel logs it as the sender adding them (PCORE-307),
+        # A private channel logs it as the sender adding them,
         # except in a Slack import, which replays history rather than granting access
         ChannelMembership.transaction do
           ChannelMembership.create!(channel: channel, user: user)
@@ -262,11 +262,11 @@ class MentionParserService
           end
         end
         # Their sidebar lists it without a reload, as when added by hand. A
-        # bot hears of it from its event feed (PCORE-294).
+        # bot hears of it from its event feed.
         broadcast_new_channel_to(user, channel) unless user.bot?
         Rails.logger.debug "Auto-added user #{user.id} (#{user.name}) to channel #{channel.id} via mention"
       end
-      # A bot follows no threads: it reads the mention from its event feed (PCORE-296)
+      # A bot follows no threads: it reads the mention from its event feed
       next if user.bot?
 
       # Auto-create thread participation for mentioned users (notifications ON by default)

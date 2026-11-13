@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// The theme in effect, read from the "dark" class on <html> (PCORE-232).
+// The theme in effect, read from the "dark" class on <html>.
 // For widgets that take a theme prop instead of following our CSS: toasts
 // and the emoji picker.
 const subscribe = (onChange: () => void) => {

@@ -1,4 +1,4 @@
-# "Send later" from the composer (PCORE-219). The author's message waits
+# "Send later" from the composer. The author's message waits
 # here, private to them, until send_at, when SendScheduledMessagesJob posts it
 # through MessageCreationService like a live send. Until then it is pending
 # and the author can edit its text and time, send it now, or cancel it.
@@ -37,8 +37,8 @@ class ScheduledMessage < ApplicationRecord
 
   # Whether the user can still post it: the channel isn't deleted or
   # archived, they are still in it and in its organization, and it doesn't
-  # only let owners post unless they are one (PCORE-248). A bot's user
-  # (PCORE-365) is in no organization: its bot must be the channel's
+  # only let owners post unless they are one. A bot's user
+  # is in no organization: its bot must be the channel's
   # organization's and not revoked.
   def postable?
     !user.deleted? && !channel.deleted? && channel.archived_at.nil? &&

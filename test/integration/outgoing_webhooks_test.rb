@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-272: owners manage outgoing webhooks through /api/v1/outgoing_webhooks
+# Owners manage outgoing webhooks through /api/v1/outgoing_webhooks
 class OutgoingWebhooksTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []

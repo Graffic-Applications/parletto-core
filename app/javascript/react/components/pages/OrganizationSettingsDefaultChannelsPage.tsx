@@ -6,7 +6,7 @@ import { defaultChannelsService } from "../../lib/services/defaultChannels";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import { PageHeader } from "../layout/PageHeader";
 
-// Organization settings → Default channels (PCORE-247), for admins: tick the
+// Organization settings → Default channels, for admins: tick the
 // public channels everyone who joins the organization is added to. General
 // is always joined. Private channels, DMs and archived channels aren't listed.
 export const OrganizationSettingsDefaultChannelsPage: React.FC = () => {

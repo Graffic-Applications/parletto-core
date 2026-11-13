@@ -62,7 +62,7 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  # PCORE-167: email and password changes need the current password.
+  # Email and password changes need the current password.
   test "an email change without the current password is refused and changes nothing" do
     patch user_settings_path, params: { user: { name: "Updated Name", email: "taken-over@example.com" } }
 
@@ -114,7 +114,6 @@ class UserSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @user.sessions.count
   end
 
-  # PCORE-172
   test "the JSON update response leaves out password_digest" do
     patch user_settings_path, params: { user: { name: "Updated Name" } }, as: :json
 

@@ -1,8 +1,8 @@
 require "test_helper"
 
-# PCORE-357: with a bot token, the vote endpoint people use works on a poll in
-# a channel the bot is in, under the same rules as for a person. PCORE-371:
-# so does creating one. Both are writes and take an Idempotency-Key.
+# With a bot token, the vote endpoint people use works on a poll in
+# a channel the bot is in, under the same rules as for a person. So does
+# creating one. Both are writes and take an Idempotency-Key.
 class BotPollsTest < ActionDispatch::IntegrationTest
   include ActionCable::TestHelper
   include ActiveJob::TestHelper

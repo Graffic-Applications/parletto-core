@@ -63,7 +63,7 @@ export const UserSettingsPage: React.FC = () => {
     ],
     footer: (
       <>
-        {/* The same dialog as "?" (PCORE-226) */}
+        {/* The same dialog as "?" */}
         <button
           type="button"
           onClick={openKeyboardShortcuts}
@@ -79,7 +79,7 @@ export const UserSettingsPage: React.FC = () => {
           onSubmit={async (e) => {
             e.preventDefault();
             setSigningOut(true);
-            // The next person on this browser must not see them (PCORE-236)
+            // The next person on this browser must not see them
             if (user) clearUserDrafts(user.id);
             const formData = new FormData();
             formData.append("_method", "delete");

@@ -1,5 +1,5 @@
 /**
- * GH #15 / PCORE-22: unsent composer content is autosaved to localStorage,
+ * GH #15: unsent composer content is autosaved to localStorage,
  * restored on mount and cleared after a successful send.
  */
 import React, { act, useRef } from "react";
@@ -169,7 +169,7 @@ describe("useDraft", () => {
     expect(editor().value).toBe("<div>For channel 7</div>");
   });
 
-  it("keeps a thread draft's channel, so the Drafts page can open it (PCORE-227)", () => {
+  it("keeps a thread draft's channel, so the Drafts page can open it", () => {
     const threadKey = draftKey(5, 1, "thread", 30);
     act(() => root.render(<Harness draftId={threadKey} channelId={7} />));
     type(editor(), "<div>Reply</div>");

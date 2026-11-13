@@ -22,7 +22,7 @@ interface ThreadReplyFormProps {
   setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
   /** ArrowUp in the empty composer: edit your last reply, true if one opened */
   onEditLast?: () => boolean;
-  /** "Also send to #channel" (PCORE-230): the checkbox's label, none without it */
+  /** "Also send to #channel": the checkbox's label, none without it */
   alsoSendLabel?: string;
 }
 

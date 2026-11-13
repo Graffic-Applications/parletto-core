@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-249: an owner picks 90 days under Message retention in Organization
+# An owner picks 90 days under Message retention in Organization
 # details; the setting is saved and survives a reload.
 class MessageRetentionSystemTest < ApplicationSystemTestCase
   setup do

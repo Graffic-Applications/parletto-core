@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-329: each top-level message a bot reads says whether its thread has
+# Each top-level message a bot reads says whether its thread has
 # replies (reply_count) and which is the newest (last_reply_id), so an agent
 # reads the thread only when something changed. Deleted replies don't count.
 class BotThreadSummaryTest < ActionDispatch::IntegrationTest

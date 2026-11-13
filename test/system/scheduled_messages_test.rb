@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-219: "Send later" from the composer schedules the message instead of
+# "Send later" from the composer schedules the message instead of
 # sending it, the "1 scheduled message" notice above the composer opens the
 # list, and cancelling it there means it never posts.
 class ScheduledMessagesSystemTest < ApplicationSystemTestCase

@@ -35,7 +35,7 @@ interface MessageSearchProps {
 }
 
 // The filters the box understands, listed while it is focused and (nearly)
-// empty (PCORE-205)
+// empty
 const FILTER_HELP: { syntax: string; meaning: string }[] = [
   { syntax: "in:#channel", meaning: "in a channel" },
   { syntax: "in:@name", meaning: "in your DMs with someone" },
@@ -47,8 +47,7 @@ const FILTER_HELP: { syntax: string; meaning: string }[] = [
 
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
-// when it is a reply. Filters show as removable chips above the matches
-// (PCORE-200, PCORE-205).
+// when it is a reply. Filters show as removable chips above the matches.
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,7 +61,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
     return () => clearTimeout(timer);
   }, [input]);
 
-  // "Search in this channel" in a channel header fills in the box (PCORE-200)
+  // "Search in this channel" in a channel header fills in the box
   useEffect(() => {
     const onOpen = (event: Event) => {
       const { query: text } = (event as CustomEvent<OpenMessageSearchDetail>).detail;

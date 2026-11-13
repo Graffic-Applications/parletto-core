@@ -54,7 +54,7 @@ export const THREAD_LIST_LABEL = "Thread";
 
 /**
  * The thread composer's checkbox that also posts the reply in the
- * conversation's timeline (PCORE-230): "Also send to #General" for a
+ * conversation's timeline: "Also send to #General" for a
  * channel, "Also send as direct message" for a DM.
  */
 export const alsoSendLabel = (channel: Pick<Channel, "kind" | "name">): string =>

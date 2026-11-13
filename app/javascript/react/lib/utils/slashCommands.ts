@@ -1,4 +1,4 @@
-// Slash commands typed at the start of the composer (PCORE-224)
+// Slash commands typed at the start of the composer
 
 export type SlashCommandName =
   | "shrug"

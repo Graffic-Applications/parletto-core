@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-260: "Download my data" in Settings → About Me downloads the member's
+# "Download my data" in Settings → About Me downloads the member's
 # own data as a JSON file.
 class DownloadMyDataTest < ApplicationSystemTestCase
   def setup

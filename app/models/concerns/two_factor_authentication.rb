@@ -1,4 +1,4 @@
-# Two-factor sign-in with an authenticator app (PCORE-271).
+# Two-factor sign-in with an authenticator app.
 #
 # Setup stores a new secret (encrypted) without turning anything on; the
 # member confirms it with a code from their app, which sets otp_enabled_at
@@ -23,7 +23,7 @@ module TwoFactorAuthentication
     otp_enabled_at.present?
   end
 
-  # Members of an organization that requires two-factor sign-in (PCORE-276)
+  # Members of an organization that requires two-factor sign-in
   # can't use it until theirs is on
   def two_factor_missing_for?(organization)
     organization.require_two_factor? && !two_factor_enabled?

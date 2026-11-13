@@ -1,5 +1,5 @@
-# A user's own group of channels and DMs in the sidebar of one organization
-# (PCORE-241). Nobody else sees it. Deleting it puts its channels back under
+# A user's own group of channels and DMs in the sidebar of one organization.
+# Nobody else sees it. Deleting it puts its channels back under
 # Channels (and its DMs under Direct messages).
 class SidebarSection < ApplicationRecord
   MAX_PER_ORGANIZATION = 50
@@ -40,7 +40,7 @@ class SidebarSection < ApplicationRecord
 
   def user_is_in_organization
     return if user.nil? || organization.nil?
-    # A bot's user is in no organization; it has sections in its bot's (PCORE-385)
+    # A bot's user is in no organization; it has sections in its bot's
     return if user.bot? && Bot.active.exists?(user: user, organization: organization)
 
     errors.add(:organization, "is not one of yours") unless user.organization_memberships.exists?(organization: organization)

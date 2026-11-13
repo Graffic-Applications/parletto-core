@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-218: @channel and @here are offered first in a channel's mention
+# @channel and @here are offered first in a channel's mention
 # suggestions, and picking one posts a highlighted mention of every member.
 class ChannelMentionsTest < ApplicationSystemTestCase
   def setup

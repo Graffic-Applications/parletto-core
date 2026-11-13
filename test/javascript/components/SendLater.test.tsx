@@ -1,5 +1,5 @@
 /**
- * PCORE-219: "Send later" from the composer. The menu schedules the
+ * "Send later" from the composer. The menu schedules the
  * composer's content in 1 hour, tomorrow at 9 AM or at a custom time, and a
  * "N scheduled messages" notice above the composer opens a dialog to edit,
  * send now or cancel each one.

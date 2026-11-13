@@ -1,6 +1,6 @@
 class AddTwoFactorToUsers < ActiveRecord::Migration[8.1]
   def change
-    # Two-factor sign-in (PCORE-271). The secret is Active Record encrypted;
+    # Two-factor sign-in. The secret is Active Record encrypted;
     # it's set when setup starts and only counts once otp_enabled_at is set.
     add_column :users, :otp_secret, :text
     add_column :users, :otp_enabled_at, :datetime

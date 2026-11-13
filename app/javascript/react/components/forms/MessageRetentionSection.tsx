@@ -7,7 +7,7 @@ const FOREVER = "forever";
 // One string so it can be found in the built bundle
 const RETENTION_WARNING = "Messages older than this are deleted every night.";
 
-// The "Message retention" section of Settings → Details (PCORE-249), for
+// The "Message retention" section of Settings → Details, for
 // admins. Picking a period saves it; a nightly job then deletes older
 // messages and their files. Pinned messages are kept. Keep forever is the
 // default.

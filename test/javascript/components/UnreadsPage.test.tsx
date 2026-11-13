@@ -1,5 +1,5 @@
 /**
- * PCORE-235: the All unreads page lists each channel or DM with unread
+ * The All unreads page lists each channel or DM with unread
  * messages, links every message to its message link, offers "Open #channel
  * for N more" past the cap, and "Mark as read" per group.
  */
@@ -125,7 +125,7 @@ describe("UnreadsPage", () => {
     expect(links).toEqual([
       "/organizations/7/channels/3?message=31",
       "/organizations/7/channels/3?message=32",
-      // A reply also sent to the channel opens in its thread (PCORE-230)
+      // A reply also sent to the channel opens in its thread
       "/organizations/7/channels/3/threads/30?message=33",
     ]);
     expect(sections()[0].textContent).toContain("Hello general");
@@ -172,7 +172,7 @@ describe("UnreadsPage", () => {
     expect(sections()).toHaveLength(1);
   });
 
-  // PCORE-351: the badge counts a reply only in its thread
+  // The badge counts a reply only in its thread
   it("labels a reply only in its thread and opens it there", async () => {
     list.mockResolvedValue({
       groups: [{ ...groups[1], messages: [message(52, "In the thread", 50, true)] }],

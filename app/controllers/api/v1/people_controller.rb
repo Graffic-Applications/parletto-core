@@ -1,15 +1,15 @@
 module Api
   module V1
-    # The People directory (PCORE-255): every active member of the current
+    # The People directory: every active member of the current
     # organization, by name, for any member to browse. ?q= matches the name
     # or the title. Emails go to owners only, as in Settings → Members. Guests
-    # see only the people they share a channel with (PCORE-252).
-    # The organization's active bots are listed among them (PCORE-349), marked
+    # see only the people they share a channel with.
+    # The organization's active bots are listed among them, marked
     # bot, with only their name and photo, and can_message when the current
-    # user may DM them (PCORE-296). A guest sees only the bots they share a
+    # user may DM them. A guest sees only the bots they share a
     # channel with.
     # Custom status and presence come from PresenceChannel, not from here.
-    # A bot token (PCORE-363) reads it as a member who isn't an owner, so
+    # A bot token reads it as a member who isn't an owner, so
     # without emails; a bot can't open DMs, so can_message is always false.
     class PeopleController < BaseController
       PER_PAGE = 50
@@ -46,7 +46,7 @@ module Api
 
       private
 
-      # A guest sees only the people they share a channel with (PCORE-252),
+      # A guest sees only the people they share a channel with,
       # and only the bots they share one with
       def people_scope
         guest = current_user.guest_of?(current_organization)
@@ -76,7 +76,7 @@ module Api
           pronouns: user.pronouns,
           description: user.description,
           time_zone: user.time_zone,
-          # The Guest badge (PCORE-252)
+          # The Guest badge
           guest: current_organization.guest_user_ids.include?(user.id),
           photo_url: photo_url(user)
         }

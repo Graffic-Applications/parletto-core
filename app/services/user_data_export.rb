@@ -1,4 +1,4 @@
-# PCORE-260: "Download my data", any member's JSON export of their own data
+# "Download my data", any member's JSON export of their own data
 # (Settings → About Me). Unlike the owner export (OrganizationExport) it holds
 # only what the user wrote or owns: their profile and notification
 # preferences, and per organization the channels and DMs they can still read,

@@ -1,10 +1,10 @@
 require "test_helper"
 
-# PCORE-340: GET …/messages/:id/thread?after_id=N returns only the replies
-# after that id, oldest first, with limit as in PCORE-327 and has_more and
+# GET …/messages/:id/thread?after_id=N returns only the replies
+# after that id, oldest first, with limit as in the channel message read and has_more and
 # newest_id as in the channel's after_id read, so an agent following a long
 # ticket thread reads only the new replies. Deleted replies are left out, as
-# in reply_count and last_reply_id (PCORE-329). Without after_id the read is
+# in reply_count and last_reply_id. Without after_id the read is
 # unchanged.
 class ThreadAfterIdApiTest < ActionDispatch::IntegrationTest
   PAGE = ApplicationConstants::MESSAGE_PAGE_SIZE
@@ -24,7 +24,7 @@ class ThreadAfterIdApiTest < ActionDispatch::IntegrationTest
     @token = @bot.token
     @bot.user.ensure_membership_in(@channel)
 
-    @root = post_message(content: "<div>PCORE-12 ticket thread</div>")
+    @root = post_message(content: "<div>ACME-12 ticket thread</div>")
   end
 
   def auth
@@ -87,7 +87,7 @@ class ThreadAfterIdApiTest < ActionDispatch::IntegrationTest
     assert_equal @root.id, body["root_message"]["id"]
   end
 
-  test "limit sets the page size and is clamped like PCORE-327" do
+  test "limit sets the page size and is clamped like a channel read" do
     replies = Array.new(4) { reply }
 
     get_thread(after_id: 0, limit: 3)

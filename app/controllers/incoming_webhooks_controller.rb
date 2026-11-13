@@ -1,9 +1,9 @@
 # POST /hooks/:token with {"text": "..."} (Slack's field name) posts the text
-# into the webhook's channel (PCORE-229). For scripts, CI and monitoring, so
+# into the webhook's channel. For scripts, CI and monitoring, so
 # no session and no CSRF token: the secret URL is the credential. An unknown
 # or revoked token and an archived or deleted channel are all 404.
 #
-# Slack-format payloads work unchanged (PCORE-237): a JSON body, or a form
+# Slack-format payloads work unchanged: a JSON body, or a form
 # with the JSON in a "payload" field (Slack's legacy form). Without "text",
 # the text of blocks and attachments is posted (IncomingWebhook.text_from).
 #

@@ -40,7 +40,7 @@ interface ThreadPanelProps {
   organizationId: number;
   // Label of the composer's "Also send to #channel" checkbox; none without it
   alsoSendLabel?: string;
-  // Shown instead of the reply form when the channel is archived (PCORE-380)
+  // Shown instead of the reply form when the channel is archived
   repliesClosedNote?: string;
   onClose: () => void;
   onReplyAdded?: (message: Message) => void;
@@ -85,7 +85,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   // A deleted root takes no new replies; its existing replies stay readable
   const [rootDeleted, setRootDeleted] = useState(!!rootMessage.deleted);
   const isMobile = window.innerWidth < 768;
-  // A thread in a channel previewed before joining is read-only (PCORE-258)
+  // A thread in a channel previewed before joining is read-only
   const readOnly = useContext(ChannelPreviewContext);
 
   const [hasMore, setHasMore] = useState(hasMoreReplies);
@@ -117,7 +117,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     newerPendingRef.current = false;
   }, [initialReplies, hasMoreReplies, oldestReplyId, setReplies]);
 
-  // A reply in this thread (PCORE-348). The notification doesn't carry the
+  // A reply in this thread. The notification doesn't carry the
   // message, so fetch the replies after the newest one here. One fetch at a
   // time: a reply arriving meanwhile fetches again once it's done.
   const loadNewerReplies = useCallback(async () => {

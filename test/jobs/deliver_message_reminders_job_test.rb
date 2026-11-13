@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-217: a reminder set on a message is sent to its user, and only them,
+# A reminder set on a message is sent to its user, and only them,
 # once it is due, unless the message is gone or they can no longer read it.
 class DeliverMessageRemindersJobTest < ActiveSupport::TestCase
   include ActionCable::TestHelper

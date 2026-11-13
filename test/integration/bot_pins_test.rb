@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-344: with a bot token, the pins endpoints people use work in a
+# With a bot token, the pins endpoints people use work in a
 # channel the bot is in, for any message there, as for any member. Pinning
 # and unpinning are writes, and pinning twice is a 200 no-op.
 class BotPinsTest < ActionDispatch::IntegrationTest

@@ -1,7 +1,7 @@
 /**
- * PCORE-215: right click (desktop) or long press (phone) on a sidebar row
- * with unread messages offers "Mark as read" for that channel or DM. Since
- * PCORE-221 every channel and DM row has the menu, for "Star" or "Unstar".
+ * Right click (desktop) or long press (phone) on a sidebar row
+ * with unread messages offers "Mark as read" for that channel or DM.
+ * Every channel and DM row has the menu, for "Star" or "Unstar".
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -27,7 +27,7 @@ jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   },
 }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
@@ -120,7 +120,7 @@ describe("Mark as read from a sidebar row", () => {
         </QueryClientProvider>
       );
     });
-    // Mark-reads wait for the subscription to be confirmed (PCORE-216)
+    // Mark-reads wait for the subscription to be confirmed
     act(() => notificationsCallbacks().connected());
   };
 

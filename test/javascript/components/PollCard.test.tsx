@@ -1,5 +1,5 @@
 /**
- * Tests for PollCard (PCORE-17): voting, changing a vote and live
+ * Tests for PollCard: voting, changing a vote and live
  * "poll_update" counts.
  */
 import { act } from "react";

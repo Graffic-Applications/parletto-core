@@ -1,5 +1,5 @@
 /**
- * A device signed out elsewhere (PCORE-279): "Where you're signed in", a
+ * A device signed out elsewhere: "Where you're signed in", a
  * password change, "Sign out all other sessions" or account deletion ends
  * this browser's session. The live connection then closes for good and every
  * request answers 401. Confirm once that the session is gone and, if so,
@@ -49,7 +49,7 @@ export const confirmSignedOut = (userId: number | null): Promise<boolean> => {
     pending = sessionEnded()
       .then((ended) => {
         if (ended && !signingOut) {
-          // The next person on this browser must not see them (PCORE-236)
+          // The next person on this browser must not see them
           if (userId !== null) clearUserDrafts(userId);
           loadPage(SIGNED_OUT_PATH);
         }

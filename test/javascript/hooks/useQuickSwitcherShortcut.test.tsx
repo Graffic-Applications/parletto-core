@@ -1,5 +1,5 @@
 /**
- * PCORE-190: Ctrl/Cmd+K opens the channel search from anywhere, but leaves
+ * Ctrl/Cmd+K opens the channel search from anywhere, but leaves
  * open dialogs alone, and a composer with text selected (Trix binds Cmd+K
  * to "link").
  */
@@ -110,7 +110,7 @@ describe("useQuickSwitcherShortcut", () => {
     expect(seen.pathname).toBe("/organizations/7/channels/3");
   });
 
-  // PCORE-414: the composer has the focus once a channel opens
+  // The composer has the focus once a channel opens
   it("opens the switcher from a composer with just a caret, before Trix sees it", () => {
     const { editor, inner } = composerText(3, 3);
     const trixKeydown = jest.fn();

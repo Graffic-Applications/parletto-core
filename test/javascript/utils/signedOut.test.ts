@@ -1,5 +1,5 @@
 /**
- * PCORE-279: a device signed out elsewhere lands on the sign-in page with a
+ * A device signed out elsewhere lands on the sign-in page with a
  * notice, once the server confirms the session is gone.
  */
 import {

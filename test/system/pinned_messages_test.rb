@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-128: pin a message from its menu, see the header's Pinned count go up,
+# Pin a message from its menu, see the header's Pinned count go up,
 # and open a pinned message from the list, even one beyond the first page.
 class PinnedMessagesSystemTest < ApplicationSystemTestCase
   def setup

@@ -8,7 +8,7 @@ class MessageNotificationService
   def initialize(message:, organization:)
     @message = message
     @organization = organization
-    # nil for an app message (PCORE-229), so it's new to everyone
+    # nil for an app message, so it's new to everyone
     @sender = message.author
     # Preload channel memberships for this channel to avoid N+1 queries
     @channel_memberships = message.channel.channel_memberships
@@ -69,7 +69,7 @@ class MessageNotificationService
       timestamp: message.created_at.iso8601,
       message_html: render_message,
       is_mention: is_mentioned,
-      # The recipient's level for the channel (PCORE-228): with "mentions"
+      # The recipient's level for the channel: with "mentions"
       # the client skips the desktop notification for a plain message
       notification_level: channel_memberships[user.id]&.notification_level || "all",
       message: message_json(user)
@@ -115,7 +115,7 @@ class MessageNotificationService
       **thread_mute_options(user))
   end
 
-  # Each recipient's thread bell (PCORE-416): the sender and anyone
+  # Each recipient's thread bell: the sender and anyone
   # mentioned already follow a new root
   def thread_mute_options(user)
     return {} if user.bot? || !message.thread_root_id.nil?

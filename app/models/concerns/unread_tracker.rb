@@ -2,13 +2,13 @@ module UnreadTracker
   extend ActiveSupport::Concern
 
   included do
-    # A reply also sent to the channel (PCORE-230) counts there once, here
+    # A reply also sent to the channel counts there once, here
     after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?
     after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }
   end
 
   # Mentions bypass mute, but MessageCreationService and ThreadReplyService
-  # parse them after the save, so the callbacks above find none (PCORE-382).
+  # parse them after the save, so the callbacks above find none.
   # Run once mentions are parsed: a member who muted the channel, or the
   # thread for a reply, and is mentioned is counted here. Nobody is counted
   # twice, whichever runs first.

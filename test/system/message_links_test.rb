@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-127: a message link opens the channel at that message, even when it is
+# A message link opens the channel at that message, even when it is
 # older than the first page of history, and highlights it.
 class MessageLinksSystemTest < ApplicationSystemTestCase
   def setup
@@ -41,7 +41,7 @@ class MessageLinksSystemTest < ApplicationSystemTestCase
     within("#messages") { assert_text "History line 3" }
   end
 
-  # PCORE-131: the thread panel loads the newest replies first, so a link to
+  # The thread panel loads the newest replies first, so a link to
   # a reply past the 50th still finds it, and older replies load on demand
   test "a link to a late reply in a long thread highlights it, and older replies load" do
     root = @messages[3]

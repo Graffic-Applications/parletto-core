@@ -3,7 +3,7 @@ class OrganizationMembership < ApplicationRecord
   belongs_to :organization
 
   validates :user_id, uniqueness: { scope: :organization_id }
-  # A guest (PCORE-252) sees only the channels they were added to; see
+  # A guest sees only the channels they were added to; see
   # Channel#visible_to? and User#guest_of?
   ROLES = %w[owner member guest].freeze
   validates :role, presence: true, inclusion: { in: ROLES }
@@ -13,12 +13,12 @@ class OrganizationMembership < ApplicationRecord
   # default channels, and a guest made a member joins them like a new member
   after_update :leave_default_channels, if: -> { saved_change_to_role? && guest? }
   after_update :add_to_default_channels, if: -> { saved_change_to_role? && role_before_last_save == "guest" }
-  # Leaving the organization cancels the messages they scheduled in it (PCORE-219)
+  # Leaving the organization cancels the messages they scheduled in it
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: Channel.where(organization_id: organization_id).select(:id)) }
-  # and drops them from its user groups (PCORE-223)
+  # and drops them from its user groups
   after_destroy { UserGroupMembership.where(user_id: user_id, user_group_id: UserGroup.where(organization_id: organization_id).select(:id)).delete_all }
 
-  # and deletes their sidebar sections there (PCORE-241)
+  # and deletes their sidebar sections there
   after_destroy { SidebarSection.where(user_id: user_id, organization_id: organization_id).destroy_all }
 
   scope :owners, -> { where(role: "owner") }
@@ -44,8 +44,8 @@ class OrganizationMembership < ApplicationRecord
     [ general_channel, *organization.channels.new_member_defaults.order(:name) ].compact.uniq
   end
 
-  # A new member joins General and every channel owners marked default
-  # (PCORE-247). Archived and deleted default channels are skipped.
+  # A new member joins General and every channel owners marked default.
+  # Archived and deleted default channels are skipped.
   def add_to_default_channels
     default_channels.each { |channel| channel.channel_memberships.find_or_create_by(user: user) }
   end

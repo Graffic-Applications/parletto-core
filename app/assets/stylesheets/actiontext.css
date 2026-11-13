@@ -23,7 +23,7 @@ trix-toolbar .trix-button-row [data-trix-send-button] {
   flex-shrink: 0;
 }
 
-/* The composer's Create poll and Send later buttons (PCORE-332), at the end
+/* The composer's Create poll and Send later buttons, at the end
    of the row before the send button, sized like the formatting buttons */
 trix-toolbar .trix-button-row [data-composer-actions] {
   display: flex;
@@ -144,7 +144,7 @@ trix-editor {
     padding: 0 0.5rem;
   }
 
-  /* 44px tap targets (PCORE-174). Nine of them don't fit beside the composer
+  /* 44px tap targets. Nine of them don't fit beside the composer
      on a phone, so the row scrolls sideways instead of overflowing the screen,
      with the send button pinned at its right edge. */
   trix-toolbar .trix-button-row {
@@ -196,7 +196,7 @@ trix-editor {
   }
 
   /* With poll and send later pinned at the right, the attach button, last in
-     the row, was hidden beneath them until the row was scrolled (PCORE-420).
+     the row, was hidden beneath them until the row was scrolled.
      Pin it at the left end instead so it is always in view. */
   trix-toolbar:has([data-composer-actions]) .trix-button-group--file-tools {
     order: -1;
@@ -505,7 +505,7 @@ trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
   color: #ffffff !important;
 }
 
-/* 44px tap target on a phone (PCORE-175). The button grows to a 44px square
+/* 44px tap target on a phone. The button grows to a 44px square
    around the same center; the visible 22px circle is drawn as a gradient,
    since a rounded border would round off the hit area too. */
 @media (max-width: 767px) {

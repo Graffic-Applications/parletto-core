@@ -8,36 +8,36 @@ module Api
       before_action :require_organization_membership
       before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members ]
       before_action :require_channel_membership, only: [ :update, :members ]
-      # show is the preview too (PCORE-258): a public channel opens read-only
+      # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
-      # Guests (PCORE-252) are added to channels; they don't make them
+      # Guests are added to channels; they don't make them
       before_action :forbid_guests, only: [ :create ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
         channels = current_organization.channels.active.where(id: member_channel_ids)
-        # A bot lists its DMs too (PCORE-296), named after the person in it
+        # A bot lists its DMs too, named after the person in it
         channels = channels.non_direct unless current_bot
         channels = channels.includes(:channel_memberships).order(:name)
 
-        # A bot reads its own mute and notification level (PCORE-378) here,
+        # A bot reads its own mute and notification level here,
         # as a person's channel page has them
         render json: { channels: channels.map { |c| channel_json(c, membership: current_bot && own_membership(c), include_dm_display_name: true) } }
       end
 
       def direct_messages
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
-        # A revoked bot's DM (PCORE-296) is archived but stays, read-only
+        # A revoked bot's DM is archived but stays, read-only
         dms = current_organization.channels
           .direct_messages
           .not_deleted
           .where(id: member_channel_ids)
           .includes(:channel_memberships, :users)
           .order(Arel.sql("last_message_at DESC NULLS LAST"))
-        # Starred DMs sit in the sidebar's Starred section (PCORE-221), so they
+        # Starred DMs sit in the sidebar's Starred section, so they
         # come on top of the 5 most recent others and never drop off
-        # So do DMs the user put in one of their sidebar sections (PCORE-241)
+        # So do DMs the user put in one of their sidebar sections
         kept_channel_ids = current_user.channel_memberships
           .where.not(starred_at: nil).or(current_user.channel_memberships.where.not(sidebar_section_id: nil))
           .select(:channel_id)
@@ -54,14 +54,14 @@ module Api
         user_member_channel_ids = current_user.channel_memberships.pluck(:channel_id).to_set
         all_channels = current_organization.channels.non_direct.not_deleted
         all_channels = if params[:postable] == "true"
-          # The forward dialog (PCORE-222): only channels the user can post
+          # The forward dialog: only channels the user can post
           # in, private ones included, and no archived ones
           all_channels.not_archived.where(id: user_member_channel_ids.to_a)
         elsif current_user_guest?
-          # The browser shows a guest only the channels they were added to (PCORE-252)
+          # The browser shows a guest only the channels they were added to
           all_channels.where(id: user_member_channel_ids.to_a)
         elsif current_bot
-          # A bot browses the public channels to join (PCORE-379), but not
+          # A bot browses the public channels to join, but not
           # archived ones, which it could neither join nor read
           all_channels.not_archived.where.not(kind: Channel.kinds[:private_channel])
         else
@@ -78,7 +78,7 @@ module Api
         channels_with_scores.sort_by! { |item| [ -item[:score], item[:channel].name.downcase ] }
         channels_with_scores = channels_with_scores.first(20)
 
-        # The quick switcher (PCORE-190) jumps to DMs too, named after the other members
+        # The quick switcher jumps to DMs too, named after the other members
         dms_with_scores = current_organization.channels
           .direct_messages
           .not_deleted
@@ -110,7 +110,7 @@ module Api
         }
       end
 
-      # With include_bots=true (the New DM picker, PCORE-296), also the bots
+      # With include_bots=true (the New DM picker), also the bots
       # in a channel with the current user
       def dm_members
         members = dm_candidates.where.not(id: current_user.id)
@@ -164,7 +164,7 @@ module Api
         if validated_member_ids != member_ids.sort
           return render json: { errors: [ "Invalid members" ] }, status: :unprocessable_entity
         end
-        # A guest DMs only people they share a channel with (PCORE-252)
+        # A guest DMs only people they share a channel with
         if dm_candidates.where(id: member_ids).count != member_ids.size
           return render json: { errors: [ "Guests can only message people they share a channel with" ] }, status: :forbidden
         end
@@ -229,7 +229,7 @@ module Api
       end
 
       def update
-        # A bot (PCORE-356) sets the description and nothing else: renaming,
+        # A bot sets the description and nothing else: renaming,
         # members and the posting restriction stay with people
         if current_bot && (params.key?(:member_ids) || bot_channel_fields.any? { |field| field != "description" })
           return render json: { success: false, errors: [ "A bot can only change a channel's description" ] }, status: :forbidden
@@ -247,7 +247,7 @@ module Api
           return render json: { error: "Permission denied" }, status: :forbidden
         end
 
-        # Announcement channels (PCORE-248): organization owners only
+        # Announcement channels: organization owners only
         unless restriction.nil?
           unless @channel.posting_restriction_editable_by?(current_user)
             return render json: { error: "Permission denied" }, status: :forbidden
@@ -316,12 +316,12 @@ module Api
 
       def join
         # Only public channels are open to self-join. DMs and private channels
-        # need an invite, and so does every channel for a guest (PCORE-252).
+        # need an invite, and so does every channel for a guest.
         # Archived public channels stay joinable because channel search offers them.
         if !@channel.public_channel? || (current_user_guest? && !@channel.channel_memberships.exists?(user: current_user))
           return render json: { error: "Permission denied" }, status: :forbidden
         end
-        # A bot sees only active channels (PCORE-374), so it can't join an
+        # A bot sees only active channels, so it can't join an
         # archived one it could neither list nor leave
         if current_bot && @channel.archived?
           return render json: { error: "Channel is archived" }, status: :forbidden
@@ -335,7 +335,7 @@ module Api
       end
 
       def leave
-        # A DM with a bot stays as it is (PCORE-354): the person opened it
+        # A DM with a bot stays as it is: the person opened it
         if current_bot && @channel.dm?
           return render json: { success: false, errors: [ "A bot can't leave a DM" ] }, status: :forbidden
         end
@@ -362,8 +362,8 @@ module Api
         render json: { success: true, muted: membership.muted, notification_level: membership.notification_level }
       end
 
-      # Sets the current user's notification level for the channel or DM
-      # (PCORE-228): "all", "mentions" or "muted"
+      # Sets the current user's notification level for the channel or DM:
+      # "all", "mentions" or "muted"
       def notification_level
         membership = current_user.channel_memberships.find_by(channel: @channel)
         unless membership
@@ -378,7 +378,7 @@ module Api
         render json: { success: true, notification_level: membership.notification_level, muted: membership.muted }
       end
 
-      # Stars or unstars the channel or DM for the current user only (PCORE-221).
+      # Stars or unstars the channel or DM for the current user only.
       # Idempotent: starred=true keeps an existing star's time.
       def star
         membership = current_user.channel_memberships.find_by(channel: @channel)
@@ -389,7 +389,7 @@ module Api
         starred = ActiveModel::Type::Boolean.new.cast(params[:starred])
         if starred
           # Starred is a section of its own: a star takes it out of the
-          # user's sidebar section (PCORE-241)
+          # user's sidebar section
           membership.update!(starred_at: membership.starred_at || Time.current, sidebar_section: nil)
         else
           membership.update!(starred_at: nil)
@@ -398,9 +398,9 @@ module Api
       end
 
       # Lists the channel or DM under one of the current user's sidebar
-      # sections, or back under Channels with a null sidebar_section_id
-      # (PCORE-241). A star and a section exclude each other. Another user's section, or one from another
-      # organization, is a 404. A bot (PCORE-385) files a channel it is in under
+      # sections, or back under Channels with a null sidebar_section_id.
+      # A star and a section exclude each other. Another user's section, or one from another
+      # organization, is a 404. A bot files a channel it is in under
       # one of its own.
       def sidebar_section
         membership = current_user.channel_memberships.find_by(channel: @channel)
@@ -416,12 +416,12 @@ module Api
         render json: { success: true, sidebar_section_id: membership.sidebar_section_id, starred: membership.starred_at.present? }
       end
 
-      # A bot (PCORE-315) gets everyone, itself included, so a message's
+      # A bot gets everyone, itself included, so a message's
       # user_id always resolves, and never an email
       def members
         members = @channel.users.select(*member_columns).order(:name)
         members = members.where.not(id: current_user.id) unless current_bot
-        # With the Guest badge (PCORE-252)
+        # With the Guest badge
         guest_ids = current_organization.guest_user_ids
         json = members.map { |member| member.as_json.merge(guest: guest_ids.include?(member.id)) }
         json += addable_members_json(guest_ids) if params[:include_addable] == "true"
@@ -431,7 +431,7 @@ module Api
       private
 
       # Other people's emails go to organization owners only, as in
-      # Settings → Members (PCORE-257)
+      # Settings → Members
       def show_member_emails?
         return @show_member_emails if defined?(@show_member_emails)
 
@@ -460,12 +460,12 @@ module Api
           end
         end
 
-        # A bot (PCORE-296) hears of it from its event feed
+        # A bot hears of it from its event feed
         broadcast_new_channel_to(channel, channel.users.where(bot: false))
         render json: { success: true, channel_id: channel.id, redirect_url: channel_path(channel) }
       end
 
-      # A DM with a bot (PCORE-296) is one person and that bot, and the bot
+      # A DM with a bot is one person and that bot, and the bot
       # must be in a channel with them. Bots are never added to DMs between
       # people. Guests follow the same rule: a shared channel is enough.
       def create_bot_dm(member_ids, bot_ids)
@@ -485,14 +485,14 @@ module Api
       end
 
       # Whom the current user may start a DM with: the organization, or for a
-      # guest only the people they share a channel with (PCORE-252)
+      # guest only the people they share a channel with
       def dm_candidates
         return current_user.channel_mates_in(current_organization) if current_user_guest?
 
         current_organization.users
       end
 
-      # With include_addable (the composer's mention suggestions, PCORE-333):
+      # With include_addable (the composer's mention suggestions):
       # the people, not guests, and active bots of the organization who aren't
       # in the channel, marked addable, after the members. Mentioning one adds
       # them, so they're listed only to someone who may add members here.
@@ -507,13 +507,13 @@ module Api
           .map { |user| user.as_json(except: user.bot? ? :email : nil).merge(guest: false, addable: true) }
       end
 
-      # bot marks a bot's user (PCORE-296), shown with a BOT badge
+      # bot marks a bot's user, shown with a BOT badge
       def member_columns
         show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
       end
 
       # The users of +member_ids+ that create and update add: the
-      # organization's people and its active bots (PCORE-347), which the
+      # organization's people and its active bots, which the
       # Add people picker lists alongside them. A bot hears of it from its
       # event feed, so the new_channel broadcast skips it.
       def addable_member_ids(member_ids)
@@ -523,7 +523,7 @@ module Api
       end
 
       # Adds +user_id+ to +channel+, true if they weren't in it. A private
-      # channel logs who added them (PCORE-307).
+      # channel logs who added them.
       def add_member(channel, user_id)
         ChannelMembership.transaction do
           membership = ChannelMembership.find_or_create_by(channel: channel, user_id: user_id)
@@ -534,7 +534,7 @@ module Api
         end
       end
 
-      # The audit log keeps the name the channel had at the time (PCORE-233).
+      # The audit log keeps the name the channel had at the time.
       # DMs are private conversations, not organization structure, so they're left out.
       def record_channel_event(action, channel)
         return if channel.dm?
@@ -543,7 +543,7 @@ module Api
           target: channel, metadata: { name: channel.name, private: channel.private_channel? })
       end
 
-      # A rename or a change to who can post (PCORE-314), with only what
+      # A rename or a change to who can post, with only what
       # changed as [old, new]. The description is content, so it isn't logged.
       def record_channel_update(channel)
         return if channel.dm?
@@ -562,7 +562,7 @@ module Api
         @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
       end
 
-      # A bot reads one channel (PCORE-319) only if it is in it, its DMs
+      # A bot reads one channel only if it is in it, its DMs
       # included, and only while it is active, as in the index. Anything else
       # is the same 404 as a missing channel, so nothing about it is revealed.
       def set_bot_channel
@@ -607,7 +607,7 @@ module Api
           name: channel.name,
           description: channel.description,
           kind: kind_string,
-          # Announcement channel (PCORE-248): only organization owners post
+          # Announcement channel: only organization owners post
           only_owners_can_post: channel.only_owners_can_post,
           organization_id: channel.organization_id,
           archived: channel.archived?,
@@ -624,14 +624,14 @@ module Api
           } : nil,
           # Starred by the current user, shown in the sidebar's Starred section
           starred: (membership || own_membership(channel))&.starred_at.present? || false,
-          # The current user's own sidebar section it is listed under (PCORE-241)
+          # The current user's own sidebar section it is listed under
           sidebar_section_id: (membership || own_membership(channel))&.sidebar_section_id
         }
 
         # For DM channels, compute display name
         if include_dm_display_name && channel.dm?
           other_users = channel.dm_others(current_user)
-          # The sidebar shows the other member's presence (PCORE-201)
+          # The sidebar shows the other member's presence
           json[:dm_user_ids] = other_users.ids
           if other_users.size == 1
             json[:name] = other_users.first.name

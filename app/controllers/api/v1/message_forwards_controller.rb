@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Forwarding a message to another channel or DM (PCORE-222). The user must
+    # Forwarding a message to another channel or DM. The user must
     # be able to read the message (a member of its channel in the current
     # organization, not deleted) and be a member of the destination, which
     # must not be archived or deleted; anything else is a 404, as for saves.

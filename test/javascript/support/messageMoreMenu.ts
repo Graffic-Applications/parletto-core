@@ -1,6 +1,6 @@
 import { act } from "react";
 
-// Opens the "More actions" menu of the message hover bar (PCORE-415), where
+// Opens the "More actions" menu of the message hover bar, where
 // everything but reactions and replies lives. Does nothing when the bar has
 // no More button (no actions to offer) or the menu is already open.
 export const openMoreMenu = async () => {

@@ -234,7 +234,7 @@ export function injectSendButton(
 
 /**
  * Add an empty slot at the end of the toolbar row, before the send button if
- * there is one, for the composer's own actions (PCORE-332). Returns the
+ * there is one, for the composer's own actions. Returns the
  * existing slot if the toolbar already has one.
  */
 export function insertActionsSlot(toolbar: HTMLElement): HTMLElement | null {

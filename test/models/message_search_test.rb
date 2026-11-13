@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-124: message search is a privacy boundary. It only reaches messages in
+# Message search is a privacy boundary. It only reaches messages in
 # channels and DMs the user is a member of, in the given organization.
 class MessageSearchTest < ActiveSupport::TestCase
   def setup
@@ -105,7 +105,6 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_equal Message::SEARCH_LIMIT, 50
   end
 
-  # PCORE-132
   test "continues after a (created_at, id) cursor, using the id for a shared timestamp" do
     at = 1.hour.ago.change(usec: 0)
     oldest = send_message(@channel, "report a", created_at: 2.hours.ago)
@@ -116,7 +115,6 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_equal [ tied[0], oldest ], Message.search("report", user: @user, organization: @organization, before: cursor).to_a
   end
 
-  # PCORE-200
   def filtered(raw, user: @user, time_zone: nil, before: nil)
     query = Message::SearchQuery.new(raw)
     Message.search(query.text, user: user, organization: @organization,
@@ -242,7 +240,6 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_match(/Backfilled plain text for 1 message$/, out)
   end
 
-  # PCORE-205
   test "before: and after: leave out the named day, in UTC by default" do
     on_14th = send_message(@channel, "deploy a", created_at: Time.utc(2026, 10, 14, 23, 59))
     on_15th_start = send_message(@channel, "deploy b", created_at: Time.utc(2026, 10, 15, 0, 0))

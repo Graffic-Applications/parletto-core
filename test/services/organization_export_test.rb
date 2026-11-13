@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-199: an owner's export holds what they can read, and nothing from the
+# An owner's export holds what they can read, and nothing from the
 # private channels and DMs they are not a member of.
 class OrganizationExportTest < ActiveSupport::TestCase
   def setup
@@ -57,7 +57,7 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_not_includes message_ids, @deleted_message.id
   end
 
-  test "channels carry their bookmarks in bar order, with who added them (PCORE-246)" do
+  test "channels carry their bookmarks in bar order, with who added them" do
     @public.channel_bookmarks.create!(title: "Runbook", url: "https://example.com/runbook", created_by: @ana)
     @public.channel_bookmarks.create!(title: "Board", url: "https://example.com/board", created_by: @user)
 
@@ -68,7 +68,7 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal [], export[:channels].find { |channel| channel[:id] == @private_in.id }[:bookmarks]
   end
 
-  test "channels say whether only owners can post (PCORE-248)" do
+  test "channels say whether only owners can post" do
     @public.update!(only_owners_can_post: true)
 
     flags = export[:channels].to_h { |channel| [ channel[:id], channel[:only_owners_can_post] ] }
@@ -94,7 +94,7 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
   end
 
-  test "members say whether two-factor sign-in is on, never its secrets (PCORE-288)" do
+  test "members say whether two-factor sign-in is on, never its secrets" do
     @ana.start_two_factor_setup!
     codes = @ana.enable_two_factor!(ROTP::TOTP.new(@ana.reload.otp_secret).now)
 
@@ -108,14 +108,14 @@ class OrganizationExportTest < ActiveSupport::TestCase
     @ana.otp_recovery_code_digests.each { |digest| assert_not_includes json, digest }
   end
 
-  test "user groups are listed with their members' ids (PCORE-223)" do
+  test "user groups are listed with their members' ids" do
     group = UserGroup.create!(organization: @organization, handle: "designers", name: "Design team")
     group.member_ids = [ @ana.id, @user.id ]
 
     assert_equal [ { handle: "designers", name: "Design team", member_ids: [ @ana.id, @user.id ].sort } ], export[:user_groups]
   end
 
-  test "the exporting owner's own sidebar sections are listed with their channels, nobody else's (PCORE-241)" do
+  test "the exporting owner's own sidebar sections are listed with their channels, nobody else's" do
     work = SidebarSection.create!(user: @user, organization: @organization, name: "Work")
     later = SidebarSection.create!(user: @user, organization: @organization, name: "Later", collapsed: true)
     ana_section = SidebarSection.create!(user: @ana, organization: @organization, name: "Ana's own")
@@ -153,28 +153,28 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_equal [ @user.id, @ana.id ].sort, dm[:member_ids]
   end
 
-  test "the organization carries its message retention, nil for forever (PCORE-249)" do
+  test "the organization carries its message retention, nil for forever" do
     assert_nil export[:organization][:message_retention_days]
 
     @organization.update!(message_retention_days: 90)
     assert_equal 90, exporter.as_json[:organization][:message_retention_days]
   end
 
-  test "the organization carries its welcome message, nil when off (PCORE-259)" do
+  test "the organization carries its welcome message, nil when off" do
     assert_nil export[:organization][:welcome_message]
 
     @organization.update!(welcome_message: "Say hi in #general")
     assert_equal "Say hi in #general", exporter.as_json[:organization][:welcome_message]
   end
 
-  test "the organization says whether it requires two-factor sign-in (PCORE-276)" do
+  test "the organization says whether it requires two-factor sign-in" do
     assert_equal false, export[:organization][:require_two_factor]
 
     @organization.update!(require_two_factor: true)
     assert_equal true, exporter.as_json[:organization][:require_two_factor]
   end
 
-  test "channels say whether new members join them (PCORE-247)" do
+  test "channels say whether new members join them" do
     @public.update!(default_for_new_members: true)
 
     public_channel = export[:channels].find { |channel| channel[:id] == @public.id }
@@ -222,14 +222,14 @@ class OrganizationExportTest < ActiveSupport::TestCase
     assert_not_includes export_json, "png bytes"
   end
 
-  # PCORE-206: saved messages are private to each user
+  # Saved messages are private to each user
   test "leaves out saved messages" do
     SavedMessage.create!(user: @user, message: @public_message)
 
     assert_not_includes export_json, "saved"
   end
 
-  test "custom emoji carry their name, creator and the image itself (PCORE-243)" do
+  test "custom emoji carry their name, creator and the image itself" do
     shipit = CustomEmoji.create!(organization: @organization, name: "shipit", created_by: @ana)
     shipit.store_image!(Rack::Test::UploadedFile.new(file_fixture("avatar.png"), "image/png"))
     CustomEmoji.create!(organization: @organization, name: "noimage", created_by: @user)

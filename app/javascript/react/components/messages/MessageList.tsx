@@ -212,7 +212,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         handleCommonNotifications(data);
 
         // Only handle messages for the current channel and root messages,
-        // or replies also sent to the channel (PCORE-230)
+        // or replies also sent to the channel
         if (
           data.channel_id === channelId &&
           data.message &&
@@ -256,7 +256,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Subscribe to notifications
     useNotificationSubscription(handleNotification);
 
-    // "Mark unread" (PCORE-225): the divider moves above the message, and
+    // "Mark unread": the divider moves above the message, and
     // the channel stays unread while it is open
     const handleMarkUnread = async (messageId: number) => {
       try {

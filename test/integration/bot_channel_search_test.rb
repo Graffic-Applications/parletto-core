@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-379: a bot browses the public channels of its organization with the
+# A bot browses the public channels of its organization with the
 # endpoint a member's channel browser uses, each marked is_member, so it finds
 # a channel to join. Private channels, DMs between people, other
 # organizations' and deleted channels stay hidden, as for a member, and

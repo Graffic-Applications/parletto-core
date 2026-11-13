@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import type { Member } from "../../lib/hooks/useMentionAutocomplete";
 
 /**
- * A suggestion: a member, @channel/@here, a user group (PCORE-223) or a
- * slash command (PCORE-224). Those with a hint show it after the name.
+ * A suggestion: a member, @channel/@here, a user group or a
+ * slash command. Those with a hint show it after the name.
  */
 export type SuggestionItem = Pick<
   Member,
@@ -99,7 +99,7 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
               ) : (
                 <>
                   {member.name}
-                  {/* A bot in the channel (PCORE-296) */}
+                  {/* A bot in the channel */}
                   {member.bot && (
                     <span
                       className="ml-2 px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
@@ -108,7 +108,7 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                       BOT
                     </span>
                   )}
-                  {/* Mentioning them adds them to the channel (PCORE-333) */}
+                  {/* Mentioning them adds them to the channel */}
                   {member.addable && (
                     <span
                       className={`ml-2 text-xs ${

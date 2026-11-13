@@ -1,4 +1,4 @@
-# Message retention (PCORE-249): every night (config/recurring.yml) deletes
+# Message retention: every night (config/recurring.yml) deletes
 # the messages older than the retention period an owner picked in
 # Settings → Details. Organizations without one (the default) are never
 # touched.
@@ -6,9 +6,9 @@
 # Messages are soft-deleted like a member deleting their own message
 # (MessageDeletionService): deleted_at is set, saved entries go and the files
 # are purged by PurgeMessageAttachmentsJob. Their reactions are deleted too,
-# with the bot feed's log of them (PCORE-338).
+# with the bot feed's log of them.
 # Pinned messages are kept. The unread badges that still counted them go down
-# (UnreadRetraction, PCORE-352) and their users get unread_counts; nothing
+# (UnreadRetraction) and their users get unread_counts; nothing
 # else is broadcast, clients see the deletions on their next load.
 #
 # Runs in batches, and messages that are already deleted are skipped, so a run

@@ -1,5 +1,5 @@
 /**
- * PCORE-239: :name: of an organization's custom emoji shows its image in a
+ * :name: of an organization's custom emoji shows its image in a
  * message; unknown names, including deleted emoji, stay as text.
  */
 import {

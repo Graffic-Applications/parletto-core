@@ -1,4 +1,4 @@
-# A named group of organization members (PCORE-223): "@designers" in a
+# A named group of organization members: "@designers" in a
 # channel mentions each member of the group who is in that channel.
 class UserGroup < ApplicationRecord
   # @channel and @here are taken by MentionParserService
@@ -21,7 +21,7 @@ class UserGroup < ApplicationRecord
   validates :name, presence: true, length: { maximum: 50 }
   validate :handle_is_not_a_member_name
 
-  # Members are org members and the org's active bots (PCORE-350); ids from
+  # Members are org members and the org's active bots; ids from
   # elsewhere are dropped
   def member_ids=(ids)
     ids = Array(ids)

@@ -1,5 +1,5 @@
 /**
- * PCORE-217: "Remind me" from the message menu (desktop and phone) with four
+ * "Remind me" from the message menu (desktop and phone) with four
  * times, the Reminders list on the Saved page with Cancel, and the toast and
  * browser notification when a reminder comes due.
  */
@@ -184,7 +184,7 @@ describe("message reminders", () => {
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
     expect(document.querySelector("[role='menu']")).toBeNull();
 
-    // Remind me, under More (PCORE-415), swaps that menu for the times
+    // Remind me, under More, swaps that menu for the times
     await openMoreMenu();
     await act(async () => button("Remind me")!.click());
     expect(document.querySelector("[role='menu'][aria-label='More actions']")).toBeNull();

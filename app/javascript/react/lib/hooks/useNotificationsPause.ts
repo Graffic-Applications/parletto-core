@@ -7,7 +7,7 @@ import { formatNotificationsPausedUntil } from "../utils/notificationPausePreset
 // setTimeout runs at once past about 24.8 days; check at least this often
 const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
 
-// The signed-in user's notification pause (PCORE-220). pausedUntil is null
+// The signed-in user's notification pause. pausedUntil is null
 // when not paused, and turns null by itself once the pause runs out.
 export function useNotificationsPause() {
   const { user, setUser } = useAuth();

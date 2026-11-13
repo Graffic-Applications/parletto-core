@@ -1,6 +1,6 @@
 import { addDays, addHours, addMinutes, format, isToday, isTomorrow, setHours, startOfDay } from "date-fns";
 
-// The times "Remind me" offers (PCORE-217). Tomorrow at 9 AM is in the
+// The times "Remind me" offers. Tomorrow at 9 AM is in the
 // browser's time zone; the server only gets the resulting instant.
 export interface ReminderPreset {
   id: "20m" | "1h" | "3h" | "tomorrow";

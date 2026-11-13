@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-259: an owner writes a welcome message in Organization details; someone
+# An owner writes a welcome message in Organization details; someone
 # who joins afterwards sees it once on the dashboard, dismisses it, and it stays
 # dismissed after a reload until they reopen it beside the rail gear.
 class WelcomeMessageSystemTest < ApplicationSystemTestCase

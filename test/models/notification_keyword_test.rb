@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Notification keywords (PCORE-253): a member's words that notify them like
+# Notification keywords: a member's words that notify them like
 # an @mention, matched as whole words regardless of case
 class NotificationKeywordTest < ActiveSupport::TestCase
   setup do

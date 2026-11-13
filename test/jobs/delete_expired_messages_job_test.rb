@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-249: every night DeleteExpiredMessagesJob soft-deletes the messages
+# Every night DeleteExpiredMessagesJob soft-deletes the messages
 # older than an organization's retention period, with their reactions, saved
 # entries and files. Pinned messages stay, other organizations are untouched,
 # and an organization without a retention period keeps everything.
@@ -101,7 +101,6 @@ class DeleteExpiredMessagesJobTest < ActionDispatch::IntegrationTest
     assert messages.all? { |message| message.reload.deleted? }
   end
 
-  # PCORE-352
   test "takes the deleted messages off the unread badges that counted them, and sends unread_counts" do
     @organization.update!(message_retention_days: 30)
     membership = @channel.channel_memberships.find_by!(user: @member)

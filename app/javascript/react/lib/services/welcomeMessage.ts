@@ -1,7 +1,7 @@
 import api from "../api";
 
-// The note shown once to people who join the current organization
-// (PCORE-259), owners only. message is null when it is off.
+// The note shown once to people who join the current organization,
+// owners only. message is null when it is off.
 export interface WelcomeMessage {
   success: true;
   message: string | null;

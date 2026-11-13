@@ -1,12 +1,12 @@
 module Api
   module V1
-    # The Threads page (PCORE-234): every thread of the current organization
+    # The Threads page: every thread of the current organization
     # the user started or replied to, in channels and DMs they are still a
     # member of, newest reply first. "New replies" is the thread's
     # ThreadParticipation#unread_count, the same count as the thread badge in
     # the channel: replies from others since the user last opened the thread
     # (ThreadPanel calls mark_read), none while the thread is muted. A reply
-    # also sent to the channel (PCORE-230) is a reply like any other here.
+    # also sent to the channel is a reply like any other here.
     # A page is three queries whatever its size.
     class ThreadsController < BaseController
       include ChannelSummaries

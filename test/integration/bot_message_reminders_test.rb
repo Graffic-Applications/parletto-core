@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-372: with a bot token, the "Remind me" endpoints people use work for
+# With a bot token, the "Remind me" endpoints people use work for
 # messages in channels and DMs the bot is in, as for a member, so an agent
 # follows up on an instruction later. Reminders are private to the bot. Once
 # one fires it comes back as a "reminder" event in GET /api/v1/bot/events

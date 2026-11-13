@@ -15,12 +15,12 @@ const channelLabel = (channel: SavedMessage["channel"]) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
 
 /**
- * The messages the user saved for later, newest save first (PCORE-206). Each
- * entry opens its message with the PCORE-127 message link, in its thread for
+ * The messages the user saved for later, newest save first. Each
+ * entry opens its message with its message link, in its thread for
  * a reply. Refetched on open; there are no live updates.
  *
  * Above them, Reminders lists the pending "Remind me" reminders, soonest
- * first, each with Cancel (PCORE-217).
+ * first, each with Cancel.
  */
 export const SavedMessagesPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();

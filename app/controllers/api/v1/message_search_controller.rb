@@ -64,7 +64,7 @@ module Api
         nil
       end
 
-      # People search their archived channels too; a bot (PCORE-368) only the
+      # People search their archived channels too; a bot only the
       # channels and DMs it can still work in, as its mentions list scopes them
       def search_archived?
         current_bot.nil?

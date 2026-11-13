@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-223: /api/v1/user_groups is scoped to the current organization. Any
+# /api/v1/user_groups is scoped to the current organization. Any
 # member lists the groups; only owners (admins) create, edit and delete.
 class UserGroupsApiTest < ActionDispatch::IntegrationTest
   def setup

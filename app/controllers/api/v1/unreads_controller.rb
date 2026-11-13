@@ -1,22 +1,22 @@
 module Api
   module V1
-    # The All unreads page (PCORE-235): every channel and DM of the current
+    # The All unreads page: every channel and DM of the current
     # organization the user has unread in, starred first, then newest
     # message first, each with its unread messages after the user's read
     # point. Muted channels have no badge, so they are left out. Two queries
     # for the messages whatever the number of groups.
     #
-    # The one rule (PCORE-351): a group lists what its badge,
+    # The one rule: a group lists what its badge,
     # ChannelMembership#unread_count, counts. That is messages from others
     # after the channel's read point that are either in the channel's
-    # timeline (roots, and replies also sent to the channel, PCORE-230;
+    # timeline (roots, and replies also sent to the channel;
     # UnreadTracker) or thread-only replies the user is a participant of:
     # they wrote the root or an earlier reply, or the reply mentions them,
     # and they haven't muted or since read the thread (ThreadReplyService
     # bumps the badge for those, and opening the thread takes them off
     # again). Opening the channel clears both, so both are listed here, a
     # thread reply linking to its thread. Deleting a message takes it off the
-    # badge (UnreadRetraction, PCORE-352); a channel whose badge still counts
+    # badge (UnreadRetraction); a channel whose badge still counts
     # something no longer listable keeps its group, with no messages, so the
     # page never comes up empty under a badge.
     class UnreadsController < BaseController

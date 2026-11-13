@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-219: a scheduled message posts once at its time, like a live send,
+# A scheduled message posts once at its time, like a live send,
 # unless it was cancelled, moved later, or its author lost access.
 class SendScheduledMessagesJobTest < ActiveSupport::TestCase
   include ActionCable::TestHelper

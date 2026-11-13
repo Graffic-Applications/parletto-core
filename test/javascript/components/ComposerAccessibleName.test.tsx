@@ -1,5 +1,5 @@
 /**
- * PCORE-179: the composer's <trix-editor> had only a placeholder, so screen
+ * The composer's <trix-editor> had only a placeholder, so screen
  * readers met an unnamed textbox (and the placeholder disappears once text is
  * typed). Each composer now carries an aria-label naming the conversation.
  */
@@ -122,7 +122,6 @@ describe("composer accessible name", () => {
     expect(editor().getAttribute("aria-label")).toBe("Reply in thread");
   });
 
-  // PCORE-230
   it("labels the 'Also send' checkbox after the channel or the DM", () => {
     expect(alsoSendLabel({ kind: "public", name: "general" })).toBe(
       "Also send to #general"

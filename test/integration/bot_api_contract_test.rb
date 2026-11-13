@@ -1,7 +1,7 @@
 require "test_helper"
 
-# PCORE-334: every action in BOT_ACTIONS keeps the bot contract on failure
-# (PCORE-317, 322, 323, 325, 326): JSON, {"success":false,"errors":[...]},
+# Every action in BOT_ACTIONS keeps the bot contract on failure
+# (322, 323, 325, 326): JSON, {"success":false,"errors":[...]},
 # X-Request-Id and the X-RateLimit-* headers. The actions come from
 # BOT_ACTIONS and their paths from the route set, so a new bot endpoint fails
 # here until it has a scenario below.

@@ -7,7 +7,7 @@ const POSTED_REFRESH_DELAY_MS = 5000;
 // setTimeout runs at once past about 24.8 days; refresh at least this often
 const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
 
-// The current user's pending "Send later" messages in a channel (PCORE-219),
+// The current user's pending "Send later" messages in a channel,
 // soonest first. Refreshes itself once the soonest one has posted.
 export function useScheduledMessages(channelId: number, enabled = true) {
   const [scheduled, setScheduled] = useState<ScheduledMessage[]>([]);

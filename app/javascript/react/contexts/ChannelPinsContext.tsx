@@ -11,7 +11,7 @@ import { extractErrorMessage } from "../lib/utils/errorHandling";
 import { useNotificationSubscription } from "./NotificationsContext";
 
 /**
- * The open channel's pinned messages (PCORE-128), shared by the header's
+ * The open channel's pinned messages, shared by the header's
  * Pinned list and the Pin/Unpin action in each message's menu. Refetched
  * whenever a member pins or unpins, so the count stays live.
  */

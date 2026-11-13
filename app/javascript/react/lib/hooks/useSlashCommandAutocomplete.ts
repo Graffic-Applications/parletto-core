@@ -47,7 +47,7 @@ const listPosition = (editor: HTMLElement): Position | null => {
 };
 
 /**
- * Suggests slash commands (PCORE-224) while "/" and a partial name are all
+ * Suggests slash commands while "/" and a partial name are all
  * the composer holds before the caret. Arrow keys move, Enter or Tab puts
  * "/name " in the composer (it doesn't send) and Escape closes.
  */

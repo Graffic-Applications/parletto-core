@@ -1,12 +1,12 @@
 import React from "react";
 
-// Settings → Members narrowed to members without two-factor sign-in
-// (PCORE-288), linked from the requirement in Settings → Details
+// Settings → Members narrowed to members without two-factor sign-in,
+// linked from the requirement in Settings → Details
 export const WITHOUT_TWO_FACTOR_FILTER = "without-two-factor";
 export const membersWithoutTwoFactorPath = (organizationId: number) =>
   `/organizations/${organizationId}/settings/members?filter=${WITHOUT_TWO_FACTOR_FILTER}`;
 
-// Marks a member with two-factor sign-in on, for owners (PCORE-288)
+// Marks a member with two-factor sign-in on, for owners
 export const TwoFactorBadge: React.FC = () => (
   <span
     role="img"

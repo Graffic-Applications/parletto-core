@@ -1,5 +1,5 @@
 /**
- * PCORE-24 (GH #18): compact link previews under messages, hidden when the
+ * GH #18: compact link previews under messages, hidden when the
  * user turns "Show link previews" off.
  */
 import React, { act } from "react";

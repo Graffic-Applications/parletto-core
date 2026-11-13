@@ -14,7 +14,7 @@ interface TwoFactorRequirementSectionProps {
   initialRequired: boolean;
 }
 
-// The "Two-factor sign-in" section of Settings → Details (PCORE-276), for
+// The "Two-factor sign-in" section of Settings → Details, for
 // admins. With it on, members without two-factor sign-in, guests included,
 // must set it up before they can use the organization. Turning it on needs
 // the admin's own two-factor sign-in, so nobody locks the organization

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-271: turning on two-factor sign-in in Settings, signing in with a code
+# Turning on two-factor sign-in in Settings, signing in with a code
 # and with a recovery code, and turning it off again.
 class TwoFactorSignInSystemTest < ApplicationSystemTestCase
   def setup

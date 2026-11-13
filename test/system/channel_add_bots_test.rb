@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-347: the Add people step after creating a channel lists the
+# The Add people step after creating a channel lists the
 # organization's active bots with people, and a bot picked there is a member
 # like a person, shown with its BOT badge in the members list.
 class ChannelAddBotsTest < ApplicationSystemTestCase

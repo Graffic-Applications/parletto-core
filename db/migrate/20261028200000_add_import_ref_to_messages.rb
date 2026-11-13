@@ -1,4 +1,4 @@
-# PCORE-208: the Slack `ts` of an imported message, so importing the same
+# The Slack `ts` of an imported message, so importing the same
 # export again finds the messages it already created.
 class AddImportRefToMessages < ActiveRecord::Migration[8.1]
   def change

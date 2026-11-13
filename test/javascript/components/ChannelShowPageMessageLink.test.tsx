@@ -1,7 +1,7 @@
 /**
- * PCORE-127: a message link (?message=:id on the channel or thread URL) loads
+ * A message link (?message=:id on the channel or thread URL) loads
  * the history around the message, highlights it, and opens a reply's thread.
- * PCORE-139: jumping to the latest messages drops ?message= from the URL.
+ * Jumping to the latest messages drops ?message= from the URL.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -315,7 +315,7 @@ describe("ChannelShowPage message link", () => {
       target_thread_root_id: 10,
     });
     await renderAt("/organizations/1/channels/1/threads/10?message=11");
-    // PCORE-131: the thread was opened from the linked reply
+    // The thread was opened from the linked reply
     expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
 
     const jump = Array.from(container.querySelectorAll("button")).find(
@@ -368,7 +368,7 @@ describe("ChannelShowPage message link", () => {
 
     await waitForHighlight();
     expect(thread).toHaveBeenCalledTimes(1);
-    // PCORE-131: the thread loads from the linked reply, wherever it is
+    // The thread loads from the linked reply, wherever it is
     expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
     expect(highlighted()).toEqual(["11"]);
   });

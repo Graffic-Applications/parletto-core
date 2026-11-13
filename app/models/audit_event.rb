@@ -1,18 +1,18 @@
-# The organization audit log (PCORE-233): who was invited (PCORE-264), who
+# The organization audit log: who was invited, who
 # joined, left, was removed or changed role, which channels were created,
-# archived or deleted, changes to message retention (PCORE-249), which bots
-# were created and revoked (PCORE-254) and which outgoing webhooks were
-# created and deleted (PCORE-272), changes to the welcome message
-# (PCORE-259), whether two-factor sign-in is required (PCORE-276) and
-# members turning two-factor sign-in on or off or changing their password
-# (PCORE-282), incoming webhooks created and deleted and the organization
-# exported or imported (PCORE-293), the audit log itself downloaded as CSV
-# (PCORE-303), invite links created and revoked (PCORE-308), people added
-# to or removed from private channels (PCORE-307), owners deleting other
-# people's messages (PCORE-309), channels unarchived and invitations
-# rescinded (PCORE-310), the organization renamed or its icon changed
-# (PCORE-312) and channels renamed or made owners-only for posting
-# (PCORE-314). Owners read it in Organization Settings → Audit log.
+# archived or deleted, changes to message retention, which bots
+# were created and revoked and which outgoing webhooks were
+# created and deleted, changes to the welcome message,
+# whether two-factor sign-in is required and
+# members turning two-factor sign-in on or off or changing their password,
+# incoming webhooks created and deleted and the organization
+# exported or imported, the audit log itself downloaded as CSV,
+# invite links created and revoked, people added
+# to or removed from private channels, owners deleting other
+# people's messages, channels unarchived and invitations
+# rescinded, the organization renamed or its icon changed
+# and channels renamed or made owners-only for posting.
+# Owners read it in Organization Settings → Audit log.
 #
 # Events are written with AuditEvent.record! from the services and controllers
 # that perform those actions, not from model callbacks. Rows are never updated;
@@ -56,7 +56,7 @@ class AuditEvent < ApplicationRecord
     channel_updated
   ].freeze
 
-  # The audit log's "Kind" filter (PCORE-289). Every action belongs to exactly
+  # The audit log's "Kind" filter. Every action belongs to exactly
   # one kind; a model test checks that together they cover ACTIONS.
   KINDS = {
     "membership" => %w[member_invited member_joined member_left member_removed member_role_changed join_link_created join_link_revoked member_invitation_rescinded].freeze,
@@ -80,9 +80,9 @@ class AuditEvent < ApplicationRecord
       created_at: created_at, id: id)
   }
 
-  # The audit log filters (PCORE-289): a kind from KINDS and the member who
+  # The audit log filters: a kind from KINDS and the member who
   # acted, either may be blank. Call on an organization's events, so an actor
-  # from elsewhere matches nothing. from and to (PCORE-311) are Dates, whole
+  # from elsewhere matches nothing. from and to are Dates, whole
   # days in UTC, both inclusive, either may be nil.
   scope :filtered, ->(kind: nil, actor_id: nil, from: nil, to: nil) {
     events = all
@@ -94,7 +94,7 @@ class AuditEvent < ApplicationRecord
   }
 
   # The actor's name. A member who deleted their account (member_left with
-  # account_deleted) keeps the name they had then on that row (PCORE-306);
+  # account_deleted) keeps the name they had then on that row;
   # anywhere else a deleted user shows as "Deleted user", as do rows written
   # before names were kept.
   def actor_name
@@ -110,9 +110,9 @@ class AuditEvent < ApplicationRecord
     case target
     when User then (target_id == actor_id && account_deletion_name) || target.name
     when Channel, Bot then metadata["name"] || metadata["channel_name"] || target.name
-    # Join links (PCORE-308) have no name, and their token is never shown
+    # Join links have no name, and their token is never shown
     when OrganizationJoinLink then "join link"
-    # Deleted outgoing webhooks (PCORE-272) are gone, so only their name is left
+    # Deleted outgoing webhooks are gone, so only their name is left
     else metadata["name"]
     end
   end
@@ -121,7 +121,7 @@ class AuditEvent < ApplicationRecord
     create!(organization: organization, actor: actor, action: action, target: target, metadata: metadata)
   end
 
-  # Someone added to or removed from a private channel (PCORE-307): adding
+  # Someone added to or removed from a private channel: adding
   # them grants the channel's whole history. Public channels are open to
   # everyone and DMs aren't channels here, so neither records anything. Call
   # inside the transaction that changes the membership. +self+ when +user+

@@ -1,11 +1,11 @@
 /**
- * PCORE-285: "Notify me on this device when Parletto is closed" in Settings →
+ * "Notify me on this device when Parletto is closed" in Settings →
  * Notifications. Without HTTPS or push support it says so instead of a
  * toggle; with permission not asked yet, turning it on asks, registers the
  * service worker and subscribes; granted with a subscription it is on and
  * turning it off unsubscribes; denied it is off and can't be turned on.
  *
- * PCORE-301: while it is on, "Send a test notification" sends one to this
+ * While it is on, "Send a test notification" sends one to this
  * device and says whether it went.
  */
 import { act } from "react";

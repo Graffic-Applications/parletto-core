@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-130: scrolling to the top of a channel loads the previous page of
+# Scrolling to the top of a channel loads the previous page of
 # history and keeps the messages that were in view in place.
 class MessageHistoryPagingSystemTest < ApplicationSystemTestCase
   def setup

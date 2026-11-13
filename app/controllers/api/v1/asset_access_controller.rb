@@ -31,7 +31,7 @@ module Api
         return head(:not_found) unless match
         organization = user.organizations.find_by(id: match[1].to_i)
         return head(:not_found) unless organization
-        # Not until two-factor sign-in is on, if the organization requires it (PCORE-276)
+        # Not until two-factor sign-in is on, if the organization requires it
         return head(:not_found) if user.two_factor_missing_for?(organization)
 
         blob = ActiveStorage::Blob.find_by(key: match[0])

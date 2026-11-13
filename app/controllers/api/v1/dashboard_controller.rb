@@ -24,7 +24,7 @@ module Api
         }
       end
 
-      # The owner hides the "Get started" card for good in this organization (PCORE-245).
+      # The owner hides the "Get started" card for good in this organization.
       def dismiss_get_started
         membership = current_user.organization_membership_for(current_organization)
         return render json: { error: "Only owners have a Get started card" }, status: :forbidden unless membership&.owner?
@@ -33,7 +33,7 @@ module Api
         head :no_content
       end
 
-      # The member hides the welcome message (PCORE-259). Kept per membership,
+      # The member hides the welcome message. Kept per membership,
       # so it stays hidden on every device.
       def dismiss_welcome_message
         membership.update!(welcome_message_dismissed_at: Time.current) unless membership.welcome_message_dismissed_at
@@ -46,7 +46,7 @@ module Api
         @membership ||= current_user.organization_membership_for(current_organization)
       end
 
-      # The owner's welcome note (PCORE-259), nil when off. Every member gets the
+      # The owner's welcome note, nil when off. Every member gets the
       # text, since it can be reopened from the org menu; unseen shows the card
       # unasked to people who joined after it was turned on, until they dismiss it.
       def welcome_message
@@ -56,7 +56,7 @@ module Api
         { text: text, unseen: current_organization.welcome_message_for(membership).present? }
       end
 
-      # The owner's "Get started" checklist (PCORE-245), each step ticked from the
+      # The owner's "Get started" checklist, each step ticked from the
       # organization's real state. Nil for members, once dismissed, or once every step is done.
       def get_started
         membership = current_user.organization_membership_for(current_organization)

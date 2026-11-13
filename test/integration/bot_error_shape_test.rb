@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-322: every error a bot token can get from /api/v1 has one body,
+# Every error a bot token can get from /api/v1 has one body,
 # {"success":false,"errors":[...]}, so an agent parses failures with one code
 # path. People's responses keep their shapes.
 class BotErrorShapeTest < ActionDispatch::IntegrationTest
@@ -76,7 +76,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     # 404: a channel the bot isn't in, a missing message
     get messages_path(@other_channel), headers: auth, as: :json
     assert_error_shape :not_found
-    # Reading one channel (PCORE-319) the bot isn't in, or a missing one
+    # Reading one channel the bot isn't in, or a missing one
     get "/api/v1/channels/#{@other_channel.id}", headers: auth, as: :json
     assert_error_shape :not_found, [ "Resource not found" ]
     get "/api/v1/channels/0", headers: auth, as: :json
@@ -138,7 +138,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # PCORE-326: before, ParseError fell through to the StandardError catch-all
+  # Before, ParseError fell through to the StandardError catch-all
   # and was a 500
   test "a malformed JSON body is a 400, never stored or counted as a write" do
     json_headers = { "Content-Type" => "application/json", "Accept" => "application/json" }
@@ -196,7 +196,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :internal_server_error, [ "An unexpected error occurred. Please try again later." ]
   end
 
-  # PCORE-325: an unmatched /api/v1 path is a JSON 404, not Rails' HTML page
+  # An unmatched /api/v1 path is a JSON 404, not Rails' HTML page
   test "an unknown path is a JSON 404 for a bot, a session and no auth" do
     unknown = [
       [ :get, "/api/v1/channel/#{@channel.id}" ],
@@ -210,7 +210,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
       assert_error_shape :not_found, [ "Not found" ]
       # Counted as one of the bot's reads
       assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
-      # Quotable in a failure report (PCORE-323)
+      # Quotable in a failure report
       assert response.headers["X-Request-Id"].present?
     end
 
@@ -241,7 +241,7 @@ class BotErrorShapeTest < ActionDispatch::IntegrationTest
     assert_error_shape :not_found, [ "Not found" ]
   end
 
-  # PCORE-326 meets PCORE-325: the catch-all is a BaseController too, so a
+  # The catch-all is a BaseController too, so a
   # bot's broken body is the same 400, before any rate limit. Callers without
   # a bot token get the 404, since the catch-all never reads params.
   test "a malformed JSON body to an unknown path is a 400 for a bot, never a 500" do

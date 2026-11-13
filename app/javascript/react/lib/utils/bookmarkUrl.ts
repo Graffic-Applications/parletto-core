@@ -1,4 +1,4 @@
-// Channel bookmarks (PCORE-246) only link to http and https URLs. The server
+// Channel bookmarks only link to http and https URLs. The server
 // refuses anything else; the bar checks again before rendering a link, so a
 // javascript: or data: URL is never clickable.
 

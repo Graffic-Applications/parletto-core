@@ -1,4 +1,4 @@
-# A channel an outgoing webhook sends the messages of (PCORE-272)
+# A channel an outgoing webhook sends the messages of
 class OutgoingWebhookChannel < ApplicationRecord
   belongs_to :outgoing_webhook
   belongs_to :channel

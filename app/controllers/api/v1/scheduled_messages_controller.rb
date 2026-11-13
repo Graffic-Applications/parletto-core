@@ -1,12 +1,11 @@
 module Api
   module V1
-    # "Send later" from the composer (PCORE-219), private to the author. A
+    # "Send later" from the composer, private to the author. A
     # member of a channel or DM in the current organization schedules a
     # message there; SendScheduledMessagesJob posts it at send_at. The list is
     # the user's pending ones in one channel, soonest first. Only the author
     # sees, edits, sends now or cancels them; anyone else gets a 404. A bot
-    # (PCORE-365) does the same in channels it is in, send now included
-    # (PCORE-387).
+    # does the same in channels it is in, send now included.
     class ScheduledMessagesController < BaseController
       LIST_LIMIT = 100
 
@@ -85,7 +84,7 @@ module Api
         render json: { errors: [ "This channel is archived." ] }, status: :unprocessable_entity
       end
 
-      # Announcement channels (PCORE-248)
+      # Announcement channels
       def render_only_owners_can_post
         render json: { errors: [ Channel::ONLY_OWNERS_CAN_POST_ERROR ] }, status: :forbidden
       end

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-226: "?" outside a text field opens the "Keyboard shortcuts" dialog,
+# "?" outside a text field opens the "Keyboard shortcuts" dialog,
 # Escape closes it, and typing "?" in the composer just types it.
 class KeyboardShortcutsTest < ApplicationSystemTestCase
   def setup

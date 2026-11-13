@@ -5,7 +5,7 @@ import { customEmojisService } from "../lib/services/customEmojis";
 import { CustomEmojiMap } from "../lib/utils/customEmoji";
 
 /**
- * The organization's custom emoji (PCORE-239), for showing :name: in
+ * The organization's custom emoji, for showing :name: in
  * messages and reactions and for the "Custom" group of the emoji pickers.
  * Loaded once per organization; the Emoji settings page invalidates it after
  * adding or deleting one.

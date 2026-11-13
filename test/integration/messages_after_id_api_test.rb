@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-270: GET /api/v1/channels/:id/messages?after_id=:id pages forward from a
+# GET /api/v1/channels/:id/messages?after_id=:id pages forward from a
 # cursor, oldest first, so a bot can poll for new messages. Same timeline and
 # visibility as the index; after_id with before_id or around is a 400.
 class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
@@ -91,7 +91,6 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     assert_not_includes ids, before.id
   end
 
-  # PCORE-320
   test "a cursor past the newest message gives an empty page, and a non-numeric one counts as 0" do
     messages = send_messages(2)
 
@@ -127,7 +126,7 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  # The rich text content used to be loaded once per message (PCORE-320)
+  # The rich text content used to be loaded once per message
   test "a page does not run a query per message, after_id or not" do
     seen = send_messages(1).first
     send_messages(1)
@@ -196,7 +195,7 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     ChannelMembership.create!(user: @member, channel: public_channel)
     messages = send_messages(2, channel: public_channel)
 
-    # A member who hasn't joined can preview a public channel (PCORE-258)
+    # A member who hasn't joined can preview a public channel
     log_in_as @user
     get messages_path(public_channel), params: { after_id: messages.first.id }, as: :json
     assert_response :success
@@ -206,7 +205,7 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     get messages_path(public_channel), params: { after_id: messages.first.id }, headers: auth, as: :json
     assert_response :not_found
 
-    # A guest sees only the channels they were added to (PCORE-252)
+    # A guest sees only the channels they were added to
     guest = create_user("after-id-guest@example.com", "After Guest")
     OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")
     ChannelMembership.create!(user: guest, channel: @channel)

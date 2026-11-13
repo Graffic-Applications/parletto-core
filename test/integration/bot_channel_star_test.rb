@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-383: with a bot token, PATCH /api/v1/channels/:id/star stars or
+# With a bot token, PATCH /api/v1/channels/:id/star stars or
 # unstars a channel or DM the bot is in for the bot only, as it does for a
 # member, so an agent marks the channels it watches most. The bot reads the
 # star back as "starred" on GET /api/v1/channels and /api/v1/channels/:id,

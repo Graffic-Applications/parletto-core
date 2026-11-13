@@ -1,5 +1,5 @@
 /**
- * PCORE-224: parsing slash commands from the composer's text, and the
+ * Parsing slash commands from the composer's text, and the
  * message changes for /shrug, /me and "//".
  */
 import {

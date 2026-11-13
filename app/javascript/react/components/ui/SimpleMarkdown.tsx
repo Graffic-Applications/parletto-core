@@ -1,6 +1,6 @@
 import React from "react";
 
-// The small markdown subset of the organization welcome message (PCORE-259):
+// The small markdown subset of the organization welcome message:
 // paragraphs, "- " lists, **bold**, *italic*, `code` and [text](https://...)
 // links. Everything else is plain text. Builds React elements, never HTML, so
 // an owner can't inject markup.

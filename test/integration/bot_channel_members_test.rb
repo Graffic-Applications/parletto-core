@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-315: a bot lists the members of a channel or DM it is in, so it can
+# A bot lists the members of a channel or DM it is in, so it can
 # resolve a message's user_id to a name. Never an email; any channel it
 # isn't in is a 404.
 class BotChannelMembersTest < ActionDispatch::IntegrationTest

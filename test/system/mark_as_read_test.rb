@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-215: right click on a sidebar channel with unread messages, choose
+# Right click on a sidebar channel with unread messages, choose
 # "Mark as read", and its badge goes away and stays gone after a reload,
 # while the other channel keeps its badge.
 class MarkAsReadSystemTest < ApplicationSystemTestCase
@@ -51,7 +51,7 @@ class MarkAsReadSystemTest < ApplicationSystemTestCase
     within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
     assert_match(/delta-room\s*1/, channel_link(@channels[1]).text)
 
-    # Without unread the menu only offers to star it (PCORE-221)
+    # Without unread the menu only offers to star it
     channel_link(@channels[0]).right_click
     within("[data-sidebar-row-menu]") do
       assert_button "Star"

@@ -25,7 +25,7 @@ import ChannelName from "../ui/ChannelName";
 
 interface HeaderProps {
   channel: Channel;
-  // Sets the current user's notification level for it (PCORE-228)
+  // Sets the current user's notification level for it
   onSetNotificationLevel?: (level: NotificationLevel) => void;
   onLeave?: () => void;
   onDelete?: () => void;
@@ -37,9 +37,9 @@ interface HeaderProps {
   // Opens the Pinned messages list; pinnedCount is shown on the button
   onShowPinned?: () => void;
   pinnedCount?: number;
-  // Opens the Add bookmark dialog (PCORE-246); left out for archived channels
+  // Opens the Add bookmark dialog; left out for archived channels
   onAddBookmark?: () => void;
-  // Turns "Only owners can post" on or off (PCORE-248); organization owners
+  // Turns "Only owners can post" on or off; organization owners
   // only, never in a DM
   onToggleOnlyOwnersCanPost?: () => void;
   // Opens the sidebar message search with in:<channel> filled in
@@ -273,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Announcement channel (PCORE-248): a checkbox, as it stays a
+          {/* Announcement channel: a checkbox, as it stays a
               setting of the channel */}
           {!isDM && onToggleOnlyOwnersCanPost && (
             <button
@@ -291,7 +291,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Notification level (PCORE-228): all messages, only mentions
+          {/* Notification level: all messages, only mentions
               or muted */}
           {onSetNotificationLevel && (
             <div

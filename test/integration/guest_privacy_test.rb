@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-267: the org-wide surfaces left after PCORE-252 and PCORE-262. A guest
+# The org-wide surfaces a guest can reach. A guest
 # learns about the people they share a channel with and nobody else; a full
 # member still sees the whole organization.
 class GuestPrivacyTest < ActionDispatch::IntegrationTest

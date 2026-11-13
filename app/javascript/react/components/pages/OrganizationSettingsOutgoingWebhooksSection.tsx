@@ -272,7 +272,7 @@ interface OutgoingWebhooksSectionProps {
   channels: Channel[];
 }
 
-// Organization settings → Integrations → Outgoing webhooks (PCORE-272), for
+// Organization settings → Integrations → Outgoing webhooks, for
 // admins
 export const OrganizationSettingsOutgoingWebhooksSection: React.FC<
   OutgoingWebhooksSectionProps

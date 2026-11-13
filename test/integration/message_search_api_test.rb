@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-124: GET /api/v1/messages/search only returns messages from the
+# GET /api/v1/messages/search only returns messages from the
 # channels and DMs the current user belongs to, in the current organization.
 class MessageSearchApiTest < ActionDispatch::IntegrationTest
   def setup
@@ -108,7 +108,7 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  # PCORE-132: past the 50 newest matches, a before cursor pages through the rest.
+  # Past the 50 newest matches, a before cursor pages through the rest.
   test "pages through 61 matches with a before cursor, with no duplicates or gaps" do
     base = 2.days.ago.change(usec: 0)
     # Twenty share one timestamp, and the page boundary falls among them, so the
@@ -169,7 +169,6 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_includes excerpt, "needle at the end"
   end
 
-  # PCORE-200
   test "returns the parsed filters next to the query" do
     hit = send_message(@channel, "deploy from the API")
     send_message(@channel, "deploy by me", user: @user)
@@ -210,7 +209,6 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_includes excerpt, "needle at the end"
   end
 
-  # PCORE-205
   test "returns in:@, date and has:link filters, and applies them" do
     dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
     hit = send_message(dm, "deploy https://example.com", created_at: Time.utc(2026, 10, 10, 12))

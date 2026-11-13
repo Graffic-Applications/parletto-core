@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-288: from the two-factor requirement in Settings → Details an owner
+# From the two-factor requirement in Settings → Details an owner
 # opens Settings → Members narrowed to the members without two-factor
 # sign-in; members who have it carry a 2FA badge.
 class MemberTwoFactorStatusSystemTest < ApplicationSystemTestCase

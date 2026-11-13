@@ -1,5 +1,5 @@
 /**
- * PCORE-227: a pencil on sidebar rows with an unsent draft, the sidebar's
+ * A pencil on sidebar rows with an unsent draft, the sidebar's
  * Drafts entry with its count, and the Drafts page that opens or discards each
  * draft.
  */
@@ -13,7 +13,7 @@ import { writeDraft } from "../../../app/javascript/react/lib/utils/drafts";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
-// The sidebar's Threads dot (PCORE-234)
+// The sidebar's Threads dot
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
   threadsService: {
     list: jest.fn().mockResolvedValue({ threads: [], page: 1, has_more: false }),
@@ -169,7 +169,7 @@ describe("drafts", () => {
       window.localStorage.setItem("draft:1:7:thread:91", "<div>Old reply</div>");
       window.localStorage.setItem("draft:1:7:channel:5", "<div>Old DM</div>");
       writeDraft("draft:1:8:channel:4", "<div>Other org</div>");
-      // Another user who used this browser (PCORE-236)
+      // Another user who used this browser
       writeDraft("draft:2:7:channel:4", "<div>Someone else's</div>");
       jest.setSystemTime(new Date("2026-10-28T12:20:00Z"));
 

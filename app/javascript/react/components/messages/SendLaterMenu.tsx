@@ -20,11 +20,11 @@ interface SendLaterMenuProps {
 // Viewport offsets of the fixed menu, in px
 type MenuPosition = { bottom: number; right: number };
 
-// "Send later" next to the composer (PCORE-219): in 1 hour, tomorrow at
+// "Send later" next to the composer: in 1 hour, tomorrow at
 // 9 AM, or a custom date and time, all in the browser's time zone. On a
 // phone a long press on the send button opens the same menu.
 //
-// The button sits in the editor's toolbar row (PCORE-332), which clips what
+// The button sits in the editor's toolbar row, which clips what
 // overflows it, so the menu is portalled to the body and placed above the
 // button. The channel column's transform would offset a fixed menu inside it.
 export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({

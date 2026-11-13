@@ -240,7 +240,7 @@ class SessionTest < ActiveSupport::TestCase
     assert_nil Session.find_by(id: session_id)
   end
 
-  # PCORE-277: the disconnect goes out on the cable connection's internal
+  # The disconnect goes out on the cable connection's internal
   # channel, named after its identifiers' global ids, sorted
   def internal_channel(session)
     "action_cable/#{[ session.user, session ].map(&:to_gid_param).sort.join(":")}"

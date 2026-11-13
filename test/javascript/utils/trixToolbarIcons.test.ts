@@ -1,5 +1,5 @@
 /**
- * PCORE-58: the mobile composer send button has an accessible name and a
+ * The mobile composer send button has an accessible name and a
  * paper-plane icon (the old path read as a warning triangle).
  */
 import { injectSendButton } from "../../../app/javascript/react/lib/utils/trixToolbarIcons";
@@ -45,7 +45,7 @@ describe("injectSendButton", () => {
     expect(paths).not.toContain("M12 19l9 2-9-18-9 18 9-2zm0 0v-8");
   });
 
-  // PCORE-391: brand plum, not the old teal
+  // Brand plum, not the old teal
   it("colors the send button Parletto plum", () => {
     const { editor, toolbar } = setupComposer();
 

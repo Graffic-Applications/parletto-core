@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-259: the owner's welcome note, shown once to people who join
+# The owner's welcome note, shown once to people who join
 class OrganizationWelcomeMessageTest < ActiveSupport::TestCase
   setup do
     @created_objects = []

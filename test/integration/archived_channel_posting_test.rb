@@ -1,9 +1,9 @@
 require "test_helper"
 
-# PCORE-375: an archived channel takes no new messages, thread replies or
+# An archived channel takes no new messages, thread replies or
 # polls through the API, from a member or a bot: 403 with the archived error,
 # as bookmarks already refuse it. Unarchived, it takes them again. A revoked
-# bot's DM keeps its own read-only error (PCORE-296).
+# bot's DM keeps its own read-only error.
 class ArchivedChannelPostingTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 

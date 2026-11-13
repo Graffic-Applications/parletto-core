@@ -10,7 +10,7 @@ import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 import { TwoFactorSection } from "../forms/TwoFactorSection";
 
 // Where members of an organization that requires two-factor sign-in land
-// until theirs is on (PCORE-276): the setup from Settings → About Me and
+// until theirs is on: the setup from Settings → About Me and
 // nothing else, then back to the page they opened. Their other
 // organizations and logging out stay reachable.
 export const TwoFactorRequiredPage: React.FC = () => {

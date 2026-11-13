@@ -1,9 +1,9 @@
 module Api
   module V1
-    # Custom emoji of the current organization (PCORE-239). Every member lists
+    # Custom emoji of the current organization. Every member lists
     # them, to show :name: in messages and reactions and to pick them; only
     # owners, shown as admins, add and delete them. A bot lists its
-    # organization's (PCORE-361); adding and deleting are a 403 for it.
+    # organization's; adding and deleting are a 403 for it.
     class CustomEmojisController < BaseController
       before_action :require_login
       before_action :require_organization
@@ -60,7 +60,7 @@ module Api
       end
 
       # A guest learns who added an emoji only if they share a channel with
-      # them (PCORE-267)
+      # them
       def emoji_json(emoji)
         creator = emoji.created_by
         {

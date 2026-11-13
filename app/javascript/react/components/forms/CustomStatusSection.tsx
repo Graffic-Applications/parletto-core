@@ -81,7 +81,7 @@ const formatExpiry = (expiresAt: string | null | undefined) => {
   }`;
 };
 
-// The "Set a status" section of Settings → About Me (PCORE-213): one emoji,
+// The "Set a status" section of Settings → About Me: one emoji,
 // up to 100 characters and when to clear it. Others see it next to the
 // member's name through the presence channel.
 export const CustomStatusSection: React.FC = () => {

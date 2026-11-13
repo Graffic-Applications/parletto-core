@@ -1,6 +1,6 @@
 module Api
   module V1
-    # Two-factor sign-in in Settings → About Me (PCORE-271). Setup returns a
+    # Two-factor sign-in in Settings → About Me. Setup returns a
     # new secret and its QR code; turning it on takes a code from the app and
     # the current password, and answers with the recovery codes, the only time
     # they are shown. Turning it off takes a current code or a recovery code.
@@ -11,7 +11,7 @@ module Api
       CODE_INCORRECT = "That code didn't work. Try again.".freeze
 
       before_action :require_login
-      # Setting it up is what an organization requiring it asks for (PCORE-276)
+      # Setting it up is what an organization requiring it asks for
       skip_before_action :require_two_factor_setup
       # Wrong codes are limited like the sign-in code step, per user
       rate_limit to: 10, within: LIMIT_WINDOW, only: %i[create destroy], by: -> { current_user.id },

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-241: /api/v1/sidebar_sections lists, creates, updates and deletes the
+# /api/v1/sidebar_sections lists, creates, updates and deletes the
 # current user's sections in the current organization, and
 # PATCH /api/v1/channels/:id/sidebar_section lists a channel under one. Each
 # user's sections are private: another user's section id is a 404.

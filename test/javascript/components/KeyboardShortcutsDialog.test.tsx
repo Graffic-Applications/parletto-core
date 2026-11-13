@@ -1,5 +1,5 @@
 /**
- * PCORE-226: "?" outside a text field, or Ctrl/Cmd+/ anywhere, opens the
+ * "?" outside a text field, or Ctrl/Cmd+/ anywhere, opens the
  * "Keyboard shortcuts" dialog. Cmd shows on macOS and Ctrl elsewhere, and the
  * slash commands come from the composer's own list.
  */

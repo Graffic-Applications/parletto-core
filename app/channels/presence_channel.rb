@@ -1,5 +1,5 @@
-# Tells the members of an organization who of them is connected right now
-# (PCORE-201). Subscribe with { organization_id }; the subscription itself is
+# Tells the members of an organization who of them is connected right now.
+# Subscribe with { organization_id }; the subscription itself is
 # what makes the current user online there (see Presence).
 #
 # On subscribe the client gets { type: "online", user_ids } with everyone
@@ -11,8 +11,8 @@
 # A guest hears only about the people they share a channel or DM with, and
 # only those people hear about the guest (Presence.visible_users).
 #
-# The client performs visibility({ visible }) when its page is shown or hidden
-# (PCORE-413). A hidden page stays online for the others but no longer counts
+# The client performs visibility({ visible }) when its page is shown or hidden.
+# A hidden page stays online for the others but no longer counts
 # as looking, so WebPushJob pushes to the phone instead (Presence.active?).
 #
 # Membership is checked again on every update relayed and every heartbeat, so

@@ -1,5 +1,5 @@
 /**
- * PCORE-232: Light, Dark or Match system. Explicit choices ignore the OS;
+ * Light, Dark or Match system. Explicit choices ignore the OS;
  * Match system follows prefers-color-scheme, live.
  */
 import {

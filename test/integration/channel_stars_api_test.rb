@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-221: PATCH /api/v1/channels/:id/star stars or unstars a channel or DM
+# PATCH /api/v1/channels/:id/star stars or unstars a channel or DM
 # for the current user, on their membership. Every channel in the channel
 # lists says whether it is starred, and starred DMs are listed on top of the
 # 5 most recent others.

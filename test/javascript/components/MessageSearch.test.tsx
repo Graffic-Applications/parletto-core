@@ -1,9 +1,9 @@
 /**
- * PCORE-124: the sidebar search box opens a panel of matching messages.
+ * The sidebar search box opens a panel of matching messages.
  * Picking one opens its channel, or its thread for a reply.
- * PCORE-127: and links to the exact message (?message=:id).
- * PCORE-132: past the newest 50 matches, "Load older" fetches the next page by cursor.
- * PCORE-200: in:/from: filters show as removable chips; the channel header can open the box.
+ * And links to the exact message (?message=:id).
+ * Past the newest 50 matches, "Load older" fetches the next page by cursor.
+ * in:/from: filters show as removable chips; the channel header can open the box.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -295,7 +295,6 @@ describe("MessageSearch", () => {
     expect(input().placeholder).toBe("Search messages (in:, from:)");
   });
 
-  // PCORE-205
   it("shows chips for in:@, dates and has:link, and removing one takes it out of the box", async () => {
     const query = "in:@ana after:2026-10-01 before:2026-10-15 has:link launch";
     searchMock

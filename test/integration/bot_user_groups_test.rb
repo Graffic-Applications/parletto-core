@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-367: with a bot token, GET /api/v1/user_groups lists the bot's
+# With a bot token, GET /api/v1/user_groups lists the bot's
 # organization's user groups, as for any member, so an agent can @mention the
 # right team. Creating, editing and deleting them stay owner-only, a 403 for
 # a bot. The bot's @group mention notifies the group's members in the channel.

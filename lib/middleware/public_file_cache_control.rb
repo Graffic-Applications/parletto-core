@@ -5,7 +5,7 @@
 # holding it for a year would never see a change. This middleware sits outside
 # ActionDispatch::Static and swaps the long header for a short one on those files.
 #
-# The service worker (PCORE-285) gets no-cache instead: a browser checks it
+# The service worker gets no-cache instead: a browser checks it
 # for updates on its own schedule, and a cached copy would keep an old worker
 # running after a deploy.
 class PublicFileCacheControl

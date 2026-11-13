@@ -1,4 +1,4 @@
-// Notification keywords (PCORE-253): the viewer's keywords are marked in the
+// Notification keywords: the viewer's keywords are marked in the
 // messages they read. Whole words regardless of case, as the server matches
 // them (NotificationKeyword.pattern_for).
 

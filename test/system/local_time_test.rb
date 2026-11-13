@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# PCORE-240: the browser's time zone is saved silently on first load, it can
+# The browser's time zone is saved silently on first load, it can
 # be changed in Settings → About Me, and others see the member's local time in
 # the user popover. The browser's zone is pinned over CDP, never the host's,
 # and both zones have no daylight saving time, so the difference is fixed.

@@ -1,7 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 
-# PCORE-416: the thread bell in the message hover bar showed "off" for every
+# The thread bell in the message hover bar showed "off" for every
 # channel message, as the list never had the viewer's thread state. Root
 # messages now carry thread_participation_muted for the viewer (nil: not in
 # the thread), and PATCH thread/mute takes the state the bell asked for.

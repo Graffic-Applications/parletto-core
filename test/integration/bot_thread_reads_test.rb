@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-298: a bot reads one message (GET …/messages/:id) and a thread
+# A bot reads one message (GET …/messages/:id) and a thread
 # (GET …/messages/:id/thread) in the channels and DMs it is in, so an agent
 # that lost its event feed cursor can catch up one thread. Reads write
 # nothing, and channels the bot isn't in stay a 404.
@@ -264,7 +264,7 @@ class BotThreadReadsTest < ActionDispatch::IntegrationTest
     assert_equal [ first.id ], reply_ids
   end
 
-  # SQLite in CI; PostgreSQL counts may differ by a query or two (PCORE-242)
+  # SQLite in CI; PostgreSQL counts may differ by a query or two
   test "a thread read does not run a query per reply" do
     reply
     get_thread

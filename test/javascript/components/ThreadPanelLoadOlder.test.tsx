@@ -1,5 +1,5 @@
 /**
- * PCORE-131: the thread panel opens on the newest page of replies and shows a
+ * The thread panel opens on the newest page of replies and shows a
  * "Load older replies" button while older ones remain; each click prepends
  * the page before the oldest loaded reply (before_id).
  */

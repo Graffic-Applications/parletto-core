@@ -22,7 +22,7 @@ interface SidebarRowMenuProps {
 // Keeps the menu this far from the viewport edges
 const EDGE = 8;
 
-// The menu a sidebar row opens on right click or long press (PCORE-215).
+// The menu a sidebar row opens on right click or long press.
 // Rendered into <body>: the sidebar is transformed while it slides, which
 // would make a fixed element inside it position relative to the sidebar.
 export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
@@ -147,7 +147,7 @@ interface SidebarMenuButtonProps {
 }
 
 // A button in a sidebar section's header that opens the same menu as a row,
-// below itself (PCORE-241)
+// below itself
 export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({
   label,
   items,

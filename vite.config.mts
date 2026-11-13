@@ -7,8 +7,8 @@ import fs from "node:fs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
-// Get dev host from environment (e.g., dev.parletto.com)
-// Set via: DEV_HOST=dev.parletto.com bin/dev
+// Get dev host from environment (e.g., dev.your-domain.com)
+// Set via: DEV_HOST=dev.your-domain.com bin/dev
 const devHost = process.env.DEV_HOST;
 
 // Enable HTTPS in development if certs exist

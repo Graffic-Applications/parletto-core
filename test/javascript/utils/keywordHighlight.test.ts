@@ -1,5 +1,5 @@
 /**
- * PCORE-253: the viewer's notification keywords are marked in message HTML,
+ * The viewer's notification keywords are marked in message HTML,
  * whole words regardless of case, outside code, links and @mention chips.
  */
 import {

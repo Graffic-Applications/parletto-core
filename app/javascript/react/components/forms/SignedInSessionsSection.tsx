@@ -30,7 +30,7 @@ const errorMessage = (err: unknown, fallback: string) => {
     : maybeErr.message || fallback;
 };
 
-// "Where you're signed in" in Settings → About Me (PCORE-273): the member's
+// "Where you're signed in" in Settings → About Me: the member's
 // active sessions, with "Sign out" on the others and "Sign out all other
 // sessions". This device is signed out with Logout.
 export const SignedInSessionsSection: React.FC = () => {

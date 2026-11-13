@@ -1,6 +1,6 @@
 require "test_helper"
 
-# PCORE-252: a guest sees and joins only the channels they were added to, DMs
+# A guest sees and joins only the channels they were added to, DMs
 # only people they share a channel with, and can't create channels, invite
 # people or browse the organization's other members. Org-wide fanout
 # (General, default channels, @name mentions) never pulls them in.
