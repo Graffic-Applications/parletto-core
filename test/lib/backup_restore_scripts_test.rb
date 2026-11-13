@@ -56,7 +56,7 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
 
   test "scripts are shellcheck clean" do
     skip "shellcheck not installed" unless system("command -v shellcheck >/dev/null")
-    output, status = Open3.capture2e("shellcheck", "bin/backup", "bin/restore", "bin/compose-smoke", chdir: Rails.root.to_s)
+    output, status = Open3.capture2e("shellcheck", "bin/backup", "bin/restore", "bin/compose-smoke", "bin/ci-pg", chdir: Rails.root.to_s)
     assert status.success?, output
   end
 
