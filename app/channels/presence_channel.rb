@@ -11,6 +11,10 @@
 # A guest hears only about the people they share a channel or DM with, and
 # only those people hear about the guest (Presence.visible_users).
 #
+# The client performs visibility({ visible }) when its page is shown or hidden
+# (PCORE-413). A hidden page stays online for the others but no longer counts
+# as looking, so WebPushJob pushes to the phone instead (Presence.active?).
+#
 # Membership is checked again on every update relayed and every heartbeat, so
 # someone removed from the organization stops hearing about it and drops out.
 class PresenceChannel < ApplicationCable::Channel
@@ -21,9 +25,10 @@ class PresenceChannel < ApplicationCable::Channel
     return reject unless @organization
 
     @subscription_id = SecureRandom.uuid
+    @visible = true
     stream_from Presence.stream(@organization.id), ->(message) { relay(message) }, coder: ActiveSupport::JSON
 
-    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
+    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id, visible: @visible)
     Presence.broadcast(@organization.id, current_user, true) if came_online
     transmit({ type: "online", user_ids: Presence.online_user_ids(@organization, current_user), statuses: Presence.statuses(@organization, current_user) })
   end
@@ -36,8 +41,13 @@ class PresenceChannel < ApplicationCable::Channel
     return unless @subscription_id
     return leave unless member?
 
-    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id)
+    came_online = Presence.connect(@organization.id, current_user.id, @subscription_id, visible: @visible)
     Presence.broadcast(@organization.id, current_user, true) if came_online
+  end
+
+  def visibility(data)
+    @visible = data["visible"] != false
+    heartbeat
   end
 
   private

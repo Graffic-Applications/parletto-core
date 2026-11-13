@@ -16,9 +16,11 @@
 #
 # Never the author, a bot, someone no longer in the organization or not in
 # the channel, or someone who paused notifications (PCORE-220). Nor someone
-# with Parletto open: a live PresenceChannel subscription
-# (Presence.connected?, renewed every minute) means the browser shows the
-# in-app notification instead.
+# with Parletto open in the foreground: a live PresenceChannel subscription
+# from a visible page (Presence.active?, renewed every minute) means the
+# browser shows the in-app notification instead. A page that is hidden, such
+# as a PWA switched away from on a phone, keeps its cable but gets the push
+# (PCORE-413).
 #
 # Only devices still signed in: a subscription whose session is gone or
 # expired (PCORE-299) is deleted instead, since that device can no longer
@@ -80,7 +82,7 @@ class WebPushJob < ApplicationJob
       next false if user.notifications_paused_until_active
       next false unless mentioned_ids.include?(user.id) || participant_ids.include?(user.id) || level == "all"
 
-      !Presence.connected?(channel.organization_id, user.id)
+      !Presence.active?(channel.organization_id, user.id)
     end
   end
 

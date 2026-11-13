@@ -148,6 +148,28 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty deliver { reply(root, "<div>Adding one more</div>", user: @ana) }
   end
 
+  # PCORE-413: an installed PWA switched away from keeps its cable alive
+  test "a thread reply pushes to the root's author whose only open page is hidden" do
+    root = post("<div>Release notes</div>", user: @ana)
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+
+    assert_equal [ @ana_device.endpoint ], deliver { reply(root, "<div>On it</div>", user: @ben) }.map(&:url)
+
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: true)
+    assert_empty deliver { reply(root, "<div>Done</div>", user: @ben) }
+  end
+
+  test "a hidden page gets the push for a DM or mention, a visible one elsewhere stops it" do
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>hey</div>", channel: dm) }.map(&:url)
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+
+    Presence.connect(@organization.id, @ana.id, "ana-desktop")
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+  end
+
   test "a mentioned participant gets one push, not two" do
     root = post("<div>Release notes</div>", user: @ana)
 

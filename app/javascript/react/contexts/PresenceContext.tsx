@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Subscription } from "@rails/actioncable";
 import { useActionCable } from "../lib/hooks/useActionCable";
 import { CustomStatus } from "../types";
 
@@ -11,6 +19,11 @@ import { CustomStatus } from "../types";
  * The same channel carries custom statuses (PCORE-213): all of them with the
  * first message, then each change. They don't depend on being online, so a
  * disconnect keeps them; statusFor drops one once it has expired.
+ *
+ * The subscription also tells the server whether this page is in the
+ * foreground (PCORE-413), on connect and on every visibilitychange. A hidden
+ * page stays online for the others, but Web Push no longer takes it for
+ * someone looking, so a backgrounded phone app gets the push.
  */
 interface PresenceContextType {
   isOnline: (userId: number) => boolean;
@@ -45,12 +58,33 @@ export const PresenceProvider: React.FC<{
     () => new Map()
   );
 
+  const subscriptionRef = useRef<Subscription | null>(null);
+
+  const reportVisibility = useCallback(() => {
+    subscriptionRef.current?.perform("visibility", {
+      visible: document.visibilityState !== "hidden",
+    });
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener("visibilitychange", reportVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", reportVisibility);
+  }, [reportVisibility]);
+
   useActionCable({
     channel: "PresenceChannel",
     params: { organization_id: organizationId },
+    onConnected: (subscription) => {
+      subscriptionRef.current = subscription;
+      if (document.visibilityState === "hidden") reportVisibility();
+    },
     // A stale list is worse than none: the server sends a fresh one on
     // reconnect
-    onDisconnected: () => setOnlineIds(new Set()),
+    onDisconnected: () => {
+      subscriptionRef.current = null;
+      setOnlineIds(new Set());
+    },
     onRejected: () => setOnlineIds(new Set()),
     onReceived: (data) => {
       const message = data as PresenceMessage;
