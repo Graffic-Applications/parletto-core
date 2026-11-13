@@ -172,12 +172,26 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 ## Docker Compose
 
-`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial. For a server:
+`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial.
+
+In a clone, leave `docker-compose.yml` as it is and put your changes in a `docker-compose.override.yml` next to it, which Compose reads automatically. A new version can change `docker-compose.yml`, and an edited copy makes `git checkout` stop when you [upgrade](README.md#upgrade). The steps below use this file:
+
+```yaml
+# docker-compose.override.yml
+services:
+  web:
+    ports:
+      - "443:443"
+    volumes:
+      - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
+```
+
+For a server:
 
 1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
-2. In `docker-compose.yml`, publish `"80:80"` and `"443:443"` instead of `3000:80`, or keep the port and put your own TLS proxy in front.
+2. Set `PARLETTO_PORT=80` in `.env` and publish `"443:443"` in `docker-compose.override.yml`, as above. Or keep the port and put your own TLS proxy in front.
 3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Not in v0.1.2: there, put SMTP in the credentials as in step 4.
-4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), uncomment the `production.yml.enc` mount, and set `RAILS_MASTER_KEY` in `.env`.
+4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), mount `production.yml.enc` in `docker-compose.override.yml` as above, and set `RAILS_MASTER_KEY` in `.env`. Leave the mount out until the file exists.
 5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
 
 To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
@@ -203,13 +217,14 @@ The cache, queue and cable databases can be recreated, so of the databases only 
 ## Upgrades
 
 ```bash
-git pull origin main
+git fetch --tags
+git checkout vX.Y.Z    # a release, or: git switch main && git pull
 docker build -t parletto .
 docker stop parletto && docker rm parletto
 docker run -d --name parletto ...   # same flags, volume and credentials as before
 ```
 
-Migrations run automatically when the container starts. Take a backup first. With Docker Compose, follow [Upgrade](README.md#upgrade) in the README instead.
+Migrations run automatically when the container starts. Take a [backup](#backups) first, and read the [CHANGELOG](CHANGELOG.md) and the README's [Upgrade](README.md#upgrade) step 4 for what the logs print. A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag. If `docker build` fails, run it again before you stop the old container. With Docker Compose, follow [Upgrade](README.md#upgrade) in the README instead.
 
 ## Local HTTPS and Cloudflare Tunnel (optional)
 
