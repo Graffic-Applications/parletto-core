@@ -534,7 +534,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] flex flex-col outline-none ${
+        className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] pb-safe flex flex-col outline-none ${
           isDragging ? "" : "transition-transform duration-300 ease-out"
         }`}
         style={{
@@ -777,7 +777,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       />
       {/* Full screen picker */}
       <div
-        className="fixed inset-0 z-[101] flex flex-col bg-white"
+        className="fixed inset-0 z-[101] p-safe flex flex-col bg-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

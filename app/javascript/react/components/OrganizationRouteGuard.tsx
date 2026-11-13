@@ -140,7 +140,7 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   // Show loading while validating
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="h-full flex items-center justify-center">
         <LoadingSpinner text="Loading organization..." />
       </div>
     );
@@ -150,7 +150,7 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   // This handles the redirect case where we're navigating to a new URL
   if (organizationId && !isValid) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="h-full flex items-center justify-center">
         <LoadingSpinner text="Loading organization..." />
       </div>
     );

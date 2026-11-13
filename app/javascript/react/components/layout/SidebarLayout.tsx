@@ -197,7 +197,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   // min-w-0: next to the organizations sidebar, don't grow past the viewport
   // when the content is wide (e.g. the channel column beside the thread panel)
   return (
-    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col w-full min-w-0">
+    <div className="h-full flex flex-col w-full min-w-0">
       <div className="flex flex-1 overflow-hidden relative">
         {/* Sidebar - Full width on mobile, fixed width on desktop. Above the content on
             desktop, where they sit side by side, so the search panel can overlap it */}

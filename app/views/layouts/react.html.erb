@@ -13,7 +13,7 @@
         }
       })();
     <% end %>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Parletto">
     <meta name="mobile-web-app-capable" content="yes">
@@ -62,7 +62,7 @@
   </head>
 
   <body
-    class="h-screen overflow-hidden bg-white"
+    class="h-screen supports-[height:100dvh]:h-dvh overflow-hidden p-safe bg-white"
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
     data-parletto-version="<%= Parletto.version %>"
     data-signup-invite-only="<%= SignupPolicy.invitation_required? ? "true" : "false" %>"
@@ -75,7 +75,7 @@
     <% end %>
     data-toast-notice-value="<%= flash[:notice] %>"
     data-toast-alert-value="<%= flash[:alert] || flash[:danger] %>">
-    <div id="react-root"></div>
+    <div id="react-root" class="h-full"></div>
   </body>
 </html>
 

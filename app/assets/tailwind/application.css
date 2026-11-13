@@ -323,3 +323,17 @@ dialog[open].bottom-positioned {
 dialog[open].bottom-positioned::backdrop {
   @apply bg-transparent;
 }
+
+/* iPhone notch, home indicator and rounded corners. The viewport meta has
+   viewport-fit=cover, so the page reaches the screen edges and these keep
+   content inside the safe area. 0 everywhere else. */
+@utility p-safe {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
