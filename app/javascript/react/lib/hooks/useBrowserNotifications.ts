@@ -107,7 +107,11 @@ export const useBrowserNotifications = () => {
 
       BrowserNotifications.showNotification(title, {
         body: body,
-        tag: `mention-${data.channel_id}`, // Replace notifications for same channel
+        // The Web Push for the same message uses this tag too (WebPushJob),
+        // so on a hidden tab with push on the OS shows one, not both. The
+        // tab can't tell whether a push is coming: another device in the
+        // foreground holds it back.
+        tag: `channel-${data.channel_id}`,
         data: {
           channelId: data.channel_id,
         },
