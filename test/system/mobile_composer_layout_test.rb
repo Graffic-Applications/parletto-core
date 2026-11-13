@@ -116,7 +116,67 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # PCORE-420: the attach button, last in the row, was hidden beneath the
+  # pinned Create poll, Send later and Send buttons, so a DM on a phone showed
+  # no way to attach a photo. It is pinned at the left end now, in view with
+  # the row at rest and scrolled to its end, beside the formatting buttons.
+  [ 390, 360 ].each do |width|
+    test "the attach button is in view and tappable in DM and channel composers at #{width}px" do
+      other = create_user("mobile-composer-other@example.com", "Mobile Other")
+      third = create_user("mobile-composer-third@example.com", "Mobile Third")
+      [ other, third ].each { |user| OrganizationMembership.create!(user: user, organization: @organization, role: "member") }
+      dm = Channel.find_or_create_dm([ @user.id, other.id ], @organization)
+      group = Channel.find_or_create_dm([ @user.id, other.id, third.id ], @organization)
+      emulate_phone(width)
+
+      [ dm, group, @channel ].each do |channel|
+        visit organization_organization_channel_path(@organization, channel)
+        within("form:has(trix-editor[input='message_content_#{channel.id}'])") do
+          assert_selector "trix-toolbar .trix-button-row .trix-button", count: 8
+          assert_selector "button[aria-label='Create poll']"
+          assert_selector "button[aria-label='Send message']"
+        end
+
+        [ 0, 10_000 ].each do |scroll|
+          layout = nil
+          page.document.synchronize do
+            layout = attach_layout(channel, scroll)
+            raise Capybara::ExpectationNotMet, layout.inspect unless layout["tappable"].values.all?
+          end
+          assert_equal [ 44, 44 ], layout["attach"].values_at("width", "height"), layout.inspect
+          assert_operator layout["attach"]["left"], :>=, 0, layout.inspect
+          assert_operator layout["attach"]["right"], :<=, layout["poll"]["left"], layout.inspect
+        end
+      end
+    end
+  end
+
   private
+
+  # The attach, poll and send buttons' boxes, and whether a tap at each centre
+  # lands on it, with the toolbar row scrolled to `scroll`
+  def attach_layout(channel, scroll)
+    page.evaluate_script(<<~JS, "message_content_#{channel.id}", scroll)
+      (function(input, scroll) {
+        const form = document.querySelector(`form:has(trix-editor[input='${input}'])`);
+        const row = form.querySelector("trix-toolbar .trix-button-row");
+        row.scrollLeft = scroll;
+        const buttons = {
+          attach: row.querySelector(".trix-button--icon-attach"),
+          poll: row.querySelector("button[aria-label='Create poll']"),
+          send: row.querySelector("[data-trix-send-button]"),
+        };
+        const result = { tappable: {} };
+        for (const [name, button] of Object.entries(buttons)) {
+          const r = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          result[name] = { left: r.left, right: r.right, width: Math.round(r.width), height: Math.round(r.height) };
+          result.tappable[name] = button.contains(hit);
+        }
+        return result;
+      })(arguments[0], arguments[1])
+    JS
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
