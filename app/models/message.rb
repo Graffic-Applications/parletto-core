@@ -136,30 +136,45 @@ class Message < ApplicationRecord
   # characters first narrows to the rows the messages_fts trigram index
   # matches. Trigram matching folds case for all of Unicode, LOWER only for
   # ASCII, so it finds a superset and the LIKE still decides (PCORE-438).
-  # SQLite then reads every matching row by id and sorts them. When the
+  # Either database then reads every matching row and sorts them. When the
   # search is `narrowed` (one channel, or some DMs) and the term matches
   # COMMON_TERM_MATCHES messages or more in the whole database, the index is
   # skipped: reading that channel newest first finds a page of a common term
-  # after a few hundred rows, sooner than reading all its matches.
+  # sooner than reading all its matches. On PostgreSQL, `|| ''` is what keeps
+  # the LIKE off the index on lower(plain_text).
   COMMON_TERM_MATCHES = 2_000
 
   scope :matching_text, ->(query, narrowed: false) {
     query = query.to_s
-    scope = where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", "%#{sanitize_sql_like(query)}%")
-    next scope unless query.length >= 3 && connection.adapter_name == "SQLite"
+    pattern = "%#{sanitize_sql_like(query)}%"
+    indexed = query.length >= 3 &&
+      !(narrowed && text_index_matches(query, limit: COMMON_TERM_MATCHES) >= COMMON_TERM_MATCHES)
+    if connection.adapter_name == "PostgreSQL"
+      next where("LOWER(messages.plain_text#{" || ''" unless indexed}) LIKE LOWER(?) ESCAPE '\\'", pattern)
+    end
 
-    phrase = %("#{query.gsub('"', '""')}")
-    next scope if narrowed && text_index_matches(phrase, limit: COMMON_TERM_MATCHES) >= COMMON_TERM_MATCHES
+    scope = where("LOWER(messages.plain_text) LIKE LOWER(?) ESCAPE '\\'", pattern)
+    next scope unless indexed
 
-    scope.where("messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", phrase)
+    scope.where("messages.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)", text_index_phrase(query))
   }
 
-  # How many messages messages_fts matches for an FTS5 +phrase+, counting up
-  # to +limit+
-  def self.text_index_matches(phrase, limit:)
-    connection.select_value(sanitize_sql([
-      "SELECT COUNT(*) FROM (SELECT 1 FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?)", phrase, limit
-    ]))
+  # How many messages the index matches for +query+ (3 characters or more),
+  # in the whole database, counting up to +limit+
+  def self.text_index_matches(query, limit:)
+    matches = if connection.adapter_name == "PostgreSQL"
+      sanitize_sql([ "SELECT 1 FROM messages WHERE LOWER(plain_text) LIKE LOWER(?) ESCAPE '\\' LIMIT ?",
+        "%#{sanitize_sql_like(query)}%", limit ])
+    else
+      sanitize_sql([ "SELECT 1 FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?", text_index_phrase(query), limit ])
+    end
+    connection.select_value("SELECT COUNT(*) FROM (#{matches}) matches")
+  end
+
+  # +query+ as an FTS5 phrase: with the trigram tokenizer, any text containing
+  # it, ignoring case
+  def self.text_index_phrase(query)
+    %("#{query.gsub('"', '""')}")
   end
 
   SEARCH_LIMIT = 50
@@ -212,6 +227,7 @@ class Message < ApplicationRecord
                   author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, time_zone: nil,
                   before: nil, archived: true)
     channels = searchable_channels(user: user, organization: organization, archived: archived)
+    channels = channels.where(id: channel_id) if channel_id
     if channel_name.present?
       channels = channels.where(id: search_channel(channel_name, user: user, organization: organization, archived: archived)&.id)
     end
@@ -225,7 +241,6 @@ class Message < ApplicationRecord
     results = not_deleted
       .where(channel_id: channels.ids)
       .order(created_at: :desc, id: :desc)
-    results = results.where(channel_id: channel_id) if channel_id
     if text.present?
       results = results.matching_text(text, narrowed: channel_id.present? || channel_name.present? || dm_member_prefix.present?)
     end

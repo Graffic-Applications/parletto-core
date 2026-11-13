@@ -285,16 +285,21 @@ class MessageSearchTest < ActiveSupport::TestCase
     narrowed = -> { Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id) }
     by_name = -> { Message.search("deploy", user: @user, organization: @organization, channel_name: "search-mine") }
 
-    if sqlite?
-      assert_equal 1, Message.text_index_matches(%("deploy"), limit: 5)
-      assert_match(/messages_fts/, narrowed.call.to_sql)
-    end
+    # SQLite filters by messages_fts; PostgreSQL's index needs lower(plain_text) as is
+    uses_index = ->(relation) { relation.to_sql.match?(sqlite? ? /messages_fts/ : /LOWER\(messages\.plain_text\) LIKE/) }
+
+    assert_equal 1, Message.text_index_matches("DEPLOY", limit: 5)
+    assert uses_index.(narrowed.call)
     Message.stub(:text_index_matches, Message::COMMON_TERM_MATCHES) do
-      assert_no_match(/messages_fts/, narrowed.call.to_sql)
-      assert_no_match(/messages_fts/, by_name.call.to_sql)
-      assert_match(/messages_fts/, search("deploy").to_sql) if sqlite?
+      assert_not uses_index.(narrowed.call)
+      assert_not uses_index.(by_name.call)
+      assert uses_index.(search("deploy"))
       assert_equal [ hit ], narrowed.call.to_a
     end
+  end
+
+  test "channel ids go into the search SQL as literals" do
+    assert_match(/"messages"\."channel_id" (= |IN \(|IN \([\d, ]*, )#{@channel.id}\b/, search("deploy").to_sql)
   end
 
   test "quotes and FTS syntax in a term match literally" do
