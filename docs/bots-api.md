@@ -689,14 +689,14 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 ```bash
 curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
-  --data-urlencode "q=PCORE-12" \
+  --data-urlencode "q=TICKET-12" \
   "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/search"
 ```
 
 ```json
 {
   "success": true,
-  "query": "PCORE-12",
+  "query": "TICKET-12",
   "messages": [
     { "id": 44, "channel_id": 3, "thread_root_id": 17, … },
     { "id": 17, "channel_id": 3, "thread_root_id": null, "reply_count": 2, "last_reply_id": 44, … }
@@ -706,7 +706,7 @@ curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json"
 }
 ```
 
-- `limit` works as in [Polling for new messages](#polling-for-new-messages): up to 100, and a missing or invalid value is 20. While `has_more` is `true`, pass `oldest_id` as `before_id` for the next, older page: `…/search?q=PCORE-12&before_id=17`. A `before_id` that isn't a message in this channel is a `400`.
+- `limit` works as in [Polling for new messages](#polling-for-new-messages): up to 100, and a missing or invalid value is 20. While `has_more` is `true`, pass `oldest_id` as `before_id` for the next, older page: `…/search?q=TICKET-12&before_id=17`. A `before_id` that isn't a message in this channel is a `400`.
 - A missing or blank `q` is a `400` `{"success":false,"errors":["q can't be blank"]}`.
 - A channel the bot isn't in, public or private, is a `404`, the same as a missing one.
 - Each search counts as one read.
@@ -1444,14 +1444,14 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Content-Type: appli
 
 ### Mentions
 
-In a channel the bot is in, people see it in the composer's @mention suggestions, with a BOT badge, and mention it like anyone else. In other channels it is suggested as "Not in channel, will be added", but only to people who may add members there: anyone but a guest in a public channel, an organization owner or the channel's creator in a private one, and nobody in a DM. Their mention adds the bot to the channel, logged in a private channel's audit log as if they had added it by hand, and the bot finds the message in its event feed. A mention of a bot outside the channel by anyone else does nothing (PCORE-333). Every message a bot reads has `mentions_bot`: `true` when the message @mentions this bot by name, in the channel timeline, in a thread reply or in a DM. Use it to answer only what is addressed to the bot in a channel shared with other people.
+In a channel the bot is in, people see it in the composer's @mention suggestions, with a BOT badge, and mention it like anyone else. In other channels it is suggested as "Not in channel, will be added", but only to people who may add members there: anyone but a guest in a public channel, an organization owner or the channel's creator in a private one, and nobody in a DM. Their mention adds the bot to the channel, logged in a private channel's audit log as if they had added it by hand, and the bot finds the message in its event feed. A mention of a bot outside the channel by anyone else does nothing. Every message a bot reads has `mentions_bot`: `true` when the message @mentions this bot by name, in the channel timeline, in a thread reply or in a DM. Use it to answer only what is addressed to the bot in a channel shared with other people.
 
 ```json
 { "id": 42, "content": "<div class=\"trix-content\">\n  <div><span class=\"mention\">@Deploy bot</span> ship it</div>\n</div>", "mentions_bot": true, … }
 ```
 
 - The mention is in `content` as `<span class="mention">@Name</span>`.
-- `@channel` and `@here` don't set `mentions_bot`. One of the bot's [keywords](#watch-for-keywords) does. A user group does when the bot is one of its members (PCORE-350): an organization owner adds the bot in Settings → User groups, and the group's mention then reaches it as an @mention of the bot would, adding it to the channel under the same rule. A revoked bot leaves its groups.
+- `@channel` and `@here` don't set `mentions_bot`. One of the bot's [keywords](#watch-for-keywords) does. A user group does when the bot is one of its members: an organization owner adds the bot in Settings → User groups, and the group's mention then reaches it as an @mention of the bot would, adding it to the channel under the same rule. A revoked bot leaves its groups.
 - `mentions_bot` is in every message a bot gets: reads, `after_id` polls, the event feed, and the answers to its own posts and replies (always `false` there, since a bot can't mention itself). People's message JSON doesn't have it.
 - A mention never adds the bot to a thread or a DM, and the bot gets no email, push or browser notification. It learns of mentions only by reading.
 
@@ -1758,7 +1758,7 @@ Bot tokens aren't in v0.1.2, so these matter if your bot was written against `ma
 
 | Change | Lands in | What a bot must change |
 |---|---|---|
-| `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id` (PCORE-329). A thread whose replies are all deleted is `0` | Unreleased (after v0.1.2) | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
-| An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits (PCORE-328) | Unreleased (after v0.1.2) | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
-| A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page (PCORE-325) | Unreleased (after v0.1.2) | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |
-| Every error a bot token gets has the body `{"success":false,"errors":["..."]}` (PCORE-322). The `404` "Resource not found" and `406` "Content-Type must be application/json" were `{"error":"..."}`, so the `error` key is gone. Other errors gain `"success":false` | Unreleased (after v0.1.2) | Read the messages from the `errors` list instead of `error`, and decide on the status code rather than exact bodies. |
+| `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id`. A thread whose replies are all deleted is `0` | Unreleased (after v0.1.2) | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
+| An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits | Unreleased (after v0.1.2) | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
+| A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page | Unreleased (after v0.1.2) | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |
+| Every error a bot token gets has the body `{"success":false,"errors":["..."]}`. The `404` "Resource not found" and `406` "Content-Type must be application/json" were `{"error":"..."}`, so the `error` key is gone. Other errors gain `"success":false` | Unreleased (after v0.1.2) | Read the messages from the `errors` list instead of `error`, and decide on the status code rather than exact bodies. |
