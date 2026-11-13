@@ -14,6 +14,7 @@ import { OnlineDot } from "../../../app/javascript/react/components/ui/OnlineDot
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
 import { UseActionCableOptions } from "../../../app/javascript/react/lib/hooks/useActionCable";
 import { User } from "../../../app/javascript/react/types";
+import { Subscription } from "@rails/actioncable";
 
 const cable: { options?: UseActionCableOptions } = {};
 jest.mock("../../../app/javascript/react/lib/hooks/useActionCable", () => ({
@@ -166,5 +167,72 @@ describe("presence in the user popover", () => {
 
     receive({ type: "online", user_ids: [2] });
     expect(container.textContent).toContain("Online");
+  });
+});
+
+// PCORE-413: a page in the background stays online but tells the server, so
+// Web Push reaches the phone instead of an in-app notification nobody sees
+describe("reporting page visibility", () => {
+  // setup.js makes it writable
+  const doc = document as unknown as { visibilityState: string };
+
+  beforeEach(() => {
+    doc.visibilityState = "visible";
+  });
+
+  afterEach(() => {
+    doc.visibilityState = "visible";
+  });
+
+  const changeVisibility = (state: DocumentVisibilityState) =>
+    act(() => {
+      doc.visibilityState = state;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+  const connect = () => {
+    const perform = jest.fn();
+    act(() =>
+      cable.options!.onConnected!({ perform } as unknown as Subscription)
+    );
+    return perform;
+  };
+
+  const renderProvider = () =>
+    act(() => root.render(<PresenceProvider organizationId={7}>{null}</PresenceProvider>));
+
+  it("sends hidden and visible as the page goes to the background and back", () => {
+    renderProvider();
+    const perform = connect();
+    expect(perform).not.toHaveBeenCalled();
+
+    changeVisibility("hidden");
+    expect(perform).toHaveBeenLastCalledWith("visibility", { visible: false });
+
+    changeVisibility("visible");
+    expect(perform).toHaveBeenLastCalledWith("visibility", { visible: true });
+  });
+
+  it("reports a page that connects while hidden", () => {
+    doc.visibilityState = "hidden";
+    renderProvider();
+
+    expect(connect()).toHaveBeenCalledWith("visibility", { visible: false });
+  });
+
+  it("sends nothing while disconnected or once unmounted", () => {
+    renderProvider();
+    const perform = connect();
+
+    act(() => cable.options!.onDisconnected!());
+    changeVisibility("hidden");
+    expect(perform).not.toHaveBeenCalled();
+
+    const reconnected = connect();
+    act(() => root.unmount());
+    changeVisibility("visible");
+    expect(reconnected).toHaveBeenCalledTimes(1);
+    expect(reconnected).toHaveBeenCalledWith("visibility", { visible: false });
+    root = createRoot(container);
   });
 });

@@ -8,6 +8,10 @@ on:
   push:
     tags: ["v*"]
 
+# Read-only by default. A job that needs more asks for it in its own permissions block.
+permissions:
+  contents: read
+
 jobs:
   release:
     # Forks that merge this repo (such as the hosted Pro app) must not create releases of their own.

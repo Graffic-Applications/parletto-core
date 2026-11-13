@@ -22,6 +22,9 @@ class WebPushJobTest < ActiveSupport::TestCase
     ChannelMembership.create!(user: @user, channel: @channel)
     @ana = member("push-ana@example.com", "Ana Member")
     @ben = member("push-ben@example.com", "Ben Member")
+    # On "Only mentions", so a test of a mention sees just that; those of a
+    # plain message (PCORE-411) set "All messages", the default
+    ChannelMembership.where(channel: @channel, user: [ @ana, @ben ]).update_all(notification_level: "mentions")
     @ana_device = subscribe_device(@ana)
     @ben_device = subscribe_device(@ben)
     subscribe_device(@user)
@@ -148,6 +151,28 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty deliver { reply(root, "<div>Adding one more</div>", user: @ana) }
   end
 
+  # PCORE-413: an installed PWA switched away from keeps its cable alive
+  test "a thread reply pushes to the root's author whose only open page is hidden" do
+    root = post("<div>Release notes</div>", user: @ana)
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+
+    assert_equal [ @ana_device.endpoint ], deliver { reply(root, "<div>On it</div>", user: @ben) }.map(&:url)
+
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: true)
+    assert_empty deliver { reply(root, "<div>Done</div>", user: @ben) }
+  end
+
+  test "a hidden page gets the push for a DM or mention, a visible one elsewhere stops it" do
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>hey</div>", channel: dm) }.map(&:url)
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+
+    Presence.connect(@organization.id, @ana.id, "ana-desktop")
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+  end
+
   test "a mentioned participant gets one push, not two" do
     root = post("<div>Release notes</div>", user: @ana)
 
@@ -167,8 +192,77 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal "thread-#{root.id}", push_payload(pushes.sole)["tag"]
   end
 
-  test "a plain channel message pushes to nobody" do
-    assert_no_enqueued_jobs(only: WebPushJob) { post("<div>Morning all</div>") }
+  test "a plain channel message pushes to the members on All messages, titled with the channel" do
+    all_messages(@ana)
+
+    pushes = deliver { post("<div>Morning all</div>") }
+
+    message = @channel.messages.last
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    assert_equal({
+      "title" => "launch",
+      "body" => "Pat Author: Morning all",
+      "tag" => "channel-#{@channel.id}",
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}"
+    }, push_payload(pushes.sole))
+  end
+
+  test "a plain channel message pushes to nobody on Only mentions or muted" do
+    @ben.channel_memberships.find_by(channel: @channel).update!(notification_level: "muted")
+
+    assert_empty deliver { post("<div>Morning all</div>") }
+  end
+
+  test "a plain channel message doesn't push to a member on All messages with Parletto open" do
+    all_messages(@ana, @ben)
+    Presence.connect(@organization.id, @ana.id, "ana-tab")
+
+    assert_equal [ @ben_device.endpoint ], deliver { post("<div>Morning all</div>") }.map(&:url)
+  end
+
+  # PCORE-413
+  test "a plain channel message pushes to a member on All messages whose only page is hidden" do
+    all_messages(@ana)
+    Presence.connect(@organization.id, @ana.id, "ana-phone", visible: false)
+
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>Morning all</div>") }.map(&:url)
+  end
+
+  test "a plain channel message pushes nothing to its author, a paused member or one gone from the org" do
+    all_messages(@ana, @ben)
+    @ana.update!(notifications_paused_until: 1.hour.from_now)
+    @ben.organization_memberships.find_by(organization: @organization).destroy!
+
+    assert_empty deliver { post("<div>Morning all</div>") }
+  end
+
+  test "a bot's plain channel message pushes to the members on All messages" do
+    all_messages(@ana, @ben)
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Spar Bot")
+    bot.save!
+    ChannelMembership.create!(user: bot.user, channel: @channel)
+    subscribe_device(bot.user)
+
+    pushes = deliver { post("<div>Build is green</div>", user: bot.user) }
+
+    # Pat is on the default level too; the bot's own device is never used
+    assert_equal [ @ana_device, @ben_device, @user.push_subscriptions.sole ].map(&:endpoint).sort, pushes.map(&:url).sort
+    assert_equal "Spar Bot: Build is green", push_payload(pushes.first)["body"]
+  end
+
+  test "a member on All messages gets one push for a message that also mentions them" do
+    all_messages(@ana)
+
+    pushes = deliver { post("<div>#{chip('@Ana Member')} and @channel</div>") }
+
+    assert_equal [ @ana_device.endpoint, @ben_device.endpoint ].sort, pushes.map(&:url).sort
+  end
+
+  test "a thread reply doesn't push to members on All messages who aren't in the thread" do
+    all_messages(@ana, @ben)
+    root = post("<div>Release notes</div>")
+
+    assert_empty deliver { reply(root, "<div>One more thing</div>") }
   end
 
   test "a member who muted the channel gets no push for @channel, but does for an @name" do
@@ -342,6 +436,10 @@ class WebPushJobTest < ActiveSupport::TestCase
     OrganizationMembership.create!(user: user, organization: @organization, role: "member")
     ChannelMembership.create!(user: user, channel: @channel)
     user
+  end
+
+  def all_messages(*users)
+    ChannelMembership.where(channel: @channel, user: users).update_all(notification_level: "all")
   end
 
   def post(content, channel: @channel, user: @user)

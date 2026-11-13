@@ -114,6 +114,9 @@ export interface Message {
   }>;
   reply_count?: number;
   thread_unread_count?: number;
+  // The viewer's thread bell on a root message (PCORE-416): null when they
+  // aren't in the thread, which the server counts as muted
+  thread_participation_muted?: boolean | null;
   edited?: boolean;
   deleted?: boolean;
   deleted_at?: string;
