@@ -298,6 +298,20 @@ class MessageSearchTest < ActiveSupport::TestCase
     end
   end
 
+  test "the search index builds from existing messages, and building it again changes nothing" do
+    message = send_message(@channel, "written before the index")
+    connection = Message.connection
+    Message::TextSearchIndex.drop(connection)
+    Message::TextSearchIndex.create(connection)
+    Message::TextSearchIndex.create(connection)
+
+    assert_equal [ message ], search("before the").to_a
+    if sqlite?
+      assert_equal [ message.id ], fts_ids("before the")
+      assert_fts_intact
+    end
+  end
+
   test "channel ids go into the search SQL as literals" do
     assert_match(/"messages"\."channel_id" (= |IN \(|IN \([\d, ]*, )#{@channel.id}\b/, search("deploy").to_sql)
   end
