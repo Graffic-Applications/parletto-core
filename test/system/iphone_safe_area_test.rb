@@ -40,6 +40,9 @@ class IphoneSafeAreaSystemTest < ApplicationSystemTestCase
       insets = screen[:insets]
       layout = shell_layout
       assert_equal screen[:height], layout["viewport"]["height"]
+      shell = layout["shell"]
+      assert_equal [ insets[:top], screen[:height] - insets[:bottom], insets[:left], screen[:width] - insets[:right] ],
+        shell.values_at("top", "bottom", "left", "right"), "the app shell isn't the safe area: #{layout.inspect}"
       assert_operator layout["header"]["top"], :>=, insets[:top], "header under the notch: #{layout.inspect}"
       assert_operator layout["composer"]["bottom"], :<=, screen[:height] - insets[:bottom],
         "composer under the home indicator: #{layout.inspect}"
@@ -84,6 +87,7 @@ class IphoneSafeAreaSystemTest < ApplicationSystemTestCase
         const heading = [...main.querySelectorAll("h1, h2")].find((el) => el.getClientRects().length);
         return {
           viewport: { width: innerWidth, height: innerHeight },
+          shell: box(document.getElementById("react-root")),
           main: box(main),
           header: box(heading),
           composer: box(document.querySelector("form:has(trix-editor[input^='message_content_'])")),
