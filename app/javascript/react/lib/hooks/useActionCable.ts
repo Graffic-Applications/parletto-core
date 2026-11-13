@@ -4,7 +4,7 @@ import { getConsumer } from '../actioncable';
 
 export interface UseActionCableOptions {
   channel: string;
-  onConnected?: () => void;
+  onConnected?: (subscription: Subscription) => void;
   onDisconnected?: () => void;
   onRejected?: () => void;
   onReceived?: (data: unknown) => void;
@@ -35,7 +35,7 @@ export const useActionCable = (options: UseActionCableOptions): Subscription | n
       {
         connected: () => {
           console.log(`WebSocket connected to ${channel}`);
-          callbacksRef.current.onConnected?.();
+          callbacksRef.current.onConnected?.(subscription);
         },
         disconnected: () => {
           console.log(`WebSocket disconnected from ${channel}`);
