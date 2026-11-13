@@ -218,8 +218,12 @@ class Message < ApplicationRecord
     if dm_member_prefix.present?
       channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization, archived: archived).select(:id))
     end
+    # The channel ids go into the SQL as literals rather than a subquery or
+    # binds. PostgreSQL switches a prepared statement to a generic plan from
+    # its sixth run, and without the ids that plan reads every message in the
+    # user's channels instead of using the trigram index (PCORE-438).
     results = not_deleted
-      .where(channel_id: channels.select(:id))
+      .where(channel_id: channels.ids)
       .order(created_at: :desc, id: :desc)
     results = results.where(channel_id: channel_id) if channel_id
     if text.present?
