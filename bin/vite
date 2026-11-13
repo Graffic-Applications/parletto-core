@@ -10,6 +10,18 @@
 
 ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
 
+# vite_rails boots Rails before the CLI applies --mode, and Vite Ruby takes its
+# mode from Rails.env at that point. Without this, `bin/vite build --mode=test`
+# would silently build public/vite-dev, and --clear would wipe the test build
+# metadata. Hand the mode to Rails as RAILS_ENV so the flag does what it says.
+# Kept by hand: `bundle binstub vite_ruby` would overwrite this file.
+mode = ARGV.each_with_index.filter_map { |arg, i|
+  if arg.start_with?("--mode=") then arg.delete_prefix("--mode=")
+  elsif %w[--mode -m].include?(arg) then ARGV[i + 1]
+  end
+}.last
+ENV["RAILS_ENV"] = mode if mode
+
 require "rubygems"
 require "bundler/setup"
 
