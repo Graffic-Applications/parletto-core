@@ -51,7 +51,7 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
   test "a bot finds the root it opened for a ticket, newest first, with thread info" do
     older = post_message(user: @bot.user, content: "<div>ACME-12 earlier note</div>")
     root = post_message(user: @bot.user, content: "<div>Working on <strong>ACME-12</strong>: add search</div>")
-    reply = post_message(content: "<div>Thanks for pcore-12</div>", thread_root: root)
+    reply = post_message(content: "<div>Thanks for acme-12</div>", thread_root: root)
     post_message(content: "<div>ACME-13 is a different ticket</div>")
     post_message(@outside_channel, content: "<div>ACME-12 elsewhere</div>")
 
@@ -174,7 +174,7 @@ class BotMessageSearchTest < ActionDispatch::IntegrationTest
     message = post_message(content: "<div>ACME-12</div>")
     log_in_as(@member)
 
-    get "/api/v1/channels/#{@channel.id}/messages/search", params: { q: "pcore-12" }, as: :json
+    get "/api/v1/channels/#{@channel.id}/messages/search", params: { q: "acme-12" }, as: :json
 
     assert_response :success
     assert_equal [ message.id ], ids
