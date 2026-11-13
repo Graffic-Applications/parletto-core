@@ -118,6 +118,59 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     clear_phone_emulation
   end
 
+  # PCORE-419
+  def directory_fixture
+    @mine = Channel.create!(name: "zephyr-private", organization: @organization, created_by: @user, kind: :private_channel)
+    @hidden = Channel.create!(name: "zephyr-hidden", organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects.push(@mine, @hidden)
+    ChannelMembership.find_or_create_by!(user: @user, channel: @mine)
+    @colleague = create_user("search-system-zephyr@example.com", "Zephyr Ziegler")
+    OrganizationMembership.create!(user: @colleague, organization: @organization, role: "member")
+  end
+
+  test "the box lists channels and people, and picking one opens it" do
+    directory_fixture
+    visit organization_organization_root_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    fill_in "Search (in:, from:)", with: "zephyr"
+    within("[aria-label='Search results']") do
+      within("ul[aria-label='People']") { assert_text "Zephyr Ziegler" }
+      within("ul[aria-label='Channels']") do
+        assert_no_text "zephyr-hidden"
+        click_on "zephyr-private"
+      end
+    end
+
+    assert_current_path organization_organization_channel_path(@organization, @mine)
+    assert_no_selector "[aria-label='Search results']"
+
+    fill_in "Search (in:, from:)", with: "ziegler"
+    within("ul[aria-label='People']") { click_on "Zephyr Ziegler" }
+
+    assert_no_current_path organization_organization_channel_path(@organization, @mine)
+    assert_current_path %r{/organizations/#{@organization.id}/channels/\d+\z}
+    dm = Channel.find(current_path[/\d+\z/])
+    @created_objects << dm
+    assert dm.dm?
+    assert_equal [ @user.id, @colleague.id ].sort, dm.users.pluck(:id).sort
+  end
+
+  test "on a phone, picking a channel from the box slides it in" do
+    directory_fixture
+    emulate_phone
+    visit organization_organization_root_path(@organization)
+    assert_no_selector "main"
+
+    fill_in "Search (in:, from:)", with: "zephyr"
+    within("ul[aria-label='Channels']") { click_on "zephyr-private" }
+
+    assert_current_path organization_organization_channel_path(@organization, @mine)
+    assert_selector "main", style: { transform: "none" }
+  ensure
+    clear_phone_emulation
+  end
+
   private
 
   def cdp(command, **params)
