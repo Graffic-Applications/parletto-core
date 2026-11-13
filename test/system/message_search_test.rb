@@ -16,23 +16,23 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   test "searching lists matches and opening a reply opens its thread" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages (in:, from:)", with: "offsite"
+    fill_in "Search (in:, from:)", with: "offsite"
 
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       assert_text "Kickoff agenda for the offsite"
       click_on "Offsite moved to Thursday"
     end
 
     assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root, message: @reply.id)
-    assert_no_selector "[aria-label='Message search results']"
+    assert_no_selector "[aria-label='Search results']"
     assert_text "Offsite moved to Thursday"
   end
 
   test "opening a top-level message opens its channel" do
     visit organization_organization_root_path(@organization)
 
-    fill_in "Search messages (in:, from:)", with: "kickoff"
-    within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
+    fill_in "Search (in:, from:)", with: "kickoff"
+    within("[aria-label='Search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("#messages") { assert_text "Kickoff agenda for the offsite" }
@@ -45,8 +45,8 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_root_path(@organization)
     assert_no_selector "main"
 
-    fill_in "Search messages (in:, from:)", with: "kickoff"
-    within("[aria-label='Message search results']") { click_on "Kickoff agenda for the offsite" }
+    fill_in "Search (in:, from:)", with: "kickoff"
+    within("[aria-label='Search results']") { click_on "Kickoff agenda for the offsite" }
 
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @root.id)
     within("main #messages") do
@@ -68,9 +68,9 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_root_path(@organization)
     assert_selector "main", style: { transform: "none" }
 
-    fill_in "Search messages (in:, from:)", with: "in:general hello"
+    fill_in "Search (in:, from:)", with: "in:general hello"
 
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") { assert_text "in #General" }
       assert_text "hello from general"
       assert_no_text "hello from the room"
@@ -81,7 +81,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
       assert_text "hello from general"
       assert_no_selector "[aria-label='Search filters']"
     end
-    assert_field "Search messages (in:, from:)", with: "hello"
+    assert_field "Search (in:, from:)", with: "hello"
   end
 
   test "Search in this channel from the channel header fills in the search box" do
@@ -92,8 +92,8 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     find("button[aria-label='Channel actions']").click
     click_on "Search in this channel"
 
-    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
-    within("[aria-label='Message search results']") do
+    assert_field "Search (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") { assert_text "in #General" }
       assert_text "hello from general"
       assert_no_text "hello from the room"
@@ -111,8 +111,60 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
 
     assert_current_path organization_organization_root_path(@organization)
     assert_no_selector "main"
-    assert_field "Search messages (in:, from:)", with: "in:General ", focused: true
-    within("[aria-label='Message search results']") { assert_text "hello from general" }
+    assert_field "Search (in:, from:)", with: "in:General ", focused: true
+    within("[aria-label='Search results']") { assert_text "hello from general" }
+  ensure
+    clear_phone_emulation
+  end
+
+  def directory_fixture
+    @mine = Channel.create!(name: "zephyr-private", organization: @organization, created_by: @user, kind: :private_channel)
+    @hidden = Channel.create!(name: "zephyr-hidden", organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects.push(@mine, @hidden)
+    ChannelMembership.find_or_create_by!(user: @user, channel: @mine)
+    @colleague = create_user("search-system-zephyr@example.com", "Zephyr Ziegler")
+    OrganizationMembership.create!(user: @colleague, organization: @organization, role: "member")
+  end
+
+  test "the box lists channels and people, and picking one opens it" do
+    directory_fixture
+    visit organization_organization_root_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    fill_in "Search (in:, from:)", with: "zephyr"
+    within("[aria-label='Search results']") do
+      within("ul[aria-label='People']") { assert_text "Zephyr Ziegler" }
+      within("ul[aria-label='Channels']") do
+        assert_no_text "zephyr-hidden"
+        click_on "zephyr-private"
+      end
+    end
+
+    assert_current_path organization_organization_channel_path(@organization, @mine)
+    assert_no_selector "[aria-label='Search results']"
+
+    fill_in "Search (in:, from:)", with: "ziegler"
+    within("ul[aria-label='People']") { click_on "Zephyr Ziegler" }
+
+    assert_no_current_path organization_organization_channel_path(@organization, @mine)
+    assert_current_path %r{/organizations/#{@organization.id}/channels/\d+\z}
+    dm = Channel.find(current_path[/\d+\z/])
+    @created_objects << dm
+    assert dm.dm?
+    assert_equal [ @user.id, @colleague.id ].sort, dm.users.pluck(:id).sort
+  end
+
+  test "on a phone, picking a channel from the box slides it in" do
+    directory_fixture
+    emulate_phone
+    visit organization_organization_root_path(@organization)
+    assert_no_selector "main"
+
+    fill_in "Search (in:, from:)", with: "zephyr"
+    within("ul[aria-label='Channels']") { click_on "zephyr-private" }
+
+    assert_current_path organization_organization_channel_path(@organization, @mine)
+    assert_selector "main", style: { transform: "none" }
   ensure
     clear_phone_emulation
   end
@@ -137,16 +189,16 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     linked = Message.create!(user: @user, channel: @channel, content: %(<div>Offsite venue <a href="https://example.com/venue">map</a></div>))
     visit organization_organization_root_path(@organization)
 
-    find_field("Search messages (in:, from:)").click
+    find_field("Search (in:, from:)").click
     within("[aria-label='Search filters help']") do
       assert_text "has:link"
       assert_text "messages with a link"
       assert_text "in your DMs with someone"
     end
 
-    fill_in "Search messages (in:, from:)", with: "offsite has:link after:2020-01-01"
+    fill_in "Search (in:, from:)", with: "offsite has:link after:2020-01-01"
     assert_no_selector "[aria-label='Search filters help']"
-    within("[aria-label='Message search results']") do
+    within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") do
         assert_text "has link"
         assert_text "after 2020-01-01"
