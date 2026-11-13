@@ -17,6 +17,7 @@ import {
   REMINDER_PRESETS,
   formatReminderTime,
 } from "../../../app/javascript/react/lib/utils/reminderPresets";
+import { openMoreMenu } from "../support/messageMoreMenu";
 import { BrowserNotifications } from "../../../app/javascript/react/lib/utils/browserNotifications";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
 import type { Message, MessageReminder } from "../../../app/javascript/react/types";
@@ -112,7 +113,7 @@ describe("reminder presets", () => {
     expect(at("tomorrow")).toEqual(new Date(2026, 9, 29, 9, 0));
   });
 
-  it("says when a reminder is due", () => {
+  it("says when a reminder is due", async () => {
     const today = new Date();
     today.setHours(23, 59, 0, 0);
     const tomorrow = new Date(today);
@@ -183,7 +184,10 @@ describe("message reminders", () => {
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
     expect(document.querySelector("[role='menu']")).toBeNull();
 
+    // Remind me, under More (PCORE-415), swaps that menu for the times
+    await openMoreMenu();
     await act(async () => button("Remind me")!.click());
+    expect(document.querySelector("[role='menu'][aria-label='More actions']")).toBeNull();
     const items = Array.from(document.querySelectorAll("[role='menuitem']")).map((i) => i.textContent);
     expect(items).toEqual(["In 20 minutes", "In 1 hour", "In 3 hours", "Tomorrow at 9 AM"]);
 
@@ -202,6 +206,7 @@ describe("message reminders", () => {
 
   it("sets a reminder in 20 minutes from now", async () => {
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
     const before = Date.now();
 
     await act(async () => button("Remind me")!.click());
@@ -216,6 +221,7 @@ describe("message reminders", () => {
   it("says so when the reminder can't be set", async () => {
     create.mockRejectedValue(new Error("Remind at must be in the future"));
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
 
     await act(async () => button("Remind me")!.click());
     await act(async () => button("In 1 hour")!.click());
@@ -226,6 +232,7 @@ describe("message reminders", () => {
 
   it("offers no reminder for a deleted message", async () => {
     await render(<MessageContextMenu message={message({ deleted: true } as Partial<Message>)} currentUserId={1} />);
+    await openMoreMenu();
 
     expect(button("Remind me")).toBeUndefined();
   });

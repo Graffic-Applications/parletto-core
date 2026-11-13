@@ -11,6 +11,7 @@ import { MessageBottomSheet } from "../../../app/javascript/react/components/mes
 import { MentionsPage } from "../../../app/javascript/react/components/pages/MentionsPage";
 import { mentionsService } from "../../../app/javascript/react/lib/services/mentions";
 import type { Message } from "../../../app/javascript/react/types";
+import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -85,6 +86,7 @@ describe("message links", () => {
 
   it("copies the absolute channel URL of a top-level message", async () => {
     renderInChannel(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
 
     await act(async () => copyButton()!.click());
 
@@ -98,6 +100,7 @@ describe("message links", () => {
     renderInChannel(
       <MessageContextMenu message={message({ id: 15, thread_root_id: 12 })} inThreadPanel />
     );
+    await openMoreMenu();
 
     await act(async () => copyButton()!.click());
 
@@ -109,6 +112,7 @@ describe("message links", () => {
   it("says so when the clipboard refuses", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     renderInChannel(<MessageContextMenu message={message()} />);
+    await openMoreMenu();
 
     await act(async () => copyButton()!.click());
 

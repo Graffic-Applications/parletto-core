@@ -16,6 +16,7 @@ import { Layout } from "../../../app/javascript/react/components/layout/Layout";
 import { SavedMessagesPage } from "../../../app/javascript/react/components/pages/SavedMessagesPage";
 import { savedMessagesService } from "../../../app/javascript/react/lib/services/savedMessages";
 import type { Message, SavedMessage } from "../../../app/javascript/react/types";
+import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -194,6 +195,7 @@ describe("saved messages", () => {
 
   it("saves a message from the menu, then offers to unsave it", async () => {
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
     expect(button("Unsave message")).toBeUndefined();
     list.mockResolvedValue(listing([savedFor(12)]));
 
@@ -202,6 +204,8 @@ describe("saved messages", () => {
 
     expect(save).toHaveBeenCalledWith(12);
     expect(toast.success).toHaveBeenCalledWith("Message saved");
+    // The menu closed on the click; it offers Unsave when opened again
+    await openMoreMenu();
     expect(button("Save message")).toBeUndefined();
     expect(button("Unsave message")).toBeDefined();
   });
@@ -209,12 +213,14 @@ describe("saved messages", () => {
   it("unsaves a saved message from the menu", async () => {
     list.mockResolvedValue(listing([savedFor(12)]));
     await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
     list.mockResolvedValue(listing([]));
 
     await act(async () => button("Unsave message")!.click());
     await settle();
 
     expect(unsave).toHaveBeenCalledWith(12);
+    await openMoreMenu();
     expect(button("Save message")).toBeDefined();
   });
 
@@ -234,9 +240,12 @@ describe("saved messages", () => {
 
   it("has no Save action without the organization's saved messages, or on a deleted message", async () => {
     await render(<MessageContextMenu message={message()} currentUserId={1} />, { provider: false });
+    await openMoreMenu();
     expect(button("Save message")).toBeUndefined();
 
     await render(<MessageContextMenu message={message({ deleted: true })} currentUserId={1} />);
+
+    await openMoreMenu();
     expect(button("Save message")).toBeUndefined();
   });
 

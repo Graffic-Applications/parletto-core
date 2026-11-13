@@ -5,6 +5,8 @@ export interface SidebarRowMenuItem {
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   onSelect: () => void;
+  // Destructive, e.g. Delete message: shown in red
+  danger?: boolean;
 }
 
 interface SidebarRowMenuProps {
@@ -118,9 +120,15 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
               item.onSelect();
               onClose(true);
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm text-gray-700 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+            className={`w-full flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm hover:bg-gray-50 focus:bg-gray-50 focus:outline-none ${
+              item.danger ? "text-error" : "text-gray-700"
+            }`}
           >
-            {Icon && <Icon className="w-4 h-4 text-gray-500" />}
+            {Icon && (
+              <Icon
+                className={`w-4 h-4 ${item.danger ? "text-error" : "text-gray-500"}`}
+              />
+            )}
             {item.label}
           </button>
         );
