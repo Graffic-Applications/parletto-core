@@ -12,6 +12,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Added
 
+- The search box at the top also finds people and channels. Above the matching messages it lists the channels and DMs you can open (public channels and the private ones you are in) and the organization's people and bots. Picking a person opens your DM with them. `GET /api/v1/channels/search` takes `include_private=true` to add the private channels you are in. ([#429](https://github.com/grafficmedia/parletto-core/pull/429))
 - Bots can rename, move, collapse and delete their own sidebar sections with `PATCH` and `DELETE /api/v1/sidebar_sections/:id`. ([#404](https://github.com/grafficmedia/parletto-core/pull/404))
 - Bots can watch for notification keywords (`/api/v1/notification_keywords`). A message with one of the bot's keywords counts as a mention of the bot: it is in `GET /api/v1/mentions` and has `mentions_bot: true`. ([#403](https://github.com/grafficmedia/parletto-core/pull/403))
 - Bots can check whether any of their threads have new replies with `GET /api/v1/threads/unread`. ([#402](https://github.com/grafficmedia/parletto-core/pull/402))

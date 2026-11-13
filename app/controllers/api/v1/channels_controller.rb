@@ -64,6 +64,11 @@ module Api
           # A bot browses the public channels to join (PCORE-379), but not
           # archived ones, which it could neither join nor read
           all_channels.not_archived.where.not(kind: Channel.kinds[:private_channel])
+        elsif params[:include_private] == "true"
+          # The top search box (PCORE-419): the public channels and the
+          # private ones the user is in, never other private channels
+          all_channels.where.not(kind: Channel.kinds[:private_channel])
+            .or(all_channels.where(id: user_member_channel_ids.to_a))
         else
           all_channels.where.not(kind: Channel.kinds[:private_channel])
         end

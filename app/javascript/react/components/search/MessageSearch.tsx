@@ -1,7 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Archive, AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import { useAuth } from "../../contexts/AuthContext";
+import {
+  channelsService,
+  ChannelSearchResult,
+  DirectMessageSearchResult,
+} from "../../lib/services/channels";
+import { peopleService, Person } from "../../lib/services/people";
+import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
 import {
   messageSearchService,
   MessageSearchResult,
@@ -15,6 +23,9 @@ import {
   SearchFilterKey,
 } from "../../lib/utils/messageSearchFilters";
 import { Button, LoadingSpinner } from "../ui";
+import { BotBadge } from "../ui/BotBadge";
+import { GuestBadge } from "../ui/GuestBadge";
+import type { PeopleState } from "../pages/PeoplePage";
 
 // Wait for a pause in typing before asking the server
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -22,6 +33,24 @@ const MIN_QUERY_LENGTH = 2;
 // The server squishes the query and keeps the first 200 characters
 const MAX_QUERY_LENGTH = 200;
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
+// How many channels and people the box shows above the messages (PCORE-419)
+export const DIRECTORY_LIMIT = 5;
+// A filter narrows messages only, so the box then lists no channels or people
+const hasFilter = (text: string) => /(^|\s)(in|from|before|after|has):\S/i.test(text);
+// Rows the arrow keys move between
+const OPTION_SELECTOR = "[data-search-option]";
+const SECTION_HEADING = "px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500";
+const DIRECTORY_ROW =
+  "w-full flex items-center gap-2 text-left px-4 py-2 min-h-11 md:min-h-0 text-sm hover:bg-gray-50 focus:bg-gray-50 focus:outline-none disabled:opacity-60";
+
+// A channel or one of the user's DMs, best match first; channels lead DMs
+// on equal scores, as in the quick switcher (PCORE-190)
+type PlaceResult =
+  | { kind: "channel"; channel: ChannelSearchResult }
+  | { kind: "dm"; dm: DirectMessageSearchResult };
+
+const placeScore = (place: PlaceResult) =>
+  (place.kind === "channel" ? place.channel.score : place.dm.score) ?? 0;
 
 const ChannelIcon: React.FC<{ kind: MessageSearchResult["channel"]["kind"] }> = ({ kind }) => {
   const className = "w-3.5 h-3.5 flex-shrink-0";
@@ -48,7 +77,9 @@ const FILTER_HELP: { syntax: string; meaning: string }[] = [
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
 // when it is a reply. Filters show as removable chips above the matches
-// (PCORE-200, PCORE-205).
+// (PCORE-200, PCORE-205). Plain text also lists, above the messages, the
+// channels and DMs the user can open and the people (bots too) of the
+// organization; picking a person opens the DM with them (PCORE-419).
 export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -102,6 +133,61 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
       staleTime: 30_000,
     });
 
+  // Channels and people for plain text (PCORE-419), from the quick switcher's
+  // and the People page's endpoints
+  const directoryEnabled = enabled && !hasFilter(query);
+  const placesQuery = useQuery({
+    queryKey: ["topSearchPlaces", organizationId, query],
+    queryFn: () => channelsService.search(query, { includePrivate: true }),
+    enabled: directoryEnabled,
+    staleTime: 30_000,
+  });
+  const peopleQuery = useQuery({
+    queryKey: ["topSearchPeople", organizationId, query],
+    queryFn: () => peopleService.list(query),
+    enabled: directoryEnabled,
+    staleTime: 30_000,
+  });
+  const { user: currentUser } = useAuth();
+  const { openDm, openingDmWith } = useOpenDirectMessage(organizationId);
+
+  const openPlace = (place: PlaceResult) => {
+    const id = place.kind === "channel" ? place.channel.id : place.dm.id;
+    navigate(`/organizations/${organizationId}/channels/${id}`);
+    setOpen(false);
+  };
+
+  // A person opens your DM with them; yourself, or a bot you share no
+  // channel with, opens on the People page
+  const openPerson = async (person: Person) => {
+    const canMessage = person.id !== currentUser?.id && (!person.bot || !!person.can_message);
+    if (canMessage) {
+      await openDm(person.id);
+    } else {
+      const state: PeopleState = { peopleQuery: person.name };
+      navigate(`/organizations/${organizationId}/people`, { state });
+    }
+    setOpen(false);
+  };
+
+  // Up and Down move between the rows, Up from the first one back to the box
+  const moveFocus = (event: React.KeyboardEvent) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const options = Array.from(
+      containerRef.current?.querySelectorAll<HTMLElement>(OPTION_SELECTOR) ?? []
+    );
+    if (options.length === 0) return;
+    event.preventDefault();
+    const index = options.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown") {
+      options[Math.min(index + 1, options.length - 1)].focus();
+    } else if (index <= 0) {
+      inputRef.current?.focus();
+    } else {
+      options[index - 1].focus();
+    }
+  };
+
   const openResult = (result: MessageSearchResult) => {
     navigate(
       messagePath(
@@ -140,6 +226,23 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   if (filters?.before) chips.push({ key: "before", label: `before ${filters.before}` });
   if (filters?.has_link) chips.push({ key: "has", label: "has link" });
 
+  // Only for the text in the box, not one still debouncing
+  const directoryCurrent = directoryEnabled && query === normalize(input);
+  const people = directoryCurrent ? (peopleQuery.data?.people ?? []).slice(0, DIRECTORY_LIMIT) : [];
+  // A one-to-one DM is already there as the person
+  const personNames = new Set(people.map((person) => person.name));
+  const places: PlaceResult[] = directoryCurrent
+    ? [
+        ...(placesQuery.data?.channels ?? []).map((channel) => ({ kind: "channel" as const, channel })),
+        ...(placesQuery.data?.direct_messages ?? [])
+          .filter((dm) => !personNames.has(dm.name))
+          .map((dm) => ({ kind: "dm" as const, dm })),
+      ]
+        .sort((a, b) => placeScore(b) - placeScore(a))
+        .slice(0, DIRECTORY_LIMIT)
+    : [];
+  const showDirectory = places.length > 0 || people.length > 0;
+
   return (
     <div ref={containerRef} className="relative px-4 pb-3">
       <div className="relative">
@@ -155,10 +258,11 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           onFocus={() => setOpen(true)}
           onKeyDown={(event) => {
             if (event.key === "Escape") clear();
+            else moveFocus(event);
           }}
           maxLength={MAX_QUERY_LENGTH}
-          placeholder="Search messages (in:, from:)"
-          aria-label="Search messages"
+          placeholder="Search (in:, from:)"
+          aria-label="Search people, channels and messages"
           className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-10 md:pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {input && (
@@ -194,7 +298,15 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
       {showPanel && (
         <div
           role="region"
-          aria-label="Message search results"
+          aria-label="Search results"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              clear();
+              inputRef.current?.focus();
+            } else {
+              moveFocus(event);
+            }
+          }}
           className="absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
         >
           {chips.length > 0 && (
@@ -217,6 +329,80 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
               ))}
             </ul>
           )}
+          {places.length > 0 && (
+            <>
+              <h3 className={SECTION_HEADING}>Channels</h3>
+              <ul aria-label="Channels">
+                {places.map((place) => (
+                  <li key={place.kind === "channel" ? `channel-${place.channel.id}` : `dm-${place.dm.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => openPlace(place)}
+                      data-search-option
+                      className={DIRECTORY_ROW}
+                    >
+                      {place.kind === "channel" ? (
+                        <>
+                          <ChannelIcon kind={place.channel.kind} />
+                          <span className="truncate font-medium text-gray-900">{place.channel.name}</span>
+                          {place.channel.archived && (
+                            <span className="flex items-center gap-0.5 flex-shrink-0 text-xs text-gray-500">
+                              <Archive className="w-3 h-3" /> archived
+                            </span>
+                          )}
+                          {!place.channel.is_member && (
+                            <span className="ml-auto flex-shrink-0 text-xs text-gray-500">Not joined</span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <ChannelIcon kind="direct_message" />
+                          <span className="truncate font-medium text-gray-900">{place.dm.name}</span>
+                          <span className="ml-auto flex-shrink-0 text-xs text-gray-500">Direct message</span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {people.length > 0 && (
+            <>
+              <h3 className={SECTION_HEADING}>People</h3>
+              <ul aria-label="People">
+                {people.map((person) => (
+                  <li key={person.id}>
+                    <button
+                      type="button"
+                      onClick={() => openPerson(person)}
+                      disabled={openingDmWith !== null}
+                      data-search-option
+                      className={DIRECTORY_ROW}
+                    >
+                      <span className="w-5 h-5 flex-shrink-0 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-[10px] font-semibold overflow-hidden">
+                        {person.photo_url ? (
+                          <img src={person.photo_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span aria-hidden="true">{person.name.charAt(0).toUpperCase() || "U"}</span>
+                        )}
+                      </span>
+                      <span className="truncate font-medium text-gray-900">{person.name}</span>
+                      {person.id === currentUser?.id && (
+                        <span className="flex-shrink-0 text-xs text-gray-500">(you)</span>
+                      )}
+                      {person.guest && <GuestBadge />}
+                      {person.bot && <BotBadge />}
+                      {person.title && (
+                        <span className="ml-auto truncate text-xs text-gray-500">{person.title}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {showDirectory && <h3 className={SECTION_HEADING}>Messages</h3>}
           {isError && !isFetchNextPageError ? (
             <p className="px-4 py-6 text-sm text-gray-600 text-center">
               Search failed. Try again.
@@ -236,6 +422,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
                   <button
                     type="button"
                     onClick={() => openResult(result)}
+                    data-search-option
                     className="w-full text-left px-4 py-2 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
                   >
                     <div className="flex items-center gap-1 text-xs text-gray-500">

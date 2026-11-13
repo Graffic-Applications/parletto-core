@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { Search, Users } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
-import { peopleService, Person } from "../../lib/services/people";
-import { channelsService } from "../../lib/services/channels";
+import { peopleService } from "../../lib/services/people";
+import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
@@ -19,6 +19,10 @@ import { BotBadge } from "../ui/BotBadge";
 
 export const PEOPLE_SEARCH_PLACEHOLDER = "Search people by name or title";
 export const SEARCH_DELAY_MS = 250;
+
+export interface PeopleState {
+  peopleQuery?: string;
+}
 
 const noMatch = (query: string) => `No one matches “${query}”.`;
 
@@ -39,7 +43,11 @@ export const PeoplePage: React.FC = () => {
   const navigate = useNavigate();
   const base = `/organizations/${organizationId}`;
 
-  const [query, setQuery] = useState("");
+  // The top search box opens a person here, already searched (PCORE-419)
+  const location = useLocation();
+  const [query, setQuery] = useState(
+    () => (location.state as PeopleState | null)?.peopleQuery ?? ""
+  );
   const [searched, setSearched] = useState("");
   useEffect(() => {
     const trimmed = query.trim();
@@ -77,26 +85,7 @@ export const PeoplePage: React.FC = () => {
   });
   const people = (data?.pages ?? []).flatMap((page) => page.people);
 
-  const [openingDmWith, setOpeningDmWith] = useState<number | null>(null);
-  const openDm = async (person: Person) => {
-    if (!currentUser || openingDmWith) return;
-    setOpeningDmWith(person.id);
-    try {
-      const memberIds = [currentUser.id, person.id];
-      const existing = await channelsService.checkExistingDM(memberIds);
-      const channelId =
-        existing.exists && existing.channel_id
-          ? existing.channel_id
-          : (await channelsService.createDM({ member_ids: memberIds }))
-              .channel_id;
-      navigate(`${base}/channels/${channelId}`);
-    } catch (error) {
-      console.error("Failed to open DM:", error);
-      navigate(`${base}/dms/new`, { state: { selectedUserId: person.id } });
-    } finally {
-      setOpeningDmWith(null);
-    }
-  };
+  const { openDm, openingDmWith } = useOpenDirectMessage(organizationId);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -224,7 +213,7 @@ export const PeoplePage: React.FC = () => {
                     {canMessage && (
                       <button
                         type="button"
-                        onClick={() => openDm(person)}
+                        onClick={() => openDm(person.id)}
                         disabled={openingDmWith !== null}
                         aria-label={`Message ${person.name}`}
                         className="shrink-0 min-h-11 md:min-h-0 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 cursor-pointer disabled:opacity-50"
