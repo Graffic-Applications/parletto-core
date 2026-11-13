@@ -19,7 +19,9 @@ module Api
         channels = current_organization.channels.active.where(id: member_channel_ids)
         # A bot lists its DMs too, named after the person in it
         channels = channels.non_direct unless current_bot
-        channels = channels.includes(:channel_memberships).order(:name)
+        channels = channels.includes(:channel_memberships).order(:name).to_a
+        # The DMs' users name them, so load those in one go too
+        ActiveRecord::Associations::Preloader.new(records: channels.select(&:dm?), associations: :users).call
 
         # A bot reads its own mute and notification level here,
         # as a person's channel page has them
@@ -82,6 +84,8 @@ module Api
         channels_with_scores = channels_with_scores.select { |item| item[:score] > 0 } if query.present?
         channels_with_scores.sort_by! { |item| [ -item[:score], item[:channel].name.downcase ] }
         channels_with_scores = channels_with_scores.first(20)
+        member_counts = ChannelMembership.where(channel_id: channels_with_scores.map { |item| item[:channel].id })
+          .group(:channel_id).count
 
         # The quick switcher jumps to DMs too, named after the other members
         dms_with_scores = current_organization.channels
@@ -105,7 +109,7 @@ module Api
               name: item[:channel].name,
               kind: item[:channel].kind,
               description: item[:channel].description,
-              member_count: item[:channel].channel_memberships.count,
+              member_count: member_counts.fetch(item[:channel].id, 0),
               is_member: item[:is_member],
               archived: item[:channel].archived?,
               archived_at: item[:channel].archived_at&.iso8601,
@@ -635,14 +639,9 @@ module Api
 
         # For DM channels, compute display name
         if include_dm_display_name && channel.dm?
-          other_users = channel.dm_others(current_user)
           # The sidebar shows the other member's presence
-          json[:dm_user_ids] = other_users.ids
-          if other_users.size == 1
-            json[:name] = other_users.first.name
-          else
-            json[:name] = other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
-          end
+          json[:dm_user_ids] = dm_other_users(channel).map(&:id)
+          json[:name] = dm_display_name(channel)
         end
 
         # Include members for DM channels
@@ -678,6 +677,7 @@ module Api
       def load_channel_messages(channel)
         base_scope = channel.messages
           .in_channel_timeline
+          .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
@@ -686,14 +686,19 @@ module Api
         @messages = base_scope.reverse
       end
 
-      # Same naming as channel_json's include_dm_display_name, from preloaded users
+      # A DM's name: its other members, from the users association
+      # (preload it for a list), or dm_others' bots for a revoked bot's DM
       def dm_display_name(channel)
-        others = channel.users.reject { |u| u.id == current_user.id }
-        others = channel.dm_others(current_user).to_a if others.empty?
-        others = others.sort_by(&:id)
+        others = dm_other_users(channel)
         return others.first.name.to_s if others.size == 1
 
         others.first(3).map(&:name).join(", ") + (others.size > 3 ? ", …" : "")
+      end
+
+      def dm_other_users(channel)
+        others = channel.users.reject { |u| u.id == current_user.id }
+        others = channel.dm_others(current_user).to_a if others.empty?
+        others.sort_by(&:id)
       end
 
       def calculate_channel_score(channel_name, query)
@@ -734,6 +739,7 @@ module Api
       def load_dm_messages(channel)
         channel.messages
           .in_channel_timeline
+          .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
             forwarded_message: [ :user, { channel: :users } ])
           .order(created_at: :desc, id: :desc)
