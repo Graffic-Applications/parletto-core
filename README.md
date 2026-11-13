@@ -156,6 +156,8 @@ Run these from the directory that holds `docker-compose.yml`.
 
 1. **Back up.** Run `bin/backup` (see [Back up and restore](#back-up-and-restore)). It copies every database and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/` while the app keeps running. Uploads stored in R2 are not in the volume. Back those up separately.
 
+   If you build from source, do step 2's `git fetch --tags` and `git checkout` first and then run `bin/backup`. Checking out the new code doesn't touch the running app, which keeps its image until you build and start the new one. On v0.1.2 and earlier this is the only way to run `bin/backup` in a clone: those releases don't have it. Don't download it into `bin/` as shown for compose-only installs, because `git checkout` then stops with `The following untracked working tree files would be overwritten by checkout: bin/backup bin/restore`. If that happened, delete the two files and run the checkout again; the new version brings them.
+
 2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, check out the new version and build it:
 
    ```bash
@@ -164,7 +166,9 @@ Run these from the directory that holds `docker-compose.yml`.
    docker compose build
    ```
 
-   A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you. `backups/` is in `.dockerignore`, so the backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
+   A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you. If `git checkout` stops with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`, you edited the compose file (for example its ports or the credentials mount), and the new version changes it too. Move your changes into a `docker-compose.override.yml` next to it, as [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) shows, then run `git checkout -- docker-compose.yml` and the checkout again. `git diff docker-compose.yml` shows what you changed. `backups/` is in `.dockerignore`, so the backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
+
+   If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, run `docker compose build` again. The running app is untouched until step 3.
 
    `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/grafficmedia/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone with its own `PARLETTO_IMAGE` and `-p` project name, so neither the running install's image nor its volume is touched.
 
@@ -174,13 +178,15 @@ Run these from the directory that holds `docker-compose.yml`.
 
    Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members. The same upgrade also prints `Renamed N duplicate channel names` (channel names become unique per organization, so a later duplicate becomes, for example, "Design (2)") and `Backfilled plain text for N messages` (for message search). The [CHANGELOG](CHANGELOG.md) has the details.
 
+5. **Check the install.** Run `docker compose exec web bin/rails parletto:doctor` (see [Check your install](#check-your-install)). Migrations should be `OK` and nothing should FAIL.
+
 **Roll back** by restoring the backup and starting the old version. Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Replace `20250101-120000` with your backup. `--no-start` leaves the app stopped, so the new version never opens the restored databases:
 
 ```bash
 bin/restore --no-start backups/20250101-120000
 ```
 
-Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, change `image:` in its `docker-compose.yml` after the `git checkout`.
+Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. Start it only once the old image is in place: if `docker compose build` fails, the image tag still holds the new version, and `docker compose up -d` would start it and migrate the restored databases again. Run the build again until it succeeds. Checking out v0.1.2 or earlier also removes `bin/backup` and `bin/restore` from the clone until you upgrade again. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, change `image:` in its `docker-compose.yml` after the `git checkout`.
 
 ### Back up and restore
 
@@ -201,7 +207,7 @@ To back up every night at 3:00 and keep the newest 30, add this line to the cron
 
 `bin/restore` asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a directory that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
 
-**Not in v0.1.2.** Both scripts are on `main`. In a clone they are in `bin/`. If you only downloaded `docker-compose.yml`, put them next to it:
+**Not in v0.1.2.** Both scripts are on `main`. In a clone of `main` they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [Upgrade](#upgrade) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
 
 ```bash
 mkdir -p bin
