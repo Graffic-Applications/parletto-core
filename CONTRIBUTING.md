@@ -40,13 +40,22 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 ### Prerequisites
 
 - Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
-- Rails 8.1.0 or higher
 - SQLite3
 - libvips (`brew install vips` or `apt-get install libvips`; Active Storage image analysis and some tests need it)
 - Node.js 20.19+ or 22.12+ and npm (required by Vite 8; CI uses Node 20). Node 22.18+ or 24.11+ installs without `EBADENGINE` warnings from the Babel 8 packages Jest uses
 - Git
 
+### Supported setup
+
+The supported development setup is the one above: Rails with the React front end served by Vite (`bin/dev`), and SQLite for every database. Pull requests are tested against it. Docker Compose is how people run released versions and it is not a development environment. If you develop another way (PostgreSQL, a dev container, another OS), you're welcome to, but we can't debug that setup for you, and your changes still have to pass the checks below on the supported setup.
+
 ## Development Workflow
+
+### Start with an issue for large changes
+
+For a bug fix, a small improvement or a docs fix, open a pull request directly. For a new feature, a change to the API or the data model, a new dependency, or anything that touches many files, open an issue first (use the feature request template) and wait for a maintainer to agree on the approach. A large pull request that arrives without that conversation may be closed, even if the code is good, because it doesn't fit the plan for the project.
+
+Issues labeled `good first issue` are small and well described, which makes them good starting points. Issues labeled `help wanted` are ones the maintainer would like someone else to take on. Comment on the issue before you start so two people don't work on the same thing.
 
 ### Creating a Branch
 
@@ -74,7 +83,8 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 This project uses:
 
 - **RuboCop**: Follows the [Rails Omakase](https://rubystyle.guide/) style guide
-- **ESLint / Prettier**: For JavaScript code (if applicable)
+- **ESLint and TypeScript** for the React front end in `app/javascript/`. There is no Prettier config on purpose, so don't run Prettier over files: it reformats lines you didn't change. Match the formatting of the code around your change.
+- **[EditorConfig](https://editorconfig.org/)**: `.editorconfig` sets UTF-8, LF line endings, a final newline, no trailing whitespace and 2-space indentation. Most editors pick it up on their own or with a plugin.
 
 Run RuboCop before committing:
 
@@ -88,14 +98,33 @@ Auto-fix issues where possible:
 bin/rubocop -a
 ```
 
+Lint and typecheck the front end:
+
+```bash
+npm run lint
+npm run typecheck
+```
+
 ### Testing
 
-- Write tests for new features and bug fixes
-- Ensure all tests pass before submitting:
-  ```bash
-  rails test
-  ```
-- Aim for good test coverage
+Write tests for new features and bug fixes. The full suite has three parts:
+
+```bash
+bin/rails test          # Rails unit, controller and integration tests
+bin/rails test:system   # Browser tests with headless Chrome (needs Chrome installed)
+npm test                # Jest tests for the React front end
+```
+
+`bin/ci` runs setup, RuboCop, the security audits, `bin/rails test`, `bin/rails test:system` and a seed check. It doesn't run the front-end checks, so the full local check before you push is:
+
+```bash
+bin/ci
+npm test
+npm run lint
+npm run typecheck
+```
+
+Run a single file or test while you work, for example `bin/rails test test/models/message_test.rb` or `npx jest test/javascript/components`.
 
 ### Database Migrations
 
@@ -120,16 +149,10 @@ bin/rubocop -a
 
 1. **Update documentation** if you've changed functionality
 2. **Add tests** for new features
-3. **Run all checks:**
-   ```bash
-   bin/ci
-   ```
-4. **Ensure all tests pass:**
-   ```bash
-   rails test
-   ```
+3. **Add a CHANGELOG entry** for user-facing changes (see [Writing a CHANGELOG entry](#writing-a-changelog-entry))
+4. **Run the full local check** from [Testing](#testing): `bin/ci`, `npm test`, `npm run lint` and `npm run typecheck`
 
-CI runs on pull requests only (not on pushes to `main`), and every run uses up the project's limited GitHub Actions minutes. Run the tests and linters locally before you push, and push when the branch is ready rather than to see whether CI passes.
+CI runs on pull requests only (not on pushes to `main`), and it doesn't run the system tests. Run the full check locally before you push, and push when the branch is ready rather than to see whether CI passes. When GitHub Actions is off for the repository, the local check is the only check, and the maintainer runs it again before merging.
 
 ### Submitting a Pull Request
 
@@ -151,15 +174,40 @@ CI runs on pull requests only (not on pushes to `main`), and every run uses up t
    - Make requested changes
    - Keep discussions constructive
 
+### How pull requests are reviewed and merged
+
+- Every change reaches `main` through a pull request, including the maintainer's own. Nobody pushes to `main` directly.
+- The code owner in [.github/CODEOWNERS](.github/CODEOWNERS) is asked for a review automatically when you open a pull request.
+- A pull request is merged when a maintainer approves it, the checks pass (CI when it runs, and the full local check otherwise), and the branch is up to date with `main`. If `main` moves while your pull request waits, you may be asked to merge `main` into your branch; please don't force-push a branch that is already under review.
+- Pull requests are **squash-merged**: the whole branch becomes one commit on `main`, titled after the pull request. Your branch's individual commits don't need to be tidy, but the pull request title and description do.
+- The head branch is deleted automatically after the merge.
+
+### Response times
+
+Parletto Core has one maintainer. Expect a first response to an issue or pull request within about a week, and sometimes longer around releases or holidays. If you haven't heard anything after two weeks, a polite comment on the pull request or issue is welcome. Security reports follow [SECURITY.md](SECURITY.md) instead.
+
+### Pull request conventions
+
+- **One change per pull request.** Separate refactors, dependency bumps and formatting from the change itself.
+- **Title:** a short, imperative summary of the change, such as "Add read receipts to direct messages". It becomes the commit message on `main`.
+- **Description:** fill in the template: what changed, why, the linked issue (`Fixes #123` closes it on merge), how you tested it, and screenshots for UI changes. Implementation details, trade-offs and notes for people who run forks belong here, not in the CHANGELOG.
+- **Draft pull requests** are fine for early feedback. Mark the pull request ready for review when it is.
+
 ### Pull Request Checklist
 
 - [ ] Code follows Rails conventions
-- [ ] Tests added/updated and passing
+- [ ] Tests added/updated and passing (`bin/ci` and `npm test`)
+- [ ] ESLint and TypeScript pass (`npm run lint`, `npm run typecheck`)
+- [ ] CHANGELOG.md Unreleased updated for user-facing changes
 - [ ] Documentation updated
 - [ ] RuboCop checks pass
 - [ ] Security checks pass (brakeman, bundler-audit)
 - [ ] No sensitive data committed
 - [ ] Commit messages are clear
+
+### Writing a CHANGELOG entry
+
+Add one bullet under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the matching Keep a Changelog section (`Added`, `Changed`, `Fixed`, `Removed`, `Security`), for any change a user or someone running Parletto would notice. Write one or two sentences about what changed for them, not how, and end with a link to your pull request, for example: `- Direct messages show read receipts ([#123](https://github.com/grafficmedia/parletto-core/pull/123)).` Implementation details, migration notes for forks and the reasoning behind the change go in the pull request description. Refactors, test-only changes and internal tooling don't need an entry.
 
 ## Releasing
 
@@ -222,14 +270,39 @@ test/
 
 ## Getting Help
 
-- Open an issue for bugs or feature requests, using the bug report or feature request template
+- Open an issue for bugs, feature requests, docs problems or questions, using the matching template
 - Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in an issue
-- Ask questions in issue discussions
+- Questions about the hosted app at app.parletto.com (accounts, billing) go to [parletto.com](https://parletto.com), not to this repository
 - Review existing issues before creating new ones
+
+## Issue Triage and Labels
+
+The maintainer triages new issues about once a week. Triage means confirming the issue, adding labels and closing what won't be acted on, with a comment saying why. The issue templates add the first label for you.
+
+| Label | Meaning |
+| --- | --- |
+| `bug` | Something doesn't work as documented (bug report template) |
+| `enhancement` | A new feature or an improvement (feature request template) |
+| `documentation` | Docs are wrong, missing or unclear (documentation template) |
+| `question` | A question rather than a change (question template) |
+| `good first issue` | Small and well described, a good first contribution |
+| `help wanted` | The maintainer would welcome a pull request for it |
+| `needs-info` | Waiting for the reporter. Closed after about 30 days without a reply; comment to reopen |
+| `security` | Security hardening that is safe to discuss in public. Vulnerabilities go through [SECURITY.md](SECURITY.md) |
+| `wontfix` | Won't be worked on, with the reason in a comment |
+| `duplicate` | Already tracked in another issue, linked in a comment |
+| `invalid` | Not an issue with Parletto Core |
+| `api` | The REST API under `/api/v1` |
+| `bots` | Bot users, bot tokens and agent integrations |
+| `ui` | The React front end |
+| `deploy` | The Docker image, Docker Compose and self-hosting |
+| `dependencies` | Dependency updates (Dependabot adds it, along with `ruby`, `javascript` and `github_actions`) |
+
+Release notes are grouped by label (see `.github/release.yml`), so a merged pull request labeled `enhancement` appears under Features and one labeled `bug` under Fixes.
 
 ## Commit Message Guidelines
 
-Use clear, descriptive commit messages:
+Use clear, descriptive commit messages. Pull requests are squash-merged, so the pull request title becomes the commit on `main`; follow the same rules for it:
 
 - Use present tense: "Add feature" not "Added feature"
 - Capitalize the first letter
@@ -246,6 +319,6 @@ Update README with deployment instructions
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+Parletto Core is licensed under the [MIT License](LICENSE). By submitting a pull request, you agree that your contribution is licensed under the same MIT License (inbound = outbound), and that you have the right to submit it under that license. No separate contributor agreement or sign-off is required.
 
 Thank you for contributing to Parletto Core!
