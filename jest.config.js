@@ -23,8 +23,9 @@ module.exports = {
     "^.+\\.[jt]sx?$": "babel-jest",
   },
   collectCoverageFrom: [
-    "app/javascript/**/*.js",
-    "!app/javascript/**/*.test.js",
+    "app/javascript/**/*.{js,ts,tsx}",
+    "!app/javascript/**/*.test.*",
     "!app/javascript/**/__tests__/**",
+    "!app/javascript/**/*.d.ts",
   ],
 };
