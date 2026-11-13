@@ -211,6 +211,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Security
 
+- With an assets CDN, logging out or deleting the account now removes the `parletto_assets` cookie, and a copy kept from that session can no longer read organization files. Before, it worked until it expired 24 hours later. No configuration change is needed.
 - Rails 8.1.4.1 and addressable 2.9.1 fix several advisories, including Critical and High ones in Active Storage, Strong Parameters and Action Cable. No configuration change is needed. ([#414](https://github.com/grafficmedia/parletto-core/pull/414))
 - Sign-in and password-reset attempts are also limited per email address, so guesses spread over many IP addresses still stop. ([#298](https://github.com/grafficmedia/parletto-core/pull/298))
 - Guests no longer learn about people outside their channels through user groups or custom emoji. ([#278](https://github.com/grafficmedia/parletto-core/pull/278))

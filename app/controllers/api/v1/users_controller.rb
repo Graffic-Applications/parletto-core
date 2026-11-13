@@ -40,6 +40,7 @@ module Api
         current_user.anonymize!
         Current.session = nil
         cookies.delete(:session_id)
+        AssetCookieService.delete_cookie(cookies)
         reset_session
         flash[:notice] = "Your account has been deleted."
         render json: { success: true, redirect_url: login_path }

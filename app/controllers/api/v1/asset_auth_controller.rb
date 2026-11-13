@@ -13,7 +13,7 @@ module Api
       def asset_token
         return head(:no_content) unless AssetCookieService.configured?
 
-        token = AssetCookieService.issue_for_user(user: current_user)
+        token = AssetCookieService.issue_for_user(user: current_user, session: Current.session)
 
         domain = AssetCookieService.cookie_domain
 

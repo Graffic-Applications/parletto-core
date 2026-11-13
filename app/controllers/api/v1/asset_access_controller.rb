@@ -47,9 +47,20 @@ module Api
         return nil if token.blank?
 
         payload = AssetCookieService.verify!(token)
-        User.find_by(id: payload["user_id"])
+        user = User.find_by(id: payload["user_id"])
+        return nil unless user && session_signed_in?(user, payload)
+        user
       rescue AssetCookieService::Error
         nil
+      end
+
+      # A token issued in a browser session dies with it (Logout, sign-out
+      # elsewhere, password change, account deletion). Tokens without one
+      # (issued to a bot, or before tokens carried it) last until they expire.
+      def session_signed_in?(user, payload)
+        return true unless payload.key?("session_id")
+
+        user.sessions.active.exists?(id: payload["session_id"])
       end
     end
   end
