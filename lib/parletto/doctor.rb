@@ -78,7 +78,9 @@ module Parletto
     end
 
     def check_version
-      result(:ok, "Version", "Parletto #{Parletto::VERSION}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.")
+      version = Parletto.version
+      version += " (#{Parletto::VERSION} plus unreleased changes)" if version != Parletto::VERSION
+      result(:ok, "Version", "Parletto #{version}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.")
     end
 
     def check_credentials

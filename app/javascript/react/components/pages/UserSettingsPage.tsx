@@ -28,7 +28,7 @@ export const UserSettingsPage: React.FC = () => {
   // This matches the pattern used in Layout.tsx for channels
   const shouldShowContent = location.pathname !== "/user/settings";
 
-  // Parletto::VERSION, rendered on <body> by the React layout.
+  // Parletto.version, rendered on <body> by the React layout.
   const version = document.body.dataset.parlettoVersion;
 
   const config: SidebarConfig = {
