@@ -78,6 +78,7 @@ npm run typecheck        # TypeScript
 npm run lint             # ESLint
 bin/rubocop              # Ruby style
 bin/ci                   # the full CI suite (style, security scans, tests)
+bin/ci-pg                # Rails tests on a throwaway PostgreSQL 16 (needs Docker)
 bin/rails db:reset       # drop, recreate and reseed the development database
 ```
 
