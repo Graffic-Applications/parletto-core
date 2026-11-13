@@ -107,6 +107,21 @@ class ComposerFocusTest < ApplicationSystemTestCase
     assert_no_selector "#{COMPOSER}:focus"
   end
 
+  test "on a phone a restored draft does not focus the composer" do
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    find(COMPOSER).click
+    page.send_keys("Unsent on the phone")
+    assert_selector COMPOSER, text: "Unsent on the phone"
+
+    # Reloading flushes the pending save, then restores it
+    visit current_path
+    assert_selector COMPOSER, text: "Unsent on the phone"
+
+    sleep 0.5
+    assert_no_selector "#{COMPOSER}:focus"
+  end
+
   private
 
   # Select all of the composer's text. Trix renders the last keystrokes a
