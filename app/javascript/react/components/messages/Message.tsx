@@ -92,6 +92,14 @@ export const Message: React.FC<MessageProps> = ({
     !!message.link_preview &&
     contextUser?.show_link_previews !== false;
 
+  // The thread bell (PCORE-416): the prop if given, else what the server
+  // sent with the message; not being in the thread counts as muted
+  const threadMuted =
+    threadParticipationMuted ??
+    (message.thread_participation_muted === undefined
+      ? undefined
+      : (message.thread_participation_muted ?? true));
+
   const hasThread =
     message.thread_root_id === null && (message.reply_count || 0) > 0;
 
@@ -238,7 +246,7 @@ export const Message: React.FC<MessageProps> = ({
                   message={message}
                   currentUserId={currentUserId}
                   inThreadPanel={inThreadPanel}
-                  threadParticipationMuted={threadParticipationMuted}
+                  threadParticipationMuted={threadMuted}
                   onReactionUpdate={() => {
                     // Trigger a refresh of reactions - this could be handled by parent
                     // For now, we'll rely on WebSocket updates
@@ -383,7 +391,7 @@ export const Message: React.FC<MessageProps> = ({
           message={message}
           currentUserId={currentUserId}
           inThreadPanel={inThreadPanel}
-          threadParticipationMuted={threadParticipationMuted}
+          threadParticipationMuted={threadMuted}
           isOpen={showBottomSheet}
           onClose={() => setShowBottomSheet(false)}
           onReactionUpdate={() => {
