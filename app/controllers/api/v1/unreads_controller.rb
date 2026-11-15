@@ -56,6 +56,7 @@ module Api
 
       def index
         memberships = unread_memberships.to_a
+        preload_summary_members(memberships.map(&:channel))
         messages = unread_messages(memberships).group_by(&:channel_id)
 
         groups = memberships.filter_map do |membership|
@@ -80,7 +81,7 @@ module Api
           .merge(current_organization.channels.active)
           .unmuted
           .where("channel_memberships.unread_count > 0")
-          .includes(channel: :users)
+          .includes(:channel)
           .order(Arel.sql("CASE WHEN channel_memberships.starred_at IS NULL THEN 1 ELSE 0 END"))
           .order(Arel.sql("channels.last_message_at DESC NULLS LAST"), "channels.id")
       end
