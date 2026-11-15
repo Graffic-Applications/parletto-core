@@ -302,17 +302,19 @@ class Message < ApplicationRecord
   # each channel merged: one LIMITed walk per channel, newest first, in
   # a UNION ALL inside the one query. Each arm stops after +limit+ rows, so
   # it reads the channel's index and rows only as far back as that page.
-  # The arms render with literals (to_sql), which also keeps PostgreSQL's
-  # plan per channel. The result is ordered like +relation+.
+  # The arms render with literals (to_sql, values quoted by the adapter),
+  # which also keeps PostgreSQL's plan per channel. The result is ordered like
+  # +relation+.
   def self.newest_per_channel(relation, channel_ids, limit, union_size: PER_CHANNEL_UNION_SIZE)
+    limit = Integer(limit)
     candidates = channel_ids.each_slice(union_size).map do |slice|
       arms = slice.map.with_index do |id, i|
         "SELECT * FROM (#{relation.where(channel_id: id).limit(limit).select(:id, :created_at).to_sql}) arm_#{i}"
       end
-      "SELECT id FROM (#{arms.join(' UNION ALL ')}) newest ORDER BY created_at DESC, id DESC LIMIT #{Integer(limit)}"
+      "SELECT id FROM (#{arms.join(' UNION ALL ')}) newest ORDER BY created_at DESC, id DESC LIMIT #{limit}"
     end
     union = candidates.map.with_index { |sql, i| "SELECT id FROM (#{sql}) part_#{i}" }.join(" UNION ALL ")
-    where("messages.id IN (#{union})").order(created_at: :desc, id: :desc)
+    where(arel_table[:id].in(Arel.sql(union))).order(created_at: :desc, id: :desc)
   end
 
   before_save :store_plain_text
