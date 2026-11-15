@@ -237,6 +237,13 @@ Rails.application.routes.draw do
       post "push_subscriptions", to: "push_subscriptions#create"
       post "push_subscriptions/test", to: "push_subscriptions#send_test"
       delete "push_subscriptions", to: "push_subscriptions#destroy"
+      # Native push in the iOS and Android apps: the platforms this server can
+      # push to, then register or unregister the APNs/FCM token by token, or
+      # send this device a test notification
+      get "native_push/platforms", to: "native_push_devices#platforms"
+      post "native_push_devices", to: "native_push_devices#create"
+      post "native_push_devices/test", to: "native_push_devices#send_test"
+      delete "native_push_devices", to: "native_push_devices#destroy"
 
       # Private to the current user, in the current organization
       resources :sidebar_sections, only: [ :index, :create, :update, :destroy ]

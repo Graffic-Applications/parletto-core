@@ -87,3 +87,6 @@ gem "vite_rails", "~> 3.11"
 # Two-factor sign-in: authenticator app codes and the setup QR code as SVG
 gem "rotp", "~> 6.4"
 gem "rqrcode", "~> 3.2"
+
+# APNs (native push to the iOS app) speaks HTTP/2 only; pure Ruby framing
+gem "http-2", "~> 1.3", require: "http/2"

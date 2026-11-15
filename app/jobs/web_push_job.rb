@@ -1,5 +1,7 @@
 # Sends a new message as a Web Push to the devices of the people
-# it is for, so they hear about it with Parletto closed. Pushes go to:
+# it is for, so they hear about it with Parletto closed, and as a native push
+# (NativePush: APNs, FCM) to their iOS and Android apps, by the same rules.
+# Pushes go to:
 #
 # - the other members of a DM, unless they set it to "Only mentions" or
 #   muted it
@@ -22,14 +24,18 @@
 # with Parletto open in the foreground: a live PresenceChannel subscription
 # from a visible page (Presence.active?, renewed every minute) means the
 # browser shows the in-app notification instead. A page that is hidden, such
-# as a PWA switched away from on a phone, keeps its cable but gets the push.
+# as a PWA switched away from on a phone or the app in the background, keeps
+# its cable but gets the push.
 #
-# Only devices still signed in: a subscription whose session is gone or
-# expired is deleted instead, since that device can no longer
+# Only devices still signed in: a subscription or native device whose session
+# is gone or expired is deleted instead, since that device can no longer
 # open Parletto and shouldn't go on getting message previews.
 #
 # A push service answering 404 or 410 has dropped the subscription, so it is
-# deleted. Failures are logged; the job isn't retried, since a retry would
+# deleted, and so is a native device whose token APNs or FCM calls invalid.
+# Native devices of a platform without keys (NativePush.platforms) are
+# skipped and kept. A native push also sets the app icon's badge to the
+# recipient's unread total, the count the web app shows in the tab title. Failures are logged; the job isn't retried, since a retry would
 # notify again the devices that already got it.
 class WebPushJob < ApplicationJob
   queue_as :default
@@ -51,21 +57,26 @@ class WebPushJob < ApplicationJob
     return if message.deleted?
 
     payload = payload_for(message)
-    recipients(message).each do |user|
-      user.push_subscriptions.includes(:session).each do |subscription|
-        if signed_in?(subscription)
-          deliver(subscription, payload)
-        else
-          Rails.logger.info("WebPushJob: deleted subscription #{subscription.id}, its session is gone or expired")
-          subscription.delete
+    platforms = NativePush.platforms
+    NativePush.session do |native|
+      recipients(message, platforms).each do |user|
+        user.push_subscriptions.includes(:session).each do |subscription|
+          if signed_in?(subscription)
+            deliver(subscription, payload)
+          else
+            Rails.logger.info("WebPushJob: deleted subscription #{subscription.id}, its session is gone or expired")
+            subscription.delete
+          end
         end
+        deliver_native(native, user, platforms, payload)
       end
     end
   end
 
   private
 
-  def recipients(message)
+  # +platforms+: the native platforms that can be sent to
+  def recipients(message, platforms)
     channel = message.channel
     mentioned_ids = message.mentions.pluck(:user_id).to_set
     participant_ids = ThreadParticipants.ids(message)
@@ -78,9 +89,9 @@ class WebPushJob < ApplicationJob
     candidate_ids -= [ message.author.id ] if message.author
 
     memberships = channel.channel_memberships.where(user_id: candidate_ids).index_by(&:user_id)
-    users = channel.organization.users.active
-      .where(id: memberships.keys, bot: false)
-      .where(id: PushSubscription.select(:user_id))
+    with_devices = PushSubscription.where(user_id: memberships.keys).distinct.pluck(:user_id) |
+      NativePushDevice.where(user_id: memberships.keys, platform: platforms).distinct.pluck(:user_id)
+    users = channel.organization.users.active.where(id: with_devices, bot: false)
 
     users.select do |user|
       level = memberships[user.id].notification_level
@@ -111,8 +122,31 @@ class WebPushJob < ApplicationJob
     "#{path}?message=#{message.id}"
   end
 
-  def signed_in?(subscription)
-    subscription.session.present? && !subscription.session.expired?
+  def signed_in?(device)
+    device.session.present? && !device.session.expired?
+  end
+
+  def deliver_native(native, user, platforms, payload)
+    devices = user.native_push_devices.where(platform: platforms).includes(:session).to_a
+    return if devices.empty?
+
+    payload = payload.merge(badge: user.unread_counts_for_organizations.values.sum)
+    devices.each do |device|
+      unless signed_in?(device)
+        Rails.logger.info("WebPushJob: deleted native push device #{device.id}, its session is gone or expired")
+        next device.delete
+      end
+
+      case native.deliver(device, payload)
+      when :delivered
+        device.update_column(:last_used_at, Time.current)
+      when :gone
+        Rails.logger.info("WebPushJob: deleted native push device #{device.id}, #{device.platform} no longer knows its token")
+        device.delete
+      end
+    rescue StandardError => e
+      Rails.logger.warn("WebPushJob: native push to device #{device.id} failed: #{e.class}: #{e.message}")
+    end
   end
 
   def deliver(subscription, payload)

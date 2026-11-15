@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_13_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_15_100000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -223,6 +223,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_160000) do
     t.index ["forwarded_message_id"], name: "index_messages_on_forwarded_message_id"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
+  end
+
+  create_table "native_push_devices", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "session_id"
+    t.string "platform", limit: 16, null: false
+    t.string "token", limit: 512, null: false
+    t.string "user_agent"
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["session_id"], name: "index_native_push_devices_on_session_id"
+    t.index ["token"], name: "index_native_push_devices_on_token", unique: true
+    t.index ["user_id"], name: "index_native_push_devices_on_user_id"
   end
 
   create_table "notification_keywords", force: :cascade do |t|
@@ -535,6 +549,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_160000) do
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "messages", column: "forwarded_message_id", on_delete: :nullify
   add_foreign_key "messages", "users"
+  add_foreign_key "native_push_devices", "sessions", on_delete: :nullify
+  add_foreign_key "native_push_devices", "users"
   add_foreign_key "notification_keywords", "users"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
