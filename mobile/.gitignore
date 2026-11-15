@@ -1,0 +1,3 @@
+node_modules/
+# Local build output (xcodebuild -derivedDataPath, swiftc checks)
+build/
