@@ -4,11 +4,6 @@ module Api
       # Skip CSRF token verification for API requests
       skip_before_action :verify_authenticity_token
 
-      # Only the HTML pages could render the sidebar. Loading it reads every
-      # member of every channel the user is in, most of a small request's
-      # time with a few hundred channels (PCORE-448)
-      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar
-
       # Ensure JSON format
       before_action :ensure_json_request
 
@@ -373,8 +368,8 @@ module Api
         current_bot ? current_bot.organization : super
       end
 
-      # The before_actions that load the sidebar and remember the current
-      # organization in the session check this; a bot has neither
+      # The before_actions that remember the current organization in the
+      # session and require two-factor setup check this; a bot has neither
       def logged_in?
         current_bot ? false : super
       end
