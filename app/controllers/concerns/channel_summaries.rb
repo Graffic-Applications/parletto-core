@@ -4,6 +4,13 @@
 module ChannelSummaries
   private
 
+  # channel_summary reads the members of DMs only. Preloading channel: :users
+  # loads every member of every channel, 200 rows for a big one (PCORE-452).
+  def preload_summary_members(channels)
+    dms = channels.select(&:dm?).uniq
+    ActiveRecord::Associations::Preloader.new(records: dms, associations: :users).call if dms.any?
+  end
+
   def channel_summary(channel, viewer: current_user)
     {
       id: channel.id,

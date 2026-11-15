@@ -1,7 +1,8 @@
 require "test_helper"
 
-# Message.threads_involving lists the roots a user wrote or
-# replied to that have a reply left, newest reply first.
+# Message.thread_ids_by_newest_reply lists the roots a user wrote or
+# replied to that have a reply left, newest reply first; Message.involving
+# with with_live_reply is the same check root by root.
 class MessageThreadsInvolvingTest < ActiveSupport::TestCase
   def setup
     @created_objects = []
@@ -16,7 +17,10 @@ class MessageThreadsInvolvingTest < ActiveSupport::TestCase
   end
 
   def threads
-    Message.threads_involving(@user).newest_reply_first.to_a
+    listed = Message.find(Message.thread_ids_by_newest_reply(@user, Channel.all))
+    checked = Message.not_deleted.where(thread_root_id: nil).involving(@user).with_live_reply
+    assert_equal listed.map(&:id).sort, checked.ids.sort, "both ways agree"
+    listed
   end
 
   test "roots the user started or replied to, with a reply, newest reply first" do

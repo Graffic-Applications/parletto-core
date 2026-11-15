@@ -7,7 +7,7 @@ module Api
     # the channel: replies from others since the user last opened the thread
     # (ThreadPanel calls mark_read), none while the thread is muted. A reply
     # also sent to the channel is a reply like any other here.
-    # A page is three queries whatever its size.
+    # A page is a fixed number of queries whatever its size.
     class ThreadsController < BaseController
       include ChannelSummaries
 
@@ -21,14 +21,14 @@ module Api
       # GET /api/v1/threads?page=N
       def index
         page = [ params[:page].to_i, 1 ].max
-        roots = threads.newest_reply_first
-          .offset((page - 1) * PER_PAGE).limit(PER_PAGE + 1)
-          .includes(:user, channel: :users)
-          .to_a
-        has_more = roots.size > PER_PAGE
-        roots = roots.first(PER_PAGE)
+        root_ids = Message.thread_ids_by_newest_reply(current_user, member_channels)
+          .drop((page - 1) * PER_PAGE).first(PER_PAGE + 1)
+        has_more = root_ids.size > PER_PAGE
+        root_ids = root_ids.first(PER_PAGE)
+        roots = Message.where(id: root_ids).includes(:user, :channel).index_by(&:id)
+          .values_at(*root_ids).compact
+        preload_summary_members(roots.map(&:channel))
 
-        root_ids = roots.map(&:id)
         last_replies = last_replies_for(root_ids)
         new_counts = ThreadParticipation.where(user: current_user, root_message_id: root_ids)
           .pluck(:root_message_id, :unread_count).to_h
@@ -53,20 +53,21 @@ module Api
       end
 
       # GET /api/v1/threads/unread: how many listed threads have new replies,
-      # for the sidebar dot
+      # for the sidebar dot. Starts from the user's unread participations, so
+      # only their roots get checked, not every thread the user is in.
       def unread
-        count = ThreadParticipation.where(user: current_user, root_message_id: threads.select(:id))
+        listed = Message.not_deleted.where(thread_root_id: nil)
+          .where(channel_id: member_channels.select(:id))
+          .involving(current_user).with_live_reply
+          .where("messages.id = thread_participations.root_message_id")
+        count = ThreadParticipation.where(user: current_user)
           .where("thread_participations.unread_count > 0")
+          .where("EXISTS (#{listed.select(1).to_sql})")
           .count
         render json: { unread_threads: count }
       end
 
       private
-
-      def threads
-        Message.threads_involving(current_user)
-          .where(channel_id: member_channels.select(:id))
-      end
 
       def member_channels
         current_organization.channels.not_deleted

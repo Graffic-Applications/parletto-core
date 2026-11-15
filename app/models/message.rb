@@ -101,20 +101,47 @@ class Message < ApplicationRecord
   # with "Also send to #channel"
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
-  # The Threads page: roots +user+ wrote, or replied to, that have
-  # a reply left. latest_replies.last_reply_at is the newest reply's time, for
-  # newest_reply_first. Readability (channel membership) is up to the caller.
-  scope :threads_involving, ->(user) {
-    replied = unscoped.not_deleted.where(user_id: user.id).where.not(thread_root_id: nil).select(:thread_root_id)
-    roots = not_deleted.where(thread_root_id: nil)
-      .where(arel_table[:user_id].eq(user.id).or(arel_table[:id].in(replied.arel)))
-    latest = unscoped.not_deleted.where(thread_root_id: roots.select(:id))
-      .group(:thread_root_id)
-      .select("messages.thread_root_id AS root_id", "MAX(messages.created_at) AS last_reply_at")
-
-    roots.joins("INNER JOIN (#{latest.to_sql}) latest_replies ON latest_replies.root_id = messages.id")
+  # The Threads page and its sidebar dot list the roots a user wrote, or
+  # replied to with a reply that isn't deleted, that have a reply left.
+  #
+  # Roots +user+ is involved in, checked root by root: for roots already
+  # narrowed down, such as those of their thread participations
+  scope :involving, ->(user) {
+    where("messages.user_id = :id OR EXISTS (SELECT 1 FROM messages mine WHERE mine.thread_root_id = messages.id " \
+      "AND mine.user_id = :id AND mine.deleted_at IS NULL)", id: user.id)
   }
-  scope :newest_reply_first, -> { order(Arel.sql("latest_replies.last_reply_at DESC"), id: :desc) }
+  # Roots with a reply that isn't deleted
+  scope :with_live_reply, -> {
+    where("EXISTS (SELECT 1 FROM messages replies WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL)")
+  }
+
+  # The ids of the roots in +channels+ that +user+ is involved in and that
+  # have a reply left, newest reply first. Two queries: the newest reply of
+  # each thread, found from the root of each of the user's messages
+  # (index_messages_on_user_id), then the roots by id. In one query,
+  # "user_id = ? OR id IN (their replies)" read every message, and even
+  # without the OR, PostgreSQL misjudged the thread count and read every root
+  # of the user's channels to match them (PCORE-452).
+  def self.thread_ids_by_newest_reply(user, channels)
+    own_roots = unscoped.where(user_id: user.id)
+      .where("messages.thread_root_id IS NULL OR messages.deleted_at IS NULL")
+      .select(Arel.sql("COALESCE(messages.thread_root_id, messages.id)"))
+    # PostgreSQL turns IN (subquery) into a join, guesses too many rows and
+    # reads every message; ANY(ARRAY(...)) runs it first and walks
+    # index_messages_on_thread_root_id for its ids (33 ms to 12 ms at 500k)
+    roots_in = if connection.adapter_name.match?(/postg/i)
+      "= ANY(ARRAY(#{own_roots.to_sql}))"
+    else
+      "IN (#{own_roots.to_sql})"
+    end
+    last_reply_at = unscoped.not_deleted.where("messages.thread_root_id #{roots_in}")
+      .group(:thread_root_id).pluck(:thread_root_id, Arel.sql("MAX(messages.created_at)")).to_h
+    return [] if last_reply_at.empty?
+
+    unscoped.not_deleted.where(thread_root_id: nil, id: last_reply_at.keys)
+      .where(channel_id: channels.select(:id)).ids
+      .sort_by { |id| [ last_reply_at[id], id ] }.reverse
+  end
 
   # For bot reads: per root among +messages+, how many replies
   # aren't deleted and the newest one's id, in one query. replies_count

@@ -60,6 +60,10 @@ ENDPOINTS = [
   [ "Channel members (200)", "#{ch}/#{general.id}/members" ],
   [ "Channel pins", "#{ch}/#{general.id}/pins" ],
   [ "Thread open (#{big_thread.replies_count} replies)", "#{ch}/#{general.id}/messages/#{big_thread.id}/thread" ],
+  [ "Thread read marker (mark_read)", "#{ch}/#{general.id}/messages/#{big_thread.id}/mark_read", :post ],
+  # The channel read marker and the unread badges go over Action Cable
+  [ "Channel read marker (cable mark_as_read)", :cable, ->(c) { c.perform_action("action" => "mark_as_read", "channel_id" => general.id) } ],
+  [ "Unread counts (cable subscribe)", :cable, ->(c) { c.subscribe_to_channel } ],
   [ "DM open: latest messages", "#{ch}/#{dm.id}/messages" ],
   [ "DM picker: members", "#{ch}/dm_members" ],
   [ "Search: common term (deploy)", "/api/v1/messages/search?q=deploy" ],
@@ -69,7 +73,7 @@ ENDPOINTS = [
   [ "Channel browser search", "#{ch}/search?q=channel" ],
   [ "People", "/api/v1/people" ],
   [ "Org members", "/api/v1/organizations/#{org.id}/members" ]
-].select { |label, _| ENV["PERF_ONLY"].blank? || label.downcase.include?(ENV["PERF_ONLY"].downcase) }.freeze
+].select { |label, *| ENV["PERF_ONLY"].blank? || label.downcase.include?(ENV["PERF_ONLY"].downcase) }.freeze
 
 def percentile(sorted, pct)
   sorted[((sorted.size - 1) * pct).round]
@@ -94,10 +98,20 @@ puts "#{Message.count} messages, #{org.channels.non_direct.count} channels, #{or
 puts
 puts "| Endpoint | Path | p50 ms | p95 ms | Queries | Bytes |"
 puts "|---|---|---:|---:|---:|---:|"
-ENDPOINTS.each do |label, path|
-  headers = path.start_with?("/api/") ? { "Accept" => "application/json" } : {}
-  WARMUP.times { app.get path, headers: headers }
-  status = app.response.status
+require "action_cable/channel/test_case"
+# Runs a cable action the way the server does for one connected client
+cable = ActionCable::Channel::ConnectionStub.new(current_user: owner)
+notifications = NotificationsChannel.new(cable, "perf")
+
+ENDPOINTS.each do |label, path, verb|
+  request = if path == :cable
+    -> { verb.(notifications) }
+  else
+    headers = path.start_with?("/api/") ? { "Accept" => "application/json" } : {}
+    -> { app.public_send(verb || :get, path, headers: headers) }
+  end
+  WARMUP.times { request.() }
+  status = path == :cable ? 200 : app.response.status
   times = []
   counts = []
   slow = []
@@ -106,16 +120,16 @@ ENDPOINTS.each do |label, path|
     slowest = nil
     statements.clear
     t =Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    app.get path, headers: headers
+    request.()
     times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000
     counts << [ queries, cached ]
     slow << slowest if slowest
   end
   times.sort!
   q, c = counts.last
-  shown_path = path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
+  shown_path = path == :cable ? "cable: NotificationsChannel" : path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
   puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + (status == 200 ? "" : " (HTTP #{status})"),
-    shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", app.response.body.bytesize)
+    shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", path == :cable ? cable.transmissions.last.to_json.bytesize : app.response.body.bytesize)
   next if ENV["PERF_SQL"].blank?
   if (worst = slow.max_by(&:first))
     puts "|  ↳ slowest SQL #{worst[0].round(1)} ms | `#{worst[1].squish.first(200)}` | | | | |"
