@@ -18,6 +18,9 @@ module.exports = tseslint.config(
       "**/coverage/**",
       "**/dist/**",
       "**/build/**",
+      // The native shell (docs/mobile.md) is its own package; its pages are
+      // plain browser scripts and its ios/ and android/ hold copies of them.
+      "mobile/**",
     ],
   },
   js.configs.recommended,

@@ -1,0 +1,22 @@
+{
+  "appId": "org.parletto.app",
+  "appName": "Parletto",
+  "webDir": "www",
+  "appendUserAgent": "ParlettoApp/0.1",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "errorPath": "error.html"
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    },
+    "ParlettoServer": {
+      "defaultUrl": ""
+    }
+  }
+}
