@@ -6,6 +6,7 @@ import { useNotifications } from "../../contexts/NotificationsContext";
 import { organizationsService } from "../../lib/services/organizations";
 import { markAllReadShortcutHint } from "../../lib/hooks/useMarkAllRead";
 import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
+import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { BellOff, CheckCheck, Keyboard, Sparkles } from "lucide-react";
@@ -61,6 +62,8 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
 
     checkOwnership();
   }, [currentOrganization]);
+
+  useCloseOnBack(showMobileMenu, () => setShowMobileMenu(false));
 
   // Close mobile menu when clicking outside
   useEffect(() => {

@@ -6,7 +6,12 @@
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NotificationsProvider, useNotifications } from "../../../app/javascript/react/contexts/NotificationsContext";
+import {
+  NotificationData,
+  NotificationsProvider,
+  useNotifications,
+  useNotificationSubscription,
+} from "../../../app/javascript/react/contexts/NotificationsContext";
 import { getConsumer, disconnectConsumer } from "../../../app/javascript/react/lib/actioncable";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import { loadPage } from "../../../app/javascript/react/lib/utils/fullPageLoad";
@@ -441,6 +446,45 @@ describe("NotificationsProvider", () => {
 
       notifications.markAsRead(7);
       expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 7 });
+    });
+  });
+
+  // Back from the background or a network drop: what was broadcast
+  // meanwhile was missed
+  describe("reconnected", () => {
+    const received: NotificationData[] = [];
+    const Probe = () => {
+      useNotificationSubscription((data) => received.push(data));
+      return null;
+    };
+
+    beforeEach(() => {
+      received.length = 0;
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <NotificationsProvider>
+              <Probe />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+    });
+
+    it("refetches the queries and tells subscribers on a second connect only", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const { connected, disconnected } = create.mock.calls[0][1];
+
+      act(() => connected());
+      expect(invalidate).not.toHaveBeenCalled();
+      expect(received).toEqual([]);
+
+      act(() => disconnected({ willAttemptReconnect: true }));
+      act(() => connected());
+      expect(invalidate).toHaveBeenCalledWith();
+      expect(received).toEqual([{ type: "reconnected" }]);
+      invalidate.mockRestore();
     });
   });
 });

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useCloseOnBack } from '../../lib/hooks/useCloseOnBack';
 
 interface DropdownProps {
   button: React.ReactNode;
@@ -13,6 +14,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  useCloseOnBack(isOpen, () => setIsOpen(false));
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

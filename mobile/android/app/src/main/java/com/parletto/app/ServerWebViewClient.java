@@ -9,6 +9,7 @@ import android.webkit.WebView;
 import androidx.browser.customtabs.CustomTabsIntent;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeWebViewClient;
+import org.json.JSONObject;
 
 /**
  * Two changes to Capacitor's web view client:
@@ -18,10 +19,10 @@ import com.getcapacitor.BridgeWebViewClient;
  *   them to the browser with ACTION_VIEW. Same-origin links stay in the app.
  * - Capacitor's client swaps any main-frame HTTP error (a 404, a 422) for
  *   the bundled "Can't reach the server" page. The server renders its own
- *   error pages, so only network failures (onReceivedError) get the bundled
- *   page, as on iOS. This also skips WebViewListener.onReceivedHttpError
- *   (Bridge keeps its listeners package-private); no plugin the shell ships
- *   uses it.
+ *   4xx pages, so only network failures (onReceivedError) and a 5xx (the
+ *   server down behind its proxy, or failing) get the bundled page. For
+ *   other statuses this skips WebViewListener.onReceivedHttpError (Bridge
+ *   keeps its listeners package-private); no plugin the shell ships uses it.
  */
 class ServerWebViewClient extends BridgeWebViewClient {
 
@@ -43,7 +44,25 @@ class ServerWebViewClient extends BridgeWebViewClient {
     }
 
     @Override
-    public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {}
+    public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+        if (errorResponse.getStatusCode() >= 500) super.onReceivedHttpError(view, request, errorResponse);
+    }
+
+    /**
+     * The bundled error page names the server it couldn't reach. It can't
+     * ask: it has no bridge, and Capacitor serves it only at exactly its URL,
+     * so not with the server in a query or fragment either.
+     */
+    @Override
+    public void onPageFinished(WebView view, String url) {
+        super.onPageFinished(view, url);
+        String server = ServerSettings.origin(bridge.getServerUrl());
+        if (server == null || !url.equals(bridge.getErrorUrl())) return;
+        view.evaluateJavascript(
+            "showServer(" + JSONObject.quote(server) + ")",
+            null
+        );
+    }
 
     /** An http(s) URL outside the server the app loads. */
     private boolean isOtherWebOrigin(Uri url) {
