@@ -20,7 +20,8 @@ module Api
       def index
         saved = visible_saved_messages
         entries = saved.newest_first.limit(LIST_LIMIT)
-          .includes(message: [ :user, { channel: :users } ])
+          .includes(message: [ :user, :channel ]).to_a
+        preload_summary_members(entries.map { |entry| entry.message.channel })
 
         render json: {
           success: true,

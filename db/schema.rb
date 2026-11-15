@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_15_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_15_120100) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -176,7 +176,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_100000) do
     t.integer "user_id", null: false
     t.index ["message_id", "user_id"], name: "index_mentions_on_message_id_and_user_id", unique: true
     t.index ["message_id"], name: "index_mentions_on_message_id"
-    t.index ["user_id"], name: "index_mentions_on_user_id"
+    t.index ["user_id", "created_at", "id"], name: "index_mentions_on_user_id_and_created_at_and_id"
   end
 
   create_table "message_edits", force: :cascade do |t|
@@ -221,6 +221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_100000) do
     t.index ["deleted_at"], name: "index_messages_on_deleted_at"
     t.index ["edited_at"], name: "index_messages_on_edited_at"
     t.index ["forwarded_message_id"], name: "index_messages_on_forwarded_message_id"
+    t.index ["thread_root_id", "created_at"], name: "index_messages_on_live_replies", where: "thread_root_id IS NOT NULL AND deleted_at IS NULL"
     t.index ["thread_root_id"], name: "index_messages_on_thread_root_id"
     t.index ["user_id"], name: "index_messages_on_user_id"
   end

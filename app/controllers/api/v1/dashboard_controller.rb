@@ -15,10 +15,16 @@ module Api
       before_action :require_organization_membership
 
       def show
+        memberships = unread_memberships.to_a
+        mentions = mentions_with_messages.to_a
+        roots = thread_roots.to_a
+        # One preload of DM members for the three widgets' channels
+        preload_summary_members(memberships.map(&:channel) + mentions.map { |mention| mention.message.channel } + roots.map(&:channel))
+
         render json: {
-          unread_channels: unread_channels,
-          recent_mentions: recent_mentions,
-          recent_threads: recent_threads,
+          unread_channels: unread_channels(memberships),
+          recent_mentions: recent_mentions(mentions),
+          recent_threads: recent_threads(roots),
           get_started: get_started,
           welcome_message: welcome_message
         }
@@ -80,30 +86,34 @@ module Api
         current_organization.channels.active.where(id: current_user.channel_memberships.select(:channel_id))
       end
 
-      def unread_channels
-        memberships = current_user.channel_memberships
+      def unread_memberships
+        current_user.channel_memberships
           .joins(:channel)
           .merge(member_channels)
           .unmuted
           .where("channel_memberships.unread_count > 0")
-          .includes(channel: :users)
+          .includes(:channel)
           .order(Arel.sql("channels.last_message_at DESC NULLS LAST"))
           .limit(WIDGET_LIMIT)
+      end
 
+      def unread_channels(memberships)
         memberships.map do |membership|
           channel_summary(membership.channel).merge(unread_count: membership.unread_count)
         end
       end
 
-      def recent_mentions
-        mentions = current_user.mentions
+      def mentions_with_messages
+        current_user.mentions
           .joins(:message)
           .merge(Message.not_deleted)
           .where(messages: { channel_id: member_channels.select(:id) })
-          .includes(message: [ :user, :rich_text_content, { channel: :users } ])
+          .includes(message: [ :user, :rich_text_content, :channel ])
           .order(created_at: :desc)
           .limit(WIDGET_LIMIT)
+      end
 
+      def recent_mentions(mentions)
         mentions.map do |mention|
           message = mention.message
           {
@@ -116,16 +126,18 @@ module Api
         end
       end
 
-      def recent_threads
-        roots = Message.not_deleted
+      def thread_roots
+        Message.not_deleted
           .where(id: ThreadParticipation.where(user: current_user).select(:root_message_id))
           .where(channel_id: member_channels.select(:id))
           .where("messages.replies_count > 0")
-          .includes(:user, :rich_text_content, channel: :users)
+          .includes(:user, :rich_text_content, :channel)
           .select("messages.*", LAST_REPLY_AT_SQL)
           .order(Arel.sql("last_reply_at DESC NULLS LAST"))
           .limit(WIDGET_LIMIT)
+      end
 
+      def recent_threads(roots)
         unread_by_root = ThreadParticipation.where(user: current_user, root_message_id: roots.map(&:id))
           .pluck(:root_message_id, :unread_count).to_h
 

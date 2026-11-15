@@ -20,7 +20,8 @@ module Api
 
       def index
         reminders = visible_reminders.soonest_first.limit(LIST_LIMIT)
-          .includes(message: [ :user, { channel: :users } ])
+          .includes(message: [ :user, :channel ]).to_a
+        preload_summary_members(reminders.map { |reminder| reminder.message.channel })
 
         render json: {
           success: true,
