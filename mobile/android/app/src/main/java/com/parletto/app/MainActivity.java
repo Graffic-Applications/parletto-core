@@ -1,4 +1,4 @@
-package org.parletto.app;
+package com.parletto.app;
 
 import android.app.DownloadManager;
 import android.net.Uri;

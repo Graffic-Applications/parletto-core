@@ -1,4 +1,4 @@
-package org.parletto.app;
+package com.parletto.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -69,7 +69,7 @@ final class ServerSettings {
             if (url == null) return null;
 
             // Only this origin stays in the web view; links anywhere else
-            // open in the browser (Bridge.launchIntent).
+            // open in a Custom Tab (ServerWebViewClient).
             JSONObject server = json.optJSONObject("server") == null ? new JSONObject() : json.getJSONObject("server");
             server.put("url", url);
             json.put("server", server);
