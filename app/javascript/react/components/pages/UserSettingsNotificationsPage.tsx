@@ -13,6 +13,7 @@ import {
 } from "../../lib/utils/notificationPausePresets";
 import { NotificationKeywordsSection } from "../forms/NotificationKeywordsSection";
 import { WebPushSection } from "../forms/WebPushSection";
+import { NativePushSection } from "../forms/NativePushSection";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -127,23 +128,9 @@ export const UserSettingsNotificationsPage: React.FC = () => {
         />
 
         {/* The app's web view has neither browser notifications nor Web Push;
-            native push is PCORE-445 */}
+            it gets native push instead */}
         {inApp ? (
-          <section
-            aria-labelledby="app-notifications-heading"
-            className="bg-white border border-gray-200 rounded-lg p-6"
-          >
-            <h3
-              id="app-notifications-heading"
-              className="text-lg font-semibold text-gray-900 mb-2"
-            >
-              Notifications on this device
-            </h3>
-            <p className="text-sm text-gray-600">
-              The Parletto app can't show notifications on this device yet.
-              To be notified, turn them on in Parletto in a browser.
-            </p>
-          </section>
+          <NativePushSection />
         ) : (
           <>
             <div className="bg-white border border-gray-200 rounded-lg p-6">

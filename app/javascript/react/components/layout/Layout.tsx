@@ -7,6 +7,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useUnreadIndicator } from "../../lib/hooks/useUnreadIndicator";
+import { useNativePush } from "../../lib/hooks/useNativePush";
 import {
   useQuickSwitcherShortcut,
   useQuickSwitcherShortcutHint,
@@ -109,6 +110,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     0
   );
   useUnreadIndicator(totalUnread);
+  useNativePush(user?.id, totalUnread);
 
   // Match both legacy and new URL patterns
   const currentChannelId =

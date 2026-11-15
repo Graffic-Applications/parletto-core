@@ -1,8 +1,9 @@
 /**
  * Settings → Notifications inside the iOS and Android apps (the user agent
  * carries ParlettoApp/, docs/mobile.md). Their web views have neither
- * browser notifications nor Web Push, so the page says so instead of
- * offering "Enable Browser Notifications" and the Web Push switch. Pause
+ * browser notifications nor Web Push, so the page offers native push
+ * (NativePushSection) instead of "Enable Browser Notifications" and the Web
+ * Push switch; an app without the push plugin is asked to update. Pause
  * notifications still shows. In a browser both sections are there.
  */
 import { act } from "react";
@@ -84,7 +85,7 @@ it("hides browser notifications and Web Push inside the app", async () => {
 
   expect(headings()).toContain("Notifications on this device");
   expect(container.textContent).toContain(
-    "The Parletto app can't show notifications on this device yet."
+    "Update the Parletto app to get notifications on this device."
   );
   expect(headings()).not.toContain("Browser Notifications");
   expect(container.textContent).not.toContain("Enable notifications in");
