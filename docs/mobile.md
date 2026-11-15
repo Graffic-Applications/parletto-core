@@ -36,8 +36,8 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   were used rather than JS calls because Android does not inject the
   Capacitor bridge into the bundled error page.
 - Native code can see the server's pages: the Capacitor bridge is injected
-  into the chosen origin. That is what native push (PCORE-445) will use. Only
-  connect to servers you trust.
+  into the chosen origin. That is what native push uses. Only connect to
+  servers you trust.
 
 ## What the shell adds over plain Capacitor
 
@@ -75,11 +75,58 @@ The web app knows it runs in the shell from `ParlettoApp/` in the user agent
 
 - offers "Change server" under the sign-in form;
 - replaces Settings › Notifications' browser notifications and Web Push
-  sections with a note that the app can't notify yet: the web views have
-  neither API. Native push (PCORE-445) will fill this in.
+  sections, which the web views can't use, with the app's own notifications
+  switch (see [Notifications](#notifications)).
 
 There is no in-app "install this app" prompt to hide: the PWA install offer
 comes from the browser itself, and neither web view shows it.
+
+## Notifications
+
+PCORE-445 added native push next to Web Push. The rules are WebPushJob's,
+unchanged: the same people get a push for the same messages, and nobody
+with Parletto in the foreground. The app reports its page hidden when it
+goes to the background (checked on both platforms), so a backgrounded app
+gets the push like a hidden browser tab.
+
+- **Opting in, per device.** Settings › Notifications in the app has "Notify
+  me on this device when the app is in the background". Turning it on asks
+  for permission, registers with APNs or FCM through
+  `@capacitor/push-notifications`, and posts the token to
+  `POST /api/v1/native_push_devices` (`platform`, `token`). The token is tied
+  to the session, like a Web Push subscription: signing out, signing that
+  session out elsewhere, or the session expiring deletes it. The device
+  remembers the opt-in per user (localStorage) and registers again on every
+  start of the app, so a new token or a new session after signing in again
+  is picked up. Turning it off calls `DELETE /api/v1/native_push_devices`.
+- **Only when it can work.** The switch shows only when
+  `GET /api/v1/native_push/platforms` lists the app's platform (the server
+  has its keys) and the build can register. An Android build without
+  `google-services.json` can't (`ParlettoServer.pushAvailable` is false):
+  calling `register()` there would crash the app.
+- **Delivery.** `NativePush::Apns` speaks HTTP/2 (the `http-2` gem) with a
+  `.p8` token key; `NativePush::Fcm` uses the HTTP v1 API with a service
+  account. One connection per provider per job. A token the provider calls
+  invalid (APNs 410 or `BadDeviceToken`/`DeviceTokenNotForTopic`; FCM
+  `UNREGISTERED`, `SENDER_ID_MISMATCH` or an invalid registration token) is
+  deleted; any other failure is logged and the device kept.
+- **Keys** come from ENV (`APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY` or
+  `APNS_KEY_PATH`, `APNS_TOPIC`, `APNS_ENVIRONMENT`; `FCM_SERVICE_ACCOUNT` or
+  `FCM_SERVICE_ACCOUNT_PATH`). A platform without them is off: no requests,
+  no errors, and its devices are kept for when the keys arrive.
+- **Payload.** Title and body as Web Push. iOS: `aps.alert`, `thread-id` and
+  `apns-collapse-id` from the channel or thread tag, `badge` = the unread
+  total (the tab title's count). Android: a notification on the `messages`
+  channel (the app creates it) with `tag` and `notification_count`, and
+  `data.url`. The app opens `url` when the notification is tapped, also when
+  the tap launched it; only paths on the same server are followed. While the
+  app is open, the iOS badge follows the unread total (`ParlettoServer.setBadge`).
+- **iOS project:** `App/App.entitlements` has `aps-environment`
+  (`CODE_SIGN_ENTITLEMENTS`), and `AppDelegate` hands the APNs token to
+  Capacitor. Android declares `POST_NOTIFICATIONS`.
+
+Real Apple and Firebase accounts, `google-services.json` and signing are
+PCORE-446 (store release); a real-device test waits for them.
 
 ## What was verified in PCORE-443, and what was not
 
@@ -135,12 +182,34 @@ simulator (iPhone 15 Pro, hand-built as above):
 committed `.xcodeproj` is still unproven; the app was hand-built with the
 `@capacitor/keyboard` plugin compiled in.
 
+## What was verified in PCORE-445
+
+No real Apple or Firebase keys: the server ran with throwaway keys.
+
+- Server: unit tests with APNs against a local TLS HTTP/2 server and FCM
+  against a local fake of Google's token endpoint and v1 API. Against the
+  real services, a throwaway `.p8` gets `403 InvalidProviderToken` from the
+  APNs sandbox (two requests on one HTTP/2 connection) and a throwaway
+  service account gets `400` from Google's token endpoint; WebPushJob logs
+  that and finishes.
+- iOS 18.5 simulator (iPhone 15 Pro, hand-built as before, entitlements
+  embedded the way Xcode does for the simulator): `register()` returns a
+  real APNs sandbox token, the server stores it and its test notification
+  reaches Apple. `simctl push` of the server's payload reaches the app with
+  `data.url`. Backgrounding reports the page hidden. The permission prompt
+  and a notification tap couldn't be driven (no tap automation here).
+- Android 16 emulator (Pixel 9 Pro), built without `google-services.json`:
+  Settings says the build can't receive notifications and nothing crashes; a
+  notification-tap intent (FCM's extras) opens the channel while running and
+  the thread on a cold start. Backgrounding reports the page hidden.
+
+`xcodebuild` still did not run (PCORE-447).
+
 ## Follow-ups (epic PARLETTO-5)
 
-- **PCORE-445, native push:** APNs and FCM next to Web Push, sharing
-  WebPushJob's rules, with tokens posted by the shell to a new endpoint.
-  Notification taps deep-link into the channel or thread. Universal Links /
-  App Links (deep links from email and web) fit here or in 444.
+- Universal Links / App Links (deep links from email and web).
+- An Android status-bar icon for notifications (FCM uses the launcher icon
+  until `default_notification_icon` is set).
 - **PCORE-446, store release:** signing, a build/release flow that ships
   TestFlight and Play internal testing together, then both stores released
   in the same hour (manual release on iOS, managed publishing on Play), plus
