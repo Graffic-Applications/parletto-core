@@ -238,7 +238,7 @@ conn.execute(<<~SQL)
     WHERE m.channel_id = channel_memberships.channel_id
       AND m.user_id != channel_memberships.user_id
       AND m.deleted_at IS NULL
-      AND (m.thread_root_id IS NULL OR m.also_in_channel = 1)
+      AND (m.thread_root_id IS NULL OR m.also_in_channel = #{conn.quoted_true})
       AND m.created_at > channel_memberships.last_read_at)
   WHERE channel_id IN (SELECT id FROM channels WHERE organization_id = #{org.id})
 SQL
