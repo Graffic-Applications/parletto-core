@@ -413,6 +413,28 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The read points go into the SQL as values (PCORE-452): to the microsecond
+  test "a message just after the read point is unread, one at it is not" do
+    read_at = Time.utc(2026, 11, 15, 10, 0, 0, 500_000)
+    ChannelMembership.find_by!(user: @user, channel: @alpha).update!(last_read_at: read_at)
+    # Not post_in: travel_to drops the microseconds
+    [ [ "At the read point", read_at ], [ "Just after", read_at + 0.001 ] ].each do |text, at|
+      Message.create!(user: @other, channel: @alpha, content: "<div>#{text}</div>", created_at: at)
+    end
+    ChannelMembership.find_by!(user: @user, channel: @alpha).update!(unread_count: 1)
+
+    assert_equal [ "Just after" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
+  end
+
+  test "a channel never read lists all its messages" do
+    ChannelMembership.find_by!(user: @user, channel: @alpha).update!(last_read_at: nil)
+    post_in(@alpha, "Old", at: 3.days.ago)
+    post_in(@alpha, "New")
+    ChannelMembership.find_by!(user: @user, channel: @alpha).update!(unread_count: 2)
+
+    assert_equal [ "Old", "New" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
+  end
+
   test "requires login" do
     delete session_path
     get "/api/v1/unreads", as: :json

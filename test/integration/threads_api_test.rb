@@ -147,6 +147,44 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal few, count_queries { list }
   end
 
+  test "the sidebar dot is a fixed number of queries" do
+    root = root_in(@alpha, "Mine", user: @user)
+    reply(root, "New")
+    assert_equal 1, unread_threads
+    few = count_queries { unread_threads }
+
+    4.times do |i|
+      other_root = root_in(@beta, "Theirs #{i}")
+      reply(other_root, "Me too #{i}", user: @user, at: 2.minutes.ago)
+      reply(other_root, "New #{i}")
+    end
+    assert_equal 5, unread_threads
+    assert_equal few, count_queries { unread_threads }
+  end
+
+  test "DM threads are named after the other person, the DM members loaded at once" do
+    third = create_user("threads-api-third@example.com", "Threads Third")
+    OrganizationMembership.create!(user: third, organization: @organization, role: "member")
+    dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    @created_objects << dm
+    dm_reply = ->(dm_channel, text) do
+      root = Message.create!(user: @user, channel: dm_channel, content: "<div>#{text}</div>", created_at: 1.hour.ago)
+      Message.create!(user: @other, channel: dm_channel, thread_root: root, content: "<div>Reply</div>")
+    end
+    dm_reply.(dm, "In the DM")
+    reply(root_in(@alpha, "In the channel", user: @user), "Channel reply", at: 1.minute.ago)
+
+    names = list["threads"].map { |t| t.dig("channel", "name") }
+    assert_equal [ "Threads Other", "threads-alpha" ], names
+    few = count_queries { list }
+
+    other_dm = Channel.find_or_create_dm([ @user.id, third.id ], @organization)
+    @created_objects << other_dm
+    dm_reply.(other_dm, "Another DM")
+    assert_equal "Threads Third", list["threads"].first.dig("channel", "name")
+    assert_equal few, count_queries { list }
+  end
+
   test "needs a login" do
     delete session_path
     get "/api/v1/threads", as: :json

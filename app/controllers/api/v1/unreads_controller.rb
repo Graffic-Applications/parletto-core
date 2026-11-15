@@ -56,7 +56,7 @@ module Api
 
       def index
         memberships = unread_memberships.to_a
-        messages = unread_messages(memberships.map(&:channel_id)).group_by(&:channel_id)
+        messages = unread_messages(memberships).group_by(&:channel_id)
 
         groups = memberships.filter_map do |membership|
           channel_messages = messages.fetch(membership.channel_id, [])
@@ -87,11 +87,11 @@ module Api
 
       # The first GROUP_MESSAGE_LIMIT unread messages of each channel, oldest
       # first, each carrying its channel's unread total
-      def unread_messages(channel_ids)
-        return [] if channel_ids.empty?
+      def unread_messages(memberships)
+        return [] if memberships.empty?
 
         ranked = Message.not_deleted
-          .where(channel_id: channel_ids)
+          .where(after_read_points(memberships))
           .where("messages.thread_root_id IS NULL OR messages.also_in_channel = TRUE OR #{THREAD_REPLY_COUNTED}")
           .joins("INNER JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
           .where(channel_memberships: { user_id: current_user.id })
@@ -109,6 +109,21 @@ module Api
           .order("messages.created_at", "messages.id")
           .includes(:user)
           .to_a
+      end
+
+      # Each channel's messages after its read point, as ranges of
+      # index_messages_on_channel_id_and_created_at_and_id. The join below
+      # compares the same read points, but from a joined row neither database
+      # can use the index, so they read every message of the channels
+      # (PCORE-452).
+      def after_read_points(memberships)
+        memberships.map do |membership|
+          if membership.last_read_at
+            Message.sanitize_sql([ "(messages.channel_id = ? AND messages.created_at > ?)", membership.channel_id, membership.last_read_at ])
+          else
+            Message.sanitize_sql([ "messages.channel_id = ?", membership.channel_id ])
+          end
+        end.join(" OR ")
       end
 
       def message_json(message)
