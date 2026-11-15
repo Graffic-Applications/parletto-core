@@ -33,7 +33,8 @@ export const TwoFactorLoginPage: React.FC = () => {
       if (response.ok) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         await refreshUser();
-        navigate(redirectUrl || "/");
+        // Replaced, like the sign-in form, so back doesn't return to it
+        navigate(redirectUrl || "/", { replace: true });
       } else {
         const messages = await handleError(response);
         // The password step timed out: start over

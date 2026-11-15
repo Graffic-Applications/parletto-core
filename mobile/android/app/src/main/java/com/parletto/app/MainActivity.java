@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
+import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
@@ -25,15 +26,25 @@ public class MainActivity extends BridgeActivity {
             bridge.setWebViewClient(new ServerWebViewClient(bridge));
 
             // Capacitor leaves the back button to the activity, which closes
-            // the app. Go back in the web view first, like a browser tab.
+            // the app. The web app closes an open thread, dialog or menu
+            // first (window.parlettoShellBack, lib/utils/shellBack.ts); then
+            // go back in the web view, like a browser tab; only the first
+            // page leaves the app, to the background.
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
-                    if (bridge.getWebView().canGoBack()) {
-                        bridge.getWebView().goBack();
-                    } else {
-                        moveTaskToBack(true);
-                    }
+                    WebView webView = bridge.getWebView();
+                    webView.evaluateJavascript(
+                        "typeof window.parlettoShellBack === 'function' && window.parlettoShellBack() === true",
+                        handled -> {
+                            if ("true".equals(handled)) return;
+                            if (webView.canGoBack()) {
+                                webView.goBack();
+                            } else {
+                                moveTaskToBack(true);
+                            }
+                        }
+                    );
                 }
             });
 

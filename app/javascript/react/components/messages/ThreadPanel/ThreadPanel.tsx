@@ -18,6 +18,7 @@ import {
 import { useMessages, useNotificationHandlers } from "../../../lib/hooks";
 import { useThreadPanelResize } from "../../../lib/hooks/useThreadPanelResize";
 import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
+import { useCloseOnBack } from "../../../lib/hooks/useCloseOnBack";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
@@ -198,16 +199,44 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   }, [rootMessage.id, rootMessage.deleted]);
 
   const { panelWidth } = useThreadPanelResize({ panelRef, isMobile });
-  useThreadPanelUrl({ channelId, rootMessageId: rootMessage.id });
+  const pushedThreadUrlRef = useThreadPanelUrl({
+    channelId,
+    rootMessageId: rootMessage.id,
+  });
+
+  const channelPath = urlOrganizationId
+    ? `/organizations/${urlOrganizationId}/channels/${channelId}`
+    : `/channels/${channelId}`;
 
   // Handle back navigation
   const handleBack = useCallback(() => {
-    const channelPath = urlOrganizationId
-      ? `/organizations/${urlOrganizationId}/channels/${channelId}`
-      : `/channels/${channelId}`;
     navigate(channelPath);
     onClose();
-  }, [navigate, channelId, urlOrganizationId, onClose]);
+  }, [navigate, channelPath, onClose]);
+
+  // The browser's back button, or the app's below, leaves the thread's URL:
+  // close the thread with it
+  useEffect(() => {
+    const threadPath = `/channels/${channelId}/threads/${rootMessage.id}`;
+    const handlePopState = () => {
+      if (!window.location.pathname.endsWith(threadPath)) onClose();
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [channelId, rootMessage.id, onClose]);
+
+  // The app's back button closes the thread first. Back to the channel's
+  // history entry when opening the thread pushed the thread's; a thread
+  // opened from its URL replaces it with the channel's instead, as there
+  // may be nothing to go back to.
+  useCloseOnBack(true, () => {
+    if (pushedThreadUrlRef.current) {
+      window.history.back();
+    } else {
+      navigate(channelPath, { replace: true });
+      onClose();
+    }
+  });
 
   // Mark thread as read when panel opens
   useEffect(() => {
@@ -255,8 +284,11 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       }
 
       // Everyone with the thread open gets one of these for a reply in it,
-      // from a person or a bot, whether they wrote in the thread or not
-      if (
+      // from a person or a bot, whether they wrote in the thread or not.
+      // After the cable reconnects, fetch the replies posted while it was down.
+      if (data.type === "reconnected") {
+        loadNewerReplies();
+      } else if (
         (data.type === "thread_reply" ||
           data.type === "own_thread_reply" ||
           data.type === "channel_reply") &&

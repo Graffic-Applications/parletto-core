@@ -11,6 +11,7 @@ import { StatusEmoji } from "./StatusEmoji";
 import { GuestBadge } from "./GuestBadge";
 import { BotBadge } from "./BotBadge";
 import { channelsService } from "../../lib/services/channels";
+import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
 // What the popover shows: a message author, or a row of the People
@@ -66,6 +67,8 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
 
   // Don't show popover for current user
   const isCurrentUser = currentUser?.id === user.id;
+
+  useCloseOnBack(isVisible, () => setIsVisible(false));
 
   useEffect(() => {
     if (!isVisible) return;

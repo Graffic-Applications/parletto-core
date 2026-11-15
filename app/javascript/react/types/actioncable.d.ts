@@ -18,8 +18,14 @@ declare module "@rails/actioncable" {
     ): Subscription;
   }
 
+  export interface Connection {
+    isOpen(): boolean;
+    reopen(): void;
+  }
+
   export interface Cable {
     subscriptions: Subscriptions;
+    connection: Connection;
     disconnect(): void;
   }
 

@@ -8,6 +8,13 @@ export const messagesService = {
       beforeId !== undefined ? { before_id: beforeId } : undefined
     ),
 
+  // The messages after afterId, oldest first: what was posted while the
+  // cable was down
+  after: (channelId: number, afterId: number) =>
+    api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {
+      after_id: afterId,
+    }),
+
   // The page of history around one message, for message links
   around: (channelId: number, messageId: number) =>
     api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {

@@ -5,14 +5,99 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <title>Parletto</title>
-    <link rel="stylesheet" href="shell.css">
+    <!-- Self-contained: on Android, Capacitor serves this page alone (only at
+         exactly its URL), so it can't load shell.css or shell.js. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --plum: #7b235e;
+        --text: #1f1f23;
+        --muted: #5f5f6b;
+        --bg: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #ececf1;
+          --muted: #a1a1ad;
+          --bg: #18181b;
+        }
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      main {
+        max-width: 24rem;
+        margin: 0 auto;
+        padding: 25vh 1.5rem 2rem;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.5rem;
+        overflow-wrap: anywhere;
+      }
+
+      p {
+        margin: 0 0 1.5rem;
+        color: var(--muted);
+      }
+
+      .button {
+        display: block;
+        margin-top: 1rem;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        background: var(--plum);
+        color: #fff;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+      }
+
+      .secondary {
+        display: block;
+        margin-top: 1rem;
+        color: var(--muted);
+        text-align: center;
+      }
+    </style>
   </head>
   <body>
     <main>
-      <h1>Can't reach the server</h1>
+      <h1>Can't reach <span id="server">the server</span></h1>
       <p>Check your connection, or that the server address is right.</p>
       <a class="button" href="parletto-shell://retry">Try again</a>
       <a class="secondary" href="parletto-shell://change-server">Change server</a>
     </main>
+    <script>
+      // Names the server it couldn't reach. Android calls this with the
+      // server once the page has loaded (ServerWebViewClient; there is no
+      // bridge here); on iOS the bridge knows it.
+      function showServer(server) {
+        function show(url) {
+          try {
+            var host = new URL(url).host;
+            if (host) document.getElementById("server").textContent = host;
+          } catch (e) {}
+        }
+        var cap = window.Capacitor;
+        if (server) {
+          show(server);
+        } else if (cap && cap.nativePromise) {
+          cap.nativePromise("ParlettoServer", "get", {}).then(function (result) {
+            show(result.url || result.defaultUrl);
+          }).catch(function () {});
+        }
+      }
+      showServer();
+    </script>
   </body>
 </html>

@@ -274,6 +274,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     if (!userId) return;
 
     const consumer = getConsumer();
+    let connectedBefore = false;
 
     const subscription = consumer.subscriptions.create(
       { channel: "NotificationsChannel" },
@@ -286,6 +287,16 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
           );
           pendingReadsRef.current.clear();
           setIsConnected(true);
+          // Back after a dropped connection (the app was in the background,
+          // the network went away): broadcasts sent meanwhile were missed.
+          // The channel sends the unread counts again on subscribe; refetch
+          // the rest, and let the open channel and thread fetch what they
+          // missed.
+          if (connectedBefore) {
+            void queryClient.invalidateQueries();
+            notifySubscribers({ type: "reconnected" });
+          }
+          connectedBefore = true;
           // Dispatch event for backward compatibility during migration
           document.dispatchEvent(
             new CustomEvent("notifications:connected", {
@@ -324,7 +335,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
       setIsConnected(false);
       disconnectConsumer();
     };
-  }, [handleReceived, userId]);
+  }, [handleReceived, notifySubscribers, queryClient, userId]);
 
   return (
     <NotificationsContext.Provider

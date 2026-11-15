@@ -151,6 +151,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [unreadPlaced, setUnreadPlaced] = useState(false);
     const loadedChannelRef = useRef<number | undefined>(undefined);
     const jumpToLatestRef = useRef<() => void>(() => {});
+    const catchUpRef = useRef<() => void>(() => {});
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
       null,
     );
@@ -210,6 +211,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
         // Handle common notification types (edit, delete, reactions, thread replies)
         handleCommonNotifications(data);
+
+        if (data.type === "reconnected") {
+          catchUpRef.current();
+          return;
+        }
 
         // Only handle messages for the current channel and root messages,
         // or replies also sent to the channel
@@ -482,6 +488,37 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       onJumpToLatest?.();
     };
     jumpToLatestRef.current = jumpToLatest;
+
+    // The cable reconnected: add the messages posted while it was down. More
+    // than a page of them loads the newest page instead, as a gap would be
+    // left otherwise. Away from the newest page, "Jump to latest" stays.
+    const catchUp = async () => {
+      if (loading || hasNewerRef.current) return;
+      const requestId = loadRequestRef.current;
+      const newestId = messages.reduce((max, m) => Math.max(max, m.id), 0);
+      try {
+        const response = await messagesService.after(channelId, newestId);
+        if (requestId !== loadRequestRef.current) return;
+        if (response.has_more) {
+          reload();
+          return;
+        }
+        const missed = response.messages ?? [];
+        if (missed.length === 0) return;
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const added = missed.filter((m) => !seen.has(m.id));
+          return added.length === 0 ? prev : [...prev, ...added];
+        });
+        scrollDelayed(100);
+        markAsRead(channelId);
+      } catch (error) {
+        if (!reportChannelNotFound(error, channelId)) {
+          console.error("Failed to load missed messages:", error);
+        }
+      }
+    };
+    catchUpRef.current = catchUp;
 
     useEffect(() => {
       // Closing a linked reply's thread drops ?message= from the URL; keep

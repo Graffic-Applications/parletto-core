@@ -46,7 +46,8 @@ export const LoginPage: React.FC = () => {
         } else {
           await new Promise((resolve) => setTimeout(resolve, 0));
           await refreshUser();
-          navigate(locationPath || "/");
+          // Replaced, so back doesn't return to the sign-in form
+          navigate(locationPath || "/", { replace: true });
         }
       } else if (
         response.ok &&
@@ -54,12 +55,12 @@ export const LoginPage: React.FC = () => {
           ?.two_factor_required
       ) {
         // Not signed in yet: the code step comes first
-        navigate("/login/two-factor");
+        navigate("/login/two-factor", { replace: true });
       } else if (response.ok) {
         const finalRedirectUrl = redirectUrl || "/";
         await new Promise((resolve) => setTimeout(resolve, 0));
         await refreshUser();
-        navigate(finalRedirectUrl);
+        navigate(finalRedirectUrl, { replace: true });
       } else {
         await handleError(response);
       }

@@ -118,6 +118,10 @@ delivers a payload without APNs.
 Sign in, open a channel, send a message, attach a photo (both camera and
 library), follow a link to another site (it opens in an in-app browser
 sheet), download an attachment, rotate, background and restart the app
-(still signed in), and check that the composer stays above the keyboard. Turn on notifications
+(still signed in), and check that the composer stays above the keyboard.
+On Android, back closes an open thread or menu before leaving the page.
+Turn on airplane mode, have another account post, turn it off: the message
+appears without a reload. Point the app at a stopped server: "Can't reach
+<server>" with Try again and Change server. Turn on notifications
 in Settings › Notifications, send a test, background the app, get a
 mention from another account and tap it: it opens the channel.
