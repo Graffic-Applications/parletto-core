@@ -7,6 +7,8 @@ class UsersController < ApplicationController
     @invitation_token = params[:invitation_token]
     @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
     @signup_join_link = SignupPolicy.join_link(params[:join_token])
+    # A fresh install: the page also names the first workspace
+    @first_run = FirstRun.pending?
     render html: "", layout: "react"
   end
 
@@ -16,6 +18,9 @@ class UsersController < ApplicationController
     @signup_invitation = SignupPolicy.active_invitation(@invitation_token)
     @join_token = params[:join_token]
     join_link = SignupPolicy.join_link(@join_token)
+
+    # The first-run page sends the workspace too
+    return create_first_account if params[:organization].present?
 
     if SignupPolicy.invitation_required? && !SignupPolicy.invitation_for(@invitation_token, @user.email) && !join_link
       return invitation_required
@@ -70,6 +75,41 @@ class UsersController < ApplicationController
   end
 
   private
+
+  def create_first_account
+    organization = Organization.new(params.require(:organization).permit(:name))
+
+    if FirstRun.set_up(@user, organization)
+      start_new_session_for @user
+      remember_current_organization(organization)
+      # Deep links opened before setup belong to no one yet
+      session.delete(:return_to_after_authenticating)
+      redirect_url = organization_organization_root_path(organization)
+      message = "Welcome to #{organization.name}, #{@user.name}! You're the admin of this server."
+
+      respond_to do |format|
+        format.html do
+          flash[:success] = message
+          redirect_to redirect_url
+        end
+        format.json { render json: { success: true, user: @user, redirect_url: redirect_url, message: message } }
+      end
+    else
+      # Nobody exists yet, so an email can't be taken: show the errors as they are
+      error_messages = @user.errors.full_messages +
+        organization.errors.full_messages.map { |message| "Workspace #{message[0].downcase}#{message[1..]}" }
+
+      respond_to do |format|
+        format.html { redirect_to signup_path, alert: error_messages.to_sentence }
+        format.json { render json: { success: false, errors: error_messages }, status: :unprocessable_entity }
+      end
+    end
+  rescue FirstRun::AlreadySetUp
+    respond_to do |format|
+      format.html { redirect_to new_session_path, alert: FirstRun::ALREADY_SET_UP_MESSAGE }
+      format.json { render json: { success: false, errors: [ FirstRun::ALREADY_SET_UP_MESSAGE ] }, status: :conflict }
+    end
+  end
 
   def invitation_required
     # The visitor used a valid invitation link with another email: say so
