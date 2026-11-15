@@ -90,12 +90,12 @@ module Api
         end
         # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
-        preload_forwarded_summary_members(events + edits)
+        forward_options = forwarded_card_options(events + edits)
 
         render json: {
           success: true,
-          events: events.map { |m| present_event(m, "new", thread_summaries) } +
-            edits.map { |m| present_event(m, "edited", thread_summaries) } +
+          events: events.map { |m| present_event(m, "new", thread_summaries, forward_options) } +
+            edits.map { |m| present_event(m, "edited", thread_summaries, forward_options) } +
             deletions.map { |m| present_deletion(m) } +
             reactions.map { |r| present_reaction(r) } +
             reminders.map { |r| present_reminder(r) },
@@ -120,9 +120,10 @@ module Api
 
       private
 
-      def present_event(message, event, thread_summaries)
+      def present_event(message, event, thread_summaries, forward_options)
         { event: event, edited_at: message.edited_at&.iso8601(6) }
-          .merge(MessagePresenter.present(message, organization: current_organization, thread_summaries: thread_summaries))
+          .merge(MessagePresenter.present(message, organization: current_organization, thread_summaries: thread_summaries,
+            **forward_options))
       end
 
       # Which message is gone and when, never what it said

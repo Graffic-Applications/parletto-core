@@ -14,9 +14,16 @@ module ChannelSummaries
   end
 
   # A forward's card names the original's channel (MessagePresenter), so a
-  # page preloads forwarded_message: :channel and then this (PCORE-454)
-  def preload_forwarded_summary_members(messages)
-    preload_summary_members(messages.filter_map { |message| message.forwarded_message&.channel })
+  # page preloads forwarded_message: :channel and then this (PCORE-454).
+  # The card shows only to a member of that channel, so this also finds the
+  # viewer's channels among them in one query, for MessagePresenter's
+  # :forwarded_channel_ids (PCORE-455).
+  def forwarded_card_options(messages, viewer: current_user)
+    channels = messages.filter_map { |message| message.forwarded_message&.channel }
+    preload_summary_members(channels)
+    channel_ids = channels.map(&:id).uniq
+    member_ids = viewer && channel_ids.any? ? viewer.channel_memberships.where(channel_id: channel_ids).pluck(:channel_id) : []
+    { forwarded_channel_ids: member_ids.to_set }
   end
 
   def channel_summary(channel, viewer: current_user)
