@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the file chooser offer "take a photo or video" for attachments -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>
