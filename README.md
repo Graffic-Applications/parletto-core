@@ -128,11 +128,11 @@ docker compose up -d --build
 
 The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` in that install's `.env` (for example `parletto-core:staging`) so its builds get their own tag. **Not in v0.1.2:** the v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
-#### Open it and sign up
+#### Open it and set it up
 
 These steps are the same for the prebuilt image and a source build. Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
 
-Open http://localhost:3000 (or the `PARLETTO_PORT` you chose) and sign up. A fresh database has no accounts, so the first person to sign up creates the first organization. The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
+Open http://localhost:3000 (or the `PARLETTO_PORT` you chose). A fresh database has no accounts, so every page leads to "Set up Parletto" (see [Your first 10 minutes](#your-first-10-minutes)). The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
 
 **Not in v0.1.2.** The rest of this paragraph describes `main`. On v0.1.2, email works only through an `smtp` section in encrypted credentials (see [step 2](#2-create-production-credentials)). The `SMTP_*` variables are ignored, and without credentials sending an invitation fails with an error. There is no "Copy link" button and no command to reset a password.
 
@@ -141,6 +141,18 @@ Owners can also share one invite link for everyone instead of inviting each emai
 Email is optional. Without it, Parletto does not send invitation or password-reset emails: the members page tells you to share the sign-up link with people you invite ("Copy link" on each pending invitation copies it again later), and the forgot-password screen says email is not configured and to ask the person who runs the server. That person can [reset the password](#reset-a-users-password) from the command line. To send email, uncomment the `SMTP_*` lines in `.env` and run `docker compose up -d` (`docker compose restart` does not reload `.env`; see [Email (SMTP)](DEPLOYMENT.md#email-smtp)).
 
 `public/robots.txt` asks search engines not to crawl the instance, so its login and signup pages stay out of search results. To allow crawling, change the file in a fork or mount your own over `/rails/public/robots.txt`.
+
+#### Your first 10 minutes
+
+**Not in v0.1.2**, where you sign up and then create the organization on the next page.
+
+1. **Create the admin and the workspace.** On a fresh install every page leads to "Set up Parletto". Enter a workspace name and your account. You become the owner of that workspace and the server's first account (with `PARLETTO_SIGNUP=invite_only`, the one that can always create organizations), and you land in the workspace. Once an account exists the page is the normal sign-up, so do this before you share the address.
+2. **Invite people.** Organization Settings → Members: invite by email, or create an invite link (above). Without email, copy each invitation's link and send it yourself.
+3. **Create channels.** Every workspace starts with #general. "Create a channel" in the workspace's "Get started" card adds more (it also has "Invite your team"). Organization Settings → Default channels picks the ones new members join.
+4. **Set up mail**, so invitations and password resets reach people: set `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` and `ACTION_MAILER_HOST` in `.env` (see [Environment variables](#environment-variables)), then `docker compose up -d`. Any SMTP service works. For Resend, that is `SMTP_ADDRESS=smtp.resend.com`, `SMTP_USERNAME=resend` and an API key as `SMTP_PASSWORD`, sending from a domain verified in Resend.
+5. **Set up backups.** Everything lives in the storage volume: copy it on a schedule as in [Back up and restore](#back-up-and-restore), and try a restore once.
+
+Then [check your install](#check-your-install).
 
 ### Check your install
 
@@ -371,7 +383,7 @@ docker run -d --name parletto --restart unless-stopped \
 
 Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails, delivers reminders and "Send later" messages and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
 
-Open `https://chat.example.com` and sign up. A fresh production database has no accounts. The demo users exist only in development.
+Open `https://chat.example.com` and set up the admin and workspace (see [Your first 10 minutes](#your-first-10-minutes)). A fresh production database has no accounts. The demo users exist only in development.
 
 Production forces HTTPS, so sign-in redirects to `https://` even when you start on plain HTTP. To try the image on your own machine without a domain, either add `-e DISABLE_SSL=true -p 3000:80` and open http://localhost:3000 (as the Compose quick start does), or put a local TLS proxy in front of it. [Caddy](https://caddyserver.com/) works with one command:
 

@@ -172,6 +172,50 @@ describe("auth pages", () => {
       expect(container.textContent).not.toContain("signing up to join an organization");
     });
 
+    describe("on a fresh install", () => {
+      beforeEach(() => {
+        document.body.dataset.firstRun = "true";
+        // A stale value must not close the page for the first account
+        document.body.dataset.signupInviteOnly = "true";
+      });
+
+      afterEach(() => {
+        delete document.body.dataset.firstRun;
+        delete document.body.dataset.signupInviteOnly;
+      });
+
+      it("sets up the admin account and names the workspace", async () => {
+        (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
+          response: { ok: false, status: 302 },
+          redirectUrl: "/organizations/1",
+        });
+        await render("/signup");
+
+        expect(heading()).toBe("Set up Parletto");
+        expect(fieldNames()).toEqual([
+          "organization[name]",
+          "user[name]",
+          "user[email]",
+          "user[password]",
+          "user[password_confirmation]",
+        ]);
+        expect(submitButton()?.textContent).toBe("Create admin and workspace");
+        expect(container.textContent).not.toContain("Already have an account?");
+
+        await fill("#organization_name", " Acme ");
+        await fill("#name", "Ada");
+        await fill("#email", "ada@example.com");
+        await fill("#password", "password123");
+        await fill("#password_confirmation", "password123");
+        await submit();
+
+        expect(sentForm().get("organization[name]")).toBe("Acme");
+        expect(sentForm().get("user[email]")).toBe("ada@example.com");
+        expect(mockRefreshUser).toHaveBeenCalled();
+        expect(path()).toBe("/organizations/1");
+      });
+    });
+
     it("explains invitations and sends the invitation token", async () => {
       (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
         response: { ok: false, status: 303 },
