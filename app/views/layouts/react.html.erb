@@ -66,6 +66,9 @@
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
     data-parletto-version="<%= Parletto.version %>"
     data-signup-invite-only="<%= SignupPolicy.invitation_required? ? "true" : "false" %>"
+    <% if @first_run %>
+    data-first-run="true"
+    <% end %>
     <% if @signup_invitation %>
     data-signup-invitation-email="<%= @signup_invitation.email %>"
     data-signup-invitation-organization="<%= @signup_invitation.organization.name %>"

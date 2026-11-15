@@ -45,6 +45,17 @@ module ActiveSupport
     ensure
       Rails.configuration.x.signup = previous
     end
+
+    # Deletes every row, fixtures included, as on a fresh install.
+    # The test's transaction rolls it back.
+    def empty_database
+      connection = ActiveRecord::Base.connection
+      connection.disable_referential_integrity do
+        (connection.tables - %w[ schema_migrations ar_internal_metadata ]).each do |table|
+          connection.execute("DELETE FROM #{connection.quote_table_name(table)}")
+        end
+      end
+    end
   end
 end
 

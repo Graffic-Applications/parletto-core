@@ -26,7 +26,10 @@ export const SignUpPage: React.FC = () => {
     ? document.body.dataset.signupJoinOrganization
     : undefined;
   const joinLinkInvalid = !!joinToken && !joinOrganization;
+  // A fresh install: this account becomes the admin and names the workspace
+  const firstRun = document.body.dataset.firstRun === "true";
   const [name, setName] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
   const [email, setEmail] = useState(invitedEmail ?? "");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
@@ -34,7 +37,7 @@ export const SignUpPage: React.FC = () => {
     useFormErrors("Failed to create account. Please try again.");
   // PARLETTO_SIGNUP=invite_only: the server only accepts invited sign-ups
   const inviteOnly = document.body.dataset.signupInviteOnly === "true";
-  const closed = inviteOnly && !invitationToken && !joinOrganization;
+  const closed = !firstRun && inviteOnly && !invitationToken && !joinOrganization;
   const emailMismatch =
     !!invitedEmail &&
     email.trim() !== "" &&
@@ -51,6 +54,9 @@ export const SignUpPage: React.FC = () => {
       formData.append("user[email]", email.trim());
       formData.append("user[password]", password);
       formData.append("user[password_confirmation]", passwordConfirmation);
+      if (firstRun) {
+        formData.append("organization[name]", workspaceName.trim());
+      }
       if (invitationToken) {
         formData.append("invitation_token", invitationToken);
       }
@@ -86,15 +92,21 @@ export const SignUpPage: React.FC = () => {
 
   return (
     <AuthLayout
-      title="Sign up for Parletto"
-      subtitle="Create your account and start talking with your team."
+      title={firstRun ? "Set up Parletto" : "Sign up for Parletto"}
+      subtitle={
+        firstRun
+          ? "Create the admin account and your team's workspace."
+          : "Create your account and start talking with your team."
+      }
       footer={
-        <>
-          Already have an account?{" "}
-          <Link to="/login" className={authLinkClassName}>
-            Login
-          </Link>
-        </>
+        firstRun ? undefined : (
+          <>
+            Already have an account?{" "}
+            <Link to="/login" className={authLinkClassName}>
+              Login
+            </Link>
+          </>
+        )
       }
     >
       {invitationToken && (
@@ -167,6 +179,22 @@ export const SignUpPage: React.FC = () => {
 
       {!closed && (
         <form onSubmit={handleSubmit} className="space-y-5">
+          {firstRun && (
+            <FormField
+              label="Workspace name"
+              labelHtmlFor="organization_name"
+              type="text"
+              id="organization_name"
+              name="organization[name]"
+              value={workspaceName}
+              onChange={(e) => setWorkspaceName(e.target.value)}
+              required
+              minLength={2}
+              maxLength={100}
+              placeholder="Your team or company"
+            />
+          )}
+
           <FormField
             label="Full Name"
             labelHtmlFor="name"
@@ -226,7 +254,11 @@ export const SignUpPage: React.FC = () => {
           <ErrorMessage errors={errors} variant="toast" />
 
           <Button type="submit" size="lg" disabled={submitting} className="w-full">
-            {submitting ? "Creating account..." : "Sign up"}
+            {submitting
+              ? "Creating account..."
+              : firstRun
+                ? "Create admin and workspace"
+                : "Sign up"}
           </Button>
         </form>
       )}
