@@ -1,8 +1,8 @@
 require "test_helper"
 
 # The asset Worker asks GET /api/v1/auth/asset_access before serving
-# organizations/:id/files/ from the CDN, so the CDN path follows the same
-# channel rule as UploadsController.
+# organizations/:id/files/ and organizations/:id/icons/ from the CDN, so the
+# CDN path follows the same organization and channel rules as UploadsController.
 class AssetAccessTest < ActionDispatch::IntegrationTest
   SECRET = "test-asset-cookie-secret"
 
@@ -66,13 +66,44 @@ class AssetAccessTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "unknown files and non-file keys are 404" do
+  test "an icon is 204 for organization members, channel or not, and 404 for outsiders" do
+    key = upload_icon.key
+
+    [ @author, @channel_member, @teammate ].each do |user|
+      check_access(user, key)
+      assert_response :no_content, "icon refused to #{user.name}"
+    end
+
+    check_access(@outsider, key)
+    assert_response :not_found
+    check_access(@outsider, key, org_ids: [ @organization.id ])
+    assert_response :not_found
+  end
+
+  test "an icon is 404 once its user is removed from the organization, though the token still lists it" do
+    key = upload_icon.key
+
+    with_secret do
+      token = AssetCookieService.issue_for_user(user: @teammate)
+      assert_includes AssetCookieService.verify!(token)["org_ids"], @organization.id
+
+      get "/api/v1/auth/asset_access", params: { key: key }, headers: bearer(token), as: :json
+      assert_response :no_content
+
+      OrganizationMembership.find_by!(user: @teammate, organization: @organization).destroy!
+      get "/api/v1/auth/asset_access", params: { key: key }, headers: bearer(token), as: :json
+      assert_response :not_found
+    end
+  end
+
+  test "unknown files and icons, and other keys, are 404" do
     check_access(@teammate, "organizations/#{@organization.id}/files/missing.png")
     assert_response :not_found
 
-    icon = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("icon"), filename: "icon.png",
-      content_type: "image/png", key: "organizations/#{@organization.id}/icons/#{SecureRandom.alphanumeric(28)}")
-    check_access(@teammate, icon.key)
+    check_access(@teammate, "organizations/#{@organization.id}/icons/missing")
+    assert_response :not_found
+
+    check_access(@teammate, "organizations/#{@organization.id}/other/#{upload_icon.key.split("/").last}")
     assert_response :not_found
 
     check_access(@teammate, "users/#{@teammate.id}/photos/abc")
@@ -128,6 +159,11 @@ class AssetAccessTest < ActionDispatch::IntegrationTest
   def upload_file
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new("secret file"), filename: "notes.txt",
       content_type: "text/plain", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.txt")
+  end
+
+  def upload_icon
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new("icon"), filename: "icon.png",
+      content_type: "image/png", key: "organizations/#{@organization.id}/icons/#{SecureRandom.alphanumeric(28)}")
   end
 
   # A composer upload posted in a message of the given channel

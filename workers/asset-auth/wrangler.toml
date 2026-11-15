@@ -25,9 +25,11 @@ head_sampling_rate = 1
 #   1. Validates the parletto_assets signed cookie
 #   2. Routes to the correct bucket based on path pattern
 #   3. Checks org membership for org-scoped assets
-#   4. For organizations/:id/files/* (message attachments), asks the app
+#   4. For organizations/:id/files/* (message attachments) and
+#      organizations/:id/icons/* (org icon, custom emoji), asks the app
 #      (APP_ORIGIN/api/v1/auth/asset_access) whether the user may read the
-#      file: files in private channels and DMs are for channel members only
+#      file: current organization members only, and files in private
+#      channels and DMs are for channel members only
 #   5. Uses the Cache API to store assets at the edge
 #
 # See README.md in this directory.
@@ -36,7 +38,7 @@ head_sampling_rate = 1
 # The Worker determines which bucket to use based on the request path:
 #   - /users/:id/photos/* → USER_PHOTOS_BUCKET
 #   - /organizations/:id/files/* → ORG_BUCKET (plus the app check above)
-#   - /organizations/:id/icons/* → ORG_BUCKET
+#   - /organizations/:id/icons/* → ORG_BUCKET (plus the app check above)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Routes (configure via Cloudflare dashboard or wrangler)

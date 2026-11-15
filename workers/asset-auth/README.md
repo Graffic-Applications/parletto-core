@@ -14,7 +14,7 @@ Without a `cdn_host` the app serves files itself at `/uploads/<key>`
 | Path | Bucket | Rule |
 | --- | --- | --- |
 | `/users/:id/photos/*` | `USER_PHOTOS_BUCKET` | valid cookie |
-| `/organizations/:id/icons/*` | `ORG_BUCKET` | cookie lists organization `:id` |
+| `/organizations/:id/icons/*` | `ORG_BUCKET` | cookie lists organization `:id`, **and** the app says the user is still a member |
 | `/organizations/:id/files/*` | `ORG_BUCKET` | cookie lists organization `:id`, **and** the app says the user may read the file |
 
 Files under `organizations/:id/files/` are message attachments. Once a file
@@ -24,9 +24,14 @@ message's channel may read it. This is the same rule as `/uploads`
 are readable by any organization member. The cookie can't express this (it
 lists organizations only, and lives for 24 hours), so the Worker asks the app.
 
+Files under `organizations/:id/icons/` are the organization icon and its
+custom emoji. Any current member may read them. The cookie still lists an
+organization for up to 24 hours after its user is removed, so the Worker asks
+the app for these too.
+
 ## The access check
 
-For a `files/` path, after the cookie and organization checks and **before**
+For a `files/` or `icons/` path, after the cookie and organization checks and **before**
 the edge cache (which is shared by every user), the Worker calls:
 
 ```
@@ -40,15 +45,16 @@ loads the user and answers:
 
 - `204`: allowed. The Worker serves the file.
 - `404`: not a member of the file's channel or organization, or no such
-  file. The Worker answers `404`.
+  file or icon. The Worker answers `404`.
 - `401`: bad or expired token. The Worker answers `503`, which shouldn't happen
   since it already checked the token.
 
-The Worker caches `204` and `404` answers in memory for 60 seconds per
-user + key (per isolate, at most 5000 entries). Leaving a channel therefore
-takes up to a minute to apply on the CDN. Any other answer, a network error,
+The Worker caches `204` and `404` answers in memory for 10 seconds per
+user + key (per isolate, at most 5000 entries). Leaving a channel or being
+removed from an organization therefore takes up to 10 seconds to apply on the
+CDN. Any other answer, a network error,
 or a missing `APP_ORIGIN` fails closed: `503` or `500`, and nothing is
-served. Icons and user photos never call the app.
+served. User photos never call the app.
 
 Why this design: URLs stay static and edge-cacheable, the Worker stays thin,
 and the channel rule lives in one place (Rails) instead of being copied into

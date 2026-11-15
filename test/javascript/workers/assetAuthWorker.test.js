@@ -8,6 +8,7 @@ const SECRET = "test-cookie-secret";
 const APP_ORIGIN = "https://app.example.com";
 const ORG_ID = 7;
 const FILE_PATH = `/organizations/${ORG_ID}/files/abc123.png`;
+const ICON_PATH = `/organizations/${ORG_ID}/icons/icon1`;
 
 function toBase64Url(buffer) {
   return Buffer.from(buffer)
@@ -134,7 +135,7 @@ describe("asset-auth worker: organization files", () => {
     expect(await response.text()).toBe("Not Found");
   });
 
-  test("answers are cached briefly per user and key", async () => {
+  test("answers, allowed or denied, are cached per user and key for at most 10 seconds", async () => {
     global.fetch = fakeApp([1], tokens);
 
     await get(FILE_PATH, channelMember);
@@ -144,9 +145,15 @@ describe("asset-auth worker: organization files", () => {
     expect(global.fetch).toHaveBeenCalledTimes(2);
 
     const now = Date.now();
-    jest.spyOn(Date, "now").mockReturnValue(now + 61 * 1000);
+    jest.spyOn(Date, "now").mockReturnValue(now + 9 * 1000);
     await get(FILE_PATH, channelMember);
-    expect(global.fetch).toHaveBeenCalledTimes(3);
+    await get(FILE_PATH, orgMemberOutsideChannel);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    Date.now.mockReturnValue(now + 11 * 1000);
+    await get(FILE_PATH, channelMember);
+    await get(FILE_PATH, orgMemberOutsideChannel);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
   });
 
   test("fails closed when the app cannot answer", async () => {
@@ -189,17 +196,68 @@ describe("asset-auth worker: organization files", () => {
   });
 });
 
-describe("asset-auth worker: icons and user photos are unchanged", () => {
-  test("organization icons need org membership only", async () => {
-    global.fetch = jest.fn();
+describe("asset-auth worker: organization icons", () => {
+  const member = assetToken({ userId: 1 });
+  const removedMember = assetToken({ userId: 2 });
+  const tokens = { 1: member, 2: removedMember };
 
-    const response = await get(`/organizations/${ORG_ID}/icons/icon1`, assetToken());
+  test("a current member gets the icon, checked with the app", async () => {
+    global.fetch = fakeApp([1], tokens);
+
+    const response = await get(ICON_PATH, member);
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("icon-bytes");
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    const [url] = global.fetch.mock.calls[0];
+    expect(new URL(url).searchParams.get("key")).toBe(
+      `organizations/${ORG_ID}/icons/icon1`
+    );
   });
 
+  test("a removed member whose cookie still lists the organization gets 404, even when the icon is in the edge cache", async () => {
+    global.fetch = fakeApp([1], tokens);
+
+    expect((await get(ICON_PATH, member)).status).toBe(200);
+    expect(edgeCache.size).toBe(1);
+
+    const response = await get(ICON_PATH, removedMember);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not Found");
+  });
+
+  test("a member removed after an allowed answer loses the icon within 10 seconds", async () => {
+    let stillMember = true;
+    global.fetch = jest.fn(
+      async () => new Response(null, { status: stillMember ? 204 : 404 })
+    );
+
+    expect((await get(ICON_PATH, member)).status).toBe(200);
+    stillMember = false;
+
+    const now = Date.now();
+    jest.spyOn(Date, "now").mockReturnValue(now + 11 * 1000);
+    expect((await get(ICON_PATH, member)).status).toBe(404);
+  });
+
+  test("fails closed when the app cannot answer", async () => {
+    global.fetch = jest.fn(async () => new Response(null, { status: 500 }));
+
+    expect((await get(ICON_PATH, member)).status).toBe(503);
+    expect(makeEnvForRequest.ORG_BUCKET.get).not.toHaveBeenCalled();
+  });
+
+  test("users outside the organization get 403 without asking the app", async () => {
+    global.fetch = jest.fn();
+
+    const response = await get(ICON_PATH, assetToken({ userId: 3, orgIds: [99] }));
+
+    expect(response.status).toBe(403);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("asset-auth worker: user photos are unchanged", () => {
   test("user photos are served from the users bucket without asking the app", async () => {
     global.fetch = jest.fn();
 

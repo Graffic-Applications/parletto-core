@@ -15,7 +15,7 @@ class AssetCookieService
     COOKIE_NAME
   end
 
-  # With a session, the token stops working for files (asset_access) once
+  # With a session, the token stops working for files and icons (asset_access) once
   # that session is signed out, even if a copy of the cookie survives.
   def self.issue_for_user(user:, session: nil, expires_in: 24.hours, now: Time.current)
     secret = secret!
