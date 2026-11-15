@@ -54,10 +54,17 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
 - iOS: attachment downloads (`Content-Disposition: attachment`) go to the
   share sheet (`DownloadHandler.swift`). Without this, WKWebView fails the
   navigation and Capacitor shows the error page.
-- Android: the back button goes back in the web view. Downloads go to
-  DownloadManager with the session cookie. A server 404/422 shows the
-  server's page, not the bundled error page. `CAMERA` is declared so the file
-  chooser can offer a photo.
+- Android: the back button first asks the web app to close what is open
+  (see below), then goes back in the web view, and only from the first page
+  puts the app in the background. Downloads go to DownloadManager with the
+  session cookie. A server 404/422 shows the server's page; a network
+  failure or a 5xx shows the bundled "Can't reach <server>" page. `CAMERA`
+  is declared so the file chooser can offer a photo.
+- Both: the bundled error page names the server and is self-contained
+  (inline style and script): Android's Capacitor serves only that exact
+  URL from the bundle, so it can't load `shell.css` (it rendered unstyled
+  before PCORE-450) or take the server in a query. Android hands it the
+  server once it has loaded; on iOS the page asks the bridge.
 - Both: camera, microphone, photo library and photo-save usage strings; iOS allows plain http to
   local addresses (`NSAllowsLocalNetworking`); Android allows cleartext in
   debug builds only.
@@ -76,7 +83,33 @@ The web app knows it runs in the shell from `ParlettoApp/` in the user agent
 - offers "Change server" under the sign-in form;
 - replaces Settings › Notifications' browser notifications and Web Push
   sections, which the web views can't use, with the app's own notifications
-  switch (see [Notifications](#notifications)).
+  switch (see [Notifications](#notifications));
+- defines `window.parlettoShellBack()` (`lib/utils/shellBack.ts`), which the
+  Android back button calls first. It closes an open dialog or menu
+  (anything with `role="dialog"`, `"alertdialog"` or `"menu"`, by sending
+  Escape), else the newest thing registered with `useCloseOnBack`: the
+  thread panel, the mobile organization menu, `Dropdown` menus and user
+  popovers. It returns false when nothing was open. The thread panel goes
+  back to the channel's history entry when opening it pushed the thread's
+  URL, and otherwise (opened from its URL) replaces the URL with the
+  channel's, since there may be nothing to go back to.
+
+Some of the hardening is not shell-only, because browsers had the same gaps:
+
+- **Reconnect catch-up.** When the cable connects again after a drop (the
+  app or a laptop was asleep, the network went away), NotificationsChannel
+  sends the unread counts again on subscribe, `NotificationsContext`
+  invalidates the active React Query queries and tells subscribers
+  `reconnected`. The open channel fetches the messages after its newest one
+  (`after_id`; more than a page missed loads the newest page), the open
+  thread its newer replies. The cable also reopens on the `online` event
+  rather than waiting out ActionCable's backoff (up to about 30 s). Coming
+  back to a hidden page, ActionCable already reopens a stale connection on
+  `visibilitychange`.
+- **Back closes the thread.** Leaving the thread's URL with back (popstate)
+  closes the panel. It used to stay open on the channel's URL.
+- **Sign-in replaces its history entry**, so back from the first page
+  doesn't show the sign-in form to a signed-in user.
 
 There is no in-app "install this app" prompt to hide: the PWA install offer
 comes from the browser itself, and neither web view shows it.
@@ -204,6 +237,31 @@ No real Apple or Firebase keys: the server ran with throwaway keys.
   the thread on a cold start. Backgrounding reports the page hidden.
 
 `xcodebuild` still did not run (PCORE-447).
+
+## What was verified in PCORE-450
+
+Android 16 emulator (Pixel 9 Pro) against a local dev server; no iOS build
+(PCORE-447):
+
+- reconnect: with General open, airplane mode on, Bob posts over the API,
+  airplane mode off: the message shows within 2 s; the same for a thread
+  reply with the thread open. Backgrounded for a minute while Bob posts in
+  General and Random Chat: on return the message is there within 1 s and
+  Random Chat has its unread badge;
+- back: with a thread open the first back closes the keyboard (Android),
+  the next the thread, then history, then the app goes to the background.
+  Back also closes the organization menu, the channel options menu and the
+  long-press message sheet without leaving the page;
+- the keyboard: the thread and channel composers sit right above it, the
+  header below the status bar, the composer above the gesture bar;
+- a link to another site opens in a Custom Tab over the channel; an
+  attachment download lands in Downloads with the app still on the channel;
+- "Can't reach 10.0.2.2:3999" for a closed port and for a server answering
+  502; Change server and Try again.
+
+iOS is unchanged apart from the error page, which asks the bridge for the
+server there; that path was not run. On iOS a main-frame 5xx still shows
+the server's (or proxy's) page.
 
 ## Follow-ups (epic PARLETTO-5)
 
