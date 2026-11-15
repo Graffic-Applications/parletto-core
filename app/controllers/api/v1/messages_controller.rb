@@ -68,8 +68,8 @@ module Api
         end
 
         scope = Message.search(query, user: current_user, organization: current_organization,
-          channel_id: @channel.id, before: before)
-        page = with_message_json_includes(scope).limit(page_size + 1).to_a
+          channel_id: @channel.id, before: before, limit: page_size + 1)
+        page = with_message_json_includes(scope).to_a
         has_more = page.length > page_size
         page = page.first(page_size)
 

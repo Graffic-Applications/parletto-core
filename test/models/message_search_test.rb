@@ -298,6 +298,110 @@ class MessageSearchTest < ActiveSupport::TestCase
     end
   end
 
+  # A page of an org-wide search, as the search endpoint asks for one
+  def paged(query, limit:, **options)
+    Message.search(query, user: @user, organization: @organization, limit: limit, **options)
+  end
+
+  def merged?(relation)
+    relation.to_sql.include?("UNION ALL")
+  end
+
+  def common_terms(&block)
+    Message.stub(:text_index_matches, Message::COMMON_TERM_MATCHES, &block)
+  end
+
+  # Four channels of the user's, the newest six matches all in the first, the
+  # rest spread over the others with a timestamp shared across channels, plus
+  # matches the search must never return
+  def merge_fixture
+    channels = [ @channel ] + 3.times.map do |i|
+      create_channel("search-merge-#{i}").tap { |c| ChannelMembership.create!(user: @user, channel: c) }
+    end
+    tie = 3.hours.ago.change(usec: 0)
+    6.times { |i| send_message(channels[0], "deploy newest #{i}", created_at: (10 + i).minutes.ago) }
+    9.times { |i| send_message(channels[1 + i % 3], "deploy older #{i}", created_at: (i < 3 ? tie : (4 + i).hours.ago)) }
+    send_message(channels[2], "unrelated", created_at: 1.minute.ago)
+    send_message(channels[3], "deploy deleted", created_at: 1.minute.ago).update_columns(deleted_at: Time.current)
+    secret = Channel.create!(name: "search-merge-secret", organization: @organization, kind: :private_channel, created_by: @other)
+    send_message(secret, "deploy secret", created_at: 1.minute.ago)
+    channels
+  end
+
+  test "an org-wide page of a common term merges each channel's newest messages, in the index's order" do
+    merge_fixture
+    everything = search("deploy").to_a
+    assert_equal 15, everything.size
+
+    common_terms do
+      first = paged("deploy", limit: 5)
+      assert merged?(first)
+      assert_no_match(/messages_fts/, first.to_sql)
+      assert_equal everything.first(5), first.to_a
+
+      # Pages on through the shared timestamp, by the cursor the endpoint sends
+      pages = []
+      cursor = nil
+      loop do
+        page = paged("deploy", limit: 4, before: cursor).to_a
+        pages.concat(page)
+        break if page.size < 4
+
+        cursor = { created_at: page.last.created_at, id: page.last.id }
+      end
+      assert_equal everything, pages
+    end
+  end
+
+  test "a merged search keeps the date filters" do
+    merge_fixture
+
+    common_terms do
+      relation = paged("deploy", limit: 50, sent_before: Date.current)
+      assert merged?(relation)
+      assert_equal filtered("deploy before:#{Date.current.iso8601}"), relation.to_a
+    end
+  end
+
+  test "an org-wide common term keeps the index with from: or has:, and without a page size" do
+    merge_fixture
+
+    common_terms do
+      assert_not merged?(paged("deploy", limit: 5, author_prefix: "search"))
+      assert_not merged?(paged("deploy", limit: 5, has_link: true))
+      assert_not merged?(search("deploy"))
+      assert_match(/messages_fts/, paged("deploy", limit: 5, author_prefix: "search").to_sql) if sqlite?
+    end
+  end
+
+  test "a rare term keeps the index, and one channel needs no merge" do
+    merge_fixture
+
+    assert_not merged?(paged("deploy", limit: 5))
+    common_terms { assert_not merged?(paged("deploy", limit: 5, channel_id: @channel.id)) }
+  end
+
+  test "a term under 3 characters merges without counting its matches" do
+    channels = merge_fixture
+    hit = send_message(channels[3], "ok then", created_at: 2.minutes.ago)
+
+    Message.stub(:text_index_matches, ->(*) { flunk "counted matches" }) do
+      relation = paged("ok", limit: 5)
+      assert merged?(relation)
+      assert_equal [ hit ], relation.to_a
+    end
+  end
+
+  test "newest_per_channel splits many channels over several unions" do
+    channels = merge_fixture
+    relation = Message.not_deleted.matching_text("deploy", indexed: false).order(created_at: :desc, id: :desc)
+    everything = search("deploy").to_a
+
+    merged = Message.newest_per_channel(relation, channels.map(&:id), 5, union_size: 3)
+    assert_equal 2, merged.to_sql.scan(/\bpart_\d+\b/).uniq.size
+    assert_equal everything.first(5), merged.limit(5).to_a
+  end
+
   test "the search index builds from existing messages, and building it again changes nothing" do
     message = send_message(@channel, "written before the index")
     connection = Message.connection

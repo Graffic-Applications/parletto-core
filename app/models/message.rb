@@ -136,19 +136,14 @@ class Message < ApplicationRecord
   # characters first narrows to the rows the messages_fts trigram index
   # matches. Trigram matching folds case for all of Unicode, LOWER only for
   # ASCII, so it finds a superset and the LIKE still decides (PCORE-438).
-  # Either database then reads every matching row and sorts them. When the
-  # search is `narrowed` (one channel, or some DMs) and the term matches
-  # COMMON_TERM_MATCHES messages or more in the whole database, the index is
-  # skipped: reading that channel newest first finds a page of a common term
-  # sooner than reading all its matches. On PostgreSQL, `|| ''` is what keeps
-  # the LIKE off the index on lower(plain_text).
-  COMMON_TERM_MATCHES = 2_000
-
-  scope :matching_text, ->(query, narrowed: false) {
+  # Either database then reads every matching row and sorts them. With
+  # `indexed: false` (Message.search, for a common term) the index is skipped,
+  # so a newest-first walk of a channel can stop after a page. On PostgreSQL,
+  # `|| ''` is what keeps the LIKE off the index on lower(plain_text).
+  scope :matching_text, ->(query, indexed: true) {
     query = query.to_s
     pattern = "%#{sanitize_sql_like(query)}%"
-    indexed = query.length >= 3 &&
-      !(narrowed && text_index_matches(query, limit: COMMON_TERM_MATCHES) >= COMMON_TERM_MATCHES)
+    indexed &&= query.length >= 3
     if connection.adapter_name == "PostgreSQL"
       next where("LOWER(messages.plain_text#{" || ''" unless indexed}) LIKE LOWER(?) ESCAPE '\\'", pattern)
     end
@@ -169,6 +164,16 @@ class Message < ApplicationRecord
       sanitize_sql([ "SELECT 1 FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?", text_index_phrase(query), limit ])
     end
     connection.select_value("SELECT COUNT(*) FROM (#{matches}) matches")
+  end
+
+  # A term the text index can't help with: under 3 characters, or in
+  # COMMON_TERM_MATCHES messages or more in the whole database. Reading
+  # channels newest first finds a page of it sooner than reading all its
+  # matches does.
+  COMMON_TERM_MATCHES = 2_000
+
+  def self.common_term?(query)
+    query.length < 3 || text_index_matches(query, limit: COMMON_TERM_MATCHES) >= COMMON_TERM_MATCHES
   end
 
   # +query+ as an FTS5 phrase: with the trigram tokenizer, any text containing
@@ -221,11 +226,20 @@ class Message < ApplicationRecord
   # and everything after or before it, with days in `time_zone` (UTC when
   # nil). `has_link` keeps messages with a link. `before` ({ created_at:, id: })
   # continues after that message, for paging. `archived: false` leaves out
-  # archived channels (see searchable_channels). Callers set the limit
-  # (SEARCH_LIMIT per page).
+  # archived channels (see searchable_channels). `limit` is the page size
+  # (SEARCH_LIMIT + 1 to see if there is more); without it every match comes
+  # back.
+  #
+  # A narrowed search for a common term (common_term?) skips the text index
+  # and walks its channels newest first. So does any search with a `limit`
+  # and no `author_prefix` or `has_link` (with those, a walk could read whole
+  # channels to fill a page). Over several channels, the walk takes the
+  # newest `limit` messages of each channel through the (channel_id,
+  # created_at, id) index (newest_per_channel), so its cost follows the page
+  # size and the number of channels, not the term's matches (PCORE-441).
   def self.search(text, user:, organization:, channel_name: nil, channel_id: nil, dm_member_prefix: nil,
                   author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, time_zone: nil,
-                  before: nil, archived: true)
+                  before: nil, archived: true, limit: nil)
     channels = searchable_channels(user: user, organization: organization, archived: archived)
     channels = channels.where(id: channel_id) if channel_id
     if channel_name.present?
@@ -238,11 +252,18 @@ class Message < ApplicationRecord
     # binds. PostgreSQL switches a prepared statement to a generic plan from
     # its sixth run, and without the ids that plan reads every message in the
     # user's channels instead of using the trigram index (PCORE-438).
-    results = not_deleted
-      .where(channel_id: channels.ids)
-      .order(created_at: :desc, id: :desc)
+    channel_ids = channels.ids
+    narrowed = channel_id.present? || channel_name.present? || dm_member_prefix.present?
+    per_channel = limit.present? && author_prefix.blank? && !has_link
+    indexed = text.length >= 3 && !((narrowed || per_channel) && common_term?(text))
+    merged = per_channel && !indexed && channel_ids.size > 1
+    results = not_deleted.order(created_at: :desc, id: :desc)
     if text.present?
-      results = results.matching_text(text, narrowed: channel_id.present? || channel_name.present? || dm_member_prefix.present?)
+      # PostgreSQL keeps statistics on lower(plain_text) for its index, so with
+      # the term as a literal (newest_per_channel's to_sql) it judges each
+      # channel's walk right. Kept off the index, the LIKE looks rare to it,
+      # and it reads the whole channel and sorts instead of walking.
+      results = results.matching_text(text, indexed: indexed || (merged && connection.adapter_name == "PostgreSQL"))
     end
     if author_prefix.present?
       # An app message's author is its app name, not the webhook's creator
@@ -256,12 +277,44 @@ class Message < ApplicationRecord
     results = results.where(messages: { created_at: ...sent_before.in_time_zone(zone) }) if sent_before
     results = results.where(messages: { created_at: sent_after.next_day.in_time_zone(zone).. }) if sent_after
     results = results.where(has_link: true) if has_link
-    return results unless before
+    if before
+      # The first condition is implied by the second; it lets an index on
+      # created_at start the walk at the cursor
+      results = results.where(
+        "messages.created_at <= :created_at AND " \
+        "(messages.created_at < :created_at OR (messages.created_at = :created_at AND messages.id < :id))",
+        before
+      )
+    end
+    results = if merged
+      newest_per_channel(results, channel_ids, limit)
+    else
+      results.where(channel_id: channel_ids)
+    end
+    limit ? results.limit(limit) : results
+  end
 
-    results.where(
-      "messages.created_at < :created_at OR (messages.created_at = :created_at AND messages.id < :id)",
-      before
-    )
+  # Channels per UNION ALL in newest_per_channel. SQLite allows 500 terms in
+  # one compound SELECT (SQLITE_MAX_COMPOUND_SELECT).
+  PER_CHANNEL_UNION_SIZE = 250
+
+  # +relation+'s newest +limit+ messages overall, as the newest +limit+ of
+  # each channel merged: one LIMITed walk per channel, newest first, in
+  # a UNION ALL inside the one query. Each arm stops after +limit+ rows, so
+  # it reads the channel's index and rows only as far back as that page.
+  # The arms render with literals (to_sql, values quoted by the adapter),
+  # which also keeps PostgreSQL's plan per channel. The result is ordered like
+  # +relation+.
+  def self.newest_per_channel(relation, channel_ids, limit, union_size: PER_CHANNEL_UNION_SIZE)
+    limit = Integer(limit)
+    candidates = channel_ids.each_slice(union_size).map do |slice|
+      arms = slice.map.with_index do |id, i|
+        "SELECT * FROM (#{relation.where(channel_id: id).limit(limit).select(:id, :created_at).to_sql}) arm_#{i}"
+      end
+      "SELECT id FROM (#{arms.join(' UNION ALL ')}) newest ORDER BY created_at DESC, id DESC LIMIT #{limit}"
+    end
+    union = candidates.map.with_index { |sql, i| "SELECT id FROM (#{sql}) part_#{i}" }.join(" UNION ALL ")
+    where(arel_table[:id].in(Arel.sql(union))).order(created_at: :desc, id: :desc)
   end
 
   before_save :store_plain_text

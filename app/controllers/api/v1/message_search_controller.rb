@@ -11,6 +11,10 @@ module Api
       EXCERPT_LEAD = 50
       MAX_QUERY_LENGTH = 200
 
+      # Nothing here renders the sidebar, and loading it reads every member
+      # of every channel the user is in, a large part of a search's time
+      # (PCORE-441)
+      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
@@ -31,12 +35,14 @@ module Api
         page = Message.search(search.text, user: current_user, organization: current_organization,
           channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
-          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?)
-          .includes(:user, channel: :users)
-          .limit(Message::SEARCH_LIMIT + 1)
+          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?,
+          limit: Message::SEARCH_LIMIT + 1)
+          .includes(:user, :channel)
           .to_a
         has_more = page.length > Message::SEARCH_LIMIT
         page = page.first(Message::SEARCH_LIMIT)
+        # Only a DM's summary names its members; a busy channel has hundreds
+        ActiveRecord::Associations::Preloader.new(records: page.map(&:channel).uniq.select(&:dm?), associations: :users).call
 
         render json: {
           query: query,
