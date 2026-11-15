@@ -388,8 +388,10 @@ class Message < ApplicationRecord
 
   # Whether +user+ can read this message: it isn't deleted and they are a
   # member of its channel, which isn't deleted. Nobody (nil) can.
-  def readable_by?(user)
+  # member_channel_ids, the user's channel ids among a page's, saves the query.
+  def readable_by?(user, member_channel_ids: nil)
     return false if user.nil? || deleted? || channel.deleted?
+    return member_channel_ids.include?(channel_id) if member_channel_ids
 
     user.channel_memberships.exists?(channel_id: channel_id)
   end

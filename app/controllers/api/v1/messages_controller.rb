@@ -578,7 +578,7 @@ module Api
 
       def messages_json(messages)
         options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : thread_mute_options(messages)
-        preload_forwarded_summary_members(messages)
+        options = options.merge(forwarded_card_options(messages))
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 

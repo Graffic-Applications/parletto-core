@@ -149,11 +149,12 @@ module Api
         if existing
           membership = current_user.ensure_membership_in(existing)
           messages = load_dm_messages(existing)
+          forward_options = forwarded_card_options(messages)
 
           render json: {
             exists: true,
             channel_id: existing.id,
-            messages: messages.map { |m| MessagePresenter.present(m, organization: current_organization) },
+            messages: messages.map { |m| MessagePresenter.present(m, organization: current_organization, **forward_options) },
             oldest_message_id: messages.first&.id,
             has_more_messages: has_more_messages?(existing, messages.first&.id),
             last_read_at: membership.last_read_at&.iso8601
@@ -206,7 +207,7 @@ module Api
 
         render json: {
           channel: channel,
-          messages: @messages.map { |m| message_json(m) },
+          messages: @messages.map { |m| message_json(m, **@forward_options) },
           last_read_at: last_read_at&.iso8601
         }
       end
@@ -670,9 +671,9 @@ module Api
         end
       end
 
-      def message_json(message)
+      def message_json(message, **options)
         # Keeps the deleted flag so a deleted message's empty content reads as a tombstone
-        MessagePresenter.present(message, organization: current_organization, include_reactions: false)
+        MessagePresenter.present(message, organization: current_organization, include_reactions: false, **options)
       end
 
       def load_channel_messages(channel)
@@ -685,7 +686,7 @@ module Api
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
         @messages = base_scope.reverse
-        preload_forwarded_summary_members(@messages)
+        @forward_options = forwarded_card_options(@messages)
       end
 
       # A DM's name: its other members, from the users association
@@ -738,16 +739,16 @@ module Api
         end
       end
 
+      # With reactions, which check_existing_dm presents
       def load_dm_messages(channel)
         channel.messages
           .in_channel_timeline
           .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
+          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
           .reverse
-          .tap { |messages| preload_forwarded_summary_members(messages) }
       end
 
       def has_more_messages?(channel, oldest_id)

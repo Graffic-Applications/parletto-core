@@ -25,6 +25,9 @@ class MessagePresenter
   #   page, so a bot viewer's reply counts take no query per message
   # @option options [Hash] :thread_mutes ThreadParticipation.muted_by_root
   #   for the viewer; with it, a root message has thread_participation_muted
+  # @option options [Set] :forwarded_channel_ids The viewer's channel ids among
+  #   the page's forwarded messages (ChannelSummaries#forwarded_card_options),
+  #   so a forward's card takes no membership query
   def initialize(message, organization:, **options)
     @message = message
     @organization = organization
@@ -141,7 +144,7 @@ class MessagePresenter
   # channel or DM; everyone else gets just available: false.
   def forwarded_attributes
     original = message.forwarded_message
-    return { available: false } unless original&.readable_by?(viewer)
+    return { available: false } unless original&.readable_by?(viewer, member_channel_ids: options[:forwarded_channel_ids])
 
     {
       available: true,
