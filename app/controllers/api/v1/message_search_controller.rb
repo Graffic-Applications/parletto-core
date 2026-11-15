@@ -31,9 +31,9 @@ module Api
         page = Message.search(search.text, user: current_user, organization: current_organization,
           channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
-          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?)
+          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?,
+          limit: Message::SEARCH_LIMIT + 1)
           .includes(:user, channel: :users)
-          .limit(Message::SEARCH_LIMIT + 1)
           .to_a
         has_more = page.length > Message::SEARCH_LIMIT
         page = page.first(Message::SEARCH_LIMIT)

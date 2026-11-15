@@ -143,6 +143,63 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_empty ids & hidden
   end
 
+  def join_channels(count, name: "merge")
+    count.times.map do |i|
+      create_channel("search-api-#{name}-#{i}").tap { |c| ChannelMembership.create!(user: @user, channel: c) }
+    end
+  end
+
+  def common_terms(&block)
+    Message.stub(:text_index_matches, Message::COMMON_TERM_MATCHES, &block)
+  end
+
+  # A common term walks each channel newest first and merges the pages
+  # (Message.newest_per_channel); the pages must be the same as through the index
+  test "pages a common term spread over several channels the same as a rare one" do
+    channels = [ @channel ] + join_channels(3)
+    base = 2.days.ago.change(usec: 0)
+    hits = 61.times.map do |i|
+      channel = i < 40 ? channels[0] : channels[1 + i % 3]
+      send_message(channel, "standup note #{i}", created_at: i % 3 == 0 ? base : base + i.minutes)
+    end
+    expected = hits.sort_by { |m| [ m.created_at, m.id ] }.reverse.map(&:id)
+    secret = Channel.create!(name: "search-api-merge-secret", organization: @organization, kind: :private_channel, created_by: @other)
+    hidden = send_message(secret, "standup secret", created_at: base + 2.hours)
+
+    common_terms do
+      first = search_page("standup")
+      assert_equal 50, first["messages"].length
+      second = search_page("standup", before: first["next_before"])
+      assert_equal false, second["has_more"]
+
+      ids = (first["messages"] + second["messages"]).map { |m| m["id"] }
+      assert_equal expected, ids
+      assert_not_includes ids, hidden.id
+    end
+  end
+
+  # Every query, cache hits included and with no warm-up request first: the
+  # test query cache outlives a request, so skipping cached ones counts 0
+  def count_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+    count
+  end
+
+  test "a common term's query count doesn't grow with the user's channels or its matches" do
+    few = join_channels(1)
+    few.each { |channel| 3.times { |i| send_message(channel, "deploy #{i}") } }
+    few_count = common_terms { count_queries { search_page("deploy") } }
+
+    many = join_channels(6, name: "many")
+    many.each { |channel| 12.times { |i| send_message(channel, "deploy #{i}") } }
+    many_count = common_terms { count_queries { search_page("deploy") } }
+    assert_equal 50, response.parsed_body["messages"].length
+
+    assert_equal few_count, many_count
+  end
+
   test "a short result says there is nothing more" do
     send_message(@channel, "only launch")
 
