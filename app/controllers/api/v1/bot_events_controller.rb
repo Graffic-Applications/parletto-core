@@ -26,6 +26,7 @@ module Api
     # ?limit= sizes each page, clamped as on channel reads.
     class BotEventsController < BaseController
       include ApplicationConstants
+      include ChannelSummaries
 
       before_action :require_login
       before_action :require_bot
@@ -89,6 +90,7 @@ module Api
         end
         # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
+        preload_forwarded_summary_members(events + edits)
 
         render json: {
           success: true,
@@ -240,7 +242,7 @@ module Api
           .where.not(user_id: current_bot.user_id)
           .with_rich_text_content
           .includes(:link_preview, :mentions, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ], rich_text_content: { embeds_attachments: :blob })
+            forwarded_message: [ :user, :channel ], rich_text_content: { embeds_attachments: :blob })
       end
 
       # The bot's own messages, in the same channels

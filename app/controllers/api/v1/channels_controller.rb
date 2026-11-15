@@ -2,6 +2,7 @@ module Api
   module V1
     class ChannelsController < BaseController
       include MessagesHelper
+      include ChannelSummaries
 
       before_action :require_login
       before_action :require_organization
@@ -679,11 +680,12 @@ module Api
           .in_channel_timeline
           .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
+            forwarded_message: [ :user, :channel ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
 
         @messages = base_scope.reverse
+        preload_forwarded_summary_members(@messages)
       end
 
       # A DM's name: its other members, from the users association
@@ -741,10 +743,11 @@ module Api
           .in_channel_timeline
           .with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
+            forwarded_message: [ :user, :channel ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
           .reverse
+          .tap { |messages| preload_forwarded_summary_members(messages) }
       end
 
       def has_more_messages?(channel, oldest_id)

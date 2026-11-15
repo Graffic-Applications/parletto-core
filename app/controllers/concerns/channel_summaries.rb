@@ -13,6 +13,12 @@ module ChannelSummaries
     ActiveRecord::Associations::Preloader.new(records: dms, associations: :users).call if dms.any?
   end
 
+  # A forward's card names the original's channel (MessagePresenter), so a
+  # page preloads forwarded_message: :channel and then this (PCORE-454)
+  def preload_forwarded_summary_members(messages)
+    preload_summary_members(messages.filter_map { |message| message.forwarded_message&.channel })
+  end
+
   def channel_summary(channel, viewer: current_user)
     {
       id: channel.id,

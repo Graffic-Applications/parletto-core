@@ -3,6 +3,7 @@ module Api
     class MessagesController < BaseController
       include ApplicationConstants
       include MessagesHelper
+      include ChannelSummaries
 
       # The "action" a reaction request may ask for, and what it answers
       REACTION_ACTIONS = { "add" => "added", "remove" => "removed" }.freeze
@@ -570,13 +571,14 @@ module Api
       def with_message_json_includes(scope)
         scope = scope.with_rich_text_content
           .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
-            forwarded_message: [ :user, { channel: :users } ])
+            forwarded_message: [ :user, :channel ])
         # For mentions_bot and attachments
         current_bot ? scope.includes(:mentions, rich_text_content: { embeds_attachments: :blob }) : scope
       end
 
       def messages_json(messages)
         options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : thread_mute_options(messages)
+        preload_forwarded_summary_members(messages)
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 
