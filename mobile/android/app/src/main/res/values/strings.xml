@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Parletto</string>
+    <string name="title_activity_main">Parletto</string>
+    <string name="package_name">org.parletto.app</string>
+    <string name="custom_url_scheme">org.parletto.app</string>
+</resources>

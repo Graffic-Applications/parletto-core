@@ -102,6 +102,20 @@ describe("auth pages", () => {
       expect(fieldNames()).toEqual(["session[email]", "session[password]"]);
       expect(submitButton()?.textContent).toBe("Login");
       expect(linkHrefs()).toEqual(expect.arrayContaining(["/passwords/new", "/signup"]));
+      expect(linkHrefs()).not.toContain("parletto-shell://change-server");
+    });
+
+    it("offers a way back to the server picker inside the mobile app", async () => {
+      const userAgent = jest
+        .spyOn(navigator, "userAgent", "get")
+        .mockReturnValue("Mozilla/5.0 (iPhone) Mobile/15E148 ParlettoApp/0.1");
+      try {
+        await render("/login");
+      } finally {
+        userAgent.mockRestore();
+      }
+
+      expect(linkHrefs()).toContain("parletto-shell://change-server");
     });
 
     it("posts the credentials and opens the redirect target", async () => {

@@ -53,3 +53,6 @@
 
 # Backups made by the README upgrade and backup steps. Keep user data out of the image.
 /backups/
+
+# The native mobile shell (docs/mobile.md) is not part of the server image.
+/mobile/

@@ -1,0 +1,107 @@
+import Capacitor
+import UIKit
+import WebKit
+
+/// Which Parletto server the app loads. Capacitor's server.url is fixed at
+/// build time; this picks it at launch instead, from the server the user
+/// connected to, else plugins.ParlettoServer.defaultUrl in
+/// capacitor.config.json (empty in core: a hosted build sets it), else the
+/// bundled connect page. See docs/mobile.md.
+enum ServerSettings {
+    private static let key = "parlettoServerUrl"
+
+    /// Set by "Change server": the next bridge starts on the connect page.
+    static var showConnectPage = false
+
+    static var savedURL: String? {
+        get { UserDefaults.standard.string(forKey: key) }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    /// The origin of an http(s) URL, or nil.
+    static func origin(of string: String) -> String? {
+        guard let components = URLComponents(string: string),
+              let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = components.host, !host.isEmpty else { return nil }
+        var origin = "\(scheme)://\(host)"
+        if let port = components.port { origin += ":\(port)" }
+        return origin
+    }
+}
+
+class MainViewController: CAPBridgeViewController {
+    override open func instanceDescriptor() -> InstanceDescriptor {
+        let descriptor = super.instanceDescriptor()
+        let showConnectPage = ServerSettings.showConnectPage
+        ServerSettings.showConnectPage = false
+        if showConnectPage { return descriptor }
+
+        let pluginConfig = descriptor.pluginConfigurations["ParlettoServer"] as? [String: Any]
+        let defaultURL = (pluginConfig?["defaultUrl"] as? String).flatMap(ServerSettings.origin(of:))
+        if let url = ServerSettings.savedURL ?? defaultURL {
+            // Only this origin stays in the web view; links anywhere else
+            // open in Safari (WebViewDelegationHandler).
+            descriptor.serverURL = url
+        }
+        return descriptor
+    }
+
+    /// The web view only holds its navigation delegate weakly.
+    private var downloadHandler: DownloadHandler?
+
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(ParlettoServerPlugin())
+        if let webView = webView, let capacitorDelegate = webView.navigationDelegate {
+            downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self)
+            webView.navigationDelegate = downloadHandler
+        }
+    }
+}
+
+@objc(ParlettoServerPlugin)
+public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ParlettoServerPlugin"
+    public let jsName = "ParlettoServer"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func get(_ call: CAPPluginCall) {
+        call.resolve([
+            "url": ServerSettings.savedURL ?? NSNull(),
+            "defaultUrl": getConfig().getString("defaultUrl") ?? NSNull()
+        ])
+    }
+
+    /// parletto-shell://connect?url=…, ://retry and ://change-server, from
+    /// the bundled pages and the web app's sign-in page. They are navigations
+    /// rather than plugin calls so they work without the JS bridge.
+    @objc override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        guard let url = navigationAction.request.url, url.scheme == "parletto-shell" else { return nil }
+
+        switch url.host {
+        case "connect":
+            let param = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "url" })?.value
+            guard let origin = param.flatMap(ServerSettings.origin(of:)) else { return true }
+            ServerSettings.savedURL = origin
+        case "change-server":
+            ServerSettings.showConnectPage = true
+        case "retry":
+            break
+        default:
+            return true
+        }
+        restart()
+        return true
+    }
+
+    /// A new bridge re-reads instanceDescriptor(), so the server choice takes
+    /// effect without restarting the app.
+    private func restart() {
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.bridge?.viewController?.view.window else { return }
+            window.rootViewController = MainViewController()
+        }
+    }
+}
