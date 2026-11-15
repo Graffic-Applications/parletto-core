@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useFormErrors } from "../../lib/hooks";
 import api from "../../lib/api";
+import { CHANGE_SERVER_URL, inNativeShell } from "../../lib/utils/nativeShell";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
@@ -83,6 +84,14 @@ export const LoginPage: React.FC = () => {
           <Link to="/signup" className={authLinkClassName}>
             Sign up
           </Link>
+          {inNativeShell() && (
+            <div className="mt-2">
+              Wrong server?{" "}
+              <a href={CHANGE_SERVER_URL} className={authLinkClassName}>
+                Change server
+              </a>
+            </div>
+          )}
         </>
       }
     >
