@@ -96,9 +96,28 @@ scripts/generate-assets.sh
 Commit the regenerated PNGs under `ios/App/App/Assets.xcassets` and
 `android/app/src/main/res`.
 
+## Push notifications
+
+`@capacitor/push-notifications` is in the build; how it works is in
+[docs/mobile.md](../docs/mobile.md#notifications). To receive notifications:
+
+- **Android:** put the Firebase project's `google-services.json` in
+  `android/app/` before building. Without it the app says it can't receive
+  notifications (registering would crash).
+- **iOS:** the App ID needs the Push Notifications capability; automatic
+  signing adds it. `App/App.entitlements` has `aps-environment`.
+- **Server:** the `APNS_*` and `FCM_SERVICE_ACCOUNT` variables. Development
+  builds get sandbox APNs tokens, so a server testing one needs
+  `APNS_ENVIRONMENT=sandbox`.
+
+On the simulator, `xcrun simctl push booted com.parletto.app payload.json`
+delivers a payload without APNs.
+
 ## Checklist before a release
 
 Sign in, open a channel, send a message, attach a photo (both camera and
 library), follow a link to another site (it opens in an in-app browser
 sheet), download an attachment, rotate, background and restart the app
-(still signed in), and check that the composer stays above the keyboard.
+(still signed in), and check that the composer stays above the keyboard. Turn on notifications
+in Settings › Notifications, send a test, background the app, get a
+mention from another account and tap it: it opens the channel.

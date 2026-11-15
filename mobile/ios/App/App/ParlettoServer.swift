@@ -1,6 +1,7 @@
 import Capacitor
 import SafariServices
 import UIKit
+import UserNotifications
 import WebKit
 
 /// Which Parletto server the app loads. Capacitor's server.url is fixed at
@@ -64,7 +65,9 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ParlettoServerPlugin"
     public let jsName = "ParlettoServer"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pushAvailable", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func get(_ call: CAPPluginCall) {
@@ -72,6 +75,26 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
             "url": ServerSettings.savedURL ?? NSNull(),
             "defaultUrl": getConfig().getString("defaultUrl") ?? NSNull()
         ])
+    }
+
+    /// Whether this build can register for push. Always on iOS: without the
+    /// aps-environment entitlement, registering fails with an error instead.
+    @objc func pushAvailable(_ call: CAPPluginCall) {
+        call.resolve(["available": true])
+    }
+
+    /// The app icon's badge: the unread total, set by the web app while it
+    /// is open (a push sets it while it is not)
+    @objc func setBadge(_ call: CAPPluginCall) {
+        let count = max(0, call.getInt("count") ?? 0)
+        if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(count) { _ in call.resolve() }
+        } else {
+            DispatchQueue.main.async {
+                UIApplication.shared.applicationIconBadgeNumber = count
+                call.resolve()
+            }
+        }
     }
 
     /// parletto-shell://connect?url=…, ://retry and ://change-server, from

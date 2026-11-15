@@ -1,9 +1,10 @@
 class Session < ApplicationRecord
   belongs_to :user
   # Signing out a session also unsubscribes the browser it was in from Web
-  # Push, and so does its expiry: cleanup_expired deletes them
-  # itself, since it skips callbacks.
+  # Push, and the app it was in from native push, and so does its expiry:
+  # cleanup_expired deletes them itself, since it skips callbacks.
   has_many :push_subscriptions, dependent: :delete_all
+  has_many :native_push_devices, dependent: :delete_all
 
   # Session expires after 30 days of inactivity
   SESSION_EXPIRY_DURATION = 30.days
@@ -39,7 +40,7 @@ class Session < ApplicationRecord
   # Class method to clean up expired sessions
   # Returns the number of sessions deleted
   #
-  # Their push subscriptions go first, so a device that can no longer sign
+  # Their push subscriptions and native push devices go first, so a device that can no longer sign
   # in stops getting message previews; the foreign key would
   # otherwise keep them with no session. An expired session never becomes
   # active again (find_session_by_cookie destroys it), so the ids can't go
@@ -49,11 +50,13 @@ class Session < ApplicationRecord
   def self.cleanup_expired(batch_size: 1000)
     deleted_count = 0
     PushSubscription.where(session_id: nil).delete_all
+    NativePushDevice.where(session_id: nil).delete_all
 
     loop do
       # Delete in batches to avoid long-running transactions
       ids = expired.limit(batch_size).pluck(:id)
       PushSubscription.where(session_id: ids).delete_all
+      NativePushDevice.where(session_id: ids).delete_all
       count = where(id: ids).delete_all
       deleted_count += count
 

@@ -22,6 +22,26 @@ public class ParlettoServerPlugin extends Plugin {
     }
 
     /**
+     * Whether this build can register for push: FCM needs the Firebase
+     * config (google-services.json) built in, and without it registering
+     * would crash the app. The google-services plugin turns that file into
+     * the google_app_id resource.
+     */
+    @PluginMethod
+    public void pushAvailable(PluginCall call) {
+        int id = getContext().getResources().getIdentifier("google_app_id", "string", getContext().getPackageName());
+        JSObject result = new JSObject();
+        result.put("available", id != 0);
+        call.resolve(result);
+    }
+
+    /** Android launchers badge the icon from the notifications themselves. */
+    @PluginMethod
+    public void setBadge(PluginCall call) {
+        call.resolve();
+    }
+
+    /**
      * parletto-shell://connect?url=…, ://retry and ://change-server, from the
      * bundled pages and the web app's sign-in page. They are navigations
      * rather than plugin calls so they work without the JS bridge, which

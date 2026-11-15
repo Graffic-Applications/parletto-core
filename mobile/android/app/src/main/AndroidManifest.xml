@@ -40,4 +40,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the file chooser offer "take a photo or video" for attachments -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Native push (PCORE-445): Android 13+ asks before showing notifications -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

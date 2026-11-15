@@ -20,6 +20,13 @@
     },
     "ParlettoServer": {
       "defaultUrl": ""
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }
