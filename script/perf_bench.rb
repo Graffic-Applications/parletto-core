@@ -82,7 +82,10 @@ end
 queries = cached = 0
 slowest = nil
 statements = Hash.new(0)
+bench_thread = Thread.current
 ActiveSupport::Notifications.subscribe("sql.active_record") do |event|
+  # Solid Cable writes broadcasts from its own thread, whenever it gets to them
+  next if Thread.current != bench_thread
   next if %w[SCHEMA TRANSACTION].include?(event.payload[:name])
   if event.payload[:cached]
     cached += 1
@@ -102,6 +105,22 @@ require "action_cable/channel/test_case"
 # Runs a cable action the way the server does for one connected client
 cable = ActionCable::Channel::ConnectionStub.new(current_user: owner)
 notifications = NotificationsChannel.new(cable, "perf")
+
+# The read markers change the owner's read points; put them back after each
+# endpoint so every row, and the next run, sees the seeded unreads
+read_state = -> {
+  [ ChannelMembership, ThreadParticipation ].to_h { |model|
+    [ model, model.where(user_id: owner.id).pluck(:id, :last_read_at, :unread_count) ]
+  }
+}
+seeded = read_state.()
+restore_read_state = -> {
+  read_state.().each do |model, rows|
+    (seeded[model] - rows).each do |id, last_read_at, unread_count|
+      model.where(id: id).update_all(last_read_at: last_read_at, unread_count: unread_count)
+    end
+  end
+}
 
 ENDPOINTS.each do |label, path, verb|
   request = if path == :cable
@@ -125,6 +144,7 @@ ENDPOINTS.each do |label, path, verb|
     counts << [ queries, cached ]
     slow << slowest if slowest
   end
+  restore_read_state.() if verb
   times.sort!
   q, c = counts.last
   shown_path = path == :cable ? "cable: NotificationsChannel" : path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
