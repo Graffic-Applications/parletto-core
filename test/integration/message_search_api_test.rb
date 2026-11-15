@@ -187,15 +187,21 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     count
   end
 
-  test "a common term's query count doesn't grow with the user's channels or its matches" do
-    few = join_channels(1)
+  test "a common term's query count doesn't grow with the user's channels, DMs or its matches" do
+    few = join_channels(1) + [ Channel.find_or_create_dm([ @user.id, @other.id ], @organization) ]
     few.each { |channel| 3.times { |i| send_message(channel, "deploy #{i}") } }
     few_count = common_terms { count_queries { search_page("deploy") } }
 
-    many = join_channels(6, name: "many")
-    many.each { |channel| 12.times { |i| send_message(channel, "deploy #{i}") } }
+    many = join_channels(6, name: "many") +
+      [ @third, create_user("search-api-fourth@example.com", "Searcher Fourth") ].map do |person|
+        Channel.find_or_create_dm([ @user.id, person.id ], @organization)
+      end
+    many.each { |channel| 12.times { |i| send_message(channel, "deploy #{i}", user: @user) } }
     many_count = common_terms { count_queries { search_page("deploy") } }
-    assert_equal 50, response.parsed_body["messages"].length
+    results = response.parsed_body["messages"]
+    assert_equal 50, results.length
+    assert_equal [ "Searcher Fourth", "Searcher Third" ],
+      results.select { |r| r["channel"]["kind"] == "direct_message" }.map { |r| r["channel"]["name"] }.uniq.sort
 
     assert_equal few_count, many_count
   end
