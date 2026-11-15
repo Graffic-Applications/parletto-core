@@ -6,3 +6,11 @@ inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
 # Layout/SpaceInsideArrayLiteralBrackets:
 #   Enabled: false
+
+# The native shell (docs/mobile.md) holds generated and vendored podspecs.
+inherit_mode:
+  merge:
+    - Exclude
+AllCops:
+  Exclude:
+    - "mobile/**/*"
