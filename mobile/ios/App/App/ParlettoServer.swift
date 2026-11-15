@@ -46,8 +46,15 @@ class MainViewController: CAPBridgeViewController {
         return descriptor
     }
 
+    /// The web view only holds its navigation delegate weakly.
+    private var downloadHandler: DownloadHandler?
+
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(ParlettoServerPlugin())
+        if let webView = webView, let capacitorDelegate = webView.navigationDelegate {
+            downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self)
+            webView.navigationDelegate = downloadHandler
+        }
     }
 }
 
