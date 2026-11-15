@@ -1,12 +1,14 @@
 require "test_helper"
 
-# The HTML pages load the sidebar's channels, DMs and organizations; no
-# /api/v1 response uses them, and loading them read every member of every
-# channel the user is in on each request (PCORE-448).
+# The sidebar's channels, DMs and organizations used to load on every
+# signed-in request. /api/v1 skipped it first (PCORE-448); no view read
+# them either, and the React app gets the sidebar from the API, so the
+# loaders are gone (PCORE-449).
 class ApiSidebarSkipTest < ActionDispatch::IntegrationTest
-  # The sidebar's preload of channel members: no API action reads members
-  # by a list of channel ids for a sidebar-sized request
+  # The sidebar's preload of channel members: no action reads members by a
+  # list of channel ids for a sidebar-sized request
   SIDEBAR_MEMBERS_SQL = /FROM "channel_memberships" WHERE "channel_memberships"."channel_id" IN \(/
+  SIDEBAR_IVARS = %i[@channels @recent_direct_messages @channel_unread_counts @user_organizations].freeze
 
   def setup
     @created_objects = []
@@ -27,23 +29,26 @@ class ApiSidebarSkipTest < ActionDispatch::IntegrationTest
     sql
   end
 
-  test "an API request doesn't load the sidebar" do
-    sql = statements { get "/api/v1/users/current", as: :json }
-
-    assert_response :success
+  def assert_sidebar_not_loaded(sql)
     assert_empty sql.grep(SIDEBAR_MEMBERS_SQL)
-    %i[@channels @recent_direct_messages @channel_unread_counts @user_organizations].each do |name|
+    SIDEBAR_IVARS.each do |name|
       assert_not controller.instance_variable_defined?(name), "#{name} was loaded"
     end
   end
 
-  test "an HTML page still loads it" do
-    sql = statements { get root_path }
+  test "an API request doesn't load the sidebar" do
+    sql = statements { get "/api/v1/users/current", as: :json }
 
     assert_response :success
-    assert_not_empty sql.grep(SIDEBAR_MEMBERS_SQL)
-    assert_equal [ "General", "sidebar-skip" ], controller.instance_variable_get(:@channels).map(&:name)
-    assert_equal 1, controller.instance_variable_get(:@recent_direct_messages).size
-    assert_equal [ @organization ], controller.instance_variable_get(:@user_organizations).to_a
+    assert_sidebar_not_loaded sql
+  end
+
+  test "no HTML page loads it" do
+    [ root_path, user_settings_path ].each do |path|
+      sql = statements { get path }
+
+      assert_response :success
+      assert_sidebar_not_loaded sql
+    end
   end
 end

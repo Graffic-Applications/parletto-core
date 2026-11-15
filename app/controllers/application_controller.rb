@@ -12,9 +12,6 @@ class ApplicationController < ActionController::Base
   # Authentication helpers
   helper_method :current_user, :logged_in?, :current_organization, :onboarding_page?
 
-  # Load channels for sidebar
-  before_action :load_channels_for_sidebar, if: :logged_in?
-  before_action :load_organizations_for_sidebar, if: :logged_in?
   before_action :set_current_organization, if: :logged_in?
   # Organizations that require two-factor sign-in: a member
   # without it gets only the setup page. Bots have no session, so they pass.
@@ -169,43 +166,6 @@ class ApplicationController < ActionController::Base
       end
       format.json { render json: { success: false, errors: [ SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE ] }, status: :forbidden }
     end
-  end
-
-  def load_channels_for_sidebar
-    if current_organization
-      # Use subquery to ensure fresh data and avoid caching issues
-      member_channel_ids = current_user.channel_memberships.select(:channel_id)
-      @channels = current_organization.channels
-        .non_direct
-        .active
-        .where(id: member_channel_ids)
-        .includes(:channel_memberships)
-        .order(:name)
-      @recent_direct_messages = Channel
-        .direct_messages
-        .for_organization(current_organization)
-        .active
-        .where(id: member_channel_ids)
-        .includes(:channel_memberships)
-        .order(last_message_at: :desc)
-        .limit(5)
-
-      # Build a hash of channel_id => unread_count for efficient lookup in views
-      # Collect channel IDs from both collections before querying
-      channel_ids = @channels.map(&:id) + @recent_direct_messages.map(&:id)
-      @channel_unread_counts = current_user.channel_memberships
-        .where(channel_id: channel_ids)
-        .index_by(&:channel_id)
-        .transform_values(&:unread_count)
-    else
-      @channels = []
-      @recent_direct_messages = []
-      @channel_unread_counts = {}
-    end
-  end
-
-  def load_organizations_for_sidebar
-    @user_organizations = current_user.organizations.includes(:organization_memberships, icon_attachment: :blob).order(:name)
   end
 
   def onboarding_page?

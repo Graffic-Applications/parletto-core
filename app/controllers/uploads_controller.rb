@@ -21,8 +21,7 @@ class UploadsController < ApplicationController
 
   # Signed-out requests get a plain 404 below instead of the login redirect.
   allow_unauthenticated_access
-  skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization,
-    :require_two_factor_setup
+  skip_before_action :set_current_organization, :require_two_factor_setup
 
   ORGANIZATION_KEY = %r{\Aorganizations/(\d+)/(?:files|icons)/[^/]+\z}
   ORGANIZATION_FILE_KEY = %r{\Aorganizations/\d+/files/}
