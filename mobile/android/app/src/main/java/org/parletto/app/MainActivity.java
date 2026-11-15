@@ -16,7 +16,10 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ParlettoServerPlugin.class);
         config = ServerSettings.buildConfig(this);
-        super.onCreate(savedInstanceState);
+        // A server change starts clean: no restored back history.
+        boolean restarting = ServerSettings.restarting;
+        ServerSettings.restarting = false;
+        super.onCreate(restarting ? null : savedInstanceState);
 
         if (bridge != null) {
             bridge.setWebViewClient(new ServerWebViewClient(bridge));

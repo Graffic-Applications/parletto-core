@@ -1,6 +1,5 @@
 package org.parletto.app;
 
-import android.content.Intent;
 import android.net.Uri;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -52,16 +51,16 @@ public class ParlettoServerPlugin extends Plugin {
     }
 
     /**
-     * A new activity builds a new bridge from ServerSettings.buildConfig, so
-     * the server choice takes effect without restarting the app. Not
-     * recreate(): that restores the old web view's back history, which
-     * would lead back to the previous server or the connect page.
+     * The recreated activity builds a new bridge from
+     * ServerSettings.buildConfig, so the server choice takes effect without
+     * restarting the app. MainActivity drops the saved state on this
+     * recreate(), which would otherwise restore the old web view's back
+     * history (the previous server or the connect page). Starting a fresh
+     * task instead lost the session cookie set by the first page load, so
+     * the first sign-in failed its CSRF check.
      */
     private void restart() {
-        getActivity().runOnUiThread(() -> {
-            Intent intent = new Intent(getContext(), MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            getActivity().startActivity(intent);
-        });
+        ServerSettings.restarting = true;
+        getActivity().runOnUiThread(() -> getActivity().recreate());
     }
 }

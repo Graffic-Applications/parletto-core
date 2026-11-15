@@ -29,6 +29,9 @@ final class ServerSettings {
     /** Set by "Change server": the next bridge starts on the connect page. */
     static boolean showConnectPage = false;
 
+    /** Set while the activity is recreated for a new server choice. */
+    static boolean restarting = false;
+
     private ServerSettings() {}
 
     static String savedUrl(Context context) {
