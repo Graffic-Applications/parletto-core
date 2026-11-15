@@ -6,8 +6,10 @@ module ChannelSummaries
 
   # channel_summary reads the members of DMs only. Preloading channel: :users
   # loads every member of every channel, 200 rows for a big one (PCORE-452).
+  # Separate loads give the same DM as separate objects, and each needs its
+  # members, so it dedupes by object, not by id (PCORE-453).
   def preload_summary_members(channels)
-    dms = channels.select(&:dm?).uniq
+    dms = channels.select(&:dm?).uniq(&:object_id)
     ActiveRecord::Associations::Preloader.new(records: dms, associations: :users).call if dms.any?
   end
 

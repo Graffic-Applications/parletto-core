@@ -100,6 +100,78 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert threads.first["last_reply_at"].present?
   end
 
+  test "the last reply time skips deleted replies" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    kept = Message.create!(user: @other, channel: @channel, thread_root: root, content: "<div>Kept</div>", created_at: 2.hours.ago)
+    Message.create!(user: @other, channel: @channel, thread_root: root, content: "<div>Gone</div>", created_at: 1.minute.ago)
+      .update_columns(deleted_at: Time.current)
+    ThreadParticipation.find_or_create_by!(user: @user, root_message: root)
+
+    get api_v1_dashboard_path, as: :json
+
+    assert_equal kept.created_at.iso8601, response.parsed_body["recent_threads"].first["last_reply_at"]
+  end
+
+  # channel_summary reads the members of DMs only (PCORE-453)
+  test "names DMs after the other member in every widget, loading no other channel's members" do
+    dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    @created_objects << dm
+    add_widget_rows(dm, "In the DM")
+    add_widget_rows(@channel, "In the channel")
+
+    queries = []
+    counter = ->(*, payload) { queries << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get api_v1_dashboard_path, as: :json }
+
+    body = response.parsed_body
+    [ body["unread_channels"], body["recent_mentions"].map { |m| m["channel"] }, body["recent_threads"].map { |t| t["channel"] } ].each do |channels|
+      assert_equal [ "Dash Other", "dash-busy" ], channels.map { |c| c["name"] }.sort
+    end
+    # The DM shows up in all three widgets as separate objects; any load of
+    # its members after the preload would be another query like this
+    member_loads = queries.grep(/"channel_memberships"."channel_id" (=|IN) /)
+    assert_equal 1, member_loads.size, "one preload of DM members for all three widgets: #{member_loads}"
+    assert_match(/"channel_memberships"."channel_id" = (\?|\$1)/, member_loads.first, "the DM's members only")
+  end
+
+  test "the widgets are a fixed number of queries" do
+    dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    @created_objects << dm
+    add_widget_rows(dm, "First")
+    few = count_queries { get api_v1_dashboard_path, as: :json }
+    assert_equal 1, response.parsed_body["recent_threads"].size
+
+    third = create_user("dashboard-third@example.com", "Dash Third")
+    OrganizationMembership.create!(user: third, organization: @organization, role: "member")
+    other_dm = Channel.find_or_create_dm([ @user.id, third.id ], @organization)
+    @created_objects << other_dm
+    add_widget_rows(other_dm, "Second DM", author: third)
+    [ @channel, @quiet ].each { |channel| add_widget_rows(channel, "In #{channel.name}") }
+
+    assert_equal few, count_queries { get api_v1_dashboard_path, as: :json }
+    assert_equal 4, response.parsed_body["recent_threads"].size
+    assert_equal 4, response.parsed_body["unread_channels"].size
+  end
+
+  # One row in each widget for +channel+: an unread count, a mention of
+  # the user and a thread they follow
+  def add_widget_rows(channel, text, author: @other)
+    ChannelMembership.find_or_create_by!(user: @user, channel: channel).update_columns(unread_count: 1)
+    root = Message.create!(user: author, channel: channel, content: "<div>#{text}</div>")
+    Mention.create!(message: root, user: @user)
+    Message.create!(user: author, channel: channel, thread_root: root, content: "<div>Reply</div>")
+    ThreadParticipation.find_or_create_by!(user: @user, root_message: root)
+  end
+
+  # Counts query-cache hits too, as threads_api_test does: a cached N+1
+  # still grows with the widgets
+  def count_queries
+    queries = []
+    counter = ->(*, payload) { queries << payload[:sql] unless payload[:name].in?([ "SCHEMA", "TRANSACTION" ]) }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
+    queries.size
+  end
+
   # The owner's "Get started" checklist, ticked from real state
   def get_started
     get api_v1_dashboard_path, as: :json
