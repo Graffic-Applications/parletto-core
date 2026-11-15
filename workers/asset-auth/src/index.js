@@ -119,14 +119,16 @@ function forbidden(request, reason) {
 const CACHE_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// File access check (organizations/:id/files/)
+// Access check (organizations/:id/files/ and organizations/:id/icons/)
 // ─────────────────────────────────────────────────────────────────────────────
-// The cookie only lists the user's organizations. A file embedded in a message
-// also needs membership of that message's channel, which only the app knows,
-// so the Worker asks GET <APP_ORIGIN>/api/v1/auth/asset_access (the same rule
-// as /uploads). Answers are remembered per user + key for a short while, in
-// this isolate only, so a page full of images doesn't hit the app per request.
-const ACCESS_CACHE_TTL_MS = 60 * 1000;
+// The cookie only lists the user's organizations when it was issued, and lasts
+// a day, so someone removed from an organization would still pass it. A file
+// embedded in a message also needs membership of that message's channel, which
+// only the app knows. So the Worker asks GET <APP_ORIGIN>/api/v1/auth/asset_access
+// (the same rule as /uploads). Answers, allowed or denied, are remembered per
+// user + key for a few seconds, in this isolate only, so a page full of images
+// doesn't hit the app per request.
+const ACCESS_CACHE_TTL_MS = 10 * 1000;
 const ACCESS_CACHE_MAX_ENTRIES = 5000;
 const accessCache = new Map();
 
@@ -156,7 +158,7 @@ function rememberAccess(cacheKey, allowed) {
 }
 
 // Returns true (allowed), false (denied) or null (the app could not answer).
-async function fileAccessAllowed(env, token, userId, key) {
+async function assetAccessAllowed(env, token, userId, key) {
   const cacheKey = `${userId}:${key}`;
   const cached = cachedAccess(cacheKey);
   if (cached !== null) return cached;
@@ -279,36 +281,35 @@ export default {
         );
       }
 
-      // Files embedded in a private channel or DM: only channel members.
-      // Checked before the edge cache, which is shared by everyone.
-      if (isOrgFilePath(pathname)) {
-        if (!env.APP_ORIGIN) {
-          console.log(`[ERROR] APP_ORIGIN missing`);
-          return addCorsHeaders(
-            new Response("Misconfigured", { status: 500 }),
-            request
-          );
-        }
-
-        const allowed = await fileAccessAllowed(
-          env,
-          token,
-          payload.user_id,
-          pathname.replace(/^\//, "")
+      // Only current organization members (and, for files embedded in a
+      // private channel or DM, channel members). Checked before the edge
+      // cache, which is shared by everyone.
+      if (!env.APP_ORIGIN) {
+        console.log(`[ERROR] APP_ORIGIN missing`);
+        return addCorsHeaders(
+          new Response("Misconfigured", { status: 500 }),
+          request
         );
-        if (allowed === null) {
-          return addCorsHeaders(
-            new Response("Service Unavailable", { status: 503 }),
-            request
-          );
-        }
-        if (!allowed) {
-          console.log(`[AUTH] File not readable by user ${payload.user_id}`);
-          return addCorsHeaders(
-            new Response("Not Found", { status: 404 }),
-            request
-          );
-        }
+      }
+
+      const allowed = await assetAccessAllowed(
+        env,
+        token,
+        payload.user_id,
+        pathname.replace(/^\//, "")
+      );
+      if (allowed === null) {
+        return addCorsHeaders(
+          new Response("Service Unavailable", { status: 503 }),
+          request
+        );
+      }
+      if (!allowed) {
+        console.log(`[AUTH] Asset not readable by user ${payload.user_id}`);
+        return addCorsHeaders(
+          new Response("Not Found", { status: 404 }),
+          request
+        );
       }
     } else {
       return forbidden(request, `Unknown path pattern: ${pathname}`);

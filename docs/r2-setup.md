@@ -49,7 +49,7 @@ Browser                    Cloudflare Edge                         R2 (Private)
    - `/users/:id/photos/*` → `USER_PHOTOS_BUCKET`
    - `/organizations/:id/files/*` → `ORG_BUCKET`
    - `/organizations/:id/icons/*` → `ORG_BUCKET`
-4. **Worker validates the signed cookie** before serving anything. For message attachments (`/organizations/:id/files/*`) it also asks the app whether the user may read the file (`APP_ORIGIN/api/v1/auth/asset_access`), so files in private channels and DMs reach channel members only. See [workers/asset-auth/README.md](../workers/asset-auth/README.md).
+4. **Worker validates the signed cookie** before serving anything. For message attachments (`/organizations/:id/files/*`) and organization icons and custom emoji (`/organizations/:id/icons/*`) it also asks the app whether the user may read the file (`APP_ORIGIN/api/v1/auth/asset_access`), so they reach current organization members only, and files in private channels and DMs reach channel members only. See [workers/asset-auth/README.md](../workers/asset-auth/README.md).
 5. **Worker uses Cache API** to store assets at the edge
 
 ## Why not presigned GET URLs?
@@ -204,7 +204,7 @@ Or configure a Worker route in the dashboard:
 
 ## How It Works
 
-1. **Cookie issuance**: When a user logs in, Rails issues a `parletto_assets` cookie via `POST /api/v1/auth/asset_token`. The cookie contains `{ user_id, org_ids[], session_id, exp }` signed with HMAC-SHA256. Logout and account deletion delete it, and the file check in `/api/v1/auth/asset_access` refuses it once its session is signed out.
+1. **Cookie issuance**: When a user logs in, Rails issues a `parletto_assets` cookie via `POST /api/v1/auth/asset_token`. The cookie contains `{ user_id, org_ids[], session_id, exp }` signed with HMAC-SHA256. Logout and account deletion delete it, and the file and icon check in `/api/v1/auth/asset_access` refuses it once its session is signed out.
 
 2. **URL generation**: Rails generates static CDN URLs: `https://{cdn_host}/{key}`
 
@@ -214,7 +214,7 @@ Or configure a Worker route in the dashboard:
 
    - Validates cookie signature and expiry
    - Routes to correct bucket based on path pattern
-   - For org assets: checks that `org_id` is in the cookie's `org_ids`
+   - For org assets: checks that `org_id` is in the cookie's `org_ids`, then asks the app (`/api/v1/auth/asset_access`) whether the user is still a member and, for message attachments, a member of the message's channel
    - For user photos: just requires valid cookie (any signed-in user)
 
 5. **Edge caching**:
@@ -229,7 +229,7 @@ Or configure a Worker route in the dashboard:
 - **Never commit real credentials** to version control
 - Rails credentials are encrypted, but keep the `*.yml.enc` files and their keys out of the repository anyway (`.gitignore` ignores both)
 - R2 buckets have no public access — only the Worker can read from them
-- Org bucket access is restricted by org membership via the cookie's `org_ids`
+- Org bucket access is restricted by org membership via the cookie's `org_ids`, re-checked against the app (cached for at most 10 seconds) so removed members lose access
 - The CDN caches assets, but only authorized users can trigger cache population
 
 ### Development vs Production
