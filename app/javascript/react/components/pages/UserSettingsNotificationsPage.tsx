@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getHelpLinks } from "../../lib/utils/browser_detection";
+import { inNativeShell } from "../../lib/utils/nativeShell";
 import { PageHeader } from "../layout/PageHeader";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
@@ -94,6 +95,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   };
 
   const helpLinks = useMemo(() => getHelpLinks(), []);
+  const inApp = useMemo(() => inNativeShell(), []);
 
   // Saved as soon as it is ticked: other members see the change at once
   const updatePresenceVisible = async (presenceVisible: boolean) => {
@@ -124,129 +126,151 @@ export const UserSettingsNotificationsPage: React.FC = () => {
           backAriaLabel="Back to settings"
         />
 
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <div className="mb-4">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              Browser Notifications
+        {/* The app's web view has neither browser notifications nor Web Push;
+            native push is PCORE-445 */}
+        {inApp ? (
+          <section
+            aria-labelledby="app-notifications-heading"
+            className="bg-white border border-gray-200 rounded-lg p-6"
+          >
+            <h3
+              id="app-notifications-heading"
+              className="text-lg font-semibold text-gray-900 mb-2"
+            >
+              Notifications on this device
             </h3>
-            <p className="text-sm text-gray-600 mb-4">
-              Get notified when you receive new messages, mentions, or direct
-              messages, even when you're not actively viewing the app.
+            <p className="text-sm text-gray-600">
+              The Parletto app can't show notifications on this device yet.
+              To be notified, turn them on in Parletto in a browser.
             </p>
-          </div>
+          </section>
+        ) : (
+          <>
+            <div className="bg-white border border-gray-200 rounded-lg p-6">
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  Browser Notifications
+                </h3>
+                <p className="text-sm text-gray-600 mb-4">
+                  Get notified when you receive new messages, mentions, or direct
+                  messages, even when you're not actively viewing the app.
+                </p>
+              </div>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2">
-                  <span className="text-sm font-medium text-gray-700">
-                    Status:
-                  </span>
-                  <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      notificationStatus === "Enabled"
-                        ? "bg-green-100 text-green-800"
-                        : notificationStatus === "Disabled" ||
-                          notificationStatus === "Not Supported"
-                        ? "bg-error/10 text-error"
-                        : "bg-gray-100 text-gray-800"
-                    }`}
-                  >
-                    {notificationStatus}
-                  </span>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-2">
+                      <span className="text-sm font-medium text-gray-700">
+                        Status:
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          notificationStatus === "Enabled"
+                            ? "bg-green-100 text-green-800"
+                            : notificationStatus === "Disabled" ||
+                              notificationStatus === "Not Supported"
+                            ? "bg-error/10 text-error"
+                            : "bg-gray-100 text-gray-800"
+                        }`}
+                      >
+                        {notificationStatus}
+                      </span>
+                    </div>
+                    {statusMessage && (
+                      <p className="text-sm text-gray-600">{statusMessage}</p>
+                    )}
+                    {notificationStatus === "Enabled" && (
+                      <p className="text-sm text-parletto-plum">
+                        Browser notifications are enabled. You'll receive
+                        notifications for new messages, mentions, and direct
+                        messages.
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {statusMessage && (
-                  <p className="text-sm text-gray-600">{statusMessage}</p>
+
+                {showRequestButton && (
+                  <div>
+                    <button
+                      onClick={requestPermission}
+                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors"
+                    >
+                      Enable Browser Notifications
+                    </button>
+                  </div>
                 )}
-                {notificationStatus === "Enabled" && (
-                  <p className="text-sm text-parletto-plum">
-                    Browser notifications are enabled. You'll receive
-                    notifications for new messages, mentions, and direct
-                    messages.
-                  </p>
+
+                {showHelpLinks && (
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <p className="text-sm font-medium text-gray-700 mb-3">
+                      Need help enabling notifications?
+                    </p>
+                    <div className="space-y-2">
+                      {helpLinks.browserHelpUrl && (
+                        <div className="flex items-center gap-2">
+                          <svg
+                            className="w-4 h-4 text-gray-400"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+                            ></path>
+                          </svg>
+                          <span className="text-sm text-gray-600">Browser:</span>
+                          <a
+                            href={helpLinks.browserHelpUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
+                          >
+                            Enable notifications in {helpLinks.browserName}
+                          </a>
+                        </div>
+                      )}
+                      {helpLinks.osHelpUrl && (
+                        <div className="flex items-center gap-2">
+                          <svg
+                            className="w-4 h-4 text-gray-400"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                              d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                            ></path>
+                          </svg>
+                          <span className="text-sm text-gray-600">
+                            Operating System:
+                          </span>
+                          <a
+                            href={helpLinks.osHelpUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
+                          >
+                            Enable notifications in {helpLinks.osName}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
 
-            {showRequestButton && (
-              <div>
-                <button
-                  onClick={requestPermission}
-                  className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors"
-                >
-                  Enable Browser Notifications
-                </button>
-              </div>
-            )}
-
-            {showHelpLinks && (
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <p className="text-sm font-medium text-gray-700 mb-3">
-                  Need help enabling notifications?
-                </p>
-                <div className="space-y-2">
-                  {helpLinks.browserHelpUrl && (
-                    <div className="flex items-center gap-2">
-                      <svg
-                        className="w-4 h-4 text-gray-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
-                        ></path>
-                      </svg>
-                      <span className="text-sm text-gray-600">Browser:</span>
-                      <a
-                        href={helpLinks.browserHelpUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
-                      >
-                        Enable notifications in {helpLinks.browserName}
-                      </a>
-                    </div>
-                  )}
-                  {helpLinks.osHelpUrl && (
-                    <div className="flex items-center gap-2">
-                      <svg
-                        className="w-4 h-4 text-gray-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                        ></path>
-                      </svg>
-                      <span className="text-sm text-gray-600">
-                        Operating System:
-                      </span>
-                      <a
-                        href={helpLinks.osHelpUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-parletto-plum hover:text-parletto-plum/90 hover:underline"
-                      >
-                        Enable notifications in {helpLinks.osName}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Web Push on this device */}
-        <WebPushSection />
+            {/* Web Push on this device */}
+            <WebPushSection />
+          </>
+        )}
 
         {/* Pause notifications */}
         <section
