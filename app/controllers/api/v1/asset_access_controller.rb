@@ -21,8 +21,7 @@ module Api
 
       # The Worker has no session; the asset token is the credential.
       allow_unauthenticated_access
-      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar, :set_current_organization,
-        :require_two_factor_setup
+      skip_before_action :set_current_organization, :require_two_factor_setup
 
       ORGANIZATION_KEY = %r{\Aorganizations/(\d+)/(files|icons)/[^/]+\z}
 

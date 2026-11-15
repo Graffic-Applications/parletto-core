@@ -8,8 +8,7 @@ module Api
     # failed-token limit.
     class NotFoundController < BaseController
       allow_unauthenticated_access
-      skip_before_action :ensure_json_request, :load_channels_for_sidebar, :load_organizations_for_sidebar,
-        :set_current_organization, :require_two_factor_setup
+      skip_before_action :ensure_json_request, :set_current_organization, :require_two_factor_setup
 
       def show
         render json: { success: false, errors: [ "Not found" ] }, status: :not_found

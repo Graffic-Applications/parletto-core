@@ -11,10 +11,6 @@ module Api
       EXCERPT_LEAD = 50
       MAX_QUERY_LENGTH = 200
 
-      # Nothing here renders the sidebar, and loading it reads every member
-      # of every channel the user is in, a large part of a search's time
-      # (PCORE-441)
-      skip_before_action :load_channels_for_sidebar, :load_organizations_for_sidebar
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
