@@ -1,4 +1,5 @@
 import Capacitor
+import SafariServices
 import UIKit
 import WebKit
 
@@ -40,7 +41,7 @@ class MainViewController: CAPBridgeViewController {
         let defaultURL = (pluginConfig?["defaultUrl"] as? String).flatMap(ServerSettings.origin(of:))
         if let url = ServerSettings.savedURL ?? defaultURL {
             // Only this origin stays in the web view; links anywhere else
-            // open in Safari (WebViewDelegationHandler).
+            // open in an in-app Safari sheet (shouldOverrideWebLoad).
             descriptor.serverURL = url
         }
         return descriptor
@@ -77,7 +78,8 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
     /// the bundled pages and the web app's sign-in page. They are navigations
     /// rather than plugin calls so they work without the JS bridge.
     @objc override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
-        guard let url = navigationAction.request.url, url.scheme == "parletto-shell" else { return nil }
+        guard let url = navigationAction.request.url else { return nil }
+        if url.scheme != "parletto-shell" { return shouldOverrideWebLoad(navigationAction, url: url) }
 
         switch url.host {
         case "connect":
@@ -93,6 +95,31 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
             return true
         }
         restart()
+        return true
+    }
+
+    /// Links to another origin open in an in-app Safari sheet; Capacitor
+    /// would switch to the Safari app. A same-origin link that asks for a new
+    /// window (target="_blank") loads in the web view: Capacitor would open
+    /// it in Safari, where the user is not signed in. Frames and other
+    /// schemes (mailto:, tel:) are left to Capacitor.
+    private func shouldOverrideWebLoad(_ navigationAction: WKNavigationAction, url: URL) -> NSNumber? {
+        let newWindow = navigationAction.targetFrame == nil
+        guard newWindow || navigationAction.targetFrame?.isMainFrame == true,
+              let origin = ServerSettings.origin(of: url.absoluteString),
+              let bridge = bridge else { return nil }
+
+        if origin == ServerSettings.origin(of: bridge.config.serverURL.absoluteString) {
+            guard newWindow else { return nil }
+            DispatchQueue.main.async { bridge.webView?.load(navigationAction.request) }
+            return true
+        }
+
+        DispatchQueue.main.async {
+            guard var presenter = bridge.viewController else { return }
+            while let presented = presenter.presentedViewController { presenter = presented }
+            presenter.present(SFSafariViewController(url: url), animated: true)
+        }
         return true
     }
 
