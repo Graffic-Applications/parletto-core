@@ -66,13 +66,16 @@ export const NativePushSection: React.FC = () => {
     if (!platform || !userId) return;
 
     let cancelled = false;
+    const check = () =>
+      Promise.all([
+        nativePushDevicesService.platforms(),
+        nativePushBuildAvailable(),
+        nativePushPermission(),
+      ]);
     (async () => {
       try {
-        const [{ platforms }, buildAvailable, current] = await Promise.all([
-          nativePushDevicesService.platforms(),
-          nativePushBuildAvailable(),
-          nativePushPermission(),
-        ]);
+        // Once more if the app didn't answer while the page was loading
+        const [{ platforms }, buildAvailable, current] = await check().catch(check);
         if (cancelled) return;
         setPermission(current);
         setEnabled(!!storedNativePushToken(userId));

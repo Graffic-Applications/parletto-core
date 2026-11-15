@@ -209,6 +209,32 @@ it("says why when the server has no keys for this platform, the build can't, or 
   expect(container.textContent).toContain("Update the Parletto app");
 });
 
+it("asks the app again when it doesn't answer while the page loads", async () => {
+  jest.useFakeTimers();
+  const cap = (window as unknown as { Capacitor: { nativePromise: (...args: unknown[]) => Promise<unknown> } }).Capacitor;
+  const answer = cap.nativePromise;
+  let first = true;
+  cap.nativePromise = (plugin, method, ...rest) => {
+    if (method === "pushAvailable" && first) {
+      first = false;
+      return new Promise(() => {});
+    }
+    return answer(plugin, method, ...rest);
+  };
+  try {
+    await act(async () => {
+      root.render(<MemoryRouter><NativePushSection /></MemoryRouter>);
+    });
+    expect(container.textContent).toContain("Checking...");
+
+    await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
+
+    expect(checkbox()).not.toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it("sends a test notification to this device and shows a failure", async () => {
   permission = "granted";
   localStorage.setItem(STORAGE_KEY, TOKEN);

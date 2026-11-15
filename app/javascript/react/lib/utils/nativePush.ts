@@ -41,6 +41,9 @@ const PUSH = "PushNotifications";
 const SHELL = "ParlettoServer";
 const STORAGE_PREFIX = "parletto.nativePush.";
 const REGISTER_TIMEOUT_MS = 15000;
+// A call made while Android's web view is still loading the page was seen
+// never to be answered, which left Settings on "Checking..."
+const CHECK_TIMEOUT_MS = 5000;
 // Android groups the app's notifications under this channel, the one the
 // server's FCM messages name (NativePush::Fcm::CHANNEL_ID)
 const ANDROID_CHANNEL = {
@@ -59,6 +62,25 @@ const bridge = (): CapacitorBridge | null => {
     : null;
 };
 
+// Rejects when the shell doesn't answer in time
+const answered = <T,>(promise: Promise<T>): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("The app did not answer")),
+      CHECK_TIMEOUT_MS
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+
 const hasPlugin = (name: string) =>
   !!bridge()?.PluginHeaders?.some((header) => header.name === name);
 
@@ -72,9 +94,8 @@ export function nativePushPlatform(): NativePlatform | null {
 /** Whether this build can register: an Android build without Firebase can't */
 export async function nativePushBuildAvailable(): Promise<boolean> {
   try {
-    const { available } = await bridge()!.nativePromise<{ available: boolean }>(
-      SHELL,
-      "pushAvailable"
+    const { available } = await answered(
+      bridge()!.nativePromise<{ available: boolean }>(SHELL, "pushAvailable")
     );
     return available;
   } catch {
@@ -85,9 +106,8 @@ export async function nativePushBuildAvailable(): Promise<boolean> {
 }
 
 export async function nativePushPermission(): Promise<PermissionState> {
-  const { receive } = await bridge()!.nativePromise<{ receive: PermissionState }>(
-    PUSH,
-    "checkPermissions"
+  const { receive } = await answered(
+    bridge()!.nativePromise<{ receive: PermissionState }>(PUSH, "checkPermissions")
   );
   return receive;
 }
