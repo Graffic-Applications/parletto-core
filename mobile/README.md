@@ -56,6 +56,23 @@ npx cap run ios        # pick a simulator; builds, installs and launches
 npx cap open ios       # opens App.xcodeproj; run the App scheme
 ```
 
+Without Xcode's UI, from `mobile/`:
+
+```sh
+npx cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App \
+  -sdk iphonesimulator -configuration Debug build
+xcrun simctl boot "iPhone 16 Pro"
+xcrun simctl install booted \
+  ~/Library/Developer/Xcode/DerivedData/App-*/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl launch booted com.parletto.app
+```
+
+`xcodebuild -showBuildSettings` (with the same flags) prints the exact
+`BUILT_PRODUCTS_DIR` if there is more than one `App-*` folder. The Swift
+package pins (`App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`)
+are committed; Xcode updates them when `npx cap sync` changes the Capacitor
+version in `CapApp-SPM/Package.swift`.
+
 ## Android emulator
 
 ```sh
