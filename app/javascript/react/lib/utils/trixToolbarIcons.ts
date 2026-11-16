@@ -127,6 +127,30 @@ export function removeUnwantedButtons(toolbar: HTMLElement): void {
 }
 
 /**
+ * Trix puts the attach button last in the row, in its own group. Move the
+ * link button in front of it and the group straight after the text tools, so
+ * every composer has bold, italic, strike, link, attach, then the block tools.
+ * Keeping link and attach in one group lets the phone stylesheet pin them
+ * together while the row scrolls.
+ */
+export function placeAttachButtonAfterLink(toolbar: HTMLElement): void {
+  const attach = toolbar.querySelector<HTMLElement>(
+    ".trix-button--icon-attach"
+  );
+  const link = toolbar.querySelector<HTMLElement>(".trix-button--icon-link");
+  const fileTools = attach?.closest<HTMLElement>(
+    ".trix-button-group--file-tools"
+  );
+  if (!attach || !link || !fileTools) return;
+
+  const textTools = link.closest(".trix-button-group");
+  attach.before(link);
+  if (textTools && textTools !== fileTools) {
+    textTools.after(fileTools);
+  }
+}
+
+/**
  * Hide the default Trix link dialog
  */
 export function hideDefaultLinkDialog(toolbar: HTMLElement): void {
