@@ -170,7 +170,7 @@ Run these from the directory that holds `docker-compose.yml`.
 
    If you build from source, do step 2's `git fetch --tags` and `git checkout` first and then run `bin/backup`. Checking out the new code doesn't touch the running app, which keeps its image until you build and start the new one. On v0.1.2 and earlier this is the only way to run `bin/backup` in a clone: those releases don't have it. Don't download it into `bin/` as shown for compose-only installs, because `git checkout` then stops with `The following untracked working tree files would be overwritten by checkout: bin/backup bin/restore`. If that happened, delete the two files and run the checkout again; the new version brings them.
 
-2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` to a version, change the tag first. If you build from source, check out the new version and build it:
+2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` (or `PARLETTO_IMAGE` in `.env`) to a version, change the tag first. If you build from source, check out the new version and build it:
 
    ```bash
    git fetch --tags
@@ -198,7 +198,7 @@ Run these from the directory that holds `docker-compose.yml`.
 bin/restore --no-start backups/20250101-120000
 ```
 
-Then set `image:` back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. Start it only once the old image is in place: if `docker compose build` fails, the image tag still holds the new version, and `docker compose up -d` would start it and migrate the restored databases again. Run the build again until it succeeds. Checking out v0.1.2 or earlier also removes `bin/backup` and `bin/restore` from the clone until you upgrade again. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, change `image:` in its `docker-compose.yml` after the `git checkout`.
+Then set `image:` (or `PARLETTO_IMAGE` in `.env`) back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. Start it only once the old image is in place: if `docker compose build` fails, the image tag still holds the new version, and `docker compose up -d` would start it and migrate the restored databases again. Run the build again until it succeeds. Checking out v0.1.2 or earlier also removes `bin/backup` and `bin/restore` from the clone until you upgrade again. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, change `image:` in its `docker-compose.yml` after the `git checkout`.
 
 ### Back up and restore
 
@@ -206,7 +206,9 @@ Run these from the directory that holds `docker-compose.yml`. They need only bas
 
 ```bash
 bin/backup                                 # while the app is running
+bin/backup --archive                       # the same, as one backups/<time>.tar.gz file
 bin/restore backups/20250101-120000        # stops the app, restores, starts it again
+bin/restore backups/20250101-120000.tar.gz # restores an archive the same way
 ```
 
 To back up every night at 3:00 and keep the newest 30, add this line to the crontab (`crontab -e`) of a user who can run `docker`, with your install's directory:
@@ -215,9 +217,9 @@ To back up every night at 3:00 and keep the newest 30, add this line to the cron
 0 3 * * * cd /srv/parletto && bin/backup --keep 30
 ```
 
-`bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups; without it every backup is kept. It only ever deletes directories named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
+`bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. With `--archive` it packs that directory into one file, `backups/<YYYYMMDD-HHMMSS>.tar.gz`, which is easier to copy off the server (`--archive --keep 30` works in the cron line too). If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups, counting directories and archives together; without it every backup is kept. It only ever deletes directories and `.tar.gz` files named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
 
-`bin/restore` asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a directory that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
+`bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
 
 **Not in v0.1.2.** Both scripts are on `main`. In a clone of `main` they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [Upgrade](#upgrade) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
 
