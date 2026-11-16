@@ -38,8 +38,8 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
 
   def assert_thread_shows_edited_root
     within("[aria-label='Thread']") do
-      assert_selector "[data-message-id='#{@root.id}']", text: "Release checklist, v2", wait: 15
-      within("[data-message-id='#{@root.id}']") { assert_text "(edited)" }
+      assert_selector "[data-thread-root] [data-message-id='#{@root.id}']", text: "Release checklist, v2", wait: 15
+      within("[data-thread-root]") { assert_text "(edited)" }
       assert_selector "[data-message-id='#{@reply.id}']", text: "Tag the build"
     end
   end
@@ -64,7 +64,7 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
     open_thread
     MessageDeletionService.delete(message: @root, user: @author, organization: @organization)
     within("[aria-label='Thread']") do
-      assert_selector "[data-message-id='#{@root.id}']", text: "This message was deleted", wait: 15
+      assert_selector "[data-thread-root] [data-message-id='#{@root.id}']", text: "This message was deleted", wait: 15
       assert_no_text "Release checklist"
       assert_selector "[data-message-id='#{@reply.id}']", text: "Tag the build"
     end
