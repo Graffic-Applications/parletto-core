@@ -34,6 +34,7 @@ import { LoadingSpinner } from "../ui";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
+import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
 import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
 import {
@@ -192,6 +193,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead, markUnread } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
+    // The list is only rendered once there are messages to show
+    useKeepAtBottom(containerRef, !loading && messages.length > 0);
     // The log mounts with its first page already in it, so only messages
     // added afterwards are announced; older pages are kept quiet
     const ariaLive = useLogLive(loadingOlder);
