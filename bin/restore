@@ -5,12 +5,13 @@
 # Anything written since the backup is lost. Uploads added since then stay in the
 # volume, but nothing links to them.
 #
-# Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS
+# Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS[.tar.gz]
+#   A directory from bin/backup or an archive from bin/backup --archive.
 #   --yes        don't ask for confirmation (needed when not run from a terminal)
 #   --no-start   leave the app stopped, e.g. to switch back to an older image first
 set -euo pipefail
 
-usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS" >&2; exit 2; }
+usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS[.tar.gz]" >&2; exit 2; }
 fail() { echo "restore: $*" >&2; exit 1; }
 
 yes=""
@@ -30,9 +31,25 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$source_dir" ] || usage
+backup_name="$source_dir"
+
+# An archive from bin/backup --archive holds one <stamp>/ directory: unpack it
+# next to itself and restore that.
+case "$source_dir" in
+  *.tar.gz)
+    [ -f "$source_dir" ] || fail "$source_dir is not a file"
+    unpacked="$(mktemp -d "$(dirname "$source_dir")/.restore.XXXXXX")"
+    trap 'rm -rf "$unpacked"' EXIT
+    tar -C "$unpacked" -xzf "$source_dir" || fail "could not unpack $source_dir"
+    inner="$(basename "$source_dir" .tar.gz)"
+    [ -d "$unpacked/$inner" ] || fail "$source_dir does not look like a backup from bin/backup: it has no $inner/ directory"
+    source_dir="$unpacked/$inner"
+    ;;
+esac
 
 [ -d "$source_dir" ] || fail "$source_dir is not a directory"
 source_dir="$(cd "$source_dir" && pwd)"
+[ -n "${unpacked:-}" ] || backup_name="$source_dir"
 [ -f "$source_dir/production.sqlite3" ] \
   || fail "$source_dir does not look like a backup from bin/backup: it has no production.sqlite3"
 for db in "$source_dir"/*.sqlite3; do
@@ -47,7 +64,7 @@ cd "$(dirname "$0")/.."
 if [ -z "$yes" ]; then
   [ -t 0 ] || fail "not a terminal; pass --yes to restore without asking"
   echo "This stops Parletto and replaces its databases with the backup in"
-  echo "  $source_dir"
+  echo "  $backup_name"
   echo "Anything written since that backup is lost."
   read -r -p "Type 'restore' to continue: " answer
   [ "$answer" = "restore" ] || fail "cancelled"
@@ -67,10 +84,10 @@ docker compose cp "$source_dir/." "web:$storage/"
 docker compose run --rm --no-deps --user root web chown -R rails:rails "$storage"
 
 if [ -z "$start" ]; then
-  echo "Restored $source_dir. The app is stopped; start it with 'docker compose up -d'."
+  echo "Restored $backup_name. The app is stopped; start it with 'docker compose up -d'."
   exit 0
 fi
 
 echo "Starting the app"
 docker compose up -d --wait web
-echo "Restored $source_dir and the app is up."
+echo "Restored $backup_name and the app is up."
