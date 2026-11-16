@@ -16,6 +16,9 @@ FileUtils.chdir APP_ROOT do
   system("bundle check") || system!("bundle install")
   system! File.exist?("package-lock.json") ? "npm ci" : "npm install"
 
+  puts "\n== Building Tailwind CSS =="
+  system! "bin/rails tailwindcss:build"
+
   # puts "\n== Copying sample files =="
   # unless File.exist?("config/database.yml")
   #   FileUtils.cp "config/database.yml.sample", "config/database.yml"

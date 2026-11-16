@@ -27,6 +27,6 @@ Browser console errors, `log/development.log` or `docker logs` output, if releva
 **Environment**
 
 - How you run Parletto: `bin/dev`, Docker Compose, `docker run`, other
-- Parletto version or commit (`git rev-parse --short HEAD`):
+- Parletto version (Settings shows it at the bottom of the sidebar, and `bin/rails parletto:doctor` prints it) or, on v0.1.2 or older, the release tag or commit (`git rev-parse --short HEAD`):
 - Browser and OS:
 - File storage: local disk or Cloudflare R2
