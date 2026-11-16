@@ -5,6 +5,7 @@ import {
   findToolbar,
   replaceIconsInToolbar,
   removeUnwantedButtons,
+  placeAttachButtonAfterLink,
   hideDefaultLinkDialog,
   injectSendButton,
   insertActionsSlot,
@@ -93,6 +94,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       });
 
       removeUnwantedButtons(toolbar);
+      placeAttachButtonAfterLink(toolbar);
       hideDefaultLinkDialog(toolbar);
       if (sendButtonTemplateSelector) {
         injectSendButton(editor, toolbar, sendButtonTemplateSelector);
