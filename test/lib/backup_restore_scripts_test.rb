@@ -179,6 +179,7 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
 
     output, status = run_script("bin/restore", "--yes", archive)
     assert status.success?, output
+    assert_match(/^Restored #{Regexp.escape(archive)} and the app is up\.$/, output)
     assert_equal "hello", sqlite("#{@root}/storage/production.sqlite3", "select group_concat(body) from messages;")
     assert_equal "uploaded file", File.read("#{@root}/storage/ab/cd/abcd1234")
     assert_equal "running", File.read("#{@root}/state").strip

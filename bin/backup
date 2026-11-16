@@ -92,7 +92,8 @@ docker compose exec -T web tar -C "$storage" --exclude '*.sqlite3*' -cf - . | ta
 mv "$partial" "$dest"
 if [ -n "$archive" ]; then
   # The archive holds the one <stamp>/ directory, so it unpacks to a plain backup.
-  tar -C "$backup_root" -czf "$dest.tar.gz.partial" "$stamp"
+  # COPYFILE_DISABLE keeps macOS tar from adding ._ files for extended attributes.
+  COPYFILE_DISABLE=1 tar -C "$backup_root" -czf "$dest.tar.gz.partial" "$stamp"
   mv "$dest.tar.gz.partial" "$dest.tar.gz"
   rm -rf "$dest"
   dest="$dest.tar.gz"
