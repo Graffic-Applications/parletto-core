@@ -132,6 +132,13 @@ Some of the hardening is not shell-only, because browsers had the same gaps:
   closes the panel. It used to stay open on the channel's URL.
 - **Sign-in replaces its history entry**, so back from the first page
   doesn't show the sign-in form to a signed-in user.
+- **The keyboard doesn't cover the newest message** (PCORE-447). When the
+  on-screen keyboard opens, the viewport shrinks and the message list (and
+  the thread's reply list) gets shorter, but its scroll offset stays, so
+  the newest message slid under the composer. `useKeepAtBottom` watches the
+  list with a ResizeObserver: if it gets shorter while it was within 8 px of
+  the end, it scrolls back to the end. A list scrolled up into the history
+  keeps its place.
 
 There is no in-app "install this app" prompt to hide: the PWA install offer
 comes from the browser itself, and neither web view shows it.
@@ -210,6 +217,7 @@ Not run:
   the Xcode project. That shows the code compiles and runs. It does not
   prove the `.xcodeproj` builds as committed: the new Swift files were added
   to `project.pbxproj` by hand.
+  (PCORE-447 built it with `xcodebuild`, unchanged.)
 - On iOS the native photo picker sheet was not driven: there is no tap
   automation for the simulator here. Attach was tested by inserting a file
   into the editor.
@@ -301,6 +309,55 @@ the server's (or proxy's) page.
   scripted navigation to the 503 page shows the server-error page. Try
   again and the offline page were not driven on iOS (no tap automation,
   and the simulator's network can't be switched off).
+
+## What was verified in PCORE-447
+
+The committed Xcode project builds as is. On the build machine (Xcode 27.0,
+build 27A266a; `xcodebuild -checkFirstLaunchStatus` exits 0), from
+`mobile/` after `npm ci`:
+
+```sh
+npx cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App \
+  -sdk iphonesimulator -configuration Debug build
+```
+
+`cap sync` changed nothing, and the build printed `** BUILD SUCCEEDED **`
+in about 70 s, signed "Sign to Run Locally", with no errors and only
+Xcode's AppIntents metadata warning. The hand-edited `project.pbxproj` and
+the `CapApp-SPM/Package.swift` from `cap sync` needed no fixes. The one new
+file is the Swift package pins (`Package.resolved`, capacitor-swift-pm
+8.6.2), now committed.
+
+That `App.app`, installed with `simctl`, against a local dev server
+(`bin/rails server -b 0.0.0.0 -p 3447`). The pages were driven through
+`ios_webkit_debug_proxy` (form fills, `requestSubmit()`, `click()`), since
+the simulator can't be tapped here:
+
+- iOS 18.5 (iPhone 16 Pro): the connect page connects to
+  `http://127.0.0.1:3447`. Signing in as Alice, opening General and sending
+  a message with a link works (the server stores it). Clicking the link
+  opens SFSafariViewController (Done, example.com) over the channel. After
+  terminating and relaunching, the app opens the organization still signed
+  in. With the server stopped, a cold start shows "Can't reach
+  127.0.0.1:3447". With the server back, Try again loads the organization,
+  still signed in. That Try again path wasn't run on iOS in PCORE-457.
+- iOS 17.5 (iPhone 15 Pro): connect, sign in as Bob, send a message,
+  terminate, relaunch, still signed in.
+- Keyboard fix in WebKit: in General, scrolled to the end, the list was
+  made 336 pt shorter (what the keyboard took in PCORE-444). It stayed at
+  the end (`scrollHeight - clientHeight - scrollTop` = 0). Scrolled up to
+  400, it stayed at 400.
+
+Not driven:
+
+- **The native photo picker sheet.** WebKit opens a file picker only on a
+  real touch, and a scripted click on Attach Files (even with
+  `emulateUserGesture`) opens nothing.
+- **The real keyboard.** It needs a tap, or the swizzled test build from
+  PCORE-444, so the keyboard fix was checked by shrinking the list instead.
+- **The "You're offline" variant of the error page.** The simulator's
+  network can't be switched off. The "Can't reach" variant is the same page.
+- Tapping Done in the Safari sheet.
 
 ## Follow-ups (epic PARLETTO-5)
 

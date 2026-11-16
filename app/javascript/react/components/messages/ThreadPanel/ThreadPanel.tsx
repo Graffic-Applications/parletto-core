@@ -19,6 +19,7 @@ import { useMessages, useNotificationHandlers } from "../../../lib/hooks";
 import { useThreadPanelResize } from "../../../lib/hooks/useThreadPanelResize";
 import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
 import { useCloseOnBack } from "../../../lib/hooks/useCloseOnBack";
+import { useKeepAtBottom } from "../../../lib/hooks/useKeepAtBottom";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
@@ -70,6 +71,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   }>();
   const panelRef = useRef<HTMLDivElement>(null);
   const repliesContainerRef = useRef<HTMLDivElement>(null);
+  useKeepAtBottom(repliesContainerRef);
   const formRef = useRef<HTMLFormElement>(null);
   const {
     messages: replies,
