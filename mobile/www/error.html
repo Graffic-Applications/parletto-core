@@ -72,32 +72,66 @@
   </head>
   <body>
     <main>
-      <h1>Can't reach <span id="server">the server</span></h1>
-      <p>Check your connection, or that the server address is right.</p>
-      <a class="button" href="parletto-shell://retry">Try again</a>
+      <h1 id="title">Can't reach <span class="server">the server</span></h1>
+      <p id="detail">Check your connection, or that the server address is right.</p>
+      <a class="button" id="retry" href="parletto-shell://retry">Try again</a>
       <a class="secondary" href="parletto-shell://change-server">Change server</a>
     </main>
     <script>
-      // Names the server it couldn't reach. Android calls this with the
-      // server once the page has loaded (ServerWebViewClient; there is no
-      // bridge here); on iOS the bridge knows it.
-      function showServer(server) {
-        function show(url) {
-          try {
-            var host = new URL(url).host;
-            if (host) document.getElementById("server").textContent = host;
-          } catch (e) {}
+      // What went wrong: the device is offline, the server answered with an
+      // error (status, a 5xx), or it couldn't be reached at all. url is the
+      // page that failed, which Try again loads again. Android calls
+      // showError once the page has loaded (ServerWebViewClient: there is no
+      // bridge here, and Capacitor serves this page only at exactly its URL);
+      // iOS passes status and url in the query and the bridge knows the
+      // server.
+      var failed = { server: null, status: 0, url: null };
+
+      function render() {
+        var host = "the server";
+        try {
+          if (failed.server) host = new URL(failed.server).host || host;
+        } catch (e) {}
+        var title = document.getElementById("title");
+        var detail = document.getElementById("detail");
+        if (!navigator.onLine) {
+          title.textContent = "You're offline";
+          detail.textContent = "Parletto will try again when you're back online.";
+        } else if (failed.status >= 500) {
+          title.textContent = host + " is having trouble";
+          detail.textContent = "The server answered with an error (" + failed.status +
+            "). It may be restarting: try again in a moment.";
+        } else {
+          title.textContent = "Can't reach " + host;
+          detail.textContent = "Check your connection, or that the server address is right.";
         }
-        var cap = window.Capacitor;
-        if (server) {
-          show(server);
-        } else if (cap && cap.nativePromise) {
-          cap.nativePromise("ParlettoServer", "get", {}).then(function (result) {
-            show(result.url || result.defaultUrl);
-          }).catch(function () {});
-        }
+        document.getElementById("retry").href = "parletto-shell://retry" +
+          (failed.url ? "?url=" + encodeURIComponent(failed.url) : "");
       }
-      showServer();
+
+      function showError(server, status, url) {
+        if (server) failed.server = server;
+        if (status) failed.status = status;
+        if (url) failed.url = url;
+        render();
+      }
+
+      var query = new URLSearchParams(location.search);
+      failed.status = parseInt(query.get("status"), 10) || 0;
+      failed.url = query.get("url");
+      render();
+      var cap = window.Capacitor;
+      if (cap && cap.nativePromise) {
+        cap.nativePromise("ParlettoServer", "get", {}).then(function (result) {
+          showError(result.url || result.defaultUrl);
+        }).catch(function () {});
+      }
+
+      // Back online: try again by itself
+      window.addEventListener("online", function () {
+        location.href = document.getElementById("retry").href;
+      });
+      window.addEventListener("offline", render);
     </script>
   </body>
 </html>

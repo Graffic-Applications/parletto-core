@@ -3,6 +3,7 @@ package com.parletto.app;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -23,10 +24,16 @@ import org.json.JSONObject;
  *   server down behind its proxy, or failing) get the bundled page. For
  *   other statuses this skips WebViewListener.onReceivedHttpError (Bridge
  *   keeps its listeners package-private); no plugin the shell ships uses it.
+ *   The page is told what failed: the status of a 5xx and the URL, which
+ *   its Try again loads again. That is for any main-frame navigation, the
+ *   first load or a later one.
  */
 class ServerWebViewClient extends BridgeWebViewClient {
 
     private final Bridge bridge;
+    /** The main-frame load the error page stands for: its URL, and the status of a 5xx (else 0). */
+    private String failedUrl;
+    private int failedStatus;
 
     ServerWebViewClient(Bridge bridge) {
         super(bridge);
@@ -45,21 +52,37 @@ class ServerWebViewClient extends BridgeWebViewClient {
 
     @Override
     public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-        if (errorResponse.getStatusCode() >= 500) super.onReceivedHttpError(view, request, errorResponse);
+        if (errorResponse.getStatusCode() < 500) return;
+        if (request.isForMainFrame()) {
+            failedUrl = request.getUrl().toString();
+            failedStatus = errorResponse.getStatusCode();
+        }
+        super.onReceivedHttpError(view, request, errorResponse);
+    }
+
+    @Override
+    public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+        if (request.isForMainFrame()) {
+            failedUrl = request.getUrl().toString();
+            failedStatus = 0;
+        }
+        super.onReceivedError(view, request, error);
     }
 
     /**
-     * The bundled error page names the server it couldn't reach. It can't
+     * The bundled error page names the server and says what failed. It can't
      * ask: it has no bridge, and Capacitor serves it only at exactly its URL,
-     * so not with the server in a query or fragment either.
+     * so not with these in a query or fragment either.
      */
     @Override
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
+        if (!url.equals(bridge.getErrorUrl())) return;
         String server = ServerSettings.origin(bridge.getServerUrl());
-        if (server == null || !url.equals(bridge.getErrorUrl())) return;
+        String failed = ServerSettings.origin(failedUrl) != null ? failedUrl : null;
         view.evaluateJavascript(
-            "showServer(" + JSONObject.quote(server) + ")",
+            "showError(" + (server == null ? "null" : JSONObject.quote(server)) + ", " + failedStatus + ", " +
+                (failed == null ? "null" : JSONObject.quote(failed)) + ")",
             null
         );
     }

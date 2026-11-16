@@ -32,6 +32,12 @@ final class ServerSettings {
     /** Set while the activity is recreated for a new server choice. */
     static boolean restarting = false;
 
+    /**
+     * Set by the error page's Try again: the path (and query) on the server
+     * of the page that failed, where the next bridge starts.
+     */
+    static String retryPath = null;
+
     private ServerSettings() {}
 
     static String savedUrl(Context context) {
@@ -59,6 +65,8 @@ final class ServerSettings {
     static CapConfig buildConfig(Context context) {
         boolean showConnect = showConnectPage;
         showConnectPage = false;
+        String startPath = retryPath;
+        retryPath = null;
         if (showConnect) return null;
 
         try {
@@ -72,6 +80,7 @@ final class ServerSettings {
             // open in a Custom Tab (ServerWebViewClient).
             JSONObject server = json.optJSONObject("server") == null ? new JSONObject() : json.getJSONObject("server");
             server.put("url", url);
+            if (startPath != null) server.put("appStartPath", startPath);
             json.put("server", server);
 
             File dir = new File(context.getFilesDir(), "parletto-config");
