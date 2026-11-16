@@ -10,11 +10,13 @@ export const messagesService = {
 
   // The messages after afterId, oldest first: what was posted while the
   // cable was down. With changes, also the messages from changedFromId to
-  // afterId edited or deleted at or after changedSince (a synced_at)
+  // afterId edited or deleted at or after changedSince (a synced_at). limit
+  // caps the page (the server's page size by default)
   after: (
     channelId: number,
     afterId: number,
-    changes?: { changedSince: string; changedFromId: number }
+    changes?: { changedSince: string; changedFromId: number },
+    limit?: number
   ) =>
     api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {
       after_id: afterId,
@@ -22,6 +24,7 @@ export const messagesService = {
         changed_since: changes.changedSince,
         changed_from_id: changes.changedFromId,
       }),
+      ...(limit !== undefined && { limit }),
     }),
 
   // The page of history around one message, for message links
@@ -51,16 +54,31 @@ export const messagesService = {
 
   // The newest page of a thread's replies, the page before beforeId, or (for
   // a message link) everything from just before the reply `around` onwards.
-  // afterId: the replies after that one, oldest first
+  // afterId: the replies after that one, oldest first; with changes, also
+  // the replies from changedFromId to afterId edited or deleted at or after
+  // changedSince (a synced_at), as in after
   thread: (
     channelId: number,
     messageId: number,
-    options: { beforeId?: number; around?: number; afterId?: number } = {}
+    options: {
+      beforeId?: number;
+      around?: number;
+      afterId?: number;
+      changes?: { changedSince: string; changedFromId: number };
+      limit?: number;
+    } = {}
   ) =>
     api.get<ThreadResponse>(
       `/api/v1/channels/${channelId}/messages/${messageId}/thread`,
       options.afterId !== undefined
-        ? { after_id: options.afterId }
+        ? {
+            after_id: options.afterId,
+            ...(options.changes && {
+              changed_since: options.changes.changedSince,
+              changed_from_id: options.changes.changedFromId,
+            }),
+            ...(options.limit !== undefined && { limit: options.limit }),
+          }
         : options.beforeId !== undefined
           ? { before_id: options.beforeId }
           : options.around !== undefined

@@ -37,6 +37,8 @@ interface ThreadPanelProps {
   // Older replies remain before oldestReplyId (the thread loads newest first)
   hasMoreReplies?: boolean;
   oldestReplyId?: number | null;
+  // The server's time before it read the replies (the thread's synced_at)
+  syncedAt?: string;
   currentUserId?: number;
   currentUserPhotoUrl?: string;
   organizationId: number;
@@ -54,6 +56,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   replies: initialReplies,
   hasMoreReplies = false,
   oldestReplyId = null,
+  syncedAt,
   currentUserId,
   currentUserPhotoUrl,
   organizationId,
@@ -105,6 +108,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const newerRequestRef = useRef(0);
   const newerFetchingRef = useRef(false);
   const newerPendingRef = useRef(false);
+  // A reconnect asked for a catch-up of edits and deletes too
+  const catchUpPendingRef = useRef(false);
+  // Edits and deletes of the loaded replies are at or after this; only the
+  // thread's first read and a full catch-up move it
+  const syncedAtRef = useRef(syncedAt);
+  const repliesRef = useRef(replies);
+  repliesRef.current = replies;
 
   // useMessages only reads initialMessages on mount; when another thread is
   // opened into this panel, replace the replies with the new thread's
@@ -118,7 +128,20 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     newerRequestRef.current++;
     newerFetchingRef.current = false;
     newerPendingRef.current = false;
-  }, [initialReplies, hasMoreReplies, oldestReplyId, setReplies]);
+    catchUpPendingRef.current = false;
+    syncedAtRef.current = syncedAt;
+  }, [initialReplies, hasMoreReplies, oldestReplyId, syncedAt, setReplies]);
+
+  // Replies edited or deleted since they loaded, as they are now: a deleted
+  // one becomes its tombstone, as in the channel
+  const applyChanged = useCallback(
+    (changed: Message[] | undefined) => {
+      if (!changed || changed.length === 0) return;
+      const byId = new Map(changed.map((m) => [m.id, m]));
+      setReplies((prev) => prev.map((m) => byId.get(m.id) ?? m));
+    },
+    [setReplies]
+  );
 
   // A reply in this thread. The notification doesn't carry the
   // message, so fetch the replies after the newest one here. One fetch at a
@@ -134,12 +157,49 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       let more = true;
       while (more) {
         newerPendingRef.current = false;
+        // After a reconnect, also the edits and deletes of the loaded
+        // replies made while the cable was down
+        const changedSince = catchUpPendingRef.current
+          ? syncedAtRef.current
+          : undefined;
+        catchUpPendingRef.current = false;
+        const loaded = repliesRef.current;
+        const changes =
+          changedSince && loaded.length > 0
+            ? {
+                changedSince,
+                changedFromId: loaded.reduce(
+                  (min, m) => Math.min(min, m.id),
+                  newestIdRef.current
+                ),
+              }
+            : undefined;
         const response = await messagesService.thread(
           channelId,
           rootMessage.id,
-          { afterId: newestIdRef.current }
+          { afterId: newestIdRef.current, changes }
         );
         if (requestId !== newerRequestRef.current) return;
+        if (response.root_message?.deleted) setRootDeleted(true);
+        if (changes && response.changed_has_more) {
+          // More of them than one read returns: load the newest page
+          // again, as the channel does
+          const page = await messagesService.thread(channelId, rootMessage.id);
+          if (requestId !== newerRequestRef.current) return;
+          olderRequestRef.current++;
+          setLoadingOlder(false);
+          setReplies(page.replies);
+          setHasMore(page.has_more);
+          setOldestId(page.oldest_id);
+          newestIdRef.current = newestReplyId(page.replies, rootMessage.id);
+          syncedAtRef.current = page.synced_at;
+          more = newerPendingRef.current;
+          continue;
+        }
+        if (changes) {
+          if (response.synced_at) syncedAtRef.current = response.synced_at;
+          applyChanged(response.changed);
+        }
         if (response.newest_id) newestIdRef.current = response.newest_id;
         setReplies((prev) => {
           const seen = new Set(prev.map((m) => m.id));
@@ -156,7 +216,35 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         newerFetchingRef.current = false;
       }
     }
-  }, [channelId, rootMessage.id, setReplies]);
+  }, [channelId, rootMessage.id, setReplies, applyChanged]);
+
+  // Another person (or you elsewhere) edited or deleted a loaded reply. The
+  // notification doesn't carry the reply, so read just its id range.
+  const loadChangedReply = useCallback(
+    async (replyId: number) => {
+      const changedSince = syncedAtRef.current;
+      if (!changedSince || !repliesRef.current.some((m) => m.id === replyId)) {
+        return;
+      }
+      const requestId = newerRequestRef.current;
+      try {
+        const response = await messagesService.thread(
+          channelId,
+          rootMessage.id,
+          {
+            afterId: replyId,
+            changes: { changedSince, changedFromId: replyId },
+            limit: 1,
+          }
+        );
+        if (requestId !== newerRequestRef.current) return;
+        applyChanged(response.changed);
+      } catch (error) {
+        console.error("Failed to load the changed reply:", error);
+      }
+    },
+    [channelId, rootMessage.id, applyChanged]
+  );
 
   const loadOlderReplies = useCallback(async () => {
     if (!oldestId || loadingOlder) return;
@@ -285,10 +373,21 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         setRootDeleted(true);
       }
 
+      if (
+        (data.type === "message_edit" || data.type === "message_delete") &&
+        data.channel_id === channelId &&
+        data.message_id &&
+        data.message_id !== rootMessage.id
+      ) {
+        loadChangedReply(data.message_id);
+      }
+
       // Everyone with the thread open gets one of these for a reply in it,
       // from a person or a bot, whether they wrote in the thread or not.
-      // After the cable reconnects, fetch the replies posted while it was down.
+      // After the cable reconnects, fetch the replies posted while it was
+      // down, and the edits and deletes made meanwhile.
       if (data.type === "reconnected") {
+        catchUpPendingRef.current = true;
         loadNewerReplies();
       } else if (
         (data.type === "thread_reply" ||
@@ -324,6 +423,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       handleLinkPreview,
       setReplies,
       loadNewerReplies,
+      loadChangedReply,
     ]
   );
 
