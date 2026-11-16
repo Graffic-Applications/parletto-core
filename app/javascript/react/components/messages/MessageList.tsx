@@ -100,6 +100,7 @@ interface ThreadPanelState {
   replies: MessageType[];
   hasMoreReplies: boolean;
   oldestReplyId: number | null;
+  syncedAt?: string;
 }
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
@@ -327,6 +328,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             replies: response.replies,
             hasMoreReplies: response.has_more,
             oldestReplyId: response.oldest_id,
+            syncedAt: response.synced_at,
           });
         }
       } catch (error) {
@@ -817,6 +819,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               replies={threadPanelState.replies}
               hasMoreReplies={threadPanelState.hasMoreReplies}
               oldestReplyId={threadPanelState.oldestReplyId}
+              syncedAt={threadPanelState.syncedAt}
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}

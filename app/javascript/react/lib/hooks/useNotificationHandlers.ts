@@ -26,7 +26,8 @@ export const useNotificationHandlers = <T extends Message>({
   shouldProcess,
 }: UseNotificationHandlersOptions<T>) => {
   /**
-   * Handle message edit notifications by reloading the message from the API
+   * Handle message edit notifications by reloading the message from the API:
+   * the one message from that id on, so an older loaded message is found too
    */
   const handleMessageEdit = useCallback(
     (data: NotificationData) => {
@@ -37,7 +38,7 @@ export const useNotificationHandlers = <T extends Message>({
         (!shouldProcess || shouldProcess(data))
       ) {
         messagesService
-          .index(channelId)
+          .after(channelId, data.message_id - 1, undefined, 1)
           .then((response) => {
             if (response.messages) {
               const updatedMessage = response.messages.find(
@@ -64,7 +65,8 @@ export const useNotificationHandlers = <T extends Message>({
   );
 
   /**
-   * Handle message delete notifications by reloading the message from the API
+   * Handle message delete notifications by reloading the message from the API,
+   * as for an edit
    */
   const handleMessageDelete = useCallback(
     (data: NotificationData) => {
@@ -75,7 +77,7 @@ export const useNotificationHandlers = <T extends Message>({
         (!shouldProcess || shouldProcess(data))
       ) {
         messagesService
-          .index(channelId)
+          .after(channelId, data.message_id - 1, undefined, 1)
           .then((response) => {
             if (response.messages) {
               const updatedMessage = response.messages.find(
