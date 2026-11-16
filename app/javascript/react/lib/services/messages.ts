@@ -9,10 +9,19 @@ export const messagesService = {
     ),
 
   // The messages after afterId, oldest first: what was posted while the
-  // cable was down
-  after: (channelId: number, afterId: number) =>
+  // cable was down. With changes, also the messages from changedFromId to
+  // afterId edited or deleted at or after changedSince (a synced_at)
+  after: (
+    channelId: number,
+    afterId: number,
+    changes?: { changedSince: string; changedFromId: number }
+  ) =>
     api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {
       after_id: afterId,
+      ...(changes && {
+        changed_since: changes.changedSince,
+        changed_from_id: changes.changedFromId,
+      }),
     }),
 
   // The page of history around one message, for message links

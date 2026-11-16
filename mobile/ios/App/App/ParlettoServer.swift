@@ -54,7 +54,8 @@ class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(ParlettoServerPlugin())
         if let webView = webView, let capacitorDelegate = webView.navigationDelegate {
-            downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self)
+            downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self,
+                                              errorPageURL: bridge?.config.errorPathURL)
             webView.navigationDelegate = downloadHandler
         }
     }
@@ -97,9 +98,11 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// parletto-shell://connect?url=…, ://retry and ://change-server, from
-    /// the bundled pages and the web app's sign-in page. They are navigations
-    /// rather than plugin calls so they work without the JS bridge.
+    /// parletto-shell://connect?url=…, ://retry[?url=…] and ://change-server,
+    /// from the bundled pages and the web app's sign-in page. They are
+    /// navigations rather than plugin calls so they work without the JS
+    /// bridge. Retry with the URL of the page that failed loads it again,
+    /// when it is on the server.
     @objc override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
         guard let url = navigationAction.request.url else { return nil }
         if url.scheme != "parletto-shell" { return shouldOverrideWebLoad(navigationAction, url: url) }
@@ -113,7 +116,14 @@ public class ParlettoServerPlugin: CAPPlugin, CAPBridgedPlugin {
         case "change-server":
             ServerSettings.showConnectPage = true
         case "retry":
-            break
+            let param = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "url" })?.value
+            if let failed = param.flatMap(URL.init(string:)), let bridge = bridge,
+               ServerSettings.origin(of: failed.absoluteString) != nil,
+               ServerSettings.origin(of: failed.absoluteString) == ServerSettings.origin(of: bridge.config.serverURL.absoluteString) {
+                DispatchQueue.main.async { bridge.webView?.load(URLRequest(url: failed)) }
+                return true
+            }
         default:
             return true
         }

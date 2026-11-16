@@ -42,8 +42,9 @@ public class ParlettoServerPlugin extends Plugin {
     }
 
     /**
-     * parletto-shell://connect?url=…, ://retry and ://change-server, from the
-     * bundled pages and the web app's sign-in page. They are navigations
+     * parletto-shell://connect?url=…, ://retry[?url=…] and ://change-server,
+     * from the bundled pages and the web app's sign-in page. Retry with the
+     * URL of the page that failed starts there, when it is on the server. They are navigations
      * rather than plugin calls so they work without the JS bridge, which
      * Android only injects into the server's origin (not the error page).
      */
@@ -62,6 +63,12 @@ public class ParlettoServerPlugin extends Plugin {
                 ServerSettings.showConnectPage = true;
                 break;
             case "retry":
+                Uri failed = url.getQueryParameter("url") == null ? null : Uri.parse(url.getQueryParameter("url"));
+                String server = ServerSettings.origin(getBridge().getServerUrl());
+                if (failed != null && server != null && server.equals(ServerSettings.origin(failed.toString()))) {
+                    String path = failed.getEncodedPath() == null ? "/" : failed.getEncodedPath();
+                    ServerSettings.retryPath = failed.getEncodedQuery() == null ? path : path + "?" + failed.getEncodedQuery();
+                }
                 break;
             default:
                 return true;
