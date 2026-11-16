@@ -549,6 +549,12 @@ export interface MessagesResponse {
   has_newer?: boolean;
   target_id?: number;
   target_thread_root_id?: number | null;
+  // The server's time before its read; changed_since of a later catch-up
+  synced_at?: string;
+  // Only for an after_id request with changed_since: loaded messages edited
+  // or deleted since
+  changed?: Message[];
+  changed_has_more?: boolean;
 }
 
 export interface ThreadResponse {

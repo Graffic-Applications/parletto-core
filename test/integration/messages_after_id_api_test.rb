@@ -170,13 +170,13 @@ class MessagesAfterIdApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     assert_equal messages.last(PAGE).map(&:id), ids
     assert body["has_more"]
-    assert_equal %w[has_more messages oldest_id success], body.keys.sort
+    assert_equal %w[has_more messages oldest_id success synced_at], body.keys.sort
 
     get messages_path, params: { before_id: body["oldest_id"] }, headers: auth, as: :json
     body = response.parsed_body
     assert_equal messages.first(5).map(&:id), ids
     assert_not body["has_more"]
-    assert_equal %w[has_more messages oldest_id success], body.keys.sort
+    assert_equal %w[has_more messages oldest_id success synced_at], body.keys.sort
   end
 
   test "works for a member with a session" do

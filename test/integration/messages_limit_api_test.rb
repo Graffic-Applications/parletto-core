@@ -121,7 +121,7 @@ class MessagesLimitApiTest < ActionDispatch::IntegrationTest
     assert_equal messages.last(5).map(&:id), ids
     assert body["has_more"]
     assert_equal messages[7].id, body["oldest_id"]
-    assert_equal %w[has_more messages oldest_id success], body.keys.sort
+    assert_equal %w[has_more messages oldest_id success synced_at], body.keys.sort
 
     get messages_path, params: { before_id: body["oldest_id"], limit: 5 }, headers: auth, as: :json
     body = response.parsed_body

@@ -38,6 +38,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- So the web view's navigator.onLine and online event follow the network:
+         the error page says "You're offline" and tries again when it is back -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lets the file chooser offer "take a photo or video" for attachments -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Native push (PCORE-445): Android 13+ asks before showing notifications -->

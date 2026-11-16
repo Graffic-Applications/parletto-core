@@ -152,6 +152,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const loadedChannelRef = useRef<number | undefined>(undefined);
     const jumpToLatestRef = useRef<() => void>(() => {});
     const catchUpRef = useRef<() => void>(() => {});
+    // The server's time before its read of the loaded messages: a change
+    // missed while the cable was down is at or after it
+    const syncedAtRef = useRef<string | undefined>(undefined);
     const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
       null,
     );
@@ -409,6 +412,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           } else {
             // Initial load
             setMessages(response.messages);
+            syncedAtRef.current = response.synced_at;
           }
           setHasMore(response.has_more);
           if (response.oldest_id) {
@@ -438,6 +442,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
           setMessages(response.messages);
+          syncedAtRef.current = response.synced_at;
           setHasMore(response.has_more);
           setOldestId(response.oldest_id);
           setHasNewer(!!response.has_newer);
@@ -471,6 +476,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setPositioned(false);
       setLoading(true);
       setMessages([]);
+      syncedAtRef.current = undefined;
       setHasMore(true);
       setOldestId(undefined);
       setHasNewer(false);
@@ -489,29 +495,54 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     };
     jumpToLatestRef.current = jumpToLatest;
 
-    // The cable reconnected: add the messages posted while it was down. More
-    // than a page of them loads the newest page instead, as a gap would be
-    // left otherwise. Away from the newest page, "Jump to latest" stays.
+    // The cable reconnected: add the messages posted while it was down, and
+    // apply the edits and deletes made meanwhile to the loaded ones. More
+    // than a page of either loads the newest page instead, as a gap would be
+    // left otherwise. Away from the newest page, "Jump to latest" stays and
+    // only the loaded messages are updated.
     const catchUp = async () => {
-      if (loading || hasNewerRef.current) return;
+      if (loading) return;
       const requestId = loadRequestRef.current;
+      const awayFromNewest = hasNewerRef.current;
       const newestId = messages.reduce((max, m) => Math.max(max, m.id), 0);
+      const oldestLoadedId = messages.reduce(
+        (min, m) => Math.min(min, m.id),
+        newestId,
+      );
+      const changedSince = syncedAtRef.current;
+      if (awayFromNewest && !changedSince) return;
       try {
-        const response = await messagesService.after(channelId, newestId);
+        const response = await messagesService.after(
+          channelId,
+          newestId,
+          changedSince
+            ? { changedSince, changedFromId: oldestLoadedId }
+            : undefined,
+        );
         if (requestId !== loadRequestRef.current) return;
-        if (response.has_more) {
+        if (!awayFromNewest && (response.has_more || response.changed_has_more)) {
           reload();
           return;
         }
-        const missed = response.messages ?? [];
-        if (missed.length === 0) return;
+        if (response.synced_at) syncedAtRef.current = response.synced_at;
+        const changed = new Map(
+          (response.changed ?? []).map((m) => [m.id, m]),
+        );
+        const missed = awayFromNewest ? [] : (response.messages ?? []);
+        if (missed.length === 0 && changed.size === 0) return;
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id));
           const added = missed.filter((m) => !seen.has(m.id));
-          return added.length === 0 ? prev : [...prev, ...added];
+          const updated =
+            changed.size === 0
+              ? prev
+              : prev.map((m) => changed.get(m.id) ?? m);
+          return added.length === 0 ? updated : [...updated, ...added];
         });
-        scrollDelayed(100);
-        markAsRead(channelId);
+        if (missed.length > 0) {
+          scrollDelayed(100);
+          markAsRead(channelId);
+        }
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {
           console.error("Failed to load missed messages:", error);
