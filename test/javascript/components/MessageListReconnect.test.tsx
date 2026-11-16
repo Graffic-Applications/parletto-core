@@ -2,6 +2,8 @@
  * After the cable reconnects (the app was in the background, the network
  * dropped), the open channel fetches the messages posted meanwhile
  * (after_id its newest), or the newest page when more than a page was missed.
+ * With the synced_at of its read, the same request brings the loaded
+ * messages edited or deleted meanwhile (changed), which replace them.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -68,7 +70,9 @@ jest.mock("react-intersection-observer", () => ({
 
 jest.mock("../../../app/javascript/react/components/messages/Message", () => ({
   Message: ({ message }: { message: Message }) => (
-    <div data-message-id={message.id} />
+    <div data-message-id={message.id}>
+      {message.deleted ? "deleted" : message.content}
+    </div>
   ),
 }));
 
@@ -136,7 +140,8 @@ describe("MessageList after a reconnect", () => {
 
     await reconnect();
 
-    expect(after).toHaveBeenCalledWith(1, 60);
+    // No synced_at in that read: new messages only
+    expect(after).toHaveBeenCalledWith(1, 60, undefined);
     expect(ids()).toEqual(range(41, 62));
     expect(mockMarkAsRead).toHaveBeenCalledWith(1);
   });
@@ -167,5 +172,93 @@ describe("MessageList after a reconnect", () => {
 
     expect(index).toHaveBeenCalledTimes(2);
     expect(ids()).toEqual(range(131, 150));
+  });
+
+  describe("with the read's synced_at", () => {
+    const syncedAt = "2026-11-16T15:00:00.000000Z";
+
+    const texts = () =>
+      Array.from(container.querySelectorAll<HTMLElement>("[data-message-id]")).map(
+        (el) => el.textContent
+      );
+
+    beforeEach(async () => {
+      act(() => root.unmount());
+      index.mockReset().mockResolvedValue({
+        success: true,
+        messages: range(41, 45).map((id) => ({ id, content: `m${id}` }) as Message),
+        has_more: true,
+        oldest_id: 41,
+        synced_at: syncedAt,
+      });
+      root = createRoot(container);
+      act(() => {
+        root.render(
+          <MessageList channelId={1} currentUserId={1} ariaLabel="Messages in #General" />
+        );
+      });
+      await flush();
+      mockScrollDelayed.mockReset();
+    });
+
+    it("asks for the loaded messages changed since, and applies edits and deletes", async () => {
+      after.mockResolvedValue({
+        success: true,
+        messages: [{ id: 46, content: "m46" } as Message],
+        has_more: false,
+        synced_at: "2026-11-16T15:05:00.000000Z",
+        changed: [
+          { id: 42, content: "m42 edited", edited: true } as Message,
+          { id: 44, content: "", deleted: true } as Message,
+        ],
+        changed_has_more: false,
+      });
+
+      await reconnect();
+
+      expect(after).toHaveBeenCalledWith(1, 45, {
+        changedSince: syncedAt,
+        changedFromId: 41,
+      });
+      expect(texts()).toEqual(["m41", "m42 edited", "m43", "deleted", "m45", "m46"]);
+      expect(mockMarkAsRead).toHaveBeenCalledWith(1);
+
+      // The next catch-up starts from this one's synced_at
+      after.mockResolvedValue({ success: true, messages: [], has_more: false, changed: [] });
+      await reconnect();
+      expect(after).toHaveBeenLastCalledWith(1, 46, {
+        changedSince: "2026-11-16T15:05:00.000000Z",
+        changedFromId: 41,
+      });
+    });
+
+    it("an edit alone doesn't mark the channel read or scroll", async () => {
+      after.mockResolvedValue({
+        success: true,
+        messages: [],
+        has_more: false,
+        changed: [{ id: 43, content: "m43 edited" } as Message],
+      });
+
+      await reconnect();
+
+      expect(texts()).toEqual(["m41", "m42", "m43 edited", "m44", "m45"]);
+      expect(mockMarkAsRead).not.toHaveBeenCalled();
+      expect(mockScrollDelayed).not.toHaveBeenCalled();
+    });
+
+    it("loads the newest page when more than a page changed", async () => {
+      after.mockResolvedValue({
+        success: true,
+        messages: [],
+        has_more: false,
+        changed: page(range(41, 45)),
+        changed_has_more: true,
+      });
+
+      await reconnect();
+
+      expect(index).toHaveBeenCalledTimes(2);
+    });
   });
 });

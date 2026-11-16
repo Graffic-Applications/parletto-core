@@ -20,6 +20,9 @@ module Api
       before_action :require_channel_membership, except: [ :index, :thread ]
 
       def index
+        # Before the reads, so a change they miss is at or after it: the
+        # client's changed_since when it catches up after a reconnect
+        @synced_at = Time.current
         base_scope = with_message_json_includes(@channel.messages.in_channel_timeline)
           .order(created_at: :desc, id: :desc)
 
@@ -48,7 +51,8 @@ module Api
           success: true,
           messages: messages_json(messages),
           has_more: has_more,
-          oldest_id: oldest_id
+          oldest_id: oldest_id,
+          synced_at: synced_at_json
         }
       end
 
@@ -608,7 +612,8 @@ module Api
           oldest_id: messages.first.id,
           has_newer: has_newer,
           target_id: target.id,
-          target_thread_root_id: target.thread_root_id
+          target_thread_root_id: target.thread_root_id,
+          synced_at: synced_at_json
         }
       end
 
@@ -621,14 +626,46 @@ module Api
           .limit(page_size + 1).to_a
         has_more = page.length > page_size
         messages = page.first(page_size)
-
-        render json: {
+        json = {
           success: true,
           messages: messages_json(messages),
           has_more: has_more,
           oldest_id: messages.first&.id,
-          newest_id: messages.last&.id
+          newest_id: messages.last&.id,
+          synced_at: synced_at_json
         }
+        return render json: json if params[:changed_since].blank?
+
+        changed_since = parse_changed_since
+        return render json: { errors: [ "changed_since is invalid" ] }, status: :bad_request if changed_since.nil?
+
+        changed = changed_messages(base_scope, changed_since).to_a
+        render json: json.merge(
+          changed: messages_json(changed.first(page_size)),
+          changed_has_more: changed.length > page_size
+        )
+      end
+
+      # The web app catching up after its cable reconnects: the messages it
+      # has loaded (changed_from_id up to after_id) that were edited or
+      # deleted at or after changed_since, the synced_at of its last read.
+      # Bounded by the loaded ids, so the channel's id index serves it.
+      def changed_messages(base_scope, changed_since)
+        from_id = params[:changed_from_id].presence&.to_i || params[:after_id].to_i
+        base_scope.reorder(id: :asc)
+          .where(id: from_id..params[:after_id].to_i)
+          .where("messages.edited_at >= :at OR messages.deleted_at >= :at", at: changed_since)
+          .limit(page_size + 1)
+      end
+
+      def parse_changed_since
+        Time.iso8601(params[:changed_since].to_s)
+      rescue ArgumentError
+        nil
+      end
+
+      def synced_at_json
+        @synced_at.utc.iso8601(6)
       end
 
       # The replies after a cursor, for an agent following a long thread:
