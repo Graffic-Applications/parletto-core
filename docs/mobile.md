@@ -122,7 +122,9 @@ Some of the hardening is not shell-only, because browsers had the same gaps:
   or deleted since (`edited_at` or `deleted_at` at or after it), which
   replace the loaded ones; more than a page (`changed_has_more`) loads the
   newest page. Away from the newest page (a message link) only the loaded
-  messages are updated. The cable also reopens on the `online` event
+  messages are updated. The open thread's `after_id` read takes the same
+  parameters and returns the same fields for its replies (PCORE-460);
+  deleted replies come back in `changed` for their tombstones. The cable also reopens on the `online` event
   rather than waiting out ActionCable's backoff (up to about 30 s). Coming
   back to a hidden page, ActionCable already reopens a stale connection on
   `visibilitychange`.

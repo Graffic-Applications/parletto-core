@@ -245,6 +245,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Fixed
 
+- With a thread open, another person's edit or delete of a reply shows in the panel right away, and those made while the connection was down show once it reconnects; in the channel, an edit or delete of a message further back than the newest page shows live too. The thread read `GET /api/v1/channels/:channel_id/messages/:id/thread` says `synced_at`, and with `after_id` it takes `changed_since` and `changed_from_id` and returns `changed` and `changed_has_more`, as the channel's `after_id` read does.
 - The thread bell in the message hover bar shows whether you follow the thread, and clicking it does what it shows. ([#420](https://github.com/grafficmedia/parletto-core/pull/420))
 - A plain channel message now sends a push to members on "All messages" who have Parletto closed. ([#418](https://github.com/grafficmedia/parletto-core/pull/418))
 - Only real mentions are shown as mention chips, so an email address or `@word` in text stays plain. ([#408](https://github.com/grafficmedia/parletto-core/pull/408))

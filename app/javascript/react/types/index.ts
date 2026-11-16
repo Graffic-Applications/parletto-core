@@ -566,4 +566,10 @@ export interface ThreadResponse {
   has_more: boolean;
   oldest_id: number | null;
   newest_id?: number | null;
+  // As in MessagesResponse: the server's time before its read, and for an
+  // after_id request with changed_since the loaded replies edited or
+  // deleted since (deleted ones included)
+  synced_at?: string;
+  changed?: Message[];
+  changed_has_more?: boolean;
 }

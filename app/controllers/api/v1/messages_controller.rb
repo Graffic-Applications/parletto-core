@@ -298,6 +298,8 @@ module Api
       end
 
       def thread
+        # As in index: the changed_since of a later catch-up
+        @synced_at = Time.current
         message = @channel.messages.find(params[:id])
         root_message = message.thread_root_id.nil? ? message : message.thread_root_or_self
         # For a bot a deleted message, or a thread whose root is
@@ -324,7 +326,8 @@ module Api
           root_message: message_json(root_message),
           replies: messages_json(replies),
           has_more: has_more,
-          oldest_id: replies.first&.id
+          oldest_id: replies.first&.id,
+          synced_at: synced_at_json
         }
       end
 
@@ -634,6 +637,12 @@ module Api
           newest_id: messages.last&.id,
           synced_at: synced_at_json
         }
+        render_with_changed_messages(json, base_scope)
+      end
+
+      # Renders an after_id read's json, with changed and changed_has_more
+      # when it asks for changed_since: the channel's read and the thread's
+      def render_with_changed_messages(json, base_scope)
         return render json: json if params[:changed_since].blank?
 
         changed_since = parse_changed_since
@@ -649,7 +658,8 @@ module Api
       # The web app catching up after its cable reconnects: the messages it
       # has loaded (changed_from_id up to after_id) that were edited or
       # deleted at or after changed_since, the synced_at of its last read.
-      # Bounded by the loaded ids, so the channel's id index serves it.
+      # Bounded by the loaded ids, so the channel's (or the thread's) id
+      # index serves it.
       def changed_messages(base_scope, changed_since)
         from_id = params[:changed_from_id].presence&.to_i || params[:after_id].to_i
         base_scope.reorder(id: :asc)
@@ -673,21 +683,23 @@ module Api
       # the channel's after_id read. The cursor is just a number, so an id
       # from another thread or a non-numeric one (0) works too. Deleted
       # replies are left out, so newest_id lines up with the root's
-      # last_reply_id.
+      # last_reply_id. With changed_since, changed is as in the channel's
+      # read: loaded replies edited or deleted since, deleted ones included.
       def render_thread_replies_after(root_message, base_scope)
         page = base_scope.not_deleted.reorder(id: :asc).where("id > ?", params[:after_id].to_i)
           .limit(page_size + 1).to_a
         has_more = page.length > page_size
         replies = page.first(page_size)
-
-        render json: {
+        json = {
           success: true,
           root_message: message_json(root_message),
           replies: messages_json(replies),
           has_more: has_more,
           oldest_id: replies.first&.id,
-          newest_id: replies.last&.id
+          newest_id: replies.last&.id,
+          synced_at: synced_at_json
         }
+        render_with_changed_messages(json, base_scope)
       end
 
       # One page of thread replies, newest first, and whether older ones remain.
