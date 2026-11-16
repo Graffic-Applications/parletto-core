@@ -4,20 +4,27 @@
 # Restore one with bin/restore. Runs on the host, needs only bash, tar and
 # docker compose, and the app must be running.
 #
-# Usage: bin/backup [--keep N]
+# Usage: bin/backup [--archive] [--keep N]
+#   --archive   write one file, backups/<YYYYMMDD-HHMMSS>.tar.gz, instead of a
+#               directory (easier to copy off the server; bin/restore takes either).
 #   --keep N    afterwards delete all but the newest N backups (default: keep all).
-#               Only directories named like a backup (YYYYMMDD-HHMMSS) are deleted.
+#               Only directories and archives named like a backup are deleted.
 #   BACKUP_DIR=/mnt/backups bin/backup    write somewhere other than ./backups
 #
 # Nightly from cron:  0 3 * * * cd /srv/parletto && bin/backup --keep 30
 set -euo pipefail
 
-usage() { echo "Usage: bin/backup [--keep N]" >&2; exit 2; }
+usage() { echo "Usage: bin/backup [--archive] [--keep N]" >&2; exit 2; }
 fail() { echo "backup: $*" >&2; exit 1; }
 
 keep=""
+archive=""
 while [ $# -gt 0 ]; do
   case "$1" in
+    --archive)
+      archive=1
+      shift
+      ;;
     --keep)
       [ $# -ge 2 ] || usage
       keep="$2"
@@ -50,13 +57,14 @@ stamp="$(date +%Y%m%d-%H%M%S)"
 dest="$backup_root/$stamp"
 partial="$dest.partial"
 container_tmp="/tmp/parletto-backup-$stamp"
-[ ! -e "$dest" ] && [ ! -e "$partial" ] || fail "$dest already exists"
+[ ! -e "$dest" ] && [ ! -e "$partial" ] && [ ! -e "$dest.tar.gz" ] || fail "$dest already exists"
 
 cleanup() {
   status=$?
   docker compose exec -T web rm -rf "$container_tmp" >/dev/null 2>&1 || true
   if [ "$status" -ne 0 ]; then
     rm -rf "$partial"
+    [ -z "$archive" ] || rm -rf "$dest" "$dest.tar.gz.partial"
     echo "backup: failed, nothing was kept" >&2
   fi
   exit "$status"
@@ -82,12 +90,21 @@ echo "Copying uploads"
 docker compose exec -T web tar -C "$storage" --exclude '*.sqlite3*' -cf - . | tar -C "$partial" -xf -
 
 mv "$partial" "$dest"
+if [ -n "$archive" ]; then
+  # The archive holds the one <stamp>/ directory, so it unpacks to a plain backup.
+  tar -C "$backup_root" -czf "$dest.tar.gz.partial" "$stamp"
+  mv "$dest.tar.gz.partial" "$dest.tar.gz"
+  rm -rf "$dest"
+  dest="$dest.tar.gz"
+fi
 echo "Backup written to $dest ($(du -sh "$dest" | awk '{print $1}'))"
 
 if [ -n "$keep" ]; then
+  stamp_glob='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'
   old=()
   while IFS= read -r dir; do old+=("$dir"); done < <(
-    find "$backup_root" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
+    find "$backup_root" -mindepth 1 -maxdepth 1 \
+      \( -type d -name "$stamp_glob" -o -type f -name "$stamp_glob.tar.gz" \) \
       | sort -r | tail -n +"$((keep + 1))"
   )
   for dir in ${old[@]+"${old[@]}"}; do

@@ -74,6 +74,46 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_empty Dir.children("#{@root}/container_tmp"), "temp files left in the container"
   end
 
+  test "backup --archive writes one timestamped tar.gz that unpacks to a plain backup" do
+    output, status = run_script("bin/backup", "--archive")
+    assert status.success?, output
+
+    archive = only_backup
+    assert_match(/\A\d{8}-\d{6}\.tar\.gz\z/, File.basename(archive))
+    assert File.file?(archive)
+    assert_match(/Backup written to #{Regexp.escape(archive)} \(\S+\)/, output)
+
+    unpacked = "#{@root}/unpacked"
+    FileUtils.mkdir_p(unpacked)
+    _, status = Open3.capture2e("tar", "-C", unpacked, "-xzf", archive)
+    assert status.success?
+    stamp = File.basename(archive, ".tar.gz")
+    assert_equal [ stamp ], Dir.children(unpacked)
+    assert_equal %w[ab production.sqlite3 production_queue.sqlite3], Dir.children("#{unpacked}/#{stamp}").sort
+    assert_equal "hello", sqlite("#{unpacked}/#{stamp}/production.sqlite3", "select body from messages;")
+    assert_equal "uploaded file", File.read("#{unpacked}/#{stamp}/ab/cd/abcd1234")
+  end
+
+  test "a failed backup --archive keeps nothing" do
+    output, status = run_script("bin/backup", "--archive", env: { "FAKE_FAIL" => "tar -C" })
+    assert_not status.success?, output
+    assert_empty Dir.children(@backups)
+  end
+
+  test "--keep counts archives and directories together" do
+    FileUtils.mkdir_p("#{@backups}/20250101-000000")
+    File.write("#{@backups}/20250102-000000.tar.gz", "")
+    File.write("#{@backups}/notes.tar.gz", "")
+    output, status = run_script("bin/backup", "--archive", "--keep", "2")
+    assert status.success?, output
+
+    kept = Dir.children(@backups).sort
+    assert_equal 3, kept.size, kept.inspect
+    assert_includes kept, "20250102-000000.tar.gz"
+    assert_includes kept, "notes.tar.gz"
+    assert_not_includes kept, "20250101-000000"
+  end
+
   test "backup refuses when the app is not running" do
     File.write("#{@root}/state", "stopped")
     output, status = run_script("bin/backup")
@@ -127,6 +167,37 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_match(/^compose stop web$/, log)
     assert_match(/^compose run --rm --no-deps --user root web chown -R rails:rails \/rails\/storage$/, log)
     assert_match(/^compose up -d --wait web$/, log)
+  end
+
+  test "restore takes an archive from backup --archive and cleans up what it unpacked" do
+    _, status = run_script("bin/backup", "--archive")
+    assert status.success?
+    archive = only_backup
+
+    sqlite("#{@root}/storage/production.sqlite3", "insert into messages values ('after the backup');")
+    File.delete("#{@root}/storage/ab/cd/abcd1234")
+
+    output, status = run_script("bin/restore", "--yes", archive)
+    assert status.success?, output
+    assert_equal "hello", sqlite("#{@root}/storage/production.sqlite3", "select group_concat(body) from messages;")
+    assert_equal "uploaded file", File.read("#{@root}/storage/ab/cd/abcd1234")
+    assert_equal "running", File.read("#{@root}/state").strip
+    assert_equal [ File.basename(archive) ], Dir.children(@backups)
+  end
+
+  test "restore refuses an archive that does not hold a backup and touches nothing" do
+    FileUtils.mkdir_p("#{@root}/other")
+    File.write("#{@root}/other/readme", "hi")
+    FileUtils.mkdir_p(@backups)
+    archive = "#{@backups}/20250101-000000.tar.gz"
+    _, status = Open3.capture2e("tar", "-C", @root, "-czf", archive, "other")
+    assert status.success?
+
+    output, status = run_script("bin/restore", "--yes", archive)
+    assert_not status.success?
+    assert_match(/has no 20250101-000000\/ directory/, output)
+    assert_equal [ File.basename(archive) ], Dir.children(@backups)
+    assert_not File.exist?("#{@root}/log"), "docker compose was called"
   end
 
   test "restore --no-start leaves the app stopped" do

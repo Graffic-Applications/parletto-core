@@ -5,12 +5,13 @@
 # Anything written since the backup is lost. Uploads added since then stay in the
 # volume, but nothing links to them.
 #
-# Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS
+# Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS[.tar.gz]
+#   A directory from bin/backup or an archive from bin/backup --archive.
 #   --yes        don't ask for confirmation (needed when not run from a terminal)
 #   --no-start   leave the app stopped, e.g. to switch back to an older image first
 set -euo pipefail
 
-usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS" >&2; exit 2; }
+usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS[.tar.gz]" >&2; exit 2; }
 fail() { echo "restore: $*" >&2; exit 1; }
 
 yes=""
@@ -30,6 +31,20 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$source_dir" ] || usage
+
+# An archive from bin/backup --archive holds one <stamp>/ directory: unpack it
+# next to itself and restore that.
+case "$source_dir" in
+  *.tar.gz)
+    [ -f "$source_dir" ] || fail "$source_dir is not a file"
+    unpacked="$(mktemp -d "$(dirname "$source_dir")/.restore.XXXXXX")"
+    trap 'rm -rf "$unpacked"' EXIT
+    tar -C "$unpacked" -xzf "$source_dir" || fail "could not unpack $source_dir"
+    inner="$(basename "$source_dir" .tar.gz)"
+    [ -d "$unpacked/$inner" ] || fail "$source_dir does not look like a backup from bin/backup: it has no $inner/ directory"
+    source_dir="$unpacked/$inner"
+    ;;
+esac
 
 [ -d "$source_dir" ] || fail "$source_dir is not a directory"
 source_dir="$(cd "$source_dir" && pwd)"
