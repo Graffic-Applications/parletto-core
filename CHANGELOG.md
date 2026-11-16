@@ -96,6 +96,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 - Owners can require two-factor sign-in for every member of an organization. This adds a database migration. ([#293](https://github.com/grafficmedia/parletto-core/pull/293))
 - `bin/rails parletto:doctor` checks an install (secrets, mail host, SMTP, HTTPS, storage, migrations, database integrity, background jobs) and says how to fix each problem. ([#292](https://github.com/grafficmedia/parletto-core/pull/292))
 - `bin/backup` and `bin/restore` back up and restore a Docker Compose install, including uploads. ([#291](https://github.com/grafficmedia/parletto-core/pull/291))
+- `bin/backup --archive` writes the backup as one `backups/<YYYYMMDD-HHMMSS>.tar.gz` file, and `bin/restore` restores either form. `--keep N` counts archives and directories together. The backup, wipe, restore, upgrade from v0.1.2 and rollback steps in the README were run end to end with Docker Compose.
 - Owners can set a welcome message that new members see once on their dashboard. This adds a database migration. ([#289](https://github.com/grafficmedia/parletto-core/pull/289))
 - `bin/rails "parletto:two_factor:reset[EMAIL]"` lets the server operator turn off two-factor sign-in for someone who lost their codes. ([#286](https://github.com/grafficmedia/parletto-core/pull/286))
 - "Where you're signed in" in Settings → About Me lists your sessions and lets you sign out any of them. ([#284](https://github.com/grafficmedia/parletto-core/pull/284))
