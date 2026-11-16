@@ -118,8 +118,9 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
 
   # The attach button, last in the row, was hidden beneath the
   # pinned Create poll, Send later and Send buttons, so a DM on a phone showed
-  # no way to attach a photo. It is pinned at the left end now, in view with
-  # the row at rest and scrolled to its end, beside the formatting buttons.
+  # no way to attach a photo. It sits beside the link button now (PCORE-459),
+  # the pair pinned so both stay in view and tappable with the row at rest and
+  # scrolled to its end, clear of the buttons pinned at the right.
   [ 390, 360 ].each do |width|
     test "the attach button is in view and tappable in DM and channel composers at #{width}px" do
       other = create_user("mobile-composer-other@example.com", "Mobile Other")
@@ -146,6 +147,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
           assert_equal [ 44, 44 ], layout["attach"].values_at("width", "height"), layout.inspect
           assert_operator layout["attach"]["left"], :>=, 0, layout.inspect
           assert_operator layout["attach"]["right"], :<=, layout["poll"]["left"], layout.inspect
+          assert_in_delta layout["link"]["right"], layout["attach"]["left"], 1, layout.inspect
         end
       end
     end
@@ -163,6 +165,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
         row.scrollLeft = scroll;
         const buttons = {
           attach: row.querySelector(".trix-button--icon-attach"),
+          link: row.querySelector(".trix-button--icon-link"),
           poll: row.querySelector("button[aria-label='Create poll']"),
           send: row.querySelector("[data-trix-send-button]"),
         };

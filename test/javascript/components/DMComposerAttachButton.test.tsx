@@ -1,9 +1,10 @@
 /**
  * On a phone the DM composer showed no way to attach a photo. The
  * attach button was there, last in the toolbar row, but beneath the Create
- * poll, Send later and Send buttons pinned at the row's right end. The phone
- * stylesheet now pins it at the left end. Runs the real Trix and the real
- * toolbar setup, with actiontext.css loaded.
+ * poll, Send later and Send buttons pinned at the row's right end. It sits
+ * beside the link button now (PCORE-459), the pair pinned by the phone
+ * stylesheet so it stays in view. Runs the real Trix and the real toolbar
+ * setup, with actiontext.css loaded.
  */
 import fs from "fs";
 import path from "path";
@@ -161,7 +162,7 @@ describe("the DM composer's attach button on a phone", () => {
     return toolbar;
   };
 
-  it("has an attach button pinned at the left end of the row", async () => {
+  it("has an attach button beside link, pinned clear of the right-hand buttons", async () => {
     const toolbar = await renderComposer({ isDirectMessage: true });
 
     const attach = toolbar.querySelector<HTMLButtonElement>(
@@ -171,12 +172,16 @@ describe("the DM composer's attach button on a phone", () => {
     expect(attach.getAttribute("data-trix-action")).toBe("attachFiles");
     expect(attach.querySelector("svg")).not.toBeNull();
 
+    expect(attach.previousElementSibling).toBe(
+      toolbar.querySelector(".trix-button--icon-link")
+    );
     const group = attach.closest(".trix-button-group")!;
     expect(phoneStyle(group)).toMatchObject({
-      order: "-1",
       position: "sticky",
       left: "0",
+      right: "8.75rem",
     });
+    expect(phoneStyle(group).order).toBeUndefined();
     // 44px tap target
     expect(phoneStyle(attach)).toMatchObject({
       width: "2.75rem",
@@ -210,6 +215,10 @@ describe("the DM composer's attach button on a phone", () => {
     const group = toolbar
       .querySelector(".trix-button--icon-attach")!
       .closest(".trix-button-group")!;
-    expect(phoneStyle(group)).toMatchObject({ position: "sticky", left: "0" });
+    expect(phoneStyle(group)).toMatchObject({
+      position: "sticky",
+      left: "0",
+      right: "8.75rem",
+    });
   });
 });

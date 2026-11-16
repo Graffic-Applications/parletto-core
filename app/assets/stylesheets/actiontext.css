@@ -195,17 +195,29 @@ trix-editor {
     height: 2.75rem;
   }
 
-  /* With poll and send later pinned at the right, the attach button, last in
-     the row, was hidden beneath them until the row was scrolled.
-     Pin it at the left end instead so it is always in view. */
-  trix-toolbar:has([data-composer-actions]) .trix-button-group--file-tools {
-    order: -1;
+  /* Link and attach share a group after bold, italic and strike (see
+     placeAttachButtonAfterLink). Pinned at both ends so attach stays in view
+     beside link however the row is scrolled: at the left once the bold,
+     italic and strike buttons scroll away, and clear of the buttons pinned at
+     the right (send, and poll and send later beside it) when a narrow screen
+     would put the pair beneath them. */
+  trix-toolbar .trix-button-group--file-tools {
     position: sticky;
     left: 0;
+    right: 0;
     z-index: 1;
     margin-right: 0.25rem;
     background-color: var(--color-gray-50, oklch(98.5% 0.002 247.839));
     box-shadow: 0 0 0 0.25rem var(--color-gray-50, oklch(98.5% 0.002 247.839));
+  }
+
+  trix-toolbar:has([data-trix-send-button]) .trix-button-group--file-tools {
+    right: 3.25rem;
+  }
+
+  /* Send's 3rem plus two 2.75rem action buttons, past their ring */
+  trix-toolbar:has([data-composer-actions]) .trix-button-group--file-tools {
+    right: 8.75rem;
   }
 }
 
