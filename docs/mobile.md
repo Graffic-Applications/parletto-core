@@ -58,13 +58,25 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   (see below), then goes back in the web view, and only from the first page
   puts the app in the background. Downloads go to DownloadManager with the
   session cookie. A server 404/422 shows the server's page; a network
-  failure or a 5xx shows the bundled "Can't reach <server>" page. `CAMERA`
-  is declared so the file chooser can offer a photo.
-- Both: the bundled error page names the server and is self-contained
-  (inline style and script): Android's Capacitor serves only that exact
-  URL from the bundle, so it can't load `shell.css` (it rendered unstyled
-  before PCORE-450) or take the server in a query. Android hands it the
-  server once it has loaded; on iOS the page asks the bridge.
+  failure or a 5xx shows the bundled error page. `CAMERA` is declared so
+  the file chooser can offer a photo, `ACCESS_NETWORK_STATE` so the web
+  view's `navigator.onLine` follows the network.
+- Both: the bundled error page (`www/error.html`) replaces a network
+  failure or a main-frame 5xx, on the first load and on any later
+  full-page navigation (PCORE-457; iOS showed the server's or proxy's 5xx
+  page before). It says what went wrong: "You're offline" when
+  `navigator.onLine` is false, "<server> is having trouble" with the
+  status for a 5xx, else "Can't reach <server>". "Try again" opens the
+  page that failed again (only a URL on the server; else the server's
+  start page), and the page tries again by itself on the `online` event.
+  It is self-contained (inline style and script): Android's Capacitor
+  serves only that exact URL from the bundle, so it can't load `shell.css`
+  (it rendered unstyled before PCORE-450) or take anything in a query.
+  Android hands it the server, the status and the failed URL with
+  `evaluateJavascript` once it has loaded (`ServerWebViewClient`), and its
+  Try again starts the new bridge at that path (`server.appStartPath`). On
+  iOS `DownloadHandler` loads it with `?status=&url=` and the page asks the
+  bridge for the server; Try again loads the URL in the web view.
 - Both: camera, microphone, photo library and photo-save usage strings; iOS allows plain http to
   local addresses (`NSAllowsLocalNetworking`); Android allows cleartext in
   debug builds only.
@@ -102,7 +114,15 @@ Some of the hardening is not shell-only, because browsers had the same gaps:
   invalidates the active React Query queries and tells subscribers
   `reconnected`. The open channel fetches the messages after its newest one
   (`after_id`; more than a page missed loads the newest page), the open
-  thread its newer replies. The cable also reopens on the `online` event
+  thread its newer replies. The same `after_id` read also brings the edits
+  and deletes made meanwhile (PCORE-457): every channel read returns
+  `synced_at`, the server's time before it read, and the catch-up sends
+  the last one as `changed_since` with its oldest loaded message as
+  `changed_from_id`. `changed` lists the messages in that id range edited
+  or deleted since (`edited_at` or `deleted_at` at or after it), which
+  replace the loaded ones; more than a page (`changed_has_more`) loads the
+  newest page. Away from the newest page (a message link) only the loaded
+  messages are updated. The cable also reopens on the `online` event
   rather than waiting out ActionCable's backoff (up to about 30 s). Coming
   back to a hidden page, ActionCable already reopens a stale connection on
   `visibilitychange`.
@@ -262,6 +282,23 @@ Android 16 emulator (Pixel 9 Pro) against a local dev server; no iOS build
 iOS is unchanged apart from the error page, which asks the bridge for the
 server there; that path was not run. On iOS a main-frame 5xx still shows
 the server's (or proxy's) page.
+
+## What was verified in PCORE-457
+
+- Catch-up: a system test drops the cable from the server while the edit,
+  the delete and a new message are made without broadcasts; after the
+  client reconnects all three show. Integration tests cover the
+  `changed_since` read and its query count.
+- Android 16 emulator (Pixel 9 Pro) against a fake server on the host: a
+  link to a page answering 503 shows "10.0.2.2:3998 is having trouble …
+  (503)"; with the server fixed, Try again opens that page (with its
+  query). Cold start in airplane mode shows "You're offline"; turning
+  airplane mode off loads the server by itself.
+- iOS 18.5 simulator (iPhone 15 Pro), built with `xcodebuild` (it runs
+  again on the build machine): a closed port shows "Can't reach", a
+  scripted navigation to the 503 page shows the server-error page. Try
+  again and the offline page were not driven on iOS (no tap automation,
+  and the simulator's network can't be switched off).
 
 ## Follow-ups (epic PARLETTO-5)
 
