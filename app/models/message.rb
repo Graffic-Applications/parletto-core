@@ -125,38 +125,42 @@ class Message < ApplicationRecord
   }
 
   # The ids of the roots in +channels+ that +user+ is involved in and that
-  # have a reply left, newest reply first. Two queries: the newest reply of
-  # each thread, found from the root of each of the user's messages
-  # (index_messages_on_user_id) and of each message mentioning them
-  # (index_mentions_on_user_id_and_created_at_and_id, then the primary key),
-  # then the roots by id. In one query, "user_id = ? OR id IN (their
-  # replies)" read every message, and even without the OR, PostgreSQL
+  # have a reply left, newest reply first. One query: the roots of the
+  # user's messages (index_messages_on_user_id) and of the messages
+  # mentioning them (index_mentions_on_user_id_and_created_at_and_id, then
+  # the primary key), each with its newest live reply, one step back along
+  # index_messages_on_live_replies. In one query, "user_id = ? OR id IN
+  # (their replies)" read every message, and even without the OR, PostgreSQL
   # misjudged the thread count and read every root of the user's channels to
   # match them (PCORE-452).
   def self.thread_ids_by_newest_reply(user, channels)
     # PostgreSQL turns IN (subquery) into a join, guesses too many rows and
     # reads every message; ANY(ARRAY(...)) runs it first and walks the index
     # for its ids (33 ms to 12 ms at 500k, and the mentioned messages 31 ms
-    # to 2 ms)
+    # to 7 ms)
     pg = connection.adapter_name.match?(/postg/i)
     in_ids = ->(sql) { pg ? "= ANY(ARRAY(#{sql}))" : "IN (#{sql})" }
+    # SQLite's unary +, no index for that column: without it SQLite read
+    # every root and every live message through their indexes instead of
+    # looking up the mentioned messages by id. PostgreSQL has no + for times
+    no_index = pg ? "" : "+"
 
     root_of = Arel.sql("COALESCE(messages.thread_root_id, messages.id)")
     # A root with replies, or a reply that isn't deleted: the roots without
     # replies, most of them, are never looked up
-    live = "(messages.thread_root_id IS NULL AND messages.replies_count > 0) " \
-      "OR (messages.thread_root_id IS NOT NULL AND messages.deleted_at IS NULL)"
+    live = "(#{no_index}messages.thread_root_id IS NULL AND messages.replies_count > 0) " \
+      "OR (#{no_index}messages.thread_root_id IS NOT NULL AND #{no_index}messages.deleted_at IS NULL)"
     own_roots = unscoped.where(user_id: user.id).where(live).select(root_of)
     mentioned = Mention.where(user_id: user.id).select(:message_id).to_sql
     mentioned_roots = unscoped.where("messages.id #{in_ids.(mentioned)}").where(live).select(root_of)
     roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
-    last_reply_at = unscoped.not_deleted.where("messages.thread_root_id #{in_ids.(roots)}")
-      .group(:thread_root_id).pluck(:thread_root_id, Arel.sql("MAX(messages.created_at)")).to_h
-    return [] if last_reply_at.empty?
+    last_reply_at = "(SELECT MAX(replies.created_at) FROM messages replies " \
+      "WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL)"
 
-    unscoped.not_deleted.where(thread_root_id: nil, id: last_reply_at.keys)
-      .where(channel_id: channels.select(:id)).ids
-      .sort_by { |id| [ last_reply_at[id], id ] }.reverse
+    unscoped.not_deleted.where(thread_root_id: nil).where("messages.id #{in_ids.(roots)}")
+      .where(channel_id: channels.select(:id))
+      .pluck(:id, Arel.sql(last_reply_at)).select { |_, at| at }
+      .sort_by { |id, at| [ at, id ] }.reverse.map(&:first)
   end
 
   # The roots among +root_ids+ whose thread +user+ follows, as in Slack: the
