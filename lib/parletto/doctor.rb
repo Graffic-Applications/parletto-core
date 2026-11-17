@@ -104,7 +104,8 @@ module Parletto
     # options as the mailers (ACTION_MAILER_HOST in production). Links shown in
     # the app (invite and join links, exports) use the request's host instead,
     # so an unset or local host only FAILs once SMTP sends emails; until then,
-    # as on a fresh Compose quick start, it is a WARN.
+    # as on a fresh Compose quick start, it is a WARN. A local host with SMTP
+    # and DISABLE_SSL=true is a local trial capturing mail (Mailpit): a WARN.
     def check_host
       options = ActionMailer::Base.default_url_options.to_h.symbolize_keys
       host = options[:host].to_s
@@ -124,7 +125,9 @@ module Parletto
           result(:warn, "Host", "ACTION_MAILER_HOST is not set; it only matters once you set up SMTP, because links in emails would point at example.com. Set it to the address people use before enabling mail.")
         end
       elsif @production && LOCAL_HOSTS.include?(parsed.host)
-        if smtp
+        if smtp && @env["DISABLE_SSL"] == "true"
+          result(:warn, "Host", "Links in emails point at #{url}, so mail links only work on this machine: fine for a local trial (DISABLE_SSL=true) that captures mail, for example with Mailpit. On a server, set ACTION_MAILER_HOST to the address people use.")
+        elsif smtp
           result(:fail, "Host", "Links in emails point at #{url}, which only works on the server itself: set ACTION_MAILER_HOST to the address people use.")
         else
           result(:warn, "Host", "Links in emails would point at #{url}, which only works on the server itself; it only matters once you set up SMTP. Set ACTION_MAILER_HOST to the address people use before enabling mail.")
@@ -162,7 +165,7 @@ module Parletto
 
     def check_https
       if @production && @env["DISABLE_SSL"] == "true"
-        result(:warn, "HTTPS", "HTTPS is not enforced (DISABLE_SSL=true): notifications when Parletto is closed, secure cookies and HSTS are off. Fine on http://localhost; on a server, serve HTTPS and remove DISABLE_SSL (see DEPLOYMENT.md#tls).")
+        result(:warn, "HTTPS", "HTTPS is not enforced (DISABLE_SSL=true): secure cookies and HSTS are off. Browsers allow notifications when Parletto is closed only on https:// or http://localhost. Fine on http://localhost; on a server, serve HTTPS and remove DISABLE_SSL (see DEPLOYMENT.md#tls).")
       else
         result(:ok, "HTTPS", @production ? "HTTPS is enforced, with secure cookies and HSTS." : "Not checked outside production.")
       end

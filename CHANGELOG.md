@@ -249,6 +249,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Fixed
 
+- `parletto:doctor` no longer says notifications when Parletto is closed are off with `DISABLE_SSL=true` (browsers allow them on https:// and http://localhost), and a `localhost` `ACTION_MAILER_HOST` with SMTP and `DISABLE_SSL=true`, a local trial capturing mail, is a Host warning instead of a failure.
 - Leaving Parletto in Chrome (another site, or a full page load inside the app) no longer keeps you online for up to ten minutes. Chrome keeps the old page in its back/forward cache with its live connection open; the page now closes it when it goes into the cache, and reconnects and catches up if you come back with Back.
 - A notification for a mention (an @name, @channel or @here, a user group or a keyword) keeps its own place on the device: a later post in the same channel or reply in the thread no longer replaces it. Its push and native push are titled like the in-app one, "Ada Admin mentioned you in General". Mentions in DMs still group with the conversation.
 - In-app browser notifications show on every page, not only with a channel open. A tab in the background on the sidebar screen of a phone, the dashboard, Unreads, Mentions, People or Settings showed none, so a device with notifications allowed but push off missed them; the channel or thread you are viewing still shows none.
