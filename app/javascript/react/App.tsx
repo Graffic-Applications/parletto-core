@@ -9,6 +9,7 @@ import { NotificationsProvider } from "./contexts/NotificationsContext";
 import { KeyboardShortcutsProvider } from "./contexts/KeyboardShortcutsContext";
 import { FlashToasts } from "./components/layout/FlashToasts";
 import { NativePush } from "./lib/hooks/useNativePush";
+import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotifications";
 import { useResolvedTheme } from "./lib/hooks/useResolvedTheme";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -39,6 +40,7 @@ const App = () => {
                   <Toaster position="bottom-right" theme={theme} />
                   <FlashToasts />
                   <NativePush />
+                  <BrowserNotificationsListener />
                   <Routes>
                     {PublicRoutes.map((props) => (
                       <Route key={props.path} {...props} />
