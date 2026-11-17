@@ -253,7 +253,7 @@ class User < ApplicationRecord
   # archived and deleted channels are left out as above.
   def unread_counts_payload
     memberships = current_channel_memberships.merge(Channel.active).includes(:channel).reject(&:muted)
-    mentions = unread_mention_counts(memberships)
+    channel_mentions = unread_mention_counts(memberships)
 
     payload = { type: "unread_counts", counts: {}, organization_counts: {}, mention_counts: {},
       organization_mention_counts: {} }
@@ -262,7 +262,7 @@ class User < ApplicationRecord
       org_id = channel.organization_id
       payload[:counts][channel.id] = membership.unread_count
       payload[:organization_counts][org_id] = payload[:organization_counts].fetch(org_id, 0) + membership.unread_count
-      mention_count = channel.dm? ? membership.unread_count : mentions.fetch(channel.id, 0)
+      mention_count = channel.dm? ? membership.unread_count : channel_mentions.fetch(channel.id, 0)
       payload[:mention_counts][channel.id] = mention_count unless channel.dm?
       payload[:organization_mention_counts][org_id] = payload[:organization_mention_counts].fetch(org_id, 0) + mention_count
     end
