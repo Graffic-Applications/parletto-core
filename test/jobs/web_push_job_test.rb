@@ -185,6 +185,55 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty deliver { reply(root, "<div>Thanks</div>") }
   end
 
+  # Following a thread means getting its reply notifications (PCORE-487)
+  test "a member the root mentions gets a push for a later reply" do
+    root = post("<div>#{chip('@Ana Member')} release notes</div>")
+
+    pushes = deliver { reply(root, "<div>On it</div>", user: @ben) }
+
+    ana = pushes.select { |push| push.url == @ana_device.endpoint }
+    assert_equal "thread-#{root.id}", push_payload(ana.sole)["tag"]
+  end
+
+  test "a member a reply mentions gets a push for the next reply, not for an earlier one" do
+    root = post("<div>Release notes</div>")
+    first = reply(root, "<div>First</div>").message
+    reply(root, "<div>#{chip('@Ana Member')} see above</div>")
+
+    assert_empty capture_pushes { WebPushJob.perform_now(first) }
+    assert_equal [ @ana_device.endpoint ], deliver { reply(root, "<div>Third</div>") }.map(&:url)
+  end
+
+  test "a member mentioned by @channel in a thread gets a push for its next reply" do
+    root = post("<div>Release notes</div>")
+    reply(root, "<div>Heads up @channel</div>")
+
+    pushes = deliver { reply(root, "<div>Third</div>") }
+
+    assert_equal [ @ana_device.endpoint, @ben_device.endpoint ].sort, pushes.map(&:url).sort
+  end
+
+  test "a follower who muted the thread gets no push for a reply" do
+    root = post("<div>#{chip('@Ana Member')} release notes</div>")
+    ThreadParticipation.find_or_create_by!(user: @ana, root_message: root).update!(muted: true)
+
+    assert_not_includes deliver { reply(root, "<div>On it</div>", user: @ben) }.map(&:url), @ana_device.endpoint
+  end
+
+  test "the person behind an app's root gets no push for its replies" do
+    root = @channel.messages.create!(user: @ana, app_name: "CI", content: "<div>Build failed</div>")
+
+    assert_empty deliver { reply(root, "<div>Looking</div>") }
+  end
+
+  test "a mentioning reply since deleted no longer gets its member a push" do
+    root = post("<div>Release notes</div>")
+    mention = reply(root, "<div>#{chip('@Ana Member')} see above</div>").message
+    mention.update!(deleted_at: Time.current)
+
+    assert_empty deliver { reply(root, "<div>Third</div>") }
+  end
+
   test "a participant who muted the thread gets no push for a reply" do
     root = post("<div>Release notes</div>", user: @ana)
     ThreadParticipation.find_or_create_by!(user: @ana, root_message: root).update!(muted: true)

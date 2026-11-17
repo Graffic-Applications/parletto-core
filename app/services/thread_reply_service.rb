@@ -131,14 +131,15 @@ class ThreadReplyService
     # channels.
     participant_recipient_ids = recipient_ids | @message.channel.users.where(bot: true).pluck(:id)
 
-    # Who wrote in the thread before this reply. A participation
-    # row alone, like the one every channel member gets below for the badge,
-    # leaves a member to the count-only update below, as Web Push does,
-    # unless this reply mentions them.
-    author_ids = ThreadParticipants.author_ids(@message)
-    # Who follows the thread now, this reply's mentions included: the
-    # threads on their Threads page, whose parent shows "M new"
-    follower_ids = Message.follower_ids(root_id)
+    # Who follows the thread as of this reply, its mentions included: the
+    # threads on their Threads page, whose parent shows "M new". Its
+    # audience, those of them the reply notifies, gets "thread_reply", as
+    # Web Push does; a participation row alone, like the one every channel
+    # member gets below for the badge, leaves a member to the count-only
+    # update.
+    followers = ThreadParticipants.followers(@message)
+    follower_ids = followers.ids
+    audience_ids = followers.audience
 
     # A member this reply mentions for the first time follows the thread
     # from now on. MentionParserService made the participation of one it
@@ -154,8 +155,7 @@ class ThreadReplyService
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
       next unless participant_recipient_ids.include?(tp.user_id)
-      next unless tp.user_id == @message.user_id || author_ids.include?(tp.user_id) ||
-        mentioned_user_ids.include?(tp.user_id)
+      next unless tp.user_id == @message.user_id || audience_ids.include?(tp.user_id)
 
       notified_user_ids << tp.user_id
 
@@ -265,11 +265,12 @@ class ThreadReplyService
 
       # Notify all channel members about the thread count update
       # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button.
-      # A member mentioned by @channel or @here gets "thread_reply", which also updates
-      # the count and shows a browser notification
-      mentioned = membership.user_id != @message.user_id && mentioned_user_ids.include?(membership.user_id)
+      # One in the reply's audience without a participation yet, such as a
+      # member the root mentions on its first reply, gets "thread_reply",
+      # which also updates the count and shows a browser notification
+      notified = membership.user_id != @message.user_id && audience_ids.include?(membership.user_id)
       NotificationBroadcaster.deliver(user: membership.user, payload: {
-        type: mentioned ? "thread_reply" : "own_thread_reply",
+        type: notified ? "thread_reply" : "own_thread_reply",
         organization_id: @organization.id,
         channel_id: @message.channel.id,
         channel_name: @message.channel.name,

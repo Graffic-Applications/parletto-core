@@ -1,31 +1,45 @@
-# Who a thread reply is for: the people who wrote in
-# the thread before it, the root's author and the authors of earlier replies
-# still there. Apps aren't anyone. A ThreadParticipation alone doesn't make
-# someone a participant: ThreadReplyService gives every channel member one
-# for the unread badge, and opening or unmuting a thread creates one too.
+# Who a thread reply is for: the thread's followers as of it, as in Slack,
+# where following a thread means getting its reply notifications
+# (PCORE-487). Those are the people who wrote, or are mentioned in (an
+# @name, @channel/@here, a group or a keyword), the root or a reply up to
+# this one that isn't deleted: Message.follower_ids, without the replies
+# after this one, so a later reply doesn't change who this one reaches.
+# Apps aren't anyone: the person behind an app's message (its webhook's
+# creator) follows the thread by it, but isn't notified for it. A
+# ThreadParticipation alone doesn't make someone a follower:
+# ThreadReplyService gives every channel member one for the unread badge,
+# and opening or unmuting a thread creates one too.
 #
 # WebPushJob pushes to `ids` and ThreadReplyService sends "thread_reply" to
-# the same people, so the push and in-app audiences stay the same.
+# the same people (`followers(reply).audience` less the muted ones), so the
+# push and in-app audiences stay the same.
 module ThreadParticipants
   module_function
 
-  # The root's author and the authors of replies older than this one that
-  # aren't deleted. Empty for a message that isn't a reply.
-  def author_ids(message)
-    return Set.new unless message.thread_root_id
+  # +ids+: who follows the thread as of +message+ (those whose parent shows
+  # "M new"); +audience+: those of them it notifies. Both empty for a
+  # message that isn't a reply.
+  Followers = Data.define(:ids, :audience)
 
-    Message.where(id: message.thread_root_id)
-      .or(Message.where(thread_root_id: message.thread_root_id, id: ...message.id).not_deleted)
-      .where(app_name: [ nil, "" ])
-      .distinct.pluck(:user_id).to_set
+  # Two queries
+  def followers(message)
+    return Followers.new(ids: Set.new, audience: Set.new) unless message.thread_root_id
+
+    thread = Message.following_thread(message.thread_root_id, through: message.id)
+    authors = thread.distinct.pluck(:user_id, :app_name)
+    mentioned = Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id).to_set
+    Followers.new(
+      ids: authors.filter_map(&:first).to_set | mentioned,
+      audience: authors.filter_map { |user_id, app_name| user_id if app_name.blank? }.to_set | mentioned
+    )
   end
 
-  # author_ids less those who muted the thread
+  # The audience less those who muted the thread
   def ids(message)
-    authors = author_ids(message)
-    return authors if authors.empty?
+    audience = followers(message).audience
+    return audience if audience.empty?
 
     muted = ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
-    authors - muted
+    audience - muted
   end
 end
