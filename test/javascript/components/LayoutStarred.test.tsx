@@ -149,7 +149,7 @@ describe("Starred sidebar section", () => {
       (all, list) => {
         const title = list.parentElement!.querySelector(".uppercase")!.textContent!;
         all[title] = Array.from(list.querySelectorAll("a")).map(
-          (link) => link.textContent!.replace(/\d+\s*unread messages?$/, "").trim()
+          (link) => link.textContent!.replace(/\d+\s*(unread messages?|mentions?)$/, "").trim()
         );
         return all;
       },
@@ -187,7 +187,7 @@ describe("Starred sidebar section", () => {
 
   it("Star moves a channel into Starred, with its badge, and Unstar moves it back", async () => {
     await render();
-    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 } });
+    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 }, mention_counts: { 11: 0, 12: 4 } });
 
     await choose("random", "Star");
 
@@ -196,14 +196,14 @@ describe("Starred sidebar section", () => {
     expect(sections()["Starred"]).toEqual(["random"]);
     expect(sections()["Channels"]).toEqual(["general"]);
     // The unread badge comes along
-    expect(row("random").textContent).toMatch(/4\s*unread messages/);
+    expect(row("random").textContent).toMatch(/4\s*mentions/);
 
     await choose("random", "Unstar");
 
     expect(service.star).toHaveBeenLastCalledWith(12, false);
     expect(headings()).toEqual(["Activity", "Channels", "Direct messages"]);
     expect(sections()["Channels"]).toEqual(["general", "random"]);
-    expect(row("random").textContent).toMatch(/4\s*unread messages/);
+    expect(row("random").textContent).toMatch(/4\s*mentions/);
   });
 
   it("works on a DM too, channels first in Starred", async () => {

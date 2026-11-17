@@ -277,11 +277,7 @@ module Api
           .update_all(unread_count: 0, last_read_at: now, updated_at: now)
 
         # The same payload as marking one channel read, so every tab's badges follow
-        NotificationBroadcaster.deliver(user: current_user, payload: {
-          type: "unread_counts",
-          counts: current_user.unread_counts_for_channels,
-          organization_counts: current_user.unread_counts_for_organizations
-        })
+        NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
 
         head :no_content
       end

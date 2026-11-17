@@ -30,7 +30,10 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   const location = useLocation();
   const { currentOrganization, organizations, switchOrganization } =
     useOrganization();
-  const { organizationCounts } = useNotifications();
+  // As in Slack: the number is the organization's mentions (and DM unread),
+  // a dot is any other unread
+  const { organizationCounts, organizationMentionCounts = {} } =
+    useNotifications();
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
@@ -308,6 +311,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
             {organizations.map((org) => {
               const isActive = currentOrganization?.id === org.id;
               const unreadCount = organizationCounts[org.id] || 0;
+              const mentionCount = organizationMentionCounts[org.id] || 0;
 
               return (
                 <button
@@ -340,10 +344,22 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                   <span className="flex-1 text-left text-sm font-medium truncate">
                     {org.name}
                   </span>
-                  {unreadCount > 0 && (
+                  {mentionCount > 0 ? (
                     <span className="bg-parletto-plum text-off-white text-xs px-2 py-0.5 rounded-full shrink-0">
-                      {unreadCount > 99 ? "99+" : unreadCount}
+                      {mentionCount > 99 ? "99+" : mentionCount}
+                      <span className="sr-only">
+                        {mentionCount === 1 ? " mention" : " mentions"}
+                      </span>
                     </span>
+                  ) : (
+                    unreadCount > 0 && (
+                      <span
+                        data-organization-unread-dot
+                        className="w-2 h-2 rounded-full bg-parletto-plum shrink-0"
+                      >
+                        <span className="sr-only">Unread messages</span>
+                      </span>
+                    )
                   )}
                 </button>
               );
@@ -386,6 +402,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
           {organizations.map((org) => {
             const isActive = currentOrganization?.id === org.id;
             const unreadCount = organizationCounts[org.id] || 0;
+            const mentionCount = organizationMentionCounts[org.id] || 0;
 
             return (
               <div key={org.id} className="group relative flex justify-center">
@@ -408,13 +425,26 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                     <span>{org.name.charAt(0).toUpperCase()}</span>
                   )}
                 </button>
-                {unreadCount > 0 && (
+                {mentionCount > 0 ? (
                   <span
                     className="absolute bg-parletto-plum text-off-white text-xs w-5 h-5 rounded-full flex items-center justify-center z-10 pointer-events-none -top-1 right-0"
                     id={`badge-organization-${org.id}`}
                   >
-                    {unreadCount > 99 ? "99+" : unreadCount}
+                    {mentionCount > 99 ? "99+" : mentionCount}
+                    <span className="sr-only">
+                      {mentionCount === 1 ? " mention" : " mentions"}
+                    </span>
                   </span>
+                ) : (
+                  unreadCount > 0 && (
+                    <span
+                      className="absolute bg-parletto-plum w-2.5 h-2.5 rounded-full ring-2 ring-gray-50 z-10 pointer-events-none top-0 right-1"
+                      id={`dot-organization-${org.id}`}
+                      data-organization-unread-dot
+                    >
+                      <span className="sr-only">Unread messages</span>
+                    </span>
+                  )
                 )}
               </div>
             );

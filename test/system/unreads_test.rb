@@ -57,8 +57,10 @@ class UnreadsSystemTest < ApplicationSystemTestCase
 
     assert_no_selector "section[data-unreads-group='#{@channels[0].id}']"
     assert_selector "section[data-unreads-group='#{@channels[1].id}']", text: "South one"
-    within(channel_link(@channels[0])) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
-    assert_match(/south-room\s*1/, channel_link(@channels[1]).text)
+    # Plain unreads make a channel bold, with no number (PCORE-479)
+    within(channel_link(@channels[0])) { assert_no_selector "[data-sidebar-unread]" }
+    within(channel_link(@channels[1])) { assert_selector "[data-sidebar-unread]", text: "south-room" }
+    assert_no_match(/south-room\s*1/, channel_link(@channels[1]).text)
     assert_match(/Unreads\s*1/, unreads_link.text)
     assert_equal [ 0, 1 ], @channels.map { |c| c.channel_memberships.find_by(user: @user).unread_count }
 

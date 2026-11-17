@@ -102,8 +102,13 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
   const { data: directMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
-  const { unreadCounts, organizationCounts, markAsRead, releaseUnreadHold } =
-    useNotifications();
+  const {
+    unreadCounts,
+    organizationCounts,
+    mentionCounts = {},
+    markAsRead,
+    releaseUnreadHold,
+  } = useNotifications();
   const { isOnline, statusFor } = usePresence();
   const totalUnread = Object.values(organizationCounts).reduce(
     (sum, count) => sum + count,
@@ -227,9 +232,18 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       </span>
     ) : undefined;
 
+  // Unread messages that mention the user, a channel's number
+  const mentionCount = (channel: Channel) => mentionCounts[channel.id] || 0;
+  // Your Mentions shows those of every channel here
+  const organizationMentions = channels.reduce(
+    (sum, channel) => sum + mentionCount(channel),
+    0
+  );
+
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
+    const mentions = mentionCount(channel);
     const icon =
       channel.kind === "private_channel" ? (
         <span
@@ -257,8 +271,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),
-      badge:
-        unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+      // As in Slack: unread makes the name bold, only mentions are counted
+      unread: unreadCount > 0,
+      badge: mentions > 0 ? (mentions > 99 ? "99+" : mentions) : undefined,
+      mentions: true,
       menuItems: rowMenu(channel, unreadCount),
     };
   });
@@ -322,9 +338,17 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       ...channelItems.filter((_, i) => inSection(channels[i])),
       ...dmItems.filter((_, i) => inSection(directMessages[i])),
     ];
+    // Its rows' numbers: mentions in channels, unread in DMs
+    const badge =
+      channels
+        .filter(inSection)
+        .reduce((sum, channel) => sum + mentionCount(channel), 0) +
+      directMessages
+        .filter(inSection)
+        .reduce((sum, channel) => sum + (unreadCounts[channel.id] || 0), 0);
     const unread = [...channels, ...directMessages]
       .filter(inSection)
-      .reduce((sum, channel) => sum + (unreadCounts[channel.id] || 0), 0);
+      .some((channel) => (unreadCounts[channel.id] || 0) > 0);
     return {
       key: `custom-section-${section.id}`,
       title: section.name,
@@ -332,7 +356,12 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       collapsed: section.collapsed,
       onToggleCollapsed: () =>
         sidebarSections.setCollapsed(section.id, !section.collapsed),
-      collapsedBadge: unread,
+      collapsedBadge: badge,
+      collapsedBadgeLabel: {
+        one: "mention or direct message",
+        other: "mentions and direct messages",
+      },
+      collapsedUnread: unread,
       headerAction: (
         <SidebarMenuButton
           label={`${section.name} section options`}
@@ -451,6 +480,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             label: "Your Mentions",
             to: mentionsPath,
             isActive: (pathname: string) => pathname.includes("/mentions"),
+            badge: organizationMentions > 0 ? organizationMentions : undefined,
+            mentions: true,
           },
           {
             icon: (

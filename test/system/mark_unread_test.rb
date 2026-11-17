@@ -15,9 +15,10 @@ class MarkUnreadSystemTest < ApplicationSystemTestCase
     ChannelMembership.find_or_create_by!(user: @poster, channel: @channel)
     @membership = ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
 
+    # Each mentions the user, so the row's number counts them (PCORE-479)
     @messages = (1..5).map do |i|
       Message.create!(user: @poster, channel: @channel, created_at: (10 - i).minutes.ago,
-                      content: "<div>Line #{i}</div>")
+                      content: "<div>Line #{i}</div>").tap { |message| Mention.create!(message: message, user: @user) }
     end
     @membership.reload.mark_as_read!
     log_in_as(@user)
@@ -58,7 +59,7 @@ class MarkUnreadSystemTest < ApplicationSystemTestCase
 
     # Still on the channel, a live message would mark it read; it is added
     # to the count instead
-    MessageCreationService.create(params: { content: "<div>Line 6</div>" }, user: @poster,
+    MessageCreationService.create(params: { content: "<div>Line 6 <span>@Unread Reader</span></div>" }, user: @poster,
                                   channel: @channel, organization: @organization)
     within("#messages") { assert_text "Line 6" }
     assert_badge 4

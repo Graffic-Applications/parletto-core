@@ -16,6 +16,9 @@ export interface SidebarNavItem {
   // What the badge counts, read after the number by screen readers. Unread
   // messages by default; any other count is a gray badge, not an unread one.
   badgeLabel?: { one: string; other: string };
+  // The badge counts messages that mention the user: plum like an unread
+  // badge, read as mentions
+  mentions?: boolean;
   // A bold label, for something new to look at, e.g. Threads with new replies
   unread?: boolean;
   // Only on phones (hidden from md up)
@@ -36,6 +39,10 @@ export interface SidebarSection {
   onToggleCollapsed?: () => void;
   // Unread in the rows, shown on the header while collapsed
   collapsedBadge?: number;
+  // What collapsedBadge counts, for screen readers. Unread messages by default
+  collapsedBadgeLabel?: { one: string; other: string };
+  // A bold title while collapsed, for unread rows with no badge
+  collapsedUnread?: boolean;
   headerAction?: ReactNode;
   items?: SidebarNavItem[];
   loading?: ReactNode;
@@ -241,6 +248,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 function SectionToggle({ section }: { section: SidebarSection }) {
   const Chevron = section.collapsed ? ChevronRight : ChevronDown;
   const badge = section.collapsed ? section.collapsedBadge ?? 0 : 0;
+  const bold = section.collapsed && !!section.collapsedUnread;
 
   return (
     <button
@@ -250,7 +258,12 @@ function SectionToggle({ section }: { section: SidebarSection }) {
       className="flex items-center gap-1 min-h-11 md:min-h-0 -my-1.5 md:my-0 -ml-1 pl-1 pr-2 min-w-0 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
     >
       <Chevron className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span className="text-xs font-semibold uppercase tracking-wider truncate">
+      <span
+        className={`text-xs uppercase tracking-wider truncate ${
+          bold ? "font-bold text-gray-900" : "font-semibold"
+        }`}
+        data-section-unread={bold || undefined}
+      >
         {section.title}
       </span>
       {badge > 0 && (
@@ -258,7 +271,9 @@ function SectionToggle({ section }: { section: SidebarSection }) {
           {badge > 99 ? "99+" : badge}
           <span className="sr-only">
             {" "}
-            {badge === 1 ? "unread message" : "unread messages"}
+            {badge === 1
+              ? section.collapsedBadgeLabel?.one ?? "unread message"
+              : section.collapsedBadgeLabel?.other ?? "unread messages"}
           </span>
         </span>
       )}
@@ -371,9 +386,13 @@ function SidebarRow({
               : item.badge}
             <span className="sr-only">
               {" "}
-              {item.badge === 1
-                ? item.badgeLabel?.one ?? "unread message"
-                : item.badgeLabel?.other ?? "unread messages"}
+              {item.mentions
+                ? item.badge === 1
+                  ? "mention"
+                  : "mentions"
+                : item.badge === 1
+                  ? item.badgeLabel?.one ?? "unread message"
+                  : item.badgeLabel?.other ?? "unread messages"}
             </span>
           </span>
         )}

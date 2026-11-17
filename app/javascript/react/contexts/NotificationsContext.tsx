@@ -53,6 +53,10 @@ export interface NotificationData {
   timestamp?: string;
   counts?: UnreadCounts;
   organization_counts?: OrganizationCounts;
+  // Unread messages that mention the user, per channel (DMs left out), and
+  // per organization with its DMs' unread added
+  mention_counts?: UnreadCounts;
+  organization_mention_counts?: OrganizationCounts;
   message?: MessageNotification;
   message_id?: number;
   root_message_id?: number;
@@ -74,6 +78,10 @@ interface NotificationsContextType {
   isConnected: boolean;
   unreadCounts: UnreadCounts;
   organizationCounts: OrganizationCounts;
+  // A channel's sidebar number, as in Slack: plain unreads only make it bold
+  mentionCounts: UnreadCounts;
+  // The org rail's number: mentions plus DM unreads
+  organizationMentionCounts: OrganizationCounts;
   markAsRead: (channelId: number) => void;
   markUnread: (channelId: number, messageId: number) => Promise<void>;
   releaseUnreadHold: (channelId: number) => void;
@@ -94,6 +102,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   const [isConnected, setIsConnected] = useState(false);
   const [unreadCounts, setUnreadCounts] = useState<UnreadCounts>({});
   const [organizationCounts, setOrganizationCounts] =
+    useState<OrganizationCounts>({});
+  const [mentionCounts, setMentionCounts] = useState<UnreadCounts>({});
+  const [organizationMentionCounts, setOrganizationMentionCounts] =
     useState<OrganizationCounts>({});
 
   // Store subscribers in a ref to avoid re-renders when subscribers change
@@ -134,6 +145,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         }
         if (data.organization_counts) {
           setOrganizationCounts(data.organization_counts);
+        }
+        if (data.mention_counts) {
+          setMentionCounts(data.mention_counts);
+        }
+        if (data.organization_mention_counts) {
+          setOrganizationMentionCounts(data.organization_mention_counts);
         }
       } else if (data.type === "new_channel") {
         // Refresh the sidebar list. Match on the key prefix rather than the
@@ -251,16 +268,19 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
   const markOrganizationRead = useCallback(
     (organizationId: number, channelIds: number[]) => {
       channelIds.forEach((id) => heldUnreadRef.current.delete(id));
-      setUnreadCounts((counts) => {
+      const clearChannels = (counts: UnreadCounts) => {
         const next = { ...counts };
         channelIds.forEach((id) => {
           if (next[id]) next[id] = 0;
         });
         return next;
-      });
-      setOrganizationCounts((counts) =>
-        counts[organizationId] ? { ...counts, [organizationId]: 0 } : counts
-      );
+      };
+      const clearOrganization = (counts: OrganizationCounts) =>
+        counts[organizationId] ? { ...counts, [organizationId]: 0 } : counts;
+      setUnreadCounts(clearChannels);
+      setMentionCounts(clearChannels);
+      setOrganizationCounts(clearOrganization);
+      setOrganizationMentionCounts(clearOrganization);
     },
     []
   );
@@ -343,6 +363,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         isConnected,
         unreadCounts,
         organizationCounts,
+        mentionCounts,
+        organizationMentionCounts,
         markAsRead,
         markUnread,
         releaseUnreadHold,
