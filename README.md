@@ -15,7 +15,7 @@ The desktop app with a thread open, from the sample data `bin/setup` seeds.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.png">
-  <img src="docs/images/phone-light.png" alt="Parletto on a phone: the Tech Talk channel with its messages, emoji reactions, a View thread link and the composer at the bottom" width="300">
+  <img src="docs/images/phone-light.png" alt="Parletto on a phone: the Tech Talk channel with its messages, emoji reactions, a thread's reply count and the composer at the bottom" width="300">
 </picture>
 
 The same channel on a phone.
