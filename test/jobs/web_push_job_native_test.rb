@@ -44,17 +44,17 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
     url = "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}"
     assert_equal({
       "aps" => {
-        "alert" => { "title" => "launch", "body" => "Pat Author: @Ana Member can you review?" },
+        "alert" => { "title" => "Pat Author mentioned you in launch", "body" => "@Ana Member can you review?" },
         "sound" => "default",
-        "thread-id" => "channel-#{@channel.id}",
+        "thread-id" => "mention-#{message.id}",
         "badge" => 1
       },
       "url" => url,
-      "tag" => "channel-#{@channel.id}"
+      "tag" => "mention-#{message.id}"
     }, request.json)
     assert_equal "com.parletto.app", request.headers["apns-topic"]
     assert_equal "alert", request.headers["apns-push-type"]
-    assert_equal "channel-#{@channel.id}", request.headers["apns-collapse-id"]
+    assert_equal "mention-#{message.id}", request.headers["apns-collapse-id"]
     assert_match(/\Abearer [\w-]+\.[\w-]+\.[\w-]+\z/, request.headers["authorization"])
     assert @ana_phone.reload.last_used_at
   end

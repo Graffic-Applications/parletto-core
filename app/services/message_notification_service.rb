@@ -68,6 +68,7 @@ class MessageNotificationService
       sender_name: message.author_name,
       timestamp: message.created_at.iso8601,
       message_html: render_message,
+      message_id: message.id,
       is_mention: is_mentioned,
       # The recipient's level for the channel: with "mentions"
       # the client skips the desktop notification for a plain message

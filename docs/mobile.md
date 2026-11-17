@@ -177,7 +177,8 @@ gets the push like a hidden browser tab.
   `FCM_SERVICE_ACCOUNT_PATH`). A platform without them is off: no requests,
   no errors, and its devices are kept for when the keys arrive.
 - **Payload.** Title and body as Web Push. iOS: `aps.alert`, `thread-id` and
-  `apns-collapse-id` from the channel or thread tag, `badge` = the unread
+  `apns-collapse-id` from the channel or thread tag (a mention's own tag
+  for a mention), `badge` = the unread
   total (the tab title's count). Android: a notification on the `messages`
   channel (the app creates it) with `tag` and `notification_count`, and
   `data.url`. The app opens `url` when the notification is tapped, also when

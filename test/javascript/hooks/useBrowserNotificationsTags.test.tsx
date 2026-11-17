@@ -1,9 +1,9 @@
 /**
  * A hidden tab on a device with push on gets both the in-app notification
  * and the Web Push for a message. Each in-app notification uses the tag
- * WebPushJob gives that message's push (thread-<root> for a reply,
- * channel-<id> otherwise), so the OS replaces one with the other and
- * shows a single notification.
+ * WebPushJob gives that message's push (mention-<message id> for a mention
+ * outside a DM, thread-<root> for a reply, channel-<id> otherwise), so the
+ * OS replaces one with the other and shows a single notification.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -67,9 +67,24 @@ const shownTag = () => {
 };
 
 describe("in-app notification tags match the Web Push", () => {
-  it("tags a channel mention like the push for a channel post", () => {
-    handle(payload({ type: "mention", is_mention: true }));
+  it("tags a channel mention by its message, so the next post doesn't replace it", () => {
+    handle(payload({ type: "mention", is_mention: true, message_id: 31 }));
+    expect(shownTag()).toBe("mention-31");
+    expect(NotificationMock.mock.calls[0][0]).toBe("Ana mentioned you in release-planning");
+  });
+
+  it("tags a mention in a DM by its channel, like every DM message", () => {
+    handle(payload({ type: "mention", is_mention: true, message_id: 31, channel_kind: "dm" }));
     expect(shownTag()).toBe("channel-5");
+  });
+
+  it("tags a thread reply that mentions you by its message, titled as a mention", () => {
+    handle(
+      payload({ type: "thread_reply", root_message_id: 12, message_id: 40, is_mention: true })
+    );
+    expect(shownTag()).toBe("mention-40");
+    expect(NotificationMock.mock.calls[0][0]).toBe("Ana mentioned you in release-planning");
+    expect(NotificationMock.mock.calls[0][1].body).toBe("Shipping today");
   });
 
   it("tags a plain channel message by its channel", () => {

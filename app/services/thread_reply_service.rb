@@ -191,7 +191,12 @@ class ThreadReplyService
           organization_id: @organization.id,
           channel_id: @message.channel.id,
           channel_name: @message.channel.name,
+          channel_kind: @message.channel.kind,
           root_message_id: root_id,
+          # A reply that mentions them gets a desktop notification of its
+          # own, tagged by the message like its Web Push (WebPushJob)
+          message_id: @message.id,
+          is_mention: is_mentioned,
           message_preview: @message.plain_text.truncate(50),
           sender_name: @message.user.name,
           timestamp: @message.created_at.iso8601,
