@@ -63,7 +63,7 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     bot_threads["threads"].map { |thread| thread["root"]["id"] }
   end
 
-  test "a bot lists the threads it replied to and started, newest reply first, as a member sees them" do
+  test "a bot lists the threads it replied to and started, new replies first, as a member sees them" do
     ticket = root_in(@channel, "Ticket: the deploy is stuck")
     bot_answer = bot_reply(ticket, "Looking into it")
     started = root_in(@other_channel, "Nightly report", user: @bot.user, at: 3.hours.ago)
@@ -72,11 +72,12 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     reply(untouched, "Someone else's reply")
 
     body = bot_threads
-    assert_equal [ ticket.id, started.id ], body["threads"].map { |thread| thread["root"]["id"] }
+    # The started thread has a reply the bot hasn't read, so it comes first
+    assert_equal [ started.id, ticket.id ], body["threads"].map { |thread| thread["root"]["id"] }
     assert_equal false, body["has_more"]
     assert_equal 1, body["page"]
 
-    listed = body["threads"].first
+    listed = body["threads"].last
     assert_equal({ "id" => @member.id, "name" => "Mia Member" }, listed["root"]["user"])
     assert_equal bot_answer.id, listed["last_reply"]["id"]
     assert_equal({ "id" => @bot.user_id, "name" => "Ticket bot" }, listed["last_reply"]["user"])
@@ -90,7 +91,7 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     log_in_as @member
     get "/api/v1/threads", as: :json
     member_view = response.parsed_body["threads"].find { |thread| thread["root"]["id"] == ticket.id }
-    assert_equal member_view.except("new_reply_count"), listed.except("new_reply_count")
+    assert_equal member_view.except("new_reply_count", "first_new_reply_id"), listed.except("new_reply_count", "first_new_reply_id")
   end
 
   test "a person's replies after the bot's count as new replies for the bot" do
@@ -113,9 +114,9 @@ class BotThreadsTest < ActionDispatch::IntegrationTest
     # The channel badge also counts other unread messages, which stay
     3.times { |n| root_in(@channel, "Unrelated #{n}", at: Time.current) }
     reply(ticket, "The login one", at: 1.minute.from_now)
-    reply(ticket, "It fails on CI", at: 2.minutes.from_now)
-    # The bot wrote in the thread, so its badge counts the replies
-    assert_equal 5, membership.reload.unread_count
+    reply(ticket, "It fails on CI <span>@Ticket bot</span>", at: 2.minutes.from_now)
+    # Its badge counts only the reply that mentions it, as in Slack
+    assert_equal 4, membership.reload.unread_count
     member_participation = ThreadParticipation.find_by!(user: @member, root_message: ticket)
     member_count = member_participation.unread_count
     assert_equal 2, bot_threads["threads"].sole["new_reply_count"]

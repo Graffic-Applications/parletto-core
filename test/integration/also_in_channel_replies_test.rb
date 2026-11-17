@@ -111,10 +111,10 @@ class AlsoInChannelRepliesTest < ActionDispatch::IntegrationTest
     assert_equal 0, unread(@user)
   end
 
-  test "an unflagged reply still only counts in the channel for unmuted participants" do
+  test "an unflagged reply leaves the channel unread for everyone, participants too" do
     reply("<div>Thread only</div>")
 
-    assert_equal 1, unread(@other)
+    assert_equal 0, unread(@other)
     assert_equal 0, unread(@bystander)
   end
 

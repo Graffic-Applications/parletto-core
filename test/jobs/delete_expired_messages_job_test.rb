@@ -113,7 +113,7 @@ class DeleteExpiredMessagesJobTest < ActionDispatch::IntegrationTest
       end
     }
     reply.call(@member, "my answer", 38.days.ago)
-    old_reply = reply.call(@user, "old answer", 35.days.ago)
+    old_reply = reply.call(@user, "old answer <span>@Retention Member</span>", 35.days.ago)
     post_message(@channel, "old", at: 31.days.ago)
     recent = post_message(@channel, "recent", at: 1.day.ago)
     participation = ThreadParticipation.find_by!(user: @member, root_message: root)
