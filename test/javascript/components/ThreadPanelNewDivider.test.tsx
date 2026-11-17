@@ -77,8 +77,6 @@ const thread = messagesService.thread as jest.Mock;
 const rootMessage = { id: 1, channel_id: 5 } as Message;
 const page = (ids: number[]) =>
   ids.map((id) => ({ id, channel_id: 5, thread_root_id: 1 }) as Message);
-const range = (from: number, to: number) =>
-  Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 const flush = () =>
   act(async () => {
