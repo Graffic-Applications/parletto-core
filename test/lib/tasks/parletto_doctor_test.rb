@@ -165,6 +165,27 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
+  # A local trial capturing mail, such as the Compose quick start with Mailpit
+  test "host: a local host with SMTP only warns when DISABLE_SSL=true, and the local trial exits 0" do
+    env = SMTP_ENV.merge("ACTION_MAILER_HOST" => "localhost:3471", "DISABLE_SSL" => "true")
+    with_default_url_options(host: "localhost", port: 3471) do
+      result = line(doctor(env: env, production: true), "Host")
+      assert_equal :warn, result.status
+      assert_equal "Links in emails point at http://localhost:3471/, so mail links only work on this machine: " \
+        "fine for a local trial (DISABLE_SSL=true) that captures mail, for example with Mailpit. " \
+        "On a server, set ACTION_MAILER_HOST to the address people use.", result.message
+
+      result = line(doctor(env: env.except("DISABLE_SSL"), production: true), "Host")
+      assert_equal :fail, result.status
+      assert_match "only works on the server itself", result.message
+
+      out, error = with_migration_context(MIGRATED) { run_task(doctor(env: env, production: true)) }
+      assert_nil error
+      assert_match(/^WARN  Host +Links in emails point at http:\/\/localhost:3471\/, so mail links only work on this machine/, out)
+      assert_no_match(/^FAIL/, out)
+    end
+  end
+
   test "a production install with no SMTP and no ACTION_MAILER_HOST warns twice and exits 0" do
     out, error = with_default_url_options(host: "example.com") do
       with_migration_context(MIGRATED) { run_task(doctor(env: {}, production: true)) }
@@ -180,7 +201,8 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   test "https: warns in production with DISABLE_SSL=true, OK with SSL enforced or outside production" do
     result = line(doctor(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true), "HTTPS")
     assert_equal :warn, result.status
-    assert_equal "HTTPS is not enforced (DISABLE_SSL=true): notifications when Parletto is closed, secure cookies and HSTS are off. " \
+    assert_equal "HTTPS is not enforced (DISABLE_SSL=true): secure cookies and HSTS are off. " \
+      "Browsers allow notifications when Parletto is closed only on https:// or http://localhost. " \
       "Fine on http://localhost; on a server, serve HTTPS and remove DISABLE_SSL (see DEPLOYMENT.md#tls).", result.message
 
     result = line(doctor(production: true), "HTTPS")
