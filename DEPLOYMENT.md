@@ -24,6 +24,8 @@ This guide is from `main`. Sections marked **Not in v0.1.2** describe features t
 - **Recommended**: 2 GB RAM, 2 CPU cores, 20 GB disk
 - Any Linux host that runs Docker. Ports 80 and 443 must be reachable if Thruster handles TLS.
 
+For how many people and messages one server holds, what slows down first and what to do then, see [docs/sizing.md](docs/sizing.md).
+
 Redis, PostgreSQL and a separate web server are not needed. SQLite holds everything: app data, cache (Solid Cache), the job queue (Solid Queue) and WebSocket pub/sub (Solid Cable).
 
 ## How the production container works
