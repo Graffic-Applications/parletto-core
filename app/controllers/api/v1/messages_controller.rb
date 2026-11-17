@@ -327,6 +327,7 @@ module Api
           replies: messages_json(replies),
           has_more: has_more,
           oldest_id: replies.first&.id,
+          first_new_reply_id: first_new_reply_id(root_message),
           synced_at: synced_at_json
         }
       end
@@ -566,6 +567,17 @@ module Api
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
       end
 
+      # Where the thread panel's "New" divider goes: the oldest reply from
+      # someone else since the viewer last opened a thread they follow, read
+      # before the panel's mark_read moves that point. nil without new replies.
+      def first_new_reply_id(root_message)
+        participation = ThreadParticipation.find_by(user: current_user, root_message: root_message)
+        return unless participation && participation.unread_count > 0
+        return unless Message.followed_root_ids(current_user, [ root_message.id ]).any?
+
+        Message.first_new_reply_ids(current_user, [ root_message.id ])[root_message.id]
+      end
+
       # A person's thread bell state for the roots among these, with their
       # new replies in each thread and its newest reply's time for the
       # parent's reply row. Opening the channel leaves the new replies: only
@@ -574,9 +586,11 @@ module Api
         return {} if current_bot
 
         states = ThreadParticipation.state_by_root(user: current_user, messages: messages)
+        # Only a thread they follow, as on the Threads page and its sidebar item
+        followed = Message.followed_root_ids(current_user, states.select { |_, (_, count)| count > 0 }.keys)
         {
           thread_mutes: states.transform_values(&:first),
-          thread_unread_counts: states.transform_values(&:last),
+          thread_unread_counts: states.to_h { |id, (_, count)| [ id, followed.include?(id) ? count : 0 ] },
           last_reply_times: Message.last_reply_times(messages)
         }
       end

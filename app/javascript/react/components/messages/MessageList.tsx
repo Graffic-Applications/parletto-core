@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useInView } from "react-intersection-observer";
 import { Message } from "./Message";
 import { ThreadPanel } from "./ThreadPanel/ThreadPanel";
+import { UnreadDividerLine } from "./UnreadDividerLine";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageType } from "../../types";
 import {
@@ -100,6 +101,7 @@ interface ThreadPanelState {
   replies: MessageType[];
   hasMoreReplies: boolean;
   oldestReplyId: number | null;
+  firstNewReplyId: number | null;
   syncedAt?: string;
 }
 
@@ -324,6 +326,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             replies: response.replies,
             hasMoreReplies: response.has_more,
             oldestReplyId: response.oldest_id,
+            firstNewReplyId: response.first_new_reply_id ?? null,
             syncedAt: response.synced_at,
           });
         }
@@ -727,7 +730,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             {messages.map((message) => (
               <Fragment key={message.id}>
                 {unreadDivider?.messageId === message.id && (
-                  <UnreadDividerLine above={unreadDivider.above} />
+                  <UnreadDividerLine
+                    label={
+                      unreadDivider.above ? "New messages above" : "New messages"
+                    }
+                  />
                 )}
                 <Message
                   message={message}
@@ -815,6 +822,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               replies={threadPanelState.replies}
               hasMoreReplies={threadPanelState.hasMoreReplies}
               oldestReplyId={threadPanelState.oldestReplyId}
+              firstNewReplyId={threadPanelState.firstNewReplyId}
               syncedAt={threadPanelState.syncedAt}
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
@@ -834,21 +842,3 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     );
   },
 );
-
-// A separator, so the log's live region has nothing to read out when it
-// appears; its name comes from aria-label
-const UnreadDividerLine = ({ above }: { above: boolean }) => {
-  const label = above ? "New messages above" : "New messages";
-  return (
-    <div
-      role="separator"
-      aria-label={label}
-      data-unread-divider
-      className="flex items-center gap-2 px-4 py-1 text-xs font-medium text-parletto-plum"
-    >
-      <span aria-hidden="true" className="h-px flex-1 bg-parletto-plum/40" />
-      <span aria-hidden="true">{label}</span>
-      <span aria-hidden="true" className="h-px flex-1 bg-parletto-plum/40" />
-    </div>
-  );
-};

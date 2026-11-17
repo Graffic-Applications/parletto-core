@@ -204,14 +204,18 @@ class ThreadReplyService
           replies_count: updated_replies_count
         })
 
-        # Send updated unread count for this thread
-        NotificationBroadcaster.deliver(user: tp.user, payload: {
-          type: "thread_unread_counts",
-          root_message_id: root_id,
-          unread_count: tp.reload.unread_count,
-          channel_id: @message.channel.id,
-          replies_count: updated_replies_count
-        })
+        # Send updated unread count for this thread, for the parent's
+        # "M new": only to those who follow it (wrote in it, as on the
+        # Threads page), not to someone it only mentions
+        if author_ids.include?(tp.user_id)
+          NotificationBroadcaster.deliver(user: tp.user, payload: {
+            type: "thread_unread_counts",
+            root_message_id: root_id,
+            unread_count: tp.reload.unread_count,
+            channel_id: @message.channel.id,
+            replies_count: updated_replies_count
+          })
+        end
 
         # A reply only in its thread leaves the channel unread, as in Slack:
         # the thread's own count and the sidebar's Threads item show it.
@@ -241,27 +245,16 @@ class ThreadReplyService
       next if notified_user_ids.include?(membership.user_id)
       next unless recipient_ids.include?(membership.user_id)
 
-      # Create ThreadParticipation for non-participants so they can see unread badges
-      # The unread count callback already ran, but it only increments for existing participants
-      # So for new participations, we need to manually set the unread count
-      participation = ThreadParticipation.find_by(
-        user: membership.user,
-        root_message: @root_message
-      )
-
-      if participation.nil?
-        # New participation: create it with unread count set appropriately
-        participation = ThreadParticipation.create!(
+      # Create ThreadParticipation for non-participants: it counts their unread
+      # replies and holds the bell. The unread count callback already ran, but it
+      # only increments for existing participants, so a new one counts this reply
+      unless ThreadParticipation.exists?(user: membership.user, root_message: @root_message)
+        ThreadParticipation.create!(
           user: membership.user,
           root_message: @root_message,
           unread_count: membership.user_id == @message.user_id ? 0 : 1,
           muted: false
         )
-      else
-        # Participation already existed, so UnreadTracker counted it unless
-        # it is muted, which a reply that doesn't mention them leaves alone.
-        # Reload to get the latest count
-        participation.reload
       end
 
       # Notify all channel members about the thread count update
@@ -281,18 +274,8 @@ class ThreadReplyService
         message_html: reply_html,
         replies_count: updated_replies_count
       })
-
-      # Send thread_unread_counts notification so the unread badge appears
-      # Only send if unread_count > 0 and thread is not muted (don't show badge for sender, when count is 0, or when muted)
-      if participation.unread_count > 0 && !participation.muted
-        NotificationBroadcaster.deliver(user: membership.user, payload: {
-          type: "thread_unread_counts",
-          root_message_id: root_id,
-          unread_count: participation.unread_count,
-          channel_id: @message.channel.id,
-          replies_count: updated_replies_count
-        })
-      end
+      # No thread_unread_counts: they don't follow the thread, so its parent
+      # shows no "M new" for them (PCORE-481)
     end
   end
 

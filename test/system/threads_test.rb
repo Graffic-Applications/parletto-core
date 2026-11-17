@@ -76,6 +76,26 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
   end
 
+  # As in Slack, the thread opens with "New replies" before the first reply
+  # you had not seen, though opening it marks it read (PCORE-481)
+  test "replies while away: the opened thread has a New replies divider before the first new one" do
+    seen = reply("Sounds good")
+    seen.update_columns(created_at: 2.minutes.ago)
+    ThreadParticipation.find_by!(user: @user, root_message: @root).update!(unread_count: 0, last_read_at: 1.minute.ago)
+    first_new = reply("Done, it is out")
+    reply("Any issues?")
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    within(reply_row) { assert_selector "[data-thread-new]", text: "2 new" }
+    reply_row.click
+
+    assert_selector "[role='separator'][aria-label='New replies'] + article[data-message-id='#{first_new.id}']"
+    assert_selector "[role='separator'][aria-label='New replies']", count: 1
+    within(reply_row) { assert_no_selector "[data-thread-new]" }
+    assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
+  end
+
   IPHONE_WIDTH = 390
 
   test "on an iPhone-width screen the parent's reply row is legible, 44px tall, and opens the thread" do

@@ -69,12 +69,20 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_includes recipients(deliveries, "own_thread_reply"), @user.id
   end
 
-  test "a member who never wrote still gets the badge, and the thread counts as unread" do
+  # As in Slack, "M new" on the parent is for threads they follow (PCORE-481);
+  # the participation still counts for the bell
+  test "a member who never wrote gets no thread_unread_counts, though the participation counts" do
     deliveries = reply("<div>Second</div>")
 
-    assert_includes recipients(deliveries, "thread_unread_counts"), @lurker.id
+    assert_not_includes recipients(deliveries, "thread_unread_counts"), @lurker.id
     assert_equal 1, recipients(deliveries, "own_thread_reply").count(@lurker.id)
     assert_operator ThreadParticipation.find_by!(user: @lurker, root_message: @root).unread_count, :>, 0
+  end
+
+  test "thread_unread_counts goes to those who wrote in the thread" do
+    deliveries = reply("<div>Second <span>@#{@mentioned.name}</span></div>")
+
+    assert_equal [ @replier.id, @root_author.id ].sort, recipients(deliveries, "thread_unread_counts").sort
   end
 
   test "a participant who muted the thread gets no thread_reply" do

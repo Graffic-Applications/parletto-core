@@ -27,6 +27,7 @@ class ErrorHandlerProductionTest < ActionController::TestCase
         get "login", to: "error_handler_probe#unexpected", as: :login
         %w[record_not_found record_invalid parameter_missing invalid_token unexpected].each do |action|
           get "probe/#{action}", to: "error_handler_probe##{action}"
+          post "probe/#{action}", to: "error_handler_probe##{action}"
         end
       end
 
@@ -91,8 +92,18 @@ class ErrorHandlerProductionTest < ActionController::TestCase
     assert_equal({ "success" => false, "errors" => [ UNEXPECTED ] }, response.parsed_body)
   end
 
-  test "any other error redirects back HTML with an unexpected error message" do
+  # Going back from a failed page load lands on a page that fails the same way:
+  # on a full disk /login went to /, which went back to /login (PCORE-480)
+  test "any other error on a page load renders the 500 page instead of redirecting" do
     get :unexpected
+
+    assert_response :internal_server_error
+    assert_equal File.read(Rails.public_path.join("500.html")), response.body
+    assert_nil flash[:danger]
+  end
+
+  test "any other error on a form post redirects back HTML with an unexpected error message" do
+    post :unexpected
 
     assert_redirected_to "/"
     assert_equal UNEXPECTED, flash[:danger]
