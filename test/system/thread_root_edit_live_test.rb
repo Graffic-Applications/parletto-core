@@ -22,13 +22,12 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
 
   def open_thread
     log_in_as(@user)
-    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    @cable = await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
     assert_selector "main", style: { transform: "none" }
     within("[aria-label='Thread']") do
       assert_selector "[data-message-id='#{@root.id}']", text: "Release checklist"
       assert_selector "[data-message-id='#{@reply.id}']", text: "Tag the build"
     end
-    Timeout.timeout(5) { sleep 0.05 until ActionCable.server.connections.any? }
   end
 
   def edit_root
@@ -56,7 +55,7 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
     NotificationBroadcaster.stub(:deliver, nil) do
       NotificationBroadcaster.stub(:deliver_to_users, nil) { edit_root }
     end
-    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
+    drop_cable_connection(@cable)
     assert_thread_shows_edited_root
   end
 

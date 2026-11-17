@@ -72,4 +72,53 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # wait for the navigation before the test visits another page.
     assert_no_current_path login_path
   end
+
+  # Live updates, and the catch-up after a reconnect, need the page to be
+  # subscribed to NotificationsChannel. ActionCable.server.connections.any?
+  # doesn't prove that: the connection of the page log_in_as left stays open
+  # on the server after the next visit, and a connection lists a subscription
+  # before its confirmation is sent. A drop before the confirmation reached the
+  # page is the page's first connect, not a reconnect, so nothing caught up.
+  # Runs the block (a visit) and waits until a connection opened since then
+  # has confirmed the subscription; returns that connection.
+  def await_cable_subscription(timeout: Capybara.default_max_wait_time, &block)
+    known = ActionCable.server.connections.dup
+    confirmed = Queue.new
+    subscriber = ActiveSupport::Notifications.subscribe("transmit_subscription_confirmation.action_cable") do |*, payload|
+      # Sent from the worker thread serving that connection
+      confirmed << ActionCable::Server::Worker.connection if payload[:channel_class] == "NotificationsChannel"
+    end
+    block.call
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      flunk "The page did not subscribe to NotificationsChannel within #{timeout}s" if left <= 0
+      connection = confirmed.pop(timeout: [ left, 0.5 ].min)
+      return connection if connection && !known.include?(connection)
+      yield_while_awaiting_cable
+    end
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber) if subscriber
+  end
+
+  # The server drops the page's cable connection, as when the network goes
+  # away, and the page reconnects and subscribes again; returns the new
+  # connection. Left alone, ActionCable's monitor reopens it on its first
+  # poll at least 6 s after the drop (stale threshold 6 s, polled every
+  # 6-12 s), 6 to 15 s later, which raced the tests' 15 s waits. The page
+  # coming back to the foreground reopens it at once, so signal that until
+  # it does; the app's reconnect handling is the same either way.
+  def drop_cable_connection(connection)
+    @reopen_cable = true
+    await_cable_subscription { connection.close(reason: "test", reconnect: true) }
+  ensure
+    @reopen_cable = false
+  end
+
+  private
+    def yield_while_awaiting_cable
+      return unless @reopen_cable
+
+      execute_script("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    end
 end

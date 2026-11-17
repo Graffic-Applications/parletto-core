@@ -25,20 +25,12 @@ class ReconnectCatchUpSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # The server drops the socket; the client reconnects on its own
-  def drop_cable_connections
-    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
-  end
-
   test "an edit and a delete made while disconnected show after reconnecting" do
     log_in_as(@user)
-    visit organization_organization_channel_path(@organization, @channel)
+    cable = await_cable_subscription { visit organization_organization_channel_path(@organization, @channel) }
     assert_selector "main", style: { transform: "none" }
     assert_selector "[data-message-id='#{@messages[0].id}']", text: "First words"
     assert_selector "[data-message-id='#{@messages[1].id}']", text: "Second words"
-    # Subscribed, so there is a connection to drop
-    assert_selector "body"
-    Timeout.timeout(5) { sleep 0.05 until ActionCable.server.connections.any? }
 
     while_disconnected do
       MessageEditService.update(message: @messages[0], params: { content: "<div>First words, revised</div>" },
@@ -47,7 +39,7 @@ class ReconnectCatchUpSystemTest < ApplicationSystemTestCase
       @missed = MessageCreationService.create(params: { content: "<div>Posted meanwhile</div>" },
         user: @author, channel: @channel, organization: @organization)
     end
-    drop_cable_connections
+    drop_cable_connection(cable)
 
     # The catch-up from before (PCORE-450) adds new messages
     assert_selector "[data-message-id='#{@missed.id}']", text: "Posted meanwhile", wait: 15
