@@ -18,7 +18,9 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
       ChannelMembership.find_or_create_by!(user: @other, channel: channel)
       channel
     end
-    Message.create!(user: @other, channel: @launch, content: "<div>Countdown</div>")
+    countdown = Message.create!(user: @other, channel: @launch, content: "<div>Countdown</div>")
+    # Mentioning the user, so the row has a number (PCORE-479)
+    Mention.create!(message: countdown, user: @user)
     log_in_as(@user)
   end
 

@@ -18,8 +18,11 @@ class StarredChannelsSystemTest < ApplicationSystemTestCase
       ChannelMembership.find_or_create_by!(user: @other, channel: channel)
       channel
     end
-    Message.create!(user: @other, channel: @unread, content: "<div>Unread one</div>")
-    Message.create!(user: @other, channel: @unread, content: "<div>Unread two</div>")
+    # Mentioning the user, so the row has a number (PCORE-479)
+    %w[one two].each do |n|
+      message = Message.create!(user: @other, channel: @unread, content: "<div>Unread #{n}</div>")
+      Mention.create!(message: message, user: @user)
+    end
     log_in_as(@user)
   end
 

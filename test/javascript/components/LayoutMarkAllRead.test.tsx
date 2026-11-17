@@ -125,22 +125,37 @@ describe("Mark all as read", () => {
     });
   };
 
-  // What the server sends on connect: unread in two channels and the DM
+  // What the server sends on connect: unread in two channels and the DM,
+  // every channel unread a mention so the rows have numbers
   const receiveUnread = (counts: Record<number, number>, organizationCounts: Record<number, number>) => {
     const call = create.mock.calls.find(([params]) => params.channel === "NotificationsChannel");
+    const mentionCounts = Object.fromEntries(
+      Object.entries(counts).filter(([id]) => id !== "21")
+    );
     act(() =>
-      call[1].received({ type: "unread_counts", counts, organization_counts: organizationCounts })
+      call[1].received({
+        type: "unread_counts",
+        counts,
+        organization_counts: organizationCounts,
+        mention_counts: mentionCounts,
+      })
     );
   };
 
-  // The channel and DM rows' badges; the Unreads row has the total
+  // The channel and DM rows' badges; the Unreads row has the total, Your
+  // Mentions the channels'
   const badges = () =>
     Array.from(
-      container.querySelectorAll('nav a:not([href$="/unreads"]) .bg-parletto-plum')
+      container.querySelectorAll(
+        'nav a:not([href$="/unreads"]):not([href$="/mentions"]) .bg-parletto-plum'
+      )
     ).map((badge) => badge.textContent?.trim());
 
   const unreadsBadge = () =>
     container.querySelector('nav a[href$="/unreads"] .bg-parletto-plum')?.textContent?.trim();
+
+  const mentionsBadge = () =>
+    container.querySelector('nav a[href$="/mentions"] .bg-parletto-plum')?.textContent?.trim();
 
   const markAllReadButtons = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
@@ -175,14 +190,16 @@ describe("Mark all as read", () => {
   it("Shift+Esc calls the API, clears the badges and says all caught up", async () => {
     await render();
     receiveUnread({ 11: 3, 12: 2, 21: 1 }, { 7: 6 });
-    expect(badges()).toEqual(["3 unread messages", "2 unread messages", "1 unread message"]);
+    expect(badges()).toEqual(["3 mentions", "2 mentions", "1 unread message"]);
     expect(unreadsBadge()).toBe("6 unread messages");
+    expect(mentionsBadge()).toBe("5 mentions");
 
     await pressShiftEscape();
 
     expect(markAllRead).toHaveBeenCalledWith(7);
     expect(badges()).toEqual([]);
     expect(unreadsBadge()).toBeUndefined();
+    expect(mentionsBadge()).toBeUndefined();
     expect(markAllReadButtons()).toHaveLength(0);
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="status"]')?.textContent).toBe("All caught up");
@@ -205,7 +222,7 @@ describe("Mark all as read", () => {
 
     await pressShiftEscape();
 
-    expect(badges()).toEqual(["3 unread messages"]);
+    expect(badges()).toEqual(["3 mentions"]);
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
   });

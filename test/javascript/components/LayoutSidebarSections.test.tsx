@@ -197,7 +197,7 @@ describe("Custom sidebar sections", () => {
       (all, list) => {
         const title = list.parentElement!.querySelector(".uppercase")!.textContent!;
         all[title] = Array.from(list.querySelectorAll("a")).map(
-          (link) => link.textContent!.replace(/\d+\s*unread messages?$/, "").trim()
+          (link) => link.textContent!.replace(/\d+\s*(unread messages?|mentions?)$/, "").trim()
         );
         return all;
       },
@@ -267,7 +267,7 @@ describe("Custom sidebar sections", () => {
   it("Move to section... files a channel and a DM there, and Remove from section puts them back", async () => {
     sections = [{ id: 1, name: "Projects", position: 0, collapsed: false }];
     await render();
-    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 } });
+    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 }, mention_counts: { 11: 0, 12: 4 } });
 
     await choose("random", "Move to section...");
     const dialog = document.querySelector<HTMLElement>("[role='dialog']")!;
@@ -284,7 +284,7 @@ describe("Custom sidebar sections", () => {
     expect(listed()["Channels"]).toEqual(["general"]);
     expect(listed()["Direct messages"]).toBeUndefined();
     // The unread badge comes along
-    expect(row("random").textContent).toMatch(/4\s*unread messages/);
+    expect(row("random").textContent).toMatch(/4\s*mentions/);
 
     await choose("random", "Remove from section");
 
@@ -310,7 +310,7 @@ describe("Custom sidebar sections", () => {
     sections = [{ id: 1, name: "Projects", position: 0, collapsed: false }];
     placement = { 12: 1 };
     await render();
-    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 } });
+    receive({ type: "unread_counts", counts: { 11: 0, 12: 4, 21: 0 }, organization_counts: { 7: 4 }, mention_counts: { 11: 0, 12: 4 } });
 
     const toggle = customSection("Projects").querySelector<HTMLButtonElement>("button[aria-expanded]")!;
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -320,7 +320,7 @@ describe("Custom sidebar sections", () => {
     expect(sectionsService.update).toHaveBeenCalledWith(1, { collapsed: true });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(row("random")).toBeUndefined();
-    expect(toggle.textContent).toMatch(/Projects\s*4\s*unread messages/);
+    expect(toggle.textContent).toMatch(/Projects\s*4\s*mentions and direct messages/);
 
     await act(async () => toggle.click());
     await settle();

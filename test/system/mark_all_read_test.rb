@@ -20,7 +20,9 @@ class MarkAllReadSystemTest < ApplicationSystemTestCase
     end
     # Unread from another user: two in alpha, one in beta
     [ @channels[0], @channels[0], @channels[1] ].each_with_index do |channel, i|
-      Message.create!(user: @other, channel: channel, content: "<div>Unread #{i}</div>")
+      message = Message.create!(user: @other, channel: channel, content: "<div>Unread #{i}</div>")
+      # Mentioning the user, so the rows have numbers (PCORE-479)
+      Mention.create!(message: message, user: @user)
     end
     log_in_as(@user)
   end
