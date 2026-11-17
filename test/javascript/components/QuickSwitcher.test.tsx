@@ -13,8 +13,9 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
   channelsService: { search: jest.fn(), create: jest.fn(), join: jest.fn(), show: jest.fn() },
 }));
 
+let mockUserRole = "member";
 jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
-  useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme" } }),
+  useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme", user_role: mockUserRole } }),
 }));
 
 jest.mock("../../../app/javascript/react/components/forms/AddPeopleToChannelDialog", () => ({
@@ -59,8 +60,7 @@ describe("quick switcher results", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  beforeEach(() => {
-    jest.useFakeTimers();
+  const mount = () => {
     search.mockReset().mockResolvedValue(RESPONSE);
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -85,6 +85,12 @@ describe("quick switcher results", () => {
         </QueryClientProvider>
       );
     });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockUserRole = "member";
+    mount();
   });
 
   afterEach(() => {
@@ -161,11 +167,59 @@ describe("quick switcher results", () => {
   });
 
   // jsdom's navigator.platform is "" so this is the non-Mac hint
-  it("mentions DMs in the placeholder and shows the shortcut", () => {
-    expect(input().placeholder).toBe("Search channels and direct messages, or create a channel…");
+  it("says in the placeholder that typing a name creates a channel, and shows the shortcut", () => {
+    expect(input().placeholder).toBe("Search or type a new channel name…");
     expect(input().getAttribute("aria-keyshortcuts")).toBe("Control+K");
     const kbd = input().parentElement!.querySelector("kbd")!;
     expect(kbd.textContent).toBe("Ctrl K");
     expect(kbd.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  describe("empty state", () => {
+    const hint = () => document.getElementById("quick-switcher-create-hint");
+    const createRow = () =>
+      Array.from(document.querySelectorAll("span")).find((el) =>
+        el.textContent?.startsWith("Create Channel")
+      );
+
+    it("says how to create a channel before anything is typed", async () => {
+      await settleSearch();
+
+      expect(search).toHaveBeenLastCalledWith("");
+      expect(hint()?.textContent).toContain("Type a name to create a channel");
+      expect(input().getAttribute("aria-describedby")).toBe("quick-switcher-create-hint");
+      expect(optionNames()).toEqual(["all-hands", "Alice Archer", "general"]);
+      expect(createRow()).toBeUndefined();
+    });
+
+    it("keeps the hint for one character and swaps it for the create row from two", async () => {
+      typeInto(input(), "k");
+      await settleSearch();
+      expect(hint()).not.toBeNull();
+      expect(createRow()).toBeUndefined();
+
+      typeInto(input(), "ki");
+      expect(hint()).toBeNull();
+      expect(input().hasAttribute("aria-describedby")).toBe(false);
+      expect(createRow()?.textContent).toBe('Create Channel "ki"');
+    });
+
+    it("focuses the search when the hint is clicked", async () => {
+      await settleSearch();
+      act(() => input().blur());
+      act(() => hint()!.click());
+      expect(document.activeElement).toBe(input());
+    });
+
+    it("has no hint or create wording for a guest, who can't create channels", async () => {
+      act(() => root.unmount());
+      container.remove();
+      mockUserRole = "guest";
+      mount();
+      await settleSearch();
+
+      expect(hint()).toBeNull();
+      expect(input().placeholder).toBe("Search your channels and direct messages…");
+    });
   });
 });
