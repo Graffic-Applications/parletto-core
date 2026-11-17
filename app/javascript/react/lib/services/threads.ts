@@ -21,6 +21,8 @@ export interface ThreadSummary {
   reply_count: number;
   // Replies from others since the user last opened the thread
   new_reply_count: number;
+  // The oldest of them, where the row opens the thread; null without any
+  first_new_reply_id: number | null;
 }
 
 export interface ThreadsPage {
@@ -32,6 +34,10 @@ export interface ThreadsPage {
 export const threadsService = {
   // Newest reply first, 30 a page
   list: (page = 1) => api.get<ThreadsPage>("/api/v1/threads", { page }),
-  // How many of them have new replies, for the sidebar dot
-  unread: () => api.get<{ unread_threads: number }>("/api/v1/threads/unread"),
+  // How many of them have new replies, and how many of those replies
+  // mention the user, for the sidebar's Threads item
+  unread: () =>
+    api.get<{ unread_threads: number; unread_mentions: number }>(
+      "/api/v1/threads/unread"
+    ),
 };

@@ -66,10 +66,10 @@ class BotThreadMuteTest < ActionDispatch::IntegrationTest
   test "a bot mutes a thread it replied to: replies stop counting, and unmuting counts them again" do
     ticket = root_in(@channel, "Ticket: the deploy is stuck")
     bot_reply(ticket, "Fixed, closing")
-    reply(ticket, "Thanks!", at: 1.minute.from_now)
+    reply(ticket, "Thanks! <span>@Mute bot</span>", at: 1.minute.from_now)
     assert_equal 1, new_reply_count
-    # The root, and a thread-only reply while the thread is unmuted,
-    # are on the bot's channel badge, as a member's
+    # The root, and a thread-only reply that mentions it while the thread is
+    # unmuted, are on the bot's channel badge, as a member's
     badge = channel_badge
     assert_equal 2, badge
 
@@ -88,7 +88,7 @@ class BotThreadMuteTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal({ "success" => true, "muted" => false }, response.parsed_body)
 
-    reply(ticket, "Back again", at: 4.minutes.from_now)
+    reply(ticket, "Back again <span>@Mute bot</span>", at: 4.minutes.from_now)
     assert_equal 2, new_reply_count
     assert_equal badge + 1, channel_badge
   end

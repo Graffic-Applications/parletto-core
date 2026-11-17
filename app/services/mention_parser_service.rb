@@ -274,8 +274,10 @@ class MentionParserService
       # For thread replies, use the thread_root
       root_message = message.thread_root_id.nil? ? message : message.thread_root
       if root_message
+        # One created for a reply missed UnreadTracker, so it counts the reply itself
         ThreadParticipation.find_or_create_by!(user: user, root_message: root_message) do |tp|
           tp.muted = false
+          tp.unread_count = 1 if message.thread_root_id.present? && message.author != user
         end
         Rails.logger.debug "Auto-created thread participation for mentioned user #{user.id} (#{user.name}) in #{message.thread_root_id.nil? ? 'root' : 'thread'} message #{message.id}"
       end

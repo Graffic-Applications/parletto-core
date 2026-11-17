@@ -10,7 +10,7 @@ The rule is: in a channel, a bot can do what a member of that channel can do, as
 - **Post** messages and [thread replies](#reply-in-a-thread), [react](#react-to-a-message), [forward](#forward-a-message), and [edit or delete its own messages](#edit-or-delete-a-message): [Post a message](#post-a-message).
 - **Work with the channel**: [pin](#pin-a-message), [bookmark](#bookmarks), [create polls](#create-a-poll) and [vote](#vote-in-a-poll), and [set the description](#set-a-channels-description).
 - **Keep its own lists**: [schedule messages](#schedule-a-message) and send them now, [save messages](#save-a-message) and [set reminders](#set-a-reminder).
-- **Catch up**: [its mentions](#list-the-bots-mentions), [its threads](#threads-you-are-in) and their unread dot, [all its unreads](#unreads-in-all-of-the-bots-channels), [mark everything read](#mark-everything-read), [mark a message unread](#mark-a-message-unread), and [search one channel](#search-a-channel) or [all of them](#search-all-of-the-bots-channels).
+- **Catch up**: [its mentions](#list-the-bots-mentions), [its threads](#threads-you-are-in) and how many have new replies, [all its unreads](#unreads-in-all-of-the-bots-channels), [mark everything read](#mark-everything-read), [mark a message unread](#mark-a-message-unread), and [search one channel](#search-a-channel) or [all of them](#search-all-of-the-bots-channels).
 - **Choose its channels**: [find](#find-a-channel-to-join), [join](#join-a-channel) and [leave](#leave-a-channel) public channels.
 - **Arrange its own sidebar**: [mute a channel or set its notification level](#mute-a-channel), [star it](#star-a-channel), and [file it under its own sections](#file-a-channel-under-a-section), which it creates, renames, moves, collapses and deletes.
 - **Look things up and listen**: [a channel's members](#list-a-channels-members), [the People directory](#list-the-organizations-people), [user groups](#list-the-organizations-user-groups), [custom emoji](#custom-emoji), and [its own notification keywords](#watch-for-keywords).
@@ -39,7 +39,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/people` | `index` | [People directory](#list-the-organizations-people): `GET /api/v1/people` |
 | `api/v1/user_groups` | `index` | [List user groups](#list-the-organizations-user-groups): `GET /api/v1/user_groups` |
 | `api/v1/mentions` | `index` | [Mentions page](#list-the-bots-mentions): `GET /api/v1/mentions` |
-| `api/v1/threads` | `index unread` | [Threads page](#threads-you-are-in): `GET /api/v1/threads`; its sidebar dot: `GET /api/v1/threads/unread` |
+| `api/v1/threads` | `index unread` | [Threads page](#threads-you-are-in): `GET /api/v1/threads`; its bold sidebar link: `GET /api/v1/threads/unread` |
 | `api/v1/message_search` | `index` | [Search everywhere](#search-all-of-the-bots-channels): `GET /api/v1/messages/search` |
 | `api/v1/unreads` | `index` | [All unreads](#unreads-in-all-of-the-bots-channels): `GET /api/v1/unreads` |
 | `api/v1/organizations` | `mark_all_read` | [Mark all read](#mark-everything-read): `POST /api/v1/organizations/:id/mark_all_read` |
@@ -569,7 +569,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 #### Threads you are in
 
-`GET /api/v1/threads` lists the threads the bot started or replied to, in the channels and DMs it is in, newest reply first, so an agent finds its open ticket threads without reading every channel. It is the list a person gets on their Threads page, with the same JSON, 30 a page:
+`GET /api/v1/threads` lists the threads the bot started or replied to, in the channels and DMs it is in, those with new replies first, then newest reply first, so an agent finds its open ticket threads without reading every channel. It is the list a person gets on their Threads page, with the same JSON, 30 a page:
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -585,7 +585,8 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
       "root": { "id": 17, "excerpt": "Ticket: the deploy is stuck", "created_at": "2026-11-05T09:00:00Z", "user": { "id": 3, "name": "Ana" } },
       "last_reply": { "id": 46, "excerpt": "It fails on CI", "created_at": "2026-11-05T10:12:03Z", "user": { "id": 3, "name": "Ana" } },
       "reply_count": 3,
-      "new_reply_count": 2
+      "new_reply_count": 2,
+      "first_new_reply_id": 45
     }
   ],
   "page": 1,
@@ -594,6 +595,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ```
 
 - For the next page, ask for `?page=2` while `has_more` is `true`.
+- `first_new_reply_id` is the oldest reply from someone else since the bot last marked the thread read, `null` when `new_reply_count` is `0`. [Follow the thread](#following-a-thread) from just before it with `after_id`.
 - `new_reply_count` counts other people's replies since the bot took part in the thread, as a person's count does until they open it. Once the bot has caught up, mark the thread read and the count goes back to `0` until someone else replies:
 
   ```bash
@@ -601,7 +603,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
     "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages/$MESSAGE_ID/mark_read"
   ```
 
-  It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread goes to `0`, and its unread count for the channel loses the thread's unread replies it counted: a reply also sent to the channel, or a thread-only reply in a thread the bot wrote in or that @mentions it. Other unread messages in the channel stay counted, and the count never goes below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
+  It answers `{"success":true}`. `MESSAGE_ID` is the root or any reply in the thread. Only the bot's own counts change: its `new_reply_count` for the thread goes to `0`, and its unread count for the channel loses the thread's unread replies it counted: a reply also sent to the channel, or a thread-only reply that @mentions it. Other unread messages in the channel stay counted, and the count never goes below `0`. A channel the bot isn't in is a `404`, and marking a thread read counts as a [write](#rate-limits). Without marking, compare `last_reply.id` with the newest reply you've seen and [follow the thread](#following-a-thread) from there.
 - Once the bot is done with a thread, such as a closed ticket's, mute it so new replies stop counting. The same request unmutes it:
 
   ```bash
@@ -610,7 +612,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   ```
 
   It answers `{"success":true,"muted":true}`, or `"muted":false` after unmuting, as it does for a person. `MESSAGE_ID` is the root or any reply in the thread. While the thread is muted, other people's replies don't raise its `new_reply_count`, unless one @mentions the bot; the count keeps what it had, so mark the thread read first if you want it at `0`. The thread stays in the list. Unmuting makes new replies count again; replying in the thread unmutes it too. A reply also sent to the channel still counts in the channel, which goes by the channel's own mute. Only the bot's own setting changes. In a thread the bot hasn't taken part in, the first request follows it (`"muted":false`) and the next mutes it. To set the state rather than toggle it, so a retry is safe, send `{"muted":true}` or `{"muted":false}` as JSON; anything else is a `422`. A channel the bot isn't in, another organization's, a message from another channel or a deleted root is a `404`. Muting and unmuting count as a [write](#rate-limits).
-- To check for new replies in one cheap call, `GET /api/v1/threads/unread` answers `{"unread_threads":2}`: how many of these threads have a `new_reply_count` above `0`, as the dot on a person's Threads sidebar link. Replies in a muted thread don't count, so mark a thread read before muting it. Channels the bot left, deleted channels and other organizations' channels stay out. It counts as a [read](#rate-limits).
+- To check for new replies in one cheap call, `GET /api/v1/threads/unread` answers `{"unread_threads":2,"unread_mentions":1}`: how many of these threads have a `new_reply_count` above `0`, which makes a person's Threads sidebar link bold, and how many of those new replies @mention the bot, its badge. Replies in a muted thread don't count, so mark a thread read before muting it. Channels the bot left, deleted channels and other organizations' channels stay out. It counts as a [read](#rate-limits).
 - A thread joins the list once the bot [replies in it](#reply-in-a-thread), or when a person replies to a message the bot posted. A mention alone doesn't add it.
 - Channels the bot left, deleted channels and other organizations' channels stay out, as do deleted roots and threads whose replies are all deleted.
 - The list counts as a [read](#rate-limits).
@@ -643,7 +645,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-- `unread_count` is the bot's own badge for the channel: other people's messages since the bot's read point, and replies only in a thread when the bot started it or replied there before, or the reply mentions it (unless it [muted the thread](#threads-you-are-in)). `more_count` is how many more there are after the 20 listed; read them with [Read messages](#read-messages).
+- `unread_count` is the bot's own badge for the channel: other people's messages since the bot's read point, and replies only in a thread that @mention it (unless it [muted the thread](#threads-you-are-in)). Other thread replies are on [its threads](#threads-you-are-in), not here, as in Slack. `more_count` is how many more there are after the 20 listed; read them with [Read messages](#read-messages).
 - A message with `in_thread_only: true` is a thread reply; [read the thread](#read-a-thread) from `thread_root_id`. [Marking the thread read](#threads-you-are-in) takes its replies off the list and the badge.
 - Reading messages marks nothing as read, so a channel's top-level messages stay listed until the bot [marks everything read](#mark-everything-read). Or use the message ids as cursors, as in [Polling all of the bot's channels at once](#polling-all-of-the-bots-channels-at-once).
 - Channels the bot isn't in or left, archived and deleted channels, and other organizations' channels stay out.
@@ -1758,6 +1760,7 @@ Bot tokens aren't in v0.1.2, so these matter if your bot was written against `ma
 
 | Change | Lands in | What a bot must change |
 |---|---|---|
+| A reply only in a thread no longer counts in the channel's `unread_count` or lists in `GET /api/v1/unreads` because the bot wrote in the thread; only one that @mentions it does. `GET /api/v1/threads` lists threads with new replies first | Unreleased (after v0.1.2) | To catch replies in the bot's threads, poll [`GET /api/v1/threads/unread`](#threads-you-are-in) and read the threads with a `new_reply_count`, from `first_new_reply_id`, instead of the channel's badge. Don't rely on `GET /api/v1/threads` being in newest-reply order across threads with and without new replies. |
 | `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id`. A thread whose replies are all deleted is `0` | Unreleased (after v0.1.2) | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
 | An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits | Unreleased (after v0.1.2) | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
 | A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page | Unreleased (after v0.1.2) | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |

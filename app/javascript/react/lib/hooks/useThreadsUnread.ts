@@ -22,7 +22,8 @@ export const useThreadActivity = (onActivity: () => void) => {
 
 /**
  * How many of the user's threads in the organization have new replies, for
- * the sidebar's Threads dot. Kept current over the cable.
+ * the sidebar's bold Threads item, and how many of those replies mention
+ * them, for its badge. Kept current over the cable.
  */
 export const useThreadsUnread = (organizationId: number | undefined) => {
   const queryClient = useQueryClient();
@@ -37,5 +38,8 @@ export const useThreadsUnread = (organizationId: number | undefined) => {
     queryClient.invalidateQueries({ queryKey });
   });
 
-  return data?.unread_threads ?? 0;
+  return {
+    threads: data?.unread_threads ?? 0,
+    mentions: data?.unread_mentions ?? 0,
+  };
 };

@@ -184,6 +184,9 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Changed
 
+- Unread thread replies work as in Slack. A reply only in a thread no longer marks its channel unread; one that @mentions you still does, and a reply also sent to the channel counts there as before. In the channel the thread's first message shows "N replies", with "M new" in bold and when the last reply came, until you open the thread; reading the channel leaves it. The sidebar's Threads item goes bold while any of your threads has new replies, with a count of the new replies that mention you. The Threads page lists threads with new replies first, marked "New", and opens each at its first new reply. `GET /api/v1/threads/unread` gains `unread_mentions`, `GET /api/v1/threads` gains `first_new_reply_id`, and channel message reads gain `thread_unread_count` and `last_reply_at` on thread roots (people only).
+- **Breaking for bot clients:** a bot's channel `unread_count` and `GET /api/v1/unreads` no longer include thread-only replies in threads the bot wrote in, only those that @mention it, and `GET /api/v1/threads` lists threads with new replies first. See [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes).
+
 - The attach button sits directly after the link button in every composer (channels, DMs, thread replies and message edits), on desktop and on phones. It used to be first in a channel composer on a phone and last everywhere else.
 - A server running `main` after a release shows its version as, for example, `0.1.2+unreleased` in Settings and in `parletto:doctor`, so you can tell an upgrade to `main` from the release. ([#447](https://github.com/grafficmedia/parletto-core/pull/447))
 - The bot docs now start from the rule a bot follows (in a channel it can do what a member can) and include a table mapping each member action to its bot endpoint. ([#406](https://github.com/grafficmedia/parletto-core/pull/406))

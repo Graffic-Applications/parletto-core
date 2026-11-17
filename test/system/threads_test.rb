@@ -22,11 +22,87 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
+  # The phone test's emulation outlives it in the shared browser
+  def teardown
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    super
+  end
+
   def reply(text, user: @other)
     message = Message.new(content: "<div>#{text}</div>")
     ThreadReplyService.create(message: message, user: user, channel: @channel, root_message: @root,
       organization: @organization)
     message
+  end
+
+  def reply_row
+    find("[data-message-id='#{@root.id}'] button[data-thread-replies]")
+  end
+
+  def channel_link
+    find("nav[aria-label='Channels and direct messages'] a[href='#{organization_organization_channel_path(@organization, @channel)}']")
+  end
+
+  # As in Slack: a reply only in the thread leaves the channel unread; the
+  # parent says "2 replies · 1 new" and Threads is bold until the thread
+  # is opened, however long the channel has been open
+  test "a reply while away marks the parent and Threads, not the channel, until the thread is opened" do
+    reply("Thanks, ping me when done")
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    within(reply_row) do
+      assert_text "2 replies"
+      assert_selector "[data-thread-new]", text: "1 new"
+      assert_text "Last reply"
+    end
+    within(channel_link) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
+    within(threads_link) { assert_selector "[data-sidebar-unread]", text: "Threads" }
+
+    # Reading the channel leaves both
+    page.refresh
+    assert_selector "main", style: { transform: "none" }
+    within(reply_row) { assert_selector "[data-thread-new]", text: "1 new" }
+    within(threads_link) { assert_selector "[data-sidebar-unread]" }
+
+    reply_row.click
+    assert_selector "[data-message-id]", text: "Thanks, ping me when done"
+    within(reply_row) do
+      assert_text "2 replies"
+      assert_no_selector "[data-thread-new]"
+    end
+    within(threads_link) { assert_no_selector "[data-sidebar-unread]" }
+    assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
+  end
+
+  IPHONE_WIDTH = 390
+
+  test "on an iPhone-width screen the parent's reply row is legible, 44px tall, and opens the thread" do
+    reply("Thanks, ping me when done")
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: IPHONE_WIDTH, height: 844,
+      deviceScaleFactor: 3, mobile: true)
+
+    visit organization_organization_channel_path(@organization, @channel)
+    # The channel slides in on a phone; measure once it is in place
+    assert_selector "main", style: { transform: "none" }
+    within(reply_row) { assert_selector "[data-thread-new]", text: "1 new" }
+    width, height, right = page.evaluate_script(<<~JS, "[data-message-id='#{@root.id}'] button[data-thread-replies]")
+      (() => { const r = document.querySelector(arguments[0]).getBoundingClientRect(); return [r.width, r.height, r.right]; })()
+    JS
+    assert_operator height, :>=, 44
+    assert_operator right, :<=, IPHONE_WIDTH
+    assert_operator width, :>, 0
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, IPHONE_WIDTH
+
+    reply_row.click
+    assert_selector "[data-message-id]", text: "Thanks, ping me when done"
+    # The panel marks the thread read once it has loaded
+    participation = ThreadParticipation.find_by!(user: @user, root_message: @root)
+    deadline = Time.current + Capybara.default_max_wait_time
+    sleep 0.1 while participation.reload.unread_count.positive? && Time.current < deadline
+    assert_equal 0, participation.unread_count
   end
 
   def threads_link
@@ -59,7 +135,10 @@ class ThreadsSystemTest < ApplicationSystemTestCase
       assert_text "Thanks, ping me when done"
       assert_text "Threads Replier"
     end
-    within(threads_link) { assert_selector "[data-threads-dot]", visible: :all }
+    within(threads_link) do
+      assert_selector "[data-threads-dot]", visible: :all
+      assert_selector "[data-sidebar-unread]"
+    end
 
     row.find("a").click
     assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root.id,

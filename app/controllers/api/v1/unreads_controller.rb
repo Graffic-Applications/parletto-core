@@ -10,11 +10,10 @@ module Api
     # ChannelMembership#unread_count, counts. That is messages from others
     # after the channel's read point that are either in the channel's
     # timeline (roots, and replies also sent to the channel;
-    # UnreadTracker) or thread-only replies the user is a participant of:
-    # they wrote the root or an earlier reply, or the reply mentions them,
-    # and they haven't muted or since read the thread (ThreadReplyService
-    # bumps the badge for those, and opening the thread takes them off
-    # again). Opening the channel clears both, so both are listed here, a
+    # UnreadTracker) or thread-only replies that mention the user, in a
+    # thread they haven't muted or since read (ThreadReplyService bumps the
+    # badge for those, and opening the thread takes them off again). Other
+    # thread replies are on the Threads page, not here. Opening the channel clears both, so both are listed here, a
     # thread reply linking to its thread. Deleting a message takes it off the
     # badge (UnreadRetraction); a channel whose badge still counts
     # something no longer listable keeps its group, with no messages, so the
@@ -25,9 +24,8 @@ module Api
       GROUP_MESSAGE_LIMIT = 20
       EXCERPT_LENGTH = 500
 
-      # A thread-only reply on the user's badge (ThreadReplyService): they
-      # have an unmuted participation not read since, and wrote the root or
-      # an earlier reply (ThreadParticipants.author_ids), or are mentioned.
+      # A thread-only reply on the user's badge (ThreadReplyService): it
+      # mentions them and they have an unmuted participation not read since.
       # Bound to the current user through the joined channel_memberships row.
       THREAD_REPLY_COUNTED = <<~SQL.squish
         (messages.thread_root_id IS NOT NULL AND EXISTS (
@@ -36,17 +34,9 @@ module Api
             AND thread_participations.user_id = channel_memberships.user_id
             AND thread_participations.muted = FALSE
             AND (thread_participations.last_read_at IS NULL OR messages.created_at > thread_participations.last_read_at)
-        ) AND (
-          EXISTS (
-            SELECT 1 FROM messages AS earlier
-            WHERE earlier.user_id = channel_memberships.user_id
-              AND (earlier.app_name IS NULL OR earlier.app_name = '')
-              AND (earlier.id = messages.thread_root_id
-                OR (earlier.thread_root_id = messages.thread_root_id AND earlier.id < messages.id AND earlier.deleted_at IS NULL))
-          ) OR EXISTS (
-            SELECT 1 FROM mentions
-            WHERE mentions.message_id = messages.id AND mentions.user_id = channel_memberships.user_id
-          )
+        ) AND EXISTS (
+          SELECT 1 FROM mentions
+          WHERE mentions.message_id = messages.id AND mentions.user_id = channel_memberships.user_id
         ))
       SQL
 

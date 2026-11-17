@@ -129,8 +129,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ? organizationCounts[currentOrganization.id] || 0
     : 0;
   const threadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/threads`;
-  // Threads the user is in with replies they haven't seen
-  const threadsWithNewReplies = useThreadsUnread(currentOrganization?.id);
+  // Threads the user is in with replies they haven't seen, and how many of
+  // those replies mention them
+  const threadsUnread = useThreadsUnread(currentOrganization?.id);
   // Everyone in the organization
   const peoplePath = `/organizations/${organizationId ?? currentOrganization?.id}/people`;
   const channelsNewPath = organizationId
@@ -496,14 +497,30 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
               </span>
             ),
             label: "Threads",
-            // A dot, not a count: "N new replies" is per thread on the page
+            // Bold while any thread has new replies, as in Slack: opening
+            // the channel leaves it, only opening each thread clears it.
+            // A count only for replies that mention the user, a dot
+            // otherwise: "N new replies" is per thread on the page
+            unread: threadsUnread.threads > 0,
             afterLabel:
-              threadsWithNewReplies > 0 ? (
+              threadsUnread.threads > 0 && threadsUnread.mentions === 0 ? (
                 <span
                   data-threads-dot
                   className="ml-2 w-2 h-2 rounded-full bg-parletto-plum shrink-0"
                 >
                   <span className="sr-only"> (new replies)</span>
+                </span>
+              ) : threadsUnread.mentions > 0 ? (
+                <span
+                  data-threads-mentions
+                  className="bg-parletto-plum text-off-white text-xs min-w-5 h-5 px-1 rounded-full flex items-center justify-center ml-2"
+                >
+                  {threadsUnread.mentions > 99 ? "99+" : threadsUnread.mentions}
+                  <span className="sr-only">
+                    {threadsUnread.mentions === 1
+                      ? " new reply mentions you"
+                      : " new replies mention you"}
+                  </span>
                 </span>
               ) : undefined,
             to: threadsPath,

@@ -68,14 +68,14 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     assert_selector "[data-message-id='#{@south.id}']", text: "South one"
   end
 
-  # Another member replies in the user's thread. The reply puts a
+  # Another member replies in the user's thread and mentions them. The reply puts a
   # badge on the channel and on Unreads, so the page lists it, and it opens
   # in its thread.
   test "a reply in the user's thread is listed under its badge and opens the thread" do
     channel = @channels[0]
     root = Message.create!(user: @user, channel: channel, content: "<div>My question</div>", created_at: 2.hours.ago)
     @channels.each { |c| c.channel_memberships.find_by!(user: @user).update!(last_read_at: Time.current, unread_count: 0) }
-    reply = ThreadReplyService.create(message: Message.new(content: "<div>The thread answer</div>"), user: @other,
+    reply = ThreadReplyService.create(message: Message.new(content: "<div>The thread answer <span>@Unreads Reader</span></div>"), user: @other,
                                       channel: channel, root_message: root, organization: @organization).message
 
     visit organization_organization_home_path(@organization)

@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# On a phone the channel header, thread header, "View thread" link
+# On a phone the channel header, thread header, "1 reply" row
 # and composer toolbar controls each give a finger at least a 44x44px target,
 # and the composer still fits the screen. So do the Pinned dialog
 # Close, the search Clear and the composer's Remove attachment.
@@ -31,7 +31,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     super
   end
 
-  test "channel header, View thread and composer controls are 44px on a 390px phone" do
+  test "channel header, thread reply row and composer controls are 44px on a 390px phone" do
     emulate_phone
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Tap root text"
@@ -49,7 +49,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
       "form button[aria-label='Create poll']",
       "form button[aria-label='Send later']"
     )
-    assert_tap_targets("button", text: "View thread (1)")
+    assert_tap_targets("button[data-thread-replies]")
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
   end
 
@@ -117,7 +117,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_no_selector "trix-editor figure"
   end
 
-  # The pills share a flex-wrap row with the 44px "View thread"
+  # The pills share a flex-wrap row with the 44px thread reply row
   test "reaction pills are 44px on a 390px phone and wrap inside the message column" do
     add_reactions
     emulate_phone
@@ -125,7 +125,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_selector REACTION_PILL, count: REACTION_EMOJIS.size
 
     assert_tap_targets(REACTION_PILL)
-    assert_tap_targets("button", text: "View thread (1)")
+    assert_tap_targets("button[data-thread-replies]")
     overflow = page.evaluate_script(<<~JS, REACTION_PILL)
       [...document.querySelectorAll(arguments[0])].filter((pill) => {
         const row = pill.parentElement.parentElement.getBoundingClientRect();

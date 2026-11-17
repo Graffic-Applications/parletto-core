@@ -172,6 +172,9 @@ export const useNotificationHandlers = <T extends Message>({
               return {
                 ...message,
                 reply_count: data.replies_count as number,
+                ...(typeof data.timestamp === "string" && {
+                  last_reply_at: data.timestamp,
+                }),
               };
             }
             return message;
