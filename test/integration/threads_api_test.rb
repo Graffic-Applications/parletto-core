@@ -93,6 +93,46 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, list["threads"].first["new_reply_count"]
   end
 
+  test "threads with new replies come first, each part newest reply first, across pages" do
+    read_old = root_in(@alpha, "Read, older", user: @user)
+    reply(read_old, "Seen", at: 40.minutes.ago)
+    new_old = root_in(@alpha, "New, older", user: @user)
+    reply(new_old, "Not seen", at: 30.minutes.ago)
+    read_new = root_in(@beta, "Read, newest", user: @user)
+    reply(read_new, "Seen too", at: 10.minutes.ago)
+    new_new = root_in(@beta, "New, newer", user: @user)
+    reply(new_new, "Not seen either", at: 20.minutes.ago)
+    ThreadParticipation.where(user: @user, root_message: [ read_old, read_new ]).update_all(unread_count: 0)
+
+    assert_equal [ new_new.id, new_old.id, read_new.id, read_old.id ], list["threads"].map { |t| t["id"] }
+
+    stub_const(Api::V1::ThreadsController, :PER_PAGE, 3) do
+      assert_equal [ new_new.id, new_old.id, read_new.id ], list["threads"].map { |t| t["id"] }
+      assert_equal [ read_old.id ], list(page: 2)["threads"].map { |t| t["id"] }
+    end
+  end
+
+  test "the sidebar count says how many new replies in those threads mention the user" do
+    root = root_in(@alpha, "Mine", user: @user)
+    reply(root, "Plain", at: 3.minutes.ago)
+    reply(root, "Look <span>@#{@user.name}</span>", at: 2.minutes.ago)
+    theirs = root_in(@beta, "Theirs")
+    reply(theirs, "Me too", user: @user, at: 2.minutes.ago)
+    reply(theirs, "And you <span>@#{@user.name}</span>", at: 1.minute.ago)
+
+    get "/api/v1/threads/unread", as: :json
+    assert_equal({ "unread_threads" => 2, "unread_mentions" => 2 }, response.parsed_body)
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    get "/api/v1/threads/unread", as: :json
+    assert_equal({ "unread_threads" => 1, "unread_mentions" => 1 }, response.parsed_body)
+
+    # Opening the channel leaves the thread unread
+    @beta.channel_memberships.find_by!(user: @user).mark_as_read!
+    get "/api/v1/threads/unread", as: :json
+    assert_equal({ "unread_threads" => 1, "unread_mentions" => 1 }, response.parsed_body)
+  end
+
   test "leaves out channels the user left, deleted channels and other organizations" do
     left = root_in(@alpha, "Left behind", user: @user)
     reply(left, "Reply")
@@ -173,6 +213,8 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     end
     dm_reply.(dm, "In the DM")
     reply(root_in(@alpha, "In the channel", user: @user), "Channel reply", at: 1.minute.ago)
+    # Read, so the threads are in newest-reply order
+    ThreadParticipation.where(user: @user).update_all(unread_count: 0)
 
     names = list["threads"].map { |t| t.dig("channel", "name") }
     assert_equal [ "Threads Other", "threads-alpha" ], names

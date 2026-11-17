@@ -63,7 +63,7 @@ class BotThreadsUnreadTest < ActionDispatch::IntegrationTest
     reply(ticket, "On CI too", at: 2.minutes.from_now)
     # A thread with two new replies is one unread thread
     assert_equal 1, unread_threads
-    assert_equal({ "unread_threads" => 1 }, response.parsed_body)
+    assert_equal({ "unread_threads" => 1, "unread_mentions" => 0 }, response.parsed_body)
 
     post "/api/v1/channels/#{@channel.id}/messages/#{ticket.id}/mark_read", headers: auth, as: :json
     assert_response :success
@@ -125,6 +125,6 @@ class BotThreadsUnreadTest < ActionDispatch::IntegrationTest
 
     log_in_as @member
     get "/api/v1/threads/unread", as: :json
-    assert_equal({ "unread_threads" => 1 }, response.parsed_body)
+    assert_equal({ "unread_threads" => 1, "unread_mentions" => 0 }, response.parsed_body)
   end
 end

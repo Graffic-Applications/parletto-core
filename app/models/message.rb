@@ -143,6 +143,15 @@ class Message < ApplicationRecord
       .sort_by { |id| [ last_reply_at[id], id ] }.reverse
   end
 
+  # Per root among +messages+ with replies, when its newest reply that
+  # isn't deleted was posted, in one query (none when no root has replies)
+  def self.last_reply_times(messages)
+    root_ids = messages.select { |message| message.thread_root_id.nil? && message.replies_count.to_i > 0 }.map(&:id)
+    return {} if root_ids.empty?
+
+    not_deleted.where(thread_root_id: root_ids).group(:thread_root_id).maximum(:created_at)
+  end
+
   # For bot reads: per root among +messages+, how many replies
   # aren't deleted and the newest one's id, in one query. replies_count
   # counts deleted replies too. Roots with no live reply are left out.

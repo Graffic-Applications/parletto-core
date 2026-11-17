@@ -86,9 +86,12 @@ class BotUnreadsTest < ActionDispatch::IntegrationTest
     assert_equal 2, group["more_count"]
   end
 
-  test "a reply in the bot's thread is listed, and marking the thread read takes it off" do
+  test "a reply in the bot's thread that mentions it is listed, and marking the thread read takes it off" do
     ticket = post_in(@channel, "Daily status", user: @bot.user, at: 1.hour.ago)
-    answer = reply(ticket, "Thanks, looks good")
+    # A plain reply is on its thread badge only; one that mentions it is on
+    # the channel badge too
+    reply(ticket, "Thanks")
+    answer = reply(ticket, "Thanks, looks good <span>@Ticket bot</span>")
 
     # A bot's user is in no organization, but the reply is on its badge
     group = bot_groups.sole

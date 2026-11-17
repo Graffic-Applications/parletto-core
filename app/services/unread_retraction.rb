@@ -5,8 +5,8 @@
 # - ChannelMembership#unread_count, for a message in the channel's timeline
 #   (UnreadTracker): everyone but its author whose read point is before it,
 #   unless they muted the channel and aren't mentioned. For a reply only in
-#   its thread (ThreadReplyService): those with an unmuted participation not
-#   read since, who wrote in the thread before it or are mentioned.
+#   its thread (ThreadReplyService): those it mentions with an unmuted
+#   participation not read since.
 # - ThreadParticipation#unread_count, for any reply (UnreadTracker and
 #   ThreadReplyService): everyone but its author with a participation not
 #   read since, unless they muted it and aren't mentioned. Opening the thread
@@ -112,7 +112,7 @@ class UnreadRetraction
 
     participation = participations[[ message.thread_root_id, user_id ]]
     participation.present? && !participation.muted && after?(message, participation.last_read_at) &&
-      (thread_author_ids(message).include?(user_id) || mentioned?(message, user_id))
+      mentioned?(message, user_id)
   end
 
   def on_thread_badge?(reply, participation)
@@ -145,9 +145,5 @@ class UnreadRetraction
   def participations
     @participations ||= ThreadParticipation.where(root_message_id: replies.map(&:thread_root_id).uniq)
       .index_by { |participation| [ participation.root_message_id, participation.user_id ] }
-  end
-
-  def thread_author_ids(reply)
-    (@thread_author_ids ||= {})[reply.id] ||= ThreadParticipants.author_ids(reply)
   end
 end

@@ -208,9 +208,12 @@ class ThreadReplyService
           replies_count: updated_replies_count
         })
 
-        # Increment channel unread count for users with notifications on (not muted).
-        # A reply also sent to the channel was counted there already (UnreadTracker)
-        unless is_muted || @message.also_in_channel?
+        # A reply only in its thread leaves the channel unread, as in Slack:
+        # the thread's own count and the sidebar's Threads item show it.
+        # Only a reply that mentions them counts on the channel badge, as a
+        # mention in the channel does. A reply also sent to the channel was
+        # counted there already (UnreadTracker)
+        if is_mentioned && !is_muted && !@message.also_in_channel?
           channel_membership = tp.user.channel_memberships.find_by(channel: @message.channel)
           if channel_membership
             channel_membership.increment!(:unread_count)

@@ -1,5 +1,5 @@
 /**
- * The sidebar's Threads entry, after Drafts, with a dot while a
+ * The sidebar's Threads entry, after Drafts, bold with a dot while a
  * thread the user is in has new replies, kept current over the cable.
  */
 import React, { act } from "react";
@@ -123,6 +123,26 @@ describe("sidebar Threads entry", () => {
     expect(order.indexOf("Drafts")).toBeLessThan(order.findIndex((l) => l?.startsWith("Threads")));
     expect(threads().getAttribute("href")).toBe("/organizations/7/threads");
     expect(threads().querySelector("[data-threads-dot]")?.textContent).toBe(" (new replies)");
+    expect(threads().querySelector("[data-sidebar-unread]")?.textContent).toBe("Threads");
+  });
+
+  it("counts the new replies that mention the user instead of the dot", async () => {
+    unread.mockResolvedValue({ unread_threads: 2, unread_mentions: 3 });
+    await render();
+
+    expect(threads().querySelector("[data-sidebar-unread]")).not.toBeNull();
+    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+    expect(threads().querySelector("[data-threads-mentions]")?.textContent).toBe(
+      "3 new replies mention you"
+    );
+  });
+
+  it("is not bold without new replies", async () => {
+    unread.mockResolvedValue({ unread_threads: 0, unread_mentions: 0 });
+    await render();
+
+    expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
+    expect(threads().querySelector("[data-threads-mentions]")).toBeNull();
   });
 
   it("refetches on thread activity from the cable, and drops the dot once read", async () => {
@@ -142,5 +162,6 @@ describe("sidebar Threads entry", () => {
     unread.mockResolvedValue({ unread_threads: 0 });
     await cable({ type: "thread_unread_counts", root_message_id: 9, unread_count: 0 });
     expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+    expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
   });
 });

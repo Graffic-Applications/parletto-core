@@ -404,8 +404,8 @@ module Api
         channel_membership = current_user.channel_memberships.find_by(channel: @channel)
 
         # The channel badge loses only the unread replies it counted, which
-        # can be fewer than the thread's: a thread-only reply reaches it for
-        # those who wrote in the thread or are mentioned
+        # can be fewer than the thread's: a thread-only reply reaches it only
+        # for those it mentions
         channel_decrement = 0
         if previous_unread_count > 0 && channel_membership
           unread_replies = root_message.replies.not_deleted
@@ -566,11 +566,19 @@ module Api
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
       end
 
-      # A person's thread bell state for the roots among these
+      # A person's thread bell state for the roots among these, with their
+      # new replies in each thread and its newest reply's time for the
+      # parent's reply row. Opening the channel leaves the new replies: only
+      # opening the thread clears them (mark_read)
       def thread_mute_options(messages)
         return {} if current_bot
 
-        { thread_mutes: ThreadParticipation.muted_by_root(user: current_user, messages: messages) }
+        states = ThreadParticipation.state_by_root(user: current_user, messages: messages)
+        {
+          thread_mutes: states.transform_values(&:first),
+          thread_unread_counts: states.transform_values(&:last),
+          last_reply_times: Message.last_reply_times(messages)
+        }
       end
 
       # A page of messages; a bot's reply counts take one query

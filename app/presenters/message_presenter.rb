@@ -23,8 +23,12 @@ class MessagePresenter
   #   include, and who must be able to read a forwarded message to see its card
   # @option options [Hash] :thread_summaries Message.thread_summaries of the
   #   page, so a bot viewer's reply counts take no query per message
-  # @option options [Hash] :thread_mutes ThreadParticipation.muted_by_root
-  #   for the viewer; with it, a root message has thread_participation_muted
+  # @option options [Hash] :thread_mutes root id => muted for the viewer
+  #   (ThreadParticipation.state_by_root); with it, a root message has
+  #   thread_participation_muted
+  # @option options [Hash] :thread_unread_counts root id => the viewer's new
+  #   replies, with :last_reply_times (Message.last_reply_times); with them a
+  #   root message has thread_unread_count and last_reply_at
   # @option options [Set] :forwarded_channel_ids The viewer's channel ids among
   #   the page's forwarded messages (ChannelSummaries#forwarded_card_options),
   #   so a forward's card takes no membership query
@@ -59,6 +63,12 @@ class MessagePresenter
     # aren't in the thread, which the server counts as muted
     if options.key?(:thread_mutes) && message.thread_root_id.nil?
       result[:thread_participation_muted] = options[:thread_mutes][message.id]
+    end
+    # The viewer's new replies in the thread and when its newest reply
+    # was posted, for the parent's "N replies · M new" row
+    if options.key?(:thread_unread_counts) && message.thread_root_id.nil?
+      result[:thread_unread_count] = options[:thread_unread_counts].fetch(message.id, 0)
+      result[:last_reply_at] = options[:last_reply_times][message.id]&.iso8601
     end
     result
   end

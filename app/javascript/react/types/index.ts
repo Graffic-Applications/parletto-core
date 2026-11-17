@@ -113,7 +113,10 @@ export interface Message {
     users: Array<{ id: number; name: string }>;
   }>;
   reply_count?: number;
+  // The viewer's replies not seen since they last opened the thread
   thread_unread_count?: number;
+  // When the root's newest reply was posted, for its reply row
+  last_reply_at?: string | null;
   // The viewer's thread bell on a root message: null when they
   // aren't in the thread, which the server counts as muted
   thread_participation_muted?: boolean | null;

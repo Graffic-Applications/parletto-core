@@ -12,7 +12,7 @@ import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 
 export const THREADS_EMPTY =
-  "No threads yet. Threads you start or reply to show up here, newest reply first.";
+  "No threads yet. Threads you start or reply to show up here, those with new replies first.";
 
 const channelLabel = (channel: ThreadSummary["channel"]) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
@@ -36,10 +36,11 @@ const newRepliesLabel = (count: number) =>
 
 /**
  * Threads: every thread the user started or replied to, in
- * channels and DMs they are still in, newest reply first. A row opens the
- * thread on its newest reply; the thread panel marks it read, which clears
- * "N new replies". The list is fetched again on every thread reply or read
- * from the cable.
+ * channels and DMs they are still in, those with new replies first (marked
+ * "New"), then newest reply first. A row opens the thread on its first new
+ * reply, or its newest; the thread panel marks it read, which clears
+ * "N new replies" here and on the parent in the channel. The list is fetched
+ * again on every thread reply or read from the cable.
  */
 export const ThreadsPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -106,7 +107,7 @@ export const ThreadsPage: React.FC = () => {
                     to={messagePath(
                       organizationId as number,
                       thread.channel.id,
-                      thread.last_reply.id,
+                      thread.first_new_reply_id ?? thread.last_reply.id,
                       thread.id
                     )}
                     className="block px-4 py-3 hover:bg-gray-100 transition-colors"
@@ -133,7 +134,23 @@ export const ThreadsPage: React.FC = () => {
                       </strong>{" "}
                       {thread.root.excerpt || "(attachment)"}
                     </div>
-                    <div className="mt-1 pl-3 border-l-2 border-gray-200">
+                    {thread.new_reply_count > 0 && (
+                      <div
+                        data-thread-new-divider
+                        className="mt-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-parletto-plum"
+                      >
+                        <span className="h-px flex-1 bg-parletto-plum/40" />
+                        New
+                        <span className="h-px flex-1 bg-parletto-plum/40" />
+                      </div>
+                    )}
+                    <div
+                      className={`mt-1 pl-3 border-l-2 ${
+                        thread.new_reply_count > 0
+                          ? "border-parletto-plum"
+                          : "border-gray-200"
+                      }`}
+                    >
                       <div className="flex items-center gap-2 flex-wrap">
                         <strong className="text-gray-900 text-sm font-semibold">
                           {thread.last_reply.user.name}

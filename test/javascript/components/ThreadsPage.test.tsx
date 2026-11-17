@@ -47,6 +47,7 @@ const thread = (id: number, overrides = {}) => ({
   last_reply: message(id * 10, `Reply to ${id}`, "Grace"),
   reply_count: 2,
   new_reply_count: 0,
+  first_new_reply_id: null,
   ...overrides,
 });
 
@@ -85,13 +86,14 @@ describe("ThreadsPage", () => {
     container.remove();
   });
 
-  it("lists threads in the server's order, each opening its newest reply", async () => {
+  it("lists threads in the server's order, each opening its first new reply or its newest", async () => {
     list.mockResolvedValue({
       threads: [
-        thread(1, { new_reply_count: 1, reply_count: 1 }),
+        thread(1, { new_reply_count: 1, reply_count: 1, first_new_reply_id: 10 }),
         thread(2, {
           channel: { id: 5, name: "Grace", kind: "direct_message" },
           new_reply_count: 3,
+          first_new_reply_id: 17,
         }),
         thread(4, { root: message(4, "", "Ada") }),
       ],
@@ -104,7 +106,7 @@ describe("ThreadsPage", () => {
     const hrefs = rows().map((row) => row.querySelector("a")?.getAttribute("href"));
     expect(hrefs).toEqual([
       "/organizations/7/channels/3/threads/1?message=10",
-      "/organizations/7/channels/5/threads/2?message=20",
+      "/organizations/7/channels/5/threads/2?message=17",
       "/organizations/7/channels/3/threads/4?message=40",
     ]);
 
@@ -119,6 +121,9 @@ describe("ThreadsPage", () => {
     expect(second).not.toContain("#Grace");
     expect(third).not.toContain("new repl");
     expect(third).toContain("(attachment)");
+    // A "New" divider before the reply of a thread with new replies only
+    const dividers = rows().map((row) => !!row.querySelector("[data-thread-new-divider]"));
+    expect(dividers).toEqual([true, true, false]);
     expect(list).toHaveBeenCalledWith(1);
   });
 

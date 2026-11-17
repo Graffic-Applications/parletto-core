@@ -16,6 +16,8 @@ export interface SidebarNavItem {
   // What the badge counts, read after the number by screen readers. Unread
   // messages by default; any other count is a gray badge, not an unread one.
   badgeLabel?: { one: string; other: string };
+  // A bold label, for something new to look at, e.g. Threads with new replies
+  unread?: boolean;
   // Only on phones (hidden from md up)
   mobileOnly?: boolean;
   // Opened by a right click or a long press on the row, e.g. "Mark as read".
@@ -345,7 +347,16 @@ function SidebarRow({
         {...menuHandlers}
       >
         {renderIcon(item.icon, "w-5 h-5 mr-3")}
-        {item.label}
+        {item.unread ? (
+          <span
+            data-sidebar-unread
+            className={`font-bold ${isActive ? "" : "text-gray-900"}`}
+          >
+            {item.label}
+          </span>
+        ) : (
+          item.label
+        )}
         {item.afterLabel}
         {item.badge !== undefined && (
           <span

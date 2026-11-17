@@ -69,15 +69,24 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ reply.id, root.id, "Also here" ], message.values_at("id", "thread_root_id", "excerpt")
   end
 
-  # A reply only in its thread bumps the badge of the thread's
-  # participants (ThreadReplyService), so the page lists it too
+  # A reply only in its thread leaves the channel badge alone, as in
+  # Slack: it is on the thread badge and the Threads page. One that mentions
+  # the user bumps the badge (ThreadReplyService), so the page lists it too
   def reply_in_thread(root, text, user: @other)
     ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>"), user: user,
                               channel: root.channel, root_message: root, organization: @organization).message
   end
 
+  def mentioning_me(text)
+    "#{text} <span>@#{@user.name}</span>"
+  end
+
   def badge(channel)
     channel.channel_memberships.find_by!(user: @user).unread_count
+  end
+
+  def thread_badge(root)
+    ThreadParticipation.find_by!(user: @user, root_message: root).unread_count
   end
 
   # Roots posted before the read point still went through UnreadTracker
@@ -85,44 +94,78 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     channel.channel_memberships.find_by!(user: @user).update!(unread_count: 0)
   end
 
-  test "a reply in the user's thread is on the badge and listed, linking to its thread" do
+  test "a reply in the user's thread is on its thread badge only, and not listed" do
     root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
-    reply = reply_in_thread(root, "An answer")
+    reply_in_thread(root, "An answer")
 
-    assert_equal 1, badge(@alpha)
-    group = group_for(@alpha)
-    assert_equal 1, group["unread_count"]
-    message = group["messages"].sole
-    assert_equal [ reply.id, root.id, true, "An answer" ], message.values_at("id", "thread_root_id", "in_thread_only", "excerpt")
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
+    assert_nil group_for(@alpha)
   end
 
-  test "a reply after one of the user's own replies is listed, and reading the thread takes it off both" do
+  test "a reply after one of the user's own replies is on its thread badge only, and reading the thread clears it" do
     root = post_in(@alpha, "Their question", at: 2.hours.ago)
     roots_read(@alpha)
     reply_in_thread(root, "Mine too", user: @user)
     reply_in_thread(root, "Thanks")
 
-    assert_equal 1, badge(@alpha)
-    assert_equal [ "Thanks" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
+    assert_nil group_for(@alpha)
 
     post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
     assert_response :success
-    assert_equal 0, badge(@alpha)
-    assert_nil group_for(@alpha)
+    assert_equal [ 0, 0 ], [ badge(@alpha), thread_badge(root) ]
+  end
+
+  test "reading the channel leaves the thread badge alone" do
+    root = post_in(@alpha, "Their question", at: 2.hours.ago)
+    reply_in_thread(root, "Mine too", user: @user)
+    reply_in_thread(root, "Thanks")
+
+    # What the cable mark_as_read does when the channel is opened
+    @alpha.channel_memberships.find_by!(user: @user).mark_as_read!
+
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
+  end
+
+  test "a reply that mentions the user is on the badge and listed, linking to its thread" do
+    root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
+    reply = reply_in_thread(root, mentioning_me("An answer"))
+
+    assert_equal [ 1, 1 ], [ badge(@alpha), thread_badge(root) ]
+    group = group_for(@alpha)
+    assert_equal 1, group["unread_count"]
+    message = group["messages"].sole
+    assert_equal [ reply.id, root.id, true ], message.values_at("id", "thread_root_id", "in_thread_only")
+    assert_match "An answer", message["excerpt"]
+  end
+
+  test "reading the thread takes the reply that mentions the user off the channel badge, and the rest off the thread's" do
+    root = post_in(@alpha, "Their question", at: 2.hours.ago)
+    roots_read(@alpha)
+    reply_in_thread(root, "Mine too", user: @user)
+    reply_in_thread(root, "Thanks")
+    reply_in_thread(root, mentioning_me("See this"))
+    post_in(@alpha, "Something else")
+
+    assert_equal [ 2, 2 ], [ badge(@alpha), thread_badge(root) ]
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_response :success
+    assert_equal [ 1, 0 ], [ badge(@alpha), thread_badge(root) ]
+    assert_equal [ "Something else" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
   end
 
   # The root author's participation is created with the first
   # reply, after UnreadTracker ran, so it counts that reply itself
-  test "the first reply in the user's thread is on its thread badge, and reading the thread takes it off both" do
+  test "the first reply in the user's thread is on its thread badge, and reading the thread clears it" do
     root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
     reply_in_thread(root, "An answer")
 
-    assert_equal [ 1, 1 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
 
     post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
     assert_response :success
-    assert_equal 0, badge(@alpha)
-    assert_nil group_for(@alpha)
+    assert_equal [ 0, 0 ], [ badge(@alpha), thread_badge(root) ]
   end
 
   test "the first reply in the user's thread sent to the channel too is taken off both by reading the thread" do
@@ -130,7 +173,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     ThreadReplyService.create(message: Message.new(content: "<div>Here too</div>", also_in_channel: true), user: @other,
                               channel: @alpha, root_message: root, organization: @organization)
 
-    assert_equal [ 1, 1 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+    assert_equal [ 1, 1 ], [ badge(@alpha), thread_badge(root) ]
 
     post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
     assert_equal 0, badge(@alpha)
@@ -140,21 +183,20 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
     reply_in_thread(root, "Adding to it", user: @user)
 
-    assert_equal [ 0, 0 ], [ badge(@alpha), ThreadParticipation.find_by!(user: @user, root_message: root).unread_count ]
+    assert_equal [ 0, 0 ], [ badge(@alpha), thread_badge(root) ]
   end
 
-  test "deleting the first reply in the user's thread takes it off both badges" do
+  test "deleting the first reply in the user's thread takes it off the thread badge" do
     root = post_in(@alpha, "My question", user: @user, at: 2.hours.ago)
     reply = reply_in_thread(root, "An answer")
-    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
-    assert_equal [ 1, 1 ], [ badge(@alpha), participation.unread_count ]
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
 
     delete_message(reply, as: @other)
 
-    assert_equal [ 0, 0 ], [ badge(@alpha), participation.reload.unread_count ]
+    assert_equal [ 0, 0 ], [ badge(@alpha), thread_badge(root) ]
   end
 
-  test "a bot's reply in the user's thread through the bot API is listed" do
+  test "a bot's reply in the user's thread through the bot API is on the thread badge only" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Unreads bot")
     bot.save!
     bot.user.ensure_membership_in(@alpha)
@@ -164,9 +206,8 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
       headers: { "Authorization" => "Bearer #{bot.token}" }, as: :json
     assert_response :success
 
-    assert_equal 1, badge(@alpha)
-    message = group_for(@alpha)["messages"].sole
-    assert_equal [ "Deployed", "Unreads bot", true ], [ message["excerpt"], message.dig("user", "name"), message["in_thread_only"] ]
+    assert_equal [ 0, 1 ], [ badge(@alpha), thread_badge(root) ]
+    assert_nil group_for(@alpha)
   end
 
   test "replies in threads the user isn't in, or muted, are on neither" do
@@ -253,11 +294,11 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, badge(@alpha)
   end
 
-  test "a reply only in the user's thread comes off the channel and thread badges" do
+  test "a reply only in the user's thread that mentions them comes off the channel and thread badges" do
     root = post_in(@alpha, "Their question", at: 2.hours.ago)
     roots_read(@alpha)
     reply_in_thread(root, "Mine too", user: @user)
-    reply = reply_in_thread(root, "An answer")
+    reply = reply_in_thread(root, mentioning_me("An answer"))
     participation = ThreadParticipation.find_by!(user: @user, root_message: root)
     assert_equal [ 1, 1 ], [ badge(@alpha), participation.unread_count ]
 
@@ -271,7 +312,7 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     root = post_in(@alpha, "Their question", at: 2.hours.ago)
     roots_read(@alpha)
     reply_in_thread(root, "Mine too", user: @user)
-    reply = reply_in_thread(root, "An answer")
+    reply = reply_in_thread(root, mentioning_me("An answer"))
     post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
     assert_equal 0, badge(@alpha)
     post_in(@alpha, "Something else")

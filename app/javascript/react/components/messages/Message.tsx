@@ -7,7 +7,10 @@ import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
-import { formatMessageTime } from "../../lib/utils/dateFormatting";
+import {
+  formatMessageTime,
+  formatRelativeTime,
+} from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
@@ -102,6 +105,9 @@ export const Message: React.FC<MessageProps> = ({
 
   const hasThread =
     message.thread_root_id === null && (message.reply_count || 0) > 0;
+  // Replies the user hasn't seen, as in Slack: "N replies · M new" until
+  // they open the thread, whether or not they have read the channel
+  const threadUnread = message.thread_unread_count ?? 0;
 
   // Use current user's photo from auth context if this is the current user's message
   // Fall back to prop if context is not available
@@ -315,7 +321,8 @@ export const Message: React.FC<MessageProps> = ({
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             {hasThread && !inThreadPanel && (
               <button
-                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex items-center gap-1 min-h-11 md:min-h-0 cursor-pointer"
+                data-thread-replies
+                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left min-h-11 md:min-h-0 cursor-pointer"
                 onClick={() => onViewThread?.(message.id)}
               >
                 <svg
@@ -331,13 +338,23 @@ export const Message: React.FC<MessageProps> = ({
                     d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
                   />
                 </svg>
-                <span>View thread ({message.reply_count})</span>
-                {message.thread_unread_count &&
-                  message.thread_unread_count > 0 && (
-                    <span className="ml-1 inline-flex items-center justify-center text-[10px] px-1.5 py-0.5 rounded-full bg-parletto-plum text-off-white">
-                      {message.thread_unread_count}
-                    </span>
-                  )}
+                <span className={threadUnread > 0 ? "font-bold" : undefined}>
+                  {message.reply_count}{" "}
+                  {message.reply_count === 1 ? "reply" : "replies"}
+                </span>
+                {threadUnread > 0 && (
+                  <span
+                    data-thread-new
+                    className="inline-flex items-center justify-center text-[11px] leading-none px-1.5 py-1 rounded-full bg-parletto-plum text-off-white font-semibold"
+                  >
+                    {threadUnread} new
+                  </span>
+                )}
+                {message.last_reply_at && (
+                  <span className="text-gray-500 font-normal">
+                    Last reply {formatRelativeTime(message.last_reply_at)}
+                  </span>
+                )}
               </button>
             )}
             {message.reactions && message.reactions.length > 0 && (
