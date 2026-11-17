@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { BrowserNotifications } from "../utils/browserNotifications";
-import { NotificationData } from "../../contexts/NotificationsContext";
+import {
+  NotificationData,
+  useNotificationSubscription,
+} from "../../contexts/NotificationsContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 
 /**
@@ -168,4 +171,15 @@ export const useBrowserNotifications = () => {
   return {
     handleBrowserNotification,
   };
+};
+
+/**
+ * useBrowserNotifications for the whole app, inside the router and the
+ * providers: subscribed once, so every page shows them (the sidebar on a
+ * phone, Unreads, People, Settings), not only an open channel.
+ */
+export const BrowserNotificationsListener: React.FC = () => {
+  const { handleBrowserNotification } = useBrowserNotifications();
+  useNotificationSubscription(handleBrowserNotification);
+  return null;
 };
