@@ -141,8 +141,14 @@ module ErrorHandler
         }, status: :internal_server_error
       end
       format.html do
-        flash[:danger] = "An unexpected error occurred. Please try again later."
-        redirect_back(fallback_location: error_fallback_location)
+        if request.get? || request.head?
+          # The page it would go back to most likely fails the same way: on a
+          # full disk /login went to /, which sent it back to /login (PCORE-480)
+          render file: Rails.public_path.join("500.html"), layout: false, status: :internal_server_error
+        else
+          flash[:danger] = "An unexpected error occurred. Please try again later."
+          redirect_back(fallback_location: error_fallback_location)
+        end
       end
     end
   end
