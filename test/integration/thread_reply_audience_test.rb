@@ -126,6 +126,26 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_equal 1, ChannelMembership.find_by!(user: @lurker, channel: @channel).unread_count
   end
 
+  # MentionParserService adds no one @channel mentions to the thread
+  test "a member a thread's first reply mentions with @channel gets the same" do
+    root = MessageCreationService.create(params: { content: "<div>New root</div>" }, user: @root_author,
+      channel: @channel, organization: @organization)
+    ChannelMembership.find_by!(user: @lurker, channel: @channel).update!(unread_count: 0)
+
+    deliveries = record_deliveries do
+      post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/replies",
+        params: { message: { content: "<div>First @channel</div>" } }, as: :json
+    end
+
+    assert_response :success
+    assert Mention.exists?(user: @lurker, message: Message.where(thread_root: root))
+    participation = ThreadParticipation.find_by!(user: @lurker, root_message: root)
+    assert_equal [ 1, false ], [ participation.unread_count, participation.muted ]
+    assert_equal 1, recipients(deliveries, "thread_unread_counts").count(@lurker.id)
+    assert_includes recipients(deliveries, "unread_counts"), @lurker.id
+    assert_equal 1, ChannelMembership.find_by!(user: @lurker, channel: @channel).unread_count
+  end
+
   test "a participant who muted the thread gets no thread_reply" do
     deliveries = reply("<div>Second</div>")
 

@@ -141,8 +141,10 @@ class ThreadReplyService
     follower_ids = Message.follower_ids(root_id)
 
     # A member this reply mentions for the first time follows the thread
-    # from now on. Their participation, made here so the loop below
-    # reaches them, counts this reply: UnreadTracker ran before it existed
+    # from now on. MentionParserService made the participation of one it
+    # @names; one mentioned by @channel, @here, a group or a keyword gets
+    # theirs here, before the loop below, so it reaches them as it does on
+    # later replies. It counts this reply: UnreadTracker ran before it existed
     new_ids = mentioned_user_ids.intersection(participant_recipient_ids) - [ @message.user_id ] -
       ThreadParticipation.where(root_message_id: root_id, user_id: mentioned_user_ids.to_a).pluck(:user_id)
     new_ids.each do |user_id|

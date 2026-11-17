@@ -1,8 +1,8 @@
 require "test_helper"
 
-# GET /api/v1/threads lists the threads of the current
-# organization the user started or replied to, in channels they are still a
-# member of, newest reply first, with new replies since they last opened it.
+# GET /api/v1/threads lists the threads of the current organization the user
+# started, replied to or is mentioned in, in channels they are still a member
+# of, newest reply first, with new replies since they last opened it.
 class ThreadsApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -124,7 +124,7 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_nil thread_read(root)["first_new_reply_id"]
   end
 
-  # As in Slack: only a thread they follow (wrote in), as the Threads page
+  # As in Slack: only a thread they follow (wrote or are mentioned in), as the Threads page
   # and its sidebar item, though every member has a participation
   test "a thread the user never wrote in shows no M new and no divider until they reply" do
     root = root_in(@alpha, "Their topic")

@@ -1,8 +1,9 @@
 module Api
   module V1
-    # The Threads page: every thread of the current organization
-    # the user started or replied to, in channels and DMs they are still a
-    # member of, those with new replies first, then newest reply first, as in
+    # The Threads page: every thread of the current organization the user
+    # follows (Message.involving: started, replied to or is mentioned in), in
+    # channels and DMs they are still a member of, those with new replies
+    # first, then newest reply first, as in
     # Slack. Opening the channel leaves them new. "New replies" is the thread's
     # ThreadParticipation#unread_count, the same count as the thread badge in
     # the channel: replies from others since the user last opened the thread
