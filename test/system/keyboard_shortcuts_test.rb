@@ -16,6 +16,10 @@ class KeyboardShortcutsTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     # The desktop channel pane slides in; click the composer once it is still
     assert_selector "main", style: { transform: "none" }
+    # The composer takes the focus a frame after Trix initializes, which can
+    # be after the slide. Keys to <body> move the focus there first, but a
+    # late focus could land between "Shift" and "?" and type the "?" instead
+    assert_selector "trix-editor[aria-label^='Message']:focus"
 
     find("body").send_keys("?")
     within("[role=dialog]", text: "Keyboard shortcuts") do
