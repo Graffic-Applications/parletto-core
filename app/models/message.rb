@@ -143,6 +143,30 @@ class Message < ApplicationRecord
       .sort_by { |id| [ last_reply_at[id], id ] }.reverse
   end
 
+  # The roots among +root_ids+ whose thread +user+ follows, as in Slack: the
+  # threads the Threads page lists (involving). Only these show the parent's
+  # "M new"; every channel member has a ThreadParticipation for the bell.
+  def self.followed_root_ids(user, root_ids)
+    return Set.new if root_ids.empty?
+
+    unscoped.where(id: root_ids).involving(user).pluck(:id).to_set
+  end
+
+  # Per root among +root_ids+, the oldest reply from someone else since
+  # +user+ last opened the thread (the participation's last_read_at), in one
+  # query: where the Threads page opens it and the thread panel's "New"
+  # divider goes
+  def self.first_new_reply_ids(user, root_ids)
+    return {} if root_ids.empty?
+
+    not_deleted.where(thread_root_id: root_ids)
+      .joins("INNER JOIN thread_participations ON thread_participations.root_message_id = messages.thread_root_id")
+      .where(thread_participations: { user_id: user.id })
+      .where("thread_participations.last_read_at IS NULL OR messages.created_at > thread_participations.last_read_at")
+      .where("messages.user_id <> :id OR messages.app_name IS NOT NULL", id: user.id)
+      .group(:thread_root_id).minimum(:id)
+  end
+
   # Per root among +messages+ with replies, when its newest reply that
   # isn't deleted was posted, in one query (none when no root has replies)
   def self.last_reply_times(messages)

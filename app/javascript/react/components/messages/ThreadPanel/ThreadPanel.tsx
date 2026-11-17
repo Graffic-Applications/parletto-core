@@ -37,6 +37,9 @@ interface ThreadPanelProps {
   // Older replies remain before oldestReplyId (the thread loads newest first)
   hasMoreReplies?: boolean;
   oldestReplyId?: number | null;
+  // The first reply you had not seen when the thread opened, read before
+  // the panel marks it read: the "New replies" divider goes before it
+  firstNewReplyId?: number | null;
   // The server's time before it read the replies (the thread's synced_at)
   syncedAt?: string;
   currentUserId?: number;
@@ -56,6 +59,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   replies: initialReplies,
   hasMoreReplies = false,
   oldestReplyId = null,
+  firstNewReplyId = null,
   syncedAt,
   currentUserId,
   currentUserPhotoUrl,
@@ -518,6 +522,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         deleteReply={deleteReply}
         onLoadOlder={hasMore && oldestId ? loadOlderReplies : undefined}
         loadingOlder={loadingOlder}
+        firstNewReplyId={firstNewReplyId}
       />
 
       {readOnly ? null : repliesClosedNote ? (

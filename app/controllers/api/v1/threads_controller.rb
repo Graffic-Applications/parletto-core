@@ -37,7 +37,7 @@ module Api
         last_replies = last_replies_for(root_ids)
         new_counts = ThreadParticipation.where(user: current_user, root_message_id: root_ids)
           .pluck(:root_message_id, :unread_count).to_h
-        first_new = first_new_replies_for(root_ids.select { |id| new_counts[id].to_i > 0 })
+        first_new = Message.first_new_reply_ids(current_user, root_ids.select { |id| new_counts[id].to_i > 0 })
 
         render json: {
           threads: roots.filter_map do |root|
@@ -89,19 +89,6 @@ module Api
       def member_channels
         current_organization.channels.not_deleted
           .where(id: current_user.channel_memberships.select(:channel_id))
-      end
-
-      # Per root, the oldest reply from someone else since the user last
-      # opened the thread, in one query
-      def first_new_replies_for(root_ids)
-        return {} if root_ids.empty?
-
-        Message.not_deleted.where(thread_root_id: root_ids)
-          .joins("INNER JOIN thread_participations ON thread_participations.root_message_id = messages.thread_root_id")
-          .where(thread_participations: { user_id: current_user.id })
-          .where("thread_participations.last_read_at IS NULL OR messages.created_at > thread_participations.last_read_at")
-          .where("messages.user_id <> :id OR messages.app_name IS NOT NULL", id: current_user.id)
-          .group(:thread_root_id).minimum(:id)
       end
 
       # The newest reply of each root, carrying the root's reply total
