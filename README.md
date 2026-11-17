@@ -22,11 +22,11 @@ The same channel on a phone.
 
 ## Project status
 
-Parletto is in early access and has not reached 1.0. The newest release is v0.1.2, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Parletto is self-hostable and released under the [MIT License](LICENSE).
+Parletto is in early access and has not reached 1.0. The newest release is v0.1.2, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Everything described here is on main; see [CHANGELOG.md](CHANGELOG.md) for what is in the newest release (v0.1.2). Parletto is self-hostable and released under the [MIT License](LICENSE).
 
 ## Parletto and Parletto Pro
 
-This repository, parletto-core, is the open-source app. Parletto Pro is the hosted service at [app.parletto.com](https://app.parletto.com). It runs a private fork of parletto-core that takes every change from this repository by merge and adds what only the hosted service needs, such as its deployment setup. Features, fixes and the API are built here first, so what you self-host from `main` is the same chat app the hosted service runs. An organization on the hosted service can be exported and imported into your own server (see [Import a Parletto export](#import-a-parletto-export)).
+This repository, parletto-core, is the open-source app. Parletto Pro is the hosted service at [app.parletto.com](https://app.parletto.com). It runs a private fork of parletto-core that takes every change from this repository by merge and adds what only the hosted service needs, such as its deployment setup. Features, fixes and the API are built here first, so what you self-host from `main` is the same chat app the hosted service runs. An organization on the hosted service can be exported and imported into your own server (see [Import a Parletto export](docs/self-hosting.md#import-a-parletto-export)).
 
 ## How it is built
 
@@ -262,70 +262,6 @@ It signs that user out of every session and prints a one-time link to choose a n
 
 The link uses `ACTION_MAILER_HOST` from `.env`. If that is not set, the command warns you. In that case set the address people open in their browser, for example `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com BASE_URL=http://localhost:3000`. With `docker run`, use `docker exec parletto bin/rails parletto:reset_password EMAIL=...`.
 
-### Import from Slack
-
-**Not in v0.1.2.** Teams moving from Slack can import a workspace export's public channels, members, messages, threads and reactions into an existing organization with `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"`. See [docs/slack-import.md](docs/slack-import.md).
-
-### Import a Parletto export
-
-**Not in v0.1.2.** To move an organization between servers, for example from app.parletto.com to your own, download its export as an owner (Settings → Details → "Download export (JSON)"), create the organization on the new server, copy the file there (with Docker, `docker compose cp parletto-acme-2026-10-28.json web:/tmp/`) and run:
-
-```bash
-docker compose exec web bin/rails "parletto:import:parletto[acme,/tmp/parletto-acme-2026-10-28.json]"
-```
-
-Members are matched by email. Anyone without an account gets one with their exported name and a random password, no email is sent, and the command lists them so you can invite them or send a link from `parletto:reset_password`. Exported owners join as members unless you add `IMPORT_KEEP_OWNERS=1`; the command lists them either way. Someone who is already a member keeps their role. Channels are reused by name (ignoring case) or created as public or private with their description, private channels and DMs keep their members, and messages keep their text, author, time, thread, reactions and pin. Messages by people who are no longer members post as one "Parletto import" user that can't sign in. Uploads are not in the export, so attachments are counted and skipped. Custom emoji come with their images; one whose name the organization already uses is left as it is, and one with a missing or invalid image is counted and skipped. Nobody is notified, imported channels are marked read, and running it again creates nothing new. An export from a newer Parletto version than the server is refused: upgrade first. The organization's audit log records "Parletto import imported data into the organization" with counts of what was created; a refused import records nothing.
-
-### Incoming webhooks
-
-**Not in v0.1.2.** Scripts, CI and monitoring can post into a channel. An organization owner opens Settings → Integrations → "Incoming webhooks", clicks "New webhook", names it and picks one of their channels. The URL is shown once: copy it then, because only a digest of its token is stored. Post JSON with a `text` field (Slack's field name):
-
-```bash
-curl -X POST -H "Content-Type: application/json" \
-  -d '{"text": "Deployed v1.2 to production"}' \
-  https://parletto.example.com/hooks/YOUR_TOKEN
-```
-
-The message shows the webhook's name with an APP badge. The text is plain (HTML shows as typed), up to 4,000 characters, and mentions such as `@channel` notify nobody. A success is `201` with `{"ok": true, "message_id": ...}`. A revoked or unknown URL, or an archived or deleted channel, is `404`; blank or too long text is `422`; a body over 16 KB is `413`; more than 30 posts a minute to one webhook is `429`. "Revoke" stops a URL at once. Keep the URL secret: anyone with it can post to the channel. The audit log records who created or deleted each webhook, with its name and channel but never its URL.
-
-Slack-format payloads work too, so tools that post to a Slack incoming webhook (GitHub Actions notifiers, Grafana, Sentry, Uptime Kuma, scripts) can point at the Parletto URL unchanged: a JSON body or a form with a `payload=<json>` field; `<https://…|label>` links become links (http and https only); without `text`, the text of section blocks and attachments (`pretext`, `text` or `fallback`) is posted; everything else (`username`, `icon_emoji`, `<!channel>`…) is ignored or shown as typed, and nobody is notified. A `payload=` form or an `Accept: text/plain` request gets Slack's plain `ok` with `200` instead of the JSON `201`.
-
-### Outgoing webhooks
-
-**Not in v0.1.2.** To have new messages pushed to your server instead of polling, an owner creates an outgoing webhook in Settings → Integrations → "Outgoing webhooks", with an https URL, one or more public channels and optional trigger words. Each new message there is POSTed as a Slack-format form with the webhook's token, and a `{"text": "..."}` answer is posted back as its reply. See [Outgoing webhooks in docs/bots-api.md](docs/bots-api.md#outgoing-webhooks).
-
-### Bots and the API
-
-**Not in v0.1.2.** For scripts and bots that also read messages, reply in threads, react or edit and delete their own messages, an owner creates a bot in Settings → Integrations → "Webhooks and bots", copies its token (shown once) and adds the bot to channels. Requests send `Authorization: Bearer <token>` and `Accept: application/json` to `/api/v1`, and the bot sees only the channels it was added to and the DMs people open with it. People in those channels can @mention it, and the API marks those messages with `mentions_bot`. See [docs/bots-api.md](docs/bots-api.md) for every endpoint, with curl examples.
-
-### Two-factor sign-in
-
-**Not in v0.1.2.** People turn on two-factor sign-in with an authenticator app in Settings → About Me and get 10 one-time recovery codes. Someone who lost both their app and all their recovery codes can't sign in, and an organization owner can't turn it off for them, because an account can belong to several organizations. Whoever runs the server can, from the directory that holds `docker-compose.yml`:
-
-```bash
-docker compose exec web bin/rails "parletto:two_factor:reset[ana@example.com]"
-```
-
-With `docker run`, use `docker exec -it parletto bin/rails "parletto:two_factor:reset[ana@example.com]"`. The email is matched ignoring case, like sign-in. It turns two-factor sign-in off and removes the recovery codes, so they sign in with just their password and can set it up again. If no user has that email, or it is already off, the command says so and exits with status 1. Anyone who knows the password gets in after this, so first check that the request really comes from that person, out of band (a call, or in person), not just from an email asking for it.
-
-An owner can make it mandatory for an organization: Organization Settings → Details → "Require two-factor sign-in for all members". They must have it on themselves first. From then on, members and guests without it see only a "Set up two-factor sign-in to continue" page in that organization until they turn it on, then go back to where they were; the API answers them `403` with `"code": "two_factor_required"`. Their other organizations, Settings → About Me, "Download my data" and logging out still work, and bot tokens are not affected. The audit log records who turned it on or off. Organization Settings → Audit log can be narrowed to one kind of event (Security shows the requirement and members' two-factor and password changes) and to one member, and the address keeps the filters (`?kind=security&actor_id=12`) so the view can be shared with another owner. A member locked out of it is helped with the same command above.
-
-### Notifications when Parletto is closed
-
-**Not in v0.1.2.** Settings → Notifications has "Notify me on this device when Parletto is closed", which subscribes that browser to Web Push. A subscribed device gets a notification for a DM, an @mention, @channel or @here, a user group mention or one of the member's notification keywords, but only while the member has no Parletto tab open (no live connection); with a tab open they get the in-app notification instead. The in-app rules apply: never for their own message, nothing while notifications are paused, nothing from a muted channel except a direct @name, nothing from a DM set to "Only mentions" or muted, and guests only for channels they are in. Bots never get one. A reply in a thread also pushes to the thread's participants: the person who wrote the thread's first message and everyone who wrote a reply still in it, except the reply's author and anyone who muted the thread. Members who only got the thread's unread badge, without ever writing in it, get none, and the channel's notification level doesn't stop it; thread notifications replace each other per thread and open the reply in its thread. The notification shows the DM's sender or the channel's name and up to 140 characters of the message as plain text, and clicking it opens the message; a new one from the same channel replaces the previous one. Only devices still signed in get pushes: when a session is signed out, or expires after 30 days without use, its device is unsubscribed (by the daily cleanup, or at the next push), so a lost laptop stops getting message previews. A device the push service no longer knows (404 or 410) is unsubscribed too; other failures are logged and never hold up the message itself.
-
-Web Push needs HTTPS (http://localhost is fine for trying it) and a browser that supports push. Otherwise the setting says "Needs HTTPS and a browser that supports push". Pushes don't go straight to the device: the server sends them to the browser vendor's push service (Google for Chrome, Mozilla for Firefox, Apple for Safari), and that service delivers them, so your server must be able to reach it. The payload is encrypted for the browser, so the push service can't read it. The VAPID key that signs them comes from the `web_push` credentials (`vapid_public_key` and `vapid_private_key`) when set. Otherwise it is derived from `SECRET_KEY_BASE`, so no new variables are needed. Changing `SECRET_KEY_BASE` means everyone turns it on again. The service worker is served at `/service-worker.js` with `Cache-Control: no-cache`. If a CDN such as Cloudflare sits in front of Parletto, don't let it cache that file for long. If the setting says it is unavailable, the HTTPS and Push lines of [`parletto:doctor`](#check-your-install) say whether HTTPS is enforced and where the VAPID key comes from, and FAIL when a `web_push` credentials value is not a valid key. If pushes never arrive, the second Push line says whether the server can reach each push service; one behind a firewall or proxy needs outbound HTTPS to `fcm.googleapis.com`, `updates.push.services.mozilla.com` and `web.push.apple.com`.
-
-To confirm the whole path works, including the browser's permission, the service worker, the push service and the encryption, which `parletto:doctor` can't check from the server, turn the setting on and click "Send a test notification" below it once doctor says HTTPS and Push are OK. That device alone gets a "Test notification from <organization>" right away, even with the tab closed. If the push service no longer knows the device, it is unsubscribed and the page says to turn the switch off and on again; any other refusal shows the push service's HTTP status. It is limited to 5 tests a minute per person.
-
-### Audit log
-
-**Not in v0.1.2.** Owners can download the audit log from Organization Settings → Audit log → "Download CSV", with the page's Kind, Member, From and To filters applied (`GET /api/v1/audit_events.csv`, owners' sessions only, newest first, at most the 50,000 newest matching events); the columns are the time in UTC, the actor's name and email, the action key, the target and the metadata as JSON. The page, `GET /api/v1/audit_events` and the CSV can be filtered by kind, member and a date range (`?from=2026-10-01&to=2026-10-31`, whole days in UTC, inclusive, either alone), so a compliance review can pull one month, even one older than the 50,000 newest events. Each download is itself recorded in the log as "downloaded the audit log as CSV (N rows)" with the filters that were set, after its own rows are read, so it shows up in the next download rather than its own. When a member deletes their account, each of their organizations logs "<name> left by deleting their account" under Membership, keeping the name and role they had (`member_left` with `{ "account_deleted": true, "name": ..., "role": ... }`), while their other events show "Deleted user". Invite links are logged under Membership as well: who created each one, with its expiry and maximum uses ("created a join link (expires in 7 days, up to 10 uses)"), and who revoked it, with how many times it was used, but never the link itself. Adding someone (a person or a bot) to a private channel, removing them and leaving it are recorded too ("added Alice to #finance", "removed Alice from #finance", "left #finance", under the Channels kind) with who did it, so an owner can see who gave a person access to a private channel and when; public channels and DMs are not recorded. An owner deleting someone else's message is logged under Channels ("deleted a message by Bob in #general", "in a direct message", or "deleted an app message in #deploys"), never with the message's content, while people deleting their own messages are not. Unarchiving a channel ("unarchived #old-project", under Channels) and rescinding a pending invitation ("rescinded the invitation for alice@example.com", under Membership, with the invited email and role) are logged alongside archiving and inviting, so an owner can see who brought a channel back or withdrew an invitation. Renaming the organization ("renamed the organization from "Acme" to "Acme Corp"") and uploading a new icon ("changed the organization icon") are logged under Settings, with the old and new name but never the image. Renaming a channel and turning "only owners can post" on or off are logged under Channels ("renamed #plans to #launch", "made #news owners-only for posting", "let everyone post in #news", both on one row when changed together), so changes to who can speak where are traceable; editing only the description, and DMs, are not recorded.
-
-### Deleting an account
-
-**Not in v0.1.2.** People delete their own account from Settings → About Me → "Delete account", after entering their password. The account is anonymized rather than removed, so conversations stay readable. Their name becomes "Deleted user", and their email, photo and description are removed. They are signed out everywhere, removed from every organization and channel, and the invitations they sent that are still pending are rescinded. Their messages, thread replies, reactions, polls, pins and files stay, shown as "Deleted user", and existing DMs with them stay open. They can no longer sign in, and the email address is free to sign up again. Someone who is the only owner of an organization with other members must first make another member an owner or remove the other members. An organization they are the only member of is deleted with the account. The audit log of every other organization they were in keeps a "left by deleting their account" line under the name they had.
-
 ### Manual setup with `docker run`
 
 These steps build and run the image by hand and add encrypted credentials for SMTP and Cloudflare R2. Use them on a production server, or carry the same settings over to `docker-compose.yml`.
@@ -438,6 +374,19 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
 No Redis or external database is needed. R2 and CDN settings live in the credentials. SMTP can be set in the credentials or, on `main` (not in v0.1.2), with the `SMTP_*` variables above; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
+
+## More documentation
+
+- [Import from Slack](docs/slack-import.md): import a workspace export's public channels, members, messages, threads and reactions into an existing organization with `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"`.
+- [Import a Parletto export](docs/self-hosting.md#import-a-parletto-export): move an organization between servers, for example from app.parletto.com to your own.
+- [Notifications when Parletto is closed](docs/self-hosting.md#notifications-when-parletto-is-closed): Settings → Notifications subscribes a browser to Web Push, which needs HTTPS and outbound access to the browser vendor's push service.
+- [Incoming webhooks](docs/integrations.md#incoming-webhooks): scripts, CI and monitoring can post into a channel, and Slack-format payloads work too.
+- [Outgoing webhooks](docs/integrations.md#outgoing-webhooks): have new messages pushed to your server instead of polling.
+- [Bots and the API](docs/integrations.md#bots-and-the-api): bots read messages, reply in threads, react and edit and delete their own messages through `/api/v1`. [docs/bots-api.md](docs/bots-api.md) lists every endpoint, with curl examples.
+- [Two-factor sign-in](docs/security.md#two-factor-sign-in): people turn it on with an authenticator app, an owner can make it mandatory for an organization, and whoever runs the server can turn it off for someone who lost both their app and all their recovery codes.
+- [Audit log](docs/security.md#audit-log): owners can filter the audit log and download it as CSV.
+- [Deleting an account](docs/security.md#deleting-an-account): people delete their own account from Settings → About Me; it is anonymized rather than removed, so conversations stay readable.
+- [Mobile apps](docs/mobile.md), [Cloudflare R2 setup](docs/r2-setup.md) and [DEPLOYMENT.md](DEPLOYMENT.md) for production.
 
 ## Contributing
 
