@@ -128,26 +128,29 @@ class Message < ApplicationRecord
   # have a reply left, newest reply first. Two queries: the newest reply of
   # each thread, found from the root of each of the user's messages
   # (index_messages_on_user_id) and of each message mentioning them
-  # (index_mentions_on_user_id_and_created_at_and_id), then the roots by id.
-  # In one query, "user_id = ? OR id IN (their replies)" read every message,
-  # and even without the OR, PostgreSQL misjudged the thread count and read
-  # every root of the user's channels to match them (PCORE-452).
+  # (index_mentions_on_user_id_and_created_at_and_id, then the primary key),
+  # then the roots by id. In one query, "user_id = ? OR id IN (their
+  # replies)" read every message, and even without the OR, PostgreSQL
+  # misjudged the thread count and read every root of the user's channels to
+  # match them (PCORE-452).
   def self.thread_ids_by_newest_reply(user, channels)
-    root_of = Arel.sql("COALESCE(messages.thread_root_id, messages.id)")
-    live = "messages.thread_root_id IS NULL OR messages.deleted_at IS NULL"
-    own_roots = unscoped.where(user_id: user.id).where(live).select(root_of)
-    mentioned_roots = unscoped.joins("INNER JOIN mentions ON mentions.message_id = messages.id")
-      .where(mentions: { user_id: user.id }).where(live).select(root_of)
-    roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
     # PostgreSQL turns IN (subquery) into a join, guesses too many rows and
-    # reads every message; ANY(ARRAY(...)) runs it first and walks
-    # index_messages_on_thread_root_id for its ids (33 ms to 12 ms at 500k)
-    roots_in = if connection.adapter_name.match?(/postg/i)
-      "= ANY(ARRAY(#{roots}))"
-    else
-      "IN (#{roots})"
-    end
-    last_reply_at = unscoped.not_deleted.where("messages.thread_root_id #{roots_in}")
+    # reads every message; ANY(ARRAY(...)) runs it first and walks the index
+    # for its ids (33 ms to 12 ms at 500k, and the mentioned messages 31 ms
+    # to 2 ms)
+    pg = connection.adapter_name.match?(/postg/i)
+    in_ids = ->(sql) { pg ? "= ANY(ARRAY(#{sql}))" : "IN (#{sql})" }
+
+    root_of = Arel.sql("COALESCE(messages.thread_root_id, messages.id)")
+    # A root with replies, or a reply that isn't deleted: the roots without
+    # replies, most of them, are never looked up
+    live = "(messages.thread_root_id IS NULL AND messages.replies_count > 0) " \
+      "OR (messages.thread_root_id IS NOT NULL AND messages.deleted_at IS NULL)"
+    own_roots = unscoped.where(user_id: user.id).where(live).select(root_of)
+    mentioned = Mention.where(user_id: user.id).select(:message_id).to_sql
+    mentioned_roots = unscoped.where("messages.id #{in_ids.(mentioned)}").where(live).select(root_of)
+    roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
+    last_reply_at = unscoped.not_deleted.where("messages.thread_root_id #{in_ids.(roots)}")
       .group(:thread_root_id).pluck(:thread_root_id, Arel.sql("MAX(messages.created_at)")).to_h
     return [] if last_reply_at.empty?
 
