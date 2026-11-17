@@ -27,7 +27,7 @@ class ReconnectCatchUpSystemTest < ApplicationSystemTestCase
 
   test "an edit and a delete made while disconnected show after reconnecting" do
     log_in_as(@user)
-    cable = await_cable_subscription { visit organization_organization_channel_path(@organization, @channel) }
+    await_cable_subscription { visit organization_organization_channel_path(@organization, @channel) }
     assert_selector "main", style: { transform: "none" }
     assert_selector "[data-message-id='#{@messages[0].id}']", text: "First words"
     assert_selector "[data-message-id='#{@messages[1].id}']", text: "Second words"
@@ -39,7 +39,7 @@ class ReconnectCatchUpSystemTest < ApplicationSystemTestCase
       @missed = MessageCreationService.create(params: { content: "<div>Posted meanwhile</div>" },
         user: @author, channel: @channel, organization: @organization)
     end
-    drop_cable_connection(cable)
+    drop_cable_connections
 
     # The catch-up from before (PCORE-450) adds new messages
     assert_selector "[data-message-id='#{@missed.id}']", text: "Posted meanwhile", wait: 15

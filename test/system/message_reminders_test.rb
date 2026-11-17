@@ -48,7 +48,12 @@ class MessageRemindersSystemTest < ApplicationSystemTestCase
     # Delivered, so no longer pending
     assert_no_selector "[aria-label='Reminders']"
 
-    click_button "View message"
+    # The toast slides up into the stack, and hovering it spreads the stack
+    # out; a click aimed mid-slide lands beside the button
+    toast = find("[data-sonner-toast]", text: "Reminder: Rita Author")
+    toast.hover
+    wait_until_still(toast)
+    within(toast) { click_button "View message" }
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @message.id)
     assert_selector "#messages [data-message-id='#{@message.id}'][data-link-highlight]"
   end

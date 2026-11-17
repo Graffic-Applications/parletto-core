@@ -22,7 +22,7 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
 
   def open_thread
     log_in_as(@user)
-    @cable = await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
+    await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
     assert_selector "main", style: { transform: "none" }
     within("[aria-label='Thread']") do
       assert_selector "[data-message-id='#{@root.id}']", text: "Release checklist"
@@ -55,7 +55,7 @@ class ThreadRootEditLiveSystemTest < ApplicationSystemTestCase
     NotificationBroadcaster.stub(:deliver, nil) do
       NotificationBroadcaster.stub(:deliver_to_users, nil) { edit_root }
     end
-    drop_cable_connection(@cable)
+    drop_cable_connections
     assert_thread_shows_edited_root
   end
 

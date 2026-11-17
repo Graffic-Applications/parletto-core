@@ -25,7 +25,7 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
 
   def open_thread
     log_in_as(@user)
-    @cable = await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
+    await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
     assert_selector "main", style: { transform: "none" }
     within("[aria-label='Thread']") do
       @replies.each { |reply| assert_selector "[data-message-id='#{reply.id}']", text: reply.content.to_plain_text }
@@ -59,7 +59,7 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
     NotificationBroadcaster.stub(:deliver, nil) do
       NotificationBroadcaster.stub(:deliver_to_users, nil) { edit_and_delete_replies }
     end
-    drop_cable_connection(@cable)
+    drop_cable_connections
     assert_thread_shows_edit_and_delete
   end
 
