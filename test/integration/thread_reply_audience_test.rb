@@ -79,10 +79,51 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_operator ThreadParticipation.find_by!(user: @lurker, root_message: @root).unread_count, :>, 0
   end
 
-  test "thread_unread_counts goes to those who wrote in the thread" do
+  test "thread_unread_counts goes to those who wrote in the thread or are mentioned in it" do
     deliveries = reply("<div>Second <span>@#{@mentioned.name}</span></div>")
 
-    assert_equal [ @replier.id, @root_author.id ].sort, recipients(deliveries, "thread_unread_counts").sort
+    assert_equal [ @replier.id, @root_author.id, @mentioned.id ].sort, recipients(deliveries, "thread_unread_counts").sort
+
+    deliveries = reply("<div>Third</div>")
+    assert_equal [ @replier.id, @root_author.id, @mentioned.id ].sort, recipients(deliveries, "thread_unread_counts").sort,
+      "a member mentioned once follows the thread"
+  end
+
+  # The first reply to a root that mentions a member: they follow the thread
+  test "a member the root mentions gets thread_unread_counts" do
+    root = MessageCreationService.create(params: { content: "<div>Hey <span>@#{@lurker.name}</span></div>" },
+      user: @root_author, channel: @channel, organization: @organization)
+
+    deliveries = record_deliveries do
+      post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/replies",
+        params: { message: { content: "<div>First</div>" } }, as: :json
+    end
+
+    assert_response :success
+    assert_equal [ @root_author.id, @lurker.id ].sort, recipients(deliveries, "thread_unread_counts").sort
+    assert_equal 1, ThreadParticipation.find_by!(user: @lurker, root_message: root).unread_count
+  end
+
+  # Made before the participants are notified, so a first mention reaches
+  # them as a participant's does: thread_reply, its unread count and the
+  # channel badge
+  test "a member mentioned in a thread's first reply gets an unmuted participation counting it" do
+    root = MessageCreationService.create(params: { content: "<div>New root</div>" }, user: @root_author,
+      channel: @channel, organization: @organization)
+    ChannelMembership.find_by!(user: @lurker, channel: @channel).update!(unread_count: 0)
+
+    deliveries = record_deliveries do
+      post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/replies",
+        params: { message: { content: "<div>First <span>@#{@lurker.name}</span></div>" } }, as: :json
+    end
+
+    assert_response :success
+    participation = ThreadParticipation.find_by!(user: @lurker, root_message: root)
+    assert_equal [ 1, false ], [ participation.unread_count, participation.muted ]
+    assert_equal 1, recipients(deliveries, "thread_reply").count(@lurker.id)
+    assert_equal 1, recipients(deliveries, "thread_unread_counts").count(@lurker.id)
+    assert_includes recipients(deliveries, "unread_counts"), @lurker.id
+    assert_equal 1, ChannelMembership.find_by!(user: @lurker, channel: @channel).unread_count
   end
 
   test "a participant who muted the thread gets no thread_reply" do

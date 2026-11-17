@@ -101,15 +101,23 @@ class Message < ApplicationRecord
   # with "Also send to #channel"
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
-  # The Threads page and its sidebar dot list the roots a user wrote, or
-  # replied to with a reply that isn't deleted, that have a reply left: the
-  # threads they follow, which alone show the parent's "M new".
+  # The threads a user follows, as in Slack: those whose root, or a reply
+  # that isn't deleted, they wrote or are mentioned in (PCORE-484). The
+  # Threads page and its sidebar dot list those that have a reply left, and
+  # they alone show the parent's "M new". The rule is here three ways, kept
+  # the same: involving (root by root), thread_ids_by_newest_reply (a user's
+  # threads) and follower_ids (a thread's people).
   #
   # Roots +user+ is involved in, checked root by root: for roots already
   # narrowed down, such as those of their thread participations
   scope :involving, ->(user) {
-    where("messages.user_id = :id OR EXISTS (SELECT 1 FROM messages mine WHERE mine.thread_root_id = messages.id " \
-      "AND mine.user_id = :id AND mine.deleted_at IS NULL)", id: user.id)
+    where("messages.user_id = :id " \
+      "OR EXISTS (SELECT 1 FROM messages mine WHERE mine.thread_root_id = messages.id " \
+      "AND mine.user_id = :id AND mine.deleted_at IS NULL) " \
+      "OR EXISTS (SELECT 1 FROM mentions WHERE mentions.message_id = messages.id AND mentions.user_id = :id) " \
+      "OR EXISTS (SELECT 1 FROM messages mentioning INNER JOIN mentions ON mentions.message_id = mentioning.id " \
+      "AND mentions.user_id = :id WHERE mentioning.thread_root_id = messages.id AND mentioning.deleted_at IS NULL)",
+      id: user.id)
   }
   # Roots with a reply that isn't deleted
   scope :with_live_reply, -> {
@@ -119,21 +127,25 @@ class Message < ApplicationRecord
   # The ids of the roots in +channels+ that +user+ is involved in and that
   # have a reply left, newest reply first. Two queries: the newest reply of
   # each thread, found from the root of each of the user's messages
-  # (index_messages_on_user_id), then the roots by id. In one query,
-  # "user_id = ? OR id IN (their replies)" read every message, and even
-  # without the OR, PostgreSQL misjudged the thread count and read every root
-  # of the user's channels to match them (PCORE-452).
+  # (index_messages_on_user_id) and of each message mentioning them
+  # (index_mentions_on_user_id_and_created_at_and_id), then the roots by id.
+  # In one query, "user_id = ? OR id IN (their replies)" read every message,
+  # and even without the OR, PostgreSQL misjudged the thread count and read
+  # every root of the user's channels to match them (PCORE-452).
   def self.thread_ids_by_newest_reply(user, channels)
-    own_roots = unscoped.where(user_id: user.id)
-      .where("messages.thread_root_id IS NULL OR messages.deleted_at IS NULL")
-      .select(Arel.sql("COALESCE(messages.thread_root_id, messages.id)"))
+    root_of = Arel.sql("COALESCE(messages.thread_root_id, messages.id)")
+    live = "messages.thread_root_id IS NULL OR messages.deleted_at IS NULL"
+    own_roots = unscoped.where(user_id: user.id).where(live).select(root_of)
+    mentioned_roots = unscoped.joins("INNER JOIN mentions ON mentions.message_id = messages.id")
+      .where(mentions: { user_id: user.id }).where(live).select(root_of)
+    roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
     # PostgreSQL turns IN (subquery) into a join, guesses too many rows and
     # reads every message; ANY(ARRAY(...)) runs it first and walks
     # index_messages_on_thread_root_id for its ids (33 ms to 12 ms at 500k)
     roots_in = if connection.adapter_name.match?(/postg/i)
-      "= ANY(ARRAY(#{own_roots.to_sql}))"
+      "= ANY(ARRAY(#{roots}))"
     else
-      "IN (#{own_roots.to_sql})"
+      "IN (#{roots})"
     end
     last_reply_at = unscoped.not_deleted.where("messages.thread_root_id #{roots_in}")
       .group(:thread_root_id).pluck(:thread_root_id, Arel.sql("MAX(messages.created_at)")).to_h
@@ -151,6 +163,15 @@ class Message < ApplicationRecord
     return Set.new if root_ids.empty?
 
     unscoped.where(id: root_ids).involving(user).pluck(:id).to_set
+  end
+
+  # Who follows the thread of +root_id+ (involving, thread by thread): the
+  # people who wrote, or are mentioned in, its root or a reply that isn't
+  # deleted. Two queries.
+  def self.follower_ids(root_id)
+    thread = unscoped.where(id: root_id).or(unscoped.where(thread_root_id: root_id, deleted_at: nil))
+    authors = thread.distinct.pluck(:user_id).compact
+    authors.to_set | Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id)
   end
 
   # Per root among +root_ids+, the oldest reply from someone else since

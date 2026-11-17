@@ -50,4 +50,33 @@ class MessageThreadsInvolvingTest < ActiveSupport::TestCase
     kept.update!(deleted_at: Time.current)
     assert_empty threads
   end
+
+  def mention_me(message)
+    Mention.create!(message: message, user: @user)
+    message
+  end
+
+  # As in Slack, a thread you are mentioned in is one you follow (PCORE-484)
+  test "roots the user is mentioned in, in the root or a reply, newest reply first" do
+    in_root = mention_me(post("Hey you", at: 3.hours.ago))
+    post("Reply", root: in_root, at: 2.hours.ago)
+    in_reply = post("Theirs", at: 3.hours.ago)
+    mention_me(post("Look, you", root: in_reply, at: 1.hour.ago))
+    mention_me(post("Hey you, no replies"))
+
+    assert_equal [ in_reply, in_root ], threads
+    assert_equal [ in_reply.id, in_root.id ].to_set, Message.followed_root_ids(@user, [ in_root.id, in_reply.id ])
+    assert_includes Message.follower_ids(in_root.id), @user.id
+    assert_includes Message.follower_ids(in_reply.id), @user.id
+  end
+
+  test "a deleted reply that mentions the user does not count" do
+    root = post("Theirs", at: 1.hour.ago)
+    mention_me(post("Look, you", root: root)).update!(deleted_at: Time.current)
+    post("Another reply", root: root)
+
+    assert_empty threads
+    assert_not_includes Message.follower_ids(root.id), @user.id
+    assert_equal [ @other.id ].to_set, Message.follower_ids(root.id)
+  end
 end
