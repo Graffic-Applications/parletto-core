@@ -227,11 +227,7 @@ class ThreadReplyService
           if channel_membership
             channel_membership.increment!(:unread_count)
             # Send updated channel unread counts
-            NotificationBroadcaster.deliver(user: tp.user, payload: {
-              type: "unread_counts",
-              counts: tp.user.unread_counts_for_channels,
-              organization_counts: tp.user.unread_counts_for_organizations
-            })
+            NotificationBroadcaster.deliver(user: tp.user, payload: tp.user.unread_counts_payload)
           end
         end
       end
@@ -297,11 +293,7 @@ class ThreadReplyService
     end
 
     recipients.where.not(id: @message.user_id).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels,
-        organization_counts: user.unread_counts_for_organizations
-      })
+      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
     end
   end
 

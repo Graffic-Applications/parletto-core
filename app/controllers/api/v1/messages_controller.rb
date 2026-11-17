@@ -432,11 +432,7 @@ module Api
         })
 
         # Send updated channel and organization unread counts to update badges
-        NotificationBroadcaster.deliver(user: current_user, payload: {
-          type: "unread_counts",
-          counts: current_user.unread_counts_for_channels,
-          organization_counts: current_user.unread_counts_for_organizations
-        })
+        NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
 
         render json: { success: true }
       end
@@ -452,11 +448,7 @@ module Api
         membership.mark_unread_from!(message)
 
         # Other tabs update their badges from this
-        NotificationBroadcaster.deliver(user: current_user, payload: {
-          type: "unread_counts",
-          counts: current_user.unread_counts_for_channels,
-          organization_counts: current_user.unread_counts_for_organizations
-        })
+        NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
 
         render json: {
           success: true,

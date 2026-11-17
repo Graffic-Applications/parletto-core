@@ -88,11 +88,7 @@ class MessageNotificationService
 
   def broadcast_unread_counts
     message.channel.broadcast_recipients.where.not(id: sender&.id).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels,
-        organization_counts: user.unread_counts_for_organizations
-      })
+      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
     end
   end
 

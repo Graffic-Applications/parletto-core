@@ -37,11 +37,7 @@ class UnreadRetraction
     user_ids_by_channel = channel_decrements.group_by { |membership, _| membership.channel_id }
       .transform_values { |pairs| pairs.map { |membership, _| membership.user_id } }
     recipients(user_ids_by_channel).map(&:first).uniq.each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels,
-        organization_counts: user.unread_counts_for_organizations
-      })
+      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
     end
 
     participations_by_channel = thread_decrements.map(&:first)

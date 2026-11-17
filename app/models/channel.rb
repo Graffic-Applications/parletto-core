@@ -136,11 +136,7 @@ class Channel < ApplicationRecord
   def broadcast_unread_counts
     unread_user_ids = channel_memberships.unmuted.where("unread_count > 0").select(:user_id)
     broadcast_recipients.where(id: unread_user_ids).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "unread_counts",
-        counts: user.unread_counts_for_channels,
-        organization_counts: user.unread_counts_for_organizations
-      })
+      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
     end
   end
 

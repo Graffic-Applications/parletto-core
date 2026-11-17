@@ -243,6 +243,70 @@ class User < ApplicationRecord
       end
   end
 
+  # The "unread_counts" cable message every badge update sends, from one
+  # load of the memberships. As in Slack, a channel's number is
+  # its unread messages that mention the user (mention_counts) and plain
+  # unreads only make it bold; a DM's number stays its unread count. The org
+  # rail's number is the organization's mentions plus its DM unreads
+  # (organization_mention_counts), with a dot for any other unread.
+  # counts and organization_counts are unread messages as before. Muted,
+  # archived and deleted channels are left out as above.
+  def unread_counts_payload
+    memberships = current_channel_memberships.merge(Channel.active).includes(:channel).reject(&:muted)
+    mentions = unread_mention_counts(memberships)
+
+    payload = { type: "unread_counts", counts: {}, organization_counts: {}, mention_counts: {},
+      organization_mention_counts: {} }
+    memberships.each do |membership|
+      channel = membership.channel
+      org_id = channel.organization_id
+      payload[:counts][channel.id] = membership.unread_count
+      payload[:organization_counts][org_id] = payload[:organization_counts].fetch(org_id, 0) + membership.unread_count
+      mention_count = channel.dm? ? membership.unread_count : mentions.fetch(channel.id, 0)
+      payload[:mention_counts][channel.id] = mention_count unless channel.dm?
+      payload[:organization_mention_counts][org_id] = payload[:organization_mention_counts].fetch(org_id, 0) + mention_count
+    end
+    payload
+  end
+
+  # channel id => how many of the channel's unread messages mention the
+  # user, for the channels among +memberships+ with any unread. Derived from
+  # the mentions and the read points, by the rule the badge counts them
+  # (UnreadRetraction#on_channel_badge?): a message in the channel after its
+  # read point, or a reply only in its thread that is also after the read
+  # point of an unmuted participation. Never more than the channel's unread
+  # count. At most two queries, none with nothing unread.
+  def unread_mention_counts(memberships)
+    unread = memberships.select { |membership| membership.unread_count.positive? && !membership.channel.dm? }
+    return {} if unread.empty?
+
+    read_points = unread.to_h { |membership| [ membership.channel_id, membership.last_read_at ] }
+    # A mention is made once its message is saved, so the oldest read point
+    # bounds both and the scan stays on the user's recent mentions
+    oldest = read_points.values.all? ? read_points.values.min : nil
+    rows = mentions.joins(:message).merge(Message.not_deleted).where(messages: { channel_id: read_points.keys })
+    rows = rows.where("mentions.created_at > ?", oldest).where("messages.created_at > ?", oldest) if oldest
+    rows = rows.pluck("messages.channel_id", "messages.created_at", "messages.thread_root_id", "messages.also_in_channel")
+      .select { |channel_id, created_at, _, _| read_points[channel_id].nil? || created_at > read_points[channel_id] }
+
+    thread_only_root_ids = rows.filter_map { |_, _, root_id, also_in_channel| root_id if root_id && !also_in_channel }
+    participations = if thread_only_root_ids.empty?
+      {}
+    else
+      ThreadParticipation.where(user_id: id, root_message_id: thread_only_root_ids.uniq)
+        .pluck(:root_message_id, :muted, :last_read_at).to_h { |root_id, muted, read_at| [ root_id, [ muted, read_at ] ] }
+    end
+
+    counts = rows.each_with_object(Hash.new(0)) do |(channel_id, created_at, root_id, also_in_channel), result|
+      if root_id && !also_in_channel
+        muted, read_at = participations[root_id]
+        next if muted.nil? || muted || (read_at && created_at <= read_at)
+      end
+      result[channel_id] += 1
+    end
+    unread.to_h { |membership| [ membership.channel_id, [ counts[membership.channel_id], membership.unread_count ].min ] }
+  end
+
   # Channel memberships in organizations the user still belongs to. Removal
   # from an organization keeps the channel memberships, so counts and other
   # per-channel data sent to the user must go through this.
