@@ -1,8 +1,14 @@
 require "test_helper"
 
+# The probe only runs on SQLite; bin/ci-pg runs these on PostgreSQL, where the
+# same write works, so pin the adapter the controller sees
 class HealthCheckTest < ActionDispatch::IntegrationTest
   setup { HealthController.reset }
   teardown { HealthController.reset }
+
+  def get(...)
+    with_adapter(@adapter || "sqlite3") { super }
+  end
 
   test "up when the database can be written" do
     get "/up"
@@ -48,17 +54,19 @@ class HealthCheckTest < ActionDispatch::IntegrationTest
   end
 
   test "PostgreSQL keeps the boot-only check" do
-    config = ActiveRecord::Base.connection_db_config
-    pg = ActiveRecord::DatabaseConfigurations::HashConfig.new(config.env_name, config.name, config.configuration_hash.merge(adapter: "postgresql"))
-
-    ActiveRecord::Base.stub(:connection_db_config, pg) do
-      failing_write { get "/up" }
-    end
+    @adapter = "postgresql"
+    failing_write { get "/up" }
 
     assert_response :success
   end
 
   private
+
+  def with_adapter(adapter, &)
+    config = ActiveRecord::Base.connection_db_config
+    pinned = ActiveRecord::DatabaseConfigurations::HashConfig.new(config.env_name, config.name, config.configuration_hash.merge(adapter: adapter))
+    ActiveRecord::Base.stub(:connection_db_config, pinned, &)
+  end
 
   def failing_write(&)
     metadata = ActiveRecord::Base.connection_pool.internal_metadata
