@@ -35,6 +35,7 @@ type SearchResult =
   | { kind: "dm"; dm: DirectMessageSearchResult };
 
 const RESULTS_LISTBOX_ID = "quick-switcher-results";
+const CREATE_HINT_ID = "quick-switcher-create-hint";
 
 const resultOptionId = (result: SearchResult) =>
   result.kind === "channel"
@@ -297,6 +298,9 @@ export const ChannelNewForm: React.FC = () => {
     return !isGuest && query.length >= 2 && !hasExactMatch(query);
   };
 
+  // Until the name is long enough for the create row, say how to create one
+  const showCreateHint = !isGuest && searchQuery.trim().length < 2;
+
   return (
     <>
       {/* Search Bar */}
@@ -314,6 +318,7 @@ export const ChannelNewForm: React.FC = () => {
             role="combobox"
             aria-label="Search channels and direct messages"
             aria-keyshortcuts={shortcut.ariaKeyShortcuts}
+            aria-describedby={showCreateHint ? CREATE_HINT_ID : undefined}
             aria-autocomplete="list"
             aria-expanded={results.length > 0}
             aria-controls={RESULTS_LISTBOX_ID}
@@ -324,7 +329,7 @@ export const ChannelNewForm: React.FC = () => {
             placeholder={
               isGuest
                 ? "Search your channels and direct messages…"
-                : "Search channels and direct messages, or create a channel…"
+                : "Search or type a new channel name…"
             }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -344,6 +349,24 @@ export const ChannelNewForm: React.FC = () => {
       {/* Results Area */}
       <div className="flex-1 overflow-y-auto bg-gray-50">
         <div className="p-4">
+          {showCreateHint && (
+            <div
+              id={CREATE_HINT_ID}
+              className="flex items-center gap-2 p-3 border-b border-gray-200 cursor-text"
+              onClick={() => searchInputRef.current?.focus()}
+            >
+              <span className="text-parletto-plum font-bold text-sm">+</span>
+              <div>
+                <div className="text-gray-900 font-medium">
+                  Type a name to create a channel
+                </div>
+                <div className="text-xs text-gray-500 mt-1">
+                  Or search to open a channel or direct message
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Create Channel Option */}
           {shouldShowCreateOption() && (
             <div

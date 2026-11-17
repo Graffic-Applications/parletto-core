@@ -10,6 +10,21 @@ class GetStartedTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
+  test "Create a channel opens the channel search saying how to create one" do
+    visit organization_organization_root_path(@organization)
+    find("section[aria-labelledby='get-started-heading']").click_link "Create a channel"
+
+    assert_current_path organization_organization_new_channel_path(@organization)
+    search = find_field(placeholder: "Search or type a new channel name…")
+    assert_equal "quick-switcher-create-hint", search[:"aria-describedby"]
+    within("#quick-switcher-create-hint") { assert_text "Type a name to create a channel" }
+    assert_selector "[role=option]", text: "General"
+
+    search.fill_in with: "kickoff"
+    assert_text 'Create Channel "kickoff"'
+    assert_no_text "Type a name to create a channel"
+  end
+
   test "the owner completes a step from the card, then dismisses it" do
     visit organization_organization_root_path(@organization)
     card = find("section[aria-labelledby='get-started-heading']")
@@ -18,7 +33,7 @@ class GetStartedTest < ApplicationSystemTestCase
 
     card.click_link "Create a channel"
     assert_current_path organization_organization_new_channel_path(@organization)
-    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "kickoff"
+    fill_in placeholder: "Search or type a new channel name…", with: "kickoff"
     click_button "Create"
     within("[role=dialog]") { click_button "Skip" }
     channel = @organization.channels.find_by!(name: "kickoff")

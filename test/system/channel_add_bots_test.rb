@@ -19,7 +19,7 @@ class ChannelAddBotsTest < ApplicationSystemTestCase
   test "a member creates a private channel, adds a bot in Add people and sees it in the members" do
     log_in_as(@member)
     visit organization_organization_new_channel_path(@organization)
-    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "bot-room"
+    fill_in placeholder: "Search or type a new channel name…", with: "bot-room"
     check "Make this channel private"
     click_button "Create"
 

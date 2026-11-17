@@ -20,7 +20,7 @@ class ChannelPreviewTest < ApplicationSystemTestCase
 
   test "a public channel opens from the browser as a preview, and joining it lets the user post" do
     visit organization_organization_new_channel_path(@organization)
-    fill_in placeholder: "Search channels and direct messages, or create a channel…", with: "preview-room"
+    fill_in placeholder: "Search or type a new channel name…", with: "preview-room"
     find("[role='option']", text: "preview-room").click
 
     assert_current_path organization_organization_channel_path(@organization, @channel)
