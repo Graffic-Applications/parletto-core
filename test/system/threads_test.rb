@@ -22,6 +22,13 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
+  # The phone test's emulation outlives it in the shared browser
+  def teardown
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    super
+  end
+
   def reply(text, user: @other)
     message = Message.new(content: "<div>#{text}</div>")
     ThreadReplyService.create(message: message, user: user, channel: @channel, root_message: @root,
@@ -91,7 +98,11 @@ class ThreadsSystemTest < ApplicationSystemTestCase
 
     reply_row.click
     assert_selector "[data-message-id]", text: "Thanks, ping me when done"
-    assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).reload.unread_count
+    # The panel marks the thread read once it has loaded
+    participation = ThreadParticipation.find_by!(user: @user, root_message: @root)
+    deadline = Time.current + Capybara.default_max_wait_time
+    sleep 0.1 while participation.reload.unread_count.positive? && Time.current < deadline
+    assert_equal 0, participation.unread_count
   end
 
   def threads_link
