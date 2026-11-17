@@ -25,12 +25,11 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
 
   def open_thread
     log_in_as(@user)
-    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    await_cable_subscription { visit organization_organization_channel_thread_path(@organization, @channel, @root) }
     assert_selector "main", style: { transform: "none" }
     within("[aria-label='Thread']") do
       @replies.each { |reply| assert_selector "[data-message-id='#{reply.id}']", text: reply.content.to_plain_text }
     end
-    Timeout.timeout(5) { sleep 0.05 until ActionCable.server.connections.any? }
   end
 
   def edit_and_delete_replies
@@ -60,7 +59,7 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
     NotificationBroadcaster.stub(:deliver, nil) do
       NotificationBroadcaster.stub(:deliver_to_users, nil) { edit_and_delete_replies }
     end
-    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
+    drop_cable_connections
     assert_thread_shows_edit_and_delete
   end
 
@@ -72,10 +71,9 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
         user: @author, channel: @channel, organization: @organization)
     end
     log_in_as(@user)
-    visit organization_organization_channel_path(@organization, @channel, message: history[5].id)
+    await_cable_subscription { visit organization_organization_channel_path(@organization, @channel, message: history[5].id) }
     assert_selector "main", style: { transform: "none" }
     within("#messages") { assert_selector "[data-message-id='#{history[6].id}']", text: "History line 6" }
-    Timeout.timeout(5) { sleep 0.05 until ActionCable.server.connections.any? }
 
     MessageEditService.update(message: history[5], params: { content: "<div>History line 5, corrected</div>" },
       user: @author, organization: @organization)

@@ -102,9 +102,27 @@ The `Dockerfile` builds a production image. The image runs Rails behind [Thruste
 
 ### Quick start with Docker Compose
 
-There are two ways to get the image: pull the prebuilt one, as below, or [build it from source](#build-the-image-from-source) in a clone of this repository, which needs no registry access and works on any architecture.
+There are two ways to get the image: build it from source in a clone of this repository, as below, or [pull the prebuilt one](#use-the-prebuilt-image). Building from source is the one to use for now. It needs no registry access, works on any architecture and runs `main`, which is what this README describes. The prebuilt image is behind: it is v0.1.1 for now.
 
-A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Fetch both from the release tag, so they match the image:
+#### Build the image from source
+
+Create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
+
+```bash
+git clone https://github.com/grafficmedia/parletto-core.git
+cd parletto-core
+cp .env.example .env
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
+docker compose up -d --build
+```
+
+The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
+
+The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` in that install's `.env` (for example `parletto-core:staging`) so its builds get their own tag. **Not in v0.1.2:** the v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
+
+#### Use the prebuilt image
+
+A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is still v0.1.1, because the v0.1.2 image has not been published yet, so there is no `v0.1.2` tag to pull. v0.1.1 has none of the features marked **Not in v0.1.2** below. Fetch the compose file and the example settings from the release tag:
 
 ```bash
 mkdir parletto && cd parletto
@@ -120,33 +138,19 @@ On an arm64 host (an Apple Silicon Mac or an ARM server), also run this before `
 echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 ```
 
-Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown below and leave this line out of `.env`.
+Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown above and leave this line out of `.env`.
 
-This runs the `latest` image, which is the newest release (v0.1.2). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.2`.
+This runs the `latest` image, which is the newest published release (v0.1.1 for now). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.1`.
 
-> **Release or `main`?** This README is from `main`, which has features that v0.1.2 does not have yet: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Sections that describe them are marked **Not in v0.1.2**. The v0.1.2 image ignores those variables without any warning and does not have the command. To use them before the next release, build from source on `main` as shown below. To read the docs for exactly the version you run, open the [README at that tag](https://github.com/grafficmedia/parletto-core/blob/v0.1.2/README.md).
+> **Release or `main`?** This README is from `main`, which has features that v0.1.2 does not have yet: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Sections that describe them are marked **Not in v0.1.2**. The v0.1.2 image ignores those variables without any warning and does not have the command. To use them before the next release, build from source on `main` as shown above. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.1](https://github.com/grafficmedia/parletto-core/blob/v0.1.1/README.md) for the current `latest` image.
 
 If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image, or with `failed to read dockerfile`, build from source instead.
-
-#### Build the image from source
-
-Build from source on an arm64 host, when the prebuilt image can't be pulled, or to get the features that are on `main` but not yet released. Create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
-
-```bash
-git clone https://github.com/grafficmedia/parletto-core.git
-cd parletto-core
-cp .env.example .env
-echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
-docker compose up -d --build
-```
-
-The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` in that install's `.env` (for example `parletto-core:staging`) so its builds get their own tag. **Not in v0.1.2:** the v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
 #### Open it and set it up
 
 These steps are the same for the prebuilt image and a source build. Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
 
-Open http://localhost:3000 (or the `PARLETTO_PORT` you chose). A fresh database has no accounts, so every page leads to "Set up Parletto" (see [Your first 10 minutes](#your-first-10-minutes)). The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto_parletto_storage` in the `parletto/` directory above and `parletto-core_parletto_storage` in a clone. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
+Open http://localhost:3000 (or the `PARLETTO_PORT` you chose). A fresh database has no accounts, so every page leads to "Set up Parletto" (see [Your first 10 minutes](#your-first-10-minutes)). The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto-core_parletto_storage` in a clone and `parletto_parletto_storage` in the `parletto/` directory of the prebuilt-image steps. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
 
 **Not in v0.1.2.** The rest of this paragraph describes `main`. On v0.1.2, email works only through an `smtp` section in encrypted credentials (see [step 2](#2-create-production-credentials)). The `SMTP_*` variables are ignored, and without credentials sending an invitation fails with an error. There is no "Copy link" button and no command to reset a password.
 
@@ -162,7 +166,7 @@ Email is optional. Without it, Parletto does not send invitation or password-res
 
 1. **Create the admin and the workspace.** On a fresh install every page leads to "Set up Parletto". Enter a workspace name and your account. You become the owner of that workspace and the server's first account (with `PARLETTO_SIGNUP=invite_only`, the one that can always create organizations), and you land in the workspace. Once an account exists the page is the normal sign-up, so do this before you share the address.
 2. **Invite people.** Organization Settings → Members: invite by email, or create an invite link (above). Without email, copy each invitation's link and send it yourself.
-3. **Create channels.** Every workspace starts with #general. "Create a channel" in the workspace's "Get started" card adds more (it also has "Invite your team"). Organization Settings → Default channels picks the ones new members join.
+3. **Create channels.** Every workspace starts with #general. "Create a channel" in the workspace's "Get started" card adds more (it also has "Invite your team"). It opens the channel search: type the new channel's name, then press "Create" next to "Create Channel". Organization Settings → Default channels picks the ones new members join.
 4. **Set up mail**, so invitations and password resets reach people: set `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` and `ACTION_MAILER_HOST` in `.env` (see [Environment variables](#environment-variables)), then `docker compose up -d`. Any SMTP service works. For Resend, that is `SMTP_ADDRESS=smtp.resend.com`, `SMTP_USERNAME=resend` and an API key as `SMTP_PASSWORD`, sending from a domain verified in Resend.
 5. **Set up backups.** Everything lives in the storage volume: copy it on a schedule as in [Back up and restore](#back-up-and-restore), and try a restore once.
 

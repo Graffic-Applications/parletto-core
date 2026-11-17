@@ -33,6 +33,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     super
   ensure
     clear_app_storage
+    remove_cable_connects_script
   end
 
   def clear_app_storage
@@ -56,6 +57,24 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # Waits until the element's box is the same three frames in a row, so a
+  # click isn't aimed at where a sliding toast or menu was a moment ago.
+  def wait_until_still(element)
+    evaluate_async_script(<<~JS, element)
+      const [element, done] = arguments;
+      let last = "", still = 0;
+      const tick = () => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const box = [x, y, width, height].join();
+        still = box === last ? still + 1 : 0;
+        last = box;
+        if (still >= 3) done();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    JS
+  end
+
   # System tests drive a real browser, so log in through the login page
   # rather than posting to the session endpoint like integration tests do.
   def log_in_as(user, password: "parletto-demo-42")
@@ -72,4 +91,53 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # wait for the navigation before the test visits another page.
     assert_no_current_path login_path
   end
+
+  # Live updates, and the catch-up after a reconnect, need the page to be
+  # subscribed to NotificationsChannel. ActionCable.server.connections.any?
+  # doesn't prove that: the server still lists the connection of the page
+  # log_in_as left after the next visit, and lists a subscription before its
+  # confirmation is sent. A drop before the page had its confirmation was the
+  # page's first connect, not a reconnect, so nothing caught up. Only the page
+  # knows, so count its "notifications:connected" events, listening from
+  # before the app boots. Runs the block (a visit) and waits for the first.
+  def await_cable_subscription(&block)
+    @cable_connects_script ||= page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+      window.__cableConnects = 0;
+      document.addEventListener("notifications:connected", () => { window.__cableConnects += 1; });
+    JS
+    block.call
+    await_cable_connects(1, "subscribe to NotificationsChannel")
+  end
+
+  # The server drops the cable connections, as when the network goes away,
+  # and waits until the page has reconnected and subscribed again. Left
+  # alone, ActionCable's monitor reopens on its first poll at least 6 s after
+  # the drop (stale threshold 6 s, polled every 6-12 s), 6 to 15 s later,
+  # which raced the tests' 15 s waits. The page coming back to the foreground
+  # reopens at once, so signal that until it does; the app handles the
+  # reconnect the same either way.
+  def drop_cable_connections
+    connects = evaluate_script("window.__cableConnects")
+    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
+    await_cable_connects(connects + 1, "reconnect") do
+      execute_script("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    end
+  end
+
+  private
+    def await_cable_connects(count, what)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+      until evaluate_script("window.__cableConnects") >= count
+        flunk "The page did not #{what} within #{Capybara.default_max_wait_time}s" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        yield if block_given?
+        sleep 0.25
+      end
+    end
+
+    def remove_cable_connects_script
+      return unless @cable_connects_script
+
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @cable_connects_script)
+      @cable_connects_script = nil
+    end
 end
