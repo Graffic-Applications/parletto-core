@@ -79,7 +79,7 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
     within(custom_section("Launches")) { assert_link text: /launch-room\s*1/ }
     within(section("Channels")) { assert_no_link "launch-room" }
     section_record = @user.sidebar_sections.sole
-    assert_equal section_record.id, @user.channel_memberships.find_by(channel: @launch).sidebar_section_id
+    assert_eventually { assert_equal section_record.id, @user.channel_memberships.find_by(channel: @launch).sidebar_section_id }
 
     visit organization_organization_channel_path(@organization, @lobby)
     assert_selector "main", style: { transform: "none" }
@@ -94,7 +94,7 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
     # Collapsed, the header carries the section's unread count
     within(section_toggle("Launches", expanded: false)) { assert_selector "span.rounded-full", text: "1" }
     within(custom_section("Launches")) { assert_no_link "launch-room" }
-    assert_predicate section_record.reload, :collapsed
+    assert_eventually { assert_predicate section_record.reload, :collapsed }
 
     visit organization_organization_channel_path(@organization, @lobby)
     assert_selector "main", style: { transform: "none" }
@@ -129,6 +129,20 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
   end
 
   private
+
+  # The sidebar shows a move or a collapse at once and saves it in the
+  # background, so the row can lag the page; retries the assertion until
+  # the request has landed or Capybara's wait runs out
+  def assert_eventually
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+    begin
+      yield
+    rescue Minitest::Assertion
+      raise if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+      retry
+    end
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
