@@ -2,25 +2,12 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "../../lib/api";
 import { pushSubscriptionsService } from "../../lib/services/pushSubscriptions";
+import {
+  currentSubscription,
+  subscribeThisDevice,
+  webPushSupported,
+} from "../../lib/utils/webPush";
 import { Button } from "../ui";
-
-const SERVICE_WORKER_URL = "/service-worker.js";
-
-// Push needs a secure context (HTTPS, or localhost) and the three APIs
-export const webPushSupported = () =>
-  typeof window !== "undefined" &&
-  window.isSecureContext === true &&
-  "serviceWorker" in navigator &&
-  "PushManager" in window &&
-  "Notification" in window;
-
-// applicationServerKey wants the raw bytes of the base64url key
-const keyBytes = (base64url: string) => {
-  const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4))
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-};
 
 const TEST_SENT =
   "Sent. It should appear in a moment, even if you close this tab.";
@@ -36,11 +23,6 @@ const testError = (error: unknown) => {
   if (error instanceof ApiError && error.status === 404) return NOT_SUBSCRIBED;
   if (error instanceof ApiError && error.status > 0) return error.message;
   return "Couldn't send the test notification. Please try again.";
-};
-
-const currentSubscription = async () => {
-  const registration = await navigator.serviceWorker.getRegistration("/");
-  return (await registration?.pushManager.getSubscription()) ?? null;
 };
 
 /**
@@ -81,23 +63,10 @@ export const WebPushSection: React.FC = () => {
   }, [supported]);
 
   const turnOn = async () => {
-    const granted =
-      Notification.permission === "granted"
-        ? "granted"
-        : await Notification.requestPermission();
+    const granted = await subscribeThisDevice();
     setPermission(granted);
     if (granted !== "granted") return;
 
-    await navigator.serviceWorker.register(SERVICE_WORKER_URL);
-    const registration = await navigator.serviceWorker.ready;
-    const { vapid_public_key } = await pushSubscriptionsService.vapidPublicKey();
-    // One made with an older key (SECRET_KEY_BASE changed) can't be reused
-    await (await registration.pushManager.getSubscription())?.unsubscribe();
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes(vapid_public_key),
-    });
-    await pushSubscriptionsService.subscribe(subscription.toJSON());
     setEnabled(true);
     toast.success("This device will be notified when Parletto is closed");
   };

@@ -23,6 +23,7 @@ import { useDrafts } from "../../lib/hooks/useDrafts";
 import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
 import { ConfirmDialog, LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
+import { NotificationsPrompt } from "./NotificationsPrompt";
 import {
   SavedMessagesProvider,
   useSavedMessages,
@@ -383,7 +384,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const config: SidebarConfig = {
     navLabel: "Channels and direct messages",
     header: currentOrganization ? (
-      <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
+      <>
+        <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
+        <NotificationsPrompt />
+      </>
     ) : undefined,
     sections: [
       {
