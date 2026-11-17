@@ -126,13 +126,20 @@ export const NotificationsPrompt: React.FC = () => {
         </div>
       </div>
       <div className="mt-2 flex gap-2">
-        <Button type="button" size="sm" disabled={saving} onClick={turnOn}>
+        <Button
+          type="button"
+          size="sm"
+          className="h-11 md:h-9"
+          disabled={saving}
+          onClick={turnOn}
+        >
           {saving ? "Turning on..." : "Turn on"}
         </Button>
         <Button
           type="button"
           size="sm"
           variant="ghost"
+          className="h-11 md:h-9"
           disabled={saving}
           onClick={hide}
         >
