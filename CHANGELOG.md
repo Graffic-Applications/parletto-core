@@ -249,6 +249,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Fixed
 
+- Leaving Parletto in Chrome (another site, or a full page load inside the app) no longer keeps you online for up to ten minutes. Chrome keeps the old page in its back/forward cache with its live connection open; the page now closes it when it goes into the cache, and reconnects and catches up if you come back with Back.
 - A notification for a mention (an @name, @channel or @here, a user group or a keyword) keeps its own place on the device: a later post in the same channel or reply in the thread no longer replaces it. Its push and native push are titled like the in-app one, "Ada Admin mentioned you in General". Mentions in DMs still group with the conversation.
 - With a thread open, another person's edit or delete of a reply shows in the panel right away, and those made while the connection was down show once it reconnects; in the channel, an edit or delete of a message further back than the newest page shows live too. The thread read `GET /api/v1/channels/:channel_id/messages/:id/thread` says `synced_at`, and with `after_id` it takes `changed_since` and `changed_from_id` and returns `changed` and `changed_has_more`, as the channel's `after_id` read does.
 - The thread bell in the message hover bar shows whether you follow the thread, and clicking it does what it shows. ([#420](https://github.com/grafficmedia/parletto-core/pull/420))

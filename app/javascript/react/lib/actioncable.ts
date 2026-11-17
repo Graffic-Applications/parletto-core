@@ -9,10 +9,26 @@ const reopenWhenOnline = () => {
   consumer?.connection.reopen();
 };
 
+// Chrome keeps a page it puts in the back/forward cache frozen with its
+// WebSocket open, so the server would keep the user online and queue their
+// broadcasts until the page is evicted (up to ten minutes). Close the socket
+// when the page goes into the cache, and open a new one when it comes back:
+// the subscriptions catch up as after any reconnect. A page that is not kept
+// (persisted false) is discarded, and the browser closes its socket.
+const closeWhenFrozen = (event: PageTransitionEvent) => {
+  if (event.persisted) consumer?.connection.close();
+};
+
+const reopenWhenRestored = (event: PageTransitionEvent) => {
+  if (event.persisted) consumer?.connection.reopen();
+};
+
 export const getConsumer = (): Cable => {
   if (!consumer) {
     consumer = createConsumer();
     window.addEventListener('online', reopenWhenOnline);
+    window.addEventListener('pagehide', closeWhenFrozen);
+    window.addEventListener('pageshow', reopenWhenRestored);
   }
   return consumer;
 };
@@ -20,6 +36,8 @@ export const getConsumer = (): Cable => {
 export const disconnectConsumer = (): void => {
   if (consumer) {
     window.removeEventListener('online', reopenWhenOnline);
+    window.removeEventListener('pagehide', closeWhenFrozen);
+    window.removeEventListener('pageshow', reopenWhenRestored);
     consumer.disconnect();
     consumer = null;
   }
