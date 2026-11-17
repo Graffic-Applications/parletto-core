@@ -6,6 +6,20 @@
 
 Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
+  <img src="docs/images/desktop-light.png" alt="Parletto on a desktop browser: the sidebar lists channels and direct messages, the Tech Talk channel shows three messages with emoji reactions, and the thread panel on the right shows the replies to the first message">
+</picture>
+
+The desktop app with a thread open, from the sample data `bin/setup` seeds.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-dark.png">
+  <img src="docs/images/phone-light.png" alt="Parletto on a phone: the Tech Talk channel with its messages, emoji reactions, a View thread link and the composer at the bottom" width="300">
+</picture>
+
+The same channel on a phone.
+
 ## Project status
 
 Parletto is in early access and has not reached 1.0. The newest release is v0.1.2, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Parletto is self-hostable and released under the [MIT License](LICENSE).
