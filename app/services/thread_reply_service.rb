@@ -136,6 +136,20 @@ class ThreadReplyService
     # leaves a member to the count-only update below, as Web Push does,
     # unless this reply mentions them.
     author_ids = ThreadParticipants.author_ids(@message)
+    # Who follows the thread now, this reply's mentions included: the
+    # threads on their Threads page, whose parent shows "M new"
+    follower_ids = Message.follower_ids(root_id)
+
+    # A member this reply mentions for the first time follows the thread
+    # from now on. MentionParserService made the participation of one it
+    # @names; one mentioned by @channel, @here, a group or a keyword gets
+    # theirs here, before the loop below, so it reaches them as it does on
+    # later replies. It counts this reply: UnreadTracker ran before it existed
+    new_ids = mentioned_user_ids.intersection(participant_recipient_ids) - [ @message.user_id ] -
+      ThreadParticipation.where(root_message_id: root_id, user_id: mentioned_user_ids.to_a).pluck(:user_id)
+    new_ids.each do |user_id|
+      ThreadParticipation.create!(user_id: user_id, root_message: @root_message, unread_count: 1, muted: false)
+    end
 
     # Notify each participant; sender gets own type
     ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
@@ -205,9 +219,9 @@ class ThreadReplyService
         })
 
         # Send updated unread count for this thread, for the parent's
-        # "M new": only to those who follow it (wrote in it, as on the
-        # Threads page), not to someone it only mentions
-        if author_ids.include?(tp.user_id)
+        # "M new": only to those who follow it (wrote in it or are mentioned
+        # in it, as on the Threads page)
+        if follower_ids.include?(tp.user_id)
           NotificationBroadcaster.deliver(user: tp.user, payload: {
             type: "thread_unread_counts",
             root_message_id: root_id,
@@ -244,13 +258,9 @@ class ThreadReplyService
       # Create ThreadParticipation for non-participants: it counts their unread
       # replies and holds the bell. The unread count callback already ran, but it
       # only increments for existing participants, so a new one counts this reply
-      unless ThreadParticipation.exists?(user: membership.user, root_message: @root_message)
-        ThreadParticipation.create!(
-          user: membership.user,
-          root_message: @root_message,
-          unread_count: membership.user_id == @message.user_id ? 0 : 1,
-          muted: false
-        )
+      participation = ThreadParticipation.find_or_create_by!(user: membership.user, root_message: @root_message) do |tp|
+        tp.unread_count = membership.user_id == @message.user_id ? 0 : 1
+        tp.muted = false
       end
 
       # Notify all channel members about the thread count update
@@ -270,8 +280,18 @@ class ThreadReplyService
         message_html: reply_html,
         replies_count: updated_replies_count
       })
-      # No thread_unread_counts: they don't follow the thread, so its parent
-      # shows no "M new" for them (PCORE-481)
+      # thread_unread_counts only if they follow the thread, such as a
+      # member its root mentions: otherwise its parent shows no "M new" for
+      # them (PCORE-481)
+      if follower_ids.include?(membership.user_id) && membership.user_id != @message.user_id
+        NotificationBroadcaster.deliver(user: membership.user, payload: {
+          type: "thread_unread_counts",
+          root_message_id: root_id,
+          unread_count: participation.unread_count,
+          channel_id: @message.channel.id,
+          replies_count: updated_replies_count
+        })
+      end
     end
   end
 

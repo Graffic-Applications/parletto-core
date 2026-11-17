@@ -81,6 +81,19 @@ class MentionCountsTest < ActionDispatch::IntegrationTest
     assert_equal 0, payload[:mention_counts][@general.id]
   end
 
+  # The mention makes them follow the thread, and the participation it
+  # gets them counts it on the badge as on the Threads page (PCORE-484)
+  test "a thread's first reply that mentions the user counts on the badge" do
+    root = post_in(@general, "Question")
+    membership(@general).mark_as_read!
+    reply(root, mentioning_me("look"))
+
+    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
+    assert_equal [ 1, false ], [ participation.unread_count, participation.muted ]
+    assert_equal 1, payload[:counts][@general.id]
+    assert_equal 1, payload[:mention_counts][@general.id]
+  end
+
   test "a reply also sent to the channel that mentions the user counts once" do
     root = post_in(@general, "Question")
     membership(@general).mark_as_read!

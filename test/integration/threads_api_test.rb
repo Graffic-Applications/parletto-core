@@ -1,8 +1,8 @@
 require "test_helper"
 
-# GET /api/v1/threads lists the threads of the current
-# organization the user started or replied to, in channels they are still a
-# member of, newest reply first, with new replies since they last opened it.
+# GET /api/v1/threads lists the threads of the current organization the user
+# started, replied to or is mentioned in, in channels they are still a member
+# of, newest reply first, with new replies since they last opened it.
 class ThreadsApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -124,7 +124,7 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_nil thread_read(root)["first_new_reply_id"]
   end
 
-  # As in Slack: only a thread they follow (wrote in), as the Threads page
+  # As in Slack: only a thread they follow (wrote or are mentioned in), as the Threads page
   # and its sidebar item, though every member has a participation
   test "a thread the user never wrote in shows no M new and no divider until they reply" do
     root = root_in(@alpha, "Their topic")
@@ -144,6 +144,38 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal answer.id, thread_read(root)["first_new_reply_id"]
     assert_equal 1, unread_threads
     assert_equal [ 1 ], list["threads"].map { |t| t["new_reply_count"] }
+  end
+
+  # As in Slack, being mentioned in a thread follows it (PCORE-484)
+  test "a thread the user is only mentioned in is listed, bold in the sidebar, with M new" do
+    root = root_in(@alpha, "Their topic")
+    reply(root, "Look <span>@#{@user.name}</span>", at: 1.hour.ago)
+
+    assert_equal [ root.id ], list["threads"].map { |t| t["id"] }
+    assert_equal [ 1 ], list["threads"].map { |t| t["new_reply_count"] }
+    assert_equal 1, parent_new_count(root)
+    get "/api/v1/threads/unread", as: :json
+    assert_equal({ "unread_threads" => 1, "unread_mentions" => 1 }, response.parsed_body)
+  end
+
+  test "a mention in the root alone follows the thread" do
+    root = root_in(@alpha, "Hey <span>@#{@user.name}</span>")
+    reply(root, "Plain reply", at: 1.hour.ago)
+
+    assert_equal [ [ root.id, 1 ] ], list["threads"].map { |t| [ t["id"], t["new_reply_count"] ] }
+    assert_equal 1, parent_new_count(root)
+    assert_equal 1, unread_threads
+  end
+
+  test "a deleted reply that mentioned the user leaves the thread unfollowed" do
+    root = root_in(@alpha, "Their topic")
+    mentioning = reply(root, "Look <span>@#{@user.name}</span>", at: 1.hour.ago)
+    reply(root, "Another reply", at: 30.minutes.ago)
+    mentioning.update!(deleted_at: Time.current)
+
+    assert_empty list["threads"]
+    assert_equal 0, unread_threads
+    assert_equal 0, parent_new_count(root)
   end
 
   test "threads with new replies come first, each part newest reply first, across pages" do
