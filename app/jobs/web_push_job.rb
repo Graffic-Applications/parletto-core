@@ -12,10 +12,10 @@
 #   one of their notification keywords. MentionParserService already left
 #   out the members who muted the channel (bar a direct @name, which gets
 #   through mute like the in-app notification) and guests outside it.
-# - for a thread reply, the thread's participants: the root's
-#   author and the authors of earlier replies, unless they muted the thread.
-#   Not the channel members ThreadReplyService gave a participation only for
-#   the unread badge. The channel's notification level doesn't apply, as for
+# - for a thread reply, the thread's followers as of it: the people who
+#   wrote, or are mentioned in, the root or a reply up to this one still
+#   there, unless they muted the thread. Not the channel members
+#   ThreadReplyService gave a participation only for the unread badge. The channel's notification level doesn't apply, as for
 #   the in-app thread notification, which only checks the thread's mute.
 #   ThreadParticipants is the one rule for both.
 #

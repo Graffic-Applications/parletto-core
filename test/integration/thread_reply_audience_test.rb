@@ -2,9 +2,10 @@ require "test_helper"
 require "minitest/mock"
 
 # The first reply gives every channel member a ThreadParticipation
-# for the "View thread" link and badge. On later replies only the people who
-# wrote in the thread (and anyone mentioned) get "thread_reply", the browser
-# notification; everyone else keeps the count-only "own_thread_reply".
+# for the "View thread" link and badge. On later replies only the thread's
+# followers, the people who wrote or are mentioned in it, get "thread_reply",
+# the browser notification; everyone else keeps the count-only
+# "own_thread_reply".
 class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -102,6 +103,80 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ @root_author.id, @lurker.id ].sort, recipients(deliveries, "thread_unread_counts").sort
     assert_equal 1, ThreadParticipation.find_by!(user: @lurker, root_message: root).unread_count
+    assert_equal 1, recipients(deliveries, "thread_reply").count(@lurker.id), "following it, they are notified"
+  end
+
+  # Following a thread means getting its reply notifications, as in Slack
+  # (PCORE-487)
+  test "a member the root mentions is notified of its later replies" do
+    root = MessageCreationService.create(params: { content: "<div>Hey <span>@#{@lurker.name}</span></div>" },
+      user: @root_author, channel: @channel, organization: @organization)
+    ThreadReplyService.create(message: Message.new(content: "<div>First</div>"), user: @replier,
+      channel: @channel, root_message: root, organization: @organization)
+
+    deliveries = record_deliveries do
+      post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/replies",
+        params: { message: { content: "<div>Second</div>" } }, as: :json
+    end
+
+    assert_response :success
+    assert_equal [ @root_author.id, @replier.id, @lurker.id ].sort, recipients(deliveries, "thread_reply")
+    assert_not_includes recipients(deliveries, "own_thread_reply"), @lurker.id
+  end
+
+  test "a member a reply mentions is notified of the replies after it, not of those before" do
+    reply("<div>Second <span>@#{@mentioned.name}</span></div>")
+
+    deliveries = reply("<div>Third</div>")
+
+    assert_equal 1, recipients(deliveries, "thread_reply").count(@mentioned.id)
+    assert_not_includes ThreadParticipants.ids(@first_reply), @mentioned.id
+  end
+
+  test "a member mentioned by @channel in a reply follows the thread and is notified of the next" do
+    reply("<div>Second @channel</div>")
+
+    deliveries = reply("<div>Third</div>")
+
+    assert_equal 1, recipients(deliveries, "thread_reply").count(@lurker.id)
+  end
+
+  test "a follower who muted the thread gets only the count update" do
+    reply("<div>Second <span>@#{@mentioned.name}</span></div>")
+    ThreadParticipation.find_by!(user: @mentioned, root_message: @root).update!(muted: true)
+
+    deliveries = reply("<div>Third</div>")
+
+    assert_not_includes recipients(deliveries, "thread_reply"), @mentioned.id
+    assert_equal 1, recipients(deliveries, "own_thread_reply").count(@mentioned.id)
+  end
+
+  # Apps aren't anyone: the webhook's creator follows the thread by its
+  # message but isn't notified for it
+  test "the person behind an app's root is not notified of its replies" do
+    root = @channel.messages.create!(user: @lurker, app_name: "CI", content: "<div>Build failed</div>")
+    ThreadReplyService.create(message: Message.new(content: "<div>Looking</div>"), user: @replier,
+      channel: @channel, root_message: root, organization: @organization)
+
+    deliveries = record_deliveries do
+      post "/api/v1/channels/#{@channel.id}/messages/#{root.id}/replies",
+        params: { message: { content: "<div>Fixed</div>" } }, as: :json
+    end
+
+    assert_response :success
+    assert_equal [ @replier.id ], recipients(deliveries, "thread_reply")
+    assert_includes recipients(deliveries, "own_thread_reply"), @lurker.id
+    assert_includes recipients(deliveries, "thread_unread_counts"), @lurker.id, "they still follow it"
+  end
+
+  test "a mentioning reply since deleted no longer makes its member a follower" do
+    reply("<div>Second <span>@#{@mentioned.name}</span></div>")
+    Message.where(thread_root: @root).order(:id).last.update!(deleted_at: Time.current)
+
+    deliveries = reply("<div>Third</div>")
+
+    assert_not_includes recipients(deliveries, "thread_reply"), @mentioned.id
+    assert_includes recipients(deliveries, "own_thread_reply"), @mentioned.id
   end
 
   # Made before the participants are notified, so a first mention reaches

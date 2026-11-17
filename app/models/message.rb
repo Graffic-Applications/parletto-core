@@ -175,11 +175,21 @@ class Message < ApplicationRecord
 
   # Who follows the thread of +root_id+ (involving, thread by thread): the
   # people who wrote, or are mentioned in, its root or a reply that isn't
-  # deleted. Two queries.
+  # deleted. Two queries. ThreadParticipants.followers is the same, as of a
+  # reply, for who the reply notifies.
   def self.follower_ids(root_id)
-    thread = unscoped.where(id: root_id).or(unscoped.where(thread_root_id: root_id, deleted_at: nil))
+    thread = following_thread(root_id)
     authors = thread.distinct.pluck(:user_id).compact
     authors.to_set | Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id)
+  end
+
+  # The messages whose authors, and the people they mention, follow the
+  # thread of +root_id+: its root and the replies that aren't deleted, up to
+  # the reply +through+ when given
+  def self.following_thread(root_id, through: nil)
+    replies = unscoped.where(thread_root_id: root_id, deleted_at: nil)
+    replies = replies.where(id: ..through) if through
+    unscoped.where(id: root_id).or(replies)
   end
 
   # Per root among +root_ids+, the oldest reply from someone else since
