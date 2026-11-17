@@ -1,7 +1,8 @@
 /**
  * The thread panel shows another person's edit or delete of a loaded reply:
  * live, by reading just that reply's id range, and after the cable
- * reconnects, with the catch-up's changed_since read (PCORE-460).
+ * reconnects, with the catch-up's changed_since read (PCORE-460). And of the
+ * root, from the root_message every thread read returns (PCORE-461).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -81,7 +82,7 @@ jest.mock("../../../app/javascript/react/components/messages/Message", () => ({
 
 const thread = messagesService.thread as jest.Mock;
 
-const rootMessage = { id: 1, channel_id: 5 } as Message;
+const rootMessage = { id: 1, channel_id: 5, content: "Root" } as Message;
 const reply = (id: number, extra: Partial<Message> = {}) =>
   ({ id, channel_id: 5, thread_root_id: 1, content: `Reply ${id}`, ...extra }) as Message;
 const page = (ids: number[]) => ids.map((id) => reply(id));
@@ -169,9 +170,9 @@ describe("ThreadPanel reply edits and deletes", () => {
     expect(text(3)).toBe("Reply 3");
   });
 
-  it("ignores edits of the root, of replies not loaded and in other channels", async () => {
+  it("ignores edits of replies not loaded and in other channels", async () => {
     act(() => {
-      mockNotify({ type: "message_edit", channel_id: 5, message_id: 1 } as never);
+      mockNotify({ type: "message_edit", channel_id: 6, message_id: 1 } as never);
       mockNotify({ type: "message_edit", channel_id: 5, message_id: 99 } as never);
       mockNotify({ type: "message_delete", channel_id: 6, message_id: 3 } as never);
     });
@@ -242,5 +243,57 @@ describe("ThreadPanel reply edits and deletes", () => {
     expect(thread).toHaveBeenLastCalledWith(5, 1);
     expect(replyIds()).toEqual([3, 4]);
     expect(text(3)).toBe("Fresh 3");
+  });
+
+  it("shows another person's edit of the root, read with the replies after the newest", async () => {
+    const editedRoot = { ...rootMessage, content: "Root, edited", edited: true };
+    thread.mockResolvedValue(
+      afterResponse({ root_message: editedRoot, replies: page([5]), newest_id: 5 })
+    );
+
+    act(() => mockNotify({ type: "message_edit", channel_id: 5, message_id: 1 } as never));
+    await flush();
+
+    expect(thread).toHaveBeenCalledWith(5, 1, { afterId: 4, changes: undefined });
+    expect(text(1)).toBe("Root, edited");
+    expect(replyIds()).toEqual([2, 3, 4, 5]);
+  });
+
+  it("shows the root another person deleted as deleted and closes the thread", async () => {
+    thread.mockResolvedValue(
+      afterResponse({ root_message: { ...rootMessage, content: "", deleted: true } })
+    );
+
+    act(() => mockNotify({ type: "message_delete", channel_id: 5, message_id: 1 } as never));
+    await flush();
+
+    expect(text(1)).toBe("This message was deleted");
+    expect(
+      container.querySelector('[data-testid="thread-closed-note"]')?.textContent
+    ).toContain("closed to new replies");
+    expect(text(3)).toBe("Reply 3");
+  });
+
+  it("catches up an edit of the root after the cable reconnects", async () => {
+    thread.mockResolvedValue(
+      afterResponse({ root_message: { ...rootMessage, content: "Root, edited offline" }, changed: [] })
+    );
+
+    act(() => mockNotify({ type: "reconnected" }));
+    await flush();
+
+    expect(text(1)).toBe("Root, edited offline");
+  });
+
+  it("keeps the root another thread's read returns out of the panel", async () => {
+    thread.mockResolvedValue(
+      afterResponse({ root_message: { id: 9, channel_id: 5, content: "Other root" } })
+    );
+
+    act(() => mockNotify({ type: "message_edit", channel_id: 5, message_id: 1 } as never));
+    await flush();
+
+    expect(text(1)).toBe("Root");
+    expect(container.textContent).not.toContain("Other root");
   });
 });

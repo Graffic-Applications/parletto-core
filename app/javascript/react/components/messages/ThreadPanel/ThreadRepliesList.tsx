@@ -53,7 +53,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
         minHeight: 0,
       }}
     >
-      <div className="border-b border-gray-100">
+      <div className="border-b border-gray-100" data-thread-root>
         <MessageComponent
           message={rootMessage}
           currentUserId={currentUserId}

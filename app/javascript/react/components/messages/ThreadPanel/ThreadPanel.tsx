@@ -88,6 +88,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   });
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
+  // The root as last read: the thread's opening snapshot, then each read's
+  // root_message, so another person's edit of it shows here too
+  const [root, setRoot] = useState(rootMessage);
   // A deleted root takes no new replies; its existing replies stay readable
   const [rootDeleted, setRootDeleted] = useState(!!rootMessage.deleted);
   const isMobile = window.innerWidth < 768;
@@ -143,6 +146,16 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     [setReplies]
   );
 
+  // The root as a read returned it, edited or deleted since it loaded
+  const applyRoot = useCallback(
+    (latest: Message | undefined) => {
+      if (!latest || latest.id !== rootMessage.id) return;
+      setRoot(latest);
+      if (latest.deleted) setRootDeleted(true);
+    },
+    [rootMessage.id]
+  );
+
   // A reply in this thread. The notification doesn't carry the
   // message, so fetch the replies after the newest one here. One fetch at a
   // time: a reply arriving meanwhile fetches again once it's done.
@@ -180,12 +193,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           { afterId: newestIdRef.current, changes }
         );
         if (requestId !== newerRequestRef.current) return;
-        if (response.root_message?.deleted) setRootDeleted(true);
+        applyRoot(response.root_message);
         if (changes && response.changed_has_more) {
           // More of them than one read returns: load the newest page
           // again, as the channel does
           const page = await messagesService.thread(channelId, rootMessage.id);
           if (requestId !== newerRequestRef.current) return;
+          applyRoot(page.root_message);
           olderRequestRef.current++;
           setLoadingOlder(false);
           setReplies(page.replies);
@@ -216,7 +230,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         newerFetchingRef.current = false;
       }
     }
-  }, [channelId, rootMessage.id, setReplies, applyChanged]);
+  }, [channelId, rootMessage.id, setReplies, applyChanged, applyRoot]);
 
   // Another person (or you elsewhere) edited or deleted a loaded reply. The
   // notification doesn't carry the reply, so read just its id range.
@@ -285,8 +299,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   }, [replies]);
 
   useEffect(() => {
+    setRoot(rootMessage);
     setRootDeleted(!!rootMessage.deleted);
-  }, [rootMessage.id, rootMessage.deleted]);
+  }, [rootMessage]);
 
   const { panelWidth } = useThreadPanelResize({ panelRef, isMobile });
   const pushedThreadUrlRef = useThreadPanelUrl({
@@ -373,6 +388,17 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         setRootDeleted(true);
       }
 
+      // Another person (or you elsewhere) edited or deleted the root. Any
+      // thread read returns it, so read the replies after the newest one:
+      // usually none, and any that are new belong in the panel anyway.
+      if (
+        (data.type === "message_edit" || data.type === "message_delete") &&
+        data.channel_id === channelId &&
+        data.message_id === rootMessage.id
+      ) {
+        loadNewerReplies();
+      }
+
       if (
         (data.type === "message_edit" || data.type === "message_delete") &&
         data.channel_id === channelId &&
@@ -433,14 +459,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const handleEdit = useCallback(
     (messageId: number) => {
       const messageToEdit =
-        rootMessage.id === messageId
-          ? rootMessage
+        root.id === messageId
+          ? root
           : replies.find((m) => m.id === messageId);
       if (messageToEdit) {
         setEditingMessage(messageToEdit);
       }
     },
-    [rootMessage, replies, setEditingMessage]
+    [root, replies, setEditingMessage]
   );
 
   // ArrowUp in the empty reply form: edit your newest loaded reply
@@ -480,7 +506,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       />
 
       <ThreadRepliesList
-        rootMessage={rootMessage}
+        rootMessage={root}
         replies={replies}
         channelId={channelId}
         currentUserId={currentUserId}
@@ -538,6 +564,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
             // Update the message in replies if it's a reply, otherwise it's the root message
             if (updatedMessage.thread_root_id === rootMessage.id) {
               updateMessage(updatedMessage.id, updatedMessage);
+            } else if (updatedMessage.id === rootMessage.id) {
+              setRoot(updatedMessage);
             }
             setEditingMessage(null);
           }}
