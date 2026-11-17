@@ -2,7 +2,7 @@
 
 This guide is for running Parletto in production on your own server. Start with the [Self-host with Docker](README.md#self-host-with-docker) section of the README, which covers building the image, creating production credentials, the storage volume, the environment variables and a first run. This file covers what comes after that: email, file uploads, backups, upgrades and troubleshooting.
 
-This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, the v0.1.2 image: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see [Build the image from source](README.md#build-the-image-from-source) in the README).
+This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, v0.1.2 (the published image is still v0.1.1, which lacks them too): `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see [Build the image from source](README.md#build-the-image-from-source) in the README).
 
 ## Table of Contents
 
