@@ -102,7 +102,8 @@ class Message < ApplicationRecord
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
 
   # The Threads page and its sidebar dot list the roots a user wrote, or
-  # replied to with a reply that isn't deleted, that have a reply left.
+  # replied to with a reply that isn't deleted, that have a reply left: the
+  # threads they follow, which alone show the parent's "M new".
   #
   # Roots +user+ is involved in, checked root by root: for roots already
   # narrowed down, such as those of their thread participations
