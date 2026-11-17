@@ -1,6 +1,7 @@
-import React, { RefObject } from "react";
+import React, { Fragment, RefObject } from "react";
 import { Message } from "../../../types";
 import { Message as MessageComponent } from "../Message";
+import { UnreadDividerLine } from "../UnreadDividerLine";
 import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { handleApiError } from "../../../lib/utils/errorHandling";
@@ -22,6 +23,8 @@ interface ThreadRepliesListProps {
   // Shown as a "Load older replies" button while older replies remain
   onLoadOlder?: () => void;
   loadingOlder?: boolean;
+  // The "New replies" divider goes before this reply; none when null
+  firstNewReplyId?: number | null;
 }
 
 export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
@@ -37,6 +40,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   deleteReply,
   onLoadOlder,
   loadingOlder = false,
+  firstNewReplyId = null,
 }) => {
   // Opening another thread into the panel swaps the whole log, which is
   // kept quiet like a page of older replies
@@ -96,34 +100,38 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
         </div>
       )}
       {replies.map((reply) => (
-        <MessageComponent
-          key={reply.id}
-          message={reply}
-          currentUserId={currentUserId}
-          currentUserPhotoUrl={currentUserPhotoUrl}
-          organizationId={organizationId}
-          inThreadPanel={true}
-          onImageClick={onImageClick}
-          onEdit={onEdit}
-          onDelete={async (messageId) => {
-            try {
-              // Only delete if it's a reply, not the root message
-              if (messageId !== rootMessage.id) {
-                await deleteReply(messageId);
-              } else {
-                // For root message, use messagesService directly
-                await messagesService.delete(channelId, messageId);
+        <Fragment key={reply.id}>
+          {reply.id === firstNewReplyId && (
+            <UnreadDividerLine label="New replies" />
+          )}
+          <MessageComponent
+            message={reply}
+            currentUserId={currentUserId}
+            currentUserPhotoUrl={currentUserPhotoUrl}
+            organizationId={organizationId}
+            inThreadPanel={true}
+            onImageClick={onImageClick}
+            onEdit={onEdit}
+            onDelete={async (messageId) => {
+              try {
+                // Only delete if it's a reply, not the root message
+                if (messageId !== rootMessage.id) {
+                  await deleteReply(messageId);
+                } else {
+                  // For root message, use messagesService directly
+                  await messagesService.delete(channelId, messageId);
+                }
+              } catch (error) {
+                if (!reportChannelNotFound(error, channelId)) {
+                  handleApiError(
+                    error,
+                    "Failed to delete message. Please try again.",
+                  );
+                }
               }
-            } catch (error) {
-              if (!reportChannelNotFound(error, channelId)) {
-                handleApiError(
-                  error,
-                  "Failed to delete message. Please try again.",
-                );
-              }
-            }
-          }}
-        />
+            }}
+          />
+        </Fragment>
       ))}
     </div>
   );

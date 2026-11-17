@@ -569,6 +569,10 @@ export interface ThreadResponse {
   has_more: boolean;
   oldest_id: number | null;
   newest_id?: number | null;
+  // A page read (not after_id): the oldest reply from someone else since
+  // the viewer last opened the thread, read before the panel marks it
+  // read, where the "New" divider goes. null without new replies.
+  first_new_reply_id?: number | null;
   // As in MessagesResponse: the server's time before its read, and for an
   // after_id request with changed_since the loaded replies edited or
   // deleted since (deleted ones included)

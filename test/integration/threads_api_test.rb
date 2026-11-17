@@ -93,6 +93,59 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, list["threads"].first["new_reply_count"]
   end
 
+  def thread_read(root)
+    get "/api/v1/channels/#{root.channel_id}/messages/#{root.id}/thread", as: :json
+    assert_response :success
+    response.parsed_body
+  end
+
+  def mark_read(root, at:)
+    travel_to(at) { post "/api/v1/channels/#{root.channel_id}/messages/#{root.id}/mark_read", as: :json }
+    assert_response :success
+  end
+
+  def parent_new_count(root)
+    get "/api/v1/channels/#{root.channel_id}/messages", as: :json
+    assert_response :success
+    response.parsed_body["messages"].find { |m| m["id"] == root.id }["thread_unread_count"]
+  end
+
+  test "the thread read says where the New divider goes, as it was before the panel marks it read" do
+    root = root_in(@alpha, "Question", user: @user)
+    reply(root, "Seen", at: 1.hour.ago)
+    mark_read(root, at: 30.minutes.ago)
+    reply(root, "My own", user: @user, at: 20.minutes.ago)
+    first_new = reply(root, "Not seen", at: 10.minutes.ago)
+    reply(root, "Not seen either", at: 5.minutes.ago)
+
+    assert_equal first_new.id, thread_read(root)["first_new_reply_id"]
+
+    post "/api/v1/channels/#{@alpha.id}/messages/#{root.id}/mark_read", as: :json
+    assert_nil thread_read(root)["first_new_reply_id"]
+  end
+
+  # As in Slack: only a thread they follow (wrote in), as the Threads page
+  # and its sidebar item, though every member has a participation
+  test "a thread the user never wrote in shows no M new and no divider until they reply" do
+    root = root_in(@alpha, "Their topic")
+    reply(root, "Their reply", at: 1.hour.ago)
+    assert_operator ThreadParticipation.find_by!(user: @user, root_message: root).unread_count, :>, 0
+
+    assert_equal 0, parent_new_count(root)
+    assert_nil thread_read(root)["first_new_reply_id"]
+    assert_equal 0, unread_threads
+    assert_empty list["threads"]
+
+    reply(root, "Me too", user: @user, at: 30.minutes.ago)
+    mark_read(root, at: 20.minutes.ago)
+    answer = reply(root, "An answer", at: 10.minutes.ago)
+
+    assert_equal 1, parent_new_count(root)
+    assert_equal answer.id, thread_read(root)["first_new_reply_id"]
+    assert_equal 1, unread_threads
+    assert_equal [ 1 ], list["threads"].map { |t| t["new_reply_count"] }
+  end
+
   test "threads with new replies come first, each part newest reply first, across pages" do
     read_old = root_in(@alpha, "Read, older", user: @user)
     reply(read_old, "Seen", at: 40.minutes.ago)
