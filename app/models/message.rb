@@ -139,7 +139,6 @@ class Message < ApplicationRecord
     # for its ids (33 ms to 12 ms at 500k, and the mentioned messages 31 ms
     # to 7 ms)
     pg = connection.adapter_name.match?(/postg/i)
-    in_ids = ->(sql) { pg ? "= ANY(ARRAY(#{sql}))" : "IN (#{sql})" }
     # SQLite's unary +, no index for that column: without it SQLite read
     # every root and every live message through their indexes instead of
     # looking up the mentioned messages by id. PostgreSQL has no + for times
@@ -151,13 +150,15 @@ class Message < ApplicationRecord
     live = "(#{no_index}messages.thread_root_id IS NULL AND messages.replies_count > 0) " \
       "OR (#{no_index}messages.thread_root_id IS NOT NULL AND #{no_index}messages.deleted_at IS NULL)"
     own_roots = unscoped.where(user_id: user.id).where(live).select(root_of)
-    mentioned = Mention.where(user_id: user.id).select(:message_id).to_sql
-    mentioned_roots = unscoped.where("messages.id #{in_ids.(mentioned)}").where(live).select(root_of)
+    mentioned = "SELECT mentions.message_id FROM mentions WHERE mentions.user_id = :id"
+    mentioned = pg ? "= ANY(ARRAY(#{mentioned}))" : "IN (#{mentioned})"
+    mentioned_roots = unscoped.where("messages.id #{mentioned}", id: user.id).where(live).select(root_of)
     roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
+    roots = pg ? "= ANY(ARRAY(#{roots}))" : "IN (#{roots})"
     last_reply_at = "(SELECT MAX(replies.created_at) FROM messages replies " \
       "WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL)"
 
-    unscoped.not_deleted.where(thread_root_id: nil).where("messages.id #{in_ids.(roots)}")
+    unscoped.not_deleted.where(thread_root_id: nil).where("messages.id #{roots}")
       .where(channel_id: channels.select(:id))
       .pluck(:id, Arel.sql(last_reply_at)).select { |_, at| at }
       .sort_by { |id, at| [ at, id ] }.reverse.map(&:first)
