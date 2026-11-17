@@ -49,14 +49,73 @@ class WebPushJobTest < ActiveSupport::TestCase
     }, push_payload(pushes.sole))
   end
 
-  test "an @mention pushes to the mentioned member only, titled with the channel" do
+  test "an @mention pushes to the mentioned member only, titled as a mention" do
     pushes = deliver { post("<div>#{chip('@Ana Member')} can you review?</div>") }
 
+    message = @channel.messages.last
     assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+    assert_equal({
+      "title" => "Pat Author mentioned you in launch",
+      "body" => "@Ana Member can you review?",
+      "tag" => "mention-#{message.id}",
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}"
+    }, push_payload(pushes.sole))
+  end
+
+  test "a mention keeps its own tag, which a later plain post in the channel doesn't replace" do
+    all_messages(@ana, @ben)
+
+    mention = deliver { post("<div>#{chip('@Ana Member')} can you check?</div>") }
+    plain = deliver { post("<div>Ship at 3pm</div>") }
+
+    # The same message is a mention for Ana and a plain post for Ben
+    mention_id = @channel.messages.order(:id).last(2).first.id
+    by_device = mention.to_h { |push| [ push.url, push_payload(push) ] }
+    assert_equal "mention-#{mention_id}", by_device[@ana_device.endpoint]["tag"]
+    assert_equal "Pat Author mentioned you in launch", by_device[@ana_device.endpoint]["title"]
+    assert_equal "channel-#{@channel.id}", by_device[@ben_device.endpoint]["tag"]
+    assert_equal "launch", by_device[@ben_device.endpoint]["title"]
+    assert_equal [ "channel-#{@channel.id}" ], plain.map { |push| push_payload(push)["tag"] }.uniq
+  end
+
+  test "@channel, a group and a keyword push as mentions" do
+    group = UserGroup.create!(organization: @organization, name: "Reviewers", handle: "reviewers")
+    group.member_ids = [ @ben.id ]
+    NotificationKeyword.create!(user: @ana, keyword: "deploy")
+
+    channel_wide = deliver { post("<div>Heads up @channel</div>") }
+    grouped = deliver { post("<div>@reviewers have a look</div>") }
+    keyword = deliver { post("<div>Starting the deploy</div>") }
+
+    (channel_wide + grouped + keyword).each do |push|
+      assert_match(/\Amention-\d+\z/, push_payload(push)["tag"])
+      assert_equal "Pat Author mentioned you in launch", push_payload(push)["title"]
+    end
+    assert_equal 2, channel_wide.size
+    assert_equal [ @ben_device.endpoint ], grouped.map(&:url)
+    assert_equal [ @ana_device.endpoint ], keyword.map(&:url)
+  end
+
+  test "a mention in a DM is tagged and titled like any DM message" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+
+    pushes = deliver { post("<div>#{chip('@Ana Member')} you there?</div>", channel: dm) }
+
     payload = push_payload(pushes.sole)
-    assert_equal "launch", payload["title"]
-    assert_equal "Pat Author: @Ana Member can you review?", payload["body"]
-    assert_equal "channel-#{@channel.id}", payload["tag"]
+    assert_equal "channel-#{dm.id}", payload["tag"]
+    assert_equal "Pat Author", payload["title"]
+  end
+
+  test "a mention in a thread reply has its own tag, apart from the thread's" do
+    root = post("<div>Release notes</div>", user: @ana)
+
+    pushes = deliver { reply(root, "<div>#{chip('@Ben Member')} take a look</div>") }
+
+    reply_message = Message.where(thread_root_id: root.id).last
+    by_device = pushes.to_h { |push| [ push.url, push_payload(push) ] }
+    assert_equal "mention-#{reply_message.id}", by_device[@ben_device.endpoint]["tag"]
+    assert_equal "Pat Author mentioned you in launch", by_device[@ben_device.endpoint]["title"]
+    assert_equal "thread-#{root.id}", by_device[@ana_device.endpoint]["tag"]
   end
 
   test "@channel pushes to every member but the author" do
@@ -342,7 +401,7 @@ class WebPushJobTest < ActiveSupport::TestCase
 
     body = push_payload(pushes.sole)["body"]
     assert_operator body.length, :<=, 140
-    assert body.start_with?("Pat Author: Bold & long long")
+    assert body.start_with?("Bold & long long")
     assert_no_match(/[<>]/, push_payload(pushes.sole).values.join)
   end
 
