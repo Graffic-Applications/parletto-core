@@ -74,7 +74,8 @@ module NativePush
     # A notification message: Android shows it while the app is in the
     # background, and the app gets data (all strings) when it is tapped.
     # The tag replaces the previous notification of the same channel or
-    # thread, as for Web Push; notification_count is the app icon's badge
+    # thread, as for Web Push, a mention's being its own (WebPushJob#payload_for);
+    # notification_count is the app icon's badge
     # where the launcher shows one.
     def message(token, payload)
       notification = { channel_id: CHANNEL_ID, tag: payload[:tag] }

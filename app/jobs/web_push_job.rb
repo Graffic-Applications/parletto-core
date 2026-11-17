@@ -56,10 +56,11 @@ class WebPushJob < ApplicationJob
   def perform(message)
     return if message.deleted?
 
-    payload = payload_for(message)
+    mentioned_ids = message.mentions.pluck(:user_id).to_set
     platforms = NativePush.platforms
     NativePush.session do |native|
-      recipients(message, platforms).each do |user|
+      recipients(message, platforms, mentioned_ids).each do |user|
+        payload = payload_for(message, mentioned: mentioned_ids.include?(user.id))
         user.push_subscriptions.includes(:session).each do |subscription|
           if signed_in?(subscription)
             deliver(subscription, payload)
@@ -75,10 +76,10 @@ class WebPushJob < ApplicationJob
 
   private
 
-  # +platforms+: the native platforms that can be sent to
-  def recipients(message, platforms)
+  # +platforms+: the native platforms that can be sent to;
+  # +mentioned_ids+: the users the message mentions
+  def recipients(message, platforms, mentioned_ids)
     channel = message.channel
-    mentioned_ids = message.mentions.pluck(:user_id).to_set
     participant_ids = ThreadParticipants.ids(message)
     candidate_ids = mentioned_ids.to_a | participant_ids.to_a
     if channel.dm?
@@ -104,9 +105,26 @@ class WebPushJob < ApplicationJob
 
   # { title, body, tag, url }, as public/service-worker.js shows it. Plain
   # text only, and nothing from attachments but their being there.
-  def payload_for(message)
+  #
+  # The tag decides which earlier notification this one replaces on the
+  # device: a post the previous one from its channel, a reply the previous
+  # one from its thread. A mention of the recipient (+mentioned+: an @name,
+  # @channel/@here, a group or one of their keywords) outside a DM keeps its
+  # own, tagged by the message and titled like the in-app one.
+  # useBrowserNotifications.ts gives the in-app notifications the same tags,
+  # so a hidden tab with push on shows one of the two, not both.
+  def payload_for(message, mentioned:)
     channel = message.channel
     text = message.plain_text.to_s.squish.presence || "Sent an attachment"
+    if mentioned && !channel.dm?
+      return {
+        title: "#{message.author_name} mentioned you in #{channel.name}",
+        body: text.truncate(BODY_LENGTH),
+        tag: "mention-#{message.id}",
+        url: url_for(message)
+      }
+    end
+
     {
       title: channel.dm? ? message.author_name : channel.name,
       body: (channel.dm? ? text : "#{message.author_name}: #{text}").truncate(BODY_LENGTH),

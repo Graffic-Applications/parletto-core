@@ -8,6 +8,20 @@ import {
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
 
 /**
+ * The tag of a mention's notification. The Web Push for the same message
+ * uses it too (WebPushJob#payload_for), so on a hidden tab with push on the
+ * OS shows one, not both: the tab can't tell whether a push is coming, since
+ * another device in the foreground holds it back. Outside a DM a mention
+ * keeps its own notification, which a later post in the channel or reply in
+ * the thread doesn't replace; in a DM, where every message notifies, it
+ * takes the conversation's +fallback+ tag like the rest.
+ */
+const mentionTag = (data: NotificationData, fallback: string): string =>
+  data.channel_kind !== "dm" && data.message_id
+    ? `mention-${data.message_id}`
+    : fallback;
+
+/**
  * Hook to handle browser notifications for WebSocket notifications.
  * Shows notifications when:
  * - User is not viewing the channel/thread
@@ -110,11 +124,7 @@ export const useBrowserNotifications = () => {
 
       BrowserNotifications.showNotification(title, {
         body: body,
-        // The Web Push for the same message uses this tag too (WebPushJob),
-        // so on a hidden tab with push on the OS shows one, not both. The
-        // tab can't tell whether a push is coming: another device in the
-        // foreground holds it back.
-        tag: `channel-${data.channel_id}`,
+        tag: mentionTag(data, `channel-${data.channel_id}`),
         data: {
           channelId: data.channel_id,
         },
@@ -130,16 +140,21 @@ export const useBrowserNotifications = () => {
       if (isViewingChannelOrThread(data, data.root_message_id)) return;
       if (isPageInFocus()) return;
 
-      const title = `New comment on thread in ${
-        data.channel_name || "Channel"
-      }`;
-      const body = `${data.sender_name || "Someone"}: ${
-        data.message_preview || ""
-      }`;
+      const threadTag = `thread-${data.root_message_id}`;
+      const tag = data.is_mention ? mentionTag(data, threadTag) : threadTag;
+      const isOwnMention = tag !== threadTag;
+      const title = isOwnMention
+        ? `${data.sender_name || "Someone"} mentioned you in ${
+            data.channel_name || "Channel"
+          }`
+        : `New comment on thread in ${data.channel_name || "Channel"}`;
+      const body = isOwnMention
+        ? data.message_preview || ""
+        : `${data.sender_name || "Someone"}: ${data.message_preview || ""}`;
 
       BrowserNotifications.showNotification(title, {
         body: body,
-        tag: `thread-${data.root_message_id}`, // Replace notifications for same thread
+        tag, // Replace notifications for same thread, unless a mention
         data: {
           channelId: data.channel_id,
           rootMessageId: data.root_message_id,

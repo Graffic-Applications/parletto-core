@@ -62,8 +62,8 @@ class InAppNotificationsTest < ApplicationSystemTestCase
     post(@launch, "Shipping today")
     assert_shown title: "New message in launch", tag: "channel-#{@launch.id}"
 
-    post(@design, "#{MENTION} can you look?")
-    assert_shown tag: "channel-#{@design.id}", title: /mentioned you in design/
+    mention = post(@design, "#{MENTION} can you look?")
+    assert_shown tag: "mention-#{mention.id}", title: /mentioned you in design/
 
     post(@dm, "Got a minute?")
     assert_shown title: "Ada Sender", tag: "channel-#{@dm.id}"

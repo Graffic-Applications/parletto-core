@@ -6,7 +6,8 @@
 // doesn't touch fetches.
 //
 // A push carries JSON: { title, body, tag, url }. The tag replaces an earlier
-// notification with the same tag (one per channel, say); url is a path in
+// notification with the same tag (one per channel or thread, and one per
+// mention, as WebPushJob#payload_for sets it); url is a path in
 // Parletto to open on click.
 
 self.addEventListener("install", () => {
