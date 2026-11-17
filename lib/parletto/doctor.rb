@@ -199,7 +199,7 @@ module Parletto
         hosts = unreachable.map { |vendor, (host, _browser)| "#{host} (#{vendor})" }
         browsers = unreachable.values.map(&:last)
         result(:warn, "Push", "Could not connect to #{hosts.to_sentence} on port 443: devices on #{browsers.to_sentence(two_words_connector: " or ", last_word_connector: " or ")} get no notifications when Parletto is closed. " \
-          "Allow outbound HTTPS to #{unreachable.one? ? "it" : "them"} through the firewall or proxy, see README.md#notifications-when-parletto-is-closed.")
+          "Allow outbound HTTPS to #{unreachable.one? ? "it" : "them"} through the firewall or proxy, see docs/self-hosting.md#notifications-when-parletto-is-closed.")
       end
     end
 

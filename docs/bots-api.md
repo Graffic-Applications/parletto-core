@@ -19,7 +19,7 @@ The rule is: in a channel, a bot can do what a member of that channel can do, as
 
 Upgrading a server that bots use? See [Breaking changes and upgrade notes](#breaking-changes-and-upgrade-notes) for what a bot must change.
 
-If you only need to post one-way notifications into one channel, an [incoming webhook](../README.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
+If you only need to post one-way notifications into one channel, an [incoming webhook](integrations.md#incoming-webhooks) is simpler: one URL, no headers, Slack-compatible payloads.
 
 ## Member action → bot endpoint
 

@@ -276,7 +276,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       result = push_line(doctor)
       assert_equal :warn, result.status
       assert_equal "Could not connect to updates.push.services.mozilla.com (Mozilla) on port 443: devices on Firefox get no notifications when Parletto is closed. " \
-        "Allow outbound HTTPS to it through the firewall or proxy, see README.md#notifications-when-parletto-is-closed.", result.message
+        "Allow outbound HTTPS to it through the firewall or proxy, see docs/self-hosting.md#notifications-when-parletto-is-closed.", result.message
 
       out, error = run_task(doctor)
       assert_nil error, "an unreachable push service must not exit non-zero"
