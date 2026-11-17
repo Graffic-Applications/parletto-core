@@ -53,7 +53,6 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => {
   return {
     useMessages,
     useOrganizationRole: () => ({ data: "member" }),
-    useBrowserNotifications: () => ({ handleBrowserNotification: () => {} }),
     useNotificationHandlers: () => ({ handleNotification: () => {} }),
   };
 });

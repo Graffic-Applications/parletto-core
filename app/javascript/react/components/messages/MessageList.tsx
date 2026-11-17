@@ -20,7 +20,6 @@ import {
   NotificationData,
 } from "../../contexts/NotificationsContext";
 import {
-  useBrowserNotifications,
   useOrganizationRole,
   useMessages,
   useNotificationHandlers,
@@ -200,9 +199,6 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // added afterwards are announced; older pages are kept quiet
     const ariaLive = useLogLive(loadingOlder);
 
-    // Handle browser notifications
-    const { handleBrowserNotification } = useBrowserNotifications();
-
     // Use shared notification handlers for common notification types
     const { handleNotification: handleCommonNotifications } =
       useNotificationHandlers({
@@ -210,12 +206,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         setMessages,
       });
 
-    // Subscribe to notifications via context
+    // Subscribe to notifications via context. Browser notifications aren't
+    // shown here: BrowserNotificationsListener (App) shows them on every page.
     const handleNotification = useCallback(
       (data: NotificationData) => {
-        // Show browser notifications for relevant types
-        handleBrowserNotification(data);
-
         // Handle common notification types (edit, delete, reactions, thread replies)
         handleCommonNotifications(data);
 
@@ -257,7 +251,6 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       },
       [
         channelId,
-        handleBrowserNotification,
         handleCommonNotifications,
         scrollDelayed,
         markAsRead,
