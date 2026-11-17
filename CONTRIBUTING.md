@@ -27,8 +27,10 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
    - Install Ruby dependencies
    - Install JavaScript dependencies
+   - Build the Tailwind CSS
    - Set up the database
    - Seed sample data
+   - Start `bin/dev` (run `bin/setup --skip-server` to stop before that)
 
    You don't need a credentials file or `RAILS_MASTER_KEY` to develop or run the tests. The repository ships no encrypted credentials, so never commit a `*.yml.enc` or `*.key` file. See [Set up and start](README.md#set-up-and-start) for optional local credentials.
 
@@ -41,6 +43,7 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
 - Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
 - SQLite3
+- Google Chrome (the system tests in `bin/ci` run it headless)
 - libvips (`brew install vips` or `apt-get install libvips`; Active Storage image analysis and some tests need it)
 - Node.js 20.19+ or 22.12+ and npm (required by Vite 8; CI uses Node 20). Node 22.18+ or 24.11+ installs without `EBADENGINE` warnings from the Babel 8 packages Jest uses
 - Git
@@ -164,7 +167,7 @@ The script leaves the Gemfile, Gemfile.lock and db/schema.rb alone. It installs 
 3. **Add a CHANGELOG entry** for user-facing changes (see [Writing a CHANGELOG entry](#writing-a-changelog-entry))
 4. **Run the full local check** from [Testing](#testing): `bin/ci`, `npm test`, `npm run lint` and `npm run typecheck`
 
-CI runs on pull requests only (not on pushes to `main`), and it doesn't run the system tests. Run the full check locally before you push, and push when the branch is ready rather than to see whether CI passes. When GitHub Actions is off for the repository, the local check is the only check, and the maintainer runs it again before merging.
+GitHub Actions CI is turned off for this repository, so pull requests get no automatic checks. The local check is the only check: run it before you push, and the maintainer runs it again before merging.
 
 ### Submitting a Pull Request
 
@@ -190,7 +193,7 @@ CI runs on pull requests only (not on pushes to `main`), and it doesn't run the 
 
 - Every change reaches `main` through a pull request, including the maintainer's own. Nobody pushes to `main` directly.
 - The code owner in [.github/CODEOWNERS](.github/CODEOWNERS) is asked for a review automatically when you open a pull request.
-- A pull request is merged when a maintainer approves it, the checks pass (CI when it runs, and the full local check otherwise), and the branch is up to date with `main`. If `main` moves while your pull request waits, you may be asked to merge `main` into your branch; please don't force-push a branch that is already under review.
+- A pull request is merged when a maintainer approves it, the full local check passes, and the branch is up to date with `main`. If `main` moves while your pull request waits, you may be asked to merge `main` into your branch; please don't force-push a branch that is already under review.
 - Pull requests are **squash-merged**: the whole branch becomes one commit on `main`, titled after the pull request. Your branch's individual commits don't need to be tidy, but the pull request title and description do.
 - The head branch is deleted automatically after the merge.
 
@@ -269,6 +272,8 @@ test/
   ├── models/          # Model tests
   └── fixtures/        # Test data
 ```
+
+`mobile/` holds the Capacitor iOS and Android shell. It is its own npm package and the checks above don't cover it; see [mobile/README.md](mobile/README.md) and [docs/mobile.md](docs/mobile.md).
 
 ## Areas for Contribution
 
