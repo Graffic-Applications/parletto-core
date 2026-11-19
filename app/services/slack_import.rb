@@ -494,13 +494,11 @@ class SlackImport
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
     restore_channel_tallies(@committed)
     forget_rolled_back_users
-    if channel&.persisted?
-      write { mark_read(channel) }
-      @channel_errors[name] = e.message
-      @channels_stopped[name] = @messages - messages_before
-    else
-      @channel_errors[name] = e.message
-    end
+    @channel_errors[name] = e.message
+    return unless channel&.persisted?
+
+    write { mark_read(channel) }
+    @channels_stopped[name] = @messages - messages_before
   end
 
   # Runs the block in a transaction of its own; in a dry run, in a savepoint

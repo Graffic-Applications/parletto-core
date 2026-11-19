@@ -74,6 +74,34 @@ class ParlettoImportSlackTaskTest < ActiveSupport::TestCase
     end
   end
 
+  # Stops in the second channel, after the first one is saved
+  class FailingImport < SlackImport
+    def import_messages(channel, entries)
+      raise IOError, "disk on fire" if channel.name == "engineering"
+
+      super
+    end
+  end
+
+  test "an import that stops midway prints what it saved, then exits nonzero with the error" do
+    out = nil
+    error = nil
+    # FailingImport.new would call the stub too, which it inherits
+    failing = ->(**options) { FailingImport.allocate.tap { |import| import.send(:initialize, **options) } }
+    SlackImport.stub(:new, failing) do
+      out, err = capture_io do
+        error = assert_raises(SystemExit) { invoke("test-organization-two", Rails.root.join("test/fixtures/files/slack_export").to_s) }
+      end
+      assert_includes err, "The import stopped in #engineering on an unexpected error: IOError: disk on fire. " \
+                           "What it imported before the error is saved"
+    end
+
+    assert_not error.success?
+    assert_includes out, "Messages: 13 imported"
+    assert_includes out, "Ben Slack <ben.slack@example.com>"
+    assert organizations(:two).channels.exists?(name: "release-planning")
+  end
+
   test "exits nonzero for an unknown organization" do
     error, err = run_failing_task("nope", "/tmp")
 

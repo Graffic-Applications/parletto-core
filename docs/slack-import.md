@@ -117,6 +117,7 @@ What each line means:
 - **Channels with no folder of messages in the export (no messages imported).** The channel is created, with no messages. Slack leaves the folder out when a channel has none.
 - **Folders not listed in channels.json (not imported).** The folders of private conversations listed in `groups.json`, `mpims.json` or `dms.json` are not counted.
 - **Channel #name not imported: reason.** A channel Parletto could not create, a name it does not take for example. Nothing of that channel is imported, the rest is, and the command exits with status 1.
+- **Channel #name stopped partway, with N of its messages saved: reason. Run the import again to add the rest.** See [If the import stops midway](#if-the-import-stops-midway). The command exits with status 1.
 
 ## Running it again
 
@@ -138,8 +139,36 @@ A zip that puts everything in one folder (as when the export folder was zipped a
 
 A problem with one part of the export skips that part, and the summary counts it. A day file that is empty or not valid JSON is skipped and named, for example `Day file general/2024-03-02.json skipped: not valid JSON (...)`, and the rest of its channel is imported. Fix the file and run the import again to add its messages. Entries that are not messages, fields of the wrong kind, people not in `users.json`, reactions by unknown people and messages Parletto can't store are counted as described above. A byte order mark, or a file in UTF-16, is read as Slack meant it.
 
-The import runs in one database transaction. If it stops on an unexpected error midway, it says so and nothing is saved: no people, channels or messages, not even those of the channels done before the error. Files are never copied, so nothing is left on disk either: a zip is unzipped into a temporary folder that is removed at the end, whatever happens.
+## If the import stops midway
 
-With SQLite, the transaction holds the database's write lock until the import ends, so people writing in Parletto meanwhile wait, and may see an error if a large import takes long. Import a large export at a quiet time, after a dry run.
+The import saves as it goes, a fraction of a second of work at a time, so that people can keep chatting while it runs (see [Large exports](#large-exports)). Each message is saved whole, together with its reactions, mentions and thread. If the import stops on an unexpected error midway, it says so, prints the summary of what it saved before the error (with the accounts it created), and exits with status 1:
 
-A large export takes a while. 10,000 messages in 50 channels took about 40 seconds on a laptop with SQLite, and about 3.5 minutes against PostgreSQL in Docker on the same laptop, where every query is a round trip. Running it again takes seconds. Start it in `tmux` or `screen` on a server, so a dropped SSH session doesn't stop it.
+```
+The import stopped in #design on an unexpected error: ... What it imported before the error is saved, as the summary shows. Run it again to import the rest: nothing is imported twice.
+```
+
+Fix the problem and run the same command again. It finds what was saved by its Slack ids and adds the rest, as in [Running it again](#running-it-again). The result is the same as one run that never stopped. An import that is killed (the server restarts, say) ends up the same way: run it again. An error before anything is saved, while it reads the export for example, says "and nothing was saved".
+
+A channel Parletto can't create is left out, with a line **Channel #name not imported: reason**, and the rest is imported. A channel that fails after some of its messages are saved keeps them, read for everyone, with a line **Channel #name stopped partway, with N of its messages saved: reason. Run the import again to add the rest.** Both exit with status 1.
+
+Files are never copied, so nothing is left on disk: a zip is unzipped into a temporary folder that is removed at the end, whatever happens.
+
+## Large exports
+
+These numbers come from `script/slack_import_bench.rb`, on a laptop. It imports a made-up export of 50,000 messages (20 channels, 50 people, with threads, reactions, mentions and files), and meanwhile posts a message and reads the channel through the API, over and over, from another process:
+
+| | Import time | Peak memory | Longest write | Sends while it runs |
+|---|---|---|---|---|
+| SQLite | 3.4 minutes | 244 MB | 0.33 s | 1,680 sent: half within 0.1 s, 95% within 0.3 s, the slowest 0.6 s. No errors. |
+| PostgreSQL, 10,000 messages | 1.5 minutes | 226 MB | 0.7 s | 1,395 sent: half within 0.05 s, the slowest 0.15 s. No errors. |
+
+Reading Parletto is never held up. PostgreSQL lets others write while a transaction is open, so there sending is barely slower during an import.
+
+So a large import can run while people chat. Sending is a little slower while it runs, by a tenth of a second or so. It needs about 250 MB of memory on top of Parletto's own, whatever the size of the export. Each new archived account (a deleted Slack user, say) adds a quarter of a second to the write that creates it.
+
+Two things to keep in mind:
+
+- **A dry run** (`DRY_RUN=1`) is still one transaction, rolled back at the end. With SQLite, people can't send messages while it runs, and after 5 seconds they see an error. A dry run takes as long as the import, so run it at a quiet time. With PostgreSQL it holds nobody up.
+- **Two imports at once** no longer wait for each other, and could both try to create the same channel or message. Run one at a time.
+
+A large export takes a while: 50,000 messages took about 3.5 minutes with SQLite. Against PostgreSQL in Docker on the same laptop, every query is a round trip: 10,000 messages took 1.5 minutes. Running it again takes seconds. Start it in `tmux` or `screen` on a server, so that a dropped SSH session doesn't stop it. If one does, run it again.
