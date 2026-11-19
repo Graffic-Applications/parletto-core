@@ -20,7 +20,10 @@ module Api
         channels = current_organization.channels.active.where(id: member_channel_ids)
         # A bot lists its DMs too, named after the person in it
         channels = channels.non_direct unless current_bot
-        channels = channels.includes(:channel_memberships).order(:name).to_a
+        channels = channels.order(:name).to_a
+        # Only the user's own memberships: every member's cost tens of
+        # thousands of rows at 1000 people (PCORE-473)
+        @own_memberships = current_user.channel_memberships.where(channel_id: channels.map(&:id)).index_by(&:channel_id)
         # The DMs' users name them, so load those in one go too
         ActiveRecord::Associations::Preloader.new(records: channels.select(&:dm?), associations: :users).call
 
@@ -123,14 +126,10 @@ module Api
       # With include_bots=true (the New DM picker), also the bots
       # in a channel with the current user
       def dm_members
-        members = dm_candidates.where.not(id: current_user.id)
-                      .select(*member_columns)
-                      .distinct
-                      .order(:name)
-                      .to_a
+        members = member_rows(dm_candidates.where.not(id: current_user.id).distinct.order(:name))
         if params[:include_bots] == "true"
           # A bot's email is a placeholder, so never shown
-          members = (members + dm_bots.select(:id, :name, :bot).to_a).sort_by { |member| member.name.downcase }
+          members = (members + member_rows(dm_bots, columns: %i[id name bot])).sort_by { |member| member[:name].downcase }
         end
         render json: members
       end
@@ -430,11 +429,11 @@ module Api
       # A bot gets everyone, itself included, so a message's
       # user_id always resolves, and never an email
       def members
-        members = @channel.users.select(*member_columns).order(:name)
+        members = @channel.users.order(:name)
         members = members.where.not(id: current_user.id) unless current_bot
         # With the Guest badge
         guest_ids = current_organization.guest_user_ids
-        json = members.map { |member| member.as_json.merge(guest: guest_ids.include?(member.id)) }
+        json = member_rows(members).each { |member| member[:guest] = guest_ids.include?(member[:id]) }
         json += addable_members_json(guest_ids) if params[:include_addable] == "true"
         render json: json
       end
@@ -514,13 +513,21 @@ module Api
         people = outside.where(id: current_organization.users.select(:id))
         bots = outside.where(id: current_organization.bots.active.select(:user_id))
         # A bot's email is a placeholder, so never shown
-        people.or(bots).select(*member_columns).order(:name)
-          .map { |user| user.as_json(except: user.bot? ? :email : nil).merge(guest: false, addable: true) }
+        member_rows(people.or(bots).order(:name)).each do |member|
+          member.delete(:email) if member[:bot]
+          member.merge!(guest: false, addable: true)
+        end
       end
 
       # bot marks a bot's user, shown with a BOT badge
       def member_columns
         show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
+      end
+
+      # The member lists' rows as hashes of +columns+, plucked: a thousand
+      # people as User records cost more than the query (PCORE-473)
+      def member_rows(users, columns: member_columns)
+        users.pluck(*columns.map { |column| User.arel_table[column] }).map { |row| columns.zip(row).to_h }
       end
 
       # The users of +member_ids+ that create and update add: the
@@ -566,11 +573,14 @@ module Api
           target: channel, metadata: { name: channel.name, private: channel.private_channel?, changes: changes })
       end
 
-      # A deleted channel is gone, even for its members: every action 404s
+      # A deleted channel is gone, even for its members: every action 404s.
+      # Only a DM's few users are read whole (its name and members), so they
+      # load when used: preloading a channel's users cost 1000 rows for
+      # General at 1000 people (PCORE-473).
       def set_channel
         return set_bot_channel if current_bot && %w[show leave update toggle_mute notification_level star sidebar_section].include?(action_name)
 
-        @channel = current_organization.channels.not_deleted.includes(:users).find(params[:id])
+        @channel = current_organization.channels.not_deleted.find(params[:id])
       end
 
       # A bot reads one channel only if it is in it, its DMs
@@ -578,7 +588,7 @@ module Api
       # is the same 404 as a missing channel, so nothing about it is revealed.
       def set_bot_channel
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
-        @channel = current_organization.channels.active.where(id: member_channel_ids).includes(:users).find_by(id: params[:id])
+        @channel = current_organization.channels.active.where(id: member_channel_ids).find_by(id: params[:id])
         render json: { success: false, errors: [ "Resource not found" ] }, status: :not_found unless @channel
       end
 
@@ -587,7 +597,7 @@ module Api
       # GET /api/v1/channels/:id/messages.
       def render_bot_channel
         render json: { channel: channel_json(@channel, membership: own_membership(@channel), include_dm_display_name: true)
-          .merge(member_count: @channel.users.size, can_edit_description: @channel.can_be_edited_by?(current_user)) }
+          .merge(member_count: @channel.channel_memberships.count, can_edit_description: @channel.can_be_edited_by?(current_user)) }
       end
 
       # Every field a bot's PATCH sends under "channel", permitted or not, so
@@ -664,7 +674,9 @@ module Api
 
       # From the preloaded memberships when there are some
       def own_membership(channel)
-        if channel.channel_memberships.loaded?
+        if @own_memberships
+          @own_memberships[channel.id]
+        elsif channel.channel_memberships.loaded?
           channel.channel_memberships.find { |m| m.user_id == current_user.id }
         else
           channel.channel_memberships.find_by(user_id: current_user.id)
