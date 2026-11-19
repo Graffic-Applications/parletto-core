@@ -66,6 +66,11 @@ RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails tailwindcss:build
 RUN test -x node_modules/.bin/vite || { echo "node_modules/.bin/vite is missing; did npm ci fail?" >&2; exit 1; } && \
     SECRET_KEY_BASE_DUMMY=1 VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL=true ./bin/rails assets:precompile
 
+# Drop build-only output before the final stage copies /rails. Production serves
+# the built bundle from public/vite through its manifest and never runs node or
+# vite, so node_modules (~390 MB) goes. tmp/local_secret.txt is the throwaway key
+# from SECRET_KEY_BASE_DUMMY. Keep tmp/cache/bootsnap: it halves boot time.
+RUN rm -rf node_modules tmp/cache/vite tmp/local_secret.txt
 
 
 
