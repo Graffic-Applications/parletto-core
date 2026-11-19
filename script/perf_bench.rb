@@ -10,7 +10,7 @@
 # PERF_RUNS (default 20) timed runs per endpoint follow PERF_WARMUP (default 3)
 # untimed ones. Prints a Markdown table: p50 and p95 in ms, and the SQL queries
 # per request (cached ones in brackets). PERF_ONLY=search limits it to the
-# endpoints whose label contains that text. PERF_SQL=1 prints each endpoint's
+# endpoints whose label contains that text ("search|thread" for either). PERF_SQL=1 prints each endpoint's
 # slowest SQL statement and any statement it runs 3 or more times (an N+1).
 # The "Send message" rows post real messages; each row deletes them and puts
 # the channel's unread state back afterwards (PCORE-472).
@@ -42,6 +42,10 @@ fanout_message = engineering.messages.in_channel_timeline.where(thread_root_id: 
 # everyone is in, and a message of the owner's there to edit
 reply_root = engineering.messages.where(thread_root_id: nil).order(replies_count: :desc).first
 own_message = engineering.messages.in_channel_timeline.where(user: owner, thread_root_id: nil).order(id: :desc).first
+fanout_reply = reply_root.replies.order(:id).last
+# A deletion's job sends counts to those whose badge it took it off: here,
+# as for a message nobody had read, every member
+member_ids = engineering.channel_memberships.where.not(user_id: owner.id).pluck(:user_id)
 people = org.users.count
 # perf_seed inserts explicit ids, so PG's sequences still start at 1
 if ActiveRecord::Base.connection.adapter_name.match?(/postg/i)
@@ -108,8 +112,15 @@ ENDPOINTS = [
     :delete, engineering ],
   # What a send over MessageNotificationService.inline_recipient_limit leaves
   # to the job runner: telling all #{people} people
-  [ "Send message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(fanout_message, org) } ]
-].select { |label, *| ENV["PERF_ONLY"].blank? || label.downcase.include?(ENV["PERF_ONLY"].downcase) }.freeze
+  [ "Send message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(fanout_message, org) } ],
+  # The same for a reply (as if also sent to the channel: not saved), an edit and a deletion
+  [ "Thread reply: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(fanout_reply, org, "thread_reply") } ],
+  [ "Thread reply, also sent to channel: fan-out job (#{people} members)", :job,
+    ->(_) { MessageFanoutJob.new.perform(Message.find(fanout_reply.id).tap { |reply| reply.also_in_channel = true }, org, "thread_reply") } ],
+  [ "Edit message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(own_message, org, "edited") } ],
+  [ "Delete message: fan-out job (#{people} members)", :job,
+    ->(_) { MessageFanoutJob.new.perform(own_message, org, "deleted", { channel_users: [ [ engineering.id, member_ids ] ], participations: [] }) } ]
+].select { |label, *| ENV["PERF_ONLY"].blank? || ENV["PERF_ONLY"].downcase.split("|").any? { |only| label.downcase.include?(only) } }.freeze
 
 def percentile(sorted, pct)
   sorted[((sorted.size - 1) * pct).round]
