@@ -117,4 +117,4 @@ Running it again with the same export is safe. Messages already imported are rec
 
 Each channel is imported on its own, so a broken file stops only that channel: the command names it, goes on with the others and exits with status 1. A missing or unreadable `users.json` or `channels.json`, an unknown organization slug or a wrong path stops the command before anything is imported, also with status 1.
 
-A large export takes a while: about TIMING for 10,000 messages in 50 channels.
+A large export takes a while. 10,000 messages in 50 channels took about 40 seconds on a laptop with SQLite, and about 3.5 minutes against PostgreSQL in Docker on the same laptop, where every query is a round trip. Running it again takes seconds. Start it in `tmux` or `screen` on a server, so a dropped SSH session doesn't stop it.

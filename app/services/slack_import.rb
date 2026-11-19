@@ -374,8 +374,10 @@ class SlackImport
   def import_messages(channel, entries)
     by_ts = channel.messages.where.not(import_ref: nil).pluck(:import_ref, :id, :thread_root_id, :user_id)
       .to_h { |ref, id, root_id, user_id| [ ref, Imported.new(id, root_id.nil?, user_id) ] }
-    @participations = ThreadParticipation.where(root_message_id: channel.messages.select(:id))
-      .pluck(:user_id, :root_message_id).to_set
+    # Only imported roots get new replies. Ids inline, as in mark_read.
+    @participations = by_ts.values.select(&:root).map(&:id).each_slice(1000).flat_map do |root_ids|
+      ThreadParticipation.where(root_message_id: root_ids).pluck(:user_id, :root_message_id)
+    end.to_set
     @new_participations = []
 
     entries.each do |entry|
