@@ -119,7 +119,19 @@ ENDPOINTS = [
     ->(_) { MessageFanoutJob.new.perform(Message.find(fanout_reply.id).tap { |reply| reply.also_in_channel = true }, org, "thread_reply") } ],
   [ "Edit message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(own_message, org, "edited") } ],
   [ "Delete message: fan-out job (#{people} members)", :job,
-    ->(_) { MessageFanoutJob.new.perform(own_message, org, "deleted", { channel_users: [ [ engineering.id, member_ids ] ], participations: [] }) } ]
+    ->(_) { MessageFanoutJob.new.perform(own_message, org, "deleted", { channel_users: [ [ engineering.id, member_ids ] ], participations: [] }) } ],
+  # Reactions, pins and bookmarks (PCORE-500). A reaction toggles, so the runs
+  # alternate adding and removing it; a pin row unpins first, a bookmark row
+  # clears the bench's bookmarks first, outside the timing
+  [ "React to message (#{people} members)", "#{ch}/#{engineering.id}/messages/#{fanout_message.id}/reactions", :post, nil,
+    { body: { emoji: "🏁" }, drain: true, cleanup: -> {
+      fanout_message.reactions.where(user: owner, emoji: "🏁").destroy_all
+      ReactionEvent.where(message: fanout_message, emoji: "🏁").delete_all
+    } } ],
+  [ "Pin message (#{people} members)", -> { Pin.where(message: fanout_message).delete_all && "#{ch}/#{engineering.id}/pins" }, :post, nil,
+    { body: { message_id: fanout_message.id }, drain: true, cleanup: -> { Pin.where(message: fanout_message).delete_all } } ],
+  [ "Add bookmark (#{people} members)", -> { engineering.channel_bookmarks.where(title: "Perf bench").delete_all && "#{ch}/#{engineering.id}/bookmarks" }, :post, nil,
+    { body: { title: "Perf bench", url: "https://example.test/bench" }, drain: true, cleanup: -> { engineering.channel_bookmarks.where(title: "Perf bench").delete_all } } ]
 ].select { |label, *| ENV["PERF_ONLY"].blank? || ENV["PERF_ONLY"].downcase.split("|").any? { |only| label.downcase.include?(only) } }.freeze
 
 def percentile(sorted, pct)
@@ -237,14 +249,14 @@ ENDPOINTS.each do |label, path, verb, sent_to, options = {}|
     ->(_) { verb.(notifications) }
   else
     headers = shown.start_with?("/api/") ? { "Accept" => "application/json" } : {}
-    params = sent_to && verb != :delete ? { message: { content: "Deploy notes for the perf bench", **options.fetch(:params, {}) } } : nil
+    params = options[:body] || (sent_to && verb != :delete ? { message: { content: "Deploy notes for the perf bench", **options.fetch(:params, {}) } } : nil)
     ->(resolved) { app.public_send(verb || :get, resolved, params: params, headers: headers) }
   end
   # A path given as a lambda makes what the request needs (a new root, a
   # message to delete), outside the timing
   resolve = -> { path.is_a?(Proc) ? path.() : path }
   WARMUP.times { request.(resolve.()) }
-  drain_cable.() if sent_to || path == :job
+  drain_cable.() if sent_to || path == :job || options[:drain]
   status = path.is_a?(Symbol) ? 200 : app.response.status
   times = []
   counts = []
@@ -259,11 +271,12 @@ ENDPOINTS.each do |label, path, verb, sent_to, options = {}|
     times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000
     counts << [ queries, cached ]
     slow << slowest if slowest
-    drain_cable.() if sent_to || path == :job
+    drain_cable.() if sent_to || path == :job || options[:drain]
   end
   # The restores below run queries of their own
   last_statements = statements.dup
   restore_read_state.() if verb
+  options[:cleanup]&.()
   restore_edit_state.(options[:edited], before_edit) if options[:edited]
   restore_channel_state.(sent_to, before_send) if sent_to
   # After the channel restore, whose deleted replies count down replies_count
@@ -271,7 +284,7 @@ ENDPOINTS.each do |label, path, verb, sent_to, options = {}|
   times.sort!
   q, c = counts.last
   shown_path = { cable: "cable: NotificationsChannel", job: "job: MessageFanoutJob" }[path] || shown.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
-  puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + (status == 200 ? "" : " (HTTP #{status})"),
+  puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + ((200..299).cover?(status) ? "" : " (HTTP #{status})"),
     shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", { cable: -> { cable.transmissions.last.to_json.bytesize }, job: -> { 0 } }.fetch(path) { -> { app.response.body.bytesize } }.())
   next if ENV["PERF_SQL"].blank?
   if (worst = slow.max_by(&:first))
