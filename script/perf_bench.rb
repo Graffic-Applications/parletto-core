@@ -38,6 +38,10 @@ smallest = ->(kind) {
 }
 small_public, small_private = smallest.(:public_channel), smallest.(:private_channel)
 fanout_message = engineering.messages.in_channel_timeline.where(thread_root_id: nil).order(id: :desc).first
+# The reply, edit and delete rows (PCORE-497): a thread in the channel
+# everyone is in, and a message of the owner's there to edit
+reply_root = engineering.messages.where(thread_root_id: nil).order(replies_count: :desc).first
+own_message = engineering.messages.in_channel_timeline.where(user: owner, thread_root_id: nil).order(id: :desc).first
 people = org.users.count
 # perf_seed inserts explicit ids, so PG's sequences still start at 1
 if ActiveRecord::Base.connection.adapter_name.match?(/postg/i)
@@ -91,6 +95,17 @@ ENDPOINTS = [
   [ "Send message: public channel (#{people} members)", "#{ch}/#{engineering.id}/messages", :post, engineering ],
   [ "Send message: public channel (#{small_public.channel_memberships.count} members)", "#{ch}/#{small_public.id}/messages", :post, small_public ],
   [ "Send message: private channel (#{small_private.channel_memberships.count} members)", "#{ch}/#{small_private.id}/messages", :post, small_private ],
+  # The thread rows also put back the thread's participations and reply count
+  [ "Thread reply (#{people} members)", "#{ch}/#{engineering.id}/messages/#{reply_root.id}/replies", :post, engineering, { root: reply_root } ],
+  [ "Thread reply, also sent to channel (#{people} members)", "#{ch}/#{engineering.id}/messages/#{reply_root.id}/replies", :post, engineering,
+    { root: reply_root, params: { also_in_channel: true } } ],
+  # Each run replies to a new root, so every member gets a participation
+  [ "Thread reply: first in its thread (#{people} members)", -> { "#{ch}/#{engineering.id}/messages/#{Message.create!(user: owner, channel: engineering, content: "Bench root").id}/replies" },
+    :post, engineering, { root: :new } ],
+  [ "Edit message (#{people} members)", "#{ch}/#{engineering.id}/messages/#{own_message.id}", :patch, engineering, { edited: own_message } ],
+  # Each run deletes a message posted for it
+  [ "Delete message (#{people} members)", -> { "#{ch}/#{engineering.id}/messages/#{Message.create!(user: owner, channel: engineering, content: "Bench message").id}" },
+    :delete, engineering ],
   # What a send over MessageNotificationService.inline_recipient_limit leaves
   # to the job runner: telling all #{people} people
   [ "Send message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(fanout_message, org) } ]
@@ -149,7 +164,9 @@ channel_state = ->(channel) {
   [ Message.maximum(:id), channel.reload.last_message_at, channel.channel_memberships.pluck(:id, :last_read_at, :unread_count) ]
 }
 restore_channel_state = ->(channel, (last_id, last_message_at, rows)) {
-  Message.where(channel: channel).where("id > ?", last_id).find_each(&:destroy!)
+  sent = Message.where(channel: channel).where("id > ?", last_id)
+  ThreadParticipation.where(root_message_id: sent.select(:id)).delete_all
+  sent.find_each(&:destroy!)
   channel.update_columns(last_message_at: last_message_at)
   rows.each do |id, last_read_at, unread_count|
     ChannelMembership.where(id: id).update_all(last_read_at: last_read_at, unread_count: unread_count)
@@ -179,27 +196,55 @@ drain_cable = -> {
   spin.(0.05) # the batch it popped last
 }
 
-ENDPOINTS.each do |label, path, verb, sent_to|
-  before_send = channel_state.(sent_to) if sent_to
-  request = if path.is_a?(Symbol)
-    -> { verb.(notifications) }
-  else
-    headers = path.start_with?("/api/") ? { "Accept" => "application/json" } : {}
-    params = sent_to ? { message: { content: "Deploy notes for the perf bench" } } : nil
-    -> { app.public_send(verb || :get, path, params: params, headers: headers) }
+# A reply bumps its thread's participations and reply count, and the first
+# one in a thread gives every member a participation; an edit changes the
+# message and keeps its history. These put them back.
+thread_state = ->(root) {
+  [ root.reload.replies_count, root.thread_participations.pluck(:id, :last_read_at, :unread_count, :muted) ]
+}
+restore_thread_state = ->(root, (replies_count, rows)) {
+  root.thread_participations.where.not(id: rows.map(&:first)).delete_all
+  rows.each do |id, last_read_at, unread_count, muted|
+    ThreadParticipation.where(id: id).update_all(last_read_at: last_read_at, unread_count: unread_count, muted: muted)
   end
-  WARMUP.times { request.() }
+  root.update_columns(replies_count: replies_count)
+}
+edit_state = ->(message) { [ message.reload.content.to_s, message.edited_at, message.message_edits.pluck(:id) ] }
+restore_edit_state = ->(message, (content, edited_at, edit_ids)) {
+  message.message_edits.where.not(id: edit_ids).destroy_all
+  message.update!(content: content)
+  message.update_columns(edited_at: edited_at)
+}
+
+ENDPOINTS.each do |label, path, verb, sent_to, options = {}|
+  before_send = channel_state.(sent_to) if sent_to
+  root = options[:root].is_a?(Message) ? options[:root] : nil
+  before_thread = thread_state.(root) if root
+  before_edit = edit_state.(options[:edited]) if options[:edited]
+  shown = path.is_a?(Proc) ? "#{ch}/…" : path
+  request = if path.is_a?(Symbol)
+    ->(_) { verb.(notifications) }
+  else
+    headers = shown.start_with?("/api/") ? { "Accept" => "application/json" } : {}
+    params = sent_to && verb != :delete ? { message: { content: "Deploy notes for the perf bench", **options.fetch(:params, {}) } } : nil
+    ->(resolved) { app.public_send(verb || :get, resolved, params: params, headers: headers) }
+  end
+  # A path given as a lambda makes what the request needs (a new root, a
+  # message to delete), outside the timing
+  resolve = -> { path.is_a?(Proc) ? path.() : path }
+  WARMUP.times { request.(resolve.()) }
   drain_cable.() if sent_to || path == :job
   status = path.is_a?(Symbol) ? 200 : app.response.status
   times = []
   counts = []
   slow = []
   RUNS.times do
+    resolved = resolve.()
     queries = cached = 0
     slowest = nil
     statements.clear
     t =Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    request.()
+    request.(resolved)
     times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000
     counts << [ queries, cached ]
     slow << slowest if slowest
@@ -208,10 +253,13 @@ ENDPOINTS.each do |label, path, verb, sent_to|
   # The restores below run queries of their own
   last_statements = statements.dup
   restore_read_state.() if verb
+  restore_edit_state.(options[:edited], before_edit) if options[:edited]
   restore_channel_state.(sent_to, before_send) if sent_to
+  # After the channel restore, whose deleted replies count down replies_count
+  restore_thread_state.(root, before_thread) if root
   times.sort!
   q, c = counts.last
-  shown_path = { cable: "cable: NotificationsChannel", job: "job: MessageFanoutJob" }[path] || path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
+  shown_path = { cable: "cable: NotificationsChannel", job: "job: MessageFanoutJob" }[path] || shown.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
   puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + (status == 200 ? "" : " (HTTP #{status})"),
     shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", { cable: -> { cable.transmissions.last.to_json.bytesize }, job: -> { 0 } }.fetch(path) { -> { app.response.body.bytesize } }.())
   next if ENV["PERF_SQL"].blank?
