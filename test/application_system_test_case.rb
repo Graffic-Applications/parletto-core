@@ -29,6 +29,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Leaving a page with a composer can itself save a pending draft (it
   # flushes on pagehide), so first move to a static page of the app, where
   # nothing writes, and clear the storage there, before the session reset.
+  # The reused Chrome's console log also outlives a test: an earlier test's
+  # expected 422 (renaming a channel to a taken name) showed up in the next
+  # test's browser_console_errors. Start each test with an empty log.
+  def before_setup
+    super
+    browser_console_errors
+  end
+
   def before_teardown
     super
   ensure
@@ -42,9 +50,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Console errors and failed requests (e.g. a 401) the page logged since the
-  # last call. Reading the log clears it.
+  # last call. Reading the log clears it. Leaves out the 404 for /favicon.ico:
+  # Chrome asks for it on /robots.txt (see clear_app_storage), which has no
+  # icon link, and it can land after the next test has started. App pages link
+  # their icons under /assets.
   def browser_console_errors
-    page.driver.browser.logs.get(:browser).select { |entry| entry.level == "SEVERE" }.map(&:message)
+    page.driver.browser.logs.get(:browser)
+      .select { |entry| entry.level == "SEVERE" }.map(&:message)
+      .reject { |message| message.match?(%r{\A\S+://[^/]+/favicon\.ico - }) }
   end
 
   # Picks an action from a message's hover bar "More actions" menu.
