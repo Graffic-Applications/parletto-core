@@ -73,12 +73,12 @@ Catch-up after a reconnect did not degrade at any size measured: the web app ask
 ## Knobs that exist today
 
 - **Cloudflare R2 for uploads.** Moves files off the server's disk and out of `bin/backup`, and serves them from Cloudflare's CDN. It does not make the app itself faster. Setup: [DEPLOYMENT.md](../DEPLOYMENT.md#file-uploads-local-disk-or-cloudflare-r2) and [docs/r2-setup.md](r2-setup.md).
-- **Message retention** (Settings → Details, not in v0.1.2). An organization can delete messages older than 30, 90 or 365 days. That bounds database size, backup time and search work. It needs the job runner.
-- **Upload purge** (not in v0.1.2). Background jobs delete the attachments of deleted messages, and every hour the files that were uploaded from the composer but never sent. Nothing to configure, but it needs the job runner. See [Background jobs](../DEPLOYMENT.md#background-jobs-required).
+- **Message retention** (Settings → Details, since v0.1.3). An organization can delete messages older than 30, 90 or 365 days. That bounds database size, backup time and search work. It needs the job runner.
+- **Upload purge** (since v0.1.3). Background jobs delete the attachments of deleted messages, and every hour the files that were uploaded from the composer but never sent. Nothing to configure, but it needs the job runner. See [Background jobs](../DEPLOYMENT.md#background-jobs-required).
 - **Solid Queue in Puma** (`SOLID_QUEUE_IN_PUMA=true`, the Docker Compose default). Runs background jobs inside the web process, so one container is the whole install. Running `bin/jobs` in a second container on the same volume instead moves link previews, web pushes, webhooks, the recurring jobs and the fan-out of messages to more than 100 people off the web process's CPU. It does not change how long the send itself takes, because the sender's request no longer waits for the fan-out.
 - **`WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY`** (see [Environment variables](../README.md#environment-variables)). More Puma threads or workers let more requests run at once on a server with spare cores, for example several people sending at the same moment. They were not measured for this page. All processes must run on the same host and volume.
-- **`PARLETTO_*` settings.** `PARLETTO_PORT` (which host port Compose publishes), `PARLETTO_SIGNUP` (not in v0.1.2; who can sign up) and `PARLETTO_DOCTOR_OFFLINE` (not in v0.1.2; skips the doctor's network check). None of them changes capacity.
-- **Backups.** `bin/backup` (not in v0.1.2) takes `--keep N` to delete all but the newest N backups, and `BACKUP_DIR` to write them to another disk. See [Back up and restore](../README.md#back-up-and-restore).
+- **`PARLETTO_*` settings.** `PARLETTO_PORT` (which host port Compose publishes), `PARLETTO_SIGNUP` (since v0.1.3; who can sign up) and `PARLETTO_DOCTOR_OFFLINE` (since v0.1.3; skips the doctor's network check). None of them changes capacity.
+- **Backups.** `bin/backup` (since v0.1.3) takes `--keep N` to delete all but the newest N backups, and `BACKUP_DIR` to write them to another disk. See [Back up and restore](../README.md#back-up-and-restore).
 
 ## Honest limits
 
@@ -90,7 +90,7 @@ If your organization has well over a few hundred people, has many people posting
 
 ## Measure your own install
 
-`bin/rails parletto:doctor` (not in v0.1.2) checks a running install, including free disk space and `PRAGMA integrity_check`. How long it takes is itself a rough measure of your database's size. See [Check your install](../README.md#check-your-install).
+`bin/rails parletto:doctor` (since v0.1.3) checks a running install, including free disk space and `PRAGMA integrity_check`. How long it takes is itself a rough measure of your database's size. See [Check your install](../README.md#check-your-install).
 
 To see how your hardware compares with the table above, run the seed and the bench on the server. `script/perf_seed.rb` and `script/perf_bench.rb` are on `main` only (added after v0.1.2), so build the image from a checkout of `main` (`docker build -t parletto-perf .`). Then run it in a throwaway container, without your volume, so the seeded data never touches your install:
 

@@ -2,7 +2,7 @@
 
 This guide is for running Parletto in production on your own server. Start with the [Self-host with Docker](README.md#self-host-with-docker) section of the README, which covers building the image, creating production credentials, the storage volume, the environment variables and a first run. This file covers what comes after that: email, file uploads, backups, upgrades and troubleshooting.
 
-This guide is from `main`. Sections marked **Not in v0.1.2** describe features that are on `main` but not yet in the newest release, v0.1.2 (the published image is still v0.1.1, which lacks them too): `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. The v0.1.2 image ignores those variables without any warning. To use them before the next release, build the image from source on `main` (see [Build the image from source](README.md#build-the-image-from-source) in the README).
+This guide is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning. Until a v0.1.3 image is published, build the image from source (see [Build the image from source](README.md#build-the-image-from-source) in the README).
 
 ## Table of Contents
 
@@ -35,11 +35,11 @@ Redis, PostgreSQL and a separate web server are not needed. SQLite holds everyth
 - The server is Puma behind Thruster (`./bin/thrust ./bin/rails server`). Thruster listens on port 80, and on port 443 too when `TLS_DOMAIN` is set.
 - Background jobs run inside Puma when `SOLID_QUEUE_IN_PUMA=true`. To run them separately, start a second container from the same image and volume with the command `bin/jobs`. One of the two is required (see [Background jobs](#background-jobs-required)).
 - `/up` is the health check endpoint. It returns 200 when the app has booted.
-- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (not in v0.1.2, which has no email without credentials; see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
+- The container reads its secrets from `config/credentials/production.yml.enc`, decrypted with `RAILS_MASTER_KEY`. The README mounts that file into the container read-only, so you never have to bake it into the image. Without credentials, the app boots with only `SECRET_KEY_BASE` set, as in the Docker Compose quick start. Email then works only if you set the `SMTP_*` variables (since v0.1.3; v0.1.2 and earlier have no email without credentials; see [Email](#email-smtp)), and uploads are stored on local disk and served by the app (see [File uploads](#file-uploads-local-disk-or-cloudflare-r2)).
 
-- Two-factor sign-in secrets (Settings → About Me, not in v0.1.2) are stored with Active Record encryption. Its keys come from the `active_record_encryption` credentials when they are set (`bin/rails db:encryption:init` prints them), and are otherwise derived from `secret_key_base`, so `SECRET_KEY_BASE` alone is enough and no new variable is needed. Keep that key (or the credentials) stable: if it changes, the stored secrets can't be read, and members with two-factor sign-in on must sign in with a recovery code, turn it off and set it up again. Recovery codes are stored as SHA-256 digests and keep working. Moving from the derived keys to credentials keys has the same effect, so pick one before members turn it on.
+- Two-factor sign-in secrets (Settings → About Me, since v0.1.3) are stored with Active Record encryption. Its keys come from the `active_record_encryption` credentials when they are set (`bin/rails db:encryption:init` prints them), and are otherwise derived from `secret_key_base`, so `SECRET_KEY_BASE` alone is enough and no new variable is needed. Keep that key (or the credentials) stable: if it changes, the stored secrets can't be read, and members with two-factor sign-in on must sign in with a recovery code, turn it off and set it up again. Recovery codes are stored as SHA-256 digests and keep working. Moving from the derived keys to credentials keys has the same effect, so pick one before members turn it on.
 
-The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place (on v0.1.2, only in the credentials). `config/credentials.example.yml` lists every key.
+The environment variables are listed in the [README](README.md#environment-variables). Secrets (R2, the asset cookie) go in the credentials. SMTP can go in either place (on v0.1.2 and earlier, only in the credentials). `config/credentials.example.yml` lists every key.
 
 ## Background jobs (required)
 
@@ -55,13 +55,13 @@ Without a job runner the app still serves pages, but:
 - Messages older than an organization's retention period (Settings → Details) are never deleted.
 - Expired sign-in sessions and finished job records pile up in the databases.
 
-The runner also starts the scheduler for the recurring tasks in `config/recurring.yml`: `clear_solid_queue_finished_jobs` (hourly), `cleanup_expired_sessions` (daily at 3am), `purge_abandoned_uploads` (hourly), `close_due_polls` (every 5 minutes), `deliver_due_message_reminders` and `send_due_scheduled_messages` (every minute), and `delete_expired_messages` (daily at 4am). To check that they are registered and a scheduler is running:
+The runner also starts the scheduler for the recurring tasks in `config/recurring.yml`: `clear_solid_queue_finished_jobs` (hourly), `cleanup_expired_sessions` (daily at 3am), `purge_abandoned_uploads` (hourly), `close_due_polls` (every 5 minutes), `deliver_due_message_reminders` and `send_due_scheduled_messages` (every minute), `send_away_digests` (every 15 minutes), and `delete_expired_messages` (daily at 4am). To check that they are registered and a scheduler is running:
 
 ```bash
 docker exec parletto bin/rails runner 'puts "recurring tasks: #{SolidQueue::RecurringTask.count}, schedulers: #{SolidQueue::Process.where(kind: "Scheduler").count}"'
 ```
 
-Expect `recurring tasks: 7, schedulers: 1` (on v0.1.2, which has only the first two tasks, `recurring tasks: 2`). Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now. `bin/rails parletto:doctor` (not in v0.1.2) also checks that a worker checked in within 5 minutes and that every recurring task ran when it was due (see [Troubleshooting](#troubleshooting)).
+Expect `recurring tasks: 8, schedulers: 1` (on v0.1.2, which has only the first two tasks, `recurring tasks: 2`). Under Docker Compose, use `docker compose exec web bin/rails runner ...` with the same script. Zero tasks means the scheduler has never started on this volume. Tasks but zero schedulers means it is not running now. `bin/rails parletto:doctor` (since v0.1.3) also checks that a worker checked in within 5 minutes and that every recurring task ran when it was due (see [Troubleshooting](#troubleshooting)).
 
 ## TLS
 
@@ -76,7 +76,7 @@ If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 
 ### Close sign-up on a public domain
 
-**Not in v0.1.2.** `PARLETTO_SIGNUP` is on `main` and ships in the next release. v0.1.2 ignores it without any warning, so sign-up stays open to anyone who can reach the server. On v0.1.2, keep the server off the public internet (for example behind a VPN or a proxy that requires a login), or build from source on `main`.
+**Since v0.1.3.** v0.1.2 and earlier ignore it without any warning, so sign-up stays open to anyone who can reach the server. On v0.1.2, keep the server off the public internet (for example behind a VPN or a proxy that requires a login), or build from source on `main`.
 
 By default anyone who can reach the server can create an account and an organization. Once the server is on a public domain, set `PARLETTO_SIGNUP=invite_only` (in `.env` for Compose, or `-e` for `docker run`) and recreate the container with `docker compose up -d` (`docker compose restart` keeps the old environment, so sign-up stays open). Then:
 
@@ -92,7 +92,7 @@ Any value other than `open` or `invite_only` stops the app at boot, so a typo ca
 
 Email is used for organization invitations and password resets.
 
-**Not in v0.1.2.** The no-email behavior below, the `SMTP_*` variables and `parletto:reset_password` are on `main` and ship in the next release. On v0.1.2, email works only [with credentials](#with-credentials). Without them, v0.1.2 tries to send through SendGrid with no login, so sending an invitation fails with an error and password-reset emails are not delivered.
+**Since v0.1.3.** The no-email behavior below, the `SMTP_*` variables and `parletto:reset_password` are new in v0.1.3. On v0.1.2 and earlier, email works only [with credentials](#with-credentials). Without them, v0.1.2 tries to send through SendGrid with no login, so sending an invitation fails with an error and password-reset emails are not delivered.
 
 On `main`, the app runs without email. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
 
@@ -103,7 +103,7 @@ Configure SMTP with environment variables or with credentials. Each setting is r
 
 ### With environment variables
 
-**Not in v0.1.2.** On v0.1.2 these variables are ignored. Use [credentials](#with-credentials) instead.
+**Since v0.1.3.** On v0.1.2 and earlier these variables are ignored. Use [credentials](#with-credentials) instead.
 
 Set these in `.env` (Docker Compose, where `.env.example` has them commented out) or with `-e` on `docker run`:
 
@@ -192,7 +192,7 @@ For a server:
 
 1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
 2. Set `PARLETTO_PORT=80` in `.env` and publish `"443:443"` in `docker-compose.override.yml`, as above. Or keep the port and put your own TLS proxy in front.
-3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Not in v0.1.2: there, put SMTP in the credentials as in step 4.
+3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Since v0.1.3; on v0.1.2 and earlier, put SMTP in the credentials as in step 4.
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), mount `production.yml.enc` in `docker-compose.override.yml` as above, and set `RAILS_MASTER_KEY` in `.env`. Leave the mount out until the file exists.
 5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
 
@@ -267,7 +267,7 @@ If HMR does not update through the tunnel, add a Cloudflare Cache Rule that bypa
 
 ## Troubleshooting
 
-**Start with the doctor** (not in v0.1.2). `docker exec parletto bin/rails parletto:doctor` (`docker compose exec web bin/rails parletto:doctor` with Compose) checks the credentials, `ACTION_MAILER_HOST`, SMTP, the storage volume and free space, the R2 bucket, pending migrations, `PRAGMA integrity_check` and that the job runner and its recurring tasks are running. It prints OK, WARN or FAIL with a fix for each, changes nothing, sends no email and exits 1 when a check fails. See [Check your install](README.md#check-your-install).
+**Start with the doctor** (since v0.1.3). `docker exec parletto bin/rails parletto:doctor` (`docker compose exec web bin/rails parletto:doctor` with Compose) checks the credentials, `ACTION_MAILER_HOST`, SMTP, the storage volume and free space, the R2 bucket, pending migrations, `PRAGMA integrity_check` and that the job runner and its recurring tasks are running. It prints OK, WARN or FAIL with a fix for each, changes nothing, sends no email and exits 1 when a check fails. See [Check your install](README.md#check-your-install).
 
 **Container exits on boot.** Check `docker logs parletto`.
 - `Missing secret_key_base` or `ActiveSupport::MessageEncryptor::InvalidMessage`: with Compose and no credentials, `SECRET_KEY_BASE` is missing from `.env`. With credentials, the `RAILS_MASTER_KEY` does not match the mounted `production.yml.enc`, or the file is not mounted.
@@ -295,6 +295,6 @@ docker exec -it parletto bin/rails runner \
 3. Keep `production.key` (`RAILS_MASTER_KEY`) private and backed up, and keep it out of the repo directory when you build images.
 4. Back up `production.sqlite3` regularly and store the backups off the server.
 5. Rebuild regularly to pick up Ruby, gem and npm security updates.
-6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up. Not in v0.1.2: that release ignores the setting, so keep a v0.1.2 server off the public internet or build from `main`.
-7. People can turn on two-factor sign-in with an authenticator app (Settings → About Me, not in v0.1.2). It doesn't need email. Keep `SECRET_KEY_BASE` (or the `active_record_encryption` credentials) stable, see [How the production container works](#how-the-production-container-works). Someone who lost both their app and their recovery codes asks you to turn it off with `docker exec -it parletto bin/rails "parletto:two_factor:reset[alice@example.com]"` (`docker compose exec web ...` with Compose); verify their identity out of band first, see [Two-factor sign-in](docs/security.md#two-factor-sign-in). Owners can require it for everyone in their organization (Organization Settings → Details → "Require two-factor sign-in for all members"); members without it are asked to set it up before they can use the organization.
-8. People can delete their own account (Settings → About Me, not in v0.1.2). It anonymizes the user, and their messages stay, shown as "Deleted user". See [Deleting an account](docs/security.md#deleting-an-account) for what is removed and what stays. Backups made before the deletion still hold their old name and email, so expire old backups if you need to honor erasure requests.
+6. On a public domain, set `PARLETTO_SIGNUP=invite_only` so only invited people can sign up. Since v0.1.3: v0.1.2 ignores the setting, so keep a v0.1.2 server off the public internet or build from `main`.
+7. People can turn on two-factor sign-in with an authenticator app (Settings → About Me, since v0.1.3). It doesn't need email. Keep `SECRET_KEY_BASE` (or the `active_record_encryption` credentials) stable, see [How the production container works](#how-the-production-container-works). Someone who lost both their app and their recovery codes asks you to turn it off with `docker exec -it parletto bin/rails "parletto:two_factor:reset[alice@example.com]"` (`docker compose exec web ...` with Compose); verify their identity out of band first, see [Two-factor sign-in](docs/security.md#two-factor-sign-in). Owners can require it for everyone in their organization (Organization Settings → Details → "Require two-factor sign-in for all members"); members without it are asked to set it up before they can use the organization.
+8. People can delete their own account (Settings → About Me, since v0.1.3). It anonymizes the user, and their messages stay, shown as "Deleted user". See [Deleting an account](docs/security.md#deleting-an-account) for what is removed and what stays. Backups made before the deletion still hold their old name and email, so expire old backups if you need to honor erasure requests.

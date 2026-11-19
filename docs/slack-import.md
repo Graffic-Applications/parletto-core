@@ -1,6 +1,6 @@
 # Import from Slack
 
-**Not in v0.1.2.** `parletto:import:slack` is on `main` and ships in the next release.
+**Since v0.1.3.** v0.1.2 and earlier don't have `parletto:import:slack`.
 
 Moves a Slack workspace's public channels into an existing Parletto organization: members, channels, messages, thread replies and reactions.
 
