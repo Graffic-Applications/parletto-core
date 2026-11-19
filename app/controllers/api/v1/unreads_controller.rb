@@ -26,17 +26,17 @@ module Api
 
       # A thread-only reply on the user's badge (ThreadReplyService): it
       # mentions them and they have an unmuted participation not read since.
-      # Bound to the current user through the joined channel_memberships row.
+      # :user_id is the current user.
       THREAD_REPLY_COUNTED = <<~SQL.squish
         (messages.thread_root_id IS NOT NULL AND EXISTS (
           SELECT 1 FROM thread_participations
           WHERE thread_participations.root_message_id = messages.thread_root_id
-            AND thread_participations.user_id = channel_memberships.user_id
+            AND thread_participations.user_id = :user_id
             AND thread_participations.muted = FALSE
             AND (thread_participations.last_read_at IS NULL OR messages.created_at > thread_participations.last_read_at)
         ) AND EXISTS (
           SELECT 1 FROM mentions
-          WHERE mentions.message_id = messages.id AND mentions.user_id = channel_memberships.user_id
+          WHERE mentions.message_id = messages.id AND mentions.user_id = :user_id
         ))
       SQL
 
@@ -83,10 +83,7 @@ module Api
 
         ranked = Message.not_deleted
           .where(after_read_points(memberships))
-          .where("messages.thread_root_id IS NULL OR messages.also_in_channel = TRUE OR #{THREAD_REPLY_COUNTED}")
-          .joins("INNER JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
-          .where(channel_memberships: { user_id: current_user.id })
-          .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
+          .where("messages.thread_root_id IS NULL OR messages.also_in_channel = TRUE OR #{THREAD_REPLY_COUNTED}", user_id: current_user.id)
           # Their own messages never count, but a webhook's posts do (UnreadTracker)
           .where("messages.user_id <> :id OR messages.app_name IS NOT NULL", id: current_user.id)
           .select(
@@ -103,10 +100,12 @@ module Api
       end
 
       # Each channel's messages after its read point, as ranges of
-      # index_messages_on_channel_id_and_created_at_and_id. The join below
-      # compares the same read points, but from a joined row neither database
-      # can use the index, so they read every message of the channels
-      # (PCORE-452).
+      # index_messages_on_channel_id_and_created_at_and_id. A read point from
+      # a joined channel_memberships row can't drive the index (PCORE-452),
+      # and even beside these ranges such a join let SQLite start from the
+      # user's memberships and read every message of the channels: 211 ms
+      # at 1000 people (PCORE-473). So there is no join; these are the only
+      # read points.
       def after_read_points(memberships)
         memberships.map do |membership|
           if membership.last_read_at

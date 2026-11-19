@@ -95,14 +95,19 @@ module Api
           return render json: { error: "Only organization owners can view members" }, status: :forbidden
         end
 
-        members = @organization.users.includes(:organization_memberships, photo_attachment: :blob)
+        # The columns member_json reads: whole users rows cost PostgreSQL
+        # more than the rest of the page at 1000 people (PCORE-473)
+        members = @organization.users.select(:id, :name, :email, :title, :otp_enabled_at).includes(photo_attachment: :blob)
+        # This organization's memberships only, in one query: preloading
+        # each user's cost more than the users at 1000 people (PCORE-473)
+        memberships = @organization.organization_memberships.index_by(&:user_id)
         pending_invitations = @organization.pending_invitations.includes(:invited_by)
         share_links = share_invitation_links?
         expired_invitations = @organization.expired_invitations.includes(:invited_by)
         include_two_factor = current_user.owner_of?(@organization)
 
         render json: {
-          members: members.map { |m| member_json(m, @organization, include_two_factor: include_two_factor) },
+          members: members.map { |m| member_json(m, memberships[m.id], include_two_factor: include_two_factor) },
           pending_invitations: pending_invitations.map { |i| invitation_json(i, include_signup_url: share_links) },
           expired_invitations: expired_invitations.map { |i| invitation_json(i) },
           # For the invite form's guest channel picker
@@ -374,10 +379,9 @@ module Api
         }
       end
 
-      def member_json(user, organization, include_two_factor: false)
-        # From the preloaded memberships; organization_membership_for would
-        # query once per member
-        membership = user.organization_memberships.find { |m| m.organization_id == organization.id }
+      # +membership+ is the user's in the organization, looked up for all
+      # members at once; organization_membership_for would query once each
+      def member_json(user, membership, include_two_factor: false)
         photo_url = if user.photo.attached?
           PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url)
         end

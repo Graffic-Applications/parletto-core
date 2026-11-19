@@ -268,6 +268,13 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 `bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. Emails are never included.
 
+In a big channel, page through the members the way Slack's `conversations.members` does. Add `?limit=` (1 to 1000), and the answer becomes `{ "members": [ … ], "next_cursor": "…" }` with the first `limit` members in the same order. Pass `next_cursor` back as `?cursor=` for the next page. `next_cursor` is `null` on the last page. A `limit` out of range or a cursor that wasn't given out is a `400`. Without `limit`, the answer is the whole list as above.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/channels/1/members?limit=200&cursor=$NEXT_CURSOR"
+```
+
 ### List the organization's people
 
 `GET /api/v1/people` is the People directory: everyone in the bot's organization, as a member who isn't an owner sees it, sorted by name, 50 a page. Use it to turn a `user_id` from a message into a name when that person isn't in the channel at hand, and mention them by that name. `?q=` matches the name or the title, ignoring case, and `?page=2` gets the next page while `has_more` is `true`.
