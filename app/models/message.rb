@@ -419,7 +419,11 @@ class Message < ApplicationRecord
 
   before_save :store_plain_text
 
-  after_create_commit :update_channel_last_message_at
+  # Set by an import replaying history: no unread counts and no
+  # last_message_at per message; ImportSupport#mark_read settles both once
+  attr_accessor :imported
+
+  after_create_commit :update_channel_last_message_at, unless: :imported
   # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
 
   def root?

@@ -28,6 +28,20 @@ class ParlettoImportSlackTaskTest < ActiveSupport::TestCase
     assert_includes out, "Ben Slack <ben.slack@example.com>"
   end
 
+  test "DRY_RUN=1 prints the summary and saves nothing" do
+    out = nil
+    ENV["DRY_RUN"] = "1"
+    assert_no_difference [ -> { User.count }, -> { Message.count } ] do
+      out, = capture_io { invoke("test-organization-two", Rails.root.join("test/fixtures/files/slack_export").to_s) }
+    end
+
+    assert_includes out, "Read #{Rails.root.join("test/fixtures/files/slack_export")} for"
+    assert_includes out, "Dry run: nothing was saved."
+    assert_includes out, "Messages: 15 imported (3 of them thread replies), 0 reused"
+  ensure
+    ENV.delete("DRY_RUN")
+  end
+
   test "exits nonzero with a message when the path is missing" do
     error, err = run_failing_task("test-organization-two", "/no/such/export")
 

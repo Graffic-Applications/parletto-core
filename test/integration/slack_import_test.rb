@@ -1,8 +1,14 @@
 require "test_helper"
 
-# SlackImport on the hand-written export in
-# test/fixtures/files/slack_export (users Olive and Ben plus a bot, one
-# archived channel, a thread, a reaction, a bot message and a file).
+# SlackImport on the hand-written export in test/fixtures/files/slack_export,
+# shaped like Slack's documented export format. Users: Olive (has a Parletto
+# account) and Ben with emails, Dana (deleted, with an email), Gus (no email),
+# a deleted user who never posted, and a bot. Channels: #release-planning
+# (archived; a thread with an edited reply and a broadcast reply, reactions,
+# a bot message, files, a tombstone with a reply, a reply whose parent is
+# outside the export, rich text, joins, topic, pins, a reminder, someone from
+# another workspace, someone unknown, an unknown subtype, a deleted message)
+# and #engineering. groups.json holds one private channel.
 class SlackImportTest < ActionDispatch::IntegrationTest
   EXPORT = Rails.root.join("test/fixtures/files/slack_export")
 
@@ -11,40 +17,94 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     @olive = users(:one) # test1@example.com, not yet in organization two
   end
 
-  def import(path = EXPORT)
-    SlackImport.new(organization: @organization, path: path).run
+  def import(path = EXPORT, **options)
+    SlackImport.new(organization: @organization, path: path, **options).run
   end
 
-  def channel
-    @organization.channels.find_by!(name: "release-planning")
+  def channel(name = "release-planning")
+    @organization.channels.find_by!(name: name)
   end
 
-  def message_with_ts(ts)
-    channel.messages.find_by!(import_ref: ts)
+  def message_with_ts(ts, name = "release-planning")
+    channel(name).messages.find_by!(import_ref: ts)
   end
 
-  test "imports users, the channel, messages, a thread reply and reactions" do
+  def archived(slack_id)
+    User.find_by!(email: "slack-#{@organization.id}-#{slack_id.downcase}@parletto.invalid")
+  end
+
+  # Builds an export in a scratch directory from the fixture and +changes+, a
+  # block that gets the directory
+  def with_export
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r("#{EXPORT}/.", dir)
+      yield dir
+    end
+  end
+
+  test "imports users, channels, messages, thread replies and reactions, with exact counts" do
     result = nil
-    assert_difference -> { User.count } => 2, -> { Channel.count } => 1, -> { Message.count } => 4,
-                      -> { Reaction.count } => 1, -> { Mention.count } => 1 do
+    # Ben, archived Dana, Gus and Connie, and the Slack import placeholder
+    assert_difference -> { User.count } => 5, -> { Channel.count } => 2, -> { Message.count } => 15,
+                      -> { Reaction.count } => 3, -> { Mention.count } => 2 do
       result = import
     end
 
     assert_equal [ "ben.slack@example.com" ], result.created_users.map(&:email)
     assert_equal 1, result.users_reused
-    assert_equal 1, result.channels_created
-    assert_equal 4, result.messages
-    assert_equal 1, result.replies
-    assert_equal 1, result.reactions
-    assert_equal 1, result.skipped["joins and leaves"]
-    assert_equal 1, result.skipped["files"]
-    assert_equal 1, result.skipped["messages with no text (files only)"]
-    assert_equal 1, result.skipped["reactions with an emoji Parletto has no mapping for"]
+    assert_equal 3, result.archived_created
+    assert_equal 0, result.archived_reused
+    assert_equal 2, result.channels_created
+    assert_equal 15, result.messages
+    assert_equal 3, result.replies
+    assert_equal 3, result.reactions
+    assert_equal({ parentless_replies: 2, files: 3, unknown_authors: 1, deleted_messages: 2, joins: 1,
+                   channel_changes: 1, pins: 2, reminders: 1, unknown_emoji: 1, unknown_reactors: 2,
+                   private_conversations: 1 }, result.counts.to_h)
+    assert_equal({ "huddle_thread" => 1 }, result.other_subtypes.to_h)
+    assert_equal 3, result.files_skipped
+    assert_equal 2, result.parentless_replies
     assert_empty result.channel_errors
-    assert_includes result.summary, "Ben Slack <ben.slack@example.com>"
   end
 
-  test "a second run of the same export creates nothing" do
+  test "the summary prints each count in the documented wording" do
+    summary = import.summary
+
+    assert_equal <<~SUMMARY.chomp, summary
+      Users: 1 created, 1 reused
+      Archived accounts (deleted in Slack or without an email, can't sign in): 3 created, 0 reused
+      Channels: 2 created, 0 reused
+      Messages: 15 imported (3 of them thread replies), 0 reused
+      Reactions: 3
+      Thread replies whose parent is not in the export (imported as channel messages with a note): 2
+      Files not imported (a line with the file name or link instead): 3
+      Messages by people not in users.json (posted by Slack import): 1
+      Skipped deleted messages: 2
+      Skipped joins and leaves: 1
+      Skipped topic, purpose, name and archive changes: 1
+      Skipped pins: 2
+      Skipped reminders: 1
+      Skipped reactions with an emoji Parletto has no mapping for: 1
+      Skipped reactions by bots or people not in users.json: 2
+      Skipped private channels and direct messages: 1
+      Skipped other message types (huddle_thread): 1
+      Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):
+        Ben Slack <ben.slack@example.com>
+    SUMMARY
+  end
+
+  test "docs/slack-import.md quotes every summary line" do
+    docs = Rails.root.join("docs/slack-import.md").read
+
+    SlackImport::COUNTERS.each_value { |label| assert_includes docs, label }
+    [ "Users: ", "Archived accounts (deleted in Slack or without an email, can't sign in): ", "Channels: ",
+      "Messages: ", "Reactions: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
+    (SlackImport::SKIPPED_SUBTYPES.keys + SlackImport::IMPORTED_SUBTYPES.compact).each do |subtype|
+      assert_includes docs, "`#{subtype}`"
+    end
+  end
+
+  test "a second run of the same export creates nothing and says reused" do
     import
 
     result = nil
@@ -55,9 +115,46 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     assert_empty result.created_users
     assert_equal 2, result.users_reused
-    assert_equal 1, result.channels_reused
+    assert_equal 0, result.archived_created
+    assert_equal 2, result.archived_reused # Dana and Gus; Connie is not in users.json
+    assert_equal 2, result.channels_reused
     assert_equal 0, result.messages
-    assert_equal 4, result.already_imported
+    assert_equal 15, result.messages_reused
+    assert_includes result.summary, "Users: 0 created, 2 reused"
+    assert_includes result.summary, "Channels: 0 created, 2 reused"
+    assert_includes result.summary, "Messages: 0 imported (0 of them thread replies), 15 reused"
+  end
+
+  test "a later export with more history adds only the new messages, threaded onto imported parents" do
+    import
+
+    with_export do |dir|
+      File.write("#{dir}/release-planning/2024-03-04.json", JSON.generate([
+        { type: "message", ts: "1709550000.000100", user: "U002", text: "A new day" },
+        { type: "message", ts: "1709550060.000200", user: "U002", text: "Late reply",
+          thread_ts: "1709290000.000100", parent_user_id: "U001" }
+      ]))
+
+      result = nil
+      assert_difference -> { Message.count } => 2 do
+        result = import(dir)
+      end
+      assert_equal 15, result.messages_reused
+      assert_equal 2, result.messages
+      assert_equal message_with_ts("1709290000.000100"), message_with_ts("1709550060.000200").thread_root
+      assert_equal 4, message_with_ts("1709290000.000100").replies_count
+    end
+  end
+
+  test "a dry run prints the same summary and saves nothing" do
+    result = nil
+    assert_no_difference [ User, Channel, Message, Reaction, Mention, OrganizationMembership ].map { |model| -> { model.count } } do
+      result = import(dry_run: true)
+    end
+
+    assert result.dry_run?
+    assert result.summary.start_with?("Dry run: nothing was saved. A real run would do this:\nUsers: 1 created, 1 reused")
+    assert_includes result.summary, "Messages: 15 imported (3 of them thread replies), 0 reused"
   end
 
   test "an existing user is matched by email and made a member; new users can't be told a password" do
@@ -69,6 +166,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal "Ben Slack", ben.name
     assert ben.member_of?(@organization)
     assert_equal [ @olive, ben ].sort_by(&:id), channel.users.sort_by(&:id)
+    assert_equal [ ben ], channel("engineering").users.to_a
   end
 
   test "the archived channel is archived and keeps its purpose as the description" do
@@ -77,6 +175,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert channel.public_channel?
     assert channel.archived_at.present?
     assert_equal "Planning the next release", channel.description
+    assert_nil channel("engineering").archived_at
   end
 
   test "messages keep their Slack time, order and formatting, with a mention for a known user" do
@@ -93,32 +192,120 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal "Hi @Ben Slack, the plan is at the plan & it's final", root.plain_text
     assert_equal [ "ben.slack@example.com" ], root.mentioned_users.map(&:email)
     assert_includes message_with_ts("1709380000.000300").content.body.to_html, "<code>v1.2</code>"
+    assert_not root.edited?
 
     assert_equal channel.messages.order(:id).to_a, channel.messages.order(:created_at).to_a
     assert_equal channel.messages.maximum(:created_at), channel.reload.last_message_at
   end
 
-  test "a thread reply is attached to its parent and the reaction is mapped" do
+  test "rich text: channel references, mentions of people who are not members, quotes, lists and entities" do
+    import
+
+    message = message_with_ts("1709380500.000800")
+    html = message.content.body.to_html
+    assert_includes html, "Notes for #engineering and #engineering, cc @Dana Gone @U777 @here"
+    assert_includes html, "<blockquote>Ship it &amp; tell people<br>&lt;soon&gt;</blockquote>"
+    assert_includes html, "<ul><li>first</li><li>second</li></ul>"
+    assert_includes html, "<ol><li>one</li><li>two</li></ol>"
+    assert_includes html, "<div>last line</div>"
+    assert_not_includes html, "text/x-mention"
+    assert_empty message.mentions
+    assert_equal "Build is green, details in #release-planning", message_with_ts("1709460000.000100", "engineering").plain_text
+
+    # A mention of a member in another channel is a mention there too
+    thanks = message_with_ts("1709460060.000200", "engineering")
+    assert_equal [ "ben.slack@example.com" ], thanks.mentioned_users.map(&:email)
+  end
+
+  test "thread replies land on their parent in Slack time; an edited reply is marked edited; a broadcast reply is also in the channel" do
     import
 
     root = message_with_ts("1709290000.000100")
-    reply = message_with_ts("1709290060.000200")
-    assert_equal root, reply.thread_root
-    assert_equal 1, root.reload.replies_count
-    assert_equal [ [ "👍", "ben.slack@example.com" ] ], root.reactions.map { |r| [ r.emoji, r.user.email ] }
+    replies = root.replies.order(:created_at)
+    assert_equal %w[1709290060.000200 1709290120.000210 1709290180.000220], replies.map(&:import_ref)
+    assert_equal 3, root.reload.replies_count
+    assert_equal [ Time.zone.at(1709290060.0002r), Time.zone.at(1709290120.00021r), Time.zone.at(1709290180.00022r) ],
+                 replies.map(&:created_at)
+
+    edited = message_with_ts("1709290120.000210")
+    assert edited.edited?
+    assert_equal Time.zone.at(1709290150r), edited.edited_at
+
+    assert message_with_ts("1709290180.000220").also_in_channel?
+    assert_not message_with_ts("1709290060.000200").also_in_channel?
+    assert_equal [ @olive.id, User.find_by!(email: "ben.slack@example.com").id, archived("U003").id ].sort,
+                 ThreadParticipation.where(root_message: root).pluck(:user_id).sort
   end
 
-  test "bot messages are posted by one Slack import placeholder that can't sign in" do
+  test "a reply whose parent is missing or deleted becomes a channel message with a note" do
+    import
+
+    [ "1709380360.000610", "1709380400.000700" ].each do |ts|
+      message = message_with_ts(ts)
+      assert message.root?
+      assert message.plain_text.start_with?("Reply in a Slack thread whose first message is not in the export")
+    end
+    assert_includes message_with_ts("1709380400.000700").plain_text, "Following up on last month"
+    assert_nil channel.messages.find_by(import_ref: "1709380300.000600"), "the tombstone is skipped"
+  end
+
+  test "files become a line with the name, or a link for an external file" do
+    import
+
+    assert_equal "📎 notes.pdf (not imported: Slack file)", message_with_ts("1709380200.000500").plain_text
+    spec = message_with_ts("1709380600.000900")
+    html = spec.content.body.to_html
+    assert_includes html, %(📎 <a href="https://docs.example.com/spec">Spec doc</a>)
+    assert_includes spec.plain_text, "Spec here"
+    assert_includes spec.plain_text, "📎 A file (not imported: deleted or hidden in Slack)"
+  end
+
+  test "deleted users and users without an email post under archived accounts that can't sign in" do
+    import
+
+    dana = archived("U003")
+    gus = archived("U004")
+    connie = archived("U888")
+    [ [ dana, "Dana Gone" ], [ gus, "Gus Guest" ], [ connie, "Connie Connect" ] ].each do |user, name|
+      assert_equal name, user.name
+      assert user.deleted?
+      assert_not user.member_of?(@organization)
+      assert_nil User.authenticate_by(email: user.email, password: "anything")
+    end
+    assert_nil User.find_by(email: "dana.gone@example.com"), "a deleted Slack user's email gets no account"
+    assert_nil User.find_by(name: "Never Posted"), "nobody who never posted or reacted gets an account"
+    assert_equal dana, message_with_ts("1709290120.000210").user
+    assert_equal dana, message_with_ts("1709460000.000100", "engineering").user
+    assert_equal gus, message_with_ts("1709380500.000800").user
+    assert_equal connie, message_with_ts("1709380700.001000").user
+  end
+
+  test "bot messages are app messages under the bot's name; unknown people post as one Slack import placeholder" do
     import
     import
 
     bot_message = message_with_ts("1709380100.000400")
+    assert_equal "deploybot", bot_message.app_name
+    assert_equal "deploybot", bot_message.author_name
     placeholder = bot_message.user
     assert_equal "Slack import", placeholder.name
+    assert_equal placeholder, message_with_ts("1709380800.001100").user
+    assert_nil message_with_ts("1709380800.001100").app_name
     assert_equal 1, User.where(name: "Slack import").count
     assert placeholder.deleted?
     assert_not placeholder.member_of?(@organization)
     assert_nil User.authenticate_by(email: placeholder.email, password: "anything")
+  end
+
+  test "reactions: duplicates merge, archived reactors count, bots and unknown reactors and emoji are skipped" do
+    import
+
+    root = message_with_ts("1709290000.000100")
+    assert_equal [ [ "👀", archived("U003").email ], [ "👍", "ben.slack@example.com" ] ],
+                 root.reactions.map { |r| [ r.emoji, r.user.email ] }.sort
+    assert_equal root.created_at, root.reactions.first.created_at
+    tada = message_with_ts("1709460060.000200", "engineering").reactions
+    assert_equal [ [ "🎉", "ben.slack@example.com" ] ], tada.map { |r| [ r.emoji, r.user.email ] }
   end
 
   test "imported channels are read for everyone" do
@@ -136,26 +323,58 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     result = import
 
-    assert_equal 0, result.channels_created
-    assert_equal 4, existing.messages.count
+    assert_equal 1, result.channels_created
+    assert_equal 1, result.channels_reused
+    assert_equal 13, existing.messages.count
     assert_nil existing.reload.archived_at
   end
 
-  test "a bad file aborts its channel and the import goes on" do
-    Dir.mktmpdir do |dir|
-      FileUtils.cp_r("#{EXPORT}/.", dir)
+  test "a bad file aborts its channel and the import goes on, with accounts first made there made again" do
+    with_export do |dir|
       channels = JSON.parse(File.read("#{dir}/channels.json"))
-      channels << channels.first.merge("id" => "C002", "name" => "broken", "is_archived" => false)
+      channels.unshift(channels.first.merge("id" => "C003", "name" => "broken", "is_archived" => false))
       File.write("#{dir}/channels.json", JSON.generate(channels))
       FileUtils.mkdir("#{dir}/broken")
-      File.write("#{dir}/broken/2024-03-01.json", "[{\"type\": \"message\", \"ts\": \"1\", \"user\": \"U001\", \"text\": \"ok\"}]")
+      File.write("#{dir}/broken/2024-03-01.json", JSON.generate([
+        { type: "message", ts: "1", user: "U003", text: "ok" },
+        { type: "message", ts: "2", user: "U999", text: "who" }
+      ]))
       File.write("#{dir}/broken/2024-03-02.json", "{not json")
 
       result = import(dir)
 
-      assert_equal 4, channel.messages.count
+      assert_equal 13, channel.messages.count
       assert_match(/broken.*2024-03-02\.json is not valid JSON/, result.channel_errors["broken"])
       assert_nil @organization.channels.find_by(name: "broken")
+      assert archived("U003").persisted?
+      assert_equal 3, result.archived_created
+      assert_equal "Slack import", message_with_ts("1709380800.001100").user.name
+    end
+  end
+
+  test "a broken message never stops the import" do
+    with_export do |dir|
+      File.write("#{dir}/engineering/2024-03-05.json", JSON.generate([
+        { type: "message", user: "U002", text: "no ts" },
+        { type: "message", ts: "1709600000.000100", user: "U002", text: "x" * 50_000 },
+        { type: "message", ts: "1709600060.000200", user: "U002", text: "  " },
+        { type: "message", ts: "1709600120.000300", user: "U002", text: "odd files", files: [ "not a hash" ],
+          reactions: [ "not a hash", { name: "+1" } ] },
+        { type: "message", ts: "1709600180.000400", subtype: "bot_message", text: "", attachments: [
+          { fallback: "Build 12 passed", title: "Build 12", text: "All green" }
+        ] }
+      ]))
+
+      result = import(dir)
+
+      assert_empty result.channel_errors
+      assert_equal 1, result.counts[:non_messages]
+      assert_equal 1, result.counts[:unstorable]
+      assert_equal 1, result.counts[:empty_messages]
+      assert_equal "odd files", message_with_ts("1709600120.000300", "engineering").plain_text
+      bot = message_with_ts("1709600180.000400", "engineering")
+      assert_equal "Build 12\nAll green", bot.plain_text
+      assert_equal "Slack bot", bot.app_name
     end
   end
 

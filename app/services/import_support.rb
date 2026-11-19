@@ -31,8 +31,11 @@ module ImportSupport
   def mark_read(channel)
     now = Time.current
     channel.channel_memberships.update_all(last_read_at: now, unread_count: 0, updated_at: now)
-    ThreadParticipation.where(root_message_id: channel.messages.where.not(import_ref: nil).select(:id))
-      .update_all(unread_count: 0)
+    # Ids inline: PostgreSQL hashes an IN (subquery) against a scan of every
+    # participation, which grows with each channel imported
+    channel.messages.where.not(import_ref: nil).where(thread_root_id: nil).ids.each_slice(1000) do |root_ids|
+      ThreadParticipation.where(root_message_id: root_ids, unread_count: 1..).update_all(unread_count: 0)
+    end
     channel.update_column(:last_message_at, channel.messages.maximum(:created_at))
   end
 end

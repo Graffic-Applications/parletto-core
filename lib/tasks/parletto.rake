@@ -65,7 +65,7 @@ namespace :parletto do
 
   namespace :import do
     # All the work is in SlackImport; see docs/slack-import.md.
-    desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export]"
+    desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export] (DRY_RUN=1 prints the summary and saves nothing)"
     task :slack, [ :org_slug, :path ] => :environment do |_task, args|
       usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"'
       abort usage if args[:org_slug].blank? || args[:path].blank?
@@ -74,12 +74,12 @@ namespace :parletto do
       abort "No organization with slug #{args[:org_slug]}." unless organization
 
       begin
-        import = SlackImport.new(organization: organization, path: args[:path]).run
+        import = SlackImport.new(organization: organization, path: args[:path], dry_run: ENV["DRY_RUN"] == "1").run
       rescue SlackImport::Error => e
         abort e.message
       end
 
-      puts "Imported #{args[:path]} into #{organization.name}."
+      puts import.dry_run? ? "Read #{args[:path]} for #{organization.name}." : "Imported #{args[:path]} into #{organization.name}."
       puts import.summary
       abort "Some channels were not imported, see above." if import.channel_errors.any?
     end
