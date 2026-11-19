@@ -26,6 +26,18 @@ const flush = () =>
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
+// jsdom goes back asynchronously, later under load: wait for its popstate
+const goBack = async () => {
+  const popped = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true })
+  );
+  act(() => window.history.back());
+  await act(async () => {
+    await popped;
+  });
+  await flush();
+};
+
 describe("useRestoredScroll", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -74,8 +86,7 @@ describe("useRestoredScroll", () => {
     act(() => container.querySelector<HTMLElement>("[data-away]")!.click());
     expect(list()).toBeNull();
 
-    act(() => window.history.back());
-    await flush();
+    await goBack();
 
     expect(list()!.scrollTop).toBe(480);
   });
@@ -84,8 +95,7 @@ describe("useRestoredScroll", () => {
     render();
     scrollTo(300);
     act(() => container.querySelector<HTMLElement>("[data-away]")!.click());
-    act(() => window.history.back());
-    await flush();
+    await goBack();
     act(() => root.unmount());
     root = createRoot(container);
 

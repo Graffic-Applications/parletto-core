@@ -125,6 +125,19 @@ const flush = () =>
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
+// Back may go through jsdom's history, which pops asynchronously and later
+// under load: wait until the page has left the thread, then let it settle
+const backFromThread = async (back: () => void) => {
+  act(back);
+  const deadline = Date.now() + 5000;
+  while (window.location.pathname === THREAD && Date.now() < deadline) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+  await flush();
+};
+
 describe("Back from a thread", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -161,23 +174,21 @@ describe("Back from a thread", () => {
 
   // Each origin, and each way back
   const backs: [string, () => Promise<void>][] = [
-    ["the header's back button", () => click("[data-thread-back]")],
+    [
+      "the header's back button",
+      () =>
+        backFromThread(() =>
+          container.querySelector<HTMLElement>("[data-thread-back]")!.click()
+        ),
+    ],
     [
       "Android's back button",
-      async () => {
-        act(() => {
+      () =>
+        backFromThread(() => {
           expect(handleShellBack()).toBe(true);
-        });
-        await flush();
-      },
+        }),
     ],
-    [
-      "the browser's back",
-      async () => {
-        act(() => window.history.back());
-        await flush();
-      },
-    ],
+    ["the browser's back", () => backFromThread(() => window.history.back())],
   ];
 
   beforeEach(() => {
