@@ -3,8 +3,8 @@ require "rake"
 
 class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   QueueProcess = Struct.new(:kind, :last_heartbeat_at, :created_at, keyword_init: true)
-  MIGRATED = Struct.new(:needs_migration?).new(false)
-  PENDING = Struct.new(:needs_migration?).new(true)
+  MIGRATED = Struct.new(:pending_migration_versions).new([])
+  PENDING = Struct.new(:pending_migration_versions).new([ 20261119153000, 20261119140000 ])
 
   # What a server with mail set up has in its environment
   SMTP_ENV = { "SMTP_ADDRESS" => "smtp.example.net", "SMTP_USERNAME" => "parletto",
@@ -14,13 +14,14 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:doctor")
   end
 
-  # A doctor with the given environment, plenty of disk space and reachable
-  # push services, so results do not depend on the machine running the tests
-  # and nothing connects to the network.
+  # A doctor with the given environment, plenty of disk space, reachable
+  # push services and this version as the latest release, so results do not
+  # depend on the machine running the tests and nothing connects to the network.
   def doctor(env: SMTP_ENV, **options)
     Parletto::Doctor.new(env: env, **options).tap do |doctor|
       doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
       doctor.define_singleton_method(:push_service_reachable?) { |_host| true }
+      doctor.define_singleton_method(:latest_release_tag) { "v#{Parletto::VERSION}" }
     end
   end
 
@@ -119,7 +120,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_nil error
     assert_match(/\AParletto doctor \(test\)\n/, out)
     assert_match(/^Parletto #{Regexp.escape(Parletto.full_version)}/, out)
-    checks = %w[Credentials Host Mail HTTPS Push Uploads Disk\ space Migrations Jobs]
+    checks = %w[Version Credentials Host Mail HTTPS Push Uploads Disk\ space Migrations Jobs]
     # The doctor only checks database files and integrity on SQLite.
     checks += %w[Databases Integrity] if ActiveRecord::Base.connection.adapter_name.match?(/sqlite/i)
     checks.each do |name|
@@ -141,8 +142,121 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     out, error = with_migration_context(PENDING) { run_task(doctor) }
 
     assert_equal 1, error&.status
-    assert_match(/^FAIL  Migrations +The database has pending migrations: run bin\/rails db:migrate/, out)
+    assert_match(/^FAIL  Migrations +2 pending migrations \(20261119140000, 20261119153000\): .*docker compose up -d runs bin\/rails db:prepare\), or run bin\/rails db:migrate, see UPGRADING\.md\.$/, out)
     assert_match(/^1 failure, 0 warnings\.$/, out)
+  end
+
+  test "counts pending migrations against the real database and lists the first three" do
+    context = ActiveRecord::Base.connection_pool.migration_context
+    assert_equal :ok, line(doctor, "Migrations").status, "the test database is migrated"
+
+    newest = context.migrations.last(4)
+    four = newest.map(&:version)
+    context.stub(:get_all_versions, context.get_all_versions - four) do
+      ActiveRecord::Base.connection_pool.stub(:migration_context, context) do
+        migrations = line(doctor, "Migrations")
+        assert_equal :fail, migrations.status
+        assert_match(/\A4 pending migrations \(#{four.first(3).join(", ")}, \.\.\.\): /, migrations.message)
+      end
+    end
+  end
+
+  # The version check: GitHub's answer is stubbed at Net::HTTP.start.
+  Response = Struct.new(:code, :body)
+
+  def version_line(response: nil, error: nil, env: {})
+    d = Parletto::Doctor.new(env: env)
+    start = ->(*_args, **_options) { error ? raise(error) : response }
+    Net::HTTP.stub(:start, start) { d.send(:check_version) }
+  end
+
+  def release(tag)
+    Response.new("200", { tag_name: tag, name: tag }.to_json)
+  end
+
+  test "version: OK on the latest release, WARN when a newer one is out, never FAIL" do
+    major, minor, patch = Gem::Version.new(Parletto::VERSION).segments
+    # Compared as versions, not strings: 0.1.12 is newer than 0.1.2
+    newer = "v#{major}.#{minor}.#{patch + 10}"
+    Parletto.stub(:version, Parletto::VERSION) do
+      Parletto.stub(:revision, "9f9baa1") do
+        ok = version_line(response: release("v#{Parletto::VERSION}"))
+        assert_equal :ok, ok.status
+        assert_equal "This runs #{Parletto::VERSION} (9f9baa1), the latest release.", ok.message
+
+        warn = version_line(response: release(newer))
+        assert_equal :warn, warn.status
+        assert_equal "This runs #{Parletto::VERSION} (9f9baa1); the latest release is #{newer}. Read its CHANGELOG entry and upgrade as in UPGRADING.md (back up first).", warn.message
+
+        older = version_line(response: release("v0.0.0"))
+        assert_equal :ok, older.status
+        assert_equal "This runs #{Parletto::VERSION} (9f9baa1), newer than the latest release (v0.0.0).", older.message
+      end
+    end
+  end
+
+  test "version: a build of main after the latest release is OK" do
+    Parletto.stub(:version, "#{Parletto::VERSION}+unreleased") do
+      Parletto.stub(:revision, nil) do
+        line = version_line(response: release("v#{Parletto::VERSION}"))
+        assert_equal :ok, line.status
+        assert_equal "This runs #{Parletto::VERSION}+unreleased: main after v#{Parletto::VERSION}, the latest release.", line.message
+      end
+    end
+  end
+
+  test "version: a private repository, a rate limit, a timeout or no network is a neutral could-not-check" do
+    {
+      Response.new("404", '{"message":"Not Found"}') => "GitHub answered HTTP 404",
+      Response.new("403", '{"message":"API rate limit exceeded"}') => "GitHub answered HTTP 403",
+      Response.new("200", "<html>captive portal</html>") => "JSON::ParserError",
+      Response.new("200", '{"tag_name":"nightly"}') => 'unexpected release tag "nightly"'
+    }.each do |response, reason|
+      line = version_line(response: response)
+      assert_equal :ok, line.status, reason
+      assert_equal "Could not check for a newer release (#{reason}). See the releases page, https://github.com/grafficmedia/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.", line.message
+    end
+
+    [ Net::OpenTimeout.new, SocketError.new("getaddrinfo: nodename nor servname provided"), Errno::ECONNREFUSED.new, OpenSSL::SSL::SSLError.new ].each do |error|
+      line = version_line(error: error)
+      assert_equal :ok, line.status
+      assert_match(/\ACould not check for a newer release \(#{Regexp.escape(error.class.name)}\)\./, line.message)
+    end
+  end
+
+  test "version: without network the whole report still passes" do
+    d = doctor
+    d.singleton_class.remove_method(:latest_release_tag)
+    Net::HTTP.stub(:start, ->(*, **) { raise SocketError, "no network" }) do
+      out, error = with_migration_context(MIGRATED) { run_task(d) }
+      assert_nil error
+      assert_match(/^OK    Version +Could not check for a newer release \(SocketError\)\./, out)
+    end
+  end
+
+  test "version: PARLETTO_UPDATE_CHECK=0 and PARLETTO_DOCTOR_OFFLINE=1 skip the request" do
+    Net::HTTP.stub(:start, ->(*, **) { flunk "must not connect" }) do
+      assert_equal "Not checked for a newer release (PARLETTO_UPDATE_CHECK=0).", Parletto::Doctor.new(env: { "PARLETTO_UPDATE_CHECK" => "0" }).send(:check_version).message
+      assert_equal "Not checked for a newer release (PARLETTO_DOCTOR_OFFLINE=1).", Parletto::Doctor.new(env: { "PARLETTO_DOCTOR_OFFLINE" => "1" }).send(:check_version).message
+    end
+  end
+
+  test "version: asks GitHub's latest release endpoint with a short timeout and no install data" do
+    calls = []
+    start = lambda do |host, port, **options, &block|
+      calls << [ host, port, options ]
+      http = Object.new
+      http.define_singleton_method(:get) do |path, headers|
+        calls << [ path, headers ]
+        Response.new("200", { tag_name: "v#{Parletto::VERSION}" }.to_json)
+      end
+      block.call(http)
+    end
+    Net::HTTP.stub(:start, start) do
+      assert_equal "v#{Parletto::VERSION}", Parletto::Doctor.new(env: {}).send(:latest_release_tag)
+    end
+    assert_equal [ "api.github.com", 443, { use_ssl: true, open_timeout: 3, read_timeout: 3, ssl_timeout: 3 } ], calls.first
+    assert_equal [ "/repos/grafficmedia/parletto-core/releases/latest", { "Accept" => "application/vnd.github+json", "User-Agent" => "parletto-doctor" } ], calls.second
   end
 
   test "a check that raises is a FAIL line, and the other checks still run" do
