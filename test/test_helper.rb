@@ -20,6 +20,10 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
+    # A Slack import dry run's copy of the database (SlackImport#on_scratch_copy)
+    # is gone by teardown, so no fixture transaction is opened there to roll back
+    skip_transactional_tests_for_database SlackImport::DRY_RUN_SHARD
+
     # Time.zone is per thread, and a parallel worker runs its tests one after
     # another on the same thread. A test that sets it (directly, or through a
     # request whose user_timezone cookie reaches ApplicationController#set_time_zone)
