@@ -109,6 +109,29 @@ class TypingChannelTest < ActionCable::Channel::TestCase
     end
   end
 
+  test "unsubscribing mid-typing broadcasts stopped_typing" do
+    subscribe channel_id: @channel.id
+    perform :typing
+
+    assert_broadcast_on(TypingChannel.channel_stream(@channel),
+      { type: "stopped_typing", user_id: @user.id, user_name: @user.name }) do
+      unsubscribe
+    end
+  end
+
+  test "unsubscribing without typing, or after a stop, broadcasts nothing" do
+    stream = TypingChannel.channel_stream(@channel)
+    subscribe channel_id: @channel.id
+
+    assert_no_broadcasts(stream) { unsubscribe }
+
+    subscribe channel_id: @channel.id
+    perform :typing
+    perform :stop
+
+    assert_no_broadcasts(stream) { unsubscribe }
+  end
+
   # ActionCable's test stub records streams but drops their handlers, so this
   # calls the handler a broadcast on the stream runs for this subscriber
   def deliver(payload)

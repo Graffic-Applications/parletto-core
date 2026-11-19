@@ -99,21 +99,43 @@ export function useTypingIndicator({
       }
     };
 
+    // The server runs a connection's commands on a thread pool, so a command
+    // sent before the subscription is confirmed (or right after an unsubscribe)
+    // can reach it with no subscription and log "Unable to find subscription".
+    // Only perform while confirmed, and only unsubscribe once confirmed.
+    let confirmed = false;
+    let disposed = false;
+    // 0 means we have not announced typing since the editor was last empty.
+    let lastPingAt = 0;
+
     const subscription = getConsumer().subscriptions.create(
       {
         channel: "TypingChannel",
         channel_id: channelId,
         ...(threadRootId ? { thread_root_id: threadRootId } : {}),
       },
-      { received }
+      {
+        received: (data: unknown) => {
+          if (!disposed) received(data);
+        },
+        connected: () => {
+          // Cleaned up while the subscribe was in flight: drop it now that
+          // the server has it, so it doesn't keep streaming to this socket
+          if (disposed) subscription.unsubscribe();
+          else confirmed = true;
+        },
+        disconnected: () => {
+          confirmed = false;
+          // The server announced stopped_typing when the socket closed
+          lastPingAt = 0;
+        },
+      }
     );
 
-    // 0 means we have not announced typing since the editor was last empty.
-    let lastPingAt = 0;
     const stop = () => {
       if (lastPingAt === 0) return;
       lastPingAt = 0;
-      subscription.perform("stop", {});
+      if (confirmed) subscription.perform("stop", {});
     };
 
     const editor = containerRef.current?.querySelector(
@@ -129,7 +151,7 @@ export function useTypingIndicator({
       // Draft restores also fire trix-change; only count the user's own edits.
       if (document.activeElement !== editor) return;
       const now = Date.now();
-      if (now - lastPingAt >= TYPING_PING_INTERVAL_MS) {
+      if (confirmed && now - lastPingAt >= TYPING_PING_INTERVAL_MS) {
         lastPingAt = now;
         subscription.perform("typing", {});
       }
@@ -139,8 +161,12 @@ export function useTypingIndicator({
 
     return () => {
       editor?.removeEventListener("trix-change", onChange);
-      stop();
-      subscription.unsubscribe();
+      // No stop here: sent next to the unsubscribe, the server could run it
+      // second. TypingChannel#unsubscribed announces stopped_typing instead.
+      disposed = true;
+      if (confirmed) subscription.unsubscribe();
+      // An unconfirmed one unsubscribes from `connected`; a rejected one is
+      // already gone on both ends and never gets there
       timers.forEach(clearTimeout);
       timers.clear();
       setTypingUsers([]);

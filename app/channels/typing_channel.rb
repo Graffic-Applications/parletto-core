@@ -33,6 +33,14 @@ class TypingChannel < ApplicationCable::Channel
     stream_from @stream, ->(message) { relay(message) }, coder: ActiveSupport::JSON
   end
 
+  # Leaving mid-typing (switching channels, closing the tab, losing the
+  # connection) clears the indicator at once. Clients don't send a `stop`
+  # before unsubscribing: the server may run the two commands in either order,
+  # and a `stop` run second finds no subscription.
+  def unsubscribed
+    stop if @last_ping_at
+  end
+
   def typing
     return if @last_ping_at && @last_ping_at > MIN_PING_INTERVAL.ago
 
