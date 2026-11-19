@@ -749,14 +749,12 @@ module Api
           }
         end
 
-        message.channel.broadcast_recipients.find_each do |user|
-          NotificationBroadcaster.deliver(user: user, payload: {
-            type: "reaction_update",
-            message_id: message.id,
-            channel_id: message.channel.id,
-            reactions: reactions
-          })
-        end
+        message.channel.broadcast_to_recipients({
+          type: "reaction_update",
+          message_id: message.id,
+          channel_id: message.channel.id,
+          reactions: reactions
+        })
       end
     end
   end

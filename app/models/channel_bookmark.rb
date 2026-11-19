@@ -47,12 +47,7 @@ class ChannelBookmark < ApplicationRecord
   # Tells the channel's members that its bookmarks changed, so their bar
   # refreshes
   def self.broadcast_change(channel:)
-    channel.broadcast_recipients.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "bookmark_update",
-        channel_id: channel.id
-      })
-    end
+    channel.broadcast_to_recipients({ type: "bookmark_update", channel_id: channel.id })
   end
 
   private

@@ -130,6 +130,22 @@ class Channel < ApplicationRecord
     members.where(id: memberships.where.not(role: "guest").select(:user_id)).or(in_channel)
   end
 
+  # Sends +payload+ to every one of broadcast_recipients: in the request up
+  # to MessageNotificationService.inline_recipient_limit of them, beyond it
+  # from ChannelFanoutJob, in turn with the channel's message fan-outs
+  # (PCORE-500)
+  def broadcast_to_recipients(payload)
+    if MessageNotificationService.fan_out_later?(self)
+      ChannelFanoutJob.perform_later(self, payload)
+    else
+      broadcast_to_recipients_now(payload)
+    end
+  end
+
+  def broadcast_to_recipients_now(payload)
+    broadcast_recipients.find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
+  end
+
   # Fresh unread_counts to the members it holds unread for, once archiving,
   # unarchiving or deleting takes it off their badges or puts it back.
   # Muted members' unread was never on them. A batch's payloads come from one

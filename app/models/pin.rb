@@ -32,16 +32,13 @@ class Pin < ApplicationRecord
   # Tells the channel's members that a pin changed, so their Pinned count and
   # list refresh
   def self.broadcast_change(channel:, message_id:, pinned:)
-    count = channel.pins.count
-    channel.broadcast_recipients.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "pin_update",
-        channel_id: channel.id,
-        message_id: message_id,
-        pinned: pinned,
-        pin_count: count
-      })
-    end
+    channel.broadcast_to_recipients({
+      type: "pin_update",
+      channel_id: channel.id,
+      message_id: message_id,
+      pinned: pinned,
+      pin_count: channel.pins.count
+    })
   end
 
   private
