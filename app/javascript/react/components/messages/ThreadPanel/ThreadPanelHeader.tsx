@@ -20,7 +20,7 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
           <button
             onClick={onBack}
             className="inline-flex md:hidden items-center justify-center rounded p-3 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors -ml-2.5 -mr-0.5"
-            aria-label="Back to channel"
+            aria-label="Back"
             type="button"
           >
             <ArrowLeft className="w-5 h-5" />

@@ -30,11 +30,13 @@ export function useThreadPanelUrl({
     }
 
     return () => {
-      // Reset URL when panel closes
+      // Back to the channel's URL when the panel closes on the thread's
+      // (its close button). Back or a link has already left it, maybe for
+      // another page (the Threads page), which keeps its own URL.
       const channelPath = urlOrganizationId
         ? `/organizations/${urlOrganizationId}/channels/${channelId}`
         : `/channels/${channelId}`;
-      if (window.location.pathname !== channelPath) {
+      if (window.location.pathname === desiredPath) {
         history.pushState({}, "", channelPath);
       }
     };

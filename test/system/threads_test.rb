@@ -214,4 +214,61 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("arguments[0].getBoundingClientRect().right", count), :<=, IPHONE_WIDTH
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, IPHONE_WIDTH
   end
+
+  def phone_width
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: IPHONE_WIDTH, height: 844,
+      deviceScaleFactor: 3, mobile: true)
+  end
+
+  def thread_back_button
+    find("button[aria-label='Back']")
+  end
+
+  # PCORE-502: back went to the channel whichever page the thread was opened from
+  test "on a phone, back from a thread opened on the Threads page lands on the Threads page" do
+    reply("Thanks, ping me when done")
+    phone_width
+    visit organization_organization_threads_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    row.click
+    assert_selector "[data-message-id]", text: "Thanks, ping me when done"
+    thread_back_button.click
+
+    assert_current_path organization_organization_threads_path(@organization)
+    assert_selector "[data-thread-row='#{@root.id}']"
+    assert_no_selector "button[aria-label='Back']"
+
+    # The browser's back gesture too, and the address stays on Threads
+    row.click
+    assert_selector "[data-message-id]", text: "Thanks, ping me when done"
+    page.go_back
+    assert_selector "[data-thread-row='#{@root.id}']"
+    assert_current_path organization_organization_threads_path(@organization)
+  end
+
+  test "on a phone, back from a thread opened in its channel lands on the channel" do
+    reply("Thanks, ping me when done")
+    phone_width
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    reply_row.click
+    assert_selector "[data-message-id]", text: "Thanks, ping me when done"
+    thread_back_button.click
+
+    assert_current_path organization_organization_channel_path(@organization, @channel)
+    assert_no_selector "button[aria-label='Back']"
+    assert_selector "[data-message-id='#{@root.id}']"
+  end
+
+  test "on a phone, back from a thread opened from its link lands on the channel" do
+    phone_width
+    visit organization_organization_channel_thread_path(@organization, @channel, root_id: @root.id)
+    thread_back_button.click
+
+    assert_current_path organization_organization_channel_path(@organization, @channel)
+    assert_no_selector "button[aria-label='Back']"
+  end
 end
