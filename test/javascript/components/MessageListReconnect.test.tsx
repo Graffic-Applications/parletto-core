@@ -173,6 +173,89 @@ describe("MessageList after a reconnect", () => {
     expect(ids()).toEqual(range(131, 150));
   });
 
+  // The first connect: what was broadcast between the history read and the
+  // subscription reached no one (PCORE-512)
+  describe("on the first subscription", () => {
+    let resolveIndex: (value: unknown) => void;
+
+    const notify = (data: Record<string, unknown>) => act(() => mockNotify(data as { type: string }));
+
+    beforeEach(async () => {
+      act(() => root.unmount());
+      index.mockReset().mockReturnValue(
+        new Promise((resolve) => {
+          resolveIndex = resolve;
+        })
+      );
+      after.mockResolvedValue({ success: true, messages: page([61]), has_more: false });
+      root = createRoot(container);
+      act(() => {
+        root.render(
+          <MessageList channelId={1} currentUserId={1} ariaLabel="Messages in #General" />
+        );
+      });
+      await flush();
+      expect(index).toHaveBeenCalledTimes(1);
+    });
+
+    const loadHistory = async () => {
+      resolveIndex({ success: true, messages: page(range(41, 60)), has_more: true, oldest_id: 41 });
+      await flush();
+    };
+
+    it("catches up when it comes after the history loaded", async () => {
+      await loadHistory();
+      expect(after).not.toHaveBeenCalled();
+
+      notify({ type: "connected" });
+      await flush();
+
+      expect(after).toHaveBeenCalledWith(1, 60, undefined);
+      expect(ids()).toEqual(range(41, 61));
+    });
+
+    it("catches up once the history loads when it came while the request was out", async () => {
+      notify({ type: "connected" });
+      await flush();
+      expect(after).not.toHaveBeenCalled();
+
+      await loadHistory();
+
+      expect(after).toHaveBeenCalledTimes(1);
+      expect(after).toHaveBeenCalledWith(1, 60, undefined);
+      expect(ids()).toEqual(range(41, 61));
+    });
+
+    it("keeps a message broadcast while the request was out", async () => {
+      notify({ type: "new_message", channel_id: 1, message: { id: 61, channel_id: 1 } });
+      await loadHistory();
+
+      expect(ids()).toEqual(range(41, 61));
+    });
+
+    it("costs no request when it came before the request went out", async () => {
+      act(() => root.unmount());
+      index.mockReset().mockResolvedValue({
+        success: true,
+        messages: page(range(41, 60)),
+        has_more: true,
+        oldest_id: 41,
+      });
+      root = createRoot(container);
+      act(() => {
+        root.render(
+          <MessageList channelId={1} currentUserId={1} ariaLabel="Messages in #General" />
+        );
+        // Before issueAssetCookie resolves, so before the index request
+        mockNotify({ type: "connected" });
+      });
+      await flush();
+
+      expect(ids()).toEqual(range(41, 60));
+      expect(after).not.toHaveBeenCalled();
+    });
+  });
+
   describe("with the read's synced_at", () => {
     const syncedAt = "2026-11-16T15:00:00.000000Z";
 

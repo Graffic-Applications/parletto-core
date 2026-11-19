@@ -50,6 +50,9 @@ interface ThreadPanelProps {
   firstNewReplyId?: number | null;
   // The server's time before it read the replies (the thread's synced_at)
   syncedAt?: string;
+  // The cable subscribed while the thread was being read: replies and edits
+  // broadcast before that reached no one, so fetch them once it opens
+  catchUpOnOpen?: boolean;
   currentUserId?: number;
   currentUserPhotoUrl?: string;
   organizationId: number;
@@ -69,6 +72,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   oldestReplyId = null,
   firstNewReplyId = null,
   syncedAt,
+  catchUpOnOpen = false,
   currentUserId,
   currentUserPhotoUrl,
   organizationId,
@@ -243,6 +247,13 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       }
     }
   }, [channelId, rootMessage.id, setReplies, applyChanged, applyRoot]);
+
+  // Runs after the effect above has reset the panel for the opened thread
+  useEffect(() => {
+    if (!catchUpOnOpen) return;
+    catchUpPendingRef.current = true;
+    loadNewerReplies();
+  }, [initialReplies, catchUpOnOpen, loadNewerReplies]);
 
   // Another person (or you elsewhere) edited or deleted a loaded reply. The
   // notification doesn't carry the reply, so read just its id range.
@@ -422,8 +433,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       // Everyone with the thread open gets one of these for a reply in it,
       // from a person or a bot, whether they wrote in the thread or not.
       // After the cable reconnects, fetch the replies posted while it was
-      // down, and the edits and deletes made meanwhile.
-      if (data.type === "reconnected") {
+      // down, and the edits and deletes made meanwhile. The same once the
+      // first subscription is confirmed: the thread was read before it.
+      if (data.type === "connected" || data.type === "reconnected") {
         catchUpPendingRef.current = true;
         loadNewerReplies();
       } else if (

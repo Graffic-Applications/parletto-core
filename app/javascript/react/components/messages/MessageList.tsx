@@ -103,7 +103,17 @@ interface ThreadPanelState {
   oldestReplyId: number | null;
   firstNewReplyId: number | null;
   syncedAt?: string;
+  // The cable subscribed while the thread was being read
+  catchUpOnOpen: boolean;
 }
+
+// The loaded page, plus the live messages broadcast while it was being
+// read that it doesn't have yet: replacing the list would drop them
+const withLiveMessages = (loaded: MessageType[], live: MessageType[]) => {
+  const newestId = loaded.reduce((max, m) => Math.max(max, m.id), 0);
+  const newer = live.filter((m) => m.id > newestId);
+  return newer.length === 0 ? loaded : [...loaded, ...newer];
+};
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
   (
@@ -155,6 +165,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const loadedChannelRef = useRef<number | undefined>(undefined);
     const jumpToLatestRef = useRef<() => void>(() => {});
     const catchUpRef = useRef<() => void>(() => {});
+    // Cable subscriptions confirmed while the list is mounted (the first
+    // connect or a reconnect). A read sent before one of them may have missed
+    // a broadcast: the history load notes the count when its request goes
+    // out, and catches up after loading if it has moved since.
+    const cableConnectsRef = useRef(0);
+    const loadSentAtConnectsRef = useRef<number | null>(null);
     // The server's time before its read of the loaded messages: a change
     // missed while the cable was down is at or after it
     const syncedAtRef = useRef<string | undefined>(undefined);
@@ -215,7 +231,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         // Handle common notification types (edit, delete, reactions, thread replies)
         handleCommonNotifications(data);
 
-        if (data.type === "reconnected") {
+        if (data.type === "connected" || data.type === "reconnected") {
+          cableConnectsRef.current++;
           catchUpRef.current();
           return;
         }
@@ -308,6 +325,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         // Ensure asset cookie is set before loading thread (which includes root message and replies)
         // This prevents race conditions where images fail to load
         await issueAssetCookie();
+        const sentAtConnects = cableConnectsRef.current;
         // The thread endpoint returns the root message itself, so this works even
         // when the root is older than the loaded page of channel messages
         const response = linkedReplyId
@@ -328,6 +346,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             oldestReplyId: response.oldest_id,
             firstNewReplyId: response.first_new_reply_id ?? null,
             syncedAt: response.synced_at,
+            catchUpOnOpen: sentAtConnects !== cableConnectsRef.current,
           });
         }
       } catch (error) {
@@ -397,6 +416,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           // Only fetch cookie on initial load, not when loading older messages
           await issueAssetCookie();
         }
+        if (!beforeId) loadSentAtConnectsRef.current = cableConnectsRef.current;
         const response = await messagesService.index(channelId, beforeId);
         if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
@@ -412,7 +432,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             setMessages((prev) => [...response.messages!, ...prev]);
           } else {
             // Initial load
-            setMessages(response.messages);
+            setMessages((prev) => withLiveMessages(response.messages!, prev));
             syncedAtRef.current = response.synced_at;
           }
           setHasMore(response.has_more);
@@ -439,10 +459,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       const requestId = loadRequestRef.current;
       try {
         await issueAssetCookie();
+        loadSentAtConnectsRef.current = cableConnectsRef.current;
         const response = await messagesService.around(channelId, messageId);
         if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
-          setMessages(response.messages);
+          const loaded = response.messages;
+          setMessages((prev) =>
+            response.has_newer ? loaded : withLiveMessages(loaded, prev),
+          );
           syncedAtRef.current = response.synced_at;
           setHasMore(response.has_more);
           setOldestId(response.oldest_id);
@@ -478,6 +502,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setLoading(true);
       setMessages([]);
       syncedAtRef.current = undefined;
+      loadSentAtConnectsRef.current = null;
       setHasMore(true);
       setOldestId(undefined);
       setHasNewer(false);
@@ -551,6 +576,17 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
     catchUpRef.current = catchUp;
+
+    // The cable subscribed (or came back) while the history was being read,
+    // and catchUp skipped it then: whatever was broadcast between that read
+    // and the subscription reached no one. Usually the cable is subscribed
+    // before the request goes out, and this costs nothing.
+    useEffect(() => {
+      const sentAt = loadSentAtConnectsRef.current;
+      if (loading || sentAt === null) return;
+      loadSentAtConnectsRef.current = null;
+      if (sentAt !== cableConnectsRef.current) catchUp();
+    }, [loading]);
 
     useEffect(() => {
       // Closing a linked reply's thread drops ?message= from the URL; keep
@@ -824,6 +860,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               oldestReplyId={threadPanelState.oldestReplyId}
               firstNewReplyId={threadPanelState.firstNewReplyId}
               syncedAt={threadPanelState.syncedAt}
+              catchUpOnOpen={threadPanelState.catchUpOnOpen}
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}
