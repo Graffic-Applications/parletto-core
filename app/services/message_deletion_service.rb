@@ -40,6 +40,9 @@ class MessageDeletionService
     # Nor listed in its bot's event feed
     @message.reaction_events.delete_all
 
+    # Nor show a link preview, whose thumbnail goes with it
+    @message.link_preview&.destroy
+
     # Its files are already refused by OrganizationFileAccess; this removes them
     PurgeMessageAttachmentsJob.perform_later(@message)
 

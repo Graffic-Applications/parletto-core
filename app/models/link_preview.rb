@@ -1,5 +1,6 @@
 # Compact preview (title, description, site) of the first link in a message.
-# Filled in by LinkPreviewJob; see LinkPreviewFetcher for the fetching.
+# Filled in by LinkPreviewJob; see LinkPreviewFetcher for the fetching and
+# LinkPreviewThumbnail for the thumbnail of its image, which is purged with it.
 class LinkPreview < ApplicationRecord
   MAX_URL_LENGTH = 2048
 
@@ -9,6 +10,8 @@ class LinkPreview < ApplicationRecord
   TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+\z/
 
   belongs_to :message
+
+  has_one_attached :thumbnail
 
   validates :url, presence: true, length: { maximum: MAX_URL_LENGTH }
   validates :fetched_at, presence: true
@@ -51,6 +54,8 @@ class LinkPreview < ApplicationRecord
       title: title,
       description: description,
       image_url: image_url,
+      # Same-origin copy of the image; browsers never load image_url
+      thumbnail_url: thumbnail.attached? ? PresignedUrlService.url_for_blob(thumbnail.blob) : nil,
       site_name: site_name
     }
   end

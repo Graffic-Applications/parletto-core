@@ -680,7 +680,7 @@ module Api
         base_scope = channel.messages
           .in_channel_timeline
           .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
+          .includes(link_preview: { thumbnail_attachment: :blob }, user: { photo_attachment: :blob }, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
@@ -744,7 +744,7 @@ module Api
         channel.messages
           .in_channel_timeline
           .with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+          .includes(link_preview: { thumbnail_attachment: :blob }, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ])
           .order(created_at: :desc, id: :desc)
           .limit(ApplicationConstants::MESSAGE_PAGE_SIZE)
