@@ -32,7 +32,9 @@ services:
       # SMTP can instead be set with the SMTP_* variables in .env.
       # - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      # Asks Puma on port 3000 directly. Through Thruster on port 80 it would
+      # fail with TLS_DOMAIN set: Thruster answers Host: localhost with 421.
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
       interval: 10s
       timeout: 5s
       retries: 5
