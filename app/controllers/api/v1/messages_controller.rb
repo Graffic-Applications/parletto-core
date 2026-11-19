@@ -591,7 +591,7 @@ module Api
       # What MessagePresenter reads, so a page runs no query per message
       def with_message_json_includes(scope)
         scope = scope.with_rich_text_content
-          .includes(:link_preview, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+          .includes(link_preview: { thumbnail_attachment: :blob }, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ])
         # For mentions_bot and attachments
         current_bot ? scope.includes(:mentions, rich_text_content: { embeds_attachments: :blob }) : scope

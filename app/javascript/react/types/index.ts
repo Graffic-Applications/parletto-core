@@ -240,7 +240,10 @@ export interface LinkPreview {
   url: string;
   title?: string | null;
   description?: string | null;
+  // The page's own image, on its host: never loaded by the browser
   image_url?: string | null;
+  // Same-origin thumbnail of that image, re-hosted by the server
+  thumbnail_url?: string | null;
   site_name?: string | null;
 }
 

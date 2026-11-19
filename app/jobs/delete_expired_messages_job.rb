@@ -4,9 +4,10 @@
 # touched.
 #
 # Messages are soft-deleted like a member deleting their own message
-# (MessageDeletionService): deleted_at is set, saved entries go and the files
-# are purged by PurgeMessageAttachmentsJob. Their reactions are deleted too,
-# with the bot feed's log of them.
+# (MessageDeletionService): deleted_at is set, saved entries and link previews
+# (with their thumbnails) go and the files are purged by
+# PurgeMessageAttachmentsJob. Their reactions are deleted too, with the bot
+# feed's log of them.
 # Pinned messages are kept. The unread badges that still counted them go down
 # (UnreadRetraction) and their users get unread_counts; nothing
 # else is broadcast, clients see the deletions on their next load.
@@ -47,6 +48,8 @@ class DeleteExpiredMessagesJob < ApplicationJob
         SavedMessage.where(message_id: ids).delete_all
       end
       unread_retraction.broadcast
+      # Their link previews purge their thumbnails
+      LinkPreview.where(message_id: ids).includes(thumbnail_attachment: :blob).destroy_all
       ActiveJob.perform_all_later(with_files(ids).map { |message| PurgeMessageAttachmentsJob.new(message) })
       deleted += ids.size
     end

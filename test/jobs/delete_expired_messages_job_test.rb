@@ -65,6 +65,23 @@ class DeleteExpiredMessagesJobTest < ActionDispatch::IntegrationTest
     assert_equal 1, recent.saved_messages.count
   end
 
+  test "removes the link previews of the deleted messages, with their thumbnails" do
+    @organization.update!(message_retention_days: 90)
+    old = post_message(@channel, "old https://example.com/a", at: 91.days.ago)
+    recent = post_message(@channel, "recent https://example.com/b", at: 1.day.ago)
+    blobs = [ old, recent ].map do |message|
+      preview = message.create_link_preview!(url: "https://example.com/", title: "Example", fetched_at: Time.current)
+      preview.thumbnail.attach(io: StringIO.new(+"webp"), filename: "thumbnail.webp", content_type: "image/webp")
+      preview.thumbnail.blob
+    end
+
+    perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { DeleteExpiredMessagesJob.perform_now }
+
+    assert_nil old.reload.link_preview
+    assert_not ActiveStorage::Blob.exists?(blobs.first.id)
+    assert recent.reload.link_preview.thumbnail.attached?
+  end
+
   test "keeps everything in an organization without a retention period" do
     assert_nil @organization.message_retention_days
     ancient = post_message(@channel, "ancient", at: 10.years.ago)
