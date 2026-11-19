@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Email notifications · Parletto</title>
+    <style>
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.5; color: #333; background: #f9fafb; margin: 0; }
+      main { max-width: 28rem; margin: 4rem auto; padding: 2rem; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+      h1 { font-size: 1.25rem; margin-top: 0; }
+      button { background: #7b235e; color: #fff; border: 0; border-radius: 6px; padding: 0.75rem 1.5rem; font-size: 1rem; cursor: pointer; }
+      a { color: #7b235e; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #111827; color: #e5e7eb; }
+        main { background: #1f2937; }
+        a { color: #f0abfc; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <% if @user.nil? %>
+        <h1>This link is not valid</h1>
+        <p>Turn the emails off in Parletto instead: Settings → Notifications.</p>
+      <% elsif @unsubscribed %>
+        <h1>You won't get these emails anymore</h1>
+        <p>Parletto no longer emails <%= @user.email %> about unread direct messages and mentions. Turn them back on in Settings → Notifications.</p>
+        <p><a href="<%= user_settings_notifications_path %>">Notification settings</a></p>
+      <% else %>
+        <h1>Stop the away emails?</h1>
+        <p>Parletto emails <%= @user.email %> about unread direct messages and mentions when you haven't opened it for a while.</p>
+        <%= form_with url: away_digest_unsubscribe_path(params[:token]), method: :post do %>
+          <button type="submit">Stop these emails</button>
+        <% end %>
+      <% end %>
+    </main>
+  </body>
+</html>

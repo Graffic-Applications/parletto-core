@@ -21,6 +21,8 @@ export interface User {
   show_link_previews?: boolean;
   // False hides the user from everyone's online dots
   presence_visible?: boolean;
+  // Email about unread DMs and mentions when away, only on the current user
+  away_digest_enabled?: boolean;
   // Light, Dark or Match system
   theme?: ThemePreference;
   // IANA name for the popover's local time, null until saved
