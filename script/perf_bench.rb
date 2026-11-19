@@ -12,6 +12,8 @@
 # per request (cached ones in brackets). PERF_ONLY=search limits it to the
 # endpoints whose label contains that text. PERF_SQL=1 prints each endpoint's
 # slowest SQL statement and any statement it runs 3 or more times (an N+1).
+# The "Send message" rows post real messages; each row deletes them and puts
+# the channel's unread state back afterwards (PCORE-472).
 
 db_path = ActiveRecord::Base.connection_db_config.database.to_s
 abort "perf_bench: run it on the perf database (DATABASE_URL=sqlite3:storage/perf.sqlite3), got #{db_path.inspect}" unless File.basename(db_path).include?("perf")
