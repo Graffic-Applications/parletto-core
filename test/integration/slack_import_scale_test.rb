@@ -61,6 +61,28 @@ class SlackImportScaleTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Remembers the channels it imported
+  class ChannelKeepingImport < SlackImport
+    attr_reader :kept_channels
+
+    def import_messages(channel, entries)
+      (@kept_channels ||= []) << channel
+      super
+    end
+  end
+
+  test "the messages it built are not kept in memory, by their channel or organization" do
+    Dir.mktmpdir do |dir|
+      generate_export(dir, channels: 2, per_channel: 30, members: 3)
+      organization = organizations(:two)
+      import = ChannelKeepingImport.new(organization: organization, path: dir, batch_seconds: 0, batch_pause: 0).run
+
+      assert_equal 60, import.messages
+      import.kept_channels.each { |channel| assert_empty channel.association(:messages).target }
+      assert_empty organization.association(:channels).target
+    end
+  end
+
   test "10,000 messages in 50 channels" do
     skip "set SLACK_IMPORT_BENCH=1 to run" unless ENV["SLACK_IMPORT_BENCH"] == "1"
 

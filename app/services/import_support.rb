@@ -6,13 +6,19 @@ module ImportSupport
   # random password, so they sign in after a reset link or an invitation.
   # Returns the unsaved user when it is invalid, so the caller can count it.
   def build_imported_user(name:, email:, title: nil, pronouns: nil)
-    password = SecureRandom.base58(32)
-    user = User.new(name: name.to_s.truncate(50, omission: ""), email: email, password: password,
-                    password_confirmation: password,
-                    title: title.to_s.truncate(User::TITLE_MAX, omission: ""),
-                    pronouns: pronouns.to_s.truncate(User::PRONOUNS_MAX, omission: ""))
+    user = new_imported_user(name: name, email: email, title: title, pronouns: pronouns)
     user.save
     user
+  end
+
+  # The same, unsaved. Its password is hashed already, which takes a quarter
+  # of a second with production's bcrypt cost, so it saves fast.
+  def new_imported_user(name:, email:, title: nil, pronouns: nil)
+    password = SecureRandom.base58(32)
+    User.new(name: name.to_s.truncate(50, omission: ""), email: email, password: password,
+             password_confirmation: password,
+             title: title.to_s.truncate(User::TITLE_MAX, omission: ""),
+             pronouns: pronouns.to_s.truncate(User::PRONOUNS_MAX, omission: ""))
   end
 
   # Posts what nobody in the organization can be found for. Not an organization

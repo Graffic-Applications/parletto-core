@@ -283,7 +283,7 @@ class SlackImportMalformedTest < ActionDispatch::IntegrationTest
   # messages at a time, and the next run adds the rest
 
   class FailingUsersImport < SlackImport
-    def import_users(slack_users)
+    def import_users(*)
       super
       raise IOError, "disk on fire"
     end

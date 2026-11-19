@@ -103,7 +103,7 @@ class SlackImport
   UTF16_BOMS = { "\xFF\xFE".b => Encoding::UTF_16LE, "\xFE\xFF".b => Encoding::UTF_16BE }.freeze
   # How long one write transaction runs before it commits, in seconds. Someone
   # posting meanwhile on SQLite waits about that long at most.
-  BATCH_SECONDS = 0.25
+  BATCH_SECONDS = 0.1
   # The pause after each commit, so that someone waiting for SQLite's write
   # lock (they retry every millisecond) gets it before the next batch does
   BATCH_PAUSE = 0.01
@@ -228,7 +228,10 @@ class SlackImport
   private
 
   def import(slack_users, slack_channels)
-    write { import_users(slack_users) }
+    # Hashing a password takes a quarter of a second with production's bcrypt
+    # cost, too long to do inside a transaction for each new account
+    new_users = build_new_users(slack_users)
+    write { import_users(slack_users, new_users) }
     @channel_names_by_id = slack_channels.to_h { |slack_channel| [ slack_channel["id"], slack_channel["name"] ] }
     @mrkdwn = Mrkdwn::Context.new(users_by_slack_id: @users_by_slack_id, names_by_slack_id: @names_by_slack_id,
                                   channel_names_by_id: @channel_names_by_id)
@@ -335,8 +338,9 @@ class SlackImport
   # Maps every Slack user id with an email to a member of the organization.
   # The rest are remembered by name: bots for their app messages, deleted
   # users and users without an email for an archived account, created when
-  # they first post or react.
-  def import_users(slack_users)
+  # they first post or react. +new_users+ are the unsaved accounts of
+  # build_new_users.
+  def import_users(slack_users, new_users)
     @users_by_slack_id = {}
     @names_by_slack_id = { SLACKBOT_ID => "Slackbot" }
     @bot_names = { SLACKBOT_ID => "Slackbot" }
@@ -351,7 +355,7 @@ class SlackImport
       slack_id = slack_user["id"].to_s
       name = display_name(slack_user)
       @names_by_slack_id[slack_id] = name
-      if slack_user["is_bot"] || slack_user["is_app_user"] || slack_id == SLACKBOT_ID
+      if bot?(slack_user)
         @bot_names[slack_id] = name
         bot_id = dig(slack_user, "profile", "bot_id").to_s
         @bot_names[bot_id] = name if bot_id.present?
@@ -364,9 +368,10 @@ class SlackImport
         user = existing[email]
         if user
           @users_reused += 1
+        elsif (user = new_users[slack_id])&.save
+          @created_users << user
         else
-          user = build_imported_user(name: name, email: email)
-          user.persisted? ? @created_users << user : user = nil
+          user = nil
         end
       end
       # Deleted, no email, or an email or name Parletto can't take
@@ -382,6 +387,23 @@ class SlackImport
     end
     @archived_existing = User.where(email: @archived_names.keys.map { |slack_id| archived_email(slack_id) }).index_by(&:email)
     @archived_reused = @archived_existing.size
+  end
+
+  # The accounts import_users creates, by Slack id: members with an email no
+  # Parletto account has yet. Unsaved, their passwords already hashed.
+  def build_new_users(slack_users)
+    emails = slack_users.filter_map { |slack_user| email_of(slack_user) }
+    existing = User.where(email: emails).pluck(:email).to_set
+    slack_users.each_with_object({}) do |slack_user, users|
+      email = email_of(slack_user)
+      next if bot?(slack_user) || slack_user["deleted"] || email.nil? || existing.include?(email)
+
+      users[slack_user["id"].to_s] = new_imported_user(name: display_name(slack_user), email: email)
+    end
+  end
+
+  def bot?(slack_user)
+    slack_user["is_bot"] || slack_user["is_app_user"] || slack_user["id"].to_s == SLACKBOT_ID
   end
 
   def email_of(slack_user)
@@ -546,6 +568,8 @@ class SlackImport
       archived_at: slack_channel["is_archived"] ? Time.current : nil,
       import_ref: slack_id
     )
+    # Or the organization keeps each channel, and the channel its messages
+    @organization.channels.reset
     @channels_created += 1
     channel
   end
@@ -611,6 +635,9 @@ class SlackImport
         ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
         @new_participations = []
       end
+      # channel.messages.new keeps every message it built, with its rich text:
+      # 1.9 GB at 50,000 messages until PCORE-509
+      channel.messages.reset
     end
   end
 
