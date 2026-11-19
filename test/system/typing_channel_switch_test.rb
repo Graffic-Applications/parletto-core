@@ -10,39 +10,37 @@ class TypingChannelSwitchTest < ApplicationSystemTestCase
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
   SLOW_SUBSCRIBE = 1.second
 
-  # Holds TypingChannel subscribes up while on, so the page's commands reach
-  # the server before the subscription exists, and records every command
-  # that finds no subscription.
+  # While on, holds each TypingChannel subscribe up before the server
+  # registers it, as a busy worker would, so the page's later commands get
+  # there first; records the actions performed and every command that finds
+  # no subscription.
   module Probe
-    mattr_accessor :slow, default: false
+    mattr_accessor :on, default: false
     mattr_accessor :missing, default: Concurrent::Array.new
     mattr_accessor :performed, default: Concurrent::Array.new
 
-    module SlowSubscribe
-      def subscribed
-        sleep SLOW_SUBSCRIBE if Probe.slow
-        super
-      end
+    def self.typing?(data) = on && data["identifier"].to_s.include?("TypingChannel")
 
-      def perform_action(data)
-        Probe.performed << data["action"] if Probe.slow
-        super
-      end
+    def add(data)
+      sleep SLOW_SUBSCRIBE if Probe.typing?(data)
+      super
     end
 
-    module RecordMissing
-      private
+    def perform_action(data)
+      Probe.performed << JSON.parse(data["data"])["action"] if Probe.typing?(data)
+      super
+    end
 
-      def find(data)
-        super
-      rescue RuntimeError => e
-        Probe.missing << "#{data['command']} #{data['data']}" if Probe.slow && data["identifier"].include?("TypingChannel")
-        raise e
-      end
+    private
+
+    def find(data)
+      super
+    rescue RuntimeError
+      Probe.missing << [ data["command"], data["data"] ].compact.join(" ") if Probe.typing?(data)
+      raise
     end
   end
-  TypingChannel.prepend(Probe::SlowSubscribe)
-  ActionCable::Connection::Subscriptions.prepend(Probe::RecordMissing)
+  ActionCable::Connection::Subscriptions.prepend(Probe)
 
   def setup
     @created_objects = []
@@ -54,11 +52,11 @@ class TypingChannelSwitchTest < ApplicationSystemTestCase
     log_in_as(@user)
     Probe.missing.clear
     Probe.performed.clear
-    Probe.slow = true
+    Probe.on = true
   end
 
   def teardown
-    Probe.slow = false
+    Probe.on = false
     super
   end
 
