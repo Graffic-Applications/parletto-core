@@ -15,6 +15,7 @@ class Organization < ApplicationRecord
   # Their images are purged with them
   has_many :custom_emojis, dependent: :destroy
   has_many :audit_events, dependent: :delete_all
+  has_many :get_started_steps, class_name: "OrganizationGetStartedStep", dependent: :delete_all
 
   has_one_attached :icon
 

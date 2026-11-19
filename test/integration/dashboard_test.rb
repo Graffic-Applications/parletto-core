@@ -138,6 +138,8 @@ class DashboardTest < ActionDispatch::IntegrationTest
     dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
     @created_objects << dm
     add_widget_rows(dm, "First")
+    # The first visit records the Get started steps, once
+    get api_v1_dashboard_path, as: :json
     few = count_queries { get api_v1_dashboard_path, as: :json }
     assert_equal 1, response.parsed_body["recent_threads"].size
 
@@ -190,29 +192,85 @@ class DashboardTest < ActionDispatch::IntegrationTest
     ChannelMembership.find_or_create_by!(user: @user, channel: general)
 
     assert_equal(
-      { "invite_team" => false, "create_channel" => false, "organization_icon" => false,
-        "send_message" => false, "channel_id" => general.id },
+      { "invite_team" => false, "set_up_email" => nil, "create_channel" => false, "send_message" => false,
+        "notifications" => false, "organization_icon" => false, "pending_invitations" => 0,
+        "channel_id" => general.id },
       get_started
     )
   end
 
-  test "invite your team is done by another member, a pending invitation or a usable invite link" do
-    assert_equal true, get_started["invite_team"], "another member"
-
+  test "invite your team is done only once someone else has joined, counting pending invitations meanwhile" do
     solo_owner!
     assert_equal false, get_started["invite_team"]
+    assert_equal 0, get_started["pending_invitations"]
 
     invitation = OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "dash-invitee@example.com")
-    assert_equal true, get_started["invite_team"], "pending invitation"
+    OrganizationJoinLink.create!(organization: @organization, created_by: @user)
+    assert_equal false, get_started["invite_team"], "an invitation or invite link is not a teammate"
+    assert_equal 1, get_started["pending_invitations"]
 
-    invitation.update_columns(expires_at: 1.day.ago)
-    assert_equal false, get_started["invite_team"], "expired invitations don't count"
+    OrganizationInvitation.create!(organization: @organization, invited_by: @user, email: "dash-expired@example.com")
+      .update_columns(expires_at: 1.day.ago)
+    assert_equal 1, get_started["pending_invitations"], "expired invitations don't count"
 
-    link = OrganizationJoinLink.create!(organization: @organization, created_by: @user)
-    assert_equal true, get_started["invite_team"], "invite link"
+    invitation.update!(accepted_at: Time.current)
+    OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+    assert_equal true, get_started["invite_team"], "the invitee joined"
+    assert_equal 0, get_started["pending_invitations"]
+  end
 
-    link.update_columns(revoked_at: Time.current)
-    assert_equal false, get_started["invite_team"], "revoked links don't count"
+  test "set up email shows only without SMTP, and stays, ticked, once it is set up" do
+    assert_nil get_started["set_up_email"], "mail configured from the start: not in the list"
+    assert_not @organization.get_started_steps.exists?(step: "set_up_email")
+
+    ApplicationMailer.stub(:configured?, false) do
+      assert_equal false, get_started["set_up_email"]
+    end
+    assert_nil @organization.get_started_steps.find_by!(step: "set_up_email").completed_at
+
+    freeze_time do
+      assert_equal true, get_started["set_up_email"]
+      assert_equal Time.current, @organization.get_started_steps.find_by!(step: "set_up_email").completed_at
+    end
+  end
+
+  test "set up email is never shown to members" do
+    OrganizationMembership.find_by(user: @user, organization: @organization).update!(role: "member")
+
+    ApplicationMailer.stub(:configured?, false) { assert_nil get_started }
+  end
+
+  test "turn on notifications is done once the owner has a push subscription" do
+    assert_equal false, get_started["notifications"]
+
+    PushSubscription.create!(user: @other, endpoint: "https://push.example.com/other", p256dh: "key", auth: "auth")
+    assert_equal false, get_started["notifications"], "someone else's subscription"
+
+    PushSubscription.create!(user: @user, endpoint: "https://push.example.com/owner", p256dh: "key", auth: "auth")
+    assert_equal true, get_started["notifications"]
+  end
+
+  test "each step is recorded when first shown, with the time its outcome happened" do
+    solo_owner!
+    get_started
+    steps = @organization.get_started_steps.order(:step).pluck(:step, :completed_at).to_h
+    assert_equal %w[create_channel invite_team notifications organization_icon send_message], steps.keys
+    assert steps.values.all?(&:nil?)
+
+    joined_at = 2.days.ago.change(usec: 0)
+    membership = OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+    membership.update_columns(created_at: joined_at)
+    message = Message.create!(user: @user, channel: @organization.channels.find_by!(name: "General"), content: "<div>Hi</div>")
+    get_started
+
+    recorded = @organization.get_started_steps.pluck(:step, :completed_at).to_h
+    assert_equal joined_at, recorded["invite_team"]
+    assert_equal message.created_at.change(usec: 0), recorded["send_message"].change(usec: 0)
+    assert_nil recorded["create_channel"]
+
+    assert_no_difference -> { OrganizationGetStartedStep.count } do
+      get_started
+    end
   end
 
   test "create a channel is done once there is more than General, DMs aside" do
@@ -250,7 +308,9 @@ class DashboardTest < ActionDispatch::IntegrationTest
     create_channel("dash-new")
     @organization.icon.attach(fixture_file_upload("avatar.png", "image/png"))
     Message.create!(user: @user, channel: @channel, content: "<div>Hello</div>")
+    assert_equal false, get_started["notifications"], "until notifications are on"
 
+    PushSubscription.create!(user: @user, endpoint: "https://push.example.com/owner", p256dh: "key", auth: "auth")
     assert_nil get_started
   end
 

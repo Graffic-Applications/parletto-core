@@ -248,6 +248,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_153000) do
     t.index ["user_id", "keyword"], name: "index_notification_keywords_on_user_id_and_keyword", unique: true
   end
 
+  create_table "organization_get_started_steps", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.string "step", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.index ["organization_id", "step"], name: "index_organization_get_started_steps_on_organization_and_step", unique: true
+  end
+
   create_table "organization_invitations", force: :cascade do |t|
     t.datetime "accepted_at"
     t.json "channel_ids", default: [], null: false
@@ -556,6 +564,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_153000) do
   add_foreign_key "native_push_devices", "sessions", on_delete: :nullify
   add_foreign_key "native_push_devices", "users"
   add_foreign_key "notification_keywords", "users"
+  add_foreign_key "organization_get_started_steps", "organizations"
   add_foreign_key "organization_invitations", "organizations"
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
   add_foreign_key "organization_join_links", "organizations"

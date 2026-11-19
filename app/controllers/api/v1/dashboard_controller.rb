@@ -62,24 +62,49 @@ module Api
         { text: text, unseen: current_organization.welcome_message_for(membership).present? }
       end
 
-      # The owner's "Get started" checklist, each step ticked from the
-      # organization's real state. Nil for members, once dismissed, or once every step is done.
+      # The owner's "Get started" checklist, each step ticked from a real
+      # outcome, and recorded in OrganizationGetStartedStep. Nil for members,
+      # once dismissed, or once every step is done.
+      #
+      # set_up_email is only in the list while the server has no SMTP (the
+      # same check as parletto:doctor), and stays, ticked, once SMTP is set up;
+      # a server that always had mail (pro) never shows it. notifications is
+      # whether the owner has a push subscription on any device: the card
+      # ticks it from this browser's own subscription.
       def get_started
         membership = current_user.organization_membership_for(current_organization)
         return unless membership&.owner? && membership.get_started_dismissed_at.nil?
 
-        channels = current_organization.channels.non_direct
-        steps = {
-          invite_team: current_organization.organization_memberships.where.not(user_id: current_user.id).exists? ||
-            current_organization.pending_invitations.exists? ||
-            current_organization.join_links.usable.exists?,
-          create_channel: channels.count > 1,
-          organization_icon: current_organization.icon.attached?,
-          send_message: Message.where(user: current_user, channel_id: current_organization.channels.select(:id)).exists?
-        }
-        return if steps.values.all?
+        completed_at = get_started_completed_at
+        OrganizationGetStartedStep.record(current_organization, completed_at)
+        return if completed_at.values.all?
 
-        steps.merge(channel_id: member_channels.non_direct.order(:id).pick(:id))
+        steps = completed_at.transform_values(&:present?)
+        steps.merge(
+          set_up_email: steps[:set_up_email], # null: not in the list
+          pending_invitations: current_organization.pending_invitations.count,
+          channel_id: member_channels.non_direct.order(:id).pick(:id)
+        )
+      end
+
+      # When each step's outcome happened, nil while it is open
+      def get_started_completed_at
+        mail_configured = ApplicationMailer.configured?
+        email_step = current_organization.get_started_steps.find_by(step: "set_up_email")
+        channel_ids = current_organization.channels.select(:id)
+
+        {
+          # Someone else joined: an accepted invitation or an invite link
+          invite_team: current_organization.organization_memberships.where.not(user_id: current_user.id).minimum(:created_at),
+          set_up_email: (email_step&.completed_at || Time.current if mail_configured),
+          # General comes with the organization: the next one is the owner's
+          create_channel: current_organization.channels.non_direct.order(:created_at, :id).offset(1).pick(:created_at),
+          send_message: Message.where(user: current_user, channel_id: channel_ids).minimum(:created_at),
+          notifications: current_user.push_subscriptions.minimum(:created_at),
+          organization_icon: current_organization.icon.attachment&.created_at
+        }.tap do |steps|
+          steps.delete(:set_up_email) if mail_configured && email_step.nil?
+        end
       end
 
       def member_channels

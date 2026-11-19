@@ -131,9 +131,12 @@ describe("ChannelsIndexPage dashboard", () => {
 
   const getStarted = {
     invite_team: true,
+    pending_invitations: 0,
+    set_up_email: null,
     create_channel: false,
-    organization_icon: false,
     send_message: false,
+    notifications: false,
+    organization_icon: false,
     channel_id: 9,
   };
 
