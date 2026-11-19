@@ -73,9 +73,12 @@ namespace :parletto do
       organization = Organization.find_by(slug: args[:org_slug])
       abort "No organization with slug #{args[:org_slug]}." unless organization
 
+      import = SlackImport.new(organization: organization, path: args[:path], dry_run: ENV["DRY_RUN"] == "1")
       begin
-        import = SlackImport.new(organization: organization, path: args[:path], dry_run: ENV["DRY_RUN"] == "1").run
+        import.run
       rescue SlackImport::Error => e
+        # What it committed before the error stays, created accounts included
+        puts import.summary if import.saved_anything?
         abort e.message
       end
 

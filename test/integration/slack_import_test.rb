@@ -344,7 +344,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_nil existing.reload.archived_at
   end
 
-  # A channel Parletto rejects partway, after its first accounts were made
+  # A channel Parletto rejects partway, after its first messages were committed
   class FailingImport < SlackImport
     def import_messages(channel, entries)
       super
@@ -352,7 +352,15 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a channel that fails is rolled back on its own and the import goes on, with accounts first made there made again" do
+  # Before its first message is committed
+  class FailingSetupImport < SlackImport
+    def add_channel_members(channel, slack_ids)
+      super
+      raise ActiveRecord::RecordInvalid if channel.name == "broken"
+    end
+  end
+
+  def with_broken_channel
     with_export do |dir|
       channels = JSON.parse(File.read("#{dir}/channels.json"))
       channels.unshift(channels.first.merge("id" => "C003", "name" => "broken", "is_archived" => false))
@@ -362,8 +370,13 @@ class SlackImportTest < ActionDispatch::IntegrationTest
         { type: "message", ts: "1", user: "U003", text: "ok" },
         { type: "message", ts: "2", user: "U999", text: "who" }
       ]))
+      yield dir
+    end
+  end
 
-      result = FailingImport.new(organization: @organization, path: dir).run
+  test "a channel that can't be created is rolled back on its own and the import goes on, with accounts first made there made again" do
+    with_broken_channel do |dir|
+      result = FailingSetupImport.new(organization: @organization, path: dir).run
 
       assert_equal 13, channel.messages.count
       assert_equal "Record invalid", result.channel_errors["broken"]
@@ -374,6 +387,22 @@ class SlackImportTest < ActionDispatch::IntegrationTest
       assert archived("U003").persisted?
       assert_equal 3, result.archived_created
       assert_equal "Slack import", message_with_ts("1709380800.001100").user.name
+    end
+  end
+
+  test "a channel that fails partway keeps the messages it committed, read, and the import goes on" do
+    with_broken_channel do |dir|
+      result = FailingImport.new(organization: @organization, path: dir).run
+
+      assert_equal 13, channel.messages.count
+      assert_equal 2, channel("broken").messages.count
+      assert_equal "Record invalid", result.channel_errors["broken"]
+      assert_includes result.summary,
+                      "Channel #broken stopped partway, with 2 of its messages saved: Record invalid. Run the import again to add the rest."
+      assert_includes result.summary, "Channels: 3 created, 0 already imported"
+      assert_includes result.summary, "Messages: 17 imported"
+      assert_equal 0, channel("broken").channel_memberships.where.not(unread_count: 0).count
+      assert_equal 3, result.archived_created
     end
   end
 
