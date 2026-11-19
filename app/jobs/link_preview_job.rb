@@ -3,6 +3,8 @@
 # NotificationsChannel ("link_preview" event).
 # Runs after a message is created or edited. An edit that removes the link
 # removes the preview; an edit that keeps the same link does not re-fetch.
+# The page image is re-hosted as a thumbnail (LinkPreviewThumbnail) before
+# the preview is broadcast.
 class LinkPreviewJob < ApplicationJob
   queue_as :default
 
@@ -33,6 +35,7 @@ class LinkPreviewJob < ApplicationJob
 
     preview = existing || message.build_link_preview
     preview.update!(attributes.merge(fetched_at: Time.current))
+    LinkPreviewThumbnail.attach(preview)
     broadcast(message, preview)
   rescue ActiveRecord::RecordNotUnique
     # Another run for this message saved its preview first and broadcast it.

@@ -242,7 +242,7 @@ module Api
           .where(channel_id: visible_channel_ids)
           .where.not(user_id: current_bot.user_id)
           .with_rich_text_content
-          .includes(:link_preview, :mentions, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
+          .includes(:mentions, link_preview: { thumbnail_attachment: :blob }, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ], rich_text_content: { embeds_attachments: :blob })
       end
 

@@ -96,6 +96,59 @@ describe("link previews", () => {
       expect(link.textContent).toContain("About things");
     });
 
+    const thumbnail = () =>
+      container.querySelector<HTMLImageElement>('[data-testid="link-preview-thumbnail"]');
+
+    it("shows the same-origin thumbnail, never the page's own image", () => {
+      render(
+        <LinkPreviewCard
+          preview={{ ...preview, thumbnail_url: "/uploads/organizations/1/icons/link-preview-abc" }}
+        />
+      );
+
+      const img = thumbnail()!;
+      expect(img.getAttribute("src")).toBe("/uploads/organizations/1/icons/link-preview-abc");
+      expect(img.getAttribute("alt")).toBe("");
+      expect(img.className).toContain("object-cover");
+      expect(container.innerHTML).not.toContain(preview.image_url);
+    });
+
+    it("shows no image without a thumbnail, even when the page has one", () => {
+      render(<LinkPreviewCard preview={preview} />);
+
+      expect(card()).not.toBeNull();
+      expect(container.querySelector("img")).toBeNull();
+    });
+
+    it("shows a thumbnail from the assets CDN but not from other schemes", () => {
+      render(
+        <LinkPreviewCard
+          preview={{ ...preview, thumbnail_url: "https://assets.example.com/1/icons/link-preview-abc" }}
+        />
+      );
+      expect(thumbnail()).not.toBeNull();
+
+      for (const url of ["javascript:alert(1)", "//evil.example/x.png", "data:image/png;base64,AAAA"]) {
+        render(<LinkPreviewCard preview={{ ...preview, thumbnail_url: url }} />);
+        expect(thumbnail()).toBeNull();
+      }
+    });
+
+    it("drops the thumbnail when it fails to load and keeps the card", () => {
+      render(
+        <LinkPreviewCard
+          preview={{ ...preview, thumbnail_url: "/uploads/organizations/1/icons/link-preview-abc" }}
+        />
+      );
+
+      act(() => {
+        thumbnail()!.dispatchEvent(new Event("error"));
+      });
+
+      expect(thumbnail()).toBeNull();
+      expect(card()).not.toBeNull();
+    });
+
     it("renders nothing for a non-http URL", () => {
       render(<LinkPreviewCard preview={{ ...preview, url: "javascript:alert(1)" }} />);
       expect(card()).toBeNull();
@@ -117,6 +170,19 @@ describe("link previews", () => {
       mockUser.current = { show_link_previews: false };
       render(<Message message={message} />);
       expect(card()).toBeNull();
+    });
+
+    it("hides the thumbnail with the preview when link previews are off", () => {
+      const withThumbnail = {
+        ...message,
+        link_preview: { ...preview, thumbnail_url: "/uploads/organizations/1/icons/link-preview-abc" },
+      };
+      render(<Message message={withThumbnail} />);
+      expect(container.querySelector('[data-testid="link-preview-thumbnail"]')).not.toBeNull();
+
+      mockUser.current = { show_link_previews: false };
+      render(<Message message={{ ...withThumbnail }} />);
+      expect(container.querySelector('[data-testid="link-preview-thumbnail"]')).toBeNull();
     });
 
     it("hides the preview of a deleted message", () => {

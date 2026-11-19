@@ -27,6 +27,24 @@ class LinkPreviewTest < ActiveSupport::TestCase
     assert_nil LinkPreview.first_url_in(html)
   end
 
+  test "as_client_json has the same-origin thumbnail URL, or nil without one" do
+    @created_objects = []
+    @user = create_user("link-preview-json@example.com", "Json")
+    @organization = create_organization("Link Preview Json Org")
+    channel = create_channel("json")
+    message = Message.create!(user: @user, channel: channel, content: "<div>https://example.com/</div>")
+    preview = message.create_link_preview!(url: "https://example.com/", title: "Example",
+      image_url: "https://cdn.example.com/cover.png", fetched_at: Time.current)
+
+    assert_nil preview.as_client_json[:thumbnail_url]
+
+    preview.thumbnail.attach(io: StringIO.new(+"webp"), filename: "thumbnail.webp", content_type: "image/webp",
+      key: "organizations/#{channel.organization_id}/icons/link-preview-abc")
+
+    assert_equal "/uploads/organizations/#{channel.organization_id}/icons/link-preview-abc",
+      preview.as_client_json[:thumbnail_url]
+  end
+
   test "first_url_in returns nil for blank content" do
     assert_nil LinkPreview.first_url_in("")
     assert_nil LinkPreview.first_url_in("<div>no links</div>")
