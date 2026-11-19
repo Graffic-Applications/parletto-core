@@ -170,6 +170,25 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert result.dry_run?
     assert result.summary.start_with?("Dry run: nothing was saved. A real run would do this:\nUsers: 1 created, 1 reused")
     assert_includes result.summary, "Messages: 15 imported (3 of them thread replies), 0 already imported"
+    assert_equal import.summary, result.summary.lines.drop(1).join
+  end
+
+  test "with SQLite a dry run writes to a copy of the database, so it keeps nobody from writing" do
+    skip "PostgreSQL lets others write during the dry run's transaction" unless ActiveRecord::Base.connection.adapter_name == "SQLite"
+
+    database = ActiveRecord::Base.connection.raw_connection.filename("main")
+    written = Set.new
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      written << payload[:connection].raw_connection.filename("main") if payload[:sql].start_with?("INSERT")
+    end
+    result = import(dry_run: true)
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+
+    assert_includes result.summary, "Messages: 15 imported (3 of them thread replies), 0 already imported"
+    assert_equal 1, written.size
+    assert_not_equal database, written.first
+    assert_not File.exist?(written.first), "the copy is deleted afterwards"
+    assert_nil ActiveRecord::Base.connection_handler.retrieve_connection_pool("ActiveRecord::Base", shard: SlackImport::DRY_RUN_SHARD)
   end
 
   test "an existing user is matched by email and made a member; new users can't be told a password" do

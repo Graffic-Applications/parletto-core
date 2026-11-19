@@ -29,8 +29,10 @@
 # adds the rest without doubles (import_ref). A channel Parletto can't create
 # is rolled back on its own; one that fails partway keeps what it committed.
 # Both are named in the summary and the import goes on. A dry run does it all
-# in one transaction and rolls it back at the end. Nothing is written to disk
-# but the temporary folder a zip is unzipped into.
+# in one transaction and rolls it back at the end; with SQLite, on a copy of
+# the database in a temporary folder, so that its transaction keeps nobody
+# from writing (PCORE-513). Nothing else is written to disk but the temporary
+# folder a zip is unzipped into.
 #
 # Messages are created directly rather than through MessageCreationService, so
 # nobody is notified and no link previews are fetched. Mentions of people still
@@ -107,6 +109,9 @@ class SlackImport
   # The pause after each commit, so that someone waiting for SQLite's write
   # lock (they retry every millisecond) gets it before the next batch does
   BATCH_PAUSE = 0.01
+  # The connection a dry run on SQLite uses, to its copy of the database, and
+  # the name of its database config
+  DRY_RUN_SHARD = :slack_import_dry_run
 
   # What import_messages keeps of a message for the replies after it
   Imported = Struct.new(:id, :root, :user_id)
@@ -151,9 +156,11 @@ class SlackImport
       count_private_conversations
       count_unlisted_folders(slack_channels)
       if @dry_run
-        ActiveRecord::Base.transaction do
-          import(slack_users, slack_channels)
-          raise ActiveRecord::Rollback
+        on_scratch_copy do
+          ActiveRecord::Base.transaction do
+            import(slack_users, slack_channels)
+            raise ActiveRecord::Rollback
+          end
         end
       else
         import(slack_users, slack_channels)
@@ -499,6 +506,32 @@ class SlackImport
 
     write { mark_read(channel) }
     @channels_stopped[name] = @messages - messages_before
+  end
+
+  # Runs the block on a copy of the database when it is SQLite. A transaction
+  # there holds the one write lock until it ends, and a dry run's lasts as long
+  # as the import: minutes, in which nobody could send a message. The copy is
+  # made by a connection of its own, which sees only what is committed (in
+  # tests, the fixtures). PostgreSQL lets others write meanwhile.
+  def on_scratch_copy
+    db_config = ActiveRecord::Base.connection_db_config
+    database = ActiveRecord::Base.with_connection { |connection| connection.raw_connection.filename("main") } if db_config.adapter == "sqlite3"
+    return yield if database.blank?
+
+    Dir.mktmpdir("parletto-slack-dry-run") do |dir|
+      copy = File.join(dir, "copy.sqlite3")
+      SQLite3::Database.new(database, readonly: true) { |db| db.execute("VACUUM INTO ?", [ copy ]) }
+      copy_config = ActiveRecord::DatabaseConfigurations::HashConfig.new(
+        db_config.env_name, DRY_RUN_SHARD.to_s, db_config.configuration_hash.merge(database: copy)
+      )
+      handler = ActiveRecord::Base.connection_handler
+      handler.establish_connection(copy_config, owner_name: ActiveRecord::Base, shard: DRY_RUN_SHARD)
+      begin
+        ActiveRecord::Base.connected_to(shard: DRY_RUN_SHARD) { yield }
+      ensure
+        handler.remove_connection_pool(ActiveRecord::Base.name, role: ActiveRecord.writing_role, shard: DRY_RUN_SHARD)
+      end
+    end
   end
 
   # Runs the block in a transaction of its own; in a dry run, in a savepoint
