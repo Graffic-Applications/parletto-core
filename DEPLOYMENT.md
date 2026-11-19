@@ -22,7 +22,7 @@ This guide is from `main`. Sections marked **Since v0.1.3** describe features th
 
 - **Minimum**: 1 GB RAM, 1 CPU core, 10 GB disk
 - **Recommended**: 2 GB RAM, 2 CPU cores, 20 GB disk
-- Any Linux host that runs Docker. Ports 80 and 443 must be reachable if Thruster handles TLS.
+- Any Linux host that runs Docker ([Prepare a server](README.md#prepare-a-server) installs it on Ubuntu). Ports 80 and 443 must be reachable if Thruster handles TLS. Docker's rules for published ports take precedence over `ufw`, so close ports you don't want public in your cloud provider's firewall, or publish them on `127.0.0.1` only.
 
 For how many people and messages one server holds, what slows down first and what to do then, see [docs/sizing.md](docs/sizing.md).
 
@@ -184,17 +184,27 @@ services:
   web:
     ports:
       - "443:443"
-    volumes:
-      - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
+    # With TLS_DOMAIN set, check the app directly (see below).
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
+    # Only once production.yml.enc exists (step 4):
+    # volumes:
+    #   - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
 ```
+
+Keep the `volumes:` lines commented out until the file exists. If you mount a path that doesn't exist, Docker creates an empty directory with that name, owned by root, mounts it, and the app starts without credentials. The later `cp` of the real file into place then fails, and only `sudo rmdir production.yml.enc` clears the way.
+
+The `healthcheck:` lines are needed with `TLS_DOMAIN`. Thruster then serves only that domain, and the healthcheck in `docker-compose.yml` asks for `http://localhost/up`, which Thruster answers with `421 Misdirected Request`. The container then shows as `unhealthy` forever, and `bin/restore`, which waits for a healthy app, restores the data but ends with `container ... is unhealthy` and exits 1. The override checks Puma inside the container instead, which answers `/up` without HTTPS. Behind your own TLS proxy, without `TLS_DOMAIN`, you can leave these lines out.
 
 For a server:
 
-1. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
-2. Set `PARLETTO_PORT=80` in `.env` and publish `"443:443"` in `docker-compose.override.yml`, as above. Or keep the port and put your own TLS proxy in front.
-3. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Since v0.1.3; on v0.1.2 and earlier, put SMTP in the credentials as in step 4.
-4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), mount `production.yml.enc` in `docker-compose.override.yml` as above, and set `RAILS_MASTER_KEY` in `.env`. Leave the mount out until the file exists.
-5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
+1. Point a DNS `A` record (and `AAAA` for IPv6) for your domain at the server. Open ports 80 and 443 in the server's firewall, and in your cloud provider's firewall if it has one, plus 22 for SSH. Thruster asks Let's Encrypt for the certificate when the first HTTPS request arrives, and Let's Encrypt checks the domain through those ports. Until DNS points at the server, HTTPS fails, and `docker compose logs web` shows `TLS handshake error` lines with `acme/autocert`.
+2. In `.env`, delete `DISABLE_SSL=true` and set `TLS_DOMAIN` and `ACTION_MAILER_HOST` to your domain.
+3. Set `PARLETTO_PORT=80` in `.env`, replacing any `PARLETTO_PORT` from a trial, and create `docker-compose.override.yml` as above. Or keep the port and put your own TLS proxy in front.
+4. Run `docker compose up -d` and open `https://` with your domain. The first request takes a few seconds while the certificate is issued. A session from the plain-HTTP trial doesn't carry over, so sign in again.
+5. For SMTP, uncomment and fill in the `SMTP_*` lines in `.env` (see [Email](#email-smtp)). Since v0.1.3; on v0.1.2 and earlier, put SMTP in the credentials as in step 6.
+6. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials). Copy `production.yml.enc` next to `docker-compose.yml`, uncomment the mount in `docker-compose.override.yml`, and set `RAILS_MASTER_KEY` in `.env` to the contents of `production.key`.
+7. Set up the admin account if you haven't yet, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
 
 To upgrade, follow [UPGRADING.md](UPGRADING.md): back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. It also covers what to check in the logs, pinning a version, how to roll back and what each version changes.
 
