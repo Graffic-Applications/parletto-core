@@ -191,6 +191,7 @@ manifest = {
   read_points: { alice_town_square_last_read_at: alice_town.reload.last_read_at.iso8601(6),
                  alice_thread_last_read_at: participation.reload.last_read_at.iso8601(6) },
   push_endpoint: features.include?("push_subscriptions") ? push_endpoint : nil,
+  migrations: connection.select_values("SELECT version FROM schema_migrations").map(&:to_s).sort,
   counts: counts
 }
 File.write(manifest_path, JSON.pretty_generate(manifest))

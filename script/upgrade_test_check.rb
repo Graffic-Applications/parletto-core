@@ -4,7 +4,10 @@
 # also serves it on UPGRADE_TEST_URL:
 #
 #   UPGRADE_TEST_MANIFEST=/tmp/x/manifest.json UPGRADE_TEST_URL=http://127.0.0.1:4123 \
-#     bin/rails runner /path/to/script/upgrade_test_check.rb
+#     UPGRADE_TEST_FROM=v0.1.2 bin/rails runner /path/to/script/upgrade_test_check.rb
+#
+# UPGRADE_TEST_FROM (the release seeded) is optional: from v0.1.1 or v0.1.2 it
+# also checks the migration count UPGRADING.md and CHANGELOG.md give.
 #
 # Prints one line per check (PASS/FAIL) and exits non-zero if any failed.
 
@@ -135,7 +138,24 @@ check "every migration in db/migrate applied" do
   expect!(missing.empty?, "not applied: #{missing.sort.join(", ")}")
   expect!(applied.include?("20261119213000") && connection.column_exists?(:organization_invitations, :emailed),
     "20261119213000 add_emailed_to_organization_invitations is not in")
-  "#{files.size} migrations, newest #{files.max}"
+  ran = (files - manifest.fetch("migrations", files)).size
+  "#{files.size} migrations, #{ran} ran in this upgrade, newest #{files.max}"
+end
+
+# The count that UPGRADING.md and CHANGELOG.md give for v0.1.2 -> v0.1.3
+# (v0.1.1 has the same migrations as v0.1.2)
+check "UPGRADING.md and CHANGELOG.md give the right migration count" do
+  next "not upgrading from v0.1.1 or v0.1.2" unless %w[v0.1.1 v0.1.2].include?(ENV["UPGRADE_TEST_FROM"])
+
+  files = Dir[Rails.root.join("db/migrate/*.rb")].map { |path| File.basename(path)[/\A\d+/] }
+  ran = (files - manifest.fetch("migrations")).size
+  documented = {
+    "UPGRADING.md" => File.read(Rails.root.join("UPGRADING.md"))[/It has (\d+) new migrations/, 1],
+    "CHANGELOG.md" => File.read(Rails.root.join("CHANGELOG.md"))[/(\d+) migrations run on the first boot/, 1]
+  }
+  wrong = documented.reject { |_, count| count.to_i == ran }
+  expect!(wrong.empty?, "#{ran} migrations ran, but #{wrong.map { |file, count| "#{file} says #{count.inspect}" }.join(" and ")}")
+  "#{ran}"
 end
 
 check "duplicate channel name renamed, not lost" do
