@@ -203,7 +203,11 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Pin className="w-4 h-4" />
             <span className="hidden sm:inline">Pinned</span>
-            <span data-testid="pinned-count">{pinnedCount}</span>
+            {/* No count without pins: on a phone the label is hidden, so a 0
+                would sit next to the pin like an unread badge */}
+            {pinnedCount > 0 && (
+              <span data-testid="pinned-count">{pinnedCount}</span>
+            )}
           </button>
         )}
         <Dropdown
