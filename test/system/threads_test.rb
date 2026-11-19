@@ -137,7 +137,7 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     visit organization_organization_home_path(@organization)
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
-    within(threads_link) { assert_no_selector "[data-threads-dot]" }
+    within(threads_link) { assert_no_selector "[data-threads-count]" }
 
     threads_link.click
     assert_current_path organization_organization_threads_path(@organization)
@@ -156,7 +156,7 @@ class ThreadsSystemTest < ApplicationSystemTestCase
       assert_text "Threads Replier"
     end
     within(threads_link) do
-      assert_selector "[data-threads-dot]", visible: :all
+      assert_selector "[data-threads-count]", text: "1"
       assert_selector "[data-sidebar-unread]"
     end
 
@@ -164,7 +164,7 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_thread_path(@organization, @channel, @root.id,
       message: new_reply.id)
     assert_selector "[data-message-id='#{new_reply.id}']", text: "Thanks, ping me when done"
-    within(threads_link) { assert_no_selector "[data-threads-dot]", visible: :all }
+    within(threads_link) { assert_no_selector "[data-threads-count]", visible: :all }
     assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
 
     threads_link.click

@@ -115,44 +115,62 @@ describe("sidebar Threads entry", () => {
     await settle();
   };
 
-  it("comes after Drafts, opens the Threads page and shows a dot for new replies", async () => {
+  it("comes after Drafts, opens the Threads page and counts the threads with new replies", async () => {
     unread.mockResolvedValue({ unread_threads: 2 });
     await render();
 
     const order = labels();
     expect(order.indexOf("Drafts")).toBeLessThan(order.findIndex((l) => l?.startsWith("Threads")));
     expect(threads().getAttribute("href")).toBe("/organizations/7/threads");
-    expect(threads().querySelector("[data-threads-dot]")?.textContent).toBe(" (new replies)");
+    expect(threads().querySelector("[data-threads-count]")?.textContent).toBe(
+      "2 threads with new replies"
+    );
     expect(threads().querySelector("[data-sidebar-unread]")?.textContent).toBe("Threads");
   });
 
-  it("counts the new replies that mention the user instead of the dot", async () => {
+  it("reads one thread in the singular and caps the count at 99+", async () => {
+    unread.mockResolvedValue({ unread_threads: 1 });
+    await render();
+    expect(threads().querySelector("[data-threads-count]")?.textContent).toBe(
+      "1 thread with new replies"
+    );
+
+    unread.mockResolvedValue({ unread_threads: 120 });
+    await cable({ type: "thread_reply", root_message_id: 9, channel_id: 3 });
+    expect(threads().querySelector("[data-threads-count]")?.textContent).toBe(
+      "99+ threads with new replies"
+    );
+  });
+
+  it("counts the new replies that mention the user instead of the threads", async () => {
     unread.mockResolvedValue({ unread_threads: 2, unread_mentions: 3 });
     await render();
 
     expect(threads().querySelector("[data-sidebar-unread]")).not.toBeNull();
-    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+    expect(threads().querySelector("[data-threads-count]")).toBeNull();
     expect(threads().querySelector("[data-threads-mentions]")?.textContent).toBe(
       "3 new replies mention you"
     );
   });
 
-  it("is not bold without new replies", async () => {
+  it("is not bold and shows no 0 badge without new replies", async () => {
     unread.mockResolvedValue({ unread_threads: 0, unread_mentions: 0 });
     await render();
 
     expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
     expect(threads().querySelector("[data-threads-mentions]")).toBeNull();
+    expect(threads().querySelector("[data-threads-count]")).toBeNull();
+    expect(threads().textContent).toBe("Threads");
   });
 
-  it("refetches on thread activity from the cable, and drops the dot once read", async () => {
+  it("refetches on thread activity from the cable, and drops the count once read", async () => {
     unread.mockResolvedValue({ unread_threads: 0 });
     await render();
-    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+    expect(threads().querySelector("[data-threads-count]")).toBeNull();
 
     unread.mockResolvedValue({ unread_threads: 1 });
     await cable({ type: "thread_reply", root_message_id: 9, channel_id: 3 });
-    expect(threads().querySelector("[data-threads-dot]")).not.toBeNull();
+    expect(threads().querySelector("[data-threads-count]")).not.toBeNull();
 
     // Unrelated messages don't refetch
     const calls = unread.mock.calls.length;
@@ -161,7 +179,7 @@ describe("sidebar Threads entry", () => {
 
     unread.mockResolvedValue({ unread_threads: 0 });
     await cable({ type: "thread_unread_counts", root_message_id: 9, unread_count: 0 });
-    expect(threads().querySelector("[data-threads-dot]")).toBeNull();
+    expect(threads().querySelector("[data-threads-count]")).toBeNull();
     expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
   });
 });
