@@ -1,0 +1,26 @@
+#!/usr/bin/env ruby
+# Writes the iOS launch screens listed in app/helpers/startup_images_helper.rb:
+# the seal (public/android-chrome-512x512.png, the manifest icon) centred on the
+# light or dark app background, one PNG per device, orientation and scheme, into
+# app/assets/images/startup/. Needs ImageMagick 7 (`brew install imagemagick`).
+#
+# Usage: bin/generate-startup-images
+require "fileutils"
+require_relative "../app/helpers/startup_images_helper"
+
+root = File.expand_path("..", __dir__)
+seal = File.join(root, "public/android-chrome-512x512.png")
+out = File.join(root, "app/assets/images")
+
+FileUtils.rm_rf(File.join(out, "startup"))
+FileUtils.mkdir_p(File.join(out, "startup"))
+
+StartupImagesHelper.images.each do |image|
+  width, height = image.pixel_size
+  seal_px = StartupImagesHelper::SEAL_SIZE * image.ratio
+  path = File.join(out, image.filename)
+  system("magick", "-size", "#{width}x#{height}", "xc:#{StartupImagesHelper::BACKGROUNDS.fetch(image.scheme)}",
+    "(", seal, "-resize", "#{seal_px}x#{seal_px}", ")", "-gravity", "center", "-composite",
+    "-strip", "-colors", "256", "-define", "png:compression-level=9", "PNG8:#{path}", exception: true)
+  puts path.delete_prefix("#{root}/")
+end
