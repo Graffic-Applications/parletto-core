@@ -72,6 +72,13 @@ RUN test -x node_modules/.bin/vite || { echo "node_modules/.bin/vite is missing;
 # from SECRET_KEY_BASE_DUMMY. Keep tmp/cache/bootsnap: it halves boot time.
 RUN rm -rf node_modules tmp/cache/vite tmp/local_secret.txt
 
+# Record what built this image for Settings and parletto:doctor (Parletto.build_info).
+# .git is not in the build context, so the commit comes in as a build arg:
+# docker-compose.yml passes PARLETTO_REVISION from the environment. Last, so a
+# new commit only reruns this step.
+ARG PARLETTO_REVISION=""
+RUN printf 'revision=%s\nnode=%s\n' "$PARLETTO_REVISION" "$(node --version)" > BUILD_INFO
+
 
 
 # Final stage for app image

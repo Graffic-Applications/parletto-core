@@ -64,7 +64,8 @@
   <body
     class="h-screen supports-[height:100dvh]:h-dvh overflow-hidden p-safe bg-white"
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
-    data-parletto-version="<%= Parletto.version %>"
+    data-parletto-version="<%= Parletto.full_version %>"
+    data-report-problem-url="<%= Parletto.report_problem_url %>"
     data-signup-invite-only="<%= SignupPolicy.invitation_required? ? "true" : "false" %>"
     <% if @first_run %>
     data-first-run="true"

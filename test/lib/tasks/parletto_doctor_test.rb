@@ -63,17 +63,54 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     file&.unlink
   end
 
-  test "Version shows the plain release number on a release build" do
+  test "the header names the release on a release build" do
     Parletto.stub(:version, Parletto::VERSION) do
-      assert_equal "Parletto #{Parletto::VERSION}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.", line(doctor, "Version").message
+      Parletto.stub(:revision, "9f9baa1") do
+        assert_equal "Parletto #{Parletto::VERSION} (9f9baa1)", doctor.header.second
+      end
     end
   end
 
-  test "Version marks a build of main after the release" do
+  test "the header marks a build of main after the release" do
     Parletto.stub(:version, "#{Parletto::VERSION}+unreleased") do
-      assert_equal "Parletto #{Parletto::VERSION}+unreleased (#{Parletto::VERSION} plus unreleased changes), Ruby #{RUBY_VERSION}, Rails #{Rails.version}.",
-        line(doctor, "Version").message
+      Parletto.stub(:revision, nil) do
+        assert_equal "Parletto #{Parletto::VERSION}+unreleased: #{Parletto::VERSION} plus unreleased changes", doctor.header.second
+      end
     end
+  end
+
+  test "the header names the runtimes, the database, the architecture and the install method" do
+    d = doctor
+    d.define_singleton_method(:in_container?) { false }
+    Parletto.stub(:build_info, { "node" => "v20.19.2" }) do
+      database = if ActiveRecord::Base.connection.adapter_name.match?(/sqlite/i)
+        "SQLite #{ActiveRecord::Base.connection.select_value("SELECT sqlite_version()")}"
+      else
+        "PostgreSQL #{ActiveRecord::Base.connection.select_value("SHOW server_version")}"
+      end
+      assert_equal "Ruby #{RUBY_VERSION}, Rails #{Rails.version}, Node v20.19.2 (build), #{database}", d.header.third
+    end
+    assert_equal "#{Etc.uname[:machine]}, from source", d.header.fourth
+  end
+
+  test "the install method tells Compose, Kamal and docker run apart" do
+    assert_equal "Docker Compose", doctor(env: { "PARLETTO_INSTALL" => "compose" }).send(:install_method)
+    assert_equal "Kamal", doctor(env: { "KAMAL_CONTAINER_NAME" => "parletto-web-abc" }).send(:install_method)
+    in_docker = doctor(env: {})
+    in_docker.define_singleton_method(:in_container?) { true }
+    assert_equal "Docker (docker run)", in_docker.send(:install_method)
+  end
+
+  test "redacts email addresses by default and shows them with REDACT=0" do
+    out, = with_migration_context(MIGRATED) { run_task(doctor(env: SMTP_ENV.merge("SMTP_PASSWORD" => "hunter2-smtp"))) }
+
+    assert_match(/^OK    Mail +SMTP server smtp\.example\.net:587, sending from c\*\*\*@example\.net\.$/, out)
+    assert_not_includes out, "chat@example.net"
+    assert_not_includes out, "hunter2-smtp"
+    assert_match(/^Email addresses are redacted \(REDACT=0 shows them\)/, out)
+
+    out, = with_migration_context(MIGRATED) { run_task(doctor(env: SMTP_ENV.merge("REDACT" => "0"))) }
+    assert_match(/sending from chat@example\.net\.$/, out)
   end
 
   test "prints OK for every check and exits 0 on a healthy install" do
@@ -81,7 +118,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
 
     assert_nil error
     assert_match(/\AParletto doctor \(test\)\n/, out)
-    assert_match(/^OK    Version +Parletto #{Regexp.escape(Parletto.version)}.*, Ruby #{RUBY_VERSION}, Rails #{Regexp.escape(Rails.version)}\.$/, out)
+    assert_match(/^Parletto #{Regexp.escape(Parletto.full_version)}/, out)
     checks = %w[Credentials Host Mail HTTPS Push Uploads Disk\ space Migrations Jobs]
     # The doctor only checks database files and integrity on SQLite.
     checks += %w[Databases Integrity] if ActiveRecord::Base.connection.adapter_name.match?(/sqlite/i)

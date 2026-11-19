@@ -8,13 +8,20 @@ services:
     # build doesn't take over the tag another install on this host uses.
     image: ${PARLETTO_IMAGE:-ghcr.io/grafficmedia/parletto-core:latest}
     # In a checkout, `docker compose up --build` builds from source instead.
-    build: .
+    # PARLETTO_REVISION=$(git rev-parse --short HEAD) records the commit, which
+    # Settings and parletto:doctor show next to the version.
+    build:
+      context: .
+      args:
+        PARLETTO_REVISION: ${PARLETTO_REVISION:-}
     restart: unless-stopped
     env_file: .env
     environment:
       # Required: run the job runner and recurring tasks inside the web process
       # (poll closes, link previews, upload purges, session cleanup).
       SOLID_QUEUE_IN_PUMA: "true"
+      # parletto:doctor reports the install method from this.
+      PARLETTO_INSTALL: compose
     ports:
       # Thruster listens on port 80 inside the container (see Dockerfile EXPOSE).
       - "${PARLETTO_PORT:-3000}:80"

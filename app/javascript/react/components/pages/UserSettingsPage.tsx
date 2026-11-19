@@ -28,8 +28,10 @@ export const UserSettingsPage: React.FC = () => {
   // This matches the pattern used in Layout.tsx for channels
   const shouldShowContent = location.pathname !== "/user/settings";
 
-  // Parletto.version, rendered on <body> by the React layout.
+  // Parletto.full_version and Parletto.report_problem_url, rendered on
+  // <body> by the React layout.
   const version = document.body.dataset.parlettoVersion;
+  const reportProblemUrl = document.body.dataset.reportProblemUrl;
 
   const config: SidebarConfig = {
     navLabel: "Account settings",
@@ -103,8 +105,21 @@ export const UserSettingsPage: React.FC = () => {
             Logout
           </button>
         </form>
-        {version && (
-          <p className="py-2 text-xs text-gray-500">Parletto v{version}</p>
+        {(version || reportProblemUrl) && (
+          <p className="py-2 text-xs text-gray-500">
+            {version && <>Parletto v{version}</>}
+            {version && reportProblemUrl && " · "}
+            {reportProblemUrl && (
+              <a
+                href={reportProblemUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gray-500 underline hover:text-gray-900"
+              >
+                Report a problem
+              </a>
+            )}
+          </p>
         )}
       </>
     ),
