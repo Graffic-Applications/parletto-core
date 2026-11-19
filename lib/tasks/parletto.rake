@@ -34,7 +34,7 @@ namespace :parletto do
 
   # Read-only health check for self-hosters; all the work is in
   # Parletto::Doctor. Exits 1 when a check fails, 0 with only warnings.
-  desc "Check this install's configuration (credentials, host, mail, storage, database, jobs) and print OK, WARN or FAIL for each"
+  desc "Check this install's version and configuration (credentials, host, mail, storage, database, jobs) and print OK, WARN or FAIL for each (PARLETTO_UPDATE_CHECK=0 skips the release check)"
   task doctor: :environment do
     doctor = Parletto::Doctor.new
     puts doctor.report

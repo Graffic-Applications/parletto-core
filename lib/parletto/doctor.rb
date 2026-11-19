@@ -1,6 +1,8 @@
 require "fugit" # Solid Queue's schedule parser, otherwise loaded with SolidQueue::RecurringTask
 require "etc"
 require "socket"
+require "net/http"
+require "json"
 
 module Parletto
   # Health check for self-hosted installs, run by
@@ -8,14 +10,18 @@ module Parletto
   # databases or the storage volume and returns one line: OK, WARN or FAIL with
   # a sentence on how to fix it. Nothing here writes to the databases, the
   # credentials or storage, and nothing sends mail. The only network calls go
-  # to the R2/S3 bucket, only when one is configured, and in production a TCP
-  # connect to each push service (unless PARLETTO_DOCTOR_OFFLINE=1).
+  # to the R2/S3 bucket, only when one is configured, one GET of the latest
+  # release from the GitHub API (unless PARLETTO_UPDATE_CHECK=0), and in
+  # production a TCP connect to each push service. PARLETTO_DOCTOR_OFFLINE=1
+  # skips the last two. Nothing else in Parletto checks for updates.
   #
   # The report starts with a header naming the version, runtimes, database and
   # how Parletto is installed, so a pasted report is enough for a bug report.
   # Email addresses are redacted unless REDACT=0; no check prints a secret.
   class Doctor
     Result = Data.define(:status, :name, :message)
+    # Why the version check could not ask GitHub, shown in its OK line
+    UpdateCheckError = Class.new(StandardError)
 
     # Fugit schedule of one entry in config/recurring.yml, with the time zone
     # Solid Queue applies (SolidQueue::RecurringTask#parsed_schedule_with_time_zone).
@@ -44,6 +50,11 @@ module Parletto
       "Apple" => [ "web.push.apple.com", "Safari" ]
     }.freeze
     PUSH_CONNECT_TIMEOUT = 3 # seconds
+    # The newest published release. Anonymous, so while the repository is
+    # private GitHub answers 404 and the check says it could not check.
+    LATEST_RELEASE_URL = URI("https://api.github.com/repos/grafficmedia/parletto-core/releases/latest")
+    UPDATE_CHECK_TIMEOUT = 3 # seconds
+    RELEASE_TAG = /\Av?(\d+\.\d+\.\d+)\z/
 
     # Keeps the first character and the domain: c***@example.net
     EMAIL = /\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b/
@@ -59,7 +70,7 @@ module Parletto
     end
 
     def results
-      @results ||= %i[credentials host mail push storage database jobs].flat_map do |check|
+      @results ||= %i[version credentials host mail push storage database jobs].flat_map do |check|
         Array(send(:"check_#{check}"))
       rescue StandardError => e
         result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
@@ -136,6 +147,49 @@ module Parletto
 
     def in_container?
       File.exist?("/.dockerenv")
+    end
+
+    # Compares this version with the latest GitHub release. Never a FAIL: an
+    # older version is a WARN, and anything that keeps it from asking GitHub
+    # (a private repository's 404, a 403 rate limit, a timeout, no network) is
+    # an OK line saying it could not check.
+    def check_version
+      if @env["PARLETTO_UPDATE_CHECK"] == "0"
+        return result(:ok, "Version", "Not checked for a newer release (PARLETTO_UPDATE_CHECK=0).")
+      elsif @env["PARLETTO_DOCTOR_OFFLINE"] == "1"
+        return result(:ok, "Version", "Not checked for a newer release (PARLETTO_DOCTOR_OFFLINE=1).")
+      end
+
+      tag = latest_release_tag
+      latest = Gem::Version.new(tag[RELEASE_TAG, 1])
+      current = Gem::Version.new(Parletto::VERSION)
+      running = "This runs #{Parletto.full_version}"
+      if current < latest
+        result(:warn, "Version", "#{running}; the latest release is #{tag}. Read its CHANGELOG entry and upgrade as in UPGRADING.md (back up first).")
+      elsif current > latest
+        result(:ok, "Version", "#{running}, newer than the latest release (#{tag}).")
+      elsif Parletto.version != Parletto::VERSION
+        result(:ok, "Version", "#{running}: main after #{tag}, the latest release.")
+      else
+        result(:ok, "Version", "#{running}, the latest release.")
+      end
+    rescue StandardError => e
+      result(:ok, "Version", "Could not check for a newer release (#{e.is_a?(UpdateCheckError) ? e.message : e.class}). See the releases page, https://github.com/grafficmedia/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.")
+    end
+
+    # The tag of the latest release, such as "v0.1.2". Sends no data about
+    # the install: one anonymous GET with a short timeout.
+    def latest_release_tag
+      response = Net::HTTP.start(LATEST_RELEASE_URL.host, LATEST_RELEASE_URL.port, use_ssl: true,
+                                 open_timeout: UPDATE_CHECK_TIMEOUT, read_timeout: UPDATE_CHECK_TIMEOUT,
+                                 ssl_timeout: UPDATE_CHECK_TIMEOUT) do |http|
+        http.get(LATEST_RELEASE_URL.request_uri, "Accept" => "application/vnd.github+json", "User-Agent" => "parletto-doctor")
+      end
+      raise UpdateCheckError, "GitHub answered HTTP #{response.code}" unless response.code == "200"
+
+      tag = JSON.parse(response.body).then { |data| data.is_a?(Hash) ? data["tag_name"].to_s : "" }
+      raise UpdateCheckError, "unexpected release tag #{tag.inspect}" unless tag.match?(RELEASE_TAG)
+      tag
     end
 
     def check_credentials
@@ -324,11 +378,16 @@ module Parletto
       end
     end
 
+    # Only the primary database has migrations; the cache, queue and cable
+    # databases are loaded from their schema files by db:prepare.
     def check_database
       connection = ActiveRecord::Base.connection
       results = []
-      results << if connection.pool.migration_context.needs_migration?
-        result(:fail, "Migrations", "The database has pending migrations: run bin/rails db:migrate (restarting the container runs them too).")
+      pending = connection.pool.migration_context.pending_migration_versions.sort
+      results << if pending.any?
+        shown = pending.first(3).join(", ") + (pending.size > 3 ? ", ..." : "")
+        result(:fail, "Migrations", "#{pending.size} pending #{"migration".pluralize(pending.size)} (#{shown}): the app expects a newer database schema. " \
+          "Restart the container to run them (docker compose up -d runs bin/rails db:prepare), or run bin/rails db:migrate, see UPGRADING.md.")
       else
         result(:ok, "Migrations", "The database schema is up to date.")
       end

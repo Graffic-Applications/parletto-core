@@ -14,4 +14,4 @@ You should get a reply within a few days. Please give us a reasonable amount of 
 
 ## Supported versions
 
-Security fixes are made on the `main` branch. If you self-host, keep up to date by pulling `main` and rebuilding your image (see [DEPLOYMENT.md](DEPLOYMENT.md#upgrades)).
+Security fixes are made on the `main` branch. If you self-host, keep up to date by pulling `main` and rebuilding your image (see [UPGRADING.md](UPGRADING.md), or [DEPLOYMENT.md](DEPLOYMENT.md#upgrades) for `docker run`). `bin/rails parletto:doctor` says whether a newer release is out.
