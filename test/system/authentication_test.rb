@@ -34,9 +34,6 @@ class AuthenticationTest < ApplicationSystemTestCase
   end
 
   test "logged-out visitors see no console errors on the login and sign-up pages" do
-    # Chrome is shared between tests, so drop anything an earlier test logged.
-    browser_console_errors
-
     visit login_path
     assert_button "Login"
     assert_empty browser_console_errors
