@@ -58,4 +58,23 @@ class SignedInSessionsSystemTest < ApplicationSystemTestCase
     assert_text "You were signed out of this device."
     assert_button "Login"
   end
+
+  # A tab left open past the 30-day expiry: the next reconnect is
+  # rejected, the SPA's check gets a 401 and the sign-in page says why
+  test "a tab whose session expired goes to the sign-in page with the 30-day notice" do
+    log_in_as(@user)
+    count_cable_connects
+    visit user_settings_about_path
+    assert_text "Where you're signed in"
+    laptop = @user.sessions.sole
+    laptop.update_columns(last_seen_at: 31.days.ago)
+
+    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
+    execute_script("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+
+    assert_current_path login_path, wait: 20
+    assert_text "You were signed out after 30 days without using Parletto. Log in again."
+    assert_no_text "You were signed out of this device."
+    assert_not Session.exists?(laptop.id)
+  end
 end
