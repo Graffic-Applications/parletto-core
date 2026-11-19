@@ -30,6 +30,14 @@ import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 const newestReplyId = (replies: Message[], rootId: number) =>
   replies.reduce((max, reply) => Math.max(max, reply.id), rootId);
 
+// Whether the app navigated here from an earlier page in this tab. React
+// Router numbers its history entries; a page loaded from its URL is entry 0,
+// and a reload keeps the number.
+const hasEarlierAppEntry = () => {
+  const idx = (window.history.state as { idx?: unknown } | null)?.idx;
+  return typeof idx === "number" && idx > 0;
+};
+
 interface ThreadPanelProps {
   channelId: number;
   rootMessage: Message;
@@ -317,11 +325,20 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     ? `/organizations/${urlOrganizationId}/channels/${channelId}`
     : `/channels/${channelId}`;
 
-  // Handle back navigation
+  // Back (the phone header's button, or Android's) goes back to wherever the
+  // thread was opened from: the channel's history entry when opening the
+  // thread pushed the thread's, or the page before it (Threads, Mentions,
+  // Saved, the channel) when a link navigated here. A thread opened from its
+  // URL (a deep link, a notification) replaces it with the channel instead,
+  // as there is nothing to go back to.
   const handleBack = useCallback(() => {
-    navigate(channelPath);
-    onClose();
-  }, [navigate, channelPath, onClose]);
+    if (pushedThreadUrlRef.current || hasEarlierAppEntry()) {
+      window.history.back();
+    } else {
+      navigate(channelPath, { replace: true });
+      onClose();
+    }
+  }, [pushedThreadUrlRef, navigate, channelPath, onClose]);
 
   // The browser's back button, or the app's below, leaves the thread's URL:
   // close the thread with it
@@ -334,18 +351,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     return () => window.removeEventListener("popstate", handlePopState);
   }, [channelId, rootMessage.id, onClose]);
 
-  // The app's back button closes the thread first. Back to the channel's
-  // history entry when opening the thread pushed the thread's; a thread
-  // opened from its URL replaces it with the channel's instead, as there
-  // may be nothing to go back to.
-  useCloseOnBack(true, () => {
-    if (pushedThreadUrlRef.current) {
-      window.history.back();
-    } else {
-      navigate(channelPath, { replace: true });
-      onClose();
-    }
-  });
+  // The app's back button closes the thread first
+  useCloseOnBack(true, handleBack);
 
   // Mark thread as read when panel opens
   useEffect(() => {

@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { AtSign, Hash, Lock, MessagesSquare } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { threadsService, ThreadSummary } from "../../lib/services/threads";
 import { useThreadActivity } from "../../lib/hooks/useThreadsUnread";
+import { useRestoredScroll } from "../../lib/hooks/useRestoredScroll";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { LoadingSpinner } from "../ui";
@@ -40,7 +41,8 @@ const newRepliesLabel = (count: number) =>
  * "New"), then newest reply first. A row opens the thread on its first new
  * reply, or its newest; the thread panel marks it read, which clears
  * "N new replies" here and on the parent in the channel. The list is fetched
- * again on every thread reply or read from the cable.
+ * again on every thread reply or read from the cable. Back from a thread
+ * lands on the same rows.
  */
 export const ThreadsPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -74,6 +76,8 @@ export const ThreadsPage: React.FC = () => {
     .flatMap((page) => page.threads)
     .filter(({ id }) => !seen.has(id) && !!seen.add(id));
   const base = `/organizations/${organizationId}`;
+  const listRef = useRef<HTMLDivElement>(null);
+  useRestoredScroll(listRef, threads.length > 0);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -87,7 +91,7 @@ export const ThreadsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-gray-50">
+      <div ref={listRef} className="flex-1 overflow-y-auto bg-gray-50">
         {isLoading ? (
           <LoadingSpinner text="Loading..." fullScreen />
         ) : isError ? (
