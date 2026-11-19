@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+# Rehearses a self-hoster's upgrade from a release to this checkout's HEAD, on
+# SQLite and on PostgreSQL, and checks that no data is lost. Run it before
+# tagging a release. It is not part of bin/ci.
+#
+# For each release and database:
+#   1. check the release out in a scratch worktree and set up a fresh database
+#      (SQLite files in a scratch storage directory, or a database in a
+#      throwaway PostgreSQL 16 container)
+#   2. seed it with the release's own code (script/upgrade_test_seed.rb): an
+#      organization, people, public and private channels, a DM, a group DM,
+#      messages, a thread, reactions, a mention, an edit, read points, an
+#      uploaded file, and pins, bookmarks, two-factor sign-in and Web Push if
+#      the release has them
+#   3. back it up, as UPGRADING.md asks (sqlite3 .backup and the uploads, or pg_dump)
+#   4. switch to HEAD against the same database and storage: db:prepare, then
+#      boot puma on a free port and wait for /up
+#   5. check it (script/upgrade_test_check.rb): row counts per table, logins
+#      (one with a TOTP code), the API's channels, DMs, thread and file bytes,
+#      push subscriptions, and parletto:doctor's migrations line
+# Then it prints a summary and exits non-zero if anything failed.
+#
+# Usage: bin/upgrade-test [v0.1.1|v0.1.2|all|<ref>] [sqlite|pg|all]   default: all all
+#   bin/upgrade-test HEAD sqlite      from HEAD itself: seeds what old releases lack
+#                                     (two-factor, pins, push), a check of this script
+#   TARGET=<ref> bin/upgrade-test     upgrade to another commit (default: HEAD, committed code only)
+#   KEEP=1 bin/upgrade-test           keep the scratch worktrees, databases and logs (tmp/upgrade-test)
+#   PG_PORT=55632 bin/upgrade-test    PostgreSQL host port (default: first free from 55632)
+#
+# It never touches this checkout's storage/, databases or bundle config: the
+# releases and the target run from scratch worktrees under tmp/upgrade-test,
+# PostgreSQL runs in a --rm container on a tmpfs, and the pg gem goes into a
+# scratch Gemfile per worktree, as in bin/ci-pg. Needs docker for pg, sqlite3,
+# npm and the Ruby of .ruby-version on PATH.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root="$PWD"
+
+ALL_TAGS=(v0.1.1 v0.1.2)
+case "${1:-all}" in
+  all) tags=("${ALL_TAGS[@]}") ;;
+  -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
+  *) tags=("$1") ;;
+esac
+case "${2:-all}" in
+  all) adapters=(sqlite pg) ;;
+  sqlite|pg) adapters=("$2") ;;
+  *) echo "upgrade-test: the database is sqlite, pg or all, not '$2'" >&2; exit 2 ;;
+esac
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { printf '\nupgrade-test: %s\n' "$*" >&2; exit 1; }
+# Drops Bundler's notes about gems built for another Ruby and the SMTP warning,
+# which every production boot here prints.
+quiet() { grep -v -e 'because it is missing extensions' -e '^SMTP not configured' || true; }
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+free_port() {
+  local port="$1"
+  while port_in_use "$port"; do port=$((port + 1)); done
+  echo "$port"
+}
+
+for tag in "${tags[@]}"; do
+  git rev-parse -q --verify "$tag^{commit}" >/dev/null || fail "no tag or commit $tag (git fetch --tags?)"
+done
+target_ref="${TARGET:-HEAD}"
+target_sha="$(git rev-parse --short "$target_ref")"
+for tool in git sqlite3 npm curl; do command -v "$tool" >/dev/null || fail "$tool is required"; done
+[[ " ${adapters[*]} " != *" pg "* ]] || command -v docker >/dev/null || fail "docker is required for pg"
+
+work="$root/tmp/upgrade-test/run-$$"
+mkdir -p "$work"
+worktrees=()
+server_pid=""
+container=""
+results=()
+
+# shellcheck disable=SC2329 # called by the EXIT trap
+cleanup() {
+  status=$?
+  [ -z "$server_pid" ] || { kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; }
+  [ -z "$container" ] || docker stop "$container" >/dev/null 2>&1 || true
+  if [ -n "${KEEP:-}" ]; then
+    echo "upgrade-test: kept $work; remove it with: git worktree remove --force <dir> for each of ${worktrees[*]:-none}, then rm -rf $work"
+  else
+    for tree in ${worktrees[@]+"${worktrees[@]}"}; do git -C "$root" worktree remove --force "$tree" >/dev/null 2>&1 || true; done
+    git -C "$root" worktree prune
+    rm -rf "$work"
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# The environment of a production container: see Dockerfile and docker-compose.yml.
+# One fixed secret for old and new code, because two-factor secrets are
+# encrypted with keys derived from it.
+export RAILS_ENV=production
+export SECRET_KEY_BASE="upgrade-test-$(printf '%064d' 0)"
+export DISABLE_SSL=true
+export BUNDLE_WITHOUT="development:test"
+export RAILS_LOG_LEVEL="${RAILS_LOG_LEVEL:-warn}"
+export PARLETTO_UPDATE_CHECK=0
+
+# Checks out a ref in a scratch worktree and installs its gems, plus a scratch
+# Gemfile with pg next to it when pg is tested.
+prepare_tree() {
+  local tree="$1" ref="$2"
+  git worktree add --quiet --detach "$tree" "$ref"
+  worktrees+=("$tree")
+  local wanted have
+  wanted="$(sed 's/^ruby-//' "$tree/.ruby-version")"
+  have="$(ruby -e 'print RUBY_VERSION')"
+  [ "${wanted%.*}" = "${have%.*}" ] || fail "$ref wants Ruby $wanted (.ruby-version), but ruby on PATH is $have"
+  (cd "$tree" && BUNDLE_GEMFILE="$tree/Gemfile" bundle install --quiet)
+  if [[ " ${adapters[*]} " == *" pg "* ]]; then
+    mkdir -p "$tree/tmp/upgrade-test-pg"
+    cat > "$tree/tmp/upgrade-test-pg/Gemfile" <<'RUBY'
+# Generated by bin/upgrade-test. The real Gemfile plus pg, so pg never enters Gemfile.lock.
+eval_gemfile File.expand_path("../../Gemfile", __dir__)
+gem "pg", "~> 1.5"
+RUBY
+    cp "$tree/Gemfile.lock" "$tree/tmp/upgrade-test-pg/Gemfile.lock"
+    (cd "$tree" && BUNDLE_GEMFILE="$tree/tmp/upgrade-test-pg/Gemfile" bundle install --quiet)
+  fi
+}
+
+# Runs a command in a tree with that tree's bundle for the adapter.
+in_tree() {
+  local tree="$1" adapter="$2"
+  shift 2
+  local gemfile="$tree/Gemfile"
+  [ "$adapter" = sqlite ] || gemfile="$tree/tmp/upgrade-test-pg/Gemfile"
+  (cd "$tree" && BUNDLE_GEMFILE="$gemfile" "$@")
+}
+
+# Points a tree's storage/ (SQLite databases and Active Storage's local
+# disk root) at the combination's storage directory.
+use_storage() {
+  rm -rf "$1/storage"
+  ln -s "$2" "$1/storage"
+}
+
+step "Target $target_ref ($target_sha): worktree, gems, assets"
+target="$work/target"
+prepare_tree "$target" "$target_ref"
+# The image builds its assets the same way (Dockerfile); the login page needs them.
+(cd "$target" && npm ci --no-audit --no-fund --loglevel=error)
+in_tree "$target" sqlite env SECRET_KEY_BASE_DUMMY=1 bin/rails tailwindcss:build >/dev/null
+in_tree "$target" sqlite env SECRET_KEY_BASE_DUMMY=1 VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL=true bin/rails assets:precompile >/dev/null
+
+if [[ " ${adapters[*]} " == *" pg "* ]]; then
+  PG_PORT="${PG_PORT:-$(free_port 55632)}"
+  container="parletto-upgrade-test-$$"
+  step "PostgreSQL 16 on port $PG_PORT ($container)"
+  docker run --rm -d --name "$container" -p "127.0.0.1:$PG_PORT:5432" \
+    --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=upgrade-test postgres:16 >/dev/null
+  for _ in $(seq 1 60); do
+    docker exec "$container" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
+    sleep 1
+  done
+  docker exec "$container" pg_isready -U postgres -h 127.0.0.1 >/dev/null || fail "PostgreSQL did not start"
+fi
+
+# One combination: seed with the release, back up, upgrade, boot, check.
+# Prints its log on failure; the result goes into results.
+run_combo() {
+  local tag="$1" adapter="$2" from="$3"
+  local name="${tag//[^a-zA-Z0-9.]/-}-$adapter"
+  local dir="$work/$name"
+  local storage="$dir/storage" log="$dir/log" manifest="$dir/manifest.json"
+  mkdir -p "$storage" "$dir/backup" "$log"
+  use_storage "$from" "$storage"
+  use_storage "$target" "$storage"
+
+  unset DATABASE_URL CACHE_DATABASE_URL QUEUE_DATABASE_URL CABLE_DATABASE_URL
+  local databases=()
+  if [ "$adapter" = pg ]; then
+    local db="parletto_ut_${tag//[^a-zA-Z0-9]/_}"
+    local url="postgres://postgres:upgrade-test@127.0.0.1:$PG_PORT"
+    local opts="encoding=unicode&template=template0&gssencmode=disable"
+    export DATABASE_URL="$url/$db?$opts"
+    export CACHE_DATABASE_URL="$url/${db}_cache?$opts"
+    export QUEUE_DATABASE_URL="$url/${db}_queue?$opts"
+    export CABLE_DATABASE_URL="$url/${db}_cable?$opts"
+    databases=("$db" "${db}_cache" "${db}_queue" "${db}_cable")
+  fi
+
+  step "$name: db:prepare and seed with $tag"
+  in_tree "$from" "$adapter" bin/rails db:prepare > "$log/old-db-prepare.log" 2>&1 \
+    || { cat "$log/old-db-prepare.log"; return 1; }
+  in_tree "$from" "$adapter" env UPGRADE_TEST_MANIFEST="$manifest" \
+    bin/rails runner "$root/script/upgrade_test_seed.rb" 2>&1 | quiet | tee "$log/seed.log" || return 1
+  [ -s "$manifest" ] || return 1
+
+  step "$name: back up"
+  if [ "$adapter" = sqlite ]; then
+    local file
+    for file in "$storage"/production*.sqlite3; do
+      sqlite3 "$file" ".backup '$dir/backup/$(basename "$file")'"
+    done
+    tar -C "$storage" --exclude '*.sqlite3*' -cf "$dir/backup/uploads.tar" .
+  else
+    local database
+    for database in "${databases[@]}"; do
+      docker exec "$container" pg_dump -U postgres -Fc "$database" > "$dir/backup/$database.dump"
+    done
+  fi
+  for file in "$dir"/backup/*; do [ -s "$file" ] || { echo "empty backup file $file"; return 1; }; done
+  ls -l "$dir/backup" | tail -n +2
+
+  step "$name: db:prepare with $target_sha"
+  if ! in_tree "$target" "$adapter" bin/rails db:prepare > "$log/new-db-prepare.log" 2>&1; then
+    cat "$log/new-db-prepare.log"
+    return 1
+  fi
+  grep -E "Relinked|Renam|Backfilled|Marked" "$log/new-db-prepare.log" || true
+
+  local port
+  port="$(free_port 4123)"
+  step "$name: boot puma on port $port"
+  in_tree "$target" "$adapter" env SOLID_QUEUE_IN_PUMA=true PORT="$port" \
+    bin/rails server -b 127.0.0.1 -p "$port" > "$log/server.log" 2>&1 &
+  server_pid=$!
+  local up=""
+  for _ in $(seq 1 90); do
+    if curl -fsS "http://127.0.0.1:$port/up" >/dev/null 2>&1; then up=1; break; fi
+    kill -0 "$server_pid" 2>/dev/null || break
+    sleep 1
+  done
+  if [ -z "$up" ]; then
+    echo "/up never answered 200"
+    tail -n 40 "$log/server.log"
+    return 1
+  fi
+  echo "/up is 200"
+
+  step "$name: check"
+  local status=0
+  in_tree "$target" "$adapter" env UPGRADE_TEST_MANIFEST="$manifest" UPGRADE_TEST_URL="http://127.0.0.1:$port" \
+    bin/rails runner "$root/script/upgrade_test_check.rb" 2>&1 | quiet | tee "$log/check.log" || status=1
+  kill "$server_pid" 2>/dev/null || true
+  wait "$server_pid" 2>/dev/null || true
+  server_pid=""
+  if [ "$status" -ne 0 ]; then
+    echo "--- server log (last 40 lines)"
+    tail -n 40 "$log/server.log"
+  fi
+  return "$status"
+}
+
+for tag in "${tags[@]}"; do
+  step "$tag: worktree and gems"
+  from="$work/${tag//[^a-zA-Z0-9.]/-}"
+  prepare_tree "$from" "$tag"
+  for adapter in "${adapters[@]}"; do
+    started=$SECONDS
+    if run_combo "$tag" "$adapter" "$from"; then
+      outcome=PASS
+    else
+      outcome=FAIL
+    fi
+    checks="$(grep -c '^PASS' "$work/${tag//[^a-zA-Z0-9.]/-}-$adapter/log/check.log" 2>/dev/null || true)"
+    failed="$(grep -c '^FAIL' "$work/${tag//[^a-zA-Z0-9.]/-}-$adapter/log/check.log" 2>/dev/null || true)"
+    results+=("$(printf '%-8s %-7s %-12s %-5s %3s passed, %s failed  %4ss' "$tag" "$adapter" "$target_sha" "$outcome" "${checks:-0}" "${failed:-0}" "$((SECONDS - started))")")
+  done
+done
+
+step "Summary"
+printf '%-8s %-7s %-12s %-5s %s\n' from db to result checks
+status=0
+for line in "${results[@]}"; do
+  echo "$line"
+  [[ "$line" != *" FAIL "* ]] || status=1
+done
+exit "$status"
