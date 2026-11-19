@@ -1,6 +1,7 @@
-# Imports an unzipped Slack workspace export (users.json,
-# channels.json and one folder of YYYY-MM-DD.json files per channel) into an
-# existing organization. Run by the operator with `parletto:import:slack`.
+# Imports a Slack workspace export (users.json, channels.json and one folder
+# of YYYY-MM-DD.json files per channel), as the zip Slack downloads or the
+# folder it unzips to, into an existing organization. Run by the operator
+# with `parletto:import:slack`.
 # docs/slack-import.md lists what is imported and skipped, in the wording of
 # COUNTERS, which the summary prints.
 #
@@ -12,10 +13,17 @@
 # public channels are imported.
 #
 # Running it again with the same export creates nothing new: each imported
-# message stores its Slack `ts` in messages.import_ref, unique per channel.
-# Each channel is imported in its own transaction, so a bad file aborts that
-# channel and the import moves on to the next one. A dry run does it all in
-# one transaction and rolls it back.
+# message stores its Slack `ts` in messages.import_ref, unique per channel,
+# and each channel its Slack id in channels.import_ref.
+#
+# What makes the whole export unusable (see Archive, and a missing or empty
+# users.json or channels.json) raises Error before anything is written. What
+# spoils one part of it (a day file that is not JSON, an unknown user, a
+# message Parletto can't store) is skipped and counted in the summary. The
+# import runs in one transaction, so an error midway leaves nothing behind;
+# a channel Parletto can't create is rolled back on its own and named in the
+# summary. A dry run rolls the transaction back at the end. Nothing is
+# written to disk but the temporary folder a zip is unzipped into.
 #
 # Messages are created directly rather than through MessageCreationService, so
 # nobody is notified and no link previews are fetched. Mentions of people still
@@ -46,10 +54,16 @@ class SlackImport
     reminders: "Skipped reminders",
     bookmarks: "Skipped bookmarks",
     unstorable: "Skipped messages Parletto can't store (too long or invalid)",
+    bad_day_files: "Skipped day files that are empty or not valid JSON (each is named below)",
+    invalid_encoding: "Files with text that is not valid UTF-8 (unreadable characters replaced with \u{FFFD})",
     non_messages: "Skipped entries that are not messages",
     unknown_emoji: "Skipped reactions with an emoji Parletto has no mapping for",
     unknown_reactors: "Skipped reactions by bots or people not in users.json",
-    private_conversations: "Skipped private channels and direct messages"
+    private_conversations: "Skipped private channels and direct messages",
+    deleted_channels: "Skipped channels deleted in Slack",
+    unreadable_entries: "Skipped entries in users.json or channels.json with no id or name",
+    missing_folders: "Channels with no folder of messages in the export (no messages imported)",
+    unlisted_folders: "Folders not listed in channels.json (not imported)"
   }.freeze
   # Unlisted subtypes are skipped as "Skipped other message types (subtype)"
   SKIPPED_SUBTYPES = {
@@ -76,23 +90,29 @@ class SlackImport
   PARENTLESS_NOTE = "<div><em>Reply in a Slack thread whose first message is not in the export</em></div>".freeze
   # Private channels, group DMs and DMs, in the exports that have them
   PRIVATE_FILES = %w[groups.json mpims.json dms.json].freeze
+  # Slack timestamps: seconds, then microseconds
+  TS_FORMAT = /\A\d{1,12}(\.\d{1,9})?\z/
+  UTF8_BOM = "\xEF\xBB\xBF".b
+  UTF16_BOMS = { "\xFF\xFE".b => Encoding::UTF_16LE, "\xFE\xFF".b => Encoding::UTF_16BE }.freeze
 
   # What import_messages keeps of a message for the replies after it
   Imported = Struct.new(:id, :root, :user_id)
 
   attr_reader :created_users, :users_reused, :archived_created, :archived_reused, :channels_created,
-              :channels_reused, :messages, :replies, :messages_reused, :reactions, :counts, :other_subtypes,
-              :channel_errors
+              :channels_already_imported, :channels_reused, :messages, :replies, :messages_reused, :reactions,
+              :counts, :other_subtypes, :channel_errors, :file_errors
 
-  def initialize(organization:, path:, dry_run: false)
+  def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes)
     @organization = organization
-    @path = Pathname.new(path.to_s)
+    @source = path.to_s
     @dry_run = dry_run
+    @max_bytes = max_bytes
     @created_users = []
     @users_reused = 0
     @archived_created = 0
     @archived_reused = 0
     @channels_created = 0
+    @channels_already_imported = 0
     @channels_reused = 0
     @messages = 0
     @replies = 0
@@ -101,23 +121,27 @@ class SlackImport
     @counts = Hash.new(0)
     @other_subtypes = Hash.new(0)
     @channel_errors = {}
+    @file_errors = {}
   end
 
   def run
-    raise Error, "#{@path} is not a directory. Unzip the Slack export and pass the folder." unless @path.directory?
-
-    slack_users = read_json("users.json")
-    slack_channels = read_json("channels.json")
-    count_private_conversations
-    if @dry_run
+    Archive.open(@source, max_bytes: @max_bytes) do |root|
+      @path = root
+      slack_users = read_entries("users.json", "users")
+      slack_channels = read_entries("channels.json", "channels")
+      count_private_conversations
+      count_unlisted_folders(slack_channels)
       ActiveRecord::Base.transaction do
         import(slack_users, slack_channels)
-        raise ActiveRecord::Rollback
+        raise ActiveRecord::Rollback if @dry_run
       end
-    else
-      import(slack_users, slack_channels)
     end
     self
+  rescue Error
+    raise
+  rescue StandardError => e
+    where = @current_channel ? " in ##{@current_channel}" : ""
+    raise Error, "The import stopped#{where} on an unexpected error, and nothing was saved: #{e.class}: #{e.message}"
   end
 
   def dry_run?
@@ -138,11 +162,14 @@ class SlackImport
     lines << "Users: #{@created_users.size} created, #{@users_reused} reused"
     lines << "Archived accounts (deleted in Slack or without an email, can't sign in): " \
              "#{@archived_created} created, #{@archived_reused} reused"
-    lines << "Channels: #{@channels_created} created, #{@channels_reused} reused"
-    lines << "Messages: #{@messages} imported (#{@replies} of them thread replies), #{@messages_reused} reused"
+    lines << "Channels: #{@channels_created} created, #{@channels_already_imported} already imported, " \
+             "#{@channels_reused} matched to an existing channel by name"
+    lines << "Messages: #{@messages} imported (#{@replies} of them thread replies), #{@messages_reused} already imported"
     lines << "Reactions: #{@reactions}"
+    lines << "Nothing new: everything in this export was imported before." if nothing_new?
     COUNTERS.each { |key, label| lines << "#{label}: #{@counts[key]}" if @counts[key].positive? }
     @other_subtypes.sort.each { |subtype, count| lines << "Skipped other message types (#{subtype}): #{count}" }
+    @file_errors.each { |file, error| lines << "Day file #{file} skipped: #{error}" }
     @channel_errors.each { |name, error| lines << "Channel ##{name} not imported: #{error}" }
     if @created_users.any?
       lines << "Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):"
@@ -151,35 +178,116 @@ class SlackImport
     lines.join("\n")
   end
 
+  def nothing_new?
+    @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @messages.zero? &&
+      @reactions.zero? && @messages_reused.positive?
+  end
+
   private
 
   def import(slack_users, slack_channels)
     import_users(slack_users)
-    @channel_names_by_id = slack_channels.to_h { |slack_channel| [ slack_channel["id"].to_s, slack_channel["name"].to_s ] }
+    @channel_names_by_id = slack_channels.to_h { |slack_channel| [ slack_channel["id"], slack_channel["name"] ] }
     @mrkdwn = Mrkdwn::Context.new(users_by_slack_id: @users_by_slack_id, names_by_slack_id: @names_by_slack_id,
                                   channel_names_by_id: @channel_names_by_id)
     slack_channels.each { |slack_channel| import_channel(slack_channel) }
+    @current_channel = nil
+  end
+
+  # The entries of users.json or channels.json with an id and, for channels,
+  # a name. None at all stops the import.
+  def read_entries(relative, what)
+    entries = read_json(relative)
+    usable = entries.select do |entry|
+      next false unless entry.is_a?(Hash) && entry["id"].is_a?(String) && entry["id"].present?
+      next true if relative == "users.json"
+      next false unless entry["name"].is_a?(String) && safe_folder_name?(entry["name"])
+
+      # Not in the exports Slack makes today, but in some older ones
+      if entry["is_deleted"]
+        @counts[:deleted_channels] += 1
+        next false
+      end
+      true
+    end
+    unreadable = entries.size - usable.size - (relative == "channels.json" ? @counts[:deleted_channels] : 0)
+    @counts[:unreadable_entries] += unreadable if unreadable.positive?
+    raise Error, "#{relative} in #{@source} lists no #{what}, so there is nothing to import." if usable.empty?
+
+    usable
   end
 
   def read_json(relative)
     file = @path.join(relative)
-    raise Error, "#{file} is missing. Is #{@path} an unzipped Slack export?" unless file.file?
+    unless file.file?
+      raise Error, "#{@source} has no #{relative}, so it is not a complete Slack export. " \
+                   "Pass the zip from Slack's Import/Export Data page, or the folder it unzips to."
+    end
 
-    entries = JSON.parse(file.read)
-    raise Error, "#{file} is not a list" unless entries.is_a?(Array) && entries.all?(Hash)
+    entries = parse_json(file)
+    raise Error, "#{relative} in #{@source} is not a list, as it is in a Slack export." unless entries.is_a?(Array)
     entries
   rescue JSON::ParserError => e
-    raise Error, "#{file} is not valid JSON: #{e.message.lines.first&.strip}"
+    raise Error, "#{relative} in #{@source} is not valid JSON (#{e.message}). Download the export from Slack again."
+  end
+
+  # The JSON in +file+, whatever byte order mark it starts with. Text that is
+  # not valid UTF-8 keeps what can be read, and is counted.
+  def parse_json(file)
+    data = file.binread
+    if (encoding = UTF16_BOMS[data.byteslice(0, 2)])
+      text = data.byteslice(2..).force_encoding(encoding).encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+    else
+      text = data.delete_prefix(UTF8_BOM).force_encoding(Encoding::UTF_8)
+    end
+    unless text.valid_encoding?
+      text = text.scrub
+      @counts[:invalid_encoding] += 1
+    end
+    raise JSON::ParserError, "the file is empty" if text.strip.empty?
+
+    JSON.parse(text)
+  rescue JSON::ParserError => e
+    # The parser's first line, without the rest of the file it quotes
+    raise JSON::ParserError, e.message.lines.first.to_s.strip.truncate(120)
   end
 
   def count_private_conversations
+    @private_folders = Set.new
     PRIVATE_FILES.each do |relative|
       next unless @path.join(relative).file?
 
-      @counts[:private_conversations] += read_json(relative).size
+      entries = read_json(relative)
+      @counts[:private_conversations] += entries.size
+      entries.each { |entry| @private_folders.merge([ entry["name"], entry["id"] ].map(&:to_s)) if entry.is_a?(Hash) }
     rescue Error
       # Not imported either way, so an unreadable one is no reason to stop
     end
+  end
+
+  def count_unlisted_folders(slack_channels)
+    listed = slack_channels.map { |slack_channel| slack_channel["name"] }.to_set
+    unlisted = @path.children.count do |child|
+      name = child.basename.to_s
+      child.directory? && !name.start_with?(".", "__MACOSX") && !listed.include?(name) && !@private_folders.include?(name)
+    end
+    @counts[:unlisted_folders] += unlisted if unlisted.positive?
+  end
+
+  # Slack channel names never hold a slash, so one that does is not taken
+  # for a folder in the export
+  def safe_folder_name?(name)
+    name.present? && !name.match?(%r{[/\\\0]}) && !name.in?(%w[. ..])
+  end
+
+  # +keys+ into nested hashes; nil where one of them is not a hash
+  def dig(value, *keys)
+    keys.each do |key|
+      return unless value.is_a?(Hash)
+
+      value = value[key]
+    end
+    value
   end
 
   # Maps every Slack user id with an email to a member of the organization.
@@ -203,7 +311,7 @@ class SlackImport
       @names_by_slack_id[slack_id] = name
       if slack_user["is_bot"] || slack_user["is_app_user"] || slack_id == SLACKBOT_ID
         @bot_names[slack_id] = name
-        bot_id = slack_user.dig("profile", "bot_id")
+        bot_id = dig(slack_user, "profile", "bot_id").to_s
         @bot_names[bot_id] = name if bot_id.present?
         next
       end
@@ -235,11 +343,11 @@ class SlackImport
   end
 
   def email_of(slack_user)
-    slack_user.dig("profile", "email").to_s.strip.downcase.presence
+    dig(slack_user, "profile", "email").to_s.strip.downcase.presence
   end
 
   def display_name(slack_user)
-    profile = slack_user["profile"] || {}
+    profile = slack_user["profile"].is_a?(Hash) ? slack_user["profile"] : {}
     [ slack_user["real_name"], profile["real_name"], profile["display_name"], slack_user["name"] ]
       .map { |candidate| candidate.to_s.squish }.find { |candidate| candidate.length >= 2 } || "Slack user"
   end
@@ -280,7 +388,7 @@ class SlackImport
   def author_for(entry)
     slack_id = entry["user"].to_s
     if entry["subtype"] == "bot_message" || @bot_names.key?(slack_id) || (slack_id.empty? && entry["bot_id"].present?)
-      name = entry["username"].presence || entry.dig("bot_profile", "name").presence ||
+      name = entry["username"].presence || dig(entry, "bot_profile", "name").presence ||
         @bot_names[slack_id] || @bot_names[entry["bot_id"].to_s] || "Slack bot"
       return [ placeholder, name.to_s.squish.truncate(100) ]
     end
@@ -306,18 +414,36 @@ class SlackImport
       .map { |candidate| candidate.to_s.squish }.find { |candidate| candidate.length >= 2 }
   end
 
+  # In a savepoint, so a channel Parletto can't take (a name it rejects, say)
+  # is rolled back on its own, counts included, and the import goes on
   def import_channel(slack_channel)
-    name = slack_channel["name"].to_s
+    name = @current_channel = slack_channel["name"]
     channel = nil
+    tallies = channel_tallies
     ActiveRecord::Base.transaction(requires_new: true) do
       channel = find_or_create_channel(slack_channel)
       add_channel_members(channel, slack_channel["members"])
       import_messages(channel, read_channel_messages(name))
     end
     mark_read(channel)
-  rescue Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
     @channel_errors[name] = e.message
+    restore_channel_tallies(tallies)
     forget_rolled_back_users
+  end
+
+  TALLIES = %i[@channels_created @channels_already_imported @channels_reused @messages @replies @messages_reused @reactions].freeze
+
+  def channel_tallies
+    TALLIES.to_h { |name| [ name, instance_variable_get(name) ] }
+      .merge(counts: @counts.dup, other_subtypes: @other_subtypes.dup, file_errors: @file_errors.dup)
+  end
+
+  def restore_channel_tallies(tallies)
+    TALLIES.each { |name| instance_variable_set(name, tallies[name]) }
+    @counts = tallies[:counts]
+    @other_subtypes = tallies[:other_subtypes]
+    @file_errors = tallies[:file_errors]
   end
 
   # Accounts first created in a channel that was rolled back are gone again
@@ -331,20 +457,30 @@ class SlackImport
     end
   end
 
+  # The channel an earlier run made from this Slack channel, even renamed
+  # since; else one with its name, which remembers the Slack id from then on
   def find_or_create_channel(slack_channel)
-    name = slack_channel["name"].to_s.squish
-    existing = @organization.channels.not_deleted.where.not(kind: :dm).find_by("LOWER(name) = LOWER(?)", name)
-    if existing
+    slack_id = slack_channel["id"]
+    channels = @organization.channels.not_deleted.where.not(kind: :dm)
+    if (existing = channels.find_by(import_ref: slack_id))
+      @channels_already_imported += 1
+      return existing
+    end
+
+    name = slack_channel["name"].squish
+    if (existing = channels.find_by("LOWER(name) = LOWER(?)", name))
+      existing.update_column(:import_ref, slack_id) if existing.import_ref.nil?
       @channels_reused += 1
       return existing
     end
 
-    description = slack_channel.dig("purpose", "value").to_s.squish.truncate(250).presence
+    description = dig(slack_channel, "purpose", "value").to_s.squish.truncate(250).presence
     channel = @organization.channels.create!(
       name: name,
       kind: :public_channel,
       description: description,
-      archived_at: slack_channel["is_archived"] ? Time.current : nil
+      archived_at: slack_channel["is_archived"] ? Time.current : nil,
+      import_ref: slack_id
     )
     @channels_created += 1
     channel
@@ -358,17 +494,34 @@ class SlackImport
     end
   end
 
+  # The channel's messages in Slack time. A day file that can't be read is
+  # skipped and named in the summary; entries that are not objects are
+  # counted as not messages.
   def read_channel_messages(name)
     dir = @path.join(name)
-    return [] unless dir.directory?
+    # A folder linked to somewhere outside the export is not read
+    unless dir.directory? && dir.realpath.to_s.start_with?("#{@path.realpath}/")
+      @counts[:missing_folders] += 1
+      return []
+    end
 
-    dir.glob("*.json").sort.flat_map do |file|
-      entries = JSON.parse(file.read)
-      raise Error, "#{file} is not a list of messages" unless entries.is_a?(Array) && entries.all?(Hash)
-      entries
+    entries = dir.glob("*.json").sort.flat_map do |file|
+      list = parse_json(file)
+      next list if list.is_a?(Array)
+
+      skip_day_file(name, file, "not a list of messages")
     rescue JSON::ParserError => e
-      raise Error, "#{file} is not valid JSON: #{e.message.lines.first&.strip}"
-    end.sort_by { |entry| entry["ts"].to_s.to_r }
+      skip_day_file(name, file, e.message == "the file is empty" ? "the file is empty" : "not valid JSON (#{e.message})")
+    end
+    messages, others = entries.partition { |entry| entry.is_a?(Hash) }
+    @counts[:non_messages] += others.size if others.any?
+    messages.sort_by { |entry| entry["ts"].to_s[TS_FORMAT].to_s.to_r }
+  end
+
+  def skip_day_file(name, file, reason)
+    @counts[:bad_day_files] += 1
+    @file_errors["#{name}/#{file.basename}"] = reason
+    []
   end
 
   def import_messages(channel, entries)
@@ -408,7 +561,7 @@ class SlackImport
   def importable?(entry)
     subtype = entry["subtype"]
     reason =
-      if entry["type"] != "message" || entry["ts"].blank? then :non_messages
+      if entry["type"] != "message" || !entry["ts"].to_s.match?(TS_FORMAT) then :non_messages
       elsif SKIPPED_SUBTYPES.key?(subtype) then SKIPPED_SUBTYPES[subtype]
       elsif entry["text"].to_s.strip == DELETED_TEXT && entry["user"].to_s == SLACKBOT_ID then :deleted_messages
       elsif entry["text"].to_s.strip == DELETED_TEXT && entry["hidden"] then :deleted_messages
@@ -438,7 +591,7 @@ class SlackImport
 
     ts = entry["ts"].to_s
     time = slack_time(ts)
-    edited_at = entry.dig("edited", "ts").presence&.then { |edited| slack_time(edited) }
+    edited_at = dig(entry, "edited", "ts").to_s[TS_FORMAT]&.then { |edited| slack_time(edited) }
     broadcast = root.present? && entry["subtype"].in?(%w[thread_broadcast reply_broadcast])
     message = channel.messages.new(user: author, app_name: app_name, thread_root_id: root&.id, also_in_channel: broadcast,
                                    content: html, import_ref: ts, created_at: time, updated_at: edited_at || time,
