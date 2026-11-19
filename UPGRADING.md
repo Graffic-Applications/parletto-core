@@ -61,7 +61,7 @@ Run `docker compose up -d`. Compose replaces the container. When the new contain
 
 ### 4. Check the logs
 
-Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<version>)` and then `== <version> <Name>: migrated`, and `Server started` follows once they are done. `docker compose ps` should show the container as `healthy` within a minute; a large install upgrading over many versions may take longer (see [Version notes](#version-notes)). With `TLS_DOMAIN` set, it stays `unhealthy` unless `docker-compose.override.yml` has the healthcheck from [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose). Restarting later does not run them again.
+Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<version>)` and then `== <version> <Name>: migrated`, and `Server started` follows once they are done. `docker compose ps` should show the container as `healthy` within a minute; a large install upgrading over many versions may take longer (see [Version notes](#version-notes)). Restarting later does not run them again.
 
 - If a migration fails, the error is in the same log and the container keeps restarting without serving requests. [Roll back](#roll-back) and open an issue with the log.
 - If every restart stops at `SQLite3::IOException: disk I/O error` during `db:prepare`, the disk is full and nothing was migrated. Free space (step 1) and run `docker compose up -d` again.
