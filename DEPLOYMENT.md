@@ -174,7 +174,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 ## Docker Compose
 
-`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial.
+`docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up` (it asks Puma on port 3000 inside the container, so it works with and without `TLS_DOMAIN`), and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial.
 
 In a clone, leave `docker-compose.yml` as it is and put your changes in a `docker-compose.override.yml` next to it, which Compose reads automatically. A new version can change `docker-compose.yml`, and an edited copy makes `git checkout` stop when you [upgrade](UPGRADING.md). The steps below use this file:
 
@@ -184,17 +184,12 @@ services:
   web:
     ports:
       - "443:443"
-    # With TLS_DOMAIN set, check the app directly (see below).
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
     # Only once production.yml.enc exists (step 4):
     # volumes:
     #   - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
 ```
 
 Keep the `volumes:` lines commented out until the file exists. If you mount a path that doesn't exist, Docker creates an empty directory with that name, owned by root, mounts it, and the app starts without credentials. The later `cp` of the real file into place then fails, and only `sudo rmdir production.yml.enc` clears the way.
-
-The `healthcheck:` lines are needed with `TLS_DOMAIN`. Thruster then serves only that domain, and the healthcheck in `docker-compose.yml` asks for `http://localhost/up`, which Thruster answers with `421 Misdirected Request`. The container then shows as `unhealthy` forever, and `bin/restore`, which waits for a healthy app, restores the data but ends with `container ... is unhealthy` and exits 1. The override checks Puma inside the container instead, which answers `/up` without HTTPS. Behind your own TLS proxy, without `TLS_DOMAIN`, you can leave these lines out.
 
 For a server:
 
