@@ -132,11 +132,13 @@ class Channel < ApplicationRecord
 
   # Fresh unread_counts to the members it holds unread for, once archiving,
   # unarchiving or deleting takes it off their badges or puts it back.
-  # Muted members' unread was never on them.
+  # Muted members' unread was never on them. A batch's payloads come from one
+  # set of queries (User.unread_counts_payloads).
   def broadcast_unread_counts
     unread_user_ids = channel_memberships.unmuted.where("unread_count > 0").select(:user_id)
-    broadcast_recipients.where(id: unread_user_ids).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
+    broadcast_recipients.where(id: unread_user_ids).find_in_batches do |users|
+      payloads = User.unread_counts_payloads(users)
+      users.each { |user| NotificationBroadcaster.deliver(user: user, payload: payloads.fetch(user.id)) }
     end
   end
 

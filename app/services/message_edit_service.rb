@@ -93,15 +93,23 @@ class MessageEditService
     Rails.logger.error(e.backtrace.join("\n"))
   end
 
+  # To many people, from MessageFanoutJob (PCORE-497)
   def broadcast_edit_update
-    # Frontend will reload the message from the API, so we only need to send IDs
-    @message.channel.broadcast_recipients.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "message_edit",
-        message_id: @message.id,
-        channel_id: @message.channel.id
-      })
+    if MessageNotificationService.fan_out_later?(@message.channel)
+      MessageFanoutJob.perform_later(@message, @organization, "edited")
+    else
+      self.class.broadcast(@message)
     end
+  end
+
+  # Frontend will reload the message from the API, so we only need to send IDs
+  def self.broadcast(message)
+    payload = {
+      type: "message_edit",
+      message_id: message.id,
+      channel_id: message.channel_id
+    }
+    message.channel.broadcast_recipients.find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
   end
 
   class Result
