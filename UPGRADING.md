@@ -145,7 +145,7 @@ After the upgrade:
 - **Password reset links** sent before the upgrade stop working. Request a new one.
 - **Unsent drafts** saved in browsers are dropped once.
 - **New settings, all optional.** v0.1.3's `.env.example` documents them: `SMTP_*` (email without encrypted credentials; an `smtp` section in the credentials keeps working), `PARLETTO_SIGNUP=invite_only`, `ACTION_MAILER_HOST`, `PARLETTO_IMAGE`, and push and away-email settings. Without them Parletto behaves as before, except that production without any SMTP configuration sends no email instead of trying SendGrid.
-- **Without SMTP**, invitations and password resets are not emailed. Share invite links by hand and reset passwords with `bin/rails parletto:reset_password`.
+- **Without SMTP**, invitations, password resets and away emails are not sent. Share invite links by hand and reset passwords with `bin/rails parletto:reset_password`; Settings → Notifications tells members that away emails are off.
 - **R2 with the asset Worker:** set the Worker's new `APP_ORIGIN` variable and redeploy it, or attachments fail to load (see `workers/asset-auth/README.md`). Installs that keep uploads on local disk have nothing to do.
 - **Bots:** some API responses changed. See [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes) before you upgrade a server that bots use.
 - **Background jobs are required.** `docker-compose.yml` already sets `SOLID_QUEUE_IN_PUMA=true`. If you replaced it with your own, keep that setting (see [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required)).

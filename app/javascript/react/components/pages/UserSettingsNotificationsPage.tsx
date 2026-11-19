@@ -25,6 +25,8 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const [savingPresence, setSavingPresence] = useState(false);
   const [savingAwayDigest, setSavingAwayDigest] = useState(false);
+  // No SMTP on the server: the away email is never sent (AwayDigestJob)
+  const mailOff = user?.mail_configured === false;
   const {
     pausedUntil,
     pause,
@@ -335,7 +337,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
               id="user_away_digest_enabled"
               name="user[away_digest_enabled]"
               checked={user?.away_digest_enabled !== false}
-              disabled={!user || savingAwayDigest}
+              disabled={!user || savingAwayDigest || mailOff}
               onChange={(e) => updateAwayDigestEnabled(e.target.checked)}
               className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
             />
@@ -348,6 +350,15 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                 notification reached your devices, each organization sends
                 one email listing what you missed.
               </span>
+              {mailOff && (
+                <span
+                  className="block mt-1 text-yellow-700"
+                  data-testid="away-digest-mail-off"
+                >
+                  Email is not configured on this server, so these emails are
+                  not sent. Ask the person who runs it to set up SMTP.
+                </span>
+              )}
             </label>
           </div>
         </div>

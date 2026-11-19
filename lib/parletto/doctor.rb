@@ -252,7 +252,7 @@ module Parletto
     def check_mail
       smtp = SmtpSettings.new(env: @env)
       unless smtp.configured?
-        return result(:warn, "Mail", "SMTP is not configured: invitations and password resets are not emailed (share invite links by hand, reset passwords with bin/rails parletto:reset_password). Set SMTP_ADDRESS to send them, see DEPLOYMENT.md#email-smtp.")
+        return result(:warn, "Mail", "SMTP is not configured: invitations, password resets and away emails are not sent (share invite links by hand, reset passwords with bin/rails parletto:reset_password; members see that away emails are off in their notification settings). Set SMTP_ADDRESS to send them, see DEPLOYMENT.md#email-smtp.")
       end
 
       settings = smtp.settings
