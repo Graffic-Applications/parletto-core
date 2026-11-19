@@ -73,8 +73,8 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal <<~SUMMARY.chomp, summary
       Users: 1 created, 1 reused
       Archived accounts (deleted in Slack or without an email, can't sign in): 3 created, 0 reused
-      Channels: 2 created, 0 reused
-      Messages: 15 imported (3 of them thread replies), 0 reused
+      Channels: 2 created, 0 already imported, 0 matched to an existing channel by name
+      Messages: 15 imported (3 of them thread replies), 0 already imported
       Reactions: 3
       Thread replies whose parent is not in the export (imported as channel messages with a note): 2
       Files not imported (a line with the file name or link instead): 3
@@ -104,7 +104,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a second run of the same export creates nothing and says reused" do
+  test "a second run of the same export creates nothing and says already imported" do
     import
 
     result = nil
@@ -117,12 +117,27 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal 2, result.users_reused
     assert_equal 0, result.archived_created
     assert_equal 2, result.archived_reused # Dana and Gus; Connie is not in users.json
-    assert_equal 2, result.channels_reused
+    assert_equal 2, result.channels_already_imported
+    assert_equal 0, result.channels_reused
     assert_equal 0, result.messages
     assert_equal 15, result.messages_reused
     assert_includes result.summary, "Users: 0 created, 2 reused"
-    assert_includes result.summary, "Channels: 0 created, 2 reused"
-    assert_includes result.summary, "Messages: 0 imported (0 of them thread replies), 15 reused"
+    assert_includes result.summary, "Channels: 0 created, 2 already imported, 0 matched to an existing channel by name"
+    assert_includes result.summary, "Messages: 0 imported (0 of them thread replies), 15 already imported"
+    assert_includes result.summary, "Nothing new: everything in this export was imported before."
+  end
+
+  test "a channel renamed in Parletto after the import is found again by its Slack id" do
+    import
+    channel.update!(name: "releases")
+
+    result = nil
+    assert_no_difference [ Channel, Message ].map { |model| -> { model.count } } do
+      result = import
+    end
+    assert_equal 2, result.channels_already_imported
+    assert_equal 15, result.messages_reused
+    assert_equal "C001", @organization.channels.find_by!(name: "releases").import_ref
   end
 
   test "a later export with more history adds only the new messages, threaded onto imported parents" do
@@ -154,7 +169,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     assert result.dry_run?
     assert result.summary.start_with?("Dry run: nothing was saved. A real run would do this:\nUsers: 1 created, 1 reused")
-    assert_includes result.summary, "Messages: 15 imported (3 of them thread replies), 0 reused"
+    assert_includes result.summary, "Messages: 15 imported (3 of them thread replies), 0 already imported"
   end
 
   test "an existing user is matched by email and made a member; new users can't be told a password" do
@@ -329,7 +344,15 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_nil existing.reload.archived_at
   end
 
-  test "a bad file aborts its channel and the import goes on, with accounts first made there made again" do
+  # A channel Parletto rejects partway, after its first accounts were made
+  class FailingImport < SlackImport
+    def import_messages(channel, entries)
+      super
+      raise ActiveRecord::RecordInvalid if channel.name == "broken"
+    end
+  end
+
+  test "a channel that fails is rolled back on its own and the import goes on, with accounts first made there made again" do
     with_export do |dir|
       channels = JSON.parse(File.read("#{dir}/channels.json"))
       channels.unshift(channels.first.merge("id" => "C003", "name" => "broken", "is_archived" => false))
@@ -339,12 +362,14 @@ class SlackImportTest < ActionDispatch::IntegrationTest
         { type: "message", ts: "1", user: "U003", text: "ok" },
         { type: "message", ts: "2", user: "U999", text: "who" }
       ]))
-      File.write("#{dir}/broken/2024-03-02.json", "{not json")
 
-      result = import(dir)
+      result = FailingImport.new(organization: @organization, path: dir).run
 
       assert_equal 13, channel.messages.count
-      assert_match(/broken.*2024-03-02\.json is not valid JSON/, result.channel_errors["broken"])
+      assert_equal "Record invalid", result.channel_errors["broken"]
+      assert_includes result.summary, "Channel #broken not imported: Record invalid"
+      assert_includes result.summary, "Channels: 2 created, 0 already imported"
+      assert_includes result.summary, "Messages: 15 imported"
       assert_nil @organization.channels.find_by(name: "broken")
       assert archived("U003").persisted?
       assert_equal 3, result.archived_created
@@ -380,6 +405,6 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
   test "a path that is not an export raises a clear error" do
     error = assert_raises(SlackImport::Error) { import(Rails.root.join("tmp/no-such-export")) }
-    assert_match(/is not a directory/, error.message)
+    assert_match(/no-such-export does not exist. Pass the Slack export zip, or the folder it unzips to./, error.message)
   end
 end

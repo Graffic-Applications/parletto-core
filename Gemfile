@@ -36,6 +36,9 @@ gem "ruby-vips", require: false
 # Rich text editor for Rails [https://guides.rubyonrails.org/action_text_overview.html]
 gem "actiontext"
 
+# Reads Slack export zips (parletto:import:slack)
+gem "rubyzip", "~> 3.0", require: false
+
 # AWS SDK for S3-compatible storage (Cloudflare R2)
 # Updated to >= 1.208.0 to fix CVE-2025-14762
 gem "aws-sdk-s3", ">= 1.208.0", require: false
