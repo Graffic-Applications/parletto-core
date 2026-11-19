@@ -2,7 +2,7 @@
 
 Parletto keeps everything in SQLite on one server: messages, the job queue, the cache and the WebSocket pub/sub. This page answers "will this hold my team?" with numbers measured on a seeded organization, says what slows down first and how you would notice, and says where the setup stops scaling.
 
-All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472, and [Replying, editing and deleting](#replying-editing-and-deleting), measured after PCORE-497. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
+All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472, and [Replying, editing and deleting](#replying-editing-and-deleting), measured after PCORE-497, and [Reactions, pins and bookmarks](#reactions-pins-and-bookmarks), measured after PCORE-500. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
 
 ## The measurements
 
@@ -53,6 +53,17 @@ Thread replies, replies also sent to the channel, edits and deletions used to ha
 | Delete | 214 / 256 | 9 / 18 | 1,062 / 1,116 | 16 / 20 |
 | The fan-out job for a reply also sent to the channel | | 34 / 40 | | 83 / 94 |
 | The fan-out job for a deletion | | 28 / 29 | | 73 / 74 |
+
+### Reactions, pins and bookmarks
+
+Reactions, pins and bookmarks took no per-person queries, but they still sent one live update per person inside the request. Since PCORE-500 they send it from `ChannelFanoutJob` above 100 recipients, after any message fan-out that came before it in the same channel. Measured with 100k messages, 20 runs per row (p50 / p95 ms), in a public channel everyone is in. "Before" is `main` without PCORE-500.
+
+| Request (p50 / p95 ms) | 200 people, before | 200 people, now | 1,000 people, before | 1,000 people, now |
+| --- | ---: | ---: | ---: | ---: |
+| React to a message | 16 / 30 | 12 / 20 | 31 / 40 | 12 / 20 |
+| Pin a message | 10 / 16 | 10 / 28 | 24 / 31 | 10 / 24 |
+| Add a bookmark | 8 / 21 | 5 / 16 | 20 / 34 | 5 / 17 |
+| The fan-out job (one payload for everyone) | | 4 / 5 | | 16 / 17 |
 
 The database and what a backup costs, per size:
 
