@@ -5,6 +5,12 @@
 <html data-theme="<%= theme %>"<% if theme == "dark" %> class="dark"<% end %>>
   <head>
     <title><%= content_for(:title) || "Parletto" %></title>
+    <%# The first frames, before Tailwind and React load, use the app's
+        background too: the color-scheme meta darkens the browser canvas for
+        Dark and for Match system on a dark device, and html.dark gets the
+        dark surface (bg-white under .dark in app/assets/tailwind/application.css).
+        lib/utils/theme.ts keeps the meta in step when the theme changes. %>
+    <meta name="color-scheme" content="<%= { "light" => "light", "dark" => "dark" }.fetch(theme, "light dark") %>">
     <%= javascript_tag nonce: true do %>
       (function() {
         var root = document.documentElement;
@@ -13,6 +19,10 @@
         }
       })();
     <% end %>
+    <style>
+      html { background-color: <%= StartupImagesHelper::BACKGROUNDS["light"] %>; color-scheme: light; }
+      html.dark { background-color: <%= StartupImagesHelper::BACKGROUNDS["dark"] %>; color-scheme: dark; }
+    </style>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Parletto">
@@ -32,6 +42,7 @@
     <%= tag.link rel: "icon", href: asset_path("favicon-32x32.png"), type: "image/png", sizes: "32x32" %>
     <%= tag.link rel: "apple-touch-icon", href: asset_path("apple-touch-icon.png"), sizes: "180x180" %>
     <%= tag.link rel: "manifest", href: "/site.webmanifest", type: "application/manifest+json" %>
+    <%= startup_image_links %>
 
     <%# Includes Tailwind CSS %>
     <%= stylesheet_link_tag "tailwind" %>

@@ -91,6 +91,26 @@ describe("applyTheme", () => {
     expect(root.classList.contains("dark")).toBe(false);
   });
 
+  it("keeps the layout's color-scheme meta in step with the choice", () => {
+    fakeDarkQuery(true);
+    const meta = document.createElement("meta");
+    meta.name = "color-scheme";
+    meta.content = "light";
+    document.head.appendChild(meta);
+    try {
+      stop = applyTheme("dark");
+      expect(meta.content).toBe("dark");
+      stop();
+      stop = applyTheme("system");
+      expect(meta.content).toBe("light dark");
+      stop();
+      stop = applyTheme("light");
+      expect(meta.content).toBe("light");
+    } finally {
+      meta.remove();
+    }
+  });
+
   it("stops following the system once another choice is applied", () => {
     const system = fakeDarkQuery(false);
     const stopSystem = applyTheme("system");
