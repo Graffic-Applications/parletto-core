@@ -151,7 +151,7 @@ Fix the problem and run the same command again. It finds what was saved by its S
 
 A channel Parletto can't create is left out, with a line **Channel #name not imported: reason**, and the rest is imported. A channel that fails after some of its messages are saved keeps them, read for everyone, with a line **Channel #name stopped partway, with N of its messages saved: reason. Run the import again to add the rest.** Both exit with status 1.
 
-Files are never copied, so nothing is left on disk: a zip is unzipped into a temporary folder that is removed at the end, whatever happens.
+Files are never copied, so nothing is left on disk: a zip is unzipped into a temporary folder that is removed at the end, whatever happens. The same goes for the copy of the database a dry run makes with SQLite.
 
 ## Large exports
 
@@ -168,7 +168,7 @@ So a large import can run while people chat. Sending is a little slower while it
 
 Two things to keep in mind:
 
-- **A dry run** (`DRY_RUN=1`) is still one transaction, rolled back at the end. With SQLite, people can't send messages while it runs, and after 5 seconds they see an error. A dry run takes as long as the import, so run it at a quiet time. With PostgreSQL it holds nobody up.
+- **A dry run** (`DRY_RUN=1`) holds nobody up either. With SQLite it first copies the database into a temporary folder (which takes a few seconds and doesn't stop anyone writing), runs on the copy, and deletes it at the end. So it needs free disk space for one more copy of the database, on top of the unzipped export. On the 50,000-message export: 9,257 sends while it ran, half within 0.01 s, the slowest 0.12 s, no errors. With PostgreSQL it runs in one transaction that is rolled back, and others keep writing. A dry run takes as long as the import, but it is one transaction, so its memory grows with the export: 1.8 GB at 50,000 messages.
 - **Two imports at once** no longer wait for each other, and could both try to create the same channel or message. Run one at a time.
 
 A large export takes a while: 50,000 messages took about 3.5 minutes with SQLite. Against PostgreSQL in Docker on the same laptop, every query is a round trip: 10,000 messages took 1.5 minutes. Running it again takes seconds. Start it in `tmux` or `screen` on a server, so that a dropped SSH session doesn't stop it. If one does, run it again.
