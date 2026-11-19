@@ -1,4 +1,5 @@
 require "fugit" # Solid Queue's schedule parser, otherwise loaded with SolidQueue::RecurringTask
+require "etc"
 require "socket"
 
 module Parletto
@@ -9,6 +10,10 @@ module Parletto
   # credentials or storage, and nothing sends mail. The only network calls go
   # to the R2/S3 bucket, only when one is configured, and in production a TCP
   # connect to each push service (unless PARLETTO_DOCTOR_OFFLINE=1).
+  #
+  # The report starts with a header naming the version, runtimes, database and
+  # how Parletto is installed, so a pasted report is enough for a bug report.
+  # Email addresses are redacted unless REDACT=0; no check prints a secret.
   class Doctor
     Result = Data.define(:status, :name, :message)
 
@@ -40,14 +45,21 @@ module Parletto
     }.freeze
     PUSH_CONNECT_TIMEOUT = 3 # seconds
 
+    # Keeps the first character and the domain: c***@example.net
+    EMAIL = /\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b/
+
     def initialize(env: ENV, production: Rails.env.production?, now: Time.current)
       @env = env
       @production = production
       @now = now
     end
 
+    def redact?
+      @env["REDACT"] != "0"
+    end
+
     def results
-      @results ||= %i[version credentials host mail push storage database jobs].flat_map do |check|
+      @results ||= %i[credentials host mail push storage database jobs].flat_map do |check|
         Array(send(:"check_#{check}"))
       rescue StandardError => e
         result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
@@ -68,7 +80,20 @@ module Parletto
       else
         "#{failures} #{"failure".pluralize(failures)}, #{warnings} #{"warning".pluralize(warnings)}."
       end
-      [ "Parletto doctor (#{Rails.env})", *lines, summary ].join("\n")
+      report = [ *header, "", *lines, summary ].join("\n")
+      redact? ? report.gsub(EMAIL, '\1***@\2') : report
+    end
+
+    def header
+      version = "Parletto #{Parletto.full_version}"
+      version += ": #{Parletto::VERSION} plus unreleased changes" if Parletto.version != Parletto::VERSION
+      [
+        "Parletto doctor (#{Rails.env})",
+        version,
+        "Ruby #{RUBY_VERSION}, Rails #{Rails.version}, Node #{node_version || "unknown"} (build), #{database_version}",
+        "#{Etc.uname[:machine]}, #{install_method}",
+        redact? ? "Email addresses are redacted (REDACT=0 shows them). Paste all of this into a bug report." : "Email addresses are shown (REDACT=0)."
+      ]
     end
 
     private
@@ -77,10 +102,40 @@ module Parletto
       Result.new(status: status, name: name, message: message)
     end
 
-    def check_version
-      version = Parletto.version
-      version += " (#{Parletto::VERSION} plus unreleased changes)" if version != Parletto::VERSION
-      result(:ok, "Version", "Parletto #{version}, Ruby #{RUBY_VERSION}, Rails #{Rails.version}.")
+    # The image records the Node that built the front end; in a checkout, the
+    # Node on PATH builds it.
+    def node_version
+      Parletto.build_info["node"] || begin
+        output = IO.popen([ "node", "--version" ], err: File::NULL, &:read).strip
+        output if $?.success? && output.present?
+      rescue SystemCallError
+        nil
+      end
+    end
+
+    def database_version
+      connection = ActiveRecord::Base.connection
+      case connection.adapter_name
+      when /sqlite/i then "SQLite #{connection.select_value("SELECT sqlite_version()")}"
+      when /postg/i then "PostgreSQL #{connection.select_value("SHOW server_version")}"
+      else connection.adapter_name
+      end
+    rescue StandardError => e
+      "database unreachable (#{e.class})"
+    end
+
+    # docker-compose.yml sets PARLETTO_INSTALL=compose; Kamal sets
+    # KAMAL_CONTAINER_NAME in the containers it runs.
+    def install_method
+      if @env["PARLETTO_INSTALL"] == "compose" then "Docker Compose"
+      elsif @env["KAMAL_CONTAINER_NAME"].present? then "Kamal"
+      elsif in_container? then "Docker (docker run)"
+      else "from source"
+      end
+    end
+
+    def in_container?
+      File.exist?("/.dockerenv")
     end
 
     def check_credentials

@@ -1,7 +1,8 @@
 /**
- * The settings sidebar footer shows Parletto::VERSION, which the
- * React layout renders on <body> as data-parletto-version. Logout
- * removes the user's drafts from this browser.
+ * The settings sidebar footer shows Parletto.full_version and a
+ * "Report a problem" link, which the React layout renders on <body> as
+ * data-parletto-version and data-report-problem-url. Logout removes the
+ * user's drafts from this browser.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -38,6 +39,7 @@ describe("UserSettingsPage version footer", () => {
     act(() => root.unmount());
     container.remove();
     delete document.body.dataset.parlettoVersion;
+    delete document.body.dataset.reportProblemUrl;
   });
 
   const render = () =>
@@ -57,11 +59,31 @@ describe("UserSettingsPage version footer", () => {
     expect(container.textContent).toContain("Parletto v0.1.2");
   });
 
+  it("shows the commit and a Report a problem link to the issue template", () => {
+    document.body.dataset.parlettoVersion = "0.1.2+unreleased (9f9baa1)";
+    document.body.dataset.reportProblemUrl =
+      "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md";
+    render();
+
+    expect(container.textContent).toContain(
+      "Parletto v0.1.2+unreleased (9f9baa1)Report a problem",
+    );
+    const link = Array.from(container.querySelectorAll("a")).find(
+      (a) => a.textContent === "Report a problem",
+    )!;
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md",
+    );
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
   it("shows no version line when the body has none", () => {
     render();
 
     expect(container.textContent).toContain("Logout");
     expect(container.textContent).not.toContain("Parletto v");
+    expect(container.textContent).not.toContain("Report a problem");
   });
 
   it("removes the user's drafts on Logout and keeps other users'", async () => {

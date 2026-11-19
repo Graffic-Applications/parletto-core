@@ -50,15 +50,82 @@ class ParlettoVersionTest < ActionDispatch::IntegrationTest
     assert_equal expected, Parletto.version
   end
 
-  test "the React layout puts the version on the body for the settings footer" do
+  test "the React layout puts the version, commit and report link on the body for the settings footer" do
     Parletto.stub(:version, "#{Parletto::VERSION}+unreleased") do
-      get login_path
+      Parletto.stub(:revision, "9f9baa1") do
+        get login_path
+      end
     end
 
-    assert_select "body[data-parletto-version=?]", "#{Parletto::VERSION}+unreleased"
+    assert_select "body[data-parletto-version=?]", "#{Parletto::VERSION}+unreleased (9f9baa1)"
+    assert_select "body[data-report-problem-url=?]", Parletto::REPORT_PROBLEM_URL
+  end
+
+  test "full_version leaves the commit out when none is known" do
+    Parletto.stub(:revision, nil) do
+      assert_equal Parletto.version, Parletto.full_version
+    end
+  end
+
+  test "Report a problem opens the bug report template unless the host overrides it" do
+    assert_equal "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md", Parletto.report_problem_url
+    assert Rails.root.join(".github/ISSUE_TEMPLATE/bug_report.md").exist?
+
+    with_env("PARLETTO_REPORT_PROBLEM_URL" => "https://help.example.com") do
+      assert_equal "https://help.example.com", Parletto.report_problem_url
+    end
+  end
+
+  test "BUILD_INFO from the Dockerfile reads as a hash without the blank values" do
+    file = Tempfile.new("BUILD_INFO")
+    file.write("revision=\nnode=v20.19.2\n")
+    file.close
+
+    assert_equal({ "node" => "v20.19.2" }, Parletto.build_info_from(file.path))
+    assert_equal({}, Parletto.build_info_from(Rails.root.join("tmp/no-such-BUILD_INFO")))
+  ensure
+    file&.unlink
+  end
+
+  test "the revision comes from PARLETTO_REVISION, then the image, then Kamal, then git" do
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    Parletto.stub(:git_revision, "fedcba9876543210") do
+      with_revision(env: { "PARLETTO_REVISION" => sha, "KAMAL_VERSION" => "aaaaaaaaaaaa" }, build_info: { "revision" => "bbbbbbbbbbbb" }) { assert_equal "0123456", Parletto.revision }
+      with_revision(env: { "KAMAL_VERSION" => "aaaaaaaaaaaa" }, build_info: { "revision" => "bbbbbbbbbbbb" }) { assert_equal "bbbbbbb", Parletto.revision }
+      with_revision(env: { "KAMAL_VERSION" => "aaaaaaaaaaaa" }) { assert_equal "aaaaaaa", Parletto.revision }
+      # Kamal's version of a dirty checkout is not a commit
+      with_revision(env: { "KAMAL_VERSION" => "aaaaaaaaaaaa_uncommitted_1234" }) { assert_equal "fedcba9", Parletto.revision }
+    end
+    Parletto.stub(:git_revision, nil) do
+      with_revision { assert_nil Parletto.revision }
+    end
+  end
+
+  test "a git checkout knows its commit" do
+    skip "not a git checkout" unless Rails.root.join(".git").exist?
+
+    assert_match(/\A\h{40}\z/, Parletto.git_revision)
   end
 
   private
+
+  def with_env(vars)
+    previous = vars.keys.to_h { |key| [ key, ENV[key] ] }
+    vars.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| ENV[key] = value }
+  end
+
+  # Parletto.revision is memoized for the process; each case starts fresh.
+  def with_revision(env: {}, build_info: {}, &block)
+    Parletto.remove_instance_variable(:@revision) if Parletto.instance_variable_defined?(:@revision)
+    with_env({ "PARLETTO_REVISION" => nil, "KAMAL_VERSION" => nil }.merge(env)) do
+      Parletto.stub(:build_info, build_info, &block)
+    end
+  ensure
+    Parletto.remove_instance_variable(:@revision) if Parletto.instance_variable_defined?(:@revision)
+  end
 
   def with_changelog(content)
     file = Tempfile.new([ "CHANGELOG", ".md" ])
