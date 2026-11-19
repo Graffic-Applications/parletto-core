@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import { FormField, Button, ErrorMessage } from "../ui";
 import { AuthLayout } from "../layout/AuthLayout";
 import { getCSRFToken } from "../../lib/utils/csrf";
@@ -34,6 +35,8 @@ export const ResetPasswordPage: React.FC = () => {
       });
 
       if (response.ok) {
+        // Every session was signed out, so the login form is next
+        toast.success("Password changed. Log in with your new password.");
         try {
           const data = (await response.json()) as {
             redirect_url?: string;

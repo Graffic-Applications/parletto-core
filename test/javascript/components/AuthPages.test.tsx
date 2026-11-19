@@ -10,6 +10,9 @@ import { SignUpPage } from "../../../app/javascript/react/components/pages/SignU
 import { ForgotPasswordPage } from "../../../app/javascript/react/components/pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "../../../app/javascript/react/components/pages/ResetPasswordPage";
 import api from "../../../app/javascript/react/lib/api";
+import { toast } from "sonner";
+
+jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 jest.mock("../../../app/javascript/react/lib/api", () => ({
   __esModule: true,
@@ -343,8 +346,8 @@ describe("auth pages", () => {
       expect((fetchMock.mock.calls[0][1].body as FormData).get("email_address")).toBe(
         "alice@example.com",
       );
-      expect(heading()).toBe("Password Reset Sent");
-      expect(container.textContent).toContain("Password reset instructions sent");
+      expect(heading()).toBe("Check your inbox");
+      expect(container.textContent).toContain("If an account uses that email address");
       const loginLinks = Array.from(container.querySelectorAll('a[href="/login"]'));
       expect(loginLinks.map((a) => a.textContent)).toContain("Back to Login");
     });
@@ -376,6 +379,27 @@ describe("auth pages", () => {
         "Email is not configured on this server.",
       );
     });
+
+    describe("on a server without email", () => {
+      beforeEach(() => {
+        document.body.dataset.mailNotConfigured = "true";
+      });
+
+      afterEach(() => {
+        delete document.body.dataset.mailNotConfigured;
+      });
+
+      it("says so up front instead of asking for an email address", async () => {
+        await render("/passwords/new");
+
+        expect(heading()).toBe("Forgot your password?");
+        expect(container.querySelector("form")).toBeNull();
+        expect(container.querySelector('[role="status"]')?.textContent).toContain(
+          "Ask the person who runs this server to reset your password.",
+        );
+        expect(linkHrefs()).toContain("/login");
+      });
+    });
   });
 
   describe("ResetPasswordPage", () => {
@@ -398,6 +422,9 @@ describe("auth pages", () => {
       expect(body.get("password")).toBe("newpassword456");
       expect(body.get("password_confirmation")).toBe("newpassword456");
       expect(heading()).toBe("Login to Parletto");
+      expect(toast.success).toHaveBeenCalledWith(
+        "Password changed. Log in with your new password.",
+      );
     });
 
     it("shows server validation errors", async () => {
