@@ -835,20 +835,19 @@ module Api
       end
 
       # Tells everyone who can see the channel that it was renamed or got a new
-      # topic, so their sidebar and channel header update without a reload
+      # topic, so their sidebar and channel header update without a reload.
+      # Beyond MessageNotificationService.inline_recipient_limit of them it goes
+      # from ChannelFanoutJob (PCORE-501).
       def broadcast_channel_updated(channel)
-        NotificationBroadcaster.deliver_to_users(
-          users: channel.broadcast_recipients,
-          payload: {
-            type: "channel_updated",
-            channel_id: channel.id,
-            channel_name: channel.name,
-            channel_description: channel.description,
-            channel_kind: channel.kind,
-            only_owners_can_post: channel.only_owners_can_post,
-            organization_id: channel.organization_id
-          }
-        )
+        channel.broadcast_to_recipients({
+          type: "channel_updated",
+          channel_id: channel.id,
+          channel_name: channel.name,
+          channel_description: channel.description,
+          channel_kind: channel.kind,
+          only_owners_can_post: channel.only_owners_can_post,
+          organization_id: channel.organization_id
+        })
       end
     end
   end

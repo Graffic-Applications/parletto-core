@@ -31,7 +31,8 @@ class ClosePollsJob < ApplicationJob
 
     message = poll.message
     post_results(poll) unless message.deleted? || message.channel.deleted?
-    PollBroadcastService.broadcast(poll.reload)
+    # Already in a job, so no PollFanoutJob of its own
+    PollBroadcastService.broadcast_now(poll.reload)
   end
 
   def post_results(poll)
