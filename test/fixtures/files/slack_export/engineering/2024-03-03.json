@@ -1,0 +1,15 @@
+[
+  {
+    "type": "message",
+    "ts": "1709460000.000100",
+    "user": "U003",
+    "text": "Build is green, details in <#C001>"
+  },
+  {
+    "type": "message",
+    "ts": "1709460060.000200",
+    "user": "U004",
+    "text": "Thanks <@U002>",
+    "reactions": [{ "name": "tada", "users": ["U002", "B001"], "count": 2 }]
+  }
+]

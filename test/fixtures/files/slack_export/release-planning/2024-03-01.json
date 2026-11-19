@@ -12,9 +12,17 @@
     "user": "U001",
     "text": "Hi <@U002>, the *plan* is at <https://example.com/plan|the plan> &amp; it's _final_",
     "thread_ts": "1709290000.000100",
-    "reply_count": 1,
+    "reply_count": 3,
+    "reply_users": ["U002", "U003", "U001"],
+    "replies": [
+      { "user": "U002", "ts": "1709290060.000200" },
+      { "user": "U003", "ts": "1709290120.000210" },
+      { "user": "U001", "ts": "1709290180.000220" }
+    ],
     "reactions": [
-      { "name": "+1", "users": ["U002"], "count": 1 },
+      { "name": "+1", "users": ["U002", "U009"], "count": 2 },
+      { "name": "thumbsup", "users": ["U002"], "count": 1 },
+      { "name": "eyes", "users": ["U003"], "count": 1 },
       { "name": "custom_party_parrot", "users": ["U001"], "count": 1 }
     ]
   },
@@ -25,5 +33,23 @@
     "text": "Looks good to me",
     "thread_ts": "1709290000.000100",
     "parent_user_id": "U001"
+  },
+  {
+    "type": "message",
+    "ts": "1709290120.000210",
+    "user": "U003",
+    "text": "One more thing: the date moved",
+    "thread_ts": "1709290000.000100",
+    "parent_user_id": "U001",
+    "edited": { "user": "U003", "ts": "1709290150.000000" }
+  },
+  {
+    "type": "message",
+    "subtype": "thread_broadcast",
+    "ts": "1709290180.000220",
+    "user": "U001",
+    "text": "Plan is final, see the thread",
+    "thread_ts": "1709290000.000100",
+    "root": { "user": "U001", "ts": "1709290000.000100" }
   }
 ]

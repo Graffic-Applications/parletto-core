@@ -3,8 +3,8 @@ module UnreadTracker
 
   included do
     # A reply also sent to the channel counts there once, here
-    after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?
-    after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }
+    after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?, unless: :imported
+    after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }, unless: :imported
   end
 
   # Mentions bypass mute, but MessageCreationService and ThreadReplyService

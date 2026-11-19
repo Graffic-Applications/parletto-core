@@ -18,6 +18,26 @@
     "name": "deploybot",
     "real_name": "Deploy Bot",
     "is_bot": true,
-    "profile": { "real_name": "Deploy Bot" }
+    "profile": { "real_name": "Deploy Bot", "bot_id": "B001" }
+  },
+  {
+    "id": "U003",
+    "name": "dana",
+    "deleted": true,
+    "profile": { "real_name": "Dana Gone", "display_name": "dana", "email": "dana.gone@example.com" }
+  },
+  {
+    "id": "U004",
+    "name": "gus",
+    "real_name": "Gus Guest",
+    "is_bot": false,
+    "is_restricted": true,
+    "profile": { "real_name": "Gus Guest", "display_name": "gus" }
+  },
+  {
+    "id": "U005",
+    "name": "quiet",
+    "deleted": true,
+    "profile": { "real_name": "Never Posted" }
   }
 ]

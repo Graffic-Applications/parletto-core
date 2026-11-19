@@ -1,6 +1,14 @@
 [
   {
     "type": "message",
+    "subtype": "channel_topic",
+    "ts": "1709380000.000010",
+    "user": "U001",
+    "text": "<@U001> set the channel topic: Release 1.2",
+    "topic": "Release 1.2"
+  },
+  {
+    "type": "message",
     "ts": "1709380000.000300",
     "user": "U002",
     "text": "Shipping `v1.2` today"
@@ -18,6 +26,90 @@
     "ts": "1709380200.000500",
     "user": "U001",
     "text": "",
-    "files": [{ "id": "F001", "name": "notes.pdf" }]
+    "files": [{ "id": "F001", "name": "notes.pdf", "mode": "hosted", "size": 52344, "url_private": "https://files.slack.com/files-pri/T0-F001/notes.pdf" }]
+  },
+  {
+    "type": "message",
+    "subtype": "tombstone",
+    "hidden": true,
+    "ts": "1709380300.000600",
+    "user": "USLACKBOT",
+    "text": "This message was deleted.",
+    "thread_ts": "1709380300.000600",
+    "reply_count": 1
+  },
+  {
+    "type": "message",
+    "ts": "1709380360.000610",
+    "user": "U002",
+    "text": "Answering the deleted question: yes",
+    "thread_ts": "1709380300.000600",
+    "parent_user_id": "U001"
+  },
+  {
+    "type": "message",
+    "ts": "1709380400.000700",
+    "user": "U002",
+    "text": "Following up on last month",
+    "thread_ts": "1709200000.000001",
+    "parent_user_id": "U001"
+  },
+  {
+    "type": "message",
+    "ts": "1709380500.000800",
+    "user": "U004",
+    "text": "Notes for <#C002> and <#C002|engineering>, cc <@U003> <@U777> <!here>\n&gt; Ship it &amp; tell people\n&gt; &lt;soon&gt;\n• first\n• second\n1. one\n2. two\nlast line",
+    "pinned_to": ["C001"]
+  },
+  {
+    "type": "message",
+    "subtype": "pinned_item",
+    "ts": "1709380510.000810",
+    "user": "U004",
+    "text": "<@U004> pinned a message to this channel."
+  },
+  {
+    "type": "message",
+    "subtype": "reminder_add",
+    "ts": "1709380520.000820",
+    "user": "U002",
+    "text": "set up a reminder “standup” in this channel at 9AM every weekday."
+  },
+  {
+    "type": "message",
+    "ts": "1709380600.000900",
+    "user": "U002",
+    "text": "Spec here",
+    "files": [
+      { "id": "F002", "name": "Spec doc", "mode": "external", "is_external": true, "url_external": "https://docs.example.com/spec" },
+      { "id": "F003", "mode": "hidden_by_limit" }
+    ]
+  },
+  {
+    "type": "message",
+    "ts": "1709380700.001000",
+    "user": "U888",
+    "text": "Hello from another workspace",
+    "user_profile": { "real_name": "Connie Connect", "display_name": "connie", "name": "connie" }
+  },
+  {
+    "type": "message",
+    "ts": "1709380800.001100",
+    "user": "U999",
+    "text": "Nobody knows me"
+  },
+  {
+    "type": "message",
+    "subtype": "huddle_thread",
+    "ts": "1709380900.001200",
+    "user": "U001",
+    "text": ""
+  },
+  {
+    "type": "message",
+    "hidden": true,
+    "ts": "1709381000.001300",
+    "user": "U002",
+    "text": "This message was deleted."
   }
 ]
