@@ -40,8 +40,16 @@ module InvitationDelivery
     metadata
   end
 
-  # Returns true when the email was handed to the mailer.
+  # Returns true when the email was handed to the mailer, and records it on
+  # the invitation. A failed resend keeps an earlier email on record.
   def deliver_invitation_email(invitation)
+    emailed = attempt_invitation_email(invitation)
+    invitation.update_column(:emailed, true) if emailed
+    invitation.update_column(:emailed, false) if !emailed && !invitation.emailed
+    emailed
+  end
+
+  def attempt_invitation_email(invitation)
     return false unless ApplicationMailer.configured?
 
     OrganizationInvitationMailer.invitation_email(invitation).deliver_now
