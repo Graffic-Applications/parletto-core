@@ -95,6 +95,8 @@ module Api
           presence_visible: user.presence_visible,
           # The away email about unread DMs and mentions (AwayDigest)
           away_digest_enabled: user.away_digest_enabled,
+          # False when the server has no SMTP, so the away email is never sent
+          mail_configured: ApplicationMailer.configured?,
           theme: user.theme,
           time_zone: user.time_zone,
           title: user.title,

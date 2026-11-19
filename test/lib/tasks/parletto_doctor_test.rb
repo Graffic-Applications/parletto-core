@@ -134,7 +134,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     out, error = with_migration_context(MIGRATED) { run_task(doctor(env: {})) }
 
     assert_nil error, "warnings must not exit non-zero"
-    assert_match(/^WARN  Mail +SMTP is not configured: invitations and password resets are not emailed/, out)
+    assert_match(/^WARN  Mail +SMTP is not configured: invitations, password resets and away emails are not sent/, out)
     assert_match(/^0 failures, 1 warning\.$/, out)
   end
 

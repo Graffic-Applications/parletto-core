@@ -45,6 +45,17 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal false, response.parsed_body.dig("user", "away_digest_enabled")
   end
 
+  # Settings → Notifications says the away email is off instead of offering it
+  test "the current user says whether the server can send email" do
+    get "/api/v1/users/current", as: :json
+    assert_equal true, response.parsed_body.dig("user", "mail_configured")
+
+    with_mail_not_configured do
+      get "/api/v1/users/current", as: :json
+      assert_equal false, response.parsed_body.dig("user", "mail_configured")
+    end
+  end
+
   test "a custom status is set, read back, hidden once expired and cleared" do
     expires_at = 1.hour.from_now.change(usec: 0)
     patch "/api/v1/users/current", params: { status_emoji: "📅", status_text: "  In a meeting ", status_expires_at: expires_at.iso8601 }, as: :json

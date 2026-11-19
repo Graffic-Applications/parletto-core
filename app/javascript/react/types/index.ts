@@ -23,6 +23,8 @@ export interface User {
   presence_visible?: boolean;
   // Email about unread DMs and mentions when away, only on the current user
   away_digest_enabled?: boolean;
+  // False when the server has no SMTP, only on the current user
+  mail_configured?: boolean;
   // Light, Dark or Match system
   theme?: ThemePreference;
   // IANA name for the popover's local time, null until saved
