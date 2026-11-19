@@ -418,7 +418,9 @@ module Api
           channel_names: invitation.guest_channels.order(:name).pluck(:name),
           invited_by_name: invitation.invited_by.name,
           created_at: invitation.created_at.iso8601,
-          expires_at: invitation.expires_at.iso8601
+          expires_at: invitation.expires_at.iso8601,
+          # null for invitations made before this was recorded
+          emailed: invitation.emailed
         }
         json[:signup_url] = signup_url(invitation_token: invitation.token) if include_signup_url
         json

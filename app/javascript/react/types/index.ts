@@ -541,6 +541,9 @@ export interface OrganizationInvitation {
   invited_by_name: string;
   created_at: string;
   expires_at: string;
+  // Whether the invitation email went out; null for invitations made before
+  // this was recorded
+  emailed?: boolean | null;
   // Only sent to owners, and only when email is not configured
   signup_url?: string;
 }
