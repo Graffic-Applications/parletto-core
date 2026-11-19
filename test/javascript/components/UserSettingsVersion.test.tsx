@@ -66,7 +66,7 @@ describe("UserSettingsPage version footer", () => {
     render();
 
     expect(container.textContent).toContain(
-      "Parletto v0.1.2+unreleased (9f9baa1) · Report a problem",
+      "Parletto v0.1.2+unreleased (9f9baa1)Report a problem",
     );
     const link = Array.from(container.querySelectorAll("a")).find(
       (a) => a.textContent === "Report a problem",

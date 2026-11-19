@@ -106,20 +106,21 @@ export const UserSettingsPage: React.FC = () => {
           </button>
         </form>
         {(version || reportProblemUrl) && (
-          <p className="py-2 text-xs text-gray-500">
-            {version && <>Parletto v{version}</>}
-            {version && reportProblemUrl && " · "}
+          <div className="py-2 space-y-1 text-xs text-gray-500">
+            {version && <p>Parletto v{version}</p>}
             {reportProblemUrl && (
-              <a
-                href={reportProblemUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-500 underline hover:text-gray-900"
-              >
-                Report a problem
-              </a>
+              <p>
+                <a
+                  href={reportProblemUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-500 underline hover:text-gray-900"
+                >
+                  Report a problem
+                </a>
+              </p>
             )}
-          </p>
+          </div>
         )}
       </>
     ),
