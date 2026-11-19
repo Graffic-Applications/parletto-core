@@ -34,6 +34,16 @@ module ChatApp
         "Fix it in .env (or -e) and restart."
     end
 
+    # The away email (AwayDigestJob): minutes without a request or open tab
+    # before someone counts as away, and the hours between two emails
+    { away_minutes: [ "PARLETTO_AWAY_MINUTES", 30 ], digest_hours: [ "PARLETTO_DIGEST_HOURS", 24 ] }.each do |key, (name, default)|
+      value = ENV.fetch(name, "").strip.presence || default.to_s
+      unless value.match?(/\A[1-9]\d*\z/)
+        abort "#{name} must be a whole number above 0, got #{value.inspect}. Fix it in .env (or -e) and restart."
+      end
+      config.x.public_send(:"#{key}=", value.to_i)
+    end
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

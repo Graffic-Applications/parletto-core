@@ -34,6 +34,17 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal false, response.parsed_body.dig("user", "presence_visible")
   end
 
+  test "the away email setting saves without the current password" do
+    get "/api/v1/users/current", as: :json
+    assert_equal true, response.parsed_body.dig("user", "away_digest_enabled")
+
+    patch "/api/v1/users/current", params: { away_digest_enabled: false }, as: :json
+
+    assert_response :success
+    assert_not @user.reload.away_digest_enabled
+    assert_equal false, response.parsed_body.dig("user", "away_digest_enabled")
+  end
+
   test "a custom status is set, read back, hidden once expired and cleared" do
     expires_at = 1.hour.from_now.change(usec: 0)
     patch "/api/v1/users/current", params: { status_emoji: "📅", status_text: "  In a meeting ", status_expires_at: expires_at.iso8601 }, as: :json

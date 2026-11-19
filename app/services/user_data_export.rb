@@ -61,6 +61,7 @@ class UserDataExport
       theme: @user.theme,
       show_link_previews: @user.show_link_previews,
       presence_visible: @user.presence_visible,
+      away_digest_enabled: @user.away_digest_enabled,
       notifications_paused_until: @user.notifications_paused_until_active,
       notification_keywords: @user.notification_keywords.order(:keyword).pluck(:keyword),
       created_at: @user.created_at

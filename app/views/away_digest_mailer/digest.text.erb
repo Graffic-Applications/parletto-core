@@ -1,0 +1,19 @@
+You have unread messages in <%= @organization.name %> on Parletto.
+<% @digest.groups.each do |channel, items| %>
+
+<%= conversation_name(channel) %>
+<% items.each do |item| %>
+- <%= item.message.author_name %>: <%= snippet(item.message) %>
+  <%= message_url(item.message) %>
+<% end %>
+<% end %>
+<% shown = @digest.items.size %>
+<% total = @digest.dm_count + @digest.mention_count %>
+<% if total > shown %>
+
+And <%= total - shown %> more: <%= organization_organization_root_url(@organization) %>
+<% end %>
+
+--
+You get this email when you have unread direct messages or mentions and haven't opened Parletto for a while. At most one every <%= pluralize(Rails.configuration.x.digest_hours, "hour") %> per organization.
+Stop these emails: <%= @unsubscribe_url %>

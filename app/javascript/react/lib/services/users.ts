@@ -9,6 +9,8 @@ export interface User {
   photo_url?: string;
   show_link_previews?: boolean;
   presence_visible?: boolean;
+  // Email about unread DMs and mentions when away
+  away_digest_enabled?: boolean;
   theme?: ThemePreference;
   time_zone?: string | null;
   title?: string | null;
@@ -36,6 +38,7 @@ export const usersService = {
     description?: string;
     show_link_previews?: boolean;
     presence_visible?: boolean;
+    away_digest_enabled?: boolean;
   theme?: ThemePreference;
     // IANA name; empty or null clears
     time_zone?: string | null;

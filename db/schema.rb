@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_153000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -296,6 +296,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_140000) do
     t.integer "user_id", null: false
     t.datetime "get_started_dismissed_at"
     t.datetime "welcome_message_dismissed_at"
+    t.datetime "away_digest_sent_at"
     t.index ["organization_id"], name: "index_organization_memberships_on_organization_id"
     t.index ["user_id", "organization_id"], name: "index_organization_memberships_on_user_id_and_organization_id", unique: true
     t.index ["user_id"], name: "index_organization_memberships_on_user_id"
@@ -526,6 +527,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_140000) do
     t.datetime "otp_enabled_at"
     t.bigint "otp_last_used_at"
     t.text "otp_recovery_code_digests"
+    t.datetime "last_active_at"
+    t.boolean "away_digest_enabled", default: true, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

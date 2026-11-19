@@ -134,6 +134,27 @@ class User < ApplicationRecord
     { emoji: status_emoji, text: status_text, expires_at: status_expires_at&.iso8601 }
   end
 
+  # The away email (AwayDigestJob) needs to know when someone was last here: a
+  # request or a PresenceChannel heartbeat, from any tab, visible or not.
+  # Throttled to one write per ACTIVITY_THROTTLE, well inside the away window.
+  ACTIVITY_THROTTLE = 5.minutes
+
+  def touch_last_active!
+    return if last_active_at && last_active_at > ACTIVITY_THROTTLE.ago
+
+    update_column(:last_active_at, Time.current)
+  end
+
+  # The away email's unsubscribe link: signed, no login needed, and
+  # never expires, since it has to work from an old email too
+  def away_digest_unsubscribe_token
+    signed_id(purpose: :away_digest_unsubscribe)
+  end
+
+  def self.find_by_away_digest_unsubscribe_token(token)
+    find_signed(token, purpose: :away_digest_unsubscribe)
+  end
+
   # Pause notifications: no browser notifications until this time.
   # Like custom_status, nothing clears the column; a past time reads as nil.
   def notifications_paused_until_active

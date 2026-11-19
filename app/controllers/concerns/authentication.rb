@@ -41,6 +41,7 @@ module Authentication
 
       # Update last seen timestamp (throttled to avoid excessive writes)
       session.touch_last_seen!
+      session.user.touch_last_active!
 
       session
     end

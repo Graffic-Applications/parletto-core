@@ -41,6 +41,8 @@ class PresenceChannel < ApplicationCable::Channel
     return unless @subscription_id
     return leave unless member?
 
+    # Hidden or not, an open tab means they are not away (AwayDigestJob)
+    current_user.touch_last_active!
     came_online = Presence.connect(@organization.id, current_user.id, @subscription_id, visible: @visible)
     Presence.broadcast(@organization.id, current_user, true) if came_online
   end
