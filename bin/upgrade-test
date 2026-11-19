@@ -73,13 +73,14 @@ work="$root/tmp/upgrade-test/run-$$"
 mkdir -p "$work"
 worktrees=()
 server_pid=""
+server_pidfile=""
 container=""
 results=()
 
 # shellcheck disable=SC2329 # called by the EXIT trap
 cleanup() {
   status=$?
-  [ -z "$server_pid" ] || { kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; }
+  stop_server
   [ -z "$container" ] || docker stop "$container" >/dev/null 2>&1 || true
   if [ -n "${KEEP:-}" ]; then
     echo "upgrade-test: kept $work; remove it with: git worktree remove --force <dir> for each of ${worktrees[*]:-none}, then rm -rf $work"
@@ -126,13 +127,31 @@ RUBY
   fi
 }
 
+# Stops puma by its pidfile: the background job's pid is a subshell around it.
+# SIGTERM also stops the Solid Queue supervisor it forked.
+stop_server() {
+  if [ -n "$server_pidfile" ] && [ -s "$server_pidfile" ]; then
+    local pid
+    pid="$(cat "$server_pidfile")"
+    kill "$pid" 2>/dev/null || true
+    for _ in $(seq 1 30); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    kill -9 "$pid" 2>/dev/null || true
+  fi
+  [ -z "$server_pid" ] || { kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; }
+  server_pid=""
+  server_pidfile=""
+}
+
 # Runs a command in a tree with that tree's bundle for the adapter.
 in_tree() {
   local tree="$1" adapter="$2"
   shift 2
   local gemfile="$tree/Gemfile"
   [ "$adapter" = sqlite ] || gemfile="$tree/tmp/upgrade-test-pg/Gemfile"
-  (cd "$tree" && BUNDLE_GEMFILE="$gemfile" "$@")
+  (cd "$tree" && export BUNDLE_GEMFILE="$gemfile" && exec "$@")
 }
 
 # Points a tree's storage/ (SQLite databases and Active Storage's local
@@ -220,7 +239,8 @@ run_combo() {
   local port
   port="$(free_port 4123)"
   step "$name: boot puma on port $port"
-  in_tree "$target" "$adapter" env SOLID_QUEUE_IN_PUMA=true PORT="$port" \
+  server_pidfile="$dir/server.pid"
+  in_tree "$target" "$adapter" env SOLID_QUEUE_IN_PUMA=true PORT="$port" PIDFILE="$server_pidfile" \
     bin/rails server -b 127.0.0.1 -p "$port" > "$log/server.log" 2>&1 &
   server_pid=$!
   local up=""
@@ -232,6 +252,7 @@ run_combo() {
   if [ -z "$up" ]; then
     echo "/up never answered 200"
     quiet < "$log/server.log" | tail -n 40
+    stop_server
     return 1
   fi
   echo "/up is 200"
@@ -240,9 +261,7 @@ run_combo() {
   local status=0
   in_tree "$target" "$adapter" env UPGRADE_TEST_MANIFEST="$manifest" UPGRADE_TEST_URL="http://127.0.0.1:$port" \
     bin/rails runner "$root/script/upgrade_test_check.rb" 2>&1 | quiet | tee "$log/check.log" || status=1
-  kill "$server_pid" 2>/dev/null || true
-  wait "$server_pid" 2>/dev/null || true
-  server_pid=""
+  stop_server
   if [ "$status" -ne 0 ]; then
     echo "--- server log (last 40 lines)"
     quiet < "$log/server.log" | tail -n 40
