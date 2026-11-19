@@ -376,6 +376,7 @@ class SlackImport
       .to_h { |ref, id, root_id, user_id| [ ref, Imported.new(id, root_id.nil?, user_id) ] }
     @participations = ThreadParticipation.where(root_message_id: channel.messages.select(:id))
       .pluck(:user_id, :root_message_id).to_set
+    @new_participations = []
 
     entries.each do |entry|
       next unless importable?(entry)
@@ -398,6 +399,8 @@ class SlackImport
       imported = create_message(channel, entry, root, parentless)
       by_ts[ts] = imported if imported
     end
+    # A mention may have made some of them meanwhile; those are left out
+    ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
   end
 
   def importable?(entry)
@@ -457,7 +460,7 @@ class SlackImport
   end
 
   def participate(user_id, root_id)
-    ThreadParticipation.create!(user_id: user_id, root_message_id: root_id) if @participations.add?([ user_id, root_id ])
+    @new_participations << { user_id: user_id, root_message_id: root_id } if @participations.add?([ user_id, root_id ])
   end
 
   def slack_time(ts)
@@ -508,6 +511,7 @@ class SlackImport
 
   def import_reactions(message, slack_reactions)
     seen = Set.new
+    rows = []
     Array(slack_reactions).each do |slack_reaction|
       next unless slack_reaction.is_a?(Hash)
 
@@ -527,9 +531,10 @@ class SlackImport
         # "+1" and "thumbsup" are the same emoji
         next unless seen.add?([ user.id, emoji ])
 
-        message.reactions.create!(user: user, emoji: emoji, created_at: message.created_at, updated_at: message.created_at)
-        @reactions += 1
+        rows << { message_id: message.id, user_id: user.id, emoji: emoji, created_at: message.created_at, updated_at: message.created_at }
       end
     end
+    Reaction.insert_all(rows) if rows.any?
+    @reactions += rows.size
   end
 end
