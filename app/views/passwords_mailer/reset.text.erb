@@ -1,4 +1,13 @@
-You can reset your password on
+Reset your password
+
+Hello!
+
+You requested to reset your password for your Parletto account. To choose a new password, visit:
 <%= edit_password_url(@user.password_reset_token) %>
 
 This link will expire in <%= distance_of_time_in_words(0, @user.password_reset_token_expires_in) %>.
+
+If you didn't request a password reset, you can safely ignore this email. Your password will not be changed.
+
+Best regards,
+The Parletto Team
