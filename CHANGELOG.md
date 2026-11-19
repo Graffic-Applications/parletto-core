@@ -19,6 +19,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - Reacting, pinning and changing bookmarks in a public channel with more than 100 people no longer tell everyone inside the request. The job that does it runs after the channel's earlier message updates. At 1,000 people a reaction took 31 ms on SQLite and 270 ms on PostgreSQL, and now takes 12 and 33 ms. See [docs/sizing.md](docs/sizing.md#reactions-pins-and-bookmarks).
 - Faster in large organizations. At 1,000 people the Unreads page went from 211 ms to 13 ms, and the sidebar's channel list, opening a channel, channel members, the DM picker and Settings → Members to between 4 and 16 ms on SQLite, between a half and an eighth of what they took before. A channel's page no longer loads every member to show it.
 
+### Fixed
+
+- On a phone, back from a thread goes back to where you opened it: the Threads page (on the same rows), Your Mentions, Saved, Unreads or the channel. It went to the channel every time. The header's back button, Android's back button and the browser's back gesture now agree. Back from a thread opened from a link or a notification still goes to its channel.
+
 ## [0.1.3] - TBD (tag pending)
 
 Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 54 migrations run on the first boot.

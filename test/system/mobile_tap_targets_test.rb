@@ -58,7 +58,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_thread_path(@organization, @channel, @root)
     assert_text "Tap reply text"
 
-    assert_tap_targets("button[aria-label='Back to channel']")
+    assert_tap_targets("button[aria-label='Back']")
   end
 
   test "sidebar section actions and rows are 44px on a 390px phone" do
