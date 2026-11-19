@@ -144,12 +144,14 @@ export const ChannelsIndexPage: React.FC = () => {
                 >
                   <ChannelIcon kind={channel.kind} />
                   <span className="flex-1 truncate font-medium text-gray-900">{channelLabel(channel)}</span>
-                  <span
-                    className="rounded-full bg-parletto-plum text-off-white text-xs font-semibold px-2 py-0.5"
-                    aria-label={`${channel.unread_count} unread`}
-                  >
-                    {channel.unread_count}
-                  </span>
+                  {channel.unread_count > 0 && (
+                    <span
+                      className="rounded-full bg-parletto-plum text-off-white text-xs font-semibold px-2 py-0.5"
+                      aria-label={`${channel.unread_count} unread`}
+                    >
+                      {channel.unread_count}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
