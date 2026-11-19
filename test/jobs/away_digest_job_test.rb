@@ -24,7 +24,7 @@ class AwayDigestJobTest < ActiveSupport::TestCase
       post("<div>#{chip('@Ana Member')} can you review?</div>")
     end
 
-    freeze_time { run_job }
+    ran_at = freeze_time { run_job; Time.current }
 
     email = emails_to(@ana).sole
     assert_equal "New messages in Digest Org: 1 DM, 1 mention", email.subject
@@ -36,7 +36,7 @@ class AwayDigestJobTest < ActiveSupport::TestCase
     mention = @channel.messages.last
     assert_includes text, "http://example.com/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{mention.id}"
     assert_includes email.html_part.body.to_s, "Got a minute?"
-    assert_in_delta Time.current, membership(@ana).away_digest_sent_at, 1.second
+    assert_equal ran_at, membership(@ana).away_digest_sent_at
   end
 
   test "a plain channel message never sends one" do

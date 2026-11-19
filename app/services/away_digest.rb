@@ -143,7 +143,9 @@ module AwayDigest
     # the read point of a thread they follow and haven't muted
     def mention_messages(user, organization_id, after, away_before)
       Message.not_deleted
-        .where(id: user.mentions.select(:message_id))
+        # A mention is made once its message is saved, so this stays on the
+        # mentions index's recent end
+        .where(id: user.mentions.where("mentions.created_at > ?", after).select(:message_id))
         .joins(:channel).merge(Channel.active).where(channels: { organization_id: organization_id })
         .joins("JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
         .where(channel_memberships: { user_id: user.id })
