@@ -9,15 +9,17 @@
 #      throwaway PostgreSQL 16 container)
 #   2. seed it with the release's own code (script/upgrade_test_seed.rb): an
 #      organization, people, public and private channels, a DM, a group DM,
-#      messages, a thread, reactions, a mention, an edit, read points, an
-#      uploaded file, and pins, bookmarks, two-factor sign-in and Web Push if
+#      messages, a thread, reactions, a mention, an edit, read points,
+#      uploaded files, a pending invitation, and pins, bookmarks, two-factor sign-in and Web Push if
 #      the release has them
 #   3. back it up, as UPGRADING.md asks (sqlite3 .backup and the uploads, or pg_dump)
 #   4. switch to HEAD against the same database and storage: db:prepare, then
 #      boot puma on a free port and wait for /up
 #   5. check it (script/upgrade_test_check.rb): row counts per table, logins
 #      (one with a TOTP code), the API's channels, DMs, thread and file bytes,
-#      push subscriptions, and parletto:doctor's migrations line
+#      the invitation on the members page, push subscriptions, every migration
+#      applied (schema_migrations and parletto:doctor), and the assets: the
+#      page's /vite/assets and /assets files, the service worker and manifest
 # Then it prints a summary and exits non-zero if anything failed.
 #
 # Usage: bin/upgrade-test [v0.1.1|v0.1.2|all|<ref>] [sqlite|pg|all]   default: all all
