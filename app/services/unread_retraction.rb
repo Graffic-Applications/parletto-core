@@ -24,8 +24,12 @@ class UnreadRetraction
   def apply!
     return self if @messages.empty?
 
-    channel_decrements.each { |membership, count| decrement(membership, count) }
-    thread_decrements.each { |participation, count| decrement(participation, count) }
+    # One UPDATE for each amount, however many members it comes off for
+    [ channel_decrements, thread_decrements ].each do |decrements|
+      decrements.group_by(&:last).each do |count, pairs|
+        decrement(pairs.first.first.class, pairs.map { |record, _| record.id }, count)
+      end
+    end
     self
   end
 
@@ -34,25 +38,59 @@ class UnreadRetraction
   def broadcast
     return if @messages.empty?
 
-    user_ids_by_channel = channel_decrements.group_by { |membership, _| membership.channel_id }
-      .transform_values { |pairs| pairs.map { |membership, _| membership.user_id } }
-    recipients(user_ids_by_channel).map(&:first).uniq.each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
-    end
+    self.class.broadcast(**targets)
+  end
 
-    participations_by_channel = thread_decrements.map(&:first)
-      .group_by { |participation| root_channel_ids[participation.root_message_id] }
-    recipients(participations_by_channel.transform_values { |list| list.map(&:user_id) }).each do |user, channel_id|
-      participations_by_channel[channel_id].select { |participation| participation.user_id == user.id }.each do |participation|
-        NotificationBroadcaster.deliver(user: user, payload: {
-          type: "thread_unread_counts",
-          root_message_id: participation.root_message_id,
-          unread_count: participation.reload.unread_count,
-          channel_id: channel_id
-        })
+  # Whose counts broadcast sends, as ids MessageFanoutJob can carry:
+  # channel_users is [channel id, user ids] whose channel badge went down,
+  # participations [channel id, participation ids] whose thread count did
+  def targets
+    {
+      channel_users: channel_decrements.group_by { |membership, _| membership.channel_id }
+        .map { |channel_id, pairs| [ channel_id, pairs.map { |membership, _| membership.user_id } ] },
+      participations: thread_decrements.map(&:first).group_by { |participation| root_channel_ids[participation.root_message_id] }
+        .map { |channel_id, list| [ channel_id, list.map(&:id) ] }
+    }
+  end
+
+  # Fresh unread_counts to each of +channel_users+, then each participation's
+  # thread_unread_counts to its user, from a fixed number of queries per
+  # channel and batch of people. Everything is read before the first
+  # broadcast: a query after it waits on Solid Cable's writer thread.
+  def self.broadcast(channel_users:, participations:)
+    channel_ids = (channel_users.map(&:first) + participations.map(&:first)).uniq
+    channels = Channel.where(id: channel_ids).index_by(&:id)
+
+    users = channel_users.flat_map { |channel_id, user_ids| recipients(channels[channel_id], user_ids) }.uniq
+    payloads = users.each_slice(1000).reduce({}) { |all, slice| all.merge(User.unread_counts_payloads(slice)) }
+
+    by_id = ThreadParticipation.where(id: participations.flat_map(&:last)).index_by(&:id)
+    thread_counts = participations.flat_map do |channel_id, ids|
+      listed = by_id.values_at(*ids).compact
+      recipients(channels[channel_id], listed.map(&:user_id)).flat_map do |user|
+        listed.select { |participation| participation.user_id == user.id }.map do |participation|
+          [ user, {
+            type: "thread_unread_counts",
+            root_message_id: participation.root_message_id,
+            unread_count: participation.unread_count,
+            channel_id: channel_id
+          } ]
+        end
       end
     end
+
+    users.each { |user| NotificationBroadcaster.deliver(user: user, payload: payloads.fetch(user.id)) }
+    thread_counts.each { |user, payload| NotificationBroadcaster.deliver(user: user, payload: payload) }
   end
+
+  # Those of +user_ids+ the channel broadcasts to: not someone since removed
+  # from the organization
+  def self.recipients(channel, user_ids)
+    return [] if channel.nil? || user_ids.empty?
+
+    channel.broadcast_recipients.where(User.arel_table[:id].in(user_ids.map { |id| Integer(id) })).to_a
+  end
+  private_class_method :recipients
 
   # How many of the messages the membership's channel badge counts. Marking
   # a thread read takes these off it: a thread's own count also
@@ -64,20 +102,12 @@ class UnreadRetraction
 
   private
 
-  # [user, channel_id] for each of the given users the channel broadcasts to
-  def recipients(user_ids_by_channel)
-    channels = Channel.where(id: user_ids_by_channel.keys).index_by(&:id)
-    user_ids_by_channel.flat_map do |channel_id, user_ids|
-      channels[channel_id].broadcast_recipients.where(id: user_ids).map { |user| [ user, channel_id ] }
-    end
-  end
-
   def root_channel_ids
     @root_channel_ids ||= replies.to_h { |reply| [ reply.thread_root_id, reply.channel_id ] }
   end
 
-  def decrement(record, count)
-    record.class.where(id: record.id)
+  def decrement(model, ids, count)
+    model.where(model.arel_table[:id].in(ids))
       .update_all([ "unread_count = CASE WHEN unread_count > ? THEN unread_count - ? ELSE 0 END", count, count ])
   end
 

@@ -67,8 +67,14 @@ class ThreadReplyService
       end
 
       # Unread counts are automatically handled by Message model callbacks via UnreadTracker concern
-      broadcast_thread_reply
-      broadcast_to_channel_timeline if @message.also_in_channel?
+      record_participations
+
+      # To many people, from MessageFanoutJob (PCORE-497)
+      if MessageNotificationService.fan_out_later?(@channel)
+        MessageFanoutJob.perform_later(@message, @organization, "thread_reply")
+      else
+        broadcast
+      end
 
       Result.new(success: true, message: @message)
     else
@@ -76,246 +82,204 @@ class ThreadReplyService
     end
   end
 
+  # Tells the thread's participants and the channel's members about a reply,
+  # and the channel about one also sent there: in the request, or from
+  # MessageFanoutJob for a large audience
+  def self.broadcast(message:, organization:)
+    new(message: message, user: message.user, channel: message.channel, root_message: message.thread_root,
+      organization: organization).broadcast
+  end
+
+  def broadcast
+    broadcast_thread_reply
+    broadcast_to_channel_timeline if @message.also_in_channel?
+  end
+
   private
 
-  def broadcast_thread_reply
-    root_id = @root_message.id
-    reply_html = render_message(@message)
-
-    # Reload root message to get updated replies_count from counter_cache
-    @root_message.reload
-
-    # Debug logging to understand the count discrepancy
-    counter_cache_count = @root_message.replies_count
-    all_replies_count = @root_message.replies.count
-    not_deleted_replies_count = @root_message.replies.not_deleted.count
-    all_replies_ids = @root_message.replies.pluck(:id)
-    root_message_id = @root_message.id
-    new_reply_id = @message.id
-
-    # Check if root message is somehow included in replies
-    root_included = all_replies_ids.include?(root_message_id)
-
-    # Also check the SQL query being generated
-    replies_sql = @root_message.replies.to_sql
-
-    Rails.logger.info "[ThreadReplyService] Reply count calculation for root_message_id=#{root_id}, new_reply_id=#{new_reply_id}:"
-    Rails.logger.info "  - counter_cache (replies_count column): #{counter_cache_count}"
-    Rails.logger.info "  - all_replies.count: #{all_replies_count}"
-    Rails.logger.info "  - not_deleted_replies.count: #{not_deleted_replies_count}"
-    Rails.logger.info "  - root_message.id: #{root_message_id}"
-    Rails.logger.info "  - new_reply.id: #{new_reply_id}"
-    Rails.logger.info "  - new_reply.thread_root_id: #{@message.thread_root_id}"
-    Rails.logger.info "  - all_reply_ids: #{all_replies_ids.inspect}"
-    Rails.logger.info "  - root_message included in replies? #{root_included}"
-    Rails.logger.info "  - replies SQL: #{replies_sql}"
-
-    # Use the actual count from the database to ensure accuracy
-    # The counter_cache should be accurate, but we'll verify by counting non-deleted replies
-    actual_replies_count = not_deleted_replies_count
-    # Use the counter_cache value, but if there's a discrepancy, use the actual count
-    # This handles edge cases where counter_cache might be slightly out of sync
-    updated_replies_count = actual_replies_count
-
-    Rails.logger.info "  - final updated_replies_count being sent: #{updated_replies_count}"
-
-    # Track which users we've already notified to avoid duplicates
-    notified_user_ids = []
-    mentioned_user_ids = @message.mentions.pluck(:user_id).to_set
-
-    # Participants who have since left a private channel or DM (or the organization) get nothing
-    recipient_ids = @message.channel.broadcast_recipients.pluck(:id).to_set
-    # A bot's user is in no organization, so the channel's bots
-    # are added for participants only: their badge counts a reply in their
-    # thread as a member's does. A revoked bot has left its
-    # channels.
-    participant_recipient_ids = recipient_ids | @message.channel.users.where(bot: true).pluck(:id)
-
-    # Who follows the thread as of this reply, its mentions included: the
-    # threads on their Threads page, whose parent shows "M new". Its
-    # audience, those of them the reply notifies, gets "thread_reply", as
-    # Web Push does; a participation row alone, like the one every channel
-    # member gets below for the badge, leaves a member to the count-only
-    # update.
-    followers = ThreadParticipants.followers(@message)
-    follower_ids = followers.ids
-    audience_ids = followers.audience
-
-    # A member this reply mentions for the first time follows the thread
-    # from now on. MentionParserService made the participation of one it
-    # @names; one mentioned by @channel, @here, a group or a keyword gets
-    # theirs here, before the loop below, so it reaches them as it does on
-    # later replies. It counts this reply: UnreadTracker ran before it existed
-    new_ids = mentioned_user_ids.intersection(participant_recipient_ids) - [ @message.user_id ] -
-      ThreadParticipation.where(root_message_id: root_id, user_id: mentioned_user_ids.to_a).pluck(:user_id)
-    new_ids.each do |user_id|
-      ThreadParticipation.create!(user_id: user_id, root_message: @root_message, unread_count: 1, muted: false)
-    end
-
-    # Notify each participant; sender gets own type
-    ThreadParticipation.where(root_message_id: root_id).includes(:user).find_each do |tp|
-      next unless participant_recipient_ids.include?(tp.user_id)
-      next unless tp.user_id == @message.user_id || audience_ids.include?(tp.user_id)
-
-      notified_user_ids << tp.user_id
-
-      if tp.user_id == @message.user_id
-        NotificationBroadcaster.deliver(user: tp.user, payload: {
-          type: "own_thread_reply",
-          organization_id: @organization.id,
-          channel_id: @message.channel.id,
-          root_message_id: root_id,
-          message_preview: @message.plain_text.truncate(50),
-          sender_name: @message.user.name,
-          timestamp: @message.created_at.iso8601,
-          message_html: reply_html,
-          replies_count: updated_replies_count
-        })
-
-        # Don't send thread_unread_counts for sender (their unread count is always 0)
-        # The badge should not appear for the sender
-      else
-        # Check if user is mentioned in the reply (mentions bypass mute)
-        is_mentioned = @message.mentions.exists?(user: tp.user)
-
-        # Check if thread is muted for this user (mentions bypass mute)
-        is_muted = tp.muted || false
-
-        # Muted and not mentioned: no notification, only the count update
-        # every channel member gets, so an open thread panel still fetches
-        # the reply
-        if is_muted && !is_mentioned
-          NotificationBroadcaster.deliver(user: tp.user, payload: {
-            type: "own_thread_reply",
-            organization_id: @organization.id,
-            channel_id: @message.channel.id,
-            channel_name: @message.channel.name,
-            root_message_id: root_id,
-            message_preview: @message.plain_text.truncate(50),
-            sender_name: @message.user.name,
-            timestamp: @message.created_at.iso8601,
-            message_html: reply_html,
-            replies_count: updated_replies_count
-          })
-          next
-        end
-
-        NotificationBroadcaster.deliver(user: tp.user, payload: {
-          type: "thread_reply",
-          organization_id: @organization.id,
-          channel_id: @message.channel.id,
-          channel_name: @message.channel.name,
-          channel_kind: @message.channel.kind,
-          root_message_id: root_id,
-          # A reply that mentions them gets a desktop notification of its
-          # own, tagged by the message like its Web Push (WebPushJob)
-          message_id: @message.id,
-          is_mention: is_mentioned,
-          message_preview: @message.plain_text.truncate(50),
-          sender_name: @message.user.name,
-          timestamp: @message.created_at.iso8601,
-          message_html: reply_html,
-          replies_count: updated_replies_count
-        })
-
-        # Send updated unread count for this thread, for the parent's
-        # "M new": only to those who follow it (wrote in it or are mentioned
-        # in it, as on the Threads page)
-        if follower_ids.include?(tp.user_id)
-          NotificationBroadcaster.deliver(user: tp.user, payload: {
-            type: "thread_unread_counts",
-            root_message_id: root_id,
-            unread_count: tp.reload.unread_count,
-            channel_id: @message.channel.id,
-            replies_count: updated_replies_count
-          })
-        end
-
-        # A reply only in its thread leaves the channel unread, as in Slack:
-        # the thread's own count and the sidebar's Threads item show it.
-        # Only a reply that mentions them counts on the channel badge, as a
-        # mention in the channel does. A reply also sent to the channel was
-        # counted there already (UnreadTracker)
-        if is_mentioned && !is_muted && !@message.also_in_channel?
-          channel_membership = tp.user.channel_memberships.find_by(channel: @message.channel)
-          if channel_membership
-            channel_membership.increment!(:unread_count)
-            # Send updated channel unread counts
-            NotificationBroadcaster.deliver(user: tp.user, payload: tp.user.unread_counts_payload)
-          end
-        end
-      end
-    end
-
-    # Notify all channel members about thread count updates so they see the "View Thread" link appear/update
-    # This ensures everyone viewing the channel sees the thread link appear when the first reply is made
-    # and sees it update when subsequent replies are made
-    @message.channel.channel_memberships.includes(:user).find_each do |membership|
-      # Skip if we already notified this user (they're a participant)
-      next if notified_user_ids.include?(membership.user_id)
-      next unless recipient_ids.include?(membership.user_id)
-
-      # Create ThreadParticipation for non-participants: it counts their unread
-      # replies and holds the bell. The unread count callback already ran, but it
-      # only increments for existing participants, so a new one counts this reply
-      participation = ThreadParticipation.find_or_create_by!(user: membership.user, root_message: @root_message) do |tp|
-        tp.unread_count = membership.user_id == @message.user_id ? 0 : 1
-        tp.muted = false
-      end
-
-      # Notify all channel members about the thread count update
-      # Use "own_thread_reply" type so it triggers updateThreadCount which creates/updates the button.
-      # One in the reply's audience without a participation yet, such as a
-      # member the root mentions on its first reply, gets "thread_reply",
-      # which also updates the count and shows a browser notification
-      notified = membership.user_id != @message.user_id && audience_ids.include?(membership.user_id)
-      NotificationBroadcaster.deliver(user: membership.user, payload: {
-        type: notified ? "thread_reply" : "own_thread_reply",
-        organization_id: @organization.id,
-        channel_id: @message.channel.id,
-        channel_name: @message.channel.name,
-        root_message_id: root_id,
-        message_preview: @message.plain_text.truncate(50),
-        sender_name: @message.user.name,
-        timestamp: @message.created_at.iso8601,
-        message_html: reply_html,
-        replies_count: updated_replies_count
+  # What the reply changes for the thread's people, in the request, so the
+  # next reply's UnreadTracker finds it however late the broadcast goes out.
+  # A fixed number of queries however many members the channel has.
+  #
+  # - A member this reply mentions for the first time follows the thread
+  #   from now on. MentionParserService made the participation of one it
+  #   @names; one mentioned by @channel, @here, a group or a keyword gets
+  #   theirs here. It counts this reply: UnreadTracker ran before it existed.
+  # - Every other member of the channel without one gets a participation too:
+  #   it counts their unread replies and holds the bell. It counts this reply
+  #   for the same reason.
+  # - A reply only in its thread leaves the channel unread, as in Slack: the
+  #   thread's own count and the sidebar's Threads item show it. Only a reply
+  #   that mentions them counts on the channel badge of those it notifies, as
+  #   a mention in the channel does. A reply also sent to the channel was
+  #   counted there already (UnreadTracker).
+  def record_participations
+    existing = ThreadParticipation.where(root_message_id: @root_message.id).pluck(:user_id, :muted).to_h
+    mentioned = mentioned_user_ids.intersection(participant_recipient_ids) - [ @message.user_id ]
+    members = channel_member_ids.intersection(recipient_ids)
+    missing = (mentioned | members) - existing.keys
+    if missing.any?
+      ThreadParticipation.insert_all(missing.map { |user_id|
+        { user_id: user_id, root_message_id: @root_message.id, unread_count: 1, muted: false }
       })
-      # thread_unread_counts only if they follow the thread, such as a
-      # member its root mentions: otherwise its parent shows no "M new" for
-      # them (PCORE-481)
-      if follower_ids.include?(membership.user_id) && membership.user_id != @message.user_id
-        NotificationBroadcaster.deliver(user: membership.user, payload: {
-          type: "thread_unread_counts",
-          root_message_id: root_id,
-          unread_count: participation.unread_count,
-          channel_id: @message.channel.id,
-          replies_count: updated_replies_count
-        })
-      end
     end
+
+    return if @message.also_in_channel? || mentioned.empty?
+
+    badge_ids = mentioned.select { |user_id| !existing[user_id] && followers.audience.include?(user_id) }
+    ChannelMembership.where(channel: @channel, user_id: badge_ids).update_all("unread_count = unread_count + 1") if badge_ids.any?
+  end
+
+  # Participants who have since left a private channel or DM (or the
+  # organization) get nothing. A channel member who has no participation
+  # (one who joined after the reply, when this runs in MessageFanoutJob)
+  # gets nothing either. Each batch's unread counts are read before it is
+  # sent: a query after the first broadcast waits on Solid Cable's writer.
+  def broadcast_thread_reply
+    replies_count = @root_message.replies.not_deleted.count
+
+    ThreadParticipation.where(root_message_id: @root_message.id).includes(:user).find_in_batches do |batch|
+      batch = batch.select { |participation| participant_recipient_ids.include?(participation.user_id) }
+      on_badge = batch.select { |participation| on_channel_badge?(participation) }.map(&:user)
+      unread_counts = on_badge.empty? ? {} : User.unread_counts_payloads(on_badge)
+      batch.each { |participation| deliver_thread_reply(participation, replies_count, unread_counts) }
+    end
+  end
+
+  # One participant's events for the reply, in order
+  def deliver_thread_reply(participation, replies_count, unread_counts)
+    user = participation.user
+    fields = {
+      organization_id: @organization.id,
+      channel_id: @channel.id,
+      root_message_id: @root_message.id,
+      message_preview: @message.plain_text.truncate(50),
+      sender_name: @message.user.name,
+      timestamp: @message.created_at.iso8601,
+      message_html: render_message(@message),
+      replies_count: replies_count
+    }
+
+    if user.id == @message.user_id
+      # Don't send thread_unread_counts for sender (their unread count is always 0)
+      # The badge should not appear for the sender
+      return NotificationBroadcaster.deliver(user: user, payload: { type: "own_thread_reply", **fields })
+    end
+
+    # Mentions bypass mute
+    is_mentioned = mentioned_user_ids.include?(user.id)
+    notified = followers.audience.include?(user.id)
+    if notified && (!participation.muted || is_mentioned)
+      NotificationBroadcaster.deliver(user: user, payload: {
+        type: "thread_reply",
+        **fields,
+        channel_name: @channel.name,
+        channel_kind: @channel.kind,
+        # A reply that mentions them gets a desktop notification of its
+        # own, tagged by the message like its Web Push (WebPushJob)
+        message_id: @message.id,
+        is_mention: is_mentioned
+      })
+    elsif notified || (channel_member_ids.include?(user.id) && recipient_ids.include?(user.id))
+      # Muted and not mentioned, or a channel member the reply doesn't
+      # notify: no notification, only the count update, so an open thread
+      # panel still fetches the reply and the channel shows its thread link.
+      # "own_thread_reply" triggers updateThreadCount, which creates or
+      # updates the button.
+      NotificationBroadcaster.deliver(user: user, payload: { type: "own_thread_reply", **fields, channel_name: @channel.name })
+      # Nothing more for one who muted the thread
+      return if notified
+    else
+      return
+    end
+
+    # Send updated unread count for this thread, for the parent's
+    # "M new": only to those who follow it (wrote in it or are mentioned
+    # in it, as on the Threads page), PCORE-481
+    if followers.ids.include?(user.id)
+      NotificationBroadcaster.deliver(user: user, payload: {
+        type: "thread_unread_counts",
+        root_message_id: @root_message.id,
+        unread_count: participation.unread_count,
+        channel_id: @channel.id,
+        replies_count: replies_count
+      })
+    end
+
+    NotificationBroadcaster.deliver(user: user, payload: unread_counts.fetch(user.id)) if unread_counts.key?(user.id)
+  end
+
+  # Whether the reply counted on this participant's channel badge
+  # (record_participations)
+  def on_channel_badge?(participation)
+    user_id = participation.user_id
+    !@message.also_in_channel? && user_id != @message.user_id && mentioned_user_ids.include?(user_id) &&
+      !participation.muted && followers.audience.include?(user_id) && channel_member_ids.include?(user_id)
   end
 
   # "Also send to #channel": open channel timelines append the
   # reply. It is "channel_reply" rather than "new_message" so nobody gets a
-  # second desktop notification on top of the thread_reply one, and the
-  # channel's unread count (bumped once by UnreadTracker) goes to everyone.
+  # second desktop notification on top of the thread_reply one. The channel's
+  # unread count (bumped once by UnreadTracker) goes to its members: a public
+  # channel's previewers have no badge for it. Each batch gets the reply,
+  # then its members their counts (MessageNotificationService#broadcast).
   def broadcast_to_channel_timeline
-    recipients = @message.channel.broadcast_recipients
-    recipients.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "channel_reply",
-        organization_id: @organization.id,
-        channel_id: @message.channel.id,
-        root_message_id: @root_message.id,
-        message: MessagePresenter.present(@message, organization: @organization, viewer: user,
-          include_deleted: false, include_reactions: false, include_photo_url: false)
-      })
+    @channel.broadcast_recipients.find_in_batches do |users|
+      members = users.select { |user| user.id != @message.user_id && channel_member_ids.include?(user.id) }
+      unread_counts = members.empty? ? {} : User.unread_counts_payloads(members)
+      users.each do |user|
+        NotificationBroadcaster.deliver(user: user, payload: {
+          type: "channel_reply",
+          organization_id: @organization.id,
+          channel_id: @channel.id,
+          root_message_id: @root_message.id,
+          message: channel_message_json(user)
+        })
+      end
+      members.each { |user| NotificationBroadcaster.deliver(user: user, payload: unread_counts.fetch(user.id)) }
     end
+  end
 
-    recipients.where.not(id: @message.user_id).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
-    end
+  # As MessageNotificationService#message_json: the same for everyone
+  # unless it is a forward or a poll, or goes to a bot
+  def channel_message_json(user)
+    return present_for(user) if user.bot? || @message.forward? || @message.poll
+
+    @shared_json ||= present_for(nil)
+  end
+
+  def present_for(user)
+    MessagePresenter.present(@message, organization: @organization, viewer: user,
+      include_deleted: false, include_reactions: false, include_photo_url: false)
+  end
+
+  def mentioned_user_ids
+    @mentioned_user_ids ||= @message.mentions.pluck(:user_id).to_set
+  end
+
+  # Those the channel broadcasts to
+  def recipient_ids
+    @recipient_ids ||= @channel.broadcast_recipients.pluck(:id).to_set
+  end
+
+  # A bot's user is in no organization, so the channel's bots are added for
+  # participants only: their badge counts a reply in their thread as a
+  # member's does. A revoked bot has left its channels.
+  def participant_recipient_ids
+    @participant_recipient_ids ||= recipient_ids | @channel.users.where(bot: true).pluck(:id)
+  end
+
+  def channel_member_ids
+    @channel_member_ids ||= @channel.channel_memberships.pluck(:user_id).to_set
+  end
+
+  # Who follows the thread as of this reply, its mentions included: the
+  # threads on their Threads page, whose parent shows "M new". Its
+  # audience, those of them the reply notifies, gets "thread_reply", as
+  # Web Push does; a participation row alone, like the one every channel
+  # member gets for the badge, leaves a member to the count-only update.
+  def followers
+    @followers ||= ThreadParticipants.followers(@message)
   end
 
   def render_message(message)

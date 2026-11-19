@@ -2,7 +2,7 @@
 
 Parletto keeps everything in SQLite on one server: messages, the job queue, the cache and the WebSocket pub/sub. This page answers "will this hold my team?" with numbers measured on a seeded organization, says what slows down first and how you would notice, and says where the setup stops scaling.
 
-All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
+All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472, and [Replying, editing and deleting](#replying-editing-and-deleting), measured after PCORE-497. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
 
 ## The measurements
 
@@ -40,6 +40,20 @@ Measured with 500k messages, 20 sends per row (p50 / p95 ms). "Before" is `main`
 | Private channel (9 or 23 members) | 26 / 47 | 16 / 32 | 41 / 72 | 20 / 32 |
 | The fan-out job itself (job runner, not the request) | | 31 / 63 | | 83 / 108 |
 
+### Replying, editing and deleting
+
+Thread replies, replies also sent to the channel, edits and deletions used to have the same per-person cost, and a reply or a deletion cost more than a send. Since PCORE-497 they take the same batched queries at any size, and above 100 recipients their telling runs in `MessageFanoutJob` too. Measured with 100k messages, 15 runs per row (p50 / p95 ms), in a public channel everyone is in. "Before" is `main` without PCORE-497.
+
+| Request (p50 / p95 ms) | 200 people, before | 200 people, now | 1,000 people, before | 1,000 people, now |
+| --- | ---: | ---: | ---: | ---: |
+| Thread reply | 53 / 71 | 34 / 49 | 297 / 349 | 26 / 45 |
+| Thread reply, also sent to the channel | 349 / 414 | 23 / 40 | 1,794 / 2,009 | 25 / 31 |
+| First reply in a thread (every member starts following its count) | 84 / 92 | 20 / 37 | 580 / 624 | 44 / 57 |
+| Edit | 11 / 23 | 10 / 22 | 25 / 27 | 11 / 14 |
+| Delete | 214 / 256 | 9 / 18 | 1,062 / 1,116 | 16 / 20 |
+| The fan-out job for a reply also sent to the channel | | 34 / 40 | | 83 / 94 |
+| The fan-out job for a deletion | | 28 / 29 | | 73 / 74 |
+
 The database and what a backup costs, per size:
 
 | | 50k messages | 500k messages | 2M messages |
@@ -54,7 +68,7 @@ A message takes about 750 bytes on disk: its text, its rich-text body and the fu
 ## What one container holds comfortably
 
 - **Messages: millions.** At 2 million messages every request in the table stays under 85 ms p95, and opening a channel, a thread or catching up costs the same as at 50k. Channel pages are read by index from the newest message down, so a channel's history length barely matters.
-- **People: a thousand or so.** Every read above was measured with 200 people. At 1,000 people the Unreads page and the member lists stay under 20 ms (PCORE-473). Sending a message in a public channel takes about 35 ms at 200 or 1,000 people (it took 0.4 s and 1.5 s before PCORE-472). Telling everyone else still grows with the organization, but that runs in the job runner (see [What degrades first](#what-degrades-first-and-how-you-notice)).
+- **People: a thousand or so.** Every read above was measured with 200 people. At 1,000 people the Unreads page and the member lists stay under 20 ms (PCORE-473). Sending a message in a public channel takes about 35 ms at 200 or 1,000 people (it took 0.4 s and 1.5 s before PCORE-472), and replying, editing or deleting about 10 to 45 ms (up to 1.8 s before PCORE-497). Telling everyone else still grows with the organization, but that runs in the job runner (see [What degrades first](#what-degrades-first-and-how-you-notice)).
 - **Open connections: thousands.** With 200, 1,000 and 2,000 WebSockets open to one Puma process (each one a signed-in browser tab), a new message in a 200-person channel reached every one of them about 0.5 s after it was sent. The first and last socket were 2 to 70 ms apart, and nearly all of the 0.5 s was the send itself. That was measured before PCORE-472, when the send told everyone inside the request. Puma's memory went from 193 MB with 200 sockets to 306 MB with 2,000. With nothing happening, holding 2,000 open sockets cost about 4% of one core.
 - **Uploads: as much as the disk holds.** Files are stored as plain files next to the databases (5 MB per file at most, 10 files per message), so they cost disk space and backup time but no database work. With [Cloudflare R2](../DEPLOYMENT.md#file-uploads-local-disk-or-cloudflare-r2) they cost nothing on the server.
 
