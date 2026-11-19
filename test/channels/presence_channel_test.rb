@@ -107,6 +107,23 @@ class PresenceChannelTest < ActionCable::Channel::TestCase
     assert Presence.connected?(@organization.id, @user.id)
   end
 
+  # An open tab, even a hidden one, means they are not away (AwayDigestJob)
+  test "a heartbeat from a hidden page marks the user active, at most every five minutes" do
+    freeze_time
+    @user.update_column(:last_active_at, 1.hour.ago)
+    subscribe organization_id: @organization.id
+    perform :visibility, visible: false
+    assert_equal Time.current, @user.reload.last_active_at
+
+    travel 1.minute
+    perform :heartbeat
+    assert_equal 1.minute.ago, @user.reload.last_active_at
+
+    travel User::ACTIVITY_THROTTLE
+    perform :heartbeat
+    assert_equal Time.current, @user.reload.last_active_at
+  end
+
   test "a heartbeat after expiry brings the user back online" do
     freeze_time
     subscribe organization_id: @organization.id
