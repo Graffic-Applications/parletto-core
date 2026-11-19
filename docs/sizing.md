@@ -2,7 +2,7 @@
 
 Parletto keeps everything in SQLite on one server: messages, the job queue, the cache and the WebSocket pub/sub. This page answers "will this hold my team?" with numbers measured on a seeded organization, says what slows down first and how you would notice, and says where the setup stops scaling.
 
-All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472, and [Replying, editing and deleting](#replying-editing-and-deleting), measured after PCORE-497, and [Reactions, pins and bookmarks](#reactions-pins-and-bookmarks), measured after PCORE-500. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
+All numbers come from `main` at commit `b1af57c4`, except [Sending a message](#sending-a-message), which was measured after PCORE-472, and [Replying, editing and deleting](#replying-editing-and-deleting), measured after PCORE-497, [Reactions, pins and bookmarks](#reactions-pins-and-bookmarks), measured after PCORE-500, and [Renames, topics and poll votes](#renames-topics-and-poll-votes), measured after PCORE-501. v0.1.2 is much older: it has no full-text search and none of the later speed fixes, so these numbers do not describe it.
 
 ## The measurements
 
@@ -64,6 +64,17 @@ Reactions, pins and bookmarks took no per-person queries, but they still sent on
 | Pin a message | 10 / 16 | 10 / 28 | 24 / 31 | 10 / 24 |
 | Add a bookmark | 8 / 21 | 5 / 16 | 20 / 34 | 5 / 17 |
 | The fan-out job (one payload for everyone) | | 4 / 5 | | 16 / 17 |
+
+### Renames, topics and poll votes
+
+A rename, a topic change or a posting change sends the same update to everyone who can see the channel, and a poll vote sends the new counts to each of the channel's members with their own choice. Both used to go out inside the request. Since PCORE-501 a channel change goes from `ChannelFanoutJob` and a vote from `PollFanoutJob` above 100 recipients, after any message fan-out that came before it in the same channel. A vote also used to build each member's payload from scratch, which cost the request time per member and per vote. It now builds the counts once. Measured with 100k messages and 1,000 people, 20 runs per row (p50 / p95 ms), in a public channel everyone is in, with a poll half of them have voted in. "Before" is `main` without PCORE-501. A topic or posting change sends what a rename does.
+
+| Request (p50 / p95 ms) | 1,000 people, before | 1,000 people, now |
+| --- | ---: | ---: |
+| Rename a channel | 26 / 36 | 18 / 31 |
+| Vote in a poll | 325 / 337 | 16 / 30 |
+| The rename's fan-out job (one payload for everyone) | | 18 / 21 |
+| The vote's fan-out job (one payload per member) | | 20 / 24 |
 
 The database and what a backup costs, per size:
 
