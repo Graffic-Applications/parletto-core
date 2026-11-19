@@ -1,6 +1,9 @@
 module Api
   module V1
     class ChannelsController < BaseController
+      # The largest page of members with ?limit=, as Slack's conversations.members
+      MEMBER_PAGE_LIMIT = 1000
+
       include MessagesHelper
       include ChannelSummaries
 
@@ -427,12 +430,19 @@ module Api
       end
 
       # A bot gets everyone, itself included, so a message's
-      # user_id always resolves, and never an email
+      # user_id always resolves, and never an email.
+      #
+      # With ?limit= it pages like Slack's conversations.members:
+      # { members: [...], next_cursor: } and ?cursor=<next_cursor> for the
+      # next page, null after the last (PCORE-473). Without it, the whole
+      # list as an array, which the composer's mention suggestions filter.
       def members
-        members = @channel.users.order(:name)
+        members = @channel.users.order(:name, :id)
         members = members.where.not(id: current_user.id) unless current_bot
         # With the Guest badge
         guest_ids = current_organization.guest_user_ids
+        return render_member_page(members, guest_ids) if params[:limit].present?
+
         json = member_rows(members).each { |member| member[:guest] = guest_ids.include?(member[:id]) }
         json += addable_members_json(guest_ids) if params[:include_addable] == "true"
         render json: json
@@ -522,6 +532,37 @@ module Api
       # bot marks a bot's user, shown with a BOT badge
       def member_columns
         show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
+      end
+
+      # One page of +members+, ordered by name and id, after ?cursor=
+      def render_member_page(members, guest_ids)
+        limit = Integer(params[:limit].to_s, exception: false)
+        unless limit&.between?(1, MEMBER_PAGE_LIMIT)
+          return render json: { error: "limit must be 1 to #{MEMBER_PAGE_LIMIT}" }, status: :bad_request
+        end
+
+        if params[:cursor].present?
+          name, id = parse_member_cursor(params[:cursor])
+          return render json: { error: "Invalid cursor" }, status: :bad_request unless id
+
+          members = members.where("users.name > :name OR (users.name = :name AND users.id > :id)", name: name, id: id)
+        end
+        page = member_rows(members.limit(limit + 1))
+        last = page[limit - 1] if page.size > limit
+        page = page.first(limit).each { |member| member[:guest] = guest_ids.include?(member[:id]) }
+        render json: { members: page, next_cursor: last && member_cursor(last) }
+      end
+
+      # The last member's name and id, opaque to clients
+      def member_cursor(member)
+        Base64.urlsafe_encode64([ member[:name], member[:id] ].to_json, padding: false)
+      end
+
+      def parse_member_cursor(value)
+        name, id = JSON.parse(Base64.urlsafe_decode64(value.to_s))
+        name.is_a?(String) && id.is_a?(Integer) ? [ name, id ] : nil
+      rescue ArgumentError, JSON::ParserError, TypeError
+        nil
       end
 
       # The member lists' rows as hashes of +columns+, plucked: a thousand

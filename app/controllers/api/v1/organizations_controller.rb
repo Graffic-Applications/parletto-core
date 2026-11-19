@@ -95,7 +95,9 @@ module Api
           return render json: { error: "Only organization owners can view members" }, status: :forbidden
         end
 
-        members = @organization.users.includes(photo_attachment: :blob)
+        # The columns member_json reads: whole users rows cost PostgreSQL
+        # more than the rest of the page at 1000 people (PCORE-473)
+        members = @organization.users.select(:id, :name, :email, :title, :otp_enabled_at).includes(photo_attachment: :blob)
         # This organization's memberships only, in one query: preloading
         # each user's cost more than the users at 1000 people (PCORE-473)
         memberships = @organization.organization_memberships.index_by(&:user_id)
