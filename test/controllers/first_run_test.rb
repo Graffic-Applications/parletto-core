@@ -28,7 +28,7 @@ class FirstRunTest < ActionDispatch::IntegrationTest
 
     user = User.find_by!(email: "ada@example.com")
     organization = Organization.find_by!(name: "Acme")
-    assert_redirected_to organization_organization_root_path(organization)
+    assert_redirected_to organization_organization_home_path(organization)
     assert_equal [ [ user.id, "owner" ] ], organization.organization_memberships.pluck(:user_id, :role)
     assert_equal organization.id, user.reload.last_organization_id
     assert cookies[:session_id]

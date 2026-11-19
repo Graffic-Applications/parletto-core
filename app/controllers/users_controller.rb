@@ -84,7 +84,9 @@ class UsersController < ApplicationController
       remember_current_organization(organization)
       # Deep links opened before setup belong to no one yet
       session.delete(:return_to_after_authenticating)
-      redirect_url = organization_organization_root_path(organization)
+      # The dashboard with the "Get started" card. The organization root is
+      # the same page on a desktop, but the channel list on a phone.
+      redirect_url = organization_organization_home_path(organization)
       message = "Welcome to #{organization.name}, #{@user.name}! You're the admin of this server."
 
       respond_to do |format|

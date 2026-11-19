@@ -217,6 +217,22 @@ describe("auth pages", () => {
         expect(mockRefreshUser).toHaveBeenCalled();
         expect(path()).toBe("/organizations/1");
       });
+
+      it("opens the dashboard the server names in its JSON answer", async () => {
+        (api.postFormWithRedirect as jest.Mock).mockResolvedValue({
+          response: { ok: true, status: 200 },
+          redirectUrl: "/organizations/1/home",
+        });
+        await render("/signup");
+        await fill("#organization_name", "Acme");
+        await fill("#name", "Ada");
+        await fill("#email", "ada@example.com");
+        await fill("#password", "password123");
+        await fill("#password_confirmation", "password123");
+        await submit();
+
+        expect(path()).toBe("/organizations/1/home");
+      });
     });
 
     it("explains invitations and sends the invitation token", async () => {
