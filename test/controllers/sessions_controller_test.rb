@@ -20,6 +20,24 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'data-toast-notice-value="You were signed out of this device."'
   end
 
+  # The web app sends a tab whose session expired to the same place;
+  # its 401 left the reason in the Rails session
+  test "new with signed_out after an expired session says why" do
+    post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
+    @user.sessions.update_all(last_seen_at: 31.days.ago)
+    get "/api/v1/users/current", as: :json
+    assert_response :unauthorized
+
+    get login_path(signed_out: 1)
+
+    assert_redirected_to login_path
+    assert_equal "You were signed out after 30 days without using Parletto. Log in again.", flash[:notice]
+
+    # Once only
+    get login_path(signed_out: 1)
+    assert_equal "You were signed out of this device.", flash[:notice]
+  end
+
   test "new sends a fresh instance with no users to sign-up" do
     User.stub(:none?, true) do
       get new_session_path
