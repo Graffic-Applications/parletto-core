@@ -8,25 +8,25 @@ assignees: ""
 
 <!-- Security issues: do not open a public issue. See SECURITY.md. -->
 
-**What happened**
+**Doctor output**
 
-A clear description of the bug.
+Run `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto bin/rails parletto:doctor` with `docker run`, `bin/rails parletto:doctor` from source) and paste everything it prints. It hides email addresses and prints no secrets. On v0.1.2 or older, which has no doctor, give the release tag or commit (`git rev-parse --short HEAD`) instead.
+
+```
+paste here
+```
+
+**How you installed it:** Docker Compose from source / Docker Compose with the prebuilt image / `docker run` / `bin/dev` / other:
+
+**Browser or app, and OS:**
 
 **Steps to reproduce**
 
 1.
 2.
-3.
 
-**What you expected**
+**Expected**
 
-**Screenshots or logs**
+**Actual** (with the error text, and anything new in `docker compose logs --tail 100 web` when it happens)
 
-Browser console errors, `log/development.log` or `docker logs` output, if relevant.
-
-**Environment**
-
-- How you run Parletto: `bin/dev`, Docker Compose, `docker run`, other
-- Parletto version (Settings shows it at the bottom of the sidebar, and `bin/rails parletto:doctor` prints it) or, on v0.1.2 or older, the release tag or commit (`git rev-parse --short HEAD`):
-- Browser and OS:
-- File storage: local disk or Cloudflare R2
+**Screenshot**

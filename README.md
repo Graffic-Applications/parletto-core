@@ -115,10 +115,10 @@ git clone https://github.com/grafficmedia/parletto-core.git
 cd parletto-core
 cp .env.example .env
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
-docker compose up -d --build
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
+`PARLETTO_REVISION` records the commit in the image, so Settings and `parletto:doctor` show it next to the version (for example `0.1.2+unreleased (9f9baa1)`), which is what a bug report needs on `main`. Without it the build still works and shows the version alone. The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
 
 The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` in that install's `.env` (for example `parletto-core:staging`) so its builds get their own tag. **Not in v0.1.2:** the v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
@@ -178,6 +178,14 @@ Then [check your install](#check-your-install).
 
 **Not in v0.1.2.** `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto ...` with `docker run`) checks the credentials, the host in invitation and reset links (`ACTION_MAILER_HOST`), email, whether HTTPS and Web Push are set up, the storage volume and free space, the R2 bucket if you use one, pending migrations, the SQLite databases and the background jobs. It prints OK, WARN or FAIL with a fix for each, changes nothing and sends no email. It exits non-zero when something FAILs, so a script or monitor can run it. On a fresh quick start, Mail, Host and HTTPS are warnings: without SMTP no email is sent, the links Parletto shows in the app use the address you opened it at, and `DISABLE_SSL=true` is fine on http://localhost. The HTTPS warning says secure cookies and HSTS are off, and that browsers allow notifications when Parletto is closed only on https:// or http://localhost, so on http://localhost they work. Set `ACTION_MAILER_HOST` to that address when you set up email, or Host becomes a FAIL. A `localhost` address is a FAIL too, because links in mail would only work on the server itself, except with `DISABLE_SSL=true`: a local trial that captures mail, for example with Mailpit, gets a Host warning instead. In production with HTTPS on, a second Push line opens a connection (no request) to port 443 of the Google, Mozilla and Apple push services and WARNs, never FAILs, naming any it can't reach; set `PARLETTO_DOCTOR_OFFLINE=1` to skip it on an offline or air-gapped server.
 
+### Something not working?
+
+1. **Run the doctor** as in [Check your install](#check-your-install): `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto bin/rails parletto:doctor` with `docker run`). Its first lines name the version and commit, Ruby, Rails, Node, the database, the architecture and how Parletto is installed, and each check below them says how to fix what it finds. It replaces email addresses with `c***@example.com` and prints no secrets, so you can paste its output as it is. `REDACT=0` before the command shows the full addresses.
+2. **Read the log.** `docker compose logs --tail 200 web` (`docker logs --tail 200 parletto` with `docker run`) shows the latest requests and errors. Add `-f` and reproduce the problem to watch it happen. With `bin/dev`, the log is in the terminal and in `log/development.log`.
+3. **Open an issue** with the [bug report template](https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md), which Settings also links to as "Report a problem" under the version. Paste the doctor output, say how you installed Parletto and which browser or app you use, and give the steps, what you expected and what happened, with a screenshot. That is usually enough for a fix without a follow-up question.
+
+For a security vulnerability, don't open an issue: report it privately as [SECURITY.md](SECURITY.md) describes.
+
 ### Upgrade
 
 Images are published only for releases. Each one is tagged with its version (for example `v1.2.0`) and `sha-<commit>`, and `latest` points at the newest release, so you can pin `image:` in `docker-compose.yml` to a version.
@@ -197,7 +205,7 @@ Run these from the directory that holds `docker-compose.yml`.
    ```bash
    git fetch --tags
    git checkout vX.Y.Z    # a release, or: git switch main && git pull
-   docker compose build
+   PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
    ```
 
    A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you. If `git checkout` stops with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`, you edited the compose file (for example its ports or the credentials mount), and the new version changes it too. Move your changes into a `docker-compose.override.yml` next to it, as [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) shows, then run `git checkout -- docker-compose.yml` and the checkout again. `git diff docker-compose.yml` shows what you changed. `backups/` is in `.dockerignore`, so the backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
@@ -287,7 +295,7 @@ These steps build and run the image by hand and add encrypted credentials for SM
 ```bash
 git clone https://github.com/grafficmedia/parletto-core.git
 cd parletto-core
-docker build -t parletto .
+docker build --build-arg PARLETTO_REVISION=$(git rev-parse --short HEAD) -t parletto .
 ```
 
 The image targets the architecture of the machine that builds it. If you build on an Apple Silicon Mac and deploy to an x86 server, add `--platform linux/amd64`.

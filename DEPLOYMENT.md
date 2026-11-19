@@ -221,7 +221,7 @@ The cache, queue and cable databases can be recreated, so of the databases only 
 ```bash
 git fetch --tags
 git checkout vX.Y.Z    # a release, or: git switch main && git pull
-docker build -t parletto .
+docker build --build-arg PARLETTO_REVISION=$(git rev-parse --short HEAD) -t parletto .
 docker stop parletto && docker rm parletto
 docker run -d --name parletto ...   # same flags, volume and credentials as before
 ```
