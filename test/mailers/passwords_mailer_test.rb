@@ -30,4 +30,13 @@ class PasswordsMailerTest < ActionMailer::TestCase
     assert combined_body.present?, "Email body should not be empty"
     assert_includes combined_body, "password", "Email should contain password reset link"
   end
+
+  test "the plain-text part says what the link is for and what to do if you didn't ask" do
+    text = PasswordsMailer.reset(@user).text_part.body.to_s
+
+    assert_match %r{^http://\S+/passwords/\S+/edit$}, text
+    assert_includes text, "Parletto account"
+    assert_includes text, "This link will expire in 15 minutes."
+    assert_includes text, "If you didn't request a password reset, you can safely ignore this email."
+  end
 end

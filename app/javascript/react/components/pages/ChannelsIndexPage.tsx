@@ -114,7 +114,7 @@ export const ChannelsIndexPage: React.FC = () => {
           </h1>
         </div>
         <p className="text-gray-600 mt-1 mb-6">
-          Here&apos;s what&apos;s waiting for you. Pick a channel from the sidebar to start chatting.
+          Here&apos;s what&apos;s waiting for you. Pick a channel to start chatting.
         </p>
 
         {data.welcome_message && (data.welcome_message.unseen || welcomeReopened) && (

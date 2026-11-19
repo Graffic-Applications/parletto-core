@@ -8,6 +8,8 @@ class PasswordsController < ApplicationController
     by: -> { reset_email }, if: -> { reset_email.present? }, with: -> { rate_limited }
 
   def new
+    # The page says so before anyone types an email address
+    @mail_not_configured = !ApplicationMailer.configured?
     render html: "", layout: "react"
   end
 
