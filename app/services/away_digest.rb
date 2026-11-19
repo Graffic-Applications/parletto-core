@@ -17,7 +17,7 @@
 #   on "All messages" (WebPushJob's rule for DMs), or a Mention (an @name, a
 #   user group, @channel/@here or one of their keywords) after the read
 #   point, by the rule of the sidebar's mention badge
-#   (User#unread_mention_counts). Plain channel messages never count.
+#   (User.unread_mention_counts). Plain channel messages never count.
 #   Only messages at least away_minutes old and newer than the last time
 #   they were here, the last email and digest_hours ago, whichever is latest.
 #

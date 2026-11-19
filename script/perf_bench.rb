@@ -12,6 +12,8 @@
 # per request (cached ones in brackets). PERF_ONLY=search limits it to the
 # endpoints whose label contains that text. PERF_SQL=1 prints each endpoint's
 # slowest SQL statement and any statement it runs 3 or more times (an N+1).
+# The "Send message" rows post real messages; each row deletes them and puts
+# the channel's unread state back afterwards (PCORE-472).
 
 db_path = ActiveRecord::Base.connection_db_config.database.to_s
 abort "perf_bench: run it on the perf database (DATABASE_URL=sqlite3:storage/perf.sqlite3), got #{db_path.inspect}" unless File.basename(db_path).include?("perf")
@@ -29,6 +31,18 @@ middle = general.messages.order(:id).offset(general.messages.count / 2).pick(:id
 big_thread = general.messages.where(thread_root_id: nil).order(replies_count: :desc).first
 dm = org.channels.direct_messages.joins(:channel_memberships).where(channel_memberships: { user_id: owner.id })
   .order(last_message_at: :desc).first
+# The smallest public and private channels the owner is in, for the send rows
+smallest = ->(kind) {
+  org.channels.where(kind: kind).joins(:channel_memberships).where(channel_memberships: { user_id: owner.id })
+    .min_by { |channel| channel.channel_memberships.count }
+}
+small_public, small_private = smallest.(:public_channel), smallest.(:private_channel)
+fanout_message = engineering.messages.in_channel_timeline.where(thread_root_id: nil).order(id: :desc).first
+people = org.users.count
+# perf_seed inserts explicit ids, so PG's sequences still start at 1
+if ActiveRecord::Base.connection.adapter_name.match?(/postg/i)
+  ActiveRecord::Base.connection.tables.each { |table| ActiveRecord::Base.connection.reset_pk_sequence!(table) }
+end
 
 app = ActionDispatch::Integration::Session.new(Rails.application)
 app.host! "localhost"
@@ -72,7 +86,14 @@ ENDPOINTS = [
   [ "Search in channel: common term", "#{ch}/#{general.id}/messages/search?q=deploy" ],
   [ "Channel browser search", "#{ch}/search?q=channel" ],
   [ "People", "/api/v1/people" ],
-  [ "Org members", "/api/v1/organizations/#{org.id}/members" ]
+  [ "Org members", "/api/v1/organizations/#{org.id}/members" ],
+  # Each send's message is deleted and the channel's unread state put back after the row
+  [ "Send message: public channel (#{people} members)", "#{ch}/#{engineering.id}/messages", :post, engineering ],
+  [ "Send message: public channel (#{small_public.channel_memberships.count} members)", "#{ch}/#{small_public.id}/messages", :post, small_public ],
+  [ "Send message: private channel (#{small_private.channel_memberships.count} members)", "#{ch}/#{small_private.id}/messages", :post, small_private ],
+  # What a send over MessageNotificationService.inline_recipient_limit leaves
+  # to the job runner: telling all #{people} people
+  [ "Send message: fan-out job (#{people} members)", :job, ->(_) { MessageFanoutJob.new.perform(fanout_message, org) } ]
 ].select { |label, *| ENV["PERF_ONLY"].blank? || label.downcase.include?(ENV["PERF_ONLY"].downcase) }.freeze
 
 def percentile(sorted, pct)
@@ -122,15 +143,54 @@ restore_read_state = -> {
   end
 }
 
-ENDPOINTS.each do |label, path, verb|
-  request = if path == :cable
+# A send bumps every member's unread count and the channel's last message;
+# put them back and delete what the row sent
+channel_state = ->(channel) {
+  [ Message.maximum(:id), channel.reload.last_message_at, channel.channel_memberships.pluck(:id, :last_read_at, :unread_count) ]
+}
+restore_channel_state = ->(channel, (last_id, last_message_at, rows)) {
+  Message.where(channel: channel).where("id > ?", last_id).find_each(&:destroy!)
+  channel.update_columns(last_message_at: last_message_at)
+  rows.each do |id, last_read_at, unread_count|
+    ChannelMembership.where(id: id).update_all(last_read_at: last_read_at, unread_count: unread_count)
+  end
+}
+
+# Solid Cable writes broadcasts from a thread of its own, and trims old ones
+# from a pool, which a send to a thousand people keeps busy for a while after
+# the response; wait for both between sends, so each one is timed on its own
+# as a person's would be
+cable_writer = -> {
+  pubsub = ActionCable.server.pubsub
+  pubsub.respond_to?(:broadcaster, true) ? pubsub.send(:broadcaster) : nil
+}
+drain_cable = -> {
+  writer = cable_writer.()
+  next unless writer
+
+  queue, trims = writer.send(:queue), writer.send(:background)
+  # Spin rather than sleep: a request right after a nap runs cold, up to
+  # twice as slow on PostgreSQL in Docker
+  spin = ->(seconds) {
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    Thread.pass while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+  }
+  spin.(0.01) until queue.empty? && trims.scheduled_task_count == trims.completed_task_count
+  spin.(0.05) # the batch it popped last
+}
+
+ENDPOINTS.each do |label, path, verb, sent_to|
+  before_send = channel_state.(sent_to) if sent_to
+  request = if path.is_a?(Symbol)
     -> { verb.(notifications) }
   else
     headers = path.start_with?("/api/") ? { "Accept" => "application/json" } : {}
-    -> { app.public_send(verb || :get, path, headers: headers) }
+    params = sent_to ? { message: { content: "Deploy notes for the perf bench" } } : nil
+    -> { app.public_send(verb || :get, path, params: params, headers: headers) }
   end
   WARMUP.times { request.() }
-  status = path == :cable ? 200 : app.response.status
+  drain_cable.() if sent_to || path == :job
+  status = path.is_a?(Symbol) ? 200 : app.response.status
   times = []
   counts = []
   slow = []
@@ -143,19 +203,23 @@ ENDPOINTS.each do |label, path, verb|
     times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000
     counts << [ queries, cached ]
     slow << slowest if slowest
+    drain_cable.() if sent_to || path == :job
   end
+  # The restores below run queries of their own
+  last_statements = statements.dup
   restore_read_state.() if verb
+  restore_channel_state.(sent_to, before_send) if sent_to
   times.sort!
   q, c = counts.last
-  shown_path = path == :cable ? "cable: NotificationsChannel" : path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
+  shown_path = { cable: "cable: NotificationsChannel", job: "job: MessageFanoutJob" }[path] || path.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
   puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + (status == 200 ? "" : " (HTTP #{status})"),
-    shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", path == :cable ? cable.transmissions.last.to_json.bytesize : app.response.body.bytesize)
+    shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", { cable: -> { cable.transmissions.last.to_json.bytesize }, job: -> { 0 } }.fetch(path) { -> { app.response.body.bytesize } }.())
   next if ENV["PERF_SQL"].blank?
   if (worst = slow.max_by(&:first))
     puts "|  ↳ slowest SQL #{worst[0].round(1)} ms | `#{worst[1].squish.first(200)}` | | | | |"
   end
   # Statements run 3+ times in one request: likely N+1s
-  statements.select { |_, n| n >= 3 }.each do |sql, n|
+  last_statements.select { |_, n| n >= 3 }.each do |sql, n|
     puts "|  ↳ #{n}× | `#{sql.first(200)}` | | | | |"
   end
 end

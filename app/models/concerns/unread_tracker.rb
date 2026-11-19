@@ -33,35 +33,29 @@ module UnreadTracker
   def increment_channel_unread_counts
     # Increment unread count for channel memberships except the sender
     # Skip muted memberships unless the user is mentioned (mentions bypass mute)
-    mentioned_user_ids = mentions.pluck(:user_id).to_set
-
-    ChannelMembership.where(channel: channel)
-                     .where.not(user: author)
-                     .find_each do |membership|
-      # Increment if not muted, or if muted but mentioned
-      unless membership.muted && !mentioned_user_ids.include?(membership.user_id)
-        count_unread(membership, unread_counted_membership_ids)
-      end
-    end
+    # Increment if not muted, or if muted but mentioned, in one UPDATE
+    others = ChannelMembership.where(channel: channel).where.not(user: author)
+    count_unread_all(others.unmuted.or(others.where(user_id: mentions.select(:user_id))), unread_counted_membership_ids)
   end
 
   def increment_thread_unread_counts
     # Increment unread count for thread participants except the sender
     # Skip muted participations unless the user is mentioned (mentions bypass mute)
-    mentioned_user_ids = mentions.pluck(:user_id).to_set
-
-    ThreadParticipation.where(root_message: thread_root)
-                       .where.not(user: author)
-                       .find_each do |participation|
-      # Increment if not muted, or if muted but mentioned
-      unless participation.muted && !mentioned_user_ids.include?(participation.user_id)
-        count_unread(participation, unread_counted_participation_ids)
-      end
-    end
+    others = ThreadParticipation.where(root_message: thread_root).where.not(user: author)
+    count_unread_all(others.where(muted: false).or(others.where(user_id: mentions.select(:user_id))), unread_counted_participation_ids)
   end
 
   def count_unread(record, counted_ids)
     record.increment!(:unread_count) if counted_ids.add?(record.id)
+  end
+
+  # count_unread for every row of +scope+ at once
+  def count_unread_all(scope, counted_ids)
+    ids = scope.pluck(:id).reject { |id| counted_ids.include?(id) }
+    return if ids.empty?
+
+    counted_ids.merge(ids)
+    scope.klass.where(id: ids).update_all("unread_count = unread_count + 1")
   end
 
   def unread_counted_membership_ids
