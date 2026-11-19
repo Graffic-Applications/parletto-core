@@ -131,7 +131,14 @@ ENDPOINTS = [
   [ "Pin message (#{people} members)", -> { Pin.where(message: fanout_message).delete_all && "#{ch}/#{engineering.id}/pins" }, :post, nil,
     { body: { message_id: fanout_message.id }, drain: true, cleanup: -> { Pin.where(message: fanout_message).delete_all } } ],
   [ "Add bookmark (#{people} members)", -> { engineering.channel_bookmarks.where(title: "Perf bench").delete_all && "#{ch}/#{engineering.id}/bookmarks" }, :post, nil,
-    { body: { title: "Perf bench", url: "https://example.test/bench" }, drain: true, cleanup: -> { engineering.channel_bookmarks.where(title: "Perf bench").delete_all } } ]
+    { body: { title: "Perf bench", url: "https://example.test/bench" }, drain: true, cleanup: -> { engineering.channel_bookmarks.where(title: "Perf bench").delete_all } } ],
+  # What the three send from ChannelFanoutJob beyond 100 recipients: the same
+  # payload to everyone, so one row stands for all of them
+  [ "Reaction, pin or bookmark: fan-out job (#{people} members)", :job,
+    ->(_) {
+      ChannelFanoutJob.new.perform(engineering, { type: "reaction_update", message_id: fanout_message.id, channel_id: engineering.id,
+        reactions: [ { emoji: "🏁", users: [ { id: owner.id, name: owner.name } ] } ] })
+    }, nil, { job: "ChannelFanoutJob" } ]
 ].select { |label, *| ENV["PERF_ONLY"].blank? || ENV["PERF_ONLY"].downcase.split("|").any? { |only| label.downcase.include?(only) } }.freeze
 
 def percentile(sorted, pct)
@@ -283,7 +290,7 @@ ENDPOINTS.each do |label, path, verb, sent_to, options = {}|
   restore_thread_state.(root, before_thread) if root
   times.sort!
   q, c = counts.last
-  shown_path = { cable: "cable: NotificationsChannel", job: "job: MessageFanoutJob" }[path] || shown.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
+  shown_path = { cable: "cable: NotificationsChannel", job: "job: #{options.fetch(:job, "MessageFanoutJob")}" }[path] || shown.sub(/\?.*/) { |qs| qs.length > 30 ? "#{qs[0, 30]}…" : qs }
   puts format("| %s | `%s` | %.1f | %.1f | %d%s | %d |", label + ((200..299).cover?(status) ? "" : " (HTTP #{status})"),
     shown_path, percentile(times, 0.5), percentile(times, 0.95), q, c.positive? ? " (+#{c} cached)" : "", { cable: -> { cable.transmissions.last.to_json.bytesize }, job: -> { 0 } }.fetch(path) { -> { app.response.body.bytesize } }.())
   next if ENV["PERF_SQL"].blank?
