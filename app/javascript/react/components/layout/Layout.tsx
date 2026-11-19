@@ -534,16 +534,22 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             label: "Threads",
             // Bold while any thread has new replies, as in Slack: opening
             // the channel leaves it, only opening each thread clears it.
-            // A count only for replies that mention the user, a dot
-            // otherwise: "N new replies" is per thread on the page
+            // The number of replies that mention the user, otherwise the
+            // number of threads with new replies, so they show from any
+            // channel: "N new replies" is per thread on the page
             unread: threadsUnread.threads > 0,
             afterLabel:
               threadsUnread.threads > 0 && threadsUnread.mentions === 0 ? (
                 <span
-                  data-threads-dot
-                  className="ml-2 w-2 h-2 rounded-full bg-parletto-plum shrink-0"
+                  data-threads-count
+                  className="bg-parletto-plum text-off-white text-xs min-w-5 h-5 px-1 rounded-full flex items-center justify-center ml-2"
                 >
-                  <span className="sr-only"> (new replies)</span>
+                  {threadsUnread.threads > 99 ? "99+" : threadsUnread.threads}
+                  <span className="sr-only">
+                    {threadsUnread.threads === 1
+                      ? " thread with new replies"
+                      : " threads with new replies"}
+                  </span>
                 </span>
               ) : threadsUnread.mentions > 0 ? (
                 <span
