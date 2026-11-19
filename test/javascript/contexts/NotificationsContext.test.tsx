@@ -476,14 +476,15 @@ describe("NotificationsProvider", () => {
       const invalidate = jest.spyOn(queryClient, "invalidateQueries");
       const { connected, disconnected } = create.mock.calls[0][1];
 
+      // The first only says the subscription is live
       act(() => connected());
       expect(invalidate).not.toHaveBeenCalled();
-      expect(received).toEqual([]);
+      expect(received).toEqual([{ type: "connected" }]);
 
       act(() => disconnected({ willAttemptReconnect: true }));
       act(() => connected());
       expect(invalidate).toHaveBeenCalledWith();
-      expect(received).toEqual([{ type: "reconnected" }]);
+      expect(received).toEqual([{ type: "connected" }, { type: "reconnected" }]);
       invalidate.mockRestore();
     });
   });
