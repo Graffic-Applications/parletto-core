@@ -97,7 +97,7 @@ trap 'exit 130' INT TERM
 # One fixed secret for old and new code, because two-factor secrets are
 # encrypted with keys derived from it.
 export RAILS_ENV=production
-export SECRET_KEY_BASE="upgrade-test-$(printf '%064d' 0)"
+export SECRET_KEY_BASE="upgrade-test-0000000000000000000000000000000000000000000000000000000000000000"
 export DISABLE_SSL=true
 export BUNDLE_WITHOUT="development:test"
 export RAILS_LOG_LEVEL="${RAILS_LOG_LEVEL:-warn}"
@@ -208,7 +208,7 @@ run_combo() {
     done
   fi
   for file in "$dir"/backup/*; do [ -s "$file" ] || { echo "empty backup file $file"; return 1; }; done
-  ls -l "$dir/backup" | tail -n +2
+  du -h "$dir"/backup/*
 
   step "$name: db:prepare with $target_sha"
   if ! in_tree "$target" "$adapter" bin/rails db:prepare > "$log/new-db-prepare.log" 2>&1; then
@@ -231,7 +231,7 @@ run_combo() {
   done
   if [ -z "$up" ]; then
     echo "/up never answered 200"
-    tail -n 40 "$log/server.log"
+    quiet < "$log/server.log" | tail -n 40
     return 1
   fi
   echo "/up is 200"
@@ -245,7 +245,7 @@ run_combo() {
   server_pid=""
   if [ "$status" -ne 0 ]; then
     echo "--- server log (last 40 lines)"
-    tail -n 40 "$log/server.log"
+    quiet < "$log/server.log" | tail -n 40
   fi
   return "$status"
 }

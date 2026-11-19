@@ -58,9 +58,12 @@ channel = ->(name, kind, members) do
 end
 town_square = channel.call("town-square", :public_channel, users.values)
 # Names become unique per organization, ignoring case, in v0.1.3: the
-# migration renames the later one to "Design (2)".
+# migration renames the later one to "Design (2)". Releases with that rule
+# refuse the second one.
 design = channel.call("design", :public_channel, [ olive, alice ])
-design_dup = channel.call("Design", :public_channel, [ olive, bob ])
+design_dup = if Channel.new(organization: organization, name: "Design", kind: :public_channel).valid?
+  channel.call("Design", :public_channel, [ olive, bob ]).tap { features << "duplicate_channel_names" }
+end
 secret = channel.call("secret-plans", :private_channel, [ olive, alice, tara ])
 dm = Channel.find_or_create_dm([ olive.id, alice.id ], organization)
 group_dm = Channel.find_or_create_dm([ olive.id, alice.id, bob.id ], organization)
@@ -80,7 +83,7 @@ replies = [
 mention = post.call(olive, town_square, "<div>@Alice Member please look</div>")
 Mention.create!(message: mention, user: alice)
 post.call(alice, design, "<div>Design notes</div>")
-post.call(bob, design_dup, "<div>Other design notes</div>")
+post.call(bob, design_dup, "<div>Other design notes</div>") if design_dup
 post.call(olive, dm, "<div>Hi Alice, this is a DM</div>")
 post.call(alice, dm, "<div>Hi Olive</div>")
 post.call(bob, group_dm, "<div>Hello group</div>")
@@ -175,7 +178,7 @@ manifest = {
   users: users.transform_values { |user| { id: user.id, email: user.email } },
   two_factor_user: tara.email,
   channels: {
-    town_square: town_square.id, design: design.id, design_dup: design_dup.id,
+    town_square: town_square.id, design: design.id, design_dup: design_dup&.id,
     secret: secret.id, dm: dm.id, group_dm: group_dm.id
   },
   thread: { channel_id: town_square.id, root_id: root.id, reply_ids: replies.map(&:id) },

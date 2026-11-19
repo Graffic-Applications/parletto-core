@@ -129,6 +129,8 @@ check "no pending migrations (parletto:doctor)" do
 end
 
 check "duplicate channel name renamed, not lost" do
+  next "the old release already refused them" unless manifest["features"].include?("duplicate_channel_names")
+
   names = Channel.where(id: manifest.dig("channels").values_at("design", "design_dup")).pluck(:name)
   expect!(names.size == 2, "found #{names.size} of the 2 design channels")
   expect!(names.map(&:downcase).uniq.size == 2, "names still collide: #{names.inspect}")
@@ -179,8 +181,9 @@ end
 
 manifest.fetch("files").each do |file|
   check "#{file["filename"]} downloads with the same bytes" do
-    body = alice.json("/api/v1/channels/#{file["channel_id"]}/messages/#{file["message_id"]}")
-    path = JSON.generate(body)[%r{/uploads/#{Regexp.escape(file["blob_key"])}}]
+    message = alice.json("/api/v1/channels/#{file["channel_id"]}/messages").fetch("messages").find { |m| m["id"] == file["message_id"] }
+    expect!(message, "message #{file["message_id"]} is not in the channel's messages")
+    path = JSON.generate(message)[%r{/uploads/#{Regexp.escape(file["blob_key"])}}]
     expect!(path, "message JSON has no /uploads/ link to #{file["blob_key"]}")
     response = alice.get(path)
     expect!(response.code == "200", "GET #{path} answered #{response.code}")
