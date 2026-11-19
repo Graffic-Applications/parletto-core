@@ -150,6 +150,19 @@ restore_channel_state = ->(channel, (last_id, last_message_at, rows)) {
   end
 }
 
+# Solid Cable writes broadcasts from a thread of its own, which a send to a
+# thousand people keeps busy for a while after the response; wait for it
+# between sends, so each one is timed on its own as a person's would be
+writer_queue = -> {
+  pubsub = ActionCable.server.pubsub
+  pubsub.respond_to?(:broadcaster, true) ? pubsub.send(:broadcaster).send(:queue) : nil
+}
+drain_cable = -> {
+  queue = writer_queue.()
+  sleep 0.01 until queue.nil? || queue.empty?
+  sleep 0.05 # the batch it popped last
+}
+
 ENDPOINTS.each do |label, path, verb, sent_to|
   before_send = channel_state.(sent_to) if sent_to
   request = if path == :cable
@@ -160,6 +173,7 @@ ENDPOINTS.each do |label, path, verb, sent_to|
     -> { app.public_send(verb || :get, path, params: params, headers: headers) }
   end
   WARMUP.times { request.() }
+  drain_cable.() if sent_to
   status = path == :cable ? 200 : app.response.status
   times = []
   counts = []
@@ -173,6 +187,7 @@ ENDPOINTS.each do |label, path, verb, sent_to|
     times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t) * 1000
     counts << [ queries, cached ]
     slow << slowest if slowest
+    drain_cable.() if sent_to
   end
   # The restores below run queries of their own
   last_statements = statements.dup

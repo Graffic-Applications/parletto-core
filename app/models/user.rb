@@ -273,59 +273,97 @@ class User < ApplicationRecord
   # counts and organization_counts are unread messages as before. Muted,
   # archived and deleted channels are left out as above.
   def unread_counts_payload
-    memberships = current_channel_memberships.merge(Channel.active).includes(:channel).reject(&:muted)
-    channel_mentions = unread_mention_counts(memberships)
-
-    payload = { type: "unread_counts", counts: {}, organization_counts: {}, mention_counts: {},
-      organization_mention_counts: {} }
-    memberships.each do |membership|
-      channel = membership.channel
-      org_id = channel.organization_id
-      payload[:counts][channel.id] = membership.unread_count
-      payload[:organization_counts][org_id] = payload[:organization_counts].fetch(org_id, 0) + membership.unread_count
-      mention_count = channel.dm? ? membership.unread_count : channel_mentions.fetch(channel.id, 0)
-      payload[:mention_counts][channel.id] = mention_count unless channel.dm?
-      payload[:organization_mention_counts][org_id] = payload[:organization_mention_counts].fetch(org_id, 0) + mention_count
-    end
-    payload
+    User.unread_counts_payloads([ self ]).fetch(id)
   end
 
-  # channel id => how many of the channel's unread messages mention the
-  # user, for the channels among +memberships+ with any unread. Derived from
-  # the mentions and the read points, by the rule the badge counts them
+  # One channel membership as the unread payloads read it, without loading
+  # a ChannelMembership and its Channel for each
+  UnreadMembership = Struct.new(:id, :user_id, :channel_id, :organization_id, :kind, :unread_count, :last_read_at) do
+    def dm? = kind == "dm"
+  end
+
+  # user id => unread_counts_payload for each of +users+, in a fixed number
+  # of queries however many there are, so a message to a large channel
+  # costs the same handful of queries for its members as for one person
+  def self.unread_counts_payloads(users)
+    user_ids = users.map(&:id)
+    memberships = current_channel_memberships_of(user_ids).merge(Channel.active).merge(ChannelMembership.unmuted)
+      .pluck(:id, :user_id, :channel_id, "channels.organization_id", "channels.kind", :unread_count, :last_read_at)
+      .map { |row| UnreadMembership.new(*row) }
+    channel_mentions = unread_mention_counts(memberships, user_ids)
+
+    payloads = user_ids.index_with do
+      { type: "unread_counts", counts: {}, organization_counts: {}, mention_counts: {}, organization_mention_counts: {} }
+    end
+    memberships.each do |membership|
+      payload = payloads[membership.user_id]
+      channel_id = membership.channel_id
+      org_id = membership.organization_id
+      payload[:counts][channel_id] = membership.unread_count
+      payload[:organization_counts][org_id] = payload[:organization_counts].fetch(org_id, 0) + membership.unread_count
+      mention_count = membership.dm? ? membership.unread_count : channel_mentions.fetch(membership.id, 0)
+      payload[:mention_counts][channel_id] = mention_count unless membership.dm?
+      payload[:organization_mention_counts][org_id] = payload[:organization_mention_counts].fetch(org_id, 0) + mention_count
+    end
+    payloads
+  end
+
+  # Channel memberships of +user_ids+ in organizations each still belongs to,
+  # as current_channel_memberships for many users at once
+  def self.current_channel_memberships_of(user_ids)
+    in_organization = OrganizationMembership.where("organization_memberships.user_id = channel_memberships.user_id")
+      .where("organization_memberships.organization_id = channels.organization_id")
+    ChannelMembership.joins(:channel).where(user_id: user_ids).where(in_organization.arel.exists)
+  end
+
+  # membership id => how many of the channel's unread messages mention the
+  # membership's user, for the memberships among +memberships+ (those of
+  # +user_ids+) with any unread. Derived from the mentions and the read
+  # points, by the rule the badge counts them
   # (UnreadRetraction#on_channel_badge?): a message in the channel after its
   # read point, or a reply only in its thread that is also after the read
   # point of an unmuted participation. Never more than the channel's unread
   # count. At most two queries, none with nothing unread.
-  def unread_mention_counts(memberships)
-    unread = memberships.select { |membership| membership.unread_count.positive? && !membership.channel.dm? }
+  def self.unread_mention_counts(memberships, user_ids)
+    unread = memberships.select { |membership| membership.unread_count.positive? && !membership.dm? }
     return {} if unread.empty?
 
-    read_points = unread.to_h { |membership| [ membership.channel_id, membership.last_read_at ] }
+    by_pair = unread.index_by { |membership| [ membership.user_id, membership.channel_id ] }
+    read_points = unread.map(&:last_read_at)
     # A mention is made once its message is saved, so the oldest read point
-    # bounds both and the scan stays on the user's recent mentions
-    oldest = read_points.values.all? ? read_points.values.min : nil
-    rows = mentions.joins(:message).merge(Message.not_deleted).where(messages: { channel_id: read_points.keys })
+    # bounds both and the scan stays on the users' recent mentions
+    oldest = read_points.all? ? read_points.min : nil
+    # Each mention against its user's read point in that channel. Memberships
+    # left out above (muted, archived, other organizations) are dropped below.
+    rows = Mention.joins(:message).merge(Message.not_deleted)
+      .joins("INNER JOIN channel_memberships ON channel_memberships.user_id = mentions.user_id " \
+        "AND channel_memberships.channel_id = messages.channel_id")
+      .where(user_id: user_ids).where("channel_memberships.unread_count > 0")
+      .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
     rows = rows.where("mentions.created_at > ?", oldest).where("messages.created_at > ?", oldest) if oldest
-    rows = rows.pluck("messages.channel_id", "messages.created_at", "messages.thread_root_id", "messages.also_in_channel")
-      .select { |channel_id, created_at, _, _| read_points[channel_id].nil? || created_at > read_points[channel_id] }
+    rows = rows.pluck("mentions.user_id", "messages.channel_id", "messages.created_at", "messages.thread_root_id", "messages.also_in_channel")
+      .filter_map do |user_id, channel_id, created_at, root_id, also_in_channel|
+        membership = by_pair[[ user_id, channel_id ]]
+        [ membership, created_at, root_id, also_in_channel ] if membership
+      end
 
-    thread_only_root_ids = rows.filter_map { |_, _, root_id, also_in_channel| root_id if root_id && !also_in_channel }
-    participations = if thread_only_root_ids.empty?
+    thread_only = rows.filter_map { |membership, _, root_id, also_in_channel| [ membership.user_id, root_id ] if root_id && !also_in_channel }
+    participations = if thread_only.empty?
       {}
     else
-      ThreadParticipation.where(user_id: id, root_message_id: thread_only_root_ids.uniq)
-        .pluck(:root_message_id, :muted, :last_read_at).to_h { |root_id, muted, read_at| [ root_id, [ muted, read_at ] ] }
+      ThreadParticipation.where(user_id: thread_only.map(&:first).uniq, root_message_id: thread_only.map(&:last).uniq)
+        .pluck(:user_id, :root_message_id, :muted, :last_read_at)
+        .to_h { |user_id, root_id, muted, read_at| [ [ user_id, root_id ], [ muted, read_at ] ] }
     end
 
-    counts = rows.each_with_object(Hash.new(0)) do |(channel_id, created_at, root_id, also_in_channel), result|
+    counts = rows.each_with_object(Hash.new(0)) do |(membership, created_at, root_id, also_in_channel), result|
       if root_id && !also_in_channel
-        muted, read_at = participations[root_id]
+        muted, read_at = participations[[ membership.user_id, root_id ]]
         next if muted.nil? || muted || (read_at && created_at <= read_at)
       end
-      result[channel_id] += 1
+      result[membership.id] += 1
     end
-    unread.to_h { |membership| [ membership.channel_id, [ counts[membership.channel_id], membership.unread_count ].min ] }
+    unread.to_h { |membership| [ membership.id, [ counts[membership.id], membership.unread_count ].min ] }
   end
 
   # Channel memberships in organizations the user still belongs to. Removal

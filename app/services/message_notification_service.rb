@@ -12,23 +12,27 @@ class MessageNotificationService
     @sender = message.author
     # Preload channel memberships for this channel to avoid N+1 queries
     @channel_memberships = message.channel.channel_memberships
-                                   .where(user_id: organization.user_ids)
+                                   .where(user_id: organization.organization_memberships.select(:user_id))
                                    .index_by(&:user_id)
     # Preload mentions for this message to avoid N+1 queries
     @mentioned_user_ids = message.mentions.pluck(:user_id).to_set
   end
 
+  # Each batch of recipients gets the message, then its members get their
+  # unread counts, so every person still sees the two in that order
   def broadcast
-    broadcast_message_notifications
-    broadcast_unread_counts
+    message.channel.broadcast_recipients.find_in_batches do |users|
+      broadcast_message_notifications(users)
+      broadcast_unread_counts(users)
+    end
   end
 
   private
 
   attr_reader :message, :organization, :sender, :channel_memberships, :mentioned_user_ids
 
-  def broadcast_message_notifications
-    message.channel.broadcast_recipients.find_each do |user|
+  def broadcast_message_notifications(users)
+    users.each do |user|
       if user.id == sender&.id
         broadcast_own_message(user)
       else
@@ -42,14 +46,7 @@ class MessageNotificationService
   def broadcast_own_message(user)
     NotificationBroadcaster.deliver(user: user, payload: {
       type: "own_message",
-      organization_id: organization.id,
-      channel_id: message.channel.id,
-      channel_name: message.channel.name,
-      channel_kind: message.channel.kind,
-      message_preview: message.plain_text.truncate(50),
-      sender_name: message.author_name,
-      timestamp: message.created_at.iso8601,
-      message_html: render_message,
+      **message_fields,
       message: message_json(user)
     })
   end
@@ -60,14 +57,7 @@ class MessageNotificationService
 
     NotificationBroadcaster.deliver(user: user, payload: {
       type: notification_type,
-      organization_id: organization.id,
-      channel_id: message.channel.id,
-      channel_name: message.channel.name,
-      channel_kind: message.channel.kind,
-      message_preview: message.plain_text.truncate(50),
-      sender_name: message.author_name,
-      timestamp: message.created_at.iso8601,
-      message_html: render_message,
+      **message_fields,
       message_id: message.id,
       is_mention: is_mentioned,
       # The recipient's level for the channel: with "mentions"
@@ -75,6 +65,20 @@ class MessageNotificationService
       notification_level: channel_memberships[user.id]&.notification_level || "all",
       message: message_json(user)
     })
+  end
+
+  # The same for every recipient, so worked out once
+  def message_fields
+    @message_fields ||= {
+      organization_id: organization.id,
+      channel_id: message.channel.id,
+      channel_name: message.channel.name,
+      channel_kind: message.channel.kind,
+      message_preview: message.plain_text.truncate(50),
+      sender_name: message.author_name,
+      timestamp: message.created_at.iso8601,
+      message_html: render_message
+    }
   end
 
   def should_skip_notification?(user)
@@ -86,10 +90,15 @@ class MessageNotificationService
     is_muted && !is_mentioned
   end
 
-  def broadcast_unread_counts
-    message.channel.broadcast_recipients.where.not(id: sender&.id).find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: user.unread_counts_payload)
-    end
+  # Only the channel's members: the message changes no one else's numbers,
+  # so a public channel's previewers get no unread_counts for it. A batch's
+  # payloads come from one set of queries.
+  def broadcast_unread_counts(users)
+    members = users.select { |user| user.id != sender&.id && channel_memberships.key?(user.id) }
+    return if members.empty?
+
+    payloads = User.unread_counts_payloads(members)
+    members.each { |user| NotificationBroadcaster.deliver(user: user, payload: payloads.fetch(user.id)) }
   end
 
   def render_message
@@ -105,8 +114,20 @@ class MessageNotificationService
     Time.zone ||= "UTC"
   end
 
-  # Per recipient: a forwarded card shows only to those who can read the original
+  # Per recipient: a forwarded card shows only to those who can read the
+  # original, a poll carries the viewer's vote and a bot gets its own fields.
+  # Without any of those the JSON is the same for every person but their
+  # thread bell, so it is built once rather than once per member.
   def message_json(user)
+    return present_for(user) if user.bot? || message.forward? || message.poll
+
+    @shared_json ||= present_for(nil)
+    return @shared_json unless message.thread_root_id.nil?
+
+    @shared_json.merge(thread_participation_muted: thread_mutes[user.id])
+  end
+
+  def present_for(user)
     MessagePresenter.present(message, organization: organization, viewer: user,
       include_deleted: false, include_reactions: false, include_photo_url: false,
       **thread_mute_options(user))
@@ -115,9 +136,12 @@ class MessageNotificationService
   # Each recipient's thread bell: the sender and anyone
   # mentioned already follow a new root
   def thread_mute_options(user)
-    return {} if user.bot? || !message.thread_root_id.nil?
+    return {} if user.nil? || user.bot? || !message.thread_root_id.nil?
 
+    { thread_mutes: thread_mutes.key?(user.id) ? { message.id => thread_mutes[user.id] } : {} }
+  end
+
+  def thread_mutes
     @thread_mutes ||= ThreadParticipation.where(root_message_id: message.id).pluck(:user_id, :muted).to_h
-    { thread_mutes: @thread_mutes.key?(user.id) ? { message.id => @thread_mutes[user.id] } : {} }
   end
 end
