@@ -42,15 +42,21 @@ RUN bundle install && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile
 
-# Copy application code
-COPY . .
-
 # Install Node.js dependencies used by Vite and frontend tooling
-# This must happen AFTER COPY to avoid node_modules being affected by the copy.
+# Only the manifests are copied first, like the Gemfile above, so this layer
+# stays cached until package.json or package-lock.json change. The later
+# COPY . . leaves node_modules alone because .dockerignore excludes it.
+# The cache mount keeps npm's download cache between builds, so a lockfile
+# change only fetches what changed.
 # Vite and its plugins are devDependencies, so --omit=dev is not an option.
 # --loglevel=error hides the EBADENGINE and ERESOLVE warnings for the Jest-only
 # @babel/* 8 packages on Debian's Node 20; real failures still print.
-RUN npm ci --no-audit --no-fund --loglevel=error
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --loglevel=error
+
+# Copy application code
+COPY . .
 
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
