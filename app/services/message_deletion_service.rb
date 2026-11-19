@@ -46,11 +46,26 @@ class MessageDeletionService
     # Its files are already refused by OrganizationFileAccess; this removes them
     PurgeMessageAttachmentsJob.perform_later(@message)
 
-    # Broadcast the deletion
-    broadcast_deletion
-    unread_retraction.broadcast
+    # Broadcast the deletion, then the badges it took it off. To many people
+    # from MessageFanoutJob (PCORE-497), which sends the same in the same order
+    if MessageNotificationService.fan_out_later?(@message.channel)
+      MessageFanoutJob.perform_later(@message, @organization, "deleted", unread_retraction.targets)
+    else
+      self.class.broadcast(@message)
+      unread_retraction.broadcast
+    end
 
     Result.new(success: true, message: @message)
+  end
+
+  # Frontend will reload the message from API to get updated deleted state
+  def self.broadcast(message)
+    payload = {
+      type: "message_delete",
+      message_id: message.id,
+      channel_id: message.channel_id
+    }
+    message.channel.broadcast_recipients.find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
   end
 
   private
@@ -72,17 +87,6 @@ class MessageDeletionService
         app_message: @message.app_message?,
         thread_reply: @message.thread_root_id.present?
       })
-  end
-
-  def broadcast_deletion
-    # Frontend will reload the message from API to get updated deleted state
-    @message.channel.broadcast_recipients.find_each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: {
-        type: "message_delete",
-        message_id: @message.id,
-        channel_id: @message.channel.id
-      })
-    end
   end
 
   class Result

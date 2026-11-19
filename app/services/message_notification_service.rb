@@ -7,11 +7,17 @@ class MessageNotificationService
   cattr_accessor :inline_recipient_limit, default: 100
 
   def self.broadcast(message:, organization:)
-    if message.channel.broadcast_recipients.count > inline_recipient_limit
+    if fan_out_later?(message.channel)
       MessageFanoutJob.perform_later(message, organization)
     else
       new(message: message, organization: organization).broadcast
     end
+  end
+
+  # Whether telling everyone about a message in +channel+ goes to
+  # MessageFanoutJob: replies, edits and deletions use the same limit
+  def self.fan_out_later?(channel)
+    channel.broadcast_recipients.count > inline_recipient_limit
   end
 
   def initialize(message:, organization:)
