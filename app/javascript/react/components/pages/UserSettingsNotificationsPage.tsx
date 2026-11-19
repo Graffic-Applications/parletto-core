@@ -24,6 +24,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const [showHelpLinks, setShowHelpLinks] = useState(false);
   const { user, refreshUser } = useAuth();
   const [savingPresence, setSavingPresence] = useState(false);
+  const [savingAwayDigest, setSavingAwayDigest] = useState(false);
   const {
     pausedUntil,
     pause,
@@ -114,6 +115,24 @@ export const UserSettingsNotificationsPage: React.FC = () => {
       toast.error("Failed to update the setting. Please try again.");
     } finally {
       setSavingPresence(false);
+    }
+  };
+
+  const updateAwayDigestEnabled = async (enabled: boolean) => {
+    setSavingAwayDigest(true);
+    try {
+      await usersService.update({ away_digest_enabled: enabled });
+      await refreshUser();
+      toast.success(
+        enabled
+          ? "You'll get an email about unread DMs and mentions when you're away"
+          : "No more emails about unread DMs and mentions"
+      );
+    } catch (error) {
+      console.error("Error updating email setting:", error);
+      toast.error("Failed to update the setting. Please try again.");
+    } finally {
+      setSavingAwayDigest(false);
     }
   };
 
@@ -306,6 +325,32 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             </>
           )}
         </section>
+
+        {/* The away email (AwayDigestJob) */}
+        <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Email</h3>
+          <div className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="user_away_digest_enabled"
+              name="user[away_digest_enabled]"
+              checked={user?.away_digest_enabled !== false}
+              disabled={!user || savingAwayDigest}
+              onChange={(e) => updateAwayDigestEnabled(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+            />
+            <label htmlFor="user_away_digest_enabled" className="text-sm">
+              <span className="block font-medium text-gray-700">
+                Email me about unread DMs and mentions when I'm away
+              </span>
+              <span className="block text-gray-500">
+                When you haven't opened Parletto for a while and no
+                notification reached your devices, each organization sends
+                one email listing what you missed.
+              </span>
+            </label>
+          </div>
+        </div>
 
         {/* Notification keywords */}
         <NotificationKeywordsSection />

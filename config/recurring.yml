@@ -34,6 +34,11 @@ production:
     class: SendScheduledMessagesJob
     schedule: every minute
 
+  # The away email: unread DMs and mentions for members away with no push
+  send_away_digests:
+    class: AwayDigestJob
+    schedule: every 15 minutes
+
   # Message retention; only organizations whose owners picked a period
   delete_expired_messages:
     class: DeleteExpiredMessagesJob
