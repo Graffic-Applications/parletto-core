@@ -146,7 +146,9 @@ export const Header: React.FC<HeaderProps> = ({
           />
         )}
         {/* The topic, on one line next to the name; the title holds the full
-            text when it is cut off. DMs have no topic. */}
+            text when it is cut off. DMs have no topic. It gives up its width
+            before the name does (shrink-[100]): on a phone an even share cut
+            "mobile-team" to "mobil…" next to "Set a…". */}
         {!isDM &&
           (onEditTopic ? (
             <button
@@ -155,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
               title={topic || undefined}
               aria-label={topic ? `Topic: ${topic}. Edit topic` : undefined}
               data-testid="channel-topic"
-              className={`min-w-0 truncate text-left text-sm rounded px-1 py-0.5 hover:bg-gray-50 cursor-pointer transition-colors ${
+              className={`min-w-0 shrink-[100] truncate text-left text-sm rounded px-1 py-0.5 hover:bg-gray-50 cursor-pointer transition-colors ${
                 topic
                   ? "text-gray-500 hover:text-gray-700"
                   : "text-gray-400 hover:text-parletto-plum"
@@ -168,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span
                 title={topic}
                 data-testid="channel-topic"
-                className="min-w-0 truncate text-sm text-gray-500 px-1"
+                className="min-w-0 shrink-[100] truncate text-sm text-gray-500 px-1"
               >
                 {topic}
               </span>

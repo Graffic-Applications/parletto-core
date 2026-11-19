@@ -6,6 +6,13 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   test "new" do
     get new_password_path
     assert_response :success
+    assert_not_includes response.body, "data-mail-not-configured"
+  end
+
+  test "new tells the page when email is not configured" do
+    with_mail_not_configured { get new_password_path }
+    assert_response :success
+    assert_includes response.body, 'data-mail-not-configured="true"'
   end
 
   test "create" do

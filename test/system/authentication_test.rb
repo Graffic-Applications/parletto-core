@@ -115,7 +115,7 @@ class AuthenticationTest < ApplicationSystemTestCase
     fill_in "email_address", with: @user.email
     click_button "Email reset instructions"
 
-    assert_text "Password reset instructions sent"
+    assert_selector "h1", text: "Check your inbox"
     assert_no_text "Failed to send reset instructions. Please try again."
   end
 end

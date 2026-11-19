@@ -72,6 +72,8 @@ describe("channel header topic", () => {
     expect(topic()?.textContent).toBe(text);
     expect(topic()?.getAttribute("title")).toBe(text);
     expect(topic()?.className).toContain("truncate");
+    // Narrow headers cut the topic before the channel name
+    expect(topic()?.className).toContain("shrink-[100]");
 
     act(() => topic()!.click());
     expect(onEditTopic).toHaveBeenCalledTimes(1);

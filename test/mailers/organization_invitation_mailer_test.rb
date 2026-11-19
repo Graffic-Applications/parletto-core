@@ -59,6 +59,16 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     assert_includes combined_body, signup_url(invitation_token: @invitation.token)
   end
 
+  test "says when the invitation expires, with the time zone" do
+    @invitation.update!(expires_at: Time.utc(2026, 11, 26, 21, 6))
+    email = Time.use_zone("America/Chicago") { OrganizationInvitationMailer.invitation_email(@invitation).deliver_now }
+
+    [ email.html_part, email.text_part ].each do |part|
+      assert_includes part.body.to_s, "This invitation will expire on November 26, 2026 at 3:06 PM CST."
+      assert_includes part.body.to_s, "access to its channels"
+    end
+  end
+
   test "should include organization name in subject" do
     email = OrganizationInvitationMailer.invitation_email(@invitation)
 

@@ -75,7 +75,9 @@ export const SignUpPage: React.FC = () => {
         navigate(locationPath || "/");
       } else if (response.ok) {
         await refreshUser();
-        navigate("/");
+        // Setup names the new workspace's dashboard, which on a phone isn't
+        // where "/" leads (that is the channel list)
+        navigate((firstRun && redirectUrl) || "/");
       } else {
         await handleError(response);
       }

@@ -57,19 +57,40 @@ export const ForgotPasswordPage: React.FC = () => {
     }
   };
 
+  const backToLogin = (
+    <Link
+      to="/login"
+      className="inline-flex items-center gap-1.5 font-medium text-gray-600 hover:text-parletto-plum"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      Back to Login
+    </Link>
+  );
+
+  // Without email the form could only fail, so say so before anyone types
+  if (document.body.dataset.mailNotConfigured === "true") {
+    return (
+      <AuthLayout title="Forgot your password?" footer={backToLogin}>
+        <p className="text-sm text-gray-700" role="status">
+          This server can&apos;t send email, so it can&apos;t send you a reset
+          link. Ask the person who runs this server to reset your password.
+        </p>
+      </AuthLayout>
+    );
+  }
+
   if (success) {
     return (
       <AuthLayout
-        title="Password Reset Sent"
-        subtitle="Check your inbox for a link to choose a new password."
+        title="Check your inbox"
+        subtitle="If an account uses that email address, we've sent it a link to choose a new password."
       >
         <div className="flex flex-col items-center text-center">
           <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
             <MailCheck className="h-6 w-6" aria-hidden="true" />
           </span>
           <p className="mb-6 text-sm text-gray-700" role="status">
-            Password reset instructions sent (if user with that email address
-            exists).
+            No email after a few minutes? Check your spam folder, or try again.
           </p>
           <Button asChild size="lg" className="w-full">
             <Link to="/login">Back to Login</Link>
@@ -83,15 +104,7 @@ export const ForgotPasswordPage: React.FC = () => {
     <AuthLayout
       title="Forgot your password?"
       subtitle="Enter your email and we'll send you a link to reset it."
-      footer={
-        <Link
-          to="/login"
-          className="inline-flex items-center gap-1.5 font-medium text-gray-600 hover:text-parletto-plum"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to Login
-        </Link>
-      }
+      footer={backToLogin}
     >
       <ErrorMessage errors={error || []} variant="toast" className="mb-5" />
 
