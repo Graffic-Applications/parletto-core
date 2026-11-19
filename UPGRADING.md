@@ -13,8 +13,8 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.2` or `Parletto v0.1.2+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
-- **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/grafficmedia/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is on `main` only, not in v0.1.2.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.3` or `Parletto v0.1.3+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/grafficmedia/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
 
@@ -51,8 +51,8 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 
 - A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you.
 - If `git checkout` stops with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`, you edited the compose file (for example its ports or the credentials mount), and the new version changes it too. Move your changes into a `docker-compose.override.yml` next to it, as [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) shows, then run `git checkout -- docker-compose.yml` and the checkout again. `git diff docker-compose.yml` shows what you changed.
-- If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, run `docker compose build` again. The running app is untouched until step 3.
-- `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/grafficmedia/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone with its own `PARLETTO_IMAGE` and `-p` project name, so neither the running install's image nor its volume is touched.
+- If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, run `docker compose build` again until it ends without an error, and only then go on to step 3. The running app is untouched until then; a `docker compose up -d` after a failed build just starts the old version again.
+- `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/grafficmedia/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone whose `.env` sets its own `PARLETTO_IMAGE` and `COMPOSE_PROJECT_NAME` (for example `parletto-core:rehearsal` and `rehearsal`), so neither the running install's image nor its containers and volume are touched. Put the project name in `.env` rather than passing `-p`: `bin/backup` and `bin/restore` run plain `docker compose`, so they never see a `-p` and stop with `the web service is not running`. On v0.1.2 and earlier, which ignore `PARLETTO_IMAGE`, also add the override from [Roll back](#roll-back) before the first build.
 - `backups/` is in `.dockerignore`, so backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
 
 ### 3. Start it
@@ -68,14 +68,14 @@ Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<vers
 
 ### 5. Check the install
 
-- Run `docker compose exec web bin/rails parletto:doctor` (see [Check your install](README.md#check-your-install)). `Migrations` should be `OK` and nothing should `FAIL`. If it says `N pending migrations`, the container did not run them: check step 4's log, then run `docker compose up -d` again. The `Version` line says whether you now run the latest release. The doctor is not in v0.1.2.
+- Run `docker compose exec web bin/rails parletto:doctor` (see [Check your install](README.md#check-your-install)). `Migrations` should be `OK` and nothing should `FAIL`. If it says `N pending migrations`, the container did not run them: check step 4's log, then run `docker compose up -d` again. The `Version` line says whether you now run the latest release. The doctor is new in v0.1.3.
 - Open Settings: the version under Logout is the one you upgraded to.
 
 ## Pin a version
 
 `latest` moves whenever a release is published, so `docker compose pull` can bring a new version you did not plan for. To choose when you upgrade, pin a version tag:
 
-- **On `main` and releases after v0.1.2**, set it in `.env`, for example `PARLETTO_IMAGE=ghcr.io/grafficmedia/parletto-core:vX.Y.Z`, then run `docker compose up -d`. Pick a tag that is published (see [Releases, `latest` and `main`](#releases-latest-and-main)) and not older than the one you run, or roll back as below.
+- **On v0.1.3 and later**, set it in `.env`, for example `PARLETTO_IMAGE=ghcr.io/grafficmedia/parletto-core:vX.Y.Z`, then run `docker compose up -d`. Pick a tag that is published (see [Releases, `latest` and `main`](#releases-latest-and-main)) and not older than the one you run, or roll back as below.
 - **v0.1.2 and earlier** ignore `PARLETTO_IMAGE`. Put the tag in a `docker-compose.override.yml` next to `docker-compose.yml`:
 
   ```yaml
@@ -91,7 +91,7 @@ To upgrade a pinned install, change the tag and follow the steps above. A source
 Roll back by restoring the backup from step 1 and starting the old version. Restoring the backup matters: migrations only go forward, and an old version on a migrated database may not start or may break.
 
 - Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Sessions are in the database too, so anyone who signed in after the backup has to sign in again.
-- Rolling back to v0.1.2 or earlier also undoes the file checks described in [Version notes](#v012--main): files in private channels and DMs open for every member of the organization again until you upgrade.
+- Rolling back to v0.1.2 or earlier also undoes the file checks described in [Version notes](#v012--v013): files in private channels and DMs open for every member of the organization again until you upgrade.
 
 Replace `20250101-120000` with your backup. Run `bin/restore` before you check out the old version, because v0.1.2 and earlier don't have it. `--no-start` leaves the app stopped, so the new version never opens the restored databases:
 
@@ -131,12 +131,12 @@ No migrations and no configuration changes. Images are now published only for re
 
 No migrations and no configuration changes: the same `docker-compose.yml`, `.env` and volume work. v0.1.2 has no published image, so this upgrade means a source build (`git checkout v0.1.2`, then `docker compose build` and `docker compose up -d`). Neither version has `bin/backup`, so back up by hand as the [v0.1.2 README](https://github.com/grafficmedia/parletto-core/blob/v0.1.2/README.md) describes, or get the scripts as in [step 1](#1-back-up).
 
-### v0.1.2 → `main`
+### v0.1.2 → v0.1.3
 
-`main` is the next release in progress (shown as `0.1.2+unreleased`). From v0.1.2 (or v0.1.1) it is a source build. It has 54 new migrations, all applied on the first boot. Some of them rewrite data, which prints a line in the log:
+This also applies to an upgrade to `main` from v0.1.2 (or v0.1.1). Until a v0.1.3 image is published, it is a source build. It has 54 new migrations, all applied on the first boot. Some of them rewrite data, which prints a line in the log:
 
 - **Files in messages are relinked** to their messages, so the channel checks on files apply to them: `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted); they are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members.
-- **Duplicate channel names are renamed**, because names become unique per organization, ignoring case: `Renamed N duplicate channel names`. The oldest channel keeps its name and a later "Design" or "design" becomes, for example, "design (2)". A `Renaming channel 3 in organization 1: "design" -> "design (2)"` line names each one, and nothing is deleted.
+- **Duplicate channel names are renamed**, because names become unique per organization, ignoring case: `Renamed N duplicate channel names`. The oldest channel keeps its name and a later one gets a number, keeping its own case: next to "design", a later "Design" becomes "Design (2)". A `Renaming channel 3 in organization 1: "Design" -> "Design (2)"` line names each one, and nothing is deleted.
 - **Message search is backfilled**: `Backfilled plain text for N messages` and `Marked N messages as having a link`. Then a search index of every message is built, which reads each message once.
 - **The first boot takes longer than usual on a large install.** The backfills and the search index read every message, so wait for `Server started` before you decide it is stuck. Docker restarts the container only if it exits, not because it is slow, and the healthcheck allows 30 seconds plus five failed checks before it reports `unhealthy`, which doesn't stop the migrations either.
 
@@ -144,9 +144,9 @@ After the upgrade:
 
 - **Password reset links** sent before the upgrade stop working. Request a new one.
 - **Unsent drafts** saved in browsers are dropped once.
-- **New settings, all optional.** `.env.example` on `main` documents them: `SMTP_*` (email without encrypted credentials; an `smtp` section in the credentials keeps working), `PARLETTO_SIGNUP=invite_only`, `ACTION_MAILER_HOST`, `PARLETTO_IMAGE`, and push and away-email settings. Without them Parletto behaves as before, except that production without any SMTP configuration sends no email instead of trying SendGrid.
+- **New settings, all optional.** v0.1.3's `.env.example` documents them: `SMTP_*` (email without encrypted credentials; an `smtp` section in the credentials keeps working), `PARLETTO_SIGNUP=invite_only`, `ACTION_MAILER_HOST`, `PARLETTO_IMAGE`, and push and away-email settings. Without them Parletto behaves as before, except that production without any SMTP configuration sends no email instead of trying SendGrid.
 - **Without SMTP**, invitations and password resets are not emailed. Share invite links by hand and reset passwords with `bin/rails parletto:reset_password`.
 - **R2 with the asset Worker:** set the Worker's new `APP_ORIGIN` variable and redeploy it, or attachments fail to load (see `workers/asset-auth/README.md`). Installs that keep uploads on local disk have nothing to do.
 - **Bots:** some API responses changed. See [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes) before you upgrade a server that bots use.
 - **Background jobs are required.** `docker-compose.yml` already sets `SOLID_QUEUE_IN_PUMA=true`. If you replaced it with your own, keep that setting (see [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required)).
-- **Check your install** with `docker compose exec web bin/rails parletto:doctor`, which is new on `main`.
+- **Check your install** with `docker compose exec web bin/rails parletto:doctor`, which is new in v0.1.3.

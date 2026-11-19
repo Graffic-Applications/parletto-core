@@ -1,6 +1,6 @@
 # Self-hosting: more operator tasks
 
-**Not in v0.1.2.** Everything described here is on `main`; see [CHANGELOG.md](../CHANGELOG.md) for what is in the newest release (v0.1.2).
+**Since v0.1.3.** Everything described here is new in v0.1.3 or later; see [CHANGELOG.md](../CHANGELOG.md) for what each release has.
 
 The [README](../README.md#self-host-with-docker) covers installing, checking, upgrading and backing up a server. This page covers the rest.
 
