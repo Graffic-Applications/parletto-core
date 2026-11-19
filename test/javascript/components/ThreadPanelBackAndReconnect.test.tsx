@@ -143,6 +143,58 @@ describe("ThreadPanel back and reconnect", () => {
     expect(replyIds()).toEqual([2, 3, 4]);
   });
 
+  // The thread was read before the first subscription (PCORE-512)
+  it("fetches the replies after the newest one once the cable first subscribes", async () => {
+    thread.mockResolvedValue({
+      success: true,
+      root_message: rootMessage,
+      replies: page([4]),
+      has_more: false,
+      newest_id: 4,
+    });
+
+    act(() => mockNotify({ type: "connected" }));
+    await flush();
+
+    expect(thread).toHaveBeenCalledWith(5, 1, { afterId: 3 });
+    expect(replyIds()).toEqual([2, 3, 4]);
+  });
+
+  it("fetches them on opening when the cable subscribed while the thread was read", async () => {
+    act(() => root.unmount());
+    thread.mockResolvedValue({
+      success: true,
+      root_message: rootMessage,
+      replies: page([4]),
+      has_more: false,
+      newest_id: 4,
+    });
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <ThreadPanel
+          channelId={5}
+          rootMessage={rootMessage}
+          replies={page([2, 3])}
+          catchUpOnOpen
+          currentUserId={1}
+          organizationId={1}
+          onClose={onClose}
+        />
+      );
+    });
+    await flush();
+
+    expect(thread).toHaveBeenCalledTimes(1);
+    expect(thread).toHaveBeenCalledWith(5, 1, { afterId: 3 });
+    expect(replyIds()).toEqual([2, 3, 4]);
+  });
+
+  it("fetches nothing on opening otherwise", async () => {
+    await flush();
+    expect(thread).not.toHaveBeenCalled();
+  });
+
   it("closes when back leaves the thread's URL", () => {
     window.history.replaceState({}, "", "/organizations/1/channels/5");
     act(() => {

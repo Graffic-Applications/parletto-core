@@ -114,12 +114,18 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # knows, so count its "notifications:connected" events, listening from
   # before the app boots. Runs the block (a visit) and waits for the first.
   def await_cable_subscription(&block)
+    count_cable_connects
+    block.call
+    await_cable_connects(1, "subscribe to NotificationsChannel")
+  end
+
+  # Counts the "notifications:connected" events of pages visited from now on
+  # in window.__cableConnects, without waiting for any
+  def count_cable_connects
     @cable_connects_script ||= page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
       window.__cableConnects = 0;
       document.addEventListener("notifications:connected", () => { window.__cableConnects += 1; });
     JS
-    block.call
-    await_cable_connects(1, "subscribe to NotificationsChannel")
   end
 
   # The server drops the cable connections, as when the network goes away,
