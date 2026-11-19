@@ -70,11 +70,11 @@ class ReactionPinBookmarkFanoutTest < ActionDispatch::IntegrationTest
     "a reaction" => [ "reaction_update", -> { react }, -> { Reaction.where(message: @message).destroy_all } ],
     "removing a reaction" => [ "reaction_update",
       -> { Reaction.create!(message: @message, user: @user, emoji: "👍") && delete("/api/v1/channels/#{@channel.id}/messages/#{@message.id}/reactions/#{ERB::Util.url_encode("👍")}", as: :json) },
-      -> {} ],
+      -> { } ],
     "a pin" => [ "pin_update", -> { pin }, -> { Pin.where(message: @message).delete_all } ],
     "an unpin" => [ "pin_update",
       -> { Pin.create!(message: @message, channel: @channel, pinned_by: @user) && delete("/api/v1/channels/#{@channel.id}/pins/#{@message.id}", as: :json) },
-      -> {} ],
+      -> { } ],
     "a new bookmark" => [ "bookmark_update", -> { add_bookmark }, -> { @channel.channel_bookmarks.delete_all } ]
   }.each do |label, (type, request, undo)|
     test "#{label} goes to everyone who can see the channel, and over the inline limit the job sends the same" do
