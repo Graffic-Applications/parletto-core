@@ -90,14 +90,15 @@ Any value other than `open` or `invite_only` stops the app at boot, so a typo ca
 
 ## Email (SMTP)
 
-Email is used for organization invitations and password resets.
+Email is used for organization invitations, password resets and [away emails](docs/self-hosting.md#away-emails-about-unread-dms-and-mentions).
 
 **Since v0.1.3.** The no-email behavior below, the `SMTP_*` variables and `parletto:reset_password` are new in v0.1.3. On v0.1.2 and earlier, email works only [with credentials](#with-credentials). Without them, v0.1.2 tries to send through SendGrid with no login, so sending an invitation fails with an error and password-reset emails are not delivered.
 
-On `main`, the app runs without email. At boot it logs `SMTP not configured: invitation and password-reset emails will not be sent`, and no email is sent:
+On `main`, the app runs without email. At boot it logs `SMTP not configured: invitation, password-reset and away emails will not be sent`, `parletto:doctor` warns about Mail, and no email is sent:
 
 - **Invitations** are still created. The members page says email is not configured and shows the sign-up link to share. The link stays available afterwards: each row under Pending Invitations has a "Copy link" button, shown only to owners. On a server reached over plain HTTP the browser does not allow copying, so the link is shown in a message to copy by hand. The invitee signs up (or logs in) with the invited address and finds the invitation waiting.
 - **Password resets** cannot be done by the user. The forgot-password screen says email is not configured and to ask the person who runs the server. That person runs `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com` (or `docker exec parletto ...` with `docker run`). This signs the user out everywhere and prints a one-time reset link, valid for 15 minutes, to send them. Add `BASE_URL=https://chat.example.com` if `ACTION_MAILER_HOST` is not set. See [Reset a user's password](README.md#reset-a-users-password).
+- **Away emails** about unread DMs and mentions are not sent. In Settings → Notifications the "Email me about unread DMs and mentions when I'm away" checkbox is disabled and says email is not configured on this server. Web Push and in-app notifications still work.
 
 Configure SMTP with environment variables or with credentials. Each setting is read from its environment variable first, then from the credentials.
 

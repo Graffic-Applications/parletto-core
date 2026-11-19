@@ -85,7 +85,7 @@ Rails.application.configure do
       # Warn once per boot: skip rake tasks such as the entrypoint's db:prepare.
       next if defined?(Rake.application) && Rake.application.top_level_tasks.any?
 
-      Rails.logger.warn "SMTP not configured: invitation and password-reset emails will not be sent. " \
+      Rails.logger.warn "SMTP not configured: invitation, password-reset and away emails will not be sent. " \
         "Set SMTP_ADDRESS (see DEPLOYMENT.md#email-smtp)."
     end
   end
