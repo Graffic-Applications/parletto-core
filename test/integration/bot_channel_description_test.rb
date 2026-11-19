@@ -31,8 +31,8 @@ class BotChannelDescriptionTest < ActionDispatch::IntegrationTest
   # The channel_updated broadcasts sent in the block
   def channel_updates
     deliveries = []
-    recorder = ->(users:, payload:) { users.each { |user| deliveries << [ user, payload ] } if payload[:type] == "channel_updated" }
-    NotificationBroadcaster.stub(:deliver_to_users, recorder) { yield }
+    recorder = ->(user:, payload:) { deliveries << [ user, payload ] if payload[:type] == "channel_updated" }
+    NotificationBroadcaster.stub(:deliver, recorder) { yield }
     deliveries
   end
 
