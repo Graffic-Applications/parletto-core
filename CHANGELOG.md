@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 ### Changed
 
 - Replying in a thread, replying with "Also send to channel", editing and deleting in a big public channel no longer cost a query per member. At 1,000 people a reply also sent to the channel took 1.8 s on SQLite and now takes about 25 ms, and a deletion went from 1.1 s to 16 ms. Above 100 recipients, telling everyone else runs as a background job, as sending does since v0.1.3. See [docs/sizing.md](docs/sizing.md#replying-editing-and-deleting). ([#511](https://github.com/grafficmedia/parletto-core/pull/511))
+- Reacting, pinning and changing bookmarks in a public channel with more than 100 people no longer tell everyone inside the request. The job that does it runs after the channel's earlier message updates. At 1,000 people a reaction took 31 ms on SQLite and 270 ms on PostgreSQL, and now takes 12 and 33 ms. See [docs/sizing.md](docs/sizing.md#reactions-pins-and-bookmarks).
 
 ## [0.1.3] - TBD (tag pending)
 
