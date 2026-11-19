@@ -65,9 +65,9 @@ namespace :parletto do
 
   namespace :import do
     # All the work is in SlackImport; see docs/slack-import.md.
-    desc "Import an unzipped Slack workspace export into an organization: parletto:import:slack[ORG_SLUG,/path/to/export] (DRY_RUN=1 prints the summary and saves nothing)"
+    desc "Import a Slack workspace export (the zip, or the folder it unzips to) into an organization: parletto:import:slack[ORG_SLUG,/path/to/export.zip] (DRY_RUN=1 prints the summary and saves nothing)"
     task :slack, [ :org_slug, :path ] => :environment do |_task, args|
-      usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"'
+      usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export.zip]"'
       abort usage if args[:org_slug].blank? || args[:path].blank?
 
       organization = Organization.find_by(slug: args[:org_slug])
