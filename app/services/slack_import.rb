@@ -19,11 +19,18 @@
 # What makes the whole export unusable (see Archive, and a missing or empty
 # users.json or channels.json) raises Error before anything is written. What
 # spoils one part of it (a day file that is not JSON, an unknown user, a
-# message Parletto can't store) is skipped and counted in the summary. The
-# import runs in one transaction, so an error midway leaves nothing behind;
-# a channel Parletto can't create is rolled back on its own and named in the
-# summary. A dry run rolls the transaction back at the end. Nothing is
-# written to disk but the temporary folder a zip is unzipped into.
+# message Parletto can't store) is skipped and counted in the summary.
+#
+# The import commits as it goes, in transactions of BATCH_SECONDS at most:
+# with SQLite, a transaction holds the one write lock until it ends, so people
+# chatting meanwhile would wait for, or fail on, one long transaction
+# (PCORE-509). Each message commits with its reactions, mentions and thread
+# participations, so an error midway leaves whole messages, and the next run
+# adds the rest without doubles (import_ref). A channel Parletto can't create
+# is rolled back on its own; one that fails partway keeps what it committed.
+# Both are named in the summary and the import goes on. A dry run does it all
+# in one transaction and rolls it back at the end. Nothing is written to disk
+# but the temporary folder a zip is unzipped into.
 #
 # Messages are created directly rather than through MessageCreationService, so
 # nobody is notified and no link previews are fetched. Mentions of people still
@@ -94,6 +101,12 @@ class SlackImport
   TS_FORMAT = /\A\d{1,12}(\.\d{1,9})?\z/
   UTF8_BOM = "\xEF\xBB\xBF".b
   UTF16_BOMS = { "\xFF\xFE".b => Encoding::UTF_16LE, "\xFE\xFF".b => Encoding::UTF_16BE }.freeze
+  # How long one write transaction runs before it commits, in seconds. Someone
+  # posting meanwhile on SQLite waits about that long at most.
+  BATCH_SECONDS = 0.1
+  # The pause after each commit, so that someone waiting for SQLite's write
+  # lock (they retry every millisecond) gets it before the next batch does
+  BATCH_PAUSE = 0.01
 
   # What import_messages keeps of a message for the replies after it
   Imported = Struct.new(:id, :root, :user_id)
@@ -102,11 +115,15 @@ class SlackImport
               :channels_already_imported, :channels_reused, :messages, :replies, :messages_reused, :reactions,
               :counts, :other_subtypes, :channel_errors, :file_errors
 
-  def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes)
+  def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes, batch_seconds: BATCH_SECONDS,
+                 batch_pause: BATCH_PAUSE)
     @organization = organization
     @source = path.to_s
     @dry_run = dry_run
     @max_bytes = max_bytes
+    @batch_seconds = batch_seconds
+    @batch_pause = batch_pause
+    @saved = false
     @created_users = []
     @users_reused = 0
     @archived_created = 0
@@ -121,6 +138,8 @@ class SlackImport
     @counts = Hash.new(0)
     @other_subtypes = Hash.new(0)
     @channel_errors = {}
+    # Channels that failed after committing some messages: name => messages saved
+    @channels_stopped = {}
     @file_errors = {}
   end
 
@@ -131,9 +150,13 @@ class SlackImport
       slack_channels = read_entries("channels.json", "channels")
       count_private_conversations
       count_unlisted_folders(slack_channels)
-      ActiveRecord::Base.transaction do
+      if @dry_run
+        ActiveRecord::Base.transaction do
+          import(slack_users, slack_channels)
+          raise ActiveRecord::Rollback
+        end
+      else
         import(slack_users, slack_channels)
-        raise ActiveRecord::Rollback if @dry_run
       end
     end
     self
@@ -141,11 +164,24 @@ class SlackImport
     raise
   rescue StandardError => e
     where = @current_channel ? " in ##{@current_channel}" : ""
-    raise Error, "The import stopped#{where} on an unexpected error, and nothing was saved: #{e.class}: #{e.message}"
+    unless saved_anything?
+      raise Error, "The import stopped#{where} on an unexpected error, and nothing was saved: #{e.class}: #{e.message}"
+    end
+
+    # The summary counts what was committed
+    restore_channel_tallies(@committed)
+    forget_rolled_back_users
+    raise Error, "The import stopped#{where} on an unexpected error: #{e.class}: #{e.message}. What it imported " \
+                 "before the error is saved, as the summary shows. Run it again to import the rest: nothing is imported twice."
   end
 
   def dry_run?
     @dry_run
+  end
+
+  # Whether a real run committed anything. An error midway leaves it in place.
+  def saved_anything?
+    @saved
   end
 
   def files_skipped
@@ -170,7 +206,13 @@ class SlackImport
     COUNTERS.each { |key, label| lines << "#{label}: #{@counts[key]}" if @counts[key].positive? }
     @other_subtypes.sort.each { |subtype, count| lines << "Skipped other message types (#{subtype}): #{count}" }
     @file_errors.each { |file, error| lines << "Day file #{file} skipped: #{error}" }
-    @channel_errors.each { |name, error| lines << "Channel ##{name} not imported: #{error}" }
+    @channel_errors.each do |name, error|
+      lines << if @channels_stopped.key?(name)
+        "Channel ##{name} stopped partway, with #{@channels_stopped[name]} of its messages saved: #{error}. Run the import again to add the rest."
+      else
+        "Channel ##{name} not imported: #{error}"
+      end
+    end
     if @created_users.any?
       lines << "Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):"
       @created_users.each { |user| lines << "  #{user.name} <#{user.email}>" }
@@ -186,7 +228,10 @@ class SlackImport
   private
 
   def import(slack_users, slack_channels)
-    import_users(slack_users)
+    # Hashing a password takes a quarter of a second with production's bcrypt
+    # cost, too long to do inside a transaction for each new account
+    new_users = build_new_users(slack_users)
+    write { import_users(slack_users, new_users) }
     @channel_names_by_id = slack_channels.to_h { |slack_channel| [ slack_channel["id"], slack_channel["name"] ] }
     @mrkdwn = Mrkdwn::Context.new(users_by_slack_id: @users_by_slack_id, names_by_slack_id: @names_by_slack_id,
                                   channel_names_by_id: @channel_names_by_id)
@@ -293,8 +338,9 @@ class SlackImport
   # Maps every Slack user id with an email to a member of the organization.
   # The rest are remembered by name: bots for their app messages, deleted
   # users and users without an email for an archived account, created when
-  # they first post or react.
-  def import_users(slack_users)
+  # they first post or react. +new_users+ are the unsaved accounts of
+  # build_new_users.
+  def import_users(slack_users, new_users)
     @users_by_slack_id = {}
     @names_by_slack_id = { SLACKBOT_ID => "Slackbot" }
     @bot_names = { SLACKBOT_ID => "Slackbot" }
@@ -309,7 +355,7 @@ class SlackImport
       slack_id = slack_user["id"].to_s
       name = display_name(slack_user)
       @names_by_slack_id[slack_id] = name
-      if slack_user["is_bot"] || slack_user["is_app_user"] || slack_id == SLACKBOT_ID
+      if bot?(slack_user)
         @bot_names[slack_id] = name
         bot_id = dig(slack_user, "profile", "bot_id").to_s
         @bot_names[bot_id] = name if bot_id.present?
@@ -322,9 +368,10 @@ class SlackImport
         user = existing[email]
         if user
           @users_reused += 1
+        elsif (user = new_users[slack_id])&.save
+          @created_users << user
         else
-          user = build_imported_user(name: name, email: email)
-          user.persisted? ? @created_users << user : user = nil
+          user = nil
         end
       end
       # Deleted, no email, or an email or name Parletto can't take
@@ -340,6 +387,23 @@ class SlackImport
     end
     @archived_existing = User.where(email: @archived_names.keys.map { |slack_id| archived_email(slack_id) }).index_by(&:email)
     @archived_reused = @archived_existing.size
+  end
+
+  # The accounts import_users creates, by Slack id: members with an email no
+  # Parletto account has yet. Unsaved, their passwords already hashed.
+  def build_new_users(slack_users)
+    emails = slack_users.filter_map { |slack_user| email_of(slack_user) }
+    existing = User.where(email: emails).pluck(:email).to_set
+    slack_users.each_with_object({}) do |slack_user, users|
+      email = email_of(slack_user)
+      next if bot?(slack_user) || slack_user["deleted"] || email.nil? || existing.include?(email)
+
+      users[slack_user["id"].to_s] = new_imported_user(name: display_name(slack_user), email: email)
+    end
+  end
+
+  def bot?(slack_user)
+    slack_user["is_bot"] || slack_user["is_app_user"] || slack_user["id"].to_s == SLACKBOT_ID
   end
 
   def email_of(slack_user)
@@ -414,22 +478,42 @@ class SlackImport
       .map { |candidate| candidate.to_s.squish }.find { |candidate| candidate.length >= 2 }
   end
 
-  # In a savepoint, so a channel Parletto can't take (a name it rejects, say)
-  # is rolled back on its own, counts included, and the import goes on
+  # A channel Parletto can't take (a name it rejects, say) is rolled back on
+  # its own, counts included, and the import goes on. One that fails later
+  # keeps the messages it committed, which are marked read like the rest.
   def import_channel(slack_channel)
     name = @current_channel = slack_channel["name"]
     channel = nil
-    tallies = channel_tallies
-    ActiveRecord::Base.transaction(requires_new: true) do
+    messages_before = @messages
+    write do
       channel = find_or_create_channel(slack_channel)
       add_channel_members(channel, slack_channel["members"])
-      import_messages(channel, read_channel_messages(name))
     end
-    mark_read(channel)
+    import_messages(channel, read_channel_messages(name))
+    write { mark_read(channel) }
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
-    @channel_errors[name] = e.message
-    restore_channel_tallies(tallies)
+    restore_channel_tallies(@committed)
     forget_rolled_back_users
+    @channel_errors[name] = e.message
+    return unless channel&.persisted?
+
+    write { mark_read(channel) }
+    @channels_stopped[name] = @messages - messages_before
+  end
+
+  # Runs the block in a transaction of its own; in a dry run, in a savepoint
+  # of the one rolled back at the end. Remembers the counts it committed.
+  def write(&block)
+    ActiveRecord::Base.transaction(requires_new: true, &block)
+    @committed = channel_tallies
+    return if @dry_run
+
+    @saved = true
+    sleep(@batch_pause) if @batch_pause.positive?
+  end
+
+  def monotonic_now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
   TALLIES = %i[@channels_created @channels_already_imported @channels_reused @messages @replies @messages_reused @reactions].freeze
@@ -482,6 +566,8 @@ class SlackImport
       archived_at: slack_channel["is_archived"] ? Time.current : nil,
       import_ref: slack_id
     )
+    # Or the organization keeps each channel, and the channel its messages
+    @organization.channels.reset
     @channels_created += 1
     channel
   end
@@ -533,29 +619,46 @@ class SlackImport
     end.to_set
     @new_participations = []
 
-    entries.each do |entry|
-      next unless importable?(entry)
-
-      ts = entry["ts"].to_s
-      @counts[:pins] += 1 if entry["pinned_to"].present?
-      if by_ts.key?(ts)
-        @messages_reused += 1
-        next
+    # A batch of messages per transaction, committed every BATCH_SECONDS
+    index = 0
+    while index < entries.size
+      write do
+        started = monotonic_now
+        loop do
+          import_entry(channel, entries[index], by_ts)
+          index += 1
+          break if index == entries.size || monotonic_now - started >= @batch_seconds
+        end
+        # A mention may have made some of them meanwhile; those are left out
+        ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
+        @new_participations = []
       end
-
-      root = nil
-      thread_ts = entry["thread_ts"].to_s
-      if thread_ts.present? && thread_ts != ts
-        root = by_ts[thread_ts]
-        root = nil unless root&.root
-      end
-      parentless = thread_ts.present? && thread_ts != ts && root.nil?
-
-      imported = create_message(channel, entry, root, parentless)
-      by_ts[ts] = imported if imported
+      # channel.messages.new keeps every message it built, with its rich text:
+      # 1.9 GB at 50,000 messages until PCORE-509
+      channel.messages.reset
     end
-    # A mention may have made some of them meanwhile; those are left out
-    ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
+  end
+
+  def import_entry(channel, entry, by_ts)
+    return unless importable?(entry)
+
+    ts = entry["ts"].to_s
+    @counts[:pins] += 1 if entry["pinned_to"].present?
+    if by_ts.key?(ts)
+      @messages_reused += 1
+      return
+    end
+
+    root = nil
+    thread_ts = entry["thread_ts"].to_s
+    if thread_ts.present? && thread_ts != ts
+      root = by_ts[thread_ts]
+      root = nil unless root&.root
+    end
+    parentless = thread_ts.present? && thread_ts != ts && root.nil?
+
+    imported = create_message(channel, entry, root, parentless)
+    by_ts[ts] = imported if imported
   end
 
   def importable?(entry)

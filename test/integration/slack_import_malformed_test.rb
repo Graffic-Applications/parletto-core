@@ -1,5 +1,6 @@
 require "test_helper"
 require "zip"
+require_relative "../test_helpers/synthetic_slack_export"
 
 # SlackImport on broken and odd exports, generated here: each one either stops
 # before writing anything with an error that says what is wrong, or imports
@@ -278,34 +279,99 @@ class SlackImportMalformedTest < ActionDispatch::IntegrationTest
     assert_includes result.summary, "Messages: 4 imported"
   end
 
-  # No partial state
+  # No partial state: the import commits in batches (PCORE-509), whole
+  # messages at a time, and the next run adds the rest
 
+  class FailingUsersImport < SlackImport
+    def import_users(*)
+      super
+      raise IOError, "disk on fire"
+    end
+  end
+
+  test "an unexpected error before anything is committed leaves nothing behind" do
+    before = row_counts
+    import = FailingUsersImport.new(organization: @organization, path: zip(write_export))
+    error = nil
+    unzipped_dirs { error = assert_raises(SlackImport::Error) { import.run } }
+
+    assert_equal "The import stopped on an unexpected error, and nothing was saved: IOError: disk on fire", error.message
+    assert_not import.saved_anything?
+    assert_equal before, row_counts
+    assert_nil User.find_by(email: "ana.import@example.com")
+  end
+
+  # Fails on the +fail_at+th message it creates in channel +in+
   class FailingImport < SlackImport
+    def initialize(fail_at:, fail_in:, **options)
+      super(**options)
+      @fail_at = fail_at
+      @fail_in = fail_in
+      @created_in_channel = 0
+    end
+
     def create_message(channel, entry, root, parentless)
-      raise IOError, "disk on fire" if channel.name == "dev"
+      if channel.name == @fail_in && (@created_in_channel += 1) == @fail_at
+        Message.create!(channel: channel, user: User.last, content: "Half of a batch")
+        raise IOError, "disk on fire"
+      end
 
       super
     end
   end
 
-  test "an unexpected error midway leaves nothing behind, not even the channels done before it" do
-    before = row_counts
-    error = nil
-    unzipped_dirs do
-      error = assert_raises(SlackImport::Error) do
-        FailingImport.new(organization: @organization, path: zip(write_export)).run
+  # What a channel ends up holding, by Slack ids and names, so that two
+  # organizations' imports compare
+  def imported_state(organization)
+    organization.channels.where.not(import_ref: nil).order(:import_ref).to_h do |channel|
+      messages = channel.messages.order(:import_ref).includes(:user, :thread_root, reactions: :user, mentions: :user).map do |message|
+        [ message.import_ref, message.plain_text, message.thread_root&.import_ref, message.user.name, message.app_name,
+          message.also_in_channel, message.replies_count, message.reactions.map { |r| [ r.emoji, r.user.name ] }.sort,
+          message.mentions.map { |m| m.user.name }.sort,
+          ThreadParticipation.where(root_message_id: message.id).includes(:user).map { |p| [ p.user.name, p.unread_count ] }.sort ]
       end
+      members = channel.channel_memberships.includes(:user).map { |m| [ m.user.name, m.unread_count ] }.sort
+      [ channel.import_ref, { name: channel.name, members: members, messages: messages, last_message_at: channel.last_message_at } ]
     end
+  end
 
-    assert_equal "The import stopped in #dev on an unexpected error, and nothing was saved: IOError: disk on fire", error.message
+  test "an error halfway through a multi-transaction import keeps whole messages, and the next run finishes it as one run would" do
+    dir = @scratch.join("synthetic").tap(&:mkpath)
+    SyntheticSlackExport.write(dir.to_s, channels: 3, per_channel: 40, members: 4)
+    import = FailingImport.new(organization: @organization, path: dir, batch_seconds: 0, batch_pause: 0, fail_at: 26, fail_in: "scale-2")
+
+    error = assert_raises(SlackImport::Error) { import.run }
+
+    assert_equal "The import stopped in #scale-2 on an unexpected error: IOError: disk on fire. What it imported before " \
+                 "the error is saved, as the summary shows. Run it again to import the rest: nothing is imported twice.", error.message
+    assert import.saved_anything?
+    assert_equal 40, channel("scale-1").messages.count
+    # Each message committed on its own: the 25 before the error stay, the
+    # failed one's transaction is rolled back with all it wrote
+    assert_equal 25, channel("scale-2").messages.count
+    assert_nil Message.find_by(plain_text: "Half of a batch")
+    assert_nil @organization.channels.find_by(name: "scale-3")
+    assert_equal 65, import.messages
+    assert_includes import.summary, "Messages: 65 imported"
+    assert_equal 0, ChannelMembership.where(channel: channel("scale-1")).where.not(unread_count: 0).count
+
+    result = import(dir, batch_seconds: 0, batch_pause: 0)
+    assert_equal 55, result.messages
+    assert_equal 65, result.messages_reused
+    assert_empty result.channel_errors
+
+    clean = SlackImport.new(organization: organizations(:one), path: dir).run
+    assert_equal 120, clean.messages
+    assert_equal imported_state(organizations(:one)), imported_state(@organization)
+  end
+
+  test "a dry run is one transaction rolled back, whatever the batch size" do
+    before = row_counts
+    result = import(write_export, dry_run: true, batch_seconds: 0)
+
     assert_equal before, row_counts
-    assert_nil @organization.channels.find_by(name: "town")
-    assert_nil User.find_by(email: "ana.import@example.com")
-
-    # And the next run starts clean
-    result = import(write_export)
-    assert_equal 2, result.channels_created
-    assert_equal 4, result.messages
+    assert_not result.saved_anything?
+    assert_includes result.summary, "Messages: 4 imported"
   end
 
   # Per item: skipped, counted, never a crash
