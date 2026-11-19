@@ -100,6 +100,25 @@ bin/rails db:reset       # drop, recreate and reseed the development database
 
 The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md).
 
+### Prepare a server
+
+On a fresh Linux server, such as an Ubuntu 24.04 VPS, install Docker Engine with the Compose plugin first. Docker's convenience script installs both:
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # lets you run docker without sudo; log out and back in for it to apply
+```
+
+[Docker's install guide](https://docs.docker.com/engine/install/ubuntu/) has the same steps with apt. Ubuntu's own `docker.io` package doesn't include `docker compose`, so if you use it, install `docker-compose-v2` too. `docker compose version` checks that Compose is there. Until you have logged in again after `usermod`, every `docker` command, `bin/backup` and `bin/restore` stops with `permission denied while trying to connect to the docker API`. The steps below also use `git`, `curl` and `openssl`, which Ubuntu's server images include.
+
+The quick start publishes the app on port 3000 of every address the server has, over plain HTTP. Docker adds its own firewall rules for published ports, and they take precedence over `ufw`, so `ufw deny 3000` doesn't close the port. A cloud provider's firewall does close it. For a trial on a server, publish the port on the server itself only, by adding `PARLETTO_PORT=127.0.0.1:3000` to `.env` before `docker compose up`. Then open it from your own computer through an SSH tunnel:
+
+```bash
+ssh -L 3000:localhost:3000 you@your-server   # keep it open, then browse to http://localhost:3000
+```
+
+Over the tunnel the browser treats the address as localhost, so the "Copy link" buttons and browser notifications work as they do on a laptop. You can also open http://your-server-ip:3000 directly. The app works there, but it is open to anyone who finds it, and on a fresh install whoever opens it first can create the admin account. The "Copy" buttons also say "Copying is not available here" (the link is shown for you to copy by hand), and notifications say "Needs HTTPS". For a server people use, open ports 22, 80 and 443, point a domain at it and serve HTTPS as in [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose).
+
 ### Quick start with Docker Compose
 
 There are two ways to get the image: build it from source in a clone of this repository, as below, or [pull the prebuilt one](#use-the-prebuilt-image). Building from source is the one to use for now. It needs no registry access, works on any architecture and runs `main`, which is what this README describes. The prebuilt image is behind: it is v0.1.1 for now.
@@ -150,9 +169,9 @@ If `docker compose up -d` stops with `unauthorized` or `denied` while pulling th
 
 #### Open it and set it up
 
-These steps are the same for the prebuilt image and a source build. Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both.
+These steps are the same for the prebuilt image and a source build. Without `.env`, Compose stops with `env file .env not found`. To use a different port, set `PARLETTO_PORT`, either for one command (`PARLETTO_PORT=8080 docker compose up -d --build`) or as a line in `.env` so it sticks. Port 3000 is also what `bin/dev` uses, so pick another port if you run both. `PARLETTO_PORT` can also include an address, as in `127.0.0.1:3000` (see [Prepare a server](#prepare-a-server)).
 
-Open http://localhost:3000 (or the `PARLETTO_PORT` you chose). A fresh database has no accounts, so every page leads to "Set up Parletto" (see [Your first 10 minutes](#your-first-10-minutes)). The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto-core_parletto_storage` in a clone and `parletto_parletto_storage` in the `parletto/` directory of the prebuilt-image steps. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
+Open http://localhost:3000 (or the `PARLETTO_PORT` you chose), on a server through the SSH tunnel from [Prepare a server](#prepare-a-server). A fresh database has no accounts, so every page leads to "Set up Parletto" (see [Your first 10 minutes](#your-first-10-minutes)). The SQLite databases and uploaded files live in the `parletto_storage` volume, so they survive `docker compose down` and image rebuilds. Compose prefixes the volume with the project name, which defaults to the directory name, so the Docker volume is `parletto-core_parletto_storage` in a clone and `parletto_parletto_storage` in the `parletto/` directory of the prebuilt-image steps. Run `docker volume ls` to find it. `.env.example` sets `DISABLE_SSL=true` so the app works over plain HTTP on localhost. On a real server, delete that line and serve HTTPS (see [TLS](DEPLOYMENT.md#tls)). Without R2 credentials, uploaded avatars, organization icons and attachments are stored in the same volume and served by the app (see below). After the first boot, [check your install](#check-your-install).
 
 **Since v0.1.3.** Email without encrypted credentials, the "Copy link" button and the password-reset command described below are new in v0.1.3. On v0.1.2 and earlier, email works only through an `smtp` section in encrypted credentials (see [step 2](#2-create-production-credentials)). The `SMTP_*` variables are ignored, and without credentials sending an invitation fails with "An unexpected error occurred". The invitation is saved anyway: when the person signs up with that email, it is listed under "Organizations You're Invited To" with an "Accept Invitation" button. There is no "Copy link" button and no command to reset a password.
 
@@ -204,12 +223,12 @@ bin/restore backups/20250101-120000.tar.gz # restores an archive the same way
 To back up every night at 3:00 and keep the newest 30, add this line to the crontab (`crontab -e`) of a user who can run `docker`, with your install's directory:
 
 ```
-0 3 * * * cd /srv/parletto && bin/backup --keep 30
+0 3 * * * cd /home/you/parletto-core && bin/backup --keep 30
 ```
 
 `bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. With `--archive` it packs that directory into one file, `backups/<YYYYMMDD-HHMMSS>.tar.gz`, which is easier to copy off the server (`--archive --keep 30` works in the cron line too). If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups, counting directories and archives together; without it every backup is kept. It only ever deletes directories and `.tar.gz` files named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
 
-`bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
+`bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. With `TLS_DOMAIN` set, add the healthcheck from [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) first. Without it, the container is never reported healthy, so `bin/restore` restores the data but ends with `container ... is unhealthy` and exits 1. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
 
 **Since v0.1.3.** In a clone they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [UPGRADING.md](UPGRADING.md#1-back-up) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
 
