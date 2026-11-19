@@ -244,6 +244,23 @@ describe("pinned messages", () => {
     await act(async () => button("Pinned messages (2)")!.click());
 
     expect(onShowPinned).toHaveBeenCalled();
+    expect(document.querySelector("[data-testid='pinned-count']")?.textContent).toBe("2");
+  });
+
+  // On a phone the "Pinned" label is hidden, so a 0 read like an unread badge
+  it("shows no count on the header's Pinned button when nothing is pinned", async () => {
+    await renderInChannel(
+      <Header
+        channel={{ id: 3, name: "general", kind: "public_channel" } as Channel}
+        pinnedCount={0}
+        onShowPinned={() => {}}
+      />
+    );
+
+    const pinned = button("Pinned messages (0)")!;
+    expect(pinned).not.toBeNull();
+    expect(pinned.querySelector("[data-testid='pinned-count']")).toBeNull();
+    expect(pinned.textContent).not.toContain("0");
   });
 
   it("refreshes the pins when a member pins or unpins in this channel", async () => {

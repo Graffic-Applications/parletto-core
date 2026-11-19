@@ -103,6 +103,8 @@ describe("SidebarLayout for screen readers", () => {
                     { icon: <span />, label: "general", to: "/organizations/1/channels/5", isActive: (p) => p.includes("/channels/5"), badge: 3 },
                     { icon: <span />, label: "random", to: "/organizations/1/channels/6", isActive: (p) => p.includes("/channels/6"), badge: 1 },
                     { icon: <span />, label: "busy", to: "/organizations/1/channels/7", isActive: (p) => p.includes("/channels/7"), badge: "99+" },
+                    { icon: <span />, label: "quiet", to: "/organizations/1/channels/8", isActive: (p) => p.includes("/channels/8"), badge: 0 },
+                    { icon: <span />, label: "blank", to: "/organizations/1/channels/9", isActive: (p) => p.includes("/channels/9"), badge: "" },
                   ],
                 },
               ],
@@ -137,6 +139,14 @@ describe("SidebarLayout for screen readers", () => {
     expect(link("random").textContent).toBe("random1 unread message");
     expect(link("busy").textContent).toBe("busy99+ unread messages");
     expect(link("general").querySelector(".sr-only")?.textContent).toBe(" unread messages");
+  });
+
+  // A caller passing a count of 0 gets no badge, never a pill reading 0
+  it("renders no badge for a count of 0 or an empty one", () => {
+    expect(link("quiet").textContent).toBe("quiet");
+    expect(link("quiet").querySelector("span.rounded-full")).toBeNull();
+    expect(link("blank").textContent).toBe("blank");
+    expect(link("blank").querySelector("span.rounded-full")).toBeNull();
   });
 
   it("puts the content pane in the main landmark", () => {
