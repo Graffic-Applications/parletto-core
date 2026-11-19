@@ -3,7 +3,6 @@
   "appName": "Parletto",
   "webDir": "www",
   "appendUserAgent": "ParlettoApp/0.1",
-  "backgroundColor": "#ffffff",
   "server": {
     "errorPath": "error.html"
   },

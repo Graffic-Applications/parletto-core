@@ -9,6 +9,7 @@ import android.webkit.URLUtil;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -24,6 +25,12 @@ public class MainActivity extends BridgeActivity {
 
         if (bridge != null) {
             bridge.setWebViewClient(new ServerWebViewClient(bridge));
+
+            // WebView is white until the page paints, which flashes between
+            // the splash and a dark-mode page. Fill it with the splash's
+            // background instead (values-night in dark mode); Capacitor's
+            // backgroundColor has no dark variant, so it is left unset.
+            bridge.getWebView().setBackgroundColor(ContextCompat.getColor(this, R.color.launch_background));
 
             // Capacitor leaves the back button to the activity, which closes
             // the app. The web app closes an open thread, dialog or menu

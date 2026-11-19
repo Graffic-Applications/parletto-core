@@ -7,7 +7,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 SEAL=../public/android-chrome-512x512.png
-BG="#FFFFFF" # capacitor.config.json backgroundColor, ic_launcher_background
+BG="#FFFFFF" # ic_launcher_background, light launch_background / LaunchBackground
+# The web app's dark surface (StartupImagesHelper::BACKGROUNDS["dark"]): dark
+# mode splashes, values-night launch_background, LaunchBackground (dark)
+DARK_BG="#1A171B"
 RES=android/app/src/main/res
 XCASSETS=ios/App/App/Assets.xcassets
 
@@ -23,9 +26,11 @@ magick "$XCASSETS/AppIcon.appiconset/AppIcon-512@2x.png" -alpha off \
   "$XCASSETS/AppIcon.appiconset/AppIcon-512@2x.png"
 
 # iOS splash: the launch storyboard aspect-fills a 2732 px square, so the
-# seal sits in the middle at about 130 pt on a phone
+# seal sits in the middle at about 130 pt on a phone. The -dark set is the
+# dark appearance in Splash.imageset/Contents.json.
 for name in splash-2732x2732 splash-2732x2732-1 splash-2732x2732-2; do
   place "$BG" 400 2732x2732 "$XCASSETS/Splash.imageset/$name.png"
+  place "$DARK_BG" 400 2732x2732 "$XCASSETS/Splash.imageset/$name-dark.png"
 done
 
 # Android launcher icons: legacy square and round, and the adaptive icon's
@@ -42,7 +47,9 @@ for density in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
   place none $((fg * 60 / 100)) "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
 done
 
-# Android splash (before Android 12; 12+ shows the launcher icon instead)
+# Android splash (before Android 12; 12+ shows the launcher icon on
+# @color/launch_background instead), and its dark mode copy: -night goes after
+# the orientation qualifier (drawable-land-night-mdpi), as aapt2 requires
 for spec in drawable:480x320 \
   drawable-land-mdpi:480x320 drawable-land-hdpi:800x480 drawable-land-xhdpi:1280x720 \
   drawable-land-xxhdpi:1600x960 drawable-land-xxxhdpi:1920x1280 \
@@ -52,5 +59,12 @@ for spec in drawable:480x320 \
   w="${dims%x*}"
   h="${dims#*x}"
   short=$((w < h ? w : h))
-  place "$BG" $((short * 40 / 100)) "$dims" "$RES/${spec%%:*}/splash.png"
+  dir="${spec%%:*}"
+  place "$BG" $((short * 40 / 100)) "$dims" "$RES/$dir/splash.png"
+  case "$dir" in
+    drawable) night=drawable-night ;;
+    *) night="${dir%-*}-night-${dir##*-}" ;;
+  esac
+  mkdir -p "$RES/$night"
+  place "$DARK_BG" $((short * 40 / 100)) "$dims" "$RES/$night/splash.png"
 done

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the splash (Android 12+) and the web view until the page
+         paints. values-night has the web app's dark surface. -->
+    <color name="launch_background">#FFFFFF</color>
+</resources>

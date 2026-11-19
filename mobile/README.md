@@ -113,6 +113,13 @@ scripts/generate-assets.sh
 Commit the regenerated PNGs under `ios/App/App/Assets.xcassets` and
 `android/app/src/main/res`.
 
+The splash screens follow the system's dark mode: the seal on white, or on
+the web app's dark surface (#1a171b). The same colour fills the web view
+until the page paints, so a cold start has no white frame. It is the
+`LaunchBackground` colour set on iOS and `@color/launch_background`
+(`values-night` in dark mode) on Android. Capacitor's `backgroundColor`
+config has no dark variant, so it is left unset.
+
 ## Push notifications
 
 `@capacitor/push-notifications` is in the build; how it works is in

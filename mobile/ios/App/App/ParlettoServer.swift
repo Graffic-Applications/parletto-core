@@ -53,6 +53,14 @@ class MainViewController: CAPBridgeViewController {
 
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(ParlettoServerPlugin())
+        // Until the page paints, the web view shows its background: the
+        // launch screen's colour (the web app's dark surface in dark mode)
+        // rather than Capacitor's systemBackground, which is black.
+        // capacitor.config.json's backgroundColor has no dark variant.
+        if let background = UIColor(named: "LaunchBackground") {
+            webView?.backgroundColor = background
+            webView?.scrollView.backgroundColor = background
+        }
         if let webView = webView, let capacitorDelegate = webView.navigationDelegate {
             downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self,
                                               errorPageURL: bridge?.config.errorPathURL)
