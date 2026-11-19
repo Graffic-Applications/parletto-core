@@ -25,9 +25,13 @@ class ThemeTest < ApplicationSystemTestCase
     page.refresh
     assert_selector "html.dark[data-theme='dark']"
     assert_checked_field "Dark"
+    assert_selector "meta[name='color-scheme'][content='dark']", visible: :all
+    assert_equal "rgb(26, 23, 27)", page.evaluate_script("getComputedStyle(document.documentElement).backgroundColor")
 
     choose "Light"
     assert_selector "html:not(.dark)"
+    assert_selector "meta[name='color-scheme'][content='light']", visible: :all
+    assert_equal "rgb(255, 255, 255)", page.evaluate_script("getComputedStyle(document.documentElement).backgroundColor")
     wait_for_theme("light")
   ensure
     emulate_color_scheme(nil)

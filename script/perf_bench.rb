@@ -47,6 +47,20 @@ fanout_reply = reply_root.replies.order(:id).last
 # as for a message nobody had read, every member
 member_ids = engineering.channel_memberships.where.not(user_id: owner.id).pluck(:user_id)
 people = org.users.count
+# The poll rows (PCORE-501): a poll in the channel everyone is in, which half
+# of them have voted in. perf_seed makes no polls, so the first run adds it.
+bench_poll = Poll.joins(:message).find_by(messages: { channel_id: engineering.id }, question: "Perf bench poll") || begin
+  poll_message = Message.new(user: owner, channel: engineering, content: "<div>📊 Poll: Perf bench poll</div>")
+  poll_message.poll = Poll.build_from(question: "Perf bench poll", option_texts: %w[Yes No Later])
+  poll_message.save!
+  options = poll_message.poll.options.to_a
+  voters = engineering.channel_memberships.where.not(user_id: owner.id).pluck(:user_id).each_slice(2).map(&:first)
+  PollVote.insert_all(voters.each_with_index.map { |user_id, index|
+    { poll_id: poll_message.poll.id, poll_option_id: options[index % options.size].id, user_id: user_id }
+  })
+  poll_message.poll
+end
+bench_option = bench_poll.options.first
 # perf_seed inserts explicit ids, so PG's sequences still start at 1
 if ActiveRecord::Base.connection.adapter_name.match?(/postg/i)
   ActiveRecord::Base.connection.tables.each { |table| ActiveRecord::Base.connection.reset_pk_sequence!(table) }
@@ -138,7 +152,25 @@ ENDPOINTS = [
     ->(_) {
       ChannelFanoutJob.new.perform(engineering, { type: "reaction_update", message_id: fanout_message.id, channel_id: engineering.id,
         reactions: [ { emoji: "🏁", users: [ { id: owner.id, name: owner.name } ] } ] })
-    }, nil, { job: "ChannelFanoutJob" } ]
+    }, nil, { job: "ChannelFanoutJob" } ],
+  # A rename and a vote (PCORE-501). The rename row puts the name back before
+  # each run, the vote row takes back the owner's vote, both outside the timing.
+  # A topic or posting change sends the same as a rename.
+  [ "Rename channel (#{people} members)", -> { engineering.update_columns(name: "engineering") && "#{ch}/#{engineering.id}" }, :patch, nil,
+    { body: { channel: { name: "engineering-bench" } }, drain: true, cleanup: -> {
+      engineering.update_columns(name: "engineering")
+      AuditEvent.where(action: "channel_updated", target: engineering).delete_all
+    } } ],
+  [ "Vote in poll (#{people} members)", -> { PollVote.where(poll: bench_poll, user: owner).delete_all && "#{ch}/#{engineering.id}/polls/#{bench_poll.id}/vote" }, :post, nil,
+    { body: { option_id: bench_option.id }, drain: true, cleanup: -> { PollVote.where(poll: bench_poll, user: owner).delete_all } } ],
+  [ "Rename channel: fan-out job (#{people} members)", :job,
+    ->(_) {
+      ChannelFanoutJob.new.perform(engineering, { type: "channel_updated", channel_id: engineering.id, channel_name: engineering.name,
+        channel_description: engineering.description, channel_kind: engineering.kind, only_owners_can_post: engineering.only_owners_can_post,
+        organization_id: engineering.organization_id })
+    }, nil, { job: "ChannelFanoutJob" } ],
+  # Each of the channel's members gets a payload of their own
+  [ "Vote in poll: fan-out job (#{people} members)", :job, ->(_) { PollFanoutJob.new.perform(bench_poll) }, nil, { job: "PollFanoutJob" } ]
 ].select { |label, *| ENV["PERF_ONLY"].blank? || ENV["PERF_ONLY"].downcase.split("|").any? { |only| label.downcase.include?(only) } }.freeze
 
 def percentile(sorted, pct)

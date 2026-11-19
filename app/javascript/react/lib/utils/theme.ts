@@ -31,6 +31,11 @@ function darkQuery(): MediaQueryList | null {
     : null;
 }
 
+/** The color-scheme meta's content for a preference, as the layout writes it */
+function colorSchemeFor(preference: ThemePreference): string {
+  return preference === "system" ? "light dark" : preference;
+}
+
 /**
  * Puts the resolved theme on <html> and, for Match system, follows live
  * prefers-color-scheme changes. Returns a function that stops following.
@@ -46,6 +51,9 @@ export function applyTheme(
   };
 
   root.dataset.theme = preference;
+  document
+    .querySelector('meta[name="color-scheme"]')
+    ?.setAttribute("content", colorSchemeFor(preference));
   update();
 
   if (preference !== "system" || !query) return () => {};
