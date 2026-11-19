@@ -149,7 +149,14 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 - "Mark all as read" for the whole organization, also with Shift+Esc. ([#215](https://github.com/grafficmedia/parletto-core/pull/215))
 - `bin/rails "parletto:import:parletto[ORG_SLUG,FILE]"` imports a Parletto organization export into another server. ([#214](https://github.com/grafficmedia/parletto-core/pull/214))
 - Presence: a green dot on members who are online, which each person can hide. This adds a database migration. ([#213](https://github.com/grafficmedia/parletto-core/pull/213))
-- `bin/rails "parletto:import:slack[ORG_SLUG,DIR]"` imports a Slack workspace export. See `docs/slack-import.md`. This adds a database migration. ([#212](https://github.com/grafficmedia/parletto-core/pull/212))
+- `bin/rails "parletto:import:slack[ORG_SLUG,DIR]"` imports a Slack workspace export. See `docs/slack-import.md`. This adds a database migration. ([#212](https://github.com/grafficmedia/parletto-core/pull/212)) It handles more of Slack's export format:
+  - `DRY_RUN=1` prints the summary without saving anything.
+  - Deleted users and users without an email keep their name on an archived account, and bots post under their own name.
+  - A reply whose thread start is missing becomes a channel message with a note.
+  - Files become a line with their name or link.
+  - Quotes, lists and channel references are converted, and edits are marked.
+  - The summary has a line for everything skipped, and reruns say "reused".
+  - 10,000 messages import in well under a minute on SQLite.
 - Arrow Up in an empty composer edits your last message. ([#211](https://github.com/grafficmedia/parletto-core/pull/211))
 - Saved messages. This adds a database migration. ([#209](https://github.com/grafficmedia/parletto-core/pull/209))
 - A "New messages" divider when you open a channel with unread messages. ([#207](https://github.com/grafficmedia/parletto-core/pull/207))
