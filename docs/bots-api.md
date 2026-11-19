@@ -1,6 +1,6 @@
 # Bot API
 
-**Not in v0.1.2.** Bot tokens are on `main` and ship in the next release.
+**Since v0.1.3.** v0.1.2 and earlier have no bot tokens.
 
 A bot is a token that scripts, CI jobs and chat bots use to read and post through Parletto's JSON API, `/api/v1`. It posts as its own user, with its name, its avatar and a BOT badge. It works only in the channels it is added to or [joins](#join-a-channel) and in DMs people open with it.
 
@@ -1698,7 +1698,7 @@ An agent can send its own `X-Request-Id` (up to 255 letters, digits, `-`, `_` an
 
 ## Outgoing webhooks
 
-**Not in v0.1.2.** Outgoing webhooks are on `main` and ship in the next release.
+**Since v0.1.3.** v0.1.2 and earlier have no outgoing webhooks.
 
 A bot that only needs to react to messages doesn't have to poll. An outgoing webhook POSTs each new message of the channels you pick to your server, the way Slack's outgoing webhooks do, and posts back the reply your server answers with.
 
@@ -1758,12 +1758,12 @@ Members and guests get a `403` from all four.
 
 Parletto is pre-1.0, so a change that breaks bot clients can land in a minor release. Each one is listed here, newest first, with what to change in the client, and in [CHANGELOG.md](../CHANGELOG.md) under "Changed" for the release it ships in. Check this list before you upgrade a server that bots talk to.
 
-Bot tokens aren't in v0.1.2, so these matter if your bot was written against `main` before the change. A bot written against the next release, or against this page, already does the right thing.
+Bot tokens are new in v0.1.3, so these matter only if your bot was written against `main` before the change. A bot written against v0.1.3, or against this page, already does the right thing.
 
 | Change | Lands in | What a bot must change |
 |---|---|---|
-| A reply only in a thread no longer counts in the channel's `unread_count` or lists in `GET /api/v1/unreads` because the bot wrote in the thread; only one that @mentions it does. `GET /api/v1/threads` lists threads with new replies first | Unreleased (after v0.1.2) | To catch replies in the bot's threads, poll [`GET /api/v1/threads/unread`](#threads-you-are-in) and read the threads with a `new_reply_count`, from `first_new_reply_id`, instead of the channel's badge. Don't rely on `GET /api/v1/threads` being in newest-reply order across threads with and without new replies. |
-| `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id`. A thread whose replies are all deleted is `0` | Unreleased (after v0.1.2) | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
-| An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits | Unreleased (after v0.1.2) | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
-| A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page | Unreleased (after v0.1.2) | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |
-| Every error a bot token gets has the body `{"success":false,"errors":["..."]}`. The `404` "Resource not found" and `406` "Content-Type must be application/json" were `{"error":"..."}`, so the `error` key is gone. Other errors gain `"success":false` | Unreleased (after v0.1.2) | Read the messages from the `errors` list instead of `error`, and decide on the status code rather than exact bodies. |
+| A reply only in a thread no longer counts in the channel's `unread_count` or lists in `GET /api/v1/unreads` because the bot wrote in the thread; only one that @mentions it does. `GET /api/v1/threads` lists threads with new replies first | v0.1.3 | To catch replies in the bot's threads, poll [`GET /api/v1/threads/unread`](#threads-you-are-in) and read the threads with a `new_reply_count`, from `first_new_reply_id`, instead of the channel's badge. Don't rely on `GET /api/v1/threads` being in newest-reply order across threads with and without new replies. |
+| `reply_count` on messages in bot reads no longer counts deleted replies, and messages gain `last_reply_id`. A thread whose replies are all deleted is `0` | v0.1.3 | Don't expect `reply_count` to match the number of replies a thread ever had; use it, or `last_reply_id`, to decide whether a thread has anything to [read](#read-a-thread). |
+| An edit with no `content`, or with a list or an object, is a `422` "Content can't be blank" instead of a `200` that changed nothing, and content of only no-break or zero-width spaces is a `422` on posts, replies and edits | v0.1.3 | Always send a non-blank `content` string when [editing](#edit-or-delete-a-message), and treat a `422` as a payload to fix, not a request to retry. |
+| A path under `/api/v1` that doesn't exist is a JSON `404` `{"success":false,"errors":["Not found"]}` instead of Rails' HTML page | v0.1.3 | Parse a `404` as JSON like any other [error](#errors), and stop matching the HTML page. |
+| Every error a bot token gets has the body `{"success":false,"errors":["..."]}`. The `404` "Resource not found" and `406` "Content-Type must be application/json" were `{"error":"..."}`, so the `error` key is gone. Other errors gain `"success":false` | v0.1.3 | Read the messages from the `errors` list instead of `error`, and decide on the status code rather than exact bodies. |
