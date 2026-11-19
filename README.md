@@ -98,7 +98,7 @@ bin/rails db:reset       # drop, recreate and reseed the development database
 
 ## Self-host with Docker
 
-The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker.
+The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md).
 
 ### Quick start with Docker Compose
 
@@ -176,7 +176,7 @@ Then [check your install](#check-your-install).
 
 ### Check your install
 
-**Not in v0.1.2.** `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto ...` with `docker run`) checks the credentials, the host in invitation and reset links (`ACTION_MAILER_HOST`), email, whether HTTPS and Web Push are set up, the storage volume and free space, the R2 bucket if you use one, pending migrations, the SQLite databases and the background jobs. It prints OK, WARN or FAIL with a fix for each, changes nothing and sends no email. It exits non-zero when something FAILs, so a script or monitor can run it. On a fresh quick start, Mail, Host and HTTPS are warnings: without SMTP no email is sent, the links Parletto shows in the app use the address you opened it at, and `DISABLE_SSL=true` is fine on http://localhost. The HTTPS warning says secure cookies and HSTS are off, and that browsers allow notifications when Parletto is closed only on https:// or http://localhost, so on http://localhost they work. Set `ACTION_MAILER_HOST` to that address when you set up email, or Host becomes a FAIL. A `localhost` address is a FAIL too, because links in mail would only work on the server itself, except with `DISABLE_SSL=true`: a local trial that captures mail, for example with Mailpit, gets a Host warning instead. In production with HTTPS on, a second Push line opens a connection (no request) to port 443 of the Google, Mozilla and Apple push services and WARNs, never FAILs, naming any it can't reach; set `PARLETTO_DOCTOR_OFFLINE=1` to skip it on an offline or air-gapped server.
+**Not in v0.1.2.** `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto ...` with `docker run`) checks the credentials, the host in invitation and reset links (`ACTION_MAILER_HOST`), email, whether HTTPS and Web Push are set up, the storage volume and free space, the R2 bucket if you use one, pending migrations (how many, and how to run them), the SQLite databases and the background jobs, and whether a newer release is out (see [Are you up to date?](UPGRADING.md#are-you-up-to-date); `PARLETTO_UPDATE_CHECK=0` skips it). It prints OK, WARN or FAIL with a fix for each, changes nothing and sends no email. It exits non-zero when something FAILs, so a script or monitor can run it. On a fresh quick start, Mail, Host and HTTPS are warnings: without SMTP no email is sent, the links Parletto shows in the app use the address you opened it at, and `DISABLE_SSL=true` is fine on http://localhost. The HTTPS warning says secure cookies and HSTS are off, and that browsers allow notifications when Parletto is closed only on https:// or http://localhost, so on http://localhost they work. Set `ACTION_MAILER_HOST` to that address when you set up email, or Host becomes a FAIL. A `localhost` address is a FAIL too, because links in mail would only work on the server itself, except with `DISABLE_SSL=true`: a local trial that captures mail, for example with Mailpit, gets a Host warning instead. In production with HTTPS on, a second Push line opens a connection (no request) to port 443 of the Google, Mozilla and Apple push services and WARNs, never FAILs, naming any it can't reach; set `PARLETTO_DOCTOR_OFFLINE=1` to skip it and the release check on an offline or air-gapped server.
 
 ### Something not working?
 
@@ -188,55 +188,7 @@ For a security vulnerability, don't open an issue: report it privately as [SECUR
 
 ### Upgrade
 
-Images are published only for releases. Each one is tagged with its version (for example `v1.2.0`) and `sha-<commit>`, and `latest` points at the newest release, so you can pin `image:` in `docker-compose.yml` to a version.
-
-**Versioning:** `vX.Y.Z` tags are stable releases and `latest` is the newest of them. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/grafficmedia/parletto-core/releases) for what changed before you pull.
-
-Run these from the directory that holds `docker-compose.yml`.
-
-1. **Back up.** Run `bin/backup` (see [Back up and restore](#back-up-and-restore)). It copies every database and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/` while the app keeps running. Uploads stored in R2 are not in the volume. Back those up separately.
-
-   The upgrade also needs free space for the backup and the new image (about 1 GB). Check with `df -h` on a server. With Docker Desktop, the images and volumes share one virtual disk, so run `docker run --rm alpine df -h /` and `docker system df`. When that disk is full, the new version cannot start (see step 4).
-
-   If you build from source, do step 2's `git fetch --tags` and `git checkout` first and then run `bin/backup`. Checking out the new code doesn't touch the running app, which keeps its image until you build and start the new one. On v0.1.2 and earlier this is the only way to run `bin/backup` in a clone: those releases don't have it. Don't download it into `bin/` as shown for compose-only installs, because `git checkout` then stops with `The following untracked working tree files would be overwritten by checkout: bin/backup bin/restore`. If that happened, delete the two files and run the checkout again; the new version brings them.
-
-2. **Get the new version.** With the prebuilt image, run `docker compose pull`. If you pinned `image:` (or `PARLETTO_IMAGE` in `.env`) to a version, change the tag first. If you build from source, check out the new version and build it:
-
-   ```bash
-   git fetch --tags
-   git checkout vX.Y.Z    # a release, or: git switch main && git pull
-   PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
-   ```
-
-   A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you. If `git checkout` stops with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`, you edited the compose file (for example its ports or the credentials mount), and the new version changes it too. Move your changes into a `docker-compose.override.yml` next to it, as [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) shows, then run `git checkout -- docker-compose.yml` and the checkout again. `git diff docker-compose.yml` shows what you changed. `backups/` is in `.dockerignore`, so the backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
-
-   If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, run `docker compose build` again. The running app is untouched until step 3.
-
-   `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/grafficmedia/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone with its own `PARLETTO_IMAGE` and `-p` project name, so neither the running install's image nor its volume is touched.
-
-3. **Start it.** Run `docker compose up -d`. When the new container starts, `bin/rails db:prepare` applies any pending migrations before the server boots.
-
-4. **Check the logs.** Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<version>)` and then `== <version> <Name>: migrated`, and `Server started` follows once they are done. `docker compose ps` should show the container as `healthy` within a minute. Restarting later does not run them again. If a migration fails, the error is in the same log and the container keeps restarting without serving requests. Roll back as below and open an issue with the log. If every restart stops at `SQLite3::IOException: disk I/O error` during `db:prepare`, the disk is full and nothing was migrated: free space (step 1) and run `docker compose up -d` again.
-
-   Upgrading from v0.1.2 or earlier runs a one-time backfill that links files already posted in messages to those messages, so the channel checks on files apply to them. It prints a count such as `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted). They are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members. The same upgrade also prints `Renamed N duplicate channel names` (channel names become unique per organization, ignoring case, so the oldest channel keeps its name and a later "Design" or "design" becomes, for example, "design (2)"; a `Renaming channel 3 in organization 1: "design" -> "design (2)"` line names each one, and nothing is deleted) and `Backfilled plain text for N messages` (for message search). The [CHANGELOG](CHANGELOG.md) has the details.
-
-5. **Check the install.** Run `docker compose exec web bin/rails parletto:doctor` (see [Check your install](#check-your-install)). Migrations should be `OK` and nothing should FAIL.
-
-**Roll back** by restoring the backup and starting the old version. Anything written after the backup, such as new messages, is lost. Files uploaded since then stay in the volume, but nothing links to them. Sessions are in the database too, so anyone who signed in after the backup has to sign in again. Rolling back to v0.1.2 or earlier also undoes the file checks from step 4: files in private channels and DMs open for every member of the organization again until you upgrade. Replace `20250101-120000` with your backup. Run `bin/restore` before you check out the old version, because v0.1.2 and earlier don't have it. `--no-start` leaves the app stopped, so the new version never opens the restored databases:
-
-```bash
-bin/restore --no-start backups/20250101-120000
-```
-
-Then set `image:` (or `PARLETTO_IMAGE` in `.env`) back to the previous version tag (or `git checkout` the previous tag and run `docker compose build`) and run `docker compose up -d`. Start it only once the old image is in place: if `docker compose build` fails, the image tag still holds the new version, and `docker compose up -d` would start it and migrate the restored databases again. Run the build again until it succeeds. Checking out v0.1.2 or earlier also removes `bin/backup` and `bin/restore` from the clone until you upgrade again. A source build is now on a tag, so upgrade it again with `git checkout` as in step 2, not `git pull`. The rebuilt old version takes over the image tag, so anything else on the host that runs the same tag without `--build` gets it too. `docker compose pull` would replace it with the published release. Releases up to v0.1.2 ignore `PARLETTO_IMAGE` and always tag their build `ghcr.io/grafficmedia/parletto-core:latest`, so when you roll a second install back to one of them, set its tag in a `docker-compose.override.yml` next to `docker-compose.yml` before you build:
-
-```yaml
-services:
-  web:
-    image: parletto-core:staging   # the PARLETTO_IMAGE value from .env
-```
-
-Don't change `image:` in `docker-compose.yml` itself: the next upgrade's `git checkout` would then stop with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`. The override can stay after you upgrade again, because on `main` it names the same tag as `PARLETTO_IMAGE`.
+[UPGRADING.md](UPGRADING.md) has the steps: back up with `bin/backup`, `docker compose pull` (or `git checkout` the new version and `docker compose build`), `docker compose up -d`, which runs the migrations when the container starts, then check with `parletto:doctor`. It also covers how to tell whether you are up to date, pinning a version tag instead of `latest`, rolling back, and what each version changes for an upgrade (v0.1.1 → v0.1.2 → `main`).
 
 ### Back up and restore
 
@@ -259,7 +211,7 @@ To back up every night at 3:00 and keep the newest 30, add this line to the cron
 
 `bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
 
-**Not in v0.1.2.** Both scripts are on `main`. In a clone of `main` they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [Upgrade](#upgrade) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
+**Not in v0.1.2.** Both scripts are on `main`. In a clone of `main` they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [UPGRADING.md](UPGRADING.md#1-back-up) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
 
 ```bash
 mkdir -p bin

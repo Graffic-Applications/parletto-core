@@ -176,7 +176,7 @@ Then restart the container with the new `production.yml.enc`, and set `ACTION_MA
 
 `docker-compose.yml` at the repository root runs one `web` service with the `parletto_storage` volume on `/rails/storage` (Docker names it `<project>_parletto_storage`, where the project defaults to the directory name; see `docker volume ls`), a health check on `/up`, and `SOLID_QUEUE_IN_PUMA=true`. It reads `.env`, starting from `.env.example`. The [README quick start](README.md#quick-start-with-docker-compose) covers a local trial.
 
-In a clone, leave `docker-compose.yml` as it is and put your changes in a `docker-compose.override.yml` next to it, which Compose reads automatically. A new version can change `docker-compose.yml`, and an edited copy makes `git checkout` stop when you [upgrade](README.md#upgrade). The steps below use this file:
+In a clone, leave `docker-compose.yml` as it is and put your changes in a `docker-compose.override.yml` next to it, which Compose reads automatically. A new version can change `docker-compose.yml`, and an edited copy makes `git checkout` stop when you [upgrade](UPGRADING.md). The steps below use this file:
 
 ```yaml
 # docker-compose.override.yml
@@ -196,7 +196,7 @@ For a server:
 4. For R2 (or SMTP in credentials), create credentials as in [README step 2](README.md#2-create-production-credentials), mount `production.yml.enc` in `docker-compose.override.yml` as above, and set `RAILS_MASTER_KEY` in `.env`. Leave the mount out until the file exists.
 5. Sign up for the first account, then set `PARLETTO_SIGNUP=invite_only` in `.env` and run `docker compose up -d` so strangers cannot sign up (see [Close sign-up on a public domain](#close-sign-up-on-a-public-domain)). Not in v0.1.2, which ignores this setting and leaves sign-up open.
 
-To upgrade, follow [Upgrade](README.md#upgrade) in the README: back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. The README also covers what to check in the logs and how to roll back.
+To upgrade, follow [UPGRADING.md](UPGRADING.md): back up the volume, run `docker compose pull` (or, if you build from source, `git checkout` the new version and `docker compose build`), then `docker compose up -d`. Migrations run when the container starts. It also covers what to check in the logs, pinning a version, how to roll back and what each version changes.
 
 ## Backups
 
@@ -226,7 +226,7 @@ docker stop parletto && docker rm parletto
 docker run -d --name parletto ...   # same flags, volume and credentials as before
 ```
 
-Migrations run automatically when the container starts. Take a [backup](#backups) first, and read the [CHANGELOG](CHANGELOG.md) and the README's [Upgrade](README.md#upgrade) step 4 for what the logs print. A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag. If `docker build` fails, run it again before you stop the old container. With Docker Compose, follow [Upgrade](README.md#upgrade) in the README instead.
+Migrations run automatically when the container starts. Take a [backup](#backups) first, and read the [CHANGELOG](CHANGELOG.md) and [UPGRADING.md](UPGRADING.md#4-check-the-logs) step 4 for what the logs print, and the [version notes](UPGRADING.md#version-notes). A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag. If `docker build` fails, run it again before you stop the old container. With Docker Compose, follow [UPGRADING.md](UPGRADING.md) instead. Afterwards `docker exec parletto bin/rails parletto:doctor` should show `Migrations` as OK.
 
 ## Local HTTPS and Cloudflare Tunnel (optional)
 
