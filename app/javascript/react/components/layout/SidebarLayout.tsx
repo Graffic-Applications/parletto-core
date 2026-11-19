@@ -373,7 +373,8 @@ function SidebarRow({
           item.label
         )}
         {item.afterLabel}
-        {item.badge !== undefined && (
+        {/* Nothing to count is no badge, never a pill reading 0 */}
+        {item.badge !== undefined && item.badge !== 0 && item.badge !== "" && (
           <span
             className={`${
               item.badgeLabel

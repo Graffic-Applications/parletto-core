@@ -105,6 +105,21 @@ describe("ChannelsIndexPage dashboard", () => {
     expect(container.textContent).toContain("1 new");
   });
 
+  // PPRO-248: no pill reading 0
+  it("hides the unread badge when a channel's count is zero", async () => {
+    showMock.mockResolvedValue({
+      ...dashboard,
+      unread_channels: [{ id: 3, name: "random", kind: "public_channel", unread_count: 0 }],
+      recent_threads: [{ ...dashboard.recent_threads[0], unread_count: 0 }],
+    });
+    await render();
+
+    const row = container.querySelector('a[href="/organizations/7/channels/3"]');
+    expect(row?.textContent).toBe("#random");
+    expect(container.querySelector('[aria-label$=" unread"]')).toBeNull();
+    expect(container.textContent).not.toContain("0 new");
+  });
+
   it("shows empty states when there is nothing to show", async () => {
     showMock.mockResolvedValue({ unread_channels: [], recent_mentions: [], recent_threads: [], get_started: null });
     await render();
