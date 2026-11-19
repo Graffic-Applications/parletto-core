@@ -32,7 +32,7 @@ export const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({
       target="_blank"
       rel="noopener noreferrer nofollow"
       data-testid="link-preview"
-      className="mt-1.5 flex max-w-md items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
+      className="mt-1.5 flex w-fit max-w-md items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
     >
       <span className="block min-w-0 flex-1">
         {preview.site_name && (
