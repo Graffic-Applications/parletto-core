@@ -2,8 +2,8 @@ require "application_system_test_case"
 
 # A thread the user started gets a reply from someone else while
 # the Threads page is open; the row shows "1 new reply" and the sidebar entry
-# a dot. Opening it lands on the reply in the thread panel and, back on the
-# page, both are gone.
+# counts 1 thread with new replies. Opening it lands on the reply in the
+# thread panel and, back on the page, both are gone.
 class ThreadsSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -172,5 +172,46 @@ class ThreadsSystemTest < ApplicationSystemTestCase
       assert_text "Thanks, ping me when done"
       assert_no_text "new repl"
     end
+  end
+
+  # The owner never saw unread threads from elsewhere: the entry now counts
+  # them live, from Home, and opening the thread clears the count (PCORE-494)
+  test "a reply while Home is open counts 1 thread on the sidebar Threads entry until the thread is opened" do
+    await_cable_subscription { visit organization_organization_home_path(@organization) }
+    assert_selector "main", style: { transform: "none" }
+    within(threads_link) do
+      assert_no_selector "[data-threads-count]", visible: :all
+      assert_no_selector "[data-sidebar-unread]"
+    end
+
+    new_reply = reply("Thanks, ping me when done")
+
+    within(threads_link) do
+      assert_selector "[data-threads-count]", text: "1"
+      assert_selector "[data-threads-count] .sr-only", text: "thread with new replies", visible: :all
+      assert_selector "[data-sidebar-unread]", text: "Threads"
+    end
+
+    visit organization_organization_channel_thread_path(@organization, @channel, @root.id, message: new_reply.id)
+    assert_selector "[data-message-id='#{new_reply.id}']", text: "Thanks, ping me when done"
+    within(threads_link) do
+      assert_no_selector "[data-threads-count]", visible: :all
+      assert_no_selector "[data-sidebar-unread]"
+    end
+    assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
+  end
+
+  # On a phone the org root is only the sidebar, the PWA's home screen; the
+  # count must show and fit there
+  test "on an iPhone-width home screen the Threads entry shows the count inside the screen" do
+    reply("Thanks, ping me when done")
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: IPHONE_WIDTH, height: 844,
+      deviceScaleFactor: 3, mobile: true)
+
+    visit organization_path(@organization)
+    count = threads_link.find("[data-threads-count]", text: "1")
+    assert_operator page.evaluate_script("arguments[0].getBoundingClientRect().right", count), :<=, IPHONE_WIDTH
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, IPHONE_WIDTH
   end
 end
