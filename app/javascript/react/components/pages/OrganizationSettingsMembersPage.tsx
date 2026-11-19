@@ -33,6 +33,17 @@ const ROLE_BADGE_CLASSES: Record<OrganizationRole, string> = {
   guest: "bg-amber-100 text-amber-800",
 };
 
+// "Sent" only when the email is known to have gone out: without SMTP, or when
+// delivery failed, the invitation was only created
+const invitationDateLine = (invitation: OrganizationInvitation) => {
+  const date = formatLongDateTime(invitation.created_at);
+  if (invitation.emailed) return `Sent ${date}`;
+  if (invitation.emailed === false) {
+    return `Created ${date}, not emailed${invitation.signup_url ? ": copy the link" : ""}`;
+  }
+  return `Invited ${date}`;
+};
+
 export const OrganizationSettingsMembersPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -756,7 +767,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                           </p>
                         )}
                       <p className="text-xs text-gray-400">
-                        Sent {formatLongDateTime(invitation.created_at)}
+                        {invitationDateLine(invitation)}
                       </p>
                     </div>
                   </div>
@@ -840,7 +851,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                         Invited by {invitation.invited_by_name}
                       </p>
                       <p className="text-xs text-gray-400">
-                        Sent {formatLongDateTime(invitation.created_at)}
+                        {invitationDateLine(invitation)}
                       </p>
                     </div>
                   </div>
