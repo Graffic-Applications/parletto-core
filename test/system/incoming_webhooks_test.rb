@@ -39,8 +39,11 @@ class IncomingWebhooksSystemTest < ApplicationSystemTestCase
     end
     assert_no_text url
 
-    visit organization_organization_channel_path(@organization, @channel)
-    assert_selector "main", style: { transform: "none" }
+    # The channel is empty, so the message only shows up through its live
+    # broadcast. Posted before the page has subscribed, after its history
+    # fetch came back empty, the broadcast reached no one and "#messages"
+    # never rendered (PCORE-507).
+    await_cable_subscription { visit organization_organization_channel_path(@organization, @channel) }
 
     response = post_text(url, "Deployed <b>v1.2</b> to production")
     assert_equal "201", response.code
