@@ -2,10 +2,13 @@ require "test_helper"
 require "minitest/mock"
 
 # Sending in a public channel tells the whole organization (PCORE-472). The
-# fan-out takes a fixed number of queries however many people there are,
+# fan-out takes a fixed number of queries however many people there are
+# (beyond MessageNotificationService.inline_recipient_limit it runs in a job),
 # and only the channel's members get unread_counts: the message changes no
 # one else's badges.
 class PublicChannelSendTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   def setup
     @created_objects = []
     @user = create_user("public-send-me@example.com", "Public Sender")
@@ -89,6 +92,41 @@ class PublicChannelSendTest < ActionDispatch::IntegrationTest
     members.each do |member|
       assert_equal %w[new_message unread_counts], deliveries.select { |id, _| id == member.id }.map { |_, payload| payload[:type] }
     end
+  end
+
+  test "over the inline limit the send returns at once and a job tells everyone the same" do
+    add_people(4)
+    MessageNotificationService.inline_recipient_limit = 3
+
+    deliveries = record_deliveries do
+      assert_enqueued_with(job: MessageFanoutJob) do
+        post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: "hi all" } }, as: :json
+      end
+    end
+    assert_response :success
+    assert response.parsed_body.dig("message", "id")
+    assert_empty deliveries
+
+    message = Message.find(response.parsed_body.dig("message", "id"))
+    inline = record_deliveries { MessageNotificationService.new(message: message, organization: @organization).broadcast }
+    from_job = record_deliveries { perform_enqueued_jobs(only: MessageFanoutJob) }
+    assert_equal inline, from_job
+    assert_equal [ @user.id, *@people.map(&:id) ].sort, from_job.map(&:first).uniq.sort
+  ensure
+    MessageNotificationService.inline_recipient_limit = 100
+  end
+
+  test "a message deleted before its fan-out job runs is not sent as new" do
+    add_people(2)
+    MessageNotificationService.inline_recipient_limit = 1
+    post "/api/v1/channels/#{@channel.id}/messages", params: { message: { content: "oops" } }, as: :json
+    assert_response :success
+    Message.find(response.parsed_body.dig("message", "id")).update!(deleted_at: Time.current)
+
+    deliveries = record_deliveries { perform_enqueued_jobs(only: MessageFanoutJob) }
+    assert_empty deliveries
+  ensure
+    MessageNotificationService.inline_recipient_limit = 100
   end
 
   test "each person's numbers in a batch are their own, as if worked out alone" do

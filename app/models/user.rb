@@ -313,7 +313,17 @@ class User < ApplicationRecord
   def self.current_channel_memberships_of(user_ids)
     in_organization = OrganizationMembership.where("organization_memberships.user_id = channel_memberships.user_id")
       .where("organization_memberships.organization_id = channels.organization_id")
-    ChannelMembership.joins(:channel).where(user_id: user_ids).where(in_organization.arel.exists)
+    ChannelMembership.joins(:channel).where(user_ids_in("channel_memberships.user_id", user_ids)).where(in_organization.arel.exists)
+  end
+
+  # "+column+ IN (1, 2, 3)" with the ids as literals rather than binds.
+  # PostgreSQL switches a prepared statement to a generic plan from its
+  # sixth run, and without the ids that plan hash-joins every membership
+  # (170 ms for 8 people, against 1 ms; PCORE-472).
+  def self.user_ids_in(column, user_ids)
+    return Arel.sql("1 = 0") if user_ids.empty?
+
+    Arel.sql("#{column} IN (#{user_ids.map { |id| Integer(id) }.join(", ")})")
   end
 
   # membership id => how many of the channel's unread messages mention the
@@ -338,7 +348,7 @@ class User < ApplicationRecord
     rows = Mention.joins(:message).merge(Message.not_deleted)
       .joins("INNER JOIN channel_memberships ON channel_memberships.user_id = mentions.user_id " \
         "AND channel_memberships.channel_id = messages.channel_id")
-      .where(user_id: user_ids).where("channel_memberships.unread_count > 0")
+      .where(user_ids_in("mentions.user_id", user_ids)).where("channel_memberships.unread_count > 0")
       .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
     rows = rows.where("mentions.created_at > ?", oldest).where("messages.created_at > ?", oldest) if oldest
     rows = rows.pluck("mentions.user_id", "messages.channel_id", "messages.created_at", "messages.thread_root_id", "messages.also_in_channel")

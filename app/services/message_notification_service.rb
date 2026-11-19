@@ -1,8 +1,17 @@
 class MessageNotificationService
   include MessagesHelper
 
+  # Up to this many recipients the fan-out runs in the sender's request;
+  # beyond it, in MessageFanoutJob, so a send in a large organization's
+  # public channel doesn't wait on telling everyone
+  cattr_accessor :inline_recipient_limit, default: 100
+
   def self.broadcast(message:, organization:)
-    new(message: message, organization: organization).broadcast
+    if message.channel.broadcast_recipients.count > inline_recipient_limit
+      MessageFanoutJob.perform_later(message, organization)
+    else
+      new(message: message, organization: organization).broadcast
+    end
   end
 
   def initialize(message:, organization:)
@@ -19,11 +28,15 @@ class MessageNotificationService
   end
 
   # Each batch of recipients gets the message, then its members get their
-  # unread counts, so every person still sees the two in that order
+  # unread counts, so every person still sees the two in that order. The
+  # counts are read before anything is sent: Solid Cable's writer thread
+  # starts on the first broadcast, and a query after that waits on it.
   def broadcast
     message.channel.broadcast_recipients.find_in_batches do |users|
+      members = users.select { |user| user.id != sender&.id && channel_memberships.key?(user.id) }
+      unread_counts = members.empty? ? {} : User.unread_counts_payloads(members)
       broadcast_message_notifications(users)
-      broadcast_unread_counts(users)
+      broadcast_unread_counts(members, unread_counts)
     end
   end
 
@@ -93,11 +106,7 @@ class MessageNotificationService
   # Only the channel's members: the message changes no one else's numbers,
   # so a public channel's previewers get no unread_counts for it. A batch's
   # payloads come from one set of queries.
-  def broadcast_unread_counts(users)
-    members = users.select { |user| user.id != sender&.id && channel_memberships.key?(user.id) }
-    return if members.empty?
-
-    payloads = User.unread_counts_payloads(members)
+  def broadcast_unread_counts(members, payloads)
     members.each { |user| NotificationBroadcaster.deliver(user: user, payload: payloads.fetch(user.id)) }
   end
 
