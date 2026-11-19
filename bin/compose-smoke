@@ -3,15 +3,20 @@
 # release tag (see "Releasing" in CONTRIBUTING.md). It is not run in CI.
 #
 # It builds the image from this checkout with the real docker-compose.yml, starts
-# it as its own Compose project on a free port, and then over HTTP:
+# it as its own Compose project on a free port, and then over HTTP follows
+# README "Your first 10 minutes" with no SMTP:
 #   1. waits for /up to return 200
-#   2. signs up the first user
-#   3. creates the first organization
-#   4. posts a message in its General channel
-#   5. invites a member with no SMTP configured and checks it does not fail
-#   6. resets the owner's password with `bin/rails parletto:reset_password`, opens
+#   2. creates the admin and the workspace on the "Set up Parletto" page
+#   3. creates a second channel and posts a message in General
+#   4. invites a member by email and checks it does not fail
+#   5. creates an invite link; a second person, with their own cookies, opens it,
+#      signs up through it, lands in the workspace and posts in General
+#   6. the owner sees that message in General and replies in its thread, and the
+#      second person reads the reply
+#   7. resets the owner's password with `bin/rails parletto:reset_password`, opens
 #      the link, sets a new password and logs in with it
-#   7. runs `bin/rails parletto:doctor` and requires exit 0 (Mail, Host and Push only warn)
+#   8. runs `bin/rails parletto:doctor` and requires exit 0 (Mail, Host and Push only warn)
+#   9. backs up with bin/backup and restores with bin/restore
 #
 # It only ever touches its own Compose project: on exit it runs `down -v --rmi all`
 # with its own -p name, which removes its containers, its volume and its image.
@@ -51,7 +56,10 @@ base="http://localhost:$PARLETTO_PORT"
 workdir="$(mktemp -d)"
 env_file="$workdir/env"
 override="$workdir/compose.smoke.yml"
-cookies="$workdir/cookies"
+# One cookie jar per person; csrf_token and request use whichever $cookies names
+owner_cookies="$workdir/cookies-owner"
+member_cookies="$workdir/cookies-member"
+cookies="$owner_cookies"
 
 compose() { docker compose -p "$project" -f docker-compose.yml -f "$override" "$@"; }
 
@@ -129,23 +137,26 @@ expect() {
   echo "$2: HTTP $http_status"
 }
 
-step "Signing up the first user"
+step "Creating the admin and the workspace on \"Set up Parletto\""
 email="owner-$$@example.com"
+# A fresh install sends every page to the first-run page, which the front end
+# titles "Set up Parletto" when the body says data-first-run="true"
+setup_page="$(curl -fsS -L -b "$cookies" -c "$cookies" "$base/")"
+grep -q 'data-first-run="true"' <<<"$setup_page" || fail "/ on a fresh install does not lead to \"Set up Parletto\""
 token="$(csrf_token /signup)"
 [ -n "$token" ] || fail "no CSRF token on /signup"
 request POST /users "$(jq -n --arg email "$email" \
-  '{user: {name: "Smoke Owner", email: $email, password: "smoke-test-password", password_confirmation: "smoke-test-password"}}')" "$token"
-expect 200 "POST /users"
-[ "$(jq -r .success <<<"$body")" = "true" ] || fail "sign-up did not succeed: $body"
+  '{organization: {name: "Smoke Org"}, user: {name: "Smoke Owner", email: $email, password: "smoke-test-password", password_confirmation: "smoke-test-password"}}')" "$token"
+expect 200 "POST /users (first run)"
+[ "$(jq -r .success <<<"$body")" = "true" ] || fail "first-run setup did not succeed: $body"
+org_id="$(jq -r .redirect_url <<<"$body" | sed -n 's|^/organizations/\([0-9]*\)$|\1|p')"
+[ -n "$org_id" ] || fail "setup did not land in the workspace: $body"
+echo "landed in organization $org_id"
 
-step "Creating the first organization"
-token="$(csrf_token /onboarding/organizations/create)"
-[ -n "$token" ] || fail "no CSRF token on /onboarding/organizations/create"
-request POST /onboarding/organizations/create '{"organization": {"name": "Smoke Org"}}' "$token"
-expect 200 "POST /onboarding/organizations/create"
-org_id="$(jq -r .organization.id <<<"$body")"
-[ "$org_id" != "null" ] || fail "no organization id in response: $body"
-echo "organization id $org_id"
+step "Creating a second channel"
+request POST /api/v1/channels '{"channel": {"name": "random"}}'
+expect 200 "POST /api/v1/channels"
+[ "$(jq -r .channel.name <<<"$body")" = "random" ] || fail "channel not created: $body"
 
 step "Posting a message in General"
 request GET /api/v1/channels
@@ -166,6 +177,58 @@ request POST "/api/v1/organizations/$org_id/invite_member" \
 expect 200 "POST /api/v1/organizations/$org_id/invite_member"
 [ "$(jq -r .email_sent <<<"$body")" = "false" ] || fail "expected email_sent false: $body"
 echo "email_sent false: $(jq -r .message <<<"$body")"
+
+step "Creating an invite link"
+request POST /api/v1/join_links '{"join_link": {"expires_in": "7_days"}}'
+expect 201 "POST /api/v1/join_links"
+join_url="$(jq -r .join_link.url <<<"$body")"
+# Built from the address the owner opened, so it works without ACTION_MAILER_HOST
+[[ "$join_url" == "$base/join/"* ]] || fail "invite link is not on $base: $join_url"
+join_token="${join_url#"$base/join/"}"
+echo "invite link is on $base"
+
+step "A second person joins through the invite link and posts"
+cookies="$member_cookies"
+request GET "/join/$join_token"
+expect 200 "GET the invite link signed out"
+[ "$(jq -r '.valid and .organization.name == "Smoke Org"' <<<"$body")" = "true" ] \
+  || fail "the invite link page does not offer to join Smoke Org: $body"
+signup_path="$(jq -r .signup_url <<<"$body")"
+[ "$signup_path" = "/signup?join_token=$join_token" ] || fail "unexpected sign-up-to-join link: $signup_path"
+token="$(csrf_token "$signup_path")"
+[ -n "$token" ] || fail "no CSRF token on the sign-up-to-join page"
+request POST /users "$(jq -n --arg join_token "$join_token" \
+  '{join_token: $join_token, user: {name: "Smoke Member", email: "member@example.com", password: "smoke-member-password", password_confirmation: "smoke-member-password"}}')" "$token"
+expect 200 "POST /users with the invite link"
+[ "$(jq -r .redirect_url <<<"$body")" = "/organizations/$org_id" ] \
+  || fail "the second person did not land in the workspace: $body"
+request GET /api/v1/channels
+expect 200 "GET /api/v1/channels as the second person"
+[ "$(jq -r '.channels[] | select(.name == "General") | .id' <<<"$body")" = "$channel_id" ] \
+  || fail "the second person is not in General: $body"
+request POST "/api/v1/channels/$channel_id/messages" '{"message": {"content": "Hi from the invite link"}}'
+expect 200 "POST a message as the second person"
+member_message_id="$(jq -r .message.id <<<"$body")"
+[ "$member_message_id" != "null" ] || fail "no message id: $body"
+
+step "The owner sees it in General and replies in its thread"
+cookies="$owner_cookies"
+request GET "/api/v1/channels/$channel_id/messages"
+expect 200 "GET /api/v1/channels/$channel_id/messages as the owner"
+jq -e --argjson id "$member_message_id" \
+  'any(.messages[]; .id == $id and .user.name == "Smoke Member" and (.content | contains("Hi from the invite link")))' \
+  <<<"$body" >/dev/null || fail "the owner does not see the second person's message: $body"
+echo "the owner sees the second person's message"
+request POST "/api/v1/channels/$channel_id/messages/$member_message_id/replies" \
+  '{"message": {"content": "Welcome, replying in a thread"}}'
+expect 200 "POST a thread reply as the owner"
+cookies="$member_cookies"
+request GET "/api/v1/channels/$channel_id/messages/$member_message_id/thread"
+expect 200 "GET the thread as the second person"
+jq -e 'any(.replies[]; .content | contains("Welcome, replying in a thread"))' <<<"$body" >/dev/null \
+  || fail "the second person does not see the thread reply: $body"
+echo "the second person sees the thread reply"
+cookies="$owner_cookies"
 
 step "Resetting the owner's password from the command line"
 reset_out="$(compose exec -T web bin/rails parletto:reset_password EMAIL="$email" BASE_URL="$base")"
@@ -218,6 +281,8 @@ request GET "/api/v1/channels/$channel_id/messages"
 expect 200 "GET /api/v1/channels/$channel_id/messages after the restore"
 jq -e 'any(.. | strings; contains("Hello from compose-smoke"))' <<<"$body" >/dev/null \
   || fail "message from before the backup is gone: $body"
+jq -e 'any(.. | strings; contains("Hi from the invite link"))' <<<"$body" >/dev/null \
+  || fail "the second person's message is gone after the restore: $body"
 if jq -e 'any(.. | strings; contains("Written after the backup"))' <<<"$body" >/dev/null; then
   fail "message written after the backup survived the restore"
 fi

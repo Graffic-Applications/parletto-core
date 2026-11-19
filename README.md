@@ -104,6 +104,8 @@ The `Dockerfile` builds a production image. The image runs Rails behind [Thruste
 
 There are two ways to get the image: build it from source in a clone of this repository, as below, or [pull the prebuilt one](#use-the-prebuilt-image). Building from source is the one to use for now. It needs no registry access, works on any architecture and runs `main`, which is what this README describes. The prebuilt image is behind: it is v0.1.1 for now.
 
+**While the repository is private** (it becomes public with the first open release), `git clone` asks for GitHub access to it, the prebuilt image can't be pulled (`unauthorized` or `denied`) and the `raw.githubusercontent.com` downloads below return 404. All three work without an account once the repository is public.
+
 #### Build the image from source
 
 Create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
@@ -144,7 +146,7 @@ This runs the `latest` image, which is the newest published release (v0.1.1 for 
 
 > **Release or `main`?** This README is from `main`, which has features that v0.1.2 does not have yet: `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Sections that describe them are marked **Not in v0.1.2**. The v0.1.2 image ignores those variables without any warning and does not have the command. To use them before the next release, build from source on `main` as shown above. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.1](https://github.com/grafficmedia/parletto-core/blob/v0.1.1/README.md) for the current `latest` image.
 
-If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image, or with `failed to read dockerfile`, build from source instead.
+If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the repository is private), or with `failed to read dockerfile`, build from source instead.
 
 #### Open it and set it up
 
@@ -165,8 +167,8 @@ Email is optional. Without it, Parletto does not send invitation or password-res
 **Not in v0.1.2**, where you sign up and then create the organization on the next page.
 
 1. **Create the admin and the workspace.** On a fresh install every page leads to "Set up Parletto". Enter a workspace name and your account. You become the owner of that workspace and the server's first account (with `PARLETTO_SIGNUP=invite_only`, the one that can always create organizations), and you land in the workspace. Once an account exists the page is the normal sign-up, so do this before you share the address.
-2. **Invite people.** Organization Settings → Members: invite by email, or create an invite link (above). Without email, copy each invitation's link and send it yourself.
-3. **Create channels.** Every workspace starts with #general. "Create a channel" in the workspace's "Get started" card adds more (it also has "Invite your team"). Organization Settings → Default channels picks the ones new members join.
+2. **Create channels and pick the defaults, before you invite anyone.** Every workspace starts with a General channel, which everyone who joins is added to. "Create a channel" in the workspace's "Get started" card adds more: type the name, click "Create", then add people or click "Skip". Organization Settings → Default channels picks the channels people are added to when they join, besides General. Someone who joined before you picked a channel is not added to it, but can join any public channel themselves.
+3. **Invite people.** Organization Settings → Members (the gear at the bottom left, or "Invite your team" in the "Get started" card). Without email, the quickest way is an invite link: under "Invite links" click "Create invite link", then "Copy invite link" (it is shown only once) and send it to your team however you like. Whoever opens it clicks "Sign up to join", creates an account and lands in the workspace, and what they post in General shows up in your window as they send it. You can also invite by email: without SMTP nothing is sent, so copy each invitation's link and send it yourself.
 4. **Set up mail**, so invitations and password resets reach people: set `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` and `ACTION_MAILER_HOST` in `.env` (see [Environment variables](#environment-variables)), then `docker compose up -d`. Any SMTP service works. For Resend, that is `SMTP_ADDRESS=smtp.resend.com`, `SMTP_USERNAME=resend` and an API key as `SMTP_PASSWORD`, sending from a domain verified in Resend.
 5. **Set up backups.** Everything lives in the storage volume: copy it on a schedule as in [Back up and restore](#back-up-and-restore), and try a restore once.
 
