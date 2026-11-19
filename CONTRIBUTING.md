@@ -237,14 +237,22 @@ Maintainers cut releases from `main`. Versions follow [Semantic Versioning](http
    ```
 
    It builds the image from the checkout with `docker-compose.yml`, starts it as its own Compose project on a free port, waits for `/up`, then follows the README's "Your first 10 minutes" with no SMTP configured: it creates the admin and the workspace on "Set up Parletto", creates a channel, posts a message and sends an invitation by email, creates an invite link that a second person signs up through and posts with, and checks that the owner sees that message and that the second person sees the owner's thread reply. It then resets the owner's password with `bin/rails parletto:reset_password` and logs in with the new one, requires `bin/rails parletto:doctor` to pass, and backs up and restores with `bin/backup` and `bin/restore`. It needs only docker, curl, jq, openssl and sqlite3. It ends with `PASS` and removes its own containers, volume and image, and nothing else. It does not run in CI. Do not tag if it fails.
-3. **Tag the merge commit on `main` and push the tag:**
+3. **Run the upgrade test on `main`:**
+
+   ```bash
+   bin/upgrade-test            # every earlier release x SQLite and PostgreSQL
+   bin/upgrade-test v0.1.2 pg  # one release, one database
+   ```
+
+   For each earlier release it checks the release out in a scratch worktree under `tmp/upgrade-test`, seeds a production-mode database with that release's code (`script/upgrade_test_seed.rb`: people, one with two-factor sign-in where the release has it, public and private channels, a DM and a group DM, a thread, reactions, read points, files uploaded through the release's own endpoint, and pins, bookmarks and Web Push where the release has them), and backs it up. Then it runs `db:prepare` with the committed `HEAD` on the same database and storage, boots puma, waits for `/up`, and checks the result (`script/upgrade_test_check.rb`): no table lost rows, a member logs in over HTTP and the API returns the channels, DMs, thread replies and the files with the same bytes, the two-factor user logs in with a TOTP code, push subscriptions are kept, and `parletto:doctor` reports no pending migrations. PostgreSQL runs in a `--rm` `postgres:16` container, with `pg` in a scratch bundle as in `bin/ci-pg`. It prints a summary table, removes its worktrees and container, and exits non-zero if any check failed. It takes about a minute and needs Docker, sqlite3, npm and the Ruby of `.ruby-version`. Do not tag if it fails. After the release, add its tag to `ALL_TAGS` in `bin/upgrade-test`. `bin/upgrade-test HEAD sqlite` seeds with `HEAD` itself, which checks the seed's paths for two-factor sign-in, pins and push.
+4. **Tag the merge commit on `main` and push the tag:**
 
    ```bash
    git tag -a vX.Y.Z -m "vX.Y.Z"
    git push origin vX.Y.Z
    ```
 
-4. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+5. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
 
 ## Project Structure
 

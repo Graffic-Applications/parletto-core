@@ -1,0 +1,243 @@
+# Checks an upgraded database for bin/upgrade-test (PCORE-503). It runs under
+# `bin/rails runner` with the new code, against the database that
+# script/upgrade_test_seed.rb seeded with the old release, while that new code
+# also serves it on UPGRADE_TEST_URL:
+#
+#   UPGRADE_TEST_MANIFEST=/tmp/x/manifest.json UPGRADE_TEST_URL=http://127.0.0.1:4123 \
+#     bin/rails runner /path/to/script/upgrade_test_check.rb
+#
+# Prints one line per check (PASS/FAIL) and exits non-zero if any failed.
+
+require "digest"
+require "json"
+require "net/http"
+require "rotp"
+
+manifest = JSON.parse(File.read(ENV.fetch("UPGRADE_TEST_MANIFEST")))
+BASE_URL = URI(ENV.fetch("UPGRADE_TEST_URL"))
+PASSWORD = manifest.fetch("password")
+USER_AGENT = manifest.fetch("user_agent")
+connection = ActiveRecord::Base.connection
+@failures = 0
+
+def check(name)
+  detail = yield
+  puts "PASS #{name}#{" (#{detail})" if detail.is_a?(String)}"
+rescue StandardError => e
+  @failures += 1
+  puts "FAIL #{name}: #{e.message}"
+end
+
+def expect!(condition, message)
+  raise message unless condition
+end
+
+# A tiny browser: keeps cookies, follows redirects on GET, sends the CSRF
+# token from the last HTML page it saw.
+class Client
+  attr_reader :csrf_token
+
+  def initialize
+    @cookies = {}
+  end
+
+  def get(path, follow: true, limit: 5, accept: nil)
+    req = Net::HTTP::Get.new(path)
+    req["Accept"] = accept if accept
+    response = request(req)
+    if follow && response.is_a?(Net::HTTPRedirection) && limit.positive?
+      location = URI.join(BASE_URL, response["location"])
+      raise "redirected off the app to #{location}" unless location.host == BASE_URL.host && location.port == BASE_URL.port
+      return get(location.request_uri, follow: true, limit: limit - 1)
+    end
+    if response["content-type"].to_s.start_with?("text/html")
+      token = response.body[/<meta name="csrf-token" content="([^"]+)"/, 1]
+      @csrf_token = CGI.unescapeHTML(token) if token
+    end
+    response
+  end
+
+  def json(path)
+    response = get(path, follow: false, accept: "application/json")
+    raise "GET #{path} answered #{response.code}" unless response.code == "200"
+    JSON.parse(response.body)
+  end
+
+  def post_json(path, body)
+    req = Net::HTTP::Post.new(path)
+    req["Content-Type"] = "application/json"
+    req["Accept"] = "application/json"
+    req["X-CSRF-Token"] = csrf_token if csrf_token
+    req.body = JSON.generate(body)
+    response = request(req)
+    [ response, (JSON.parse(response.body) rescue {}) ]
+  end
+
+  # Password, then a code if the account asks for one. Returns the JSON of the
+  # last step.
+  def log_in(email, otp_secret: nil)
+    get("/login")
+    raise "no CSRF token on /login" unless csrf_token
+    response, body = post_json("/login", session: { email: email, password: PASSWORD })
+    raise "password step answered #{response.code}: #{body}" unless response.code == "200" && body["success"]
+    if body["two_factor_required"]
+      raise "asked for a code, but no secret to make one" unless otp_secret
+      # One step ahead: the code of the current step may already be used up,
+      # and a replayed step is refused. The app allows 30 seconds of drift.
+      code = ROTP::TOTP.new(otp_secret).at(Time.current + 30)
+      response, body = post_json("/login/two-factor", otp_code: code)
+      raise "code step answered #{response.code}: #{body}" unless response.code == "200" && body["success"]
+    elsif otp_secret
+      raise "two-factor sign-in is on, but the password alone signed in"
+    end
+    body
+  end
+
+  private
+
+  def request(req)
+    req["User-Agent"] = USER_AGENT
+    req["Cookie"] = @cookies.map { |k, v| "#{k}=#{v}" }.join("; ") if @cookies.any?
+    response = Net::HTTP.start(BASE_URL.host, BASE_URL.port, read_timeout: 30) { |http| http.request(req) }
+    Array(response.get_fields("set-cookie")).each do |cookie|
+      name, value = cookie.split(";", 2).first.split("=", 2)
+      @cookies[name] = value
+    end
+    response
+  end
+end
+
+check "row counts kept in every table" do
+  before = manifest.fetch("counts")
+  missing = before.keys.reject { |table| connection.table_exists?(table) }
+  expect!(missing.empty?, "tables gone: #{missing.join(", ")}")
+  changes = before.filter_map do |table, count|
+    now = connection.select_value("SELECT COUNT(*) FROM #{connection.quote_table_name(table)}").to_i
+    [ table, count, now ] unless now == count
+  end
+  lost = changes.select { |_, count, now| now < count }
+  expect!(lost.empty?, "rows lost: #{lost.map { |t, c, n| "#{t} #{c} -> #{n}" }.join(", ")}")
+  "#{before.size} tables, #{before.values.sum} rows#{"; grew: #{changes.map { |t, c, n| "#{t} #{c} -> #{n}" }.join(", ")}" if changes.any?}"
+end
+
+check "no pending migrations (parletto:doctor)" do
+  output = `bin/rails parletto:doctor 2>&1`
+  line = output.lines.find { |l| l.include?("Migrations") }
+  expect!(line, "doctor printed no Migrations line:\n#{output}")
+  expect!(line.include?("OK"), line.strip)
+  line.strip.squeeze(" ")
+end
+
+check "duplicate channel name renamed, not lost" do
+  next "the old release already refused them" unless manifest["features"].include?("duplicate_channel_names")
+
+  names = Channel.where(id: manifest.dig("channels").values_at("design", "design_dup")).pluck(:name)
+  expect!(names.size == 2, "found #{names.size} of the 2 design channels")
+  expect!(names.map(&:downcase).uniq.size == 2, "names still collide: #{names.inspect}")
+  names.sort.join(", ")
+end
+
+check "read points kept" do
+  alice_id = manifest.dig("users", "alice", "id")
+  membership = ChannelMembership.find_by!(channel_id: manifest.dig("channels", "town_square"), user_id: alice_id)
+  expect!(membership.last_read_at.iso8601(6) == manifest.dig("read_points", "alice_town_square_last_read_at"), "channel read point moved to #{membership.last_read_at.iso8601(6)}")
+  participation = ThreadParticipation.find_by!(root_message_id: manifest.dig("thread", "root_id"), user_id: alice_id)
+  expect!(participation.last_read_at.iso8601(6) == manifest.dig("read_points", "alice_thread_last_read_at"), "thread read point moved")
+  nil
+end
+
+alice = Client.new
+check "member logs in over HTTP" do
+  alice.log_in(manifest.dig("users", "alice", "email"))
+  current = alice.json("/api/v1/users/current")
+  email = current["email"] || current.dig("user", "email")
+  expect!(email == manifest.dig("users", "alice", "email"), "users/current is #{email.inspect}")
+  nil
+end
+
+check "API lists the channels" do
+  ids = alice.json("/api/v1/channels").fetch("channels").map { |c| c["id"] }
+  wanted = manifest.fetch("channels").values_at("town_square", "design", "secret")
+  expect!((wanted - ids).empty?, "missing channel ids #{wanted - ids} in #{ids}")
+  "#{ids.size} channels"
+end
+
+check "API lists the DM and group DM" do
+  ids = alice.json("/api/v1/channels/direct_messages").fetch("channels").map { |c| c["id"] }
+  wanted = manifest.fetch("channels").values_at("dm", "group_dm")
+  expect!((wanted - ids).empty?, "missing DM ids #{wanted - ids} in #{ids}")
+  nil
+end
+
+check "API returns the thread replies" do
+  thread = manifest.fetch("thread")
+  body = alice.json("/api/v1/channels/#{thread["channel_id"]}/messages/#{thread["root_id"]}/thread")
+  ids = body.fetch("replies").map { |m| m["id"] }
+  expect!(ids.sort == thread["reply_ids"].sort, "replies #{ids} instead of #{thread["reply_ids"]}")
+  reactions = Reaction.where(message_id: thread["root_id"]).count
+  expect!(reactions == manifest["reactions_on_root"], "#{reactions} reactions on the root instead of #{manifest["reactions_on_root"]}")
+  "#{ids.size} replies"
+end
+
+manifest.fetch("files").each do |file|
+  check "#{file["filename"]} downloads with the same bytes" do
+    message = alice.json("/api/v1/channels/#{file["channel_id"]}/messages").fetch("messages").find { |m| m["id"] == file["message_id"] }
+    expect!(message, "message #{file["message_id"]} is not in the channel's messages")
+    path = JSON.generate(message)[%r{/uploads/#{Regexp.escape(file["blob_key"])}}]
+    expect!(path, "message JSON has no /uploads/ link to #{file["blob_key"]}")
+    response = alice.get(path)
+    expect!(response.code == "200", "GET #{path} answered #{response.code}")
+    digest = Digest::SHA256.hexdigest(response.body)
+    expect!(digest == file["sha256"], "got #{response.body.bytesize} bytes with another SHA-256")
+    "#{response.body.bytesize} bytes"
+  end
+end
+
+check "files stay private to their channels" do
+  bob = Client.new
+  bob.log_in(manifest.dig("users", "bob", "email"))
+  manifest.fetch("files").each do |file|
+    response = bob.get("/uploads/#{file["blob_key"]}", follow: false)
+    expect!(response.code == "404", "a non-member got #{response.code} for #{file["filename"]}")
+  end
+  nil
+end
+
+check "push subscription kept" do
+  endpoint = manifest["push_endpoint"]
+  alice_id = manifest.dig("users", "alice", "id")
+  if endpoint
+    expect!(PushSubscription.exists?(user_id: alice_id, endpoint: endpoint), "subscription gone")
+    nil
+  else
+    # Not in the old release: subscribe now, which needs the new table
+    response, body = alice.post_json("/api/v1/push_subscriptions", push_subscription: {
+      endpoint: "https://push.example.test/after-upgrade", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" }
+    })
+    expect!(response.code == "201", "subscribing answered #{response.code}: #{body}")
+    "not in the old release; subscribed after the upgrade"
+  end
+end
+
+check "two-factor user logs in with password and code" do
+  email = manifest.fetch("two_factor_user")
+  user = User.find_by!(email: email)
+  detail = nil
+  unless manifest["features"].include?("two_factor")
+    # Not in the old release: turn it on through the API, as Settings does
+    setup = Client.new
+    setup.log_in(email)
+    response, body = setup.post_json("/api/v1/users/current/two_factor/setup", {})
+    expect!(response.code == "200", "setup answered #{response.code}: #{body}")
+    response, body = setup.post_json("/api/v1/users/current/two_factor",
+      otp_code: ROTP::TOTP.new(body.fetch("secret")).now, current_password: PASSWORD)
+    expect!(response.code == "200", "turning it on answered #{response.code}: #{body}")
+    detail = "not in the old release; turned on after the upgrade"
+  end
+  user.reload
+  expect!(user.two_factor_enabled?, "two-factor sign-in is off for #{email}")
+  Client.new.log_in(email, otp_secret: user.otp_secret)
+  detail
+end
+
+exit(@failures.zero? ? 0 : 1)
