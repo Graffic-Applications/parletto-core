@@ -80,6 +80,9 @@ class SlackImport
     rescue Zip::EntrySizeError
       # An entry holds more than its header claims
       raise too_big
+    rescue Zip::EntryNameError
+      # rubyzip refuses absolute names itself
+      raise outside(nil)
     rescue Zip::Error, Zlib::Error, EOFError
       raise damaged
     end
@@ -90,11 +93,13 @@ class SlackImport
       raise Error, "#{@path} holds more than #{MAX_ENTRIES} files, more than any Slack export." if entries.size > MAX_ENTRIES
 
       unsafe = entries.find { |entry| !safe_name?(entry.name) || entry.symlink? }
-      if unsafe
-        raise Error, "#{@path} is not a Slack export: it holds #{unsafe.name.inspect}, which would be written outside " \
-                     "the folder it is unzipped to. Nothing was imported."
-      end
+      raise outside(unsafe.name) if unsafe
       raise too_big if entries.sum(&:size) > @max_bytes
+    end
+
+    def outside(name)
+      Error.new("#{@path} is not a Slack export: it holds #{name ? name.inspect : "a file"}, which would be written " \
+                "outside the folder it is unzipped to. Nothing was imported.")
     end
 
     def safe_name?(name)
