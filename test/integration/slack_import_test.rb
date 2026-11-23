@@ -173,6 +173,20 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal import.summary, result.summary.lines.drop(1).join
   end
 
+  test "a dry run's transaction lets go of each write's records, so its memory doesn't grow with the export" do
+    held = []
+    importer = SlackImport.new(organization: @organization, path: EXPORT, dry_run: true)
+    importer.define_singleton_method(:write) do |&block|
+      super(&block)
+      held << ActiveRecord::Base.connection.current_transaction.records.to_a.size
+    end
+    importer.run
+
+    assert_operator held.size, :>, 1
+    assert_equal [ 0 ], held.uniq, "records the savepoints handed to the dry run's transaction"
+    assert_includes importer.summary, "Messages: 15 imported (3 of them thread replies), 0 already imported"
+  end
+
   test "with SQLite a dry run writes to a copy of the database, so it keeps nobody from writing" do
     skip "PostgreSQL lets others write during the dry run's transaction" unless ActiveRecord::Base.connection.adapter_name == "SQLite"
 
