@@ -38,11 +38,16 @@ class SavedMessagesSystemTest < ApplicationSystemTestCase
 
     assert_selector "#messages [data-message-id='#{@messages.last.id}'][data-link-highlight]", text: "History line 59"
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @messages.last.id)
-    # The link loads only the ten messages before this one, which don't fill
-    # the list, so it then loads the page before them (lines 29-48). Until
-    # that lands, the sentinel and "Loading older messages..." push the
-    # message down by more than half its height, and a hover aimed at it ends
-    # up on the message above, whose menu then shows instead
+    # The link loads only the ten messages before this one. Whether they fill
+    # the list depends on row and window height, and only if they don't does
+    # the list load the page before them (lines 29-48) by itself. Scroll to
+    # the top so it always does, once the list has placed the linked message
+    # and shows the sentinel. Until that page lands, the sentinel and
+    # "Loading older messages..." push the message down by more than half its
+    # height, and a hover aimed at it ends up on the message above, whose menu
+    # then shows instead
+    assert_selector "#messages [data-testid='older-messages-sentinel']"
+    execute_script("document.getElementById('messages').scrollTop = 0")
     assert_selector "#messages [data-message-id='#{@messages[29].id}']", text: "History line 29"
     assert_no_text "Loading older messages..."
 
