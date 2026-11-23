@@ -4,7 +4,10 @@
 # also serves it on UPGRADE_TEST_URL:
 #
 #   UPGRADE_TEST_MANIFEST=/tmp/x/manifest.json UPGRADE_TEST_URL=http://127.0.0.1:4123 \
-#     bin/rails runner /path/to/script/upgrade_test_check.rb
+#     UPGRADE_TEST_FROM=v0.1.2 bin/rails runner /path/to/script/upgrade_test_check.rb
+#
+# UPGRADE_TEST_FROM (the release seeded) is optional: from v0.1.1 or v0.1.2 it
+# also checks the migration count UPGRADING.md and CHANGELOG.md give.
 #
 # Prints one line per check (PASS/FAIL) and exits non-zero if any failed.
 
@@ -128,6 +131,33 @@ check "no pending migrations (parletto:doctor)" do
   line.strip.squeeze(" ")
 end
 
+check "every migration in db/migrate applied" do
+  files = Dir[Rails.root.join("db/migrate/*.rb")].map { |path| File.basename(path)[/\A\d+/] }
+  applied = connection.select_values("SELECT version FROM schema_migrations").map(&:to_s)
+  missing = files - applied
+  expect!(missing.empty?, "not applied: #{missing.sort.join(", ")}")
+  expect!(applied.include?("20261119213000") && connection.column_exists?(:organization_invitations, :emailed),
+    "20261119213000 add_emailed_to_organization_invitations is not in")
+  ran = (files - manifest.fetch("migrations", files)).size
+  "#{files.size} migrations, #{ran} ran in this upgrade, newest #{files.max}"
+end
+
+# The count that UPGRADING.md and CHANGELOG.md give for v0.1.2 -> v0.1.3
+# (v0.1.1 has the same migrations as v0.1.2)
+check "UPGRADING.md and CHANGELOG.md give the right migration count" do
+  next "not upgrading from v0.1.1 or v0.1.2" unless %w[v0.1.1 v0.1.2].include?(ENV["UPGRADE_TEST_FROM"])
+
+  files = Dir[Rails.root.join("db/migrate/*.rb")].map { |path| File.basename(path)[/\A\d+/] }
+  ran = (files - manifest.fetch("migrations")).size
+  documented = {
+    "UPGRADING.md" => File.read(Rails.root.join("UPGRADING.md"))[/It has (\d+) new migrations/, 1],
+    "CHANGELOG.md" => File.read(Rails.root.join("CHANGELOG.md"))[/(\d+) migrations run on the first boot/, 1]
+  }
+  wrong = documented.reject { |_, count| count.to_i == ran }
+  expect!(wrong.empty?, "#{ran} migrations ran, but #{wrong.map { |file, count| "#{file} says #{count.inspect}" }.join(" and ")}")
+  "#{ran}"
+end
+
 check "duplicate channel name renamed, not lost" do
   next "the old release already refused them" unless manifest["features"].include?("duplicate_channel_names")
 
@@ -191,6 +221,50 @@ manifest.fetch("files").each do |file|
     expect!(digest == file["sha256"], "got #{response.body.bytesize} bytes with another SHA-256")
     "#{response.body.bytesize} bytes"
   end
+end
+
+check "pending invitation kept, emailed unknown (members page: Invited)" do
+  invitation = manifest.fetch("invitation")
+  emailed = connection.select_value(
+    "SELECT emailed FROM organization_invitations WHERE id = #{Integer(invitation["id"])}"
+  )
+  expect!(emailed.nil?, "organization_invitations.emailed is #{emailed.inspect} on the upgraded row, not NULL")
+  olive = Client.new
+  olive.log_in(manifest.dig("users", "olive", "email"))
+  body = olive.json("/api/v1/organizations/#{manifest.fetch("organization_id")}/members")
+  json = body.fetch("pending_invitations").find { |i| i["id"] == invitation["id"] }
+  expect!(json, "invitation #{invitation["id"]} is not in pending_invitations")
+  expect!(json["email"] == invitation["email"], "email is #{json["email"].inspect}")
+  # OrganizationSettingsMembersPage says "Invited <date>" for null, "Sent" for true
+  expect!(json.key?("emailed") && json["emailed"].nil?, "emailed is #{json.fetch("emailed", "missing").inspect}, not null")
+  "emailed: null"
+end
+
+check "page's bundles, stylesheets, service worker and manifest load" do
+  html = alice.get("/").body
+  paths = html.scan(%r{(?:src|href)="(/(?:vite/)?assets/[^"?]+)}).flatten.uniq
+  bundles = paths.select { |path| path.start_with?("/vite/assets/") && path.end_with?(".js") }
+  expect!(bundles.any?, "the page references no /vite/assets/*.js bundle: #{paths.inspect}")
+  expect!(paths.any? { |path| path.end_with?(".css") }, "the page references no stylesheet: #{paths.inspect}")
+  types = { ".js" => %r{\A(text|application)/javascript}, ".css" => %r{\Atext/css} }
+  paths.each do |path|
+    response = alice.get(path, follow: false)
+    expect!(response.code == "200", "GET #{path} answered #{response.code}")
+    wanted = types[File.extname(path)]
+    expect!(wanted.nil? || response["content-type"].to_s.match?(wanted), "#{path} is #{response["content-type"]}")
+    expect!(response.body.bytesize.positive?, "#{path} is empty")
+  end
+  worker = alice.get("/service-worker.js", follow: false)
+  expect!(worker.code == "200" && worker["content-type"].to_s.match?(types[".js"]),
+    "service worker answered #{worker.code} #{worker["content-type"]}")
+  manifest_response = alice.get("/site.webmanifest", follow: false)
+  expect!(manifest_response.code == "200", "manifest answered #{manifest_response.code}")
+  icons = JSON.parse(manifest_response.body).fetch("icons")
+  icons.map { |icon| icon["src"] }.uniq.each do |src|
+    code = alice.get(src, follow: false).code
+    expect!(code == "200", "manifest icon #{src} answered #{code}")
+  end
+  "#{paths.size} assets, bundle #{bundles.find { |path| path.include?("react") } || bundles.first}"
 end
 
 check "files stay private to their channels" do

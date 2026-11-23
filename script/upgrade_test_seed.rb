@@ -160,6 +160,9 @@ if defined?(SavedMessage) && has_table.call("saved_messages")
   SavedMessage.create!(user: alice, message: root)
   features << "saved_messages"
 end
+# A pending invitation: whether its email went out is recorded from v0.1.3
+# on, so the upgraded row has none and the members page says "Invited"
+invitation = OrganizationInvitation.create!(organization: organization, invited_by: olive, email: "ivy@upgrade.test")
 push_endpoint = "https://push.example.test/upgrade-test/#{SecureRandom.hex(8)}"
 if defined?(PushSubscription) && has_table.call("push_subscriptions")
   PushSubscription.create!(user: alice, endpoint: push_endpoint, p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
@@ -184,9 +187,11 @@ manifest = {
   thread: { channel_id: town_square.id, root_id: root.id, reply_ids: replies.map(&:id) },
   reactions_on_root: root.reactions.count,
   files: files,
+  invitation: { id: invitation.id, email: invitation.email },
   read_points: { alice_town_square_last_read_at: alice_town.reload.last_read_at.iso8601(6),
                  alice_thread_last_read_at: participation.reload.last_read_at.iso8601(6) },
   push_endpoint: features.include?("push_subscriptions") ? push_endpoint : nil,
+  migrations: connection.select_values("SELECT version FROM schema_migrations").map(&:to_s).sort,
   counts: counts
 }
 File.write(manifest_path, JSON.pretty_generate(manifest))
