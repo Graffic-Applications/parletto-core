@@ -28,28 +28,38 @@ module Authentication
     def find_session_by_cookie
       return nil unless cookies.signed[:session_id]
 
-      session = Session.find_by(id: cookies.signed[:session_id])
-      return nil unless session
+      user_session = Session.find_by(id: cookies.signed[:session_id])
+      return nil unless user_session
 
       # Check if session is expired
-      if session.expired?
+      if user_session.expired?
         # Clean up expired session
-        session.destroy
+        user_session.destroy
         cookies.delete(:session_id)
+        # The sign-in page says why, whichever way the browser gets there
+        session[:session_expired] = true
         return nil
       end
 
       # Update last seen timestamp (throttled to avoid excessive writes)
-      session.touch_last_seen!
-      session.user.touch_last_active!
+      user_session.touch_last_seen!
+      user_session.user.touch_last_active!
 
-      session
+      user_session
+    end
+
+    SESSION_EXPIRED_NOTICE = "You were signed out after #{Session::SESSION_EXPIRY_DURATION.inspect} " \
+      "without using Parletto. Log in again."
+
+    # The 30-day notice if this browser's session just expired, once
+    def session_expired_notice
+      SESSION_EXPIRED_NOTICE if session.delete(:session_expired)
     end
 
     def request_authentication
       session[:return_to_after_authenticating] = request.url
       respond_to do |format|
-        format.html { redirect_to new_session_path }
+        format.html { redirect_to new_session_path, notice: session_expired_notice }
         format.json { render json: { success: false, errors: [ "Please log in to access this page." ] }, status: :unauthorized }
       end
     end
@@ -84,9 +94,10 @@ module Authentication
         user_agent: request.user_agent,
         ip_address: request.remote_ip,
         last_seen_at: Time.current
-      ).tap do |session|
-        Current.session = session
-        cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
+      ).tap do |user_session|
+        session.delete(:session_expired)
+        Current.session = user_session
+        cookies.signed.permanent[:session_id] = { value: user_session.id, httponly: true, same_site: :lax }
       end
     end
 
