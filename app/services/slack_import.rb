@@ -539,10 +539,19 @@ class SlackImport
   def write(&block)
     ActiveRecord::Base.transaction(requires_new: true, &block)
     @committed = channel_tallies
-    return if @dry_run
+    return forget_dry_run_records if @dry_run
 
     @saved = true
     sleep(@batch_pause) if @batch_pause.positive?
+  end
+
+  # A savepoint hands what it saved to the transaction around it, for that
+  # one's commit or rollback callbacks, so a dry run's transaction kept every
+  # message and rich text until the end: 1.8 GB at 50,000 messages
+  # (PCORE-516). It is rolled back whole, by the database, and nothing uses
+  # those records afterwards, so they are let go after each write.
+  def forget_dry_run_records
+    ActiveRecord::Base.connection.current_transaction.records&.clear
   end
 
   def monotonic_now
