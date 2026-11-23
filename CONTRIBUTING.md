@@ -139,7 +139,7 @@ SYSTEM=1 bin/ci-pg                           # also bin/rails test:system and th
 bin/ci-pg test/models/message_test.rb        # selected files or directories
 ```
 
-The script leaves the Gemfile, Gemfile.lock and db/schema.rb alone. It installs `pg` into a scratch bundle in `tmp/ci-pg` (a Gemfile that evaluates the real one, used through `BUNDLE_GEMFILE`). It starts `postgres:16` in a `--rm` container with its data in a tmpfs, on the first free port from 55432. It points `DATABASE_URL` at it, runs `db:create db:migrate` with the schema dump going to `tmp/ci-pg/schema.rb`, and stops the container on exit (`KEEP=1` leaves it running). The usual parallel workers apply. The URL sets `gssencmode=disable` because on macOS libpq otherwise segfaults in the forked workers.
+The script leaves db/schema.rb alone. It starts `postgres:16` in a `--rm` container with its data in a tmpfs, on the first free port from 55432. It points `DATABASE_URL` at it, runs `db:create db:migrate` with the schema dump going to `tmp/ci-pg/schema.rb`, and stops the container on exit (`KEEP=1` leaves it running). The usual parallel workers apply. The URL sets `gssencmode=disable` because on macOS libpq otherwise segfaults in the forked workers.
 
 ### Database Migrations
 

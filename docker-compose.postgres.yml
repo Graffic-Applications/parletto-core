@@ -1,0 +1,36 @@
+# Run Parletto's main database on PostgreSQL instead of SQLite. Turn it on by
+# adding these two lines to .env (Compose, bin/backup and bin/restore read them):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
+#   POSTGRES_PASSWORD=<openssl rand -hex 32>
+# then `docker compose up -d --build`. See "Use PostgreSQL" in README.md.
+#
+# Only the main database (people, channels, messages) moves to PostgreSQL. The
+# cache, job queue and WebSocket databases and uploads on local disk stay in the
+# parletto_storage volume, so keep that volume and back up both.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: parletto
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env, see docker-compose.postgres.yml}
+      POSTGRES_DB: parletto_production
+    volumes:
+      - parletto_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "parletto", "-d", "parletto_production"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Use hex for the password (openssl rand -hex 32): characters such as @, /
+      # or # would need URL-encoding here.
+      DATABASE_URL: postgres://parletto:${POSTGRES_PASSWORD}@db:5432/parletto_production
+
+volumes:
+  parletto_postgres:

@@ -1,0 +1,49 @@
+- generic [ref=e2]:
+  - region "Notifications alt+T"
+  - status [ref=e3]
+  - alert [ref=e4]
+  - generic [ref=e6]:
+    - complementary [ref=e7]:
+      - link "Parletto" [ref=e8] [cursor=pointer]:
+        - /url: /login
+      - generic [ref=e10]:
+        - paragraph [ref=e11]: Where your team’s conversations live.
+        - list [ref=e12]:
+          - listitem [ref=e13]:
+            - generic [ref=e18]:
+              - paragraph [ref=e19]: Channels for every topic
+              - paragraph [ref=e20]: Keep conversations organized by team, project or interest.
+          - listitem [ref=e21]:
+            - generic [ref=e26]:
+              - paragraph [ref=e27]: Threads and direct messages
+              - paragraph [ref=e28]: Reply in context or talk one-on-one without the noise.
+          - listitem [ref=e29]:
+            - generic [ref=e34]:
+              - paragraph [ref=e35]: Mentions that reach you
+              - paragraph [ref=e36]: Get notified when someone needs you, and only then.
+      - paragraph [ref=e37]: © 2026 Parletto
+    - main [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - heading "Set up Parletto" [level=1] [ref=e41]
+          - paragraph [ref=e42]: Create the admin account and your team's workspace.
+        - generic [ref=e44]:
+          - generic [ref=e45]:
+            - generic [ref=e46]: Workspace name*
+            - textbox "Workspace name*" [ref=e47]:
+              - /placeholder: Your team or company
+          - generic [ref=e48]:
+            - generic [ref=e49]: Full Name*
+            - textbox "Full Name*" [ref=e50]:
+              - /placeholder: Enter your name
+          - generic [ref=e51]:
+            - generic [ref=e52]: Email*
+            - textbox "Email*" [ref=e53]
+          - generic [ref=e54]:
+            - generic [ref=e55]:
+              - generic [ref=e56]: Password*
+              - textbox "Password*" [ref=e57]
+            - generic [ref=e58]:
+              - generic [ref=e59]: Confirm Password*
+              - textbox "Confirm Password*" [ref=e60]
+          - button "Create admin and workspace" [ref=e61] [cursor=pointer]
