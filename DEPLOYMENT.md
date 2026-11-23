@@ -26,7 +26,7 @@ This guide is from `main`. Sections marked **Since v0.1.3** describe features th
 
 For how many people and messages one server holds, what slows down first and what to do then, see [docs/sizing.md](docs/sizing.md).
 
-Redis, PostgreSQL and a separate web server are not needed. SQLite holds everything: app data, cache (Solid Cache), the job queue (Solid Queue) and WebSocket pub/sub (Solid Cable).
+Redis, PostgreSQL and a separate web server are not needed. SQLite holds everything: app data, cache (Solid Cache), the job queue (Solid Queue) and WebSocket pub/sub (Solid Cable). Since v0.1.3, app data can live in PostgreSQL instead, with `docker-compose.postgres.yml` or a `DATABASE_URL` (see [Use PostgreSQL](README.md#use-postgresql)). The other three stay in SQLite.
 
 ## How the production container works
 
@@ -218,7 +218,7 @@ docker exec parletto rm /rails/storage/backup-$STAMP.sqlite3
 
 These commands use the container name `parletto` from the README's `docker run` setup. Without `mkdir`, the copy fails with `no such directory`. The last command removes the copy from the volume, so old backups don't pile up there. In a clone of this repository, `backups/` is in `.gitignore` and `.dockerignore`, so it stays out of commits and image builds.
 
-Under Docker Compose, run `bin/backup` instead, from the directory with `docker-compose.yml`. It backs up every database and the uploads in one go, and `bin/restore` puts a backup back. The README's [Back up and restore](README.md#back-up-and-restore) section covers both and a nightly cron line.
+Under Docker Compose, run `bin/backup` instead, from the directory with `docker-compose.yml`. It backs up every database and the uploads in one go (with [PostgreSQL](README.md#use-postgresql), a `pg_dump` of the main database from the `db` service), and `bin/restore` puts a backup back. The README's [Back up and restore](README.md#back-up-and-restore) section covers both and a nightly cron line.
 
 The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup (`bin/backup` copies them all anyway). Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server.
 

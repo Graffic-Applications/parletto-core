@@ -12,7 +12,7 @@
 #               Only directories and archives named like a backup are deleted.
 #   BACKUP_DIR=/mnt/backups bin/backup    write somewhere other than ./backups
 #
-# Nightly from cron:  0 3 * * * cd /srv/parletto && bin/backup --keep 30
+# Nightly from cron:  0 3 * * * cd /srv/parletto && mkdir -p backups && bin/backup --keep 30 >> backups/cron.log 2>&1
 set -euo pipefail
 
 usage() { echo "Usage: bin/backup [--archive] [--keep N]" >&2; exit 2; }
