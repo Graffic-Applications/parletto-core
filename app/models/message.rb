@@ -28,6 +28,15 @@ class Message < ApplicationRecord
   has_many :forwards, class_name: "Message", foreign_key: :forwarded_message_id,
     inverse_of: :forwarded_message, dependent: :nullify
 
+  # "message" is one someone wrote. "system_join" is the line posted when
+  # someone joins a channel (JoinMessages): it counts as no unread, mention
+  # or notification, isn't searched, and takes no replies, reactions, pins,
+  # saves or forwards. Not to be confused with the channel's kind (dm and so on).
+  MESSAGE_KIND = "message".freeze
+  SYSTEM_JOIN_KIND = "system_join".freeze
+  KINDS = [ MESSAGE_KIND, SYSTEM_JOIN_KIND ].freeze
+  validates :kind, inclusion: { in: KINDS }
+
   validate :content_presence_and_length
   validate :attachments_finished_uploading
 
@@ -97,6 +106,8 @@ class Message < ApplicationRecord
 
   scope :recent, -> { order(created_at: :desc) }
   scope :not_deleted, -> { where(deleted_at: nil) }
+  # Messages people wrote, without the system lines (kind above)
+  scope :written, -> { where(kind: MESSAGE_KIND) }
   # What a channel's main timeline shows: root messages, and replies sent
   # with "Also send to #channel"
   scope :in_channel_timeline, -> { where(thread_root_id: nil).or(where(also_in_channel: true)) }
@@ -357,7 +368,7 @@ class Message < ApplicationRecord
     per_channel = limit.present? && author_prefix.blank? && !has_link
     indexed = text.length >= 3 && !((narrowed || per_channel) && common_term?(text))
     merged = per_channel && !indexed && channel_ids.size > 1
-    results = not_deleted.order(created_at: :desc, id: :desc)
+    results = not_deleted.written.order(created_at: :desc, id: :desc)
     if text.present?
       # PostgreSQL keeps statistics on lower(plain_text) for its index, so with
       # the term as a literal (newest_per_channel's to_sql) it judges each
@@ -423,7 +434,8 @@ class Message < ApplicationRecord
   # last_message_at per message; ImportSupport#mark_read settles both once
   attr_accessor :imported
 
-  after_create_commit :update_channel_last_message_at, unless: :imported
+  # A system line doesn't move the channel up the sidebar
+  after_create_commit :update_channel_last_message_at, unless: -> { imported || system? }
   # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
 
   def root?
@@ -437,6 +449,11 @@ class Message < ApplicationRecord
 
   def deleted?
     deleted_at.present?
+  end
+
+  # A line the app posted, such as "Bo joined #General", not one someone wrote
+  def system?
+    kind != MESSAGE_KIND
   end
 
   def forward?

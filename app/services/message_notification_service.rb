@@ -38,6 +38,8 @@ class MessageNotificationService
   # counts are read before anything is sent: Solid Cable's writer thread
   # starts on the first broadcast, and a query after that waits on it.
   def broadcast
+    return broadcast_system_message if message.system?
+
     message.channel.broadcast_recipients.find_in_batches do |users|
       members = users.select { |user| user.id != sender&.id && channel_memberships.key?(user.id) }
       unread_counts = members.empty? ? {} : User.unread_counts_payloads(members)
@@ -59,6 +61,16 @@ class MessageNotificationService
 
         broadcast_notification_for_user(user)
       end
+    end
+  end
+
+  # A system line ("Bo joined #General") goes to everyone, the joiner too,
+  # as its own type: the client appends it to the open channel but counts
+  # no unread, shows no desktop notification and sends no unread_counts
+  def broadcast_system_message
+    payload = { type: "system_message", **message_fields.except(:message_html), message: present_for(nil) }
+    message.channel.broadcast_recipients.find_in_batches do |users|
+      NotificationBroadcaster.deliver_to_users(users: users, payload: payload)
     end
   end
 

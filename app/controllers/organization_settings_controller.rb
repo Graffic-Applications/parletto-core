@@ -387,7 +387,7 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def organization_params
-    params.require(:organization).permit(:name, :description, :require_two_factor)
+    params.require(:organization).permit(:name, :description, :require_two_factor, :join_messages_enabled)
   end
 
   def invitation_params

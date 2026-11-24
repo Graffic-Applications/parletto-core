@@ -3,7 +3,8 @@ module UnreadTracker
 
   included do
     # A reply also sent to the channel counts there once, here
-    after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?, unless: :imported
+    # A system line ("Bo joined #General") counts for nobody
+    after_create_commit :increment_channel_unread_counts, if: :in_channel_timeline?, unless: -> { imported || system? }
     after_create_commit :increment_thread_unread_counts, if: -> { thread_root_id.present? }, unless: :imported
   end
 

@@ -25,7 +25,8 @@ module Api
       # POST with message_id, which may be a thread reply
       def create
         message = @channel.messages.find(params[:message_id])
-        return not_found if message.deleted?
+        # Nor can a join line be pinned
+        return not_found if message.deleted? || message.system?
 
         pin = Pin.find_or_create_by!(message: message) do |new_pin|
           new_pin.channel = @channel

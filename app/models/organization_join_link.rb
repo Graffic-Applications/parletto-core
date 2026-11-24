@@ -88,7 +88,8 @@ class OrganizationJoinLink < ApplicationRecord
   end
 
   # Adds the user to the organization as a member (the General channel comes
-  # with the membership, as for an accepted invitation). Returns :joined,
+  # with the membership, as for an accepted invitation), posting "Bo joined
+  # #General" in each channel they came into (JoinMessages). Returns :joined,
   # :already_member, or false when the link can no longer be used. A member
   # opening the link again does not use it up.
   def join!(user)
@@ -104,8 +105,10 @@ class OrganizationJoinLink < ApplicationRecord
         target: user, metadata: { via: "link" })
     end
     reload
+    return false unless user.member_of?(organization)
 
-    user.member_of?(organization) ? :joined : false
+    JoinMessages.post_organization_join(user: user, organization: organization)
+    :joined
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
     # Joined at the same moment through another request
     user.member_of?(organization) ? :already_member : false

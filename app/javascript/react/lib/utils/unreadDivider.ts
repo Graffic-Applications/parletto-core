@@ -1,4 +1,5 @@
 import { Message } from "../../types";
+import { isSystemMessage } from "./messageKind";
 
 // Older pages loaded on open to reach the first unread message; beyond
 // that the divider goes at the top of the loaded history as "New messages above"
@@ -29,7 +30,11 @@ export const findFirstUnread = (
   if (hasMore && isNew(messages[0])) return { kind: "older" };
 
   const first = messages.find(
-    (message) => isNew(message) && message.user_id !== currentUserId
+    (message) =>
+      isNew(message) &&
+      message.user_id !== currentUserId &&
+      // A join line counts as no unread
+      !isSystemMessage(message)
   );
   return first ? { kind: "found", messageId: first.id } : { kind: "none" };
 };

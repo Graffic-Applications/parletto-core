@@ -81,7 +81,8 @@ module Api
       def unread_messages(memberships)
         return [] if memberships.empty?
 
-        ranked = Message.not_deleted
+        # A join line counts for nobody, so it isn't listed either
+        ranked = Message.not_deleted.written
           .where(after_read_points(memberships))
           .where("messages.thread_root_id IS NULL OR messages.also_in_channel = TRUE OR #{THREAD_REPLY_COUNTED}", user_id: current_user.id)
           # Their own messages never count, but a webhook's posts do (UnreadTracker)

@@ -371,7 +371,9 @@ class OrganizationImport
 
     author = user_for(entry["user_id"])
     created_at = time(entry["created_at"]) || Time.current
-    message = channel.messages.new(user: author, thread_root: root, content: html, import_ref: ref,
+    # A join line stays one; exports from before kind was recorded have none
+    kind = Message::KINDS.include?(entry["kind"]) && root.nil? ? entry["kind"] : Message::MESSAGE_KIND
+    message = channel.messages.new(user: author, thread_root: root, content: html, import_ref: ref, kind: kind,
                                    created_at: created_at, updated_at: created_at, edited_at: time(entry["edited_at"]))
     unless message.save
       @skipped["messages Parletto can't store (#{message.errors.full_messages.to_sentence})"] += 1

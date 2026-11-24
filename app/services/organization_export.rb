@@ -165,6 +165,8 @@ class OrganizationExport
         created_at: message.created_at,
         edited_at: message.edited_at,
         plain_text: message.plain_text,
+        # "message", or "system_join" for a "Bo joined #General" line
+        kind: message.kind,
         thread_parent_id: message.thread_root_id,
         reactions: reactions_for(message),
         pin: message.pin && { pinned_by_id: message.pin.pinned_by_id, pinned_at: message.pin.created_at },

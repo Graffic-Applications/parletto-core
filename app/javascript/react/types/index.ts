@@ -64,6 +64,8 @@ export interface Organization {
   has_welcome_message?: boolean;
   // Members must turn on two-factor sign-in to use it
   require_two_factor?: boolean;
+  // Joining a channel posts "Bo joined #General" in it
+  join_messages_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -98,8 +100,13 @@ export interface Channel {
   }>;
 }
 
+export type MessageKind = "message" | "system_join";
+
 export interface Message {
   id: number;
+  // "system_join" for the "Bo joined #General" line posted when someone
+  // joins a channel (isSystemMessage)
+  kind?: MessageKind;
   content: string;
   // Null for a message posted by an incoming webhook
   user_id: number | null;

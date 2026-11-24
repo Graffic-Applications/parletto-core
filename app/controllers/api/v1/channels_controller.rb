@@ -229,6 +229,7 @@ module Api
               user_id if add_member(channel, user_id)
             end
             broadcast_new_channel_to(channel, User.where(id: added_user_ids, bot: false))
+            post_join_messages(channel, added_user_ids)
           end
 
           render json: {
@@ -273,6 +274,7 @@ module Api
         if params[:member_ids].present?
           added_user_ids = addable_member_ids(params[:member_ids]).select { |user_id| add_member(@channel, user_id) }
           broadcast_new_channel_to(@channel, User.where(id: added_user_ids, bot: false))
+          post_join_messages(@channel, added_user_ids)
         end
 
         if attributes.present?
@@ -344,6 +346,7 @@ module Api
         # The joining tab refreshes its own sidebar; this reaches the user's
         # other tabs. A bot has none: it reads the channel from its event feed.
         broadcast_new_channel_to(@channel, [ current_user ]) if membership.previously_new_record? && !current_bot
+        JoinMessages.post(user: current_user, channels: [ @channel ]) if membership.previously_new_record?
         render json: { success: true, redirect_url: channel_path(@channel) }
       end
 
@@ -591,6 +594,13 @@ module Api
           AuditEvent.record_channel_membership!("channel_member_added", channel: channel, actor: current_user, user: membership.user)
           true
         end
+      end
+
+      # "Bo joined #design" for each person Add people put in +channel+, in
+      # the order they were picked. Bots get none (JoinMessages).
+      def post_join_messages(channel, user_ids)
+        users = User.where(id: user_ids, bot: false).index_by(&:id)
+        user_ids.each { |user_id| JoinMessages.post(user: users[user_id], channels: [ channel ]) if users[user_id] }
       end
 
       # The audit log keeps the name the channel had at the time.
