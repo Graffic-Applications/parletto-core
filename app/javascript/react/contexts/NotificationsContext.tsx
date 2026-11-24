@@ -215,7 +215,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "thread_reply" ||
         data.type === "channel_reply" ||
         data.type === "thread_unread_counts" ||
-        data.type === "message_reminder"
+        data.type === "message_reminder" ||
+        // "Bo joined #General": the open channel appends it, nothing counts it
+        data.type === "system_message" ||
+        // Someone joined: the Members page refetches
+        data.type === "members_changed"
       ) {
         // Forward to all subscribers
         notifySubscribers(data);

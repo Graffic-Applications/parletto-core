@@ -61,6 +61,8 @@ class OrganizationInvitation < ApplicationRecord
       # Mark invitation as accepted
       update!(accepted_at: Time.current)
     end
+    # "Bo joined #General" in each channel they came into
+    JoinMessages.post_organization_join(user: user, organization: organization)
 
     true
   end

@@ -65,6 +65,21 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     User.find_by!(email: "ana@self-hosted.example")
   end
 
+  test "a join line exports with its kind and comes back as one (PCORE-528)" do
+    line = JoinMessages.post(user: @ana, channels: [ @general ]).sole
+    write_export do |export|
+      assert_equal "system_join", export["messages"].find { |m| m["id"] == line.id }["kind"]
+      assert_equal %w[message], export["messages"].reject { |m| m["id"] == line.id }.map { |m| m["kind"] }.uniq
+      export
+    end
+
+    import
+
+    imported = target_channel("General").messages.find_by!(plain_text: "Ana Source joined #General")
+    assert imported.system?
+    assert_equal 0, target_channel("General").messages.where.not(id: imported.id).where(kind: "system_join").count
+  end
+
   test "channels, members, roles, messages, a thread, a reaction and a pin come across" do
     result = nil
     # Ana, and the "Parletto import" placeholder that records the audit event

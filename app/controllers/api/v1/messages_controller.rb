@@ -119,6 +119,7 @@ module Api
 
         # A deleted message is gone for editing, even for its author
         return not_found if message.deleted?
+        return refuse_system_message if message.system?
 
         result = MessageEditService.update(
           message: message,
@@ -193,6 +194,7 @@ module Api
 
         # A deleted message can't be reacted to, and its reactions stay as they were
         return not_found if message.deleted?
+        return refuse_system_message if message.system?
 
         emoji = params[:emoji]
         if emoji.blank?
@@ -340,6 +342,7 @@ module Api
 
         # A deleted root can't take new replies; its existing replies stay readable
         return not_found if root_message.deleted?
+        return refuse_system_message if root_message.system?
 
         files = message_files
         return render_file_errors(files) if files.is_a?(String)
@@ -551,6 +554,11 @@ module Api
 
       # An edit replaces the content, so leaving it out (or sending a list or
       # an object, which permit drops) is blank content, not a no-op 200
+      # A join line ("Bo joined #General") takes no edits, reactions or replies
+      def refuse_system_message
+        render json: { errors: [ "This message can't be changed or replied to." ] }, status: :unprocessable_entity
+      end
+
       def message_edit_params
         message_params.with_defaults(content: "")
       end

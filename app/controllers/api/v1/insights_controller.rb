@@ -58,7 +58,8 @@ module Api
             sql("COUNT(DISTINCT CASE WHEN messages.created_at >= ? AND organization_memberships.id IS NOT NULL THEN messages.user_id END)", since[days])
           ]
         end
-        row = Message.not_deleted
+        # A join line is nobody's activity
+        row = Message.not_deleted.written
           .joins(:channel).merge(Channel.not_deleted.where(organization_id: current_organization.id))
           .joins("LEFT JOIN organization_memberships ON organization_memberships.user_id = messages.user_id " \
                  "AND organization_memberships.organization_id = channels.organization_id")

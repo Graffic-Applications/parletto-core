@@ -42,7 +42,8 @@ module Api
       end
 
       def set_message
-        @message = Message.not_deleted
+        # A join line can't be saved, forwarded or remembered
+        @message = Message.not_deleted.written
           .where(channel_id: member_channels.select(:id))
           .find(params[:message_id])
       end
