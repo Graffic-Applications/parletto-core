@@ -35,6 +35,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 - A Docker Compose install with `TLS_DOMAIN` set is healthy again. Its healthcheck went through Thruster, which answers a plain-HTTP request for `localhost` with 421, so `docker compose ps` said `unhealthy` forever and `bin/restore` and `docker compose up --wait` exited 1 after doing their work. The healthcheck in `docker-compose.yml` now asks Puma on port 3000 directly. If you overrode the healthcheck in `docker-compose.override.yml` to work around this, you can delete the override.
 - On a phone, back from a thread goes back to where you opened it: the Threads page (on the same rows), Your Mentions, Saved, Unreads or the channel. It went to the channel every time. The header's back button, Android's back button and the browser's back gesture now agree. Back from a thread opened from a link or a notification still goes to its channel.
 
+### Security
+
+- The image runs on Ruby 3.4.13, which fixes CVE-2026-132825, a remote code execution vulnerability in Ruby's Regexp and String in 3.4.7. Pulling the new image is enough; no configuration change is needed. Brakeman 8.1.1, which checks for it, is in the CI gate.
+
 ## [0.1.3] - TBD (tag pending)
 
 Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 58 migrations run on the first boot.

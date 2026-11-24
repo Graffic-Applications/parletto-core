@@ -32,7 +32,7 @@ This repository, parletto-core, is the open-source app. Parletto Pro is the host
 
 | Part | What it uses |
 | --- | --- |
-| Back end | Ruby 3.4.7, Rails 8.1 |
+| Back end | Ruby 3.4.13, Rails 8.1 |
 | Front end | React 19 + TypeScript single-page app, bundled by Vite ([vite_rails](https://vite-ruby.netlify.app/)), styled with Tailwind CSS |
 | Server-rendered views | ERB is used only for the page shell that boots React (`app/views/layouts/react.html.erb`) and for emails |
 | Rich text | Trix and Action Text |
@@ -46,14 +46,14 @@ The app started out with Hotwire/Stimulus views. Those Stimulus controllers have
 
 ### Prerequisites
 
-- **Ruby 3.4.7** (the version in `.ruby-version`, used by CI and the Docker image, and the recommended local version). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/). With rbenv, run `rbenv install 3.4.7`, which compiles Ruby from source (see the Debian/Ubuntu packages below). With mise, run `mise settings add idiomatic_version_file_enable_tools ruby` once, then `mise install` in the clone. mise does not read `.ruby-version` until you turn that setting on, and `mise use ruby@3.4.7` writes an untracked `mise.toml` into the clone. A newer Ruby, such as Homebrew's current `ruby` (4.0.x), also works for local development: `bundle install` succeeds with the committed `Gemfile.lock`, and `bin/rails test` passes on Ruby 4.0.7.
+- **Ruby 3.4.13** (the version in `.ruby-version`, used by CI and the Docker image, and the recommended local version). Install it with a version manager such as [rbenv](https://github.com/rbenv/rbenv), [mise](https://mise.jdx.dev/) or [asdf](https://asdf-vm.com/). With rbenv, run `rbenv install 3.4.13`, which compiles Ruby from source (see the Debian/Ubuntu packages below). With mise, run `mise settings add idiomatic_version_file_enable_tools ruby` once, then `mise install` in the clone. mise does not read `.ruby-version` until you turn that setting on, and `mise use ruby@3.4.13` writes an untracked `mise.toml` into the clone. A newer Ruby, such as Homebrew's current `ruby` (4.0.x), also works for local development: `bundle install` succeeds with the committed `Gemfile.lock`, and `bin/rails test` passes on Ruby 4.0.7.
   - The `sqlite3` and `nokogiri` gems install precompiled when your platform is listed under `PLATFORMS` in `Gemfile.lock`. If `bundle install` asks you to add your platform, or asks for pkg-config because it is compiling a gem from source, run `bundle lock --add-platform <platform>` (`ruby -e 'puts Gem::Platform.local'` prints it) and include the lockfile change in your pull request.
 - **Node.js 20.19+ or 22.12+** with npm (Vite 8 requires `^20.19.0 || >=22.12.0`; CI uses Node 20 and the Docker image installs Debian's Node 20.19). Below Node 22.18, `npm ci` prints `EBADENGINE` warnings for the `@babel/*` 8 packages, which only Jest uses. They are harmless, and `npm test` passes on Node 20. Use Node 22.18+ or 24.11+ for a clean install. Debian 12 and Ubuntu 24.04 package Node 18, which is too old, so install Node with a version manager (for example `mise use --global node@22`) or from [NodeSource](https://github.com/nodesource/distributions) on those releases. Debian 13's packaged Node 20.19 works.
 - **SQLite 3** (preinstalled on macOS and most Linux distributions)
 - **libvips**, which Active Storage uses to read image uploads (avatars, organization icons, attachments) and which some tests need: `brew install vips` on macOS
 - **Git**
 
-On Debian/Ubuntu you also need build tools for native gems, libvips and time zone data: `sudo apt-get install build-essential libyaml-dev libsqlite3-dev pkg-config libvips tzdata`. To compile Ruby with rbenv or asdf, also install `libssl-dev zlib1g-dev libffi-dev`. Without them, `rbenv install 3.4.7` stops with `zlib.h: No such file or directory`.
+On Debian/Ubuntu you also need build tools for native gems, libvips and time zone data: `sudo apt-get install build-essential libyaml-dev libsqlite3-dev pkg-config libvips tzdata`. To compile Ruby with rbenv or asdf, also install `libssl-dev zlib1g-dev libffi-dev`. Without them, `rbenv install 3.4.13` stops with `zlib.h: No such file or directory`.
 
 ### Set up and start
 
