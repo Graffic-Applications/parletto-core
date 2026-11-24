@@ -221,10 +221,13 @@ class Channel < ApplicationRecord
   # in General, which everyone stays in, a DM or an archived channel, and
   # never by a guest or a bot.
   def members_removable_by?(user)
-    return false if user.nil? || user.bot? || user.guest_of?(organization)
-    return false if dm? || general? || archived?
+    return false if user.nil? || user.bot? || dm? || general? || archived?
 
-    user.owner_of?(organization) || created_by_id == user.id
+    # One query for both the guest and the owner check
+    membership = user.organization_membership_for(organization)
+    return false if membership.nil? || membership.guest?
+
+    membership.owner? || created_by_id == user.id
   end
 
   # Same as editing, except General keeps its name (see general_name_unchanged)
