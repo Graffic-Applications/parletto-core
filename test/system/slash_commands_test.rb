@@ -40,7 +40,9 @@ class SlashCommandsTest < ApplicationSystemTestCase
 
     assert_selector "[data-testid=channel-topic]", text: "Shipping on Friday"
     assert_equal "Shipping on Friday", @channel.reload.description
-    assert_equal 0, @channel.messages.count
+    # Only the "set the channel description" line (PCORE-531)
+    assert_equal 0, @channel.messages.written.count
+    assert_equal [ Message::SYSTEM_DESCRIPTION_KIND ], @channel.messages.pluck(:kind)
     assert_equal "", editor.text
   end
 end

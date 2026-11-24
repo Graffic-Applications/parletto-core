@@ -39,13 +39,17 @@ class RenameChannelTest < ApplicationSystemTestCase
       click_button "Rename"
     end
 
+    # The old name stays only in the rename line (PCORE-531)
+    rename_line = "renamed the channel from #release-planning to #launch-planning"
     assert_no_selector "[role=dialog]"
     assert_text "launch-planning"
-    assert_no_text "release-planning"
+    assert_selector "[data-system-message='system_rename']", text: rename_line
+    assert_no_text(/release-planning(?! to #launch-planning)/)
 
     using_session(:bruno) do
       assert_text "launch-planning"
-      assert_no_text "release-planning"
+      assert_selector "[data-system-message='system_rename']", text: rename_line
+      assert_no_text(/release-planning(?! to #launch-planning)/)
     end
     assert_equal "launch-planning", @channel.reload.name
   end
