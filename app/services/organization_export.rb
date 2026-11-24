@@ -59,6 +59,9 @@ class OrganizationExport
       user = membership.user
       { id: user.id, name: user.name, email: user.email, time_zone: user.time_zone,
         title: user.title, pronouns: user.pronouns, role: membership.role, joined_at: membership.created_at,
+        notification_schedule_days: user.notification_schedule_days,
+        notification_schedule_start_minute: user.notification_schedule_start_minute,
+        notification_schedule_end_minute: user.notification_schedule_end_minute,
         # Whether it is on, never the secret or recovery codes
         two_factor_enabled: user.two_factor_enabled? }
     end

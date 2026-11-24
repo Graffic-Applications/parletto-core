@@ -102,12 +102,38 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
   test "pausing and resuming notifications is broadcast on the user's notifications stream" do
     paused_until = 1.hour.from_now.change(usec: 0)
-    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: paused_until.iso8601 }) do
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: paused_until.iso8601, schedule_closes_at: nil }) do
       patch "/api/v1/users/current", params: { notifications_paused_until: paused_until.iso8601 }, as: :json
     end
-    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: nil }) do
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: nil, schedule_closes_at: nil }) do
       patch "/api/v1/users/current", params: { notifications_paused_until: nil }, as: :json
     end
+  end
+
+  test "the notification schedule is saved, returned and pauses notifications outside it" do
+    @user.update!(time_zone: "Europe/Berlin")
+    berlin = ActiveSupport::TimeZone["Europe/Berlin"]
+    travel_to berlin.local(2026, 11, 28, 10, 0) do # a Saturday
+      patch "/api/v1/users/current", params: { notification_schedule_days: User::SCHEDULE_WEEKDAYS,
+        notification_schedule_start_minute: 9 * 60, notification_schedule_end_minute: 18 * 60 }, as: :json
+
+      assert_response :success
+      user = response.parsed_body["user"]
+      assert_equal [ User::SCHEDULE_WEEKDAYS, 540, 1080 ],
+        user.values_at("notification_schedule_days", "notification_schedule_start_minute", "notification_schedule_end_minute")
+      assert_equal berlin.local(2026, 11, 30, 9, 0).iso8601, user["notifications_paused_until"]
+      assert_nil user["notification_schedule_closes_at"]
+    end
+
+    travel_to berlin.local(2026, 11, 30, 12, 0) do
+      get "/api/v1/users/current", as: :json
+      assert_nil response.parsed_body.dig("user", "notifications_paused_until")
+      assert_equal berlin.local(2026, 11, 30, 18, 0).iso8601, response.parsed_body.dig("user", "notification_schedule_closes_at")
+    end
+
+    patch "/api/v1/users/current", params: { notification_schedule_days: 0 }, as: :json
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Notification schedule days must include at least one day"
   end
 
   test "a status without an expiry has none, and its text is at most 100 characters" do

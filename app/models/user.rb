@@ -97,7 +97,24 @@ class User < ApplicationRecord
   validates :title, length: { maximum: TITLE_MAX }
   validates :pronouns, length: { maximum: PRONOUNS_MAX }
 
-  after_update_commit :broadcast_notifications_paused, if: :saved_change_to_notifications_paused_until?
+  # Notification schedule, as in Slack: pushes and the away email
+  # only inside a weekly window, in the user's time zone (UTC until one is
+  # saved; organizations have none). The days are a bitmask, Monday bit 0 to
+  # Sunday bit 6; the minutes count from local midnight, so the wall clock
+  # holds across DST. A window ending before it starts runs overnight and
+  # belongs to the day it starts on: on weekdays only, Friday 22:00–08:00
+  # still allows Saturday 07:00. The defaults are every day, all day.
+  SCHEDULE_EVERY_DAY = 0b1111111
+  SCHEDULE_WEEKDAYS = 0b0011111
+  MINUTES_PER_DAY = 1440
+  validates :notification_schedule_days, numericality: { only_integer: true, in: 1..SCHEDULE_EVERY_DAY, message: "must include at least one day" }
+  validates :notification_schedule_start_minute, numericality: { only_integer: true, in: 0...MINUTES_PER_DAY }
+  validates :notification_schedule_end_minute, numericality: { only_integer: true, in: 1..MINUTES_PER_DAY }
+  validate :notification_schedule_window_not_empty
+
+  NOTIFICATIONS_PAUSED_ATTRIBUTES = %w[notifications_paused_until notification_schedule_days
+    notification_schedule_start_minute notification_schedule_end_minute time_zone].freeze
+  after_update_commit :broadcast_notifications_paused, if: -> { saved_changes.keys.intersect?(NOTIFICATIONS_PAUSED_ATTRIBUTES) }
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
   after_update_commit :broadcast_custom_status, if: -> { saved_change_to_status_emoji? || saved_change_to_status_text? || saved_change_to_status_expires_at? }
@@ -155,10 +172,56 @@ class User < ApplicationRecord
     find_signed(token, purpose: :away_digest_unsubscribe)
   end
 
-  # Pause notifications: no browser notifications until this time.
-  # Like custom_status, nothing clears the column; a past time reads as nil.
-  def notifications_paused_until_active
-    notifications_paused_until if notifications_paused_until&.future?
+  # Pause notifications: no browser notifications, pushes or away email
+  # until this time. The later of the manual pause and, when that falls
+  # outside the notification schedule, the window's next start; nil when
+  # neither holds them back at +now+. Like custom_status, nothing clears the
+  # column; a past time reads as nil.
+  def notifications_paused_until_active(now = Time.current)
+    manual = notifications_paused_until if notifications_paused_until && notifications_paused_until > now
+    from = manual || now
+    return manual if notifications_allowed_at?(from)
+
+    next_notification_window_start(from)
+  end
+
+  # Whether +time+ falls inside the notification schedule. The manual pause
+  # is notifications_paused_until_active's.
+  def notifications_allowed_at?(time = Time.current)
+    return true if notification_schedule_always?
+
+    local = time.in_time_zone(notification_time_zone)
+    minute = local.hour * 60 + local.min
+    date = local.to_date
+    start_minute = notification_schedule_start_minute
+    end_minute = notification_schedule_end_minute
+    if start_minute < end_minute
+      notification_schedule_day?(date) && minute >= start_minute && minute < end_minute
+    else
+      (notification_schedule_day?(date) && minute >= start_minute) ||
+        (notification_schedule_day?(date - 1) && minute < end_minute)
+    end
+  end
+
+  # When the window +now+ is in ends, so the client can ask again then; nil
+  # when paused or the schedule is every day, all day. With back-to-back
+  # all-day windows this is a midnight that changes nothing.
+  def notification_schedule_closes_at(now = Time.current)
+    return if notification_schedule_always? || notifications_paused_until_active(now)
+
+    zone = notification_time_zone
+    local = now.in_time_zone(zone)
+    date = local.to_date
+    start_minute = notification_schedule_start_minute
+    if start_minute > notification_schedule_end_minute && local.hour * 60 + local.min >= start_minute
+      date += 1
+    end
+    notification_schedule_time(zone, date, notification_schedule_end_minute)
+  end
+
+  def notification_schedule_always?
+    notification_schedule_days == SCHEDULE_EVERY_DAY && notification_schedule_start_minute.zero? &&
+      notification_schedule_end_minute == MINUTES_PER_DAY
   end
 
   # Organizations that would be left without an owner but still have other
@@ -443,11 +506,49 @@ class User < ApplicationRecord
     Presence.status_changed(self)
   end
 
+  def notification_schedule_window_not_empty
+    return unless notification_schedule_start_minute == notification_schedule_end_minute
+
+    errors.add(:notification_schedule_end_minute, "must differ from the start")
+  end
+
+  def notification_time_zone
+    (time_zone && ActiveSupport::TimeZone[time_zone]) || ActiveSupport::TimeZone["UTC"]
+  end
+
+  # Monday is bit 0
+  def notification_schedule_day?(date)
+    notification_schedule_days[(date.wday - 1) % 7] == 1
+  end
+
+  # +minute+ after midnight on +date+ by the wall clock, in +zone+. A time
+  # the DST switch skips comes out an hour later.
+  def notification_schedule_time(zone, date, minute)
+    date += minute / MINUTES_PER_DAY
+    minute %= MINUTES_PER_DAY
+    zone.local(date.year, date.month, date.day, minute / 60, minute % 60)
+  end
+
+  # The first window start after +time+, which is outside the schedule
+  def next_notification_window_start(time)
+    zone = notification_time_zone
+    date = time.in_time_zone(zone).to_date
+    (0..7).each do |offset|
+      day = date + offset
+      next unless notification_schedule_day?(day)
+
+      start = notification_schedule_time(zone, day, notification_schedule_start_minute)
+      return start if start > time
+    end
+    nil
+  end
+
   # Other open tabs and devices stop or resume notifications at once
   def broadcast_notifications_paused
     NotificationsChannel.broadcast_to(self, {
       type: "notifications_paused",
-      paused_until: notifications_paused_until_active&.iso8601
+      paused_until: notifications_paused_until_active&.iso8601,
+      schedule_closes_at: notification_schedule_closes_at&.iso8601
     })
   end
 end

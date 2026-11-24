@@ -1,10 +1,12 @@
 require "test_helper"
+require "test_helpers/notification_schedule_test_helper"
 
 # The away email (AwayDigest): who gets one, with what, and how often.
 # Messages go through MessageCreationService, as from the API, an hour before
 # the job runs; Ana has been away for two.
 class AwayDigestJobTest < ActiveSupport::TestCase
   include ActionMailer::TestHelper
+  include NotificationScheduleTestHelper
 
   setup do
     @created_objects = []
@@ -187,6 +189,19 @@ class AwayDigestJobTest < ActiveSupport::TestCase
     run_job
 
     assert_empty emails_to(@ana)
+  end
+
+  test "outside the notification schedule none is sent; once it opens, it is" do
+    schedule_notifications(@ana, now_inside: false)
+    travel_to(1.hour.ago) { post("<div>#{chip('@Ana Member')} ping</div>") }
+
+    run_job
+    assert_empty emails_to(@ana)
+    assert_nil membership(@ana).away_digest_sent_at
+
+    schedule_notifications(@ana, now_inside: true)
+    run_job
+    assert_equal 1, emails_to(@ana).size
   end
 
   test "nothing is sent without SMTP" do

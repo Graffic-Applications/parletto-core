@@ -59,7 +59,7 @@ class UserDataExportTest < ActionDispatch::IntegrationTest
 
   test "the profile holds the member's own settings and keywords" do
     @member.update!(title: "Backend engineer", pronouns: "she/her", time_zone: "Europe/Berlin",
-      status_emoji: "🌴", status_text: "On holiday")
+      status_emoji: "🌴", status_text: "On holiday", notification_schedule_days: User::SCHEDULE_WEEKDAYS)
     @member.notification_keywords.create!(keyword: "deploy")
     @member.channel_memberships.find_by!(channel: @shared).update!(notification_level: "mentions")
 
@@ -71,6 +71,8 @@ class UserDataExportTest < ActionDispatch::IntegrationTest
     assert_equal "Backend engineer", profile["title"]
     assert_equal "she/her", profile["pronouns"]
     assert_equal "Europe/Berlin", profile["time_zone"]
+    assert_equal [ User::SCHEDULE_WEEKDAYS, 0, 1440 ],
+      profile.values_at("notification_schedule_days", "notification_schedule_start_minute", "notification_schedule_end_minute")
     assert_equal({ "emoji" => "🌴", "text" => "On holiday", "expires_at" => nil }, profile["status"])
     assert_equal [ "deploy" ], profile["notification_keywords"]
 

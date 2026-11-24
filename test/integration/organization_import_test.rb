@@ -148,6 +148,36 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal "Founder", @owner.reload.title
   end
 
+  test "a created account gets the exported time zone and notification schedule; an existing one keeps its own" do
+    @ana.update!(time_zone: "Europe/Berlin", notification_schedule_days: User::SCHEDULE_WEEKDAYS,
+                 notification_schedule_start_minute: 22 * 60, notification_schedule_end_minute: 8 * 60)
+    @owner.update!(time_zone: "Asia/Tokyo")
+    write_export do |export|
+      owner = export["members"].find { |m| m["email"] == @owner.email }
+      owner["time_zone"] = "Europe/Paris"
+      owner["notification_schedule_days"] = 1
+      export
+    end
+
+    import
+
+    assert_equal [ "Europe/Berlin", User::SCHEDULE_WEEKDAYS, 22 * 60, 8 * 60 ],
+      new_ana.slice(:time_zone, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute).values
+    assert_equal [ "Asia/Tokyo", User::SCHEDULE_EVERY_DAY ], @owner.reload.slice(:time_zone, :notification_schedule_days).values
+  end
+
+  test "an exported schedule that isn't valid leaves the created account's defaults" do
+    write_export do |export|
+      ana = export["members"].find { |m| m["email"] == "ana@self-hosted.example" }
+      ana["notification_schedule_days"] = 0
+      export
+    end
+
+    import
+
+    assert new_ana.notification_schedule_always?
+  end
+
   test "an exported title or pronouns that are too long are cut, and blanks stay nil" do
     write_export do |export|
       ana = export["members"].find { |m| m["email"] == "ana@self-hosted.example" }

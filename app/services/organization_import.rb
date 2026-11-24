@@ -3,8 +3,9 @@
 # server. Run by the operator with `parletto:import:parletto`.
 #
 # Members are matched by email; missing ones get an account with the exported
-# name, title and pronouns and a random password; existing accounts keep
-# theirs. Exported owners join as members unless keep_owners is set, and both
+# name, title, pronouns, time zone and notification schedule and a random
+# password; existing accounts keep theirs. Exported owners join as members
+# unless keep_owners is set, and both
 # lists are in the summary. Guests join as guests. Someone who is already
 # a member keeps their role. Messages by people who are not in the export's
 # member list (deleted accounts, people who left) post as one "Parletto import"
@@ -174,11 +175,24 @@ class OrganizationImport
           @skipped["members with an invalid email or name (their messages are posted by #{PLACEHOLDER_NAME})"] += 1
           next
         end
+        import_notification_settings(user, member)
         @created_users << user
       end
       add_to_organization(user, member["role"])
       @users_by_export_id[member["id"]] = user
     end
+  end
+
+  # The time zone and notification schedule of an account the import
+  # created; one it doesn't know or can't save leaves the defaults
+  NOTIFICATION_SETTINGS = %w[time_zone notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute].freeze
+
+  def import_notification_settings(user, member)
+    settings = member.slice(*NOTIFICATION_SETTINGS).compact
+    return if settings.empty?
+
+    user.assign_attributes(settings)
+    user.save || user.restore_attributes(NOTIFICATION_SETTINGS)
   end
 
   def add_to_organization(user, exported_role)

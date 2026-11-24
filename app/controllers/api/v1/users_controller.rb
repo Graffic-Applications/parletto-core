@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until password password_confirmation]
+      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
       # The account itself, read by every page and edited in Settings → About Me
@@ -80,7 +80,7 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :password, :password_confirmation)
+        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation)
       end
 
       def user_json(user)
@@ -106,6 +106,13 @@ module Api
           status_expires_at: status&.dig(:expires_at),
           # An expired pause reads as none
           notifications_paused_until: user.notifications_paused_until_active&.iso8601,
+          # Notification schedule: days Monday bit 0, minutes from local
+          # midnight in time_zone. closes_at is when to ask again for the
+          # pause the window's end starts.
+          notification_schedule_days: user.notification_schedule_days,
+          notification_schedule_start_minute: user.notification_schedule_start_minute,
+          notification_schedule_end_minute: user.notification_schedule_end_minute,
+          notification_schedule_closes_at: user.notification_schedule_closes_at&.iso8601,
           # Highlighted in messages
           notification_keywords: user.notification_keywords.order(:keyword).pluck(:keyword),
           # Two-factor sign-in

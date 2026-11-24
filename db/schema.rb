@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_141600) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -533,6 +533,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_141600) do
     t.text "otp_recovery_code_digests"
     t.datetime "last_active_at"
     t.boolean "away_digest_enabled", default: true, null: false
+    t.integer "notification_schedule_days", default: 127, null: false
+    t.integer "notification_schedule_start_minute", default: 0, null: false
+    t.integer "notification_schedule_end_minute", default: 1440, null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

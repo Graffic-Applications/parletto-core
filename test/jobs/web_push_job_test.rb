@@ -1,6 +1,7 @@
 require "test_helper"
 require "minitest/mock"
 require "test_helpers/web_push_test_helper"
+require "test_helpers/notification_schedule_test_helper"
 
 # Who gets a Web Push for a new message. Messages go through
 # MessageCreationService and ThreadReplyService, as from the API, and the
@@ -9,6 +10,7 @@ class WebPushJobTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
   include MessagesHelper
   include WebPushTestHelper
+  include NotificationScheduleTestHelper
 
   setup do
     # Presence lives in the cache, which is a null store in tests
@@ -395,6 +397,14 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
 
     @ana.update!(notifications_paused_until: 1.minute.ago)
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+  end
+
+  test "a member gets no push outside their notification schedule, and does inside it" do
+    schedule_notifications(@ana, now_inside: false)
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    schedule_notifications(@ana, now_inside: true)
     assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
   end
 
