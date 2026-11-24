@@ -13,6 +13,9 @@ class ChannelUpdatePollFanoutTest < ActionDispatch::IntegrationTest
     @created_objects = []
     @user = create_user("cupf-me@example.com", "CUPF Owner")
     @organization = create_organization("CUPF Org")
+    # Only channel_updated here: the rename and description lines are
+    # ChannelEventMessagesTest's (PCORE-531)
+    @organization.update!(join_messages_enabled: false)
     @channel = create_channel("cupf")
     ChannelMembership.create!(user: @user, channel: @channel)
     4.times { |index| add_person(index, in_channel: index.even?) }

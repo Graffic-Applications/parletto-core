@@ -40,6 +40,26 @@ class JoinMessagesSystemTest < ApplicationSystemTestCase
     assert_equal 0, @general.channel_memberships.find_by!(user: @owner).reload.unread_count
   end
 
+  # PCORE-531: the other channel events arrive the same way
+  test "the owner sees Bo leave and the channel get renamed, live" do
+    bo = User.create!(name: "Bo", email: "bo-leave-messages@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
+    OrganizationMembership.create!(user: bo, organization: @organization, role: "member")
+    design = Channel.create!(name: "design", organization: @organization, created_by: @owner)
+    ChannelMembership.create!(user: @owner, channel: design)
+    ChannelMembership.create!(user: bo, channel: design).destroy!
+    log_in_as(@owner)
+    await_cable_subscription { visit "/organizations/#{@organization.id}/channels/#{design.id}" }
+    assert_selector "trix-editor"
+
+    ChannelEventMessages.left(user: bo, channel: design)
+    design.update!(name: "product")
+    ChannelEventMessages.updated(user: @owner, channel: design)
+
+    assert_selector "[data-system-message='system_leave']", text: "Bo left #design"
+    assert_selector "[data-system-message='system_rename']", text: "Olga Owner renamed the channel from #design to #product"
+    assert_no_css "[data-system-message] img"
+  end
+
   test "an accepted invitation leaves Pending on the Members page without a reload" do
     OrganizationInvitation.create!(organization: @organization, invited_by: @owner, email: "dan-join-messages@example.com")
     log_in_as(@owner)

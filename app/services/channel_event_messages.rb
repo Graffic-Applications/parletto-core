@@ -1,0 +1,52 @@
+# The other channel events Slack narrates, as system lines in the channel
+# in the actor's name (PCORE-531): "Ada left #general", "Ada renamed the
+# channel from #old to #new", "Ada set the channel description: …" and
+# "Ada archived this channel". Posted through JoinMessages.post_line, so
+# they follow the join line's rules: no unread, mention or notification,
+# never searched, no replies or reactions, and none when the organization's
+# join_messages_enabled is off, in a DM or by a bot.
+module ChannelEventMessages
+  module_function
+
+  # The longest description quoted in its line
+  DESCRIPTION_LIMIT = 200
+
+  # After +user+ left: the people still in it see the line
+  def left(user:, channel:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_LEAVE_KIND,
+      text: "#{user.name} left ##{channel.name}")
+  end
+
+  # After an update saved +channel+: a line for a new name and one for a
+  # new or cleared description, each only if it changed
+  def updated(user:, channel:)
+    lines = []
+    if channel.saved_change_to_name?
+      old_name, new_name = channel.saved_change_to_name
+      lines << JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_RENAME_KIND,
+        text: "#{user.name} renamed the channel from ##{old_name} to ##{new_name}")
+    end
+    if channel.saved_change_to_description?
+      lines << JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_DESCRIPTION_KIND,
+        text: description_text(user, channel.description))
+    end
+    lines.compact
+  end
+
+  # After archiving: the line goes in the channel that now takes no posts
+  def archived(user:, channel:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_ARCHIVE_KIND,
+      text: "#{user.name} archived this channel", archived: true)
+  end
+
+  def unarchived(user:, channel:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_UNARCHIVE_KIND,
+      text: "#{user.name} unarchived this channel")
+  end
+
+  def description_text(user, description)
+    return "#{user.name} removed the channel description" if description.blank?
+
+    "#{user.name} set the channel description: #{description.squish.truncate(DESCRIPTION_LIMIT, omission: "…")}"
+  end
+end

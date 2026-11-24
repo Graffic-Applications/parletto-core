@@ -29,12 +29,20 @@ class Message < ApplicationRecord
     inverse_of: :forwarded_message, dependent: :nullify
 
   # "message" is one someone wrote. "system_join" is the line posted when
-  # someone joins a channel (JoinMessages): it counts as no unread, mention
-  # or notification, isn't searched, and takes no replies, reactions, pins,
+  # someone joins a channel (JoinMessages), and the other system_ kinds
+  # narrate leaving, renaming, the description and archiving
+  # (ChannelEventMessages). A system line counts as no unread, mention or
+  # notification, isn't searched, and takes no replies, reactions, pins,
   # saves or forwards. Not to be confused with the channel's kind (dm and so on).
   MESSAGE_KIND = "message".freeze
   SYSTEM_JOIN_KIND = "system_join".freeze
-  KINDS = [ MESSAGE_KIND, SYSTEM_JOIN_KIND ].freeze
+  SYSTEM_LEAVE_KIND = "system_leave".freeze
+  SYSTEM_RENAME_KIND = "system_rename".freeze
+  SYSTEM_DESCRIPTION_KIND = "system_description".freeze
+  SYSTEM_ARCHIVE_KIND = "system_archive".freeze
+  SYSTEM_UNARCHIVE_KIND = "system_unarchive".freeze
+  KINDS = [ MESSAGE_KIND, SYSTEM_JOIN_KIND, SYSTEM_LEAVE_KIND, SYSTEM_RENAME_KIND,
+    SYSTEM_DESCRIPTION_KIND, SYSTEM_ARCHIVE_KIND, SYSTEM_UNARCHIVE_KIND ].freeze
   validates :kind, inclusion: { in: KINDS }
 
   validate :content_presence_and_length

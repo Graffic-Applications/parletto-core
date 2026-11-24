@@ -114,6 +114,38 @@ describe("system message", () => {
     ).toEqual(["Bo joined #General", "Cy joined #General"]);
   });
 
+  // PCORE-531: the other channel events render the same line, and a
+  // description stays plain text
+  it("renders a rename and a description line the same way", () => {
+    render(
+      <>
+        <Message
+          message={{ ...joinLine(12, "Bo renamed the channel from #old to #new"), kind: "system_rename" }}
+          currentUserId={1}
+        />
+        <Message
+          message={{
+            ...joinLine(13, "Bo set the channel description: **Ship** &lt;i&gt;it&lt;/i&gt;"),
+            kind: "system_description",
+          }}
+        />
+      </>
+    );
+
+    const lines = Array.from(container.querySelectorAll<HTMLElement>("[data-system-message]"));
+    expect(lines.map((line) => line.getAttribute("data-system-message"))).toEqual([
+      "system_rename",
+      "system_description",
+    ]);
+    expect(lines.map((line) => line.querySelector("span")?.textContent)).toEqual([
+      "Bo renamed the channel from #old to #new",
+      "Bo set the channel description: **Ship** <i>it</i>",
+    ]);
+    expect(container.querySelector("i")).toBeNull();
+    expect(container.querySelector("[data-testid='context-menu']")).toBeNull();
+    expect(isSystemMessage({ kind: "system_archive" })).toBe(true);
+  });
+
   it("renders nothing once deleted", () => {
     render(<Message message={{ ...joinLine(9, ""), deleted: true }} />);
 
