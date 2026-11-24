@@ -324,6 +324,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "messages": [
     {
       "id": 1,
+      "kind": "message",
       "content": "<div class=\"trix-content\">\n  <div>Hello everyone! Welcome to Parletto!</div>\n</div>",
       "user_id": 1,
       "channel_id": 1,
@@ -346,6 +347,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
+- `kind` is `"message"` for a message someone wrote and `"system_join"` for the line Parletto posts when someone joins a channel ("Bo joined #General"). `user` is the person who joined. A system line takes no replies, reactions, pins or edits (those answer 422 or 404). Search never finds it. The event feed includes it, so check `kind` before answering. Bots can't post one: `kind` in a request is ignored.
 - `reply_count` is how many replies a top-level message has, not counting deleted ones. `last_reply_id` is the id of the newest of them, or `null` when there are none. When every reply is deleted, they are `0` and `null`. A reply has `0` and `null`. Keep the `last_reply_id` you last saw and [read the thread](#read-a-thread) only when it changes. Every message a bot reads has both fields: here, in [the event feed](#polling-all-of-the-bots-channels-at-once), in [one message](#read-one-message) and in a thread's `root_message`. People's reads have no `last_reply_id`, and their `reply_count` still counts deleted replies.
 - `attachments` lists the files in the message, with a `download_path` for the bot's token (see [Attaching files](#attaching-files)).
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
