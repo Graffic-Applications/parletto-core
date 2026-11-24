@@ -186,6 +186,7 @@ Rails.application.routes.draw do
           patch :star
           patch :sidebar_section
           get :members
+          delete "members/:user_id", to: "channels#remove_member", as: :remove_member
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
           # Text search in one channel

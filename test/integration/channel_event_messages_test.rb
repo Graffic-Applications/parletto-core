@@ -10,7 +10,7 @@ class ChannelEventMessagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   EVENT_KINDS = [ Message::SYSTEM_LEAVE_KIND, Message::SYSTEM_RENAME_KIND, Message::SYSTEM_DESCRIPTION_KIND,
-    Message::SYSTEM_ARCHIVE_KIND, Message::SYSTEM_UNARCHIVE_KIND ].freeze
+    Message::SYSTEM_ARCHIVE_KIND, Message::SYSTEM_UNARCHIVE_KIND, Message::SYSTEM_REMOVE_KIND ].freeze
 
   setup do
     @created_objects = []

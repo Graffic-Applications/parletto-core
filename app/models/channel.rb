@@ -216,6 +216,17 @@ class Channel < ApplicationRecord
     can_be_edited_by?(user)
   end
 
+  # Who may remove someone else from the channel ("Remove from channel"):
+  # organization owners and the channel's creator, as for archiving. Not
+  # in General, which everyone stays in, a DM or an archived channel, and
+  # never by a guest or a bot.
+  def members_removable_by?(user)
+    return false if user.nil? || user.bot? || user.guest_of?(organization)
+    return false if dm? || general? || archived?
+
+    user.owner_of?(organization) || created_by_id == user.id
+  end
+
   # Same as editing, except General keeps its name (see general_name_unchanged)
   def can_be_renamed_by?(user)
     can_be_edited_by?(user) && !general?
