@@ -116,6 +116,21 @@ class BotEventsWaitTest < ActionDispatch::IntegrationTest
     assert_equal [], ids
   end
 
+  # In production the new message comes from another connection, which
+  # leaves this request's query cache stale
+  test "each re-check goes to the database, not the query cache" do
+    cached = []
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      cached << payload[:sql] if payload[:cached] && payload[:sql].include?("LIMIT")
+    end
+    with_fake_clock { get_events(wait: 3) }
+
+    assert_response :success
+    assert_equal [], cached
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+  end
+
   test "a bad wait is no wait, not an error" do
     [ "abc", "-5", "1.5", "" ].each do |value|
       with_fake_clock do |pauses|
