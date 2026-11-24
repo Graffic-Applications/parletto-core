@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { UserMinus, UserPlus } from "lucide-react";
+import { Search, UserMinus, UserPlus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,7 @@ import { GuestBadge } from "../ui/GuestBadge";
 import { BotBadge } from "../ui/BotBadge";
 import { CustomStatus } from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
+import { isMobileDevice } from "../../lib/utils/browser_detection";
 
 interface ChannelMembersDialogProps {
   isOpen: boolean;
@@ -107,6 +108,20 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
 
   const count = members.length + (user ? 1 : 0);
 
+  // "Find members": the loaded list, narrowed by name or email
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!isOpen) setQuery("");
+  }, [isOpen]);
+  const needle = query.trim().toLowerCase();
+  const matches = (person: { name: string; email?: string }) =>
+    person.name.toLowerCase().includes(needle) ||
+    !!person.email?.toLowerCase().includes(needle);
+  const showUser = !!user && (!needle || matches(user));
+  const shownMembers = needle ? members.filter(matches) : members;
+  const shownCount = shownMembers.length + (showUser ? 1 : 0);
+  const mobile = isMobileDevice();
+
   const removeMutation = useMutation({
     mutationFn: (userId: number) =>
       channelsService.removeMember(channelId, userId),
@@ -127,13 +142,17 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        // On phones the keyboard would cover the list, so nothing takes focus
+        onOpenAutoFocus={mobile ? (event) => event.preventDefault() : undefined}
+      >
         <DialogHeader>
           <DialogTitle>Members</DialogTitle>
           <DialogDescription>
             {isLoading
               ? "Loading members…"
-              : `${count} ${count === 1 ? "member" : "members"}`}
+              : `${needle ? `${shownCount} of ` : ""}${count} ${count === 1 ? "member" : "members"}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -144,35 +163,54 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
           </Button>
         )}
 
-        <ul
-          aria-label="Channel members"
-          className="max-h-80 overflow-y-auto divide-y divide-gray-100"
-        >
-          {user && (
-            <MemberRow
-              name={`${user.name} (you)`}
-              email={user.email}
-              online={isOnline(user.id)}
-              status={statusFor(user.id)}
-            />
-          )}
-          {members.map((member) => (
-            <MemberRow
-              key={member.id}
-              name={member.name}
-              email={member.email}
-              guest={member.guest}
-              bot={member.bot}
-              online={isOnline(member.id)}
-              status={statusFor(member.id)}
-              onRemove={
-                canRemoveMembers && member.id !== user?.id
-                  ? () => setRemoving({ id: member.id, name: member.name })
-                  : undefined
-              }
-            />
-          ))}
-        </ul>
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoFocus={!mobile}
+            placeholder="Find members"
+            aria-label="Find members"
+            className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        {needle && !isLoading && shownCount === 0 ? (
+          <p className="py-2 text-sm text-gray-500">
+            No one matches &quot;{query.trim()}&quot;
+          </p>
+        ) : (
+          <ul
+            aria-label="Channel members"
+            className="max-h-80 overflow-y-auto divide-y divide-gray-100"
+          >
+            {user && showUser && (
+              <MemberRow
+                name={`${user.name} (you)`}
+                email={user.email}
+                online={isOnline(user.id)}
+                status={statusFor(user.id)}
+              />
+            )}
+            {shownMembers.map((member) => (
+              <MemberRow
+                key={member.id}
+                name={member.name}
+                email={member.email}
+                guest={member.guest}
+                bot={member.bot}
+                online={isOnline(member.id)}
+                status={statusFor(member.id)}
+                onRemove={
+                  canRemoveMembers && member.id !== user?.id
+                    ? () => setRemoving({ id: member.id, name: member.name })
+                    : undefined
+                }
+              />
+            ))}
+          </ul>
+        )}
       </DialogContent>
       <ConfirmDialog
         isOpen={removing !== null}
