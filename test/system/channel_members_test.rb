@@ -29,7 +29,8 @@ class ChannelMembersTest < ApplicationSystemTestCase
 
   def add_carla_from_menu
     open_channel_actions
-    click_button "Add people"
+    # The empty channel's intro has an "Add people" button too
+    find(:xpath, "//button[normalize-space()='Add people'][not(ancestor::section[@aria-label='Channel intro'])]").click
     within("[role=dialog]") do
       fill_in placeholder: "Type a name…", with: "Carla"
       click_button "Carla Newcomer"
