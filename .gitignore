@@ -160,3 +160,6 @@ localhost-key.pem
 
 # Backups made by the README upgrade and backup steps (they hold user data).
 /backups/
+
+# Playwright MCP snapshots and console logs
+.playwright-mcp/
