@@ -153,7 +153,30 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 
 `docker-compose.postgres.yml` adds a `db` service running `postgres:16`, with its data in a second volume, `parletto_postgres` (`parletto-core_parletto_postgres` in a clone). It points the app at it with `DATABASE_URL`, and the app waits until PostgreSQL is ready. On the first start `db:prepare` creates the tables, as it does with SQLite. The cache, job queue and WebSocket databases stay in SQLite in the `parletto_storage` volume, and so do uploads on local disk, so keep both volumes. Every other step in this README works the same. `parletto:doctor` names `PostgreSQL 16.x` in its header and counts 3 SQLite databases, and `bin/backup` adds a `pg_dump` of the database as `production.pgdump` to each backup (see [Back up and restore](#back-up-and-restore)). Keep `COMPOSE_FILE` in `.env` rather than passing `-f` on the command line, because `bin/backup` and `bin/restore` read it from there. Use a hex password as above: characters such as `@`, `/` or `#` would have to be URL-encoded in `DATABASE_URL`.
 
-This is for a new install. Adding the lines to an install that already has data starts an empty PostgreSQL database: nothing is copied from SQLite. To move, [export each organization](docs/self-hosting.md#import-a-parletto-export) and import it on the new install. To use a PostgreSQL server you already run instead of the `db` service, leave `COMPOSE_FILE` out and set `DATABASE_URL=postgres://user:password@host:5432/parletto_production` in `.env`. The database must exist, or the user needs the right to create it. Back it up with that server's own tools, because `bin/backup` only dumps the `db` service.
+This is for a new install. Adding the lines to an install that already has data starts an empty PostgreSQL database: nothing is copied from SQLite. To bring the data along, follow [Move from SQLite to PostgreSQL](#move-from-sqlite-to-postgresql) instead. To use a PostgreSQL server you already run instead of the `db` service, leave `COMPOSE_FILE` out and set `DATABASE_URL=postgres://user:password@host:5432/parletto_production` in `.env`. The database must exist, or the user needs the right to create it. Back it up with that server's own tools, because `bin/backup` only dumps the `db` service.
+
+#### Move from SQLite to PostgreSQL
+
+**Since v0.1.3.** An install that started on SQLite can move its main database to PostgreSQL with everything in it: people and their sign-ins (two-factor included), organizations, channels, memberships, messages, threads, reactions, saved messages, pins, uploaded files' records, invitations and push subscriptions, with the same ids and timestamps. `bin/restore` can't do this, because a SQLite backup is a database file that PostgreSQL can't read, so the move is a command, `parletto:db:move_to_postgres`. Run these from the directory that holds `docker-compose.yml`:
+
+```bash
+docker compose up -d                       # 1. on SQLite, with the version you will run on PostgreSQL
+bin/backup                                 # 2. the way back, if you need one
+docker compose stop web                    # 3. nothing may write while it copies
+echo "COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml" >> .env
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> .env
+docker compose run --rm web bin/rails db:prepare parletto:db:move_to_postgres   # 4. copy
+docker compose up -d                       # 5. start on PostgreSQL
+docker compose exec web bin/rails parletto:doctor
+```
+
+1. Upgrade first if you are going to ([UPGRADING.md](UPGRADING.md)) and start the app once on SQLite, so the SQLite database has every migration of that version. The move refuses to copy between databases at different migrations.
+2. `bin/backup` copies the SQLite databases and the uploads, as in [Back up and restore](#back-up-and-restore).
+3. The two lines in `.env` are the ones from [Use PostgreSQL](#use-postgresql). With a PostgreSQL server you already run, set `DATABASE_URL` in `.env` instead.
+4. `docker compose run` starts the `db` service. `db:prepare` creates the tables in PostgreSQL, and `parletto:db:move_to_postgres` copies `storage/production.sqlite3` into them, table by table in one transaction. It prints each table's row count, sets every id sequence past the largest copied id so new rows don't collide, and counts the rows on both sides. If anything fails or a count differs, it rolls back, prints why, and PostgreSQL stays empty, so you can fix the cause and run the same command again. It only copies into an empty database: run it on one that already has rows and it stops and names them. `SQLITE_DATABASE=/rails/storage/other.sqlite3` copies a different file.
+5. The app now runs on PostgreSQL, and `parletto:doctor` names it in its header. Every new `bin/backup` dumps it as `production.pgdump`. Make one now.
+
+The move never changes the SQLite file. It stays in the `parletto_storage` volume, unused, next to the cache, job queue and WebSocket databases, which stay in SQLite, and the uploads, which don't move either. To go back, delete the two lines from `.env` and run `docker compose up -d`: the app is on SQLite again, as it was at the move, and anything written on PostgreSQL since is not there.
 
 #### Use the prebuilt image
 
