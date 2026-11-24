@@ -70,7 +70,7 @@ class MessageNotificationService
   def broadcast_system_message
     payload = { type: "system_message", **message_fields.except(:message_html), message: present_for(nil) }
     message.channel.broadcast_recipients.find_in_batches do |users|
-      NotificationBroadcaster.deliver_to_users(users: users, payload: payload)
+      users.each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
     end
   end
 

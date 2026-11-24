@@ -45,7 +45,7 @@ module JoinMessages
 
   # The Members page, owners only, refetches its list
   def broadcast_members_changed(organization)
-    NotificationBroadcaster.deliver_to_users(users: organization.owners,
-      payload: { type: "members_changed", organization_id: organization.id })
+    payload = { type: "members_changed", organization_id: organization.id }
+    organization.owners.find_each { |owner| NotificationBroadcaster.deliver(user: owner, payload: payload) }
   end
 end
