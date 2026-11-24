@@ -4,6 +4,10 @@
 
 The [README](../README.md#self-host-with-docker) covers installing, checking, upgrading and backing up a server. This page covers the rest.
 
+## Server health in the app
+
+Organization settings → **Server health** runs the checks of [`parletto:doctor`](../README.md#check-your-install) and lists them: a green, amber or red dot, the check's name and its message, and for a warning or failure a "How to fix" link to the docs section. The header shows the version and commit and when the checks ran, and "Run checks again" runs them again. Nothing changes and no email is sent. The latest release is asked from GitHub at most once an hour (after a failure, every 5 minutes), and "Run checks again" asks again; `PARLETTO_UPDATE_CHECK=0` and `PARLETTO_DOCTOR_OFFLINE=1` apply here too. A server's configuration is not for every organization owner on a shared server, so the page is there only for the owner of the server's only organization, or for anyone whose email is in `PARLETTO_SERVER_ADMINS` (comma-separated, any case, for example `PARLETTO_SERVER_ADMINS=ada@example.com`). Everyone else has no sidebar entry, and the page and `GET /api/v1/server_health` are a 404 for them. On a Docker Compose install a Last backup line says when `bin/backup` last ran, and WARNs after 2 days or when it never has. Backups made some other way, or by a `bin/backup` from before this version, don't count.
+
 ## Import a Parletto export
 
 To move an organization between servers, for example from app.parletto.com to your own, download its export as an owner (Settings → Details → "Download export (JSON)"), create the organization on the new server, copy the file there (with Docker, `docker compose cp parletto-acme-2026-10-28.json web:/tmp/`) and run:

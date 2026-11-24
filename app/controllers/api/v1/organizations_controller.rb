@@ -376,6 +376,8 @@ module Api
           require_two_factor: organization.require_two_factor,
           # "Bo joined #General" lines, on unless owners turn them off there
           join_messages_enabled: organization.join_messages_enabled,
+          # Settings → Server health, see ServerAdmin
+          server_admin: ServerAdmin.allowed?(current_user, organization),
           created_at: organization.created_at.iso8601,
           updated_at: organization.updated_at.iso8601
         }

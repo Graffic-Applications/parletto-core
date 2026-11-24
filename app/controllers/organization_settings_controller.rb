@@ -144,6 +144,16 @@ class OrganizationSettingsController < ApplicationController
     render html: "", layout: "react"
   end
 
+  # Server health: a 404 for anyone but a server admin, so the page isn't
+  # known to exist on a host with several organizations
+  def health
+    unless ServerAdmin.allowed?(current_user, @organization)
+      return render file: Rails.public_path.join("404.html"), layout: false, status: :not_found
+    end
+
+    render html: "", layout: "react"
+  end
+
   def default_channels
     render html: "", layout: "react"
   end

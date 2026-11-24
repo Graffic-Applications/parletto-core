@@ -81,6 +81,8 @@ Rails.application.routes.draw do
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
     # Owners: active members and message volume, read through /api/v1/insights
     get "settings/insights", to: "organization_settings#insights", as: "organization_settings_insights"
+    # Server admins (see ServerAdmin): parletto:doctor's checks, read through /api/v1/server_health
+    get "settings/health", to: "organization_settings#health", as: "organization_settings_health"
     # Any member: the page to leave the organization
     get "settings/membership", to: "organization_settings#index", as: "organization_settings_membership"
     post "settings/members/invite", to: "organization_settings#invite_member", as: "organization_settings_members_invite"
@@ -286,6 +288,8 @@ Rails.application.routes.draw do
       get "audit_events", to: "audit_events#index"
       # Active members, messages and busiest channels of the current organization, owners only
       get "insights", to: "insights#show"
+      # parletto:doctor's checks, server admins only (see ServerAdmin); ?refresh=1 asks GitHub again
+      get "server_health", to: "server_health#show"
       get "dashboard", to: "dashboard#show"
       delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
       delete "dashboard/welcome_message", to: "dashboard#dismiss_welcome_message"

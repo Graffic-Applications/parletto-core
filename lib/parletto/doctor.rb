@@ -55,14 +55,24 @@ module Parletto
     LATEST_RELEASE_URL = URI("https://api.github.com/repos/grafficmedia/parletto-core/releases/latest")
     UPDATE_CHECK_TIMEOUT = 3 # seconds
     RELEASE_TAG = /\Av?(\d+\.\d+\.\d+)\z/
+    # With a cache (the Server health page passes Rails.cache), how long the
+    # latest release, or why it could not be read, is kept before asking again
+    LATEST_RELEASE_CACHE_KEY = "parletto/doctor/latest_release".freeze
+    LATEST_RELEASE_TTL = 1.hour
+    LATEST_RELEASE_ERROR_TTL = 5.minutes
+    # bin/backup touches this file in the storage volume after each backup it
+    # completes; bin/backup runs on the host, so the app can't see backups/
+    BACKUP_MARKER = "storage/.last-backup".freeze
+    BACKUP_MAX_AGE = 2.days
 
     # Keeps the first character and the domain: c***@example.net
     EMAIL = /\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b/
 
-    def initialize(env: ENV, production: Rails.env.production?, now: Time.current)
+    def initialize(env: ENV, production: Rails.env.production?, now: Time.current, cache: nil)
       @env = env
       @production = production
       @now = now
+      @cache = cache
     end
 
     def redact?
@@ -70,7 +80,7 @@ module Parletto
     end
 
     def results
-      @results ||= %i[version credentials host mail push storage database jobs].flat_map do |check|
+      @results ||= %i[version credentials host mail push storage backup database jobs].flat_map do |check|
         Array(send(:"check_#{check}"))
       rescue StandardError => e
         result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
@@ -177,9 +187,28 @@ module Parletto
       result(:ok, "Version", "Could not check for a newer release (#{e.is_a?(UpdateCheckError) ? e.message : e.class}). See the releases page, https://github.com/grafficmedia/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.")
     end
 
+    # The tag of the latest release, kept in the cache when there is one. A
+    # failure is kept for a shorter time, so a private repository or no
+    # network doesn't cost a timeout on every page load.
+    def latest_release_tag
+      return fetch_latest_release_tag unless @cache
+
+      cached = @cache.read(LATEST_RELEASE_CACHE_KEY)
+      unless cached.is_a?(Hash)
+        cached = begin
+          { "tag" => fetch_latest_release_tag }
+        rescue StandardError => e
+          { "error" => e.is_a?(UpdateCheckError) ? e.message : e.class.name }
+        end
+        @cache.write(LATEST_RELEASE_CACHE_KEY, cached, expires_in: cached["tag"] ? LATEST_RELEASE_TTL : LATEST_RELEASE_ERROR_TTL)
+      end
+      raise UpdateCheckError, cached["error"] if cached["error"]
+      cached["tag"]
+    end
+
     # The tag of the latest release, such as "v0.1.2". Sends no data about
     # the install: one anonymous GET with a short timeout.
-    def latest_release_tag
+    def fetch_latest_release_tag
       response = Net::HTTP.start(LATEST_RELEASE_URL.host, LATEST_RELEASE_URL.port, use_ssl: true,
                                  open_timeout: UPDATE_CHECK_TIMEOUT, read_timeout: UPDATE_CHECK_TIMEOUT,
                                  ssl_timeout: UPDATE_CHECK_TIMEOUT) do |http|
@@ -375,6 +404,39 @@ module Parletto
         rescue StandardError => e
           result(:fail, "Bucket #{name}", "Could not reach bucket #{bucket} (#{e.class.name.demodulize}: #{e.message.presence || "no message"}): check the #{name} bucket, endpoint and keys in the credentials. Uploads fail until it works.")
         end
+      end
+    end
+
+    # Only Docker Compose installs back up with bin/backup, which leaves a
+    # marker in the storage volume. Never a FAIL: the app runs without backups.
+    def check_backup
+      return unless @env["PARLETTO_INSTALL"] == "compose"
+
+      fix = "Run bin/backup on the host, and nightly from cron, see README.md#back-up-and-restore."
+      marker = backup_marker_path
+      unless File.exist?(marker)
+        return result(:warn, "Last backup", "No backup made with bin/backup is on record (copies of bin/backup older than this version don't record one). #{fix}")
+      end
+
+      at = File.mtime(marker)
+      ago = age_in_words(@now - at)
+      if at < @now - BACKUP_MAX_AGE
+        result(:warn, "Last backup", "The last backup with bin/backup was #{ago} ago (#{at.utc.strftime("%Y-%m-%d %H:%M UTC")}). #{fix}")
+      else
+        result(:ok, "Last backup", "The last backup with bin/backup was #{ago} ago (#{at.utc.strftime("%Y-%m-%d %H:%M UTC")}).")
+      end
+    end
+
+    def backup_marker_path
+      Rails.root.join(BACKUP_MARKER).to_s
+    end
+
+    # "5 minutes", "3 hours", "4 days"
+    def age_in_words(seconds)
+      minutes = [ (seconds / 60).floor, 0 ].max
+      if minutes < 60 then "#{minutes} #{"minute".pluralize(minutes)}"
+      elsif minutes < 48 * 60 then "#{minutes / 60} #{"hour".pluralize(minutes / 60)}"
+      else "#{minutes / (24 * 60)} #{"day".pluralize(minutes / (24 * 60))}"
       end
     end
 
