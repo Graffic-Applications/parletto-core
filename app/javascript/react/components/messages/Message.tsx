@@ -21,6 +21,40 @@ import { renderCustomEmoji } from "../../lib/utils/customEmoji";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
+import { isSystemMessage } from "../../lib/utils/messageKind";
+
+// One string so it can be found in the built bundle
+export const SYSTEM_MESSAGE_MARKER = "data-system-message";
+
+// The text of a system line: the server escapes it, so this only drops the
+// rich-text wrapper around it
+const systemMessageText = (html: string): string => {
+  const element = document.createElement("div");
+  element.innerHTML = html;
+  return element.textContent?.trim() ?? "";
+};
+
+const SystemMessageLine: React.FC<{ message: MessageType; time: string }> = ({
+  message,
+  time,
+}) => {
+  const text = useMemo(() => systemMessageText(message.content), [message.content]);
+  return (
+    // Lined up with the text of the messages around it (p-4, a 36px avatar
+    // and a 12px gap)
+    <article
+      aria-label={`${text}, ${time}`}
+      className="pl-16 pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 min-w-0 break-words [overflow-wrap:anywhere]"
+      data-message-id={message.id}
+      {...{ [SYSTEM_MESSAGE_MARKER]: message.kind }}
+    >
+      <span>{text}</span>
+      <time className="text-xs text-gray-400" dateTime={message.created_at}>
+        {time}
+      </time>
+    </article>
+  );
+};
 
 interface MessageProps {
   message: MessageType;
@@ -161,6 +195,13 @@ export const Message: React.FC<MessageProps> = ({
       container.removeEventListener("click", handleImageClick);
     };
   }, [onImageClick, contentHtml]);
+
+  // "Bo joined #General": one muted line with its time, no avatar, actions
+  // or thread, so a run of joins stacks up compactly
+  if (isSystemMessage(message)) {
+    if (message.deleted) return null;
+    return <SystemMessageLine message={message} time={time} />;
+  }
 
   return (
     <>

@@ -11,6 +11,7 @@ import {
 import { organizationsService } from "../../lib/services/organizations";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useNotificationSubscription } from "../../contexts/NotificationsContext";
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
@@ -88,6 +89,16 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   useEffect(() => {
     fetchMembers();
   }, [organizationId]);
+
+  // Someone joined through an invitation or invite link: they move out of
+  // Pending without a reload
+  useNotificationSubscription((data) => {
+    if (data.type !== "members_changed") return;
+    const orgId = organizationId
+      ? parseInt(organizationId)
+      : currentOrganization?.id;
+    if (data.organization_id === orgId) fetchMembers();
+  });
 
   // Close dropdown when clicking outside
   useEffect(() => {

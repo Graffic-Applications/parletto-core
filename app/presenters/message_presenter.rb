@@ -88,6 +88,8 @@ class MessagePresenter
   def base_attributes
     {
       id: message.id,
+      # "message", or "system_join" for "Bo joined #General" (Message::KINDS)
+      kind: message.kind,
       content: content,
       # nil for an app message, so no client treats it as its own
       user_id: message.author&.id,

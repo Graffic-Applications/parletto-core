@@ -33,6 +33,13 @@ export const organizationsService = {
       { organization: { require_two_factor: requireTwoFactor } }
     ),
 
+  // Owners only: whether joining a channel posts "Bo joined #General"
+  updateJoinMessagesEnabled: (id: number, enabled: boolean) =>
+    api.patch<{ success: true; organization: Organization }>(
+      `/organizations/${id}/settings/details`,
+      { organization: { join_messages_enabled: enabled } }
+    ),
+
   // 204 No Content
   markAllRead: (id: number) =>
     api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
