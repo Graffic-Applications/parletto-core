@@ -29,6 +29,10 @@ export function useNotificationsPause() {
 
   const pausedUntil =
     stored && new Date(stored).getTime() > Date.now() ? new Date(stored) : null;
+  // Outside the notification schedule: Resume can't end it, the schedule
+  // in Settings → Notifications can
+  const pausedBySchedule =
+    pausedUntil !== null && user?.notifications_paused_by_schedule === true;
 
   const save = useCallback(
     async (until: Date | null) => {
@@ -54,5 +58,5 @@ export function useNotificationsPause() {
   const pause = useCallback((until: Date) => save(until), [save]);
   const resume = useCallback(() => save(null), [save]);
 
-  return { pausedUntil, pause, resume, saving };
+  return { pausedUntil, pausedBySchedule, pause, resume, saving };
 }

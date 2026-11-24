@@ -185,6 +185,12 @@ class User < ApplicationRecord
     next_notification_window_start(from)
   end
 
+  # Paused by the schedule rather than by hand, so Resume can't end it
+  def notifications_paused_by_schedule?(now = Time.current)
+    paused_until = notifications_paused_until_active(now)
+    paused_until.present? && paused_until != notifications_paused_until
+  end
+
   # Whether +time+ falls inside the notification schedule. The manual pause
   # is notifications_paused_until_active's.
   def notifications_allowed_at?(time = Time.current)
@@ -548,6 +554,7 @@ class User < ApplicationRecord
     NotificationsChannel.broadcast_to(self, {
       type: "notifications_paused",
       paused_until: notifications_paused_until_active&.iso8601,
+      paused_by_schedule: notifications_paused_by_schedule?,
       schedule_closes_at: notification_schedule_closes_at&.iso8601
     })
   end

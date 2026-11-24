@@ -19,6 +19,15 @@ export interface User {
   status_text?: string | null;
   status_expires_at?: string | null;
   notifications_paused_until?: string | null;
+  // Notification schedule: days a bitmask, Monday bit 0; minutes after
+  // local midnight in time_zone, end before start running overnight
+  notification_schedule_days?: number;
+  notification_schedule_start_minute?: number;
+  notification_schedule_end_minute?: number;
+  // The pause above comes from the schedule, so Resume can't end it
+  notifications_paused_by_schedule?: boolean;
+  // When the current window ends and a schedule pause starts
+  notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
   can_create_organization?: boolean;
@@ -51,6 +60,10 @@ export const usersService = {
     status_expires_at?: string | null;
     // Pause notifications; null resumes
     notifications_paused_until?: string | null;
+    // Notification schedule
+    notification_schedule_days?: number;
+    notification_schedule_start_minute?: number;
+    notification_schedule_end_minute?: number;
     // Required when the email changes.
     current_password?: string;
   }) =>

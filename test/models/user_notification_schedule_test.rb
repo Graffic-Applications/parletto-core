@@ -159,9 +159,11 @@ class UserNotificationScheduleTest < ActiveSupport::TestCase
       # Ends inside the window
       @user.update!(notifications_paused_until: berlin(2026, 11, 24, 13, 0))
       assert_equal berlin(2026, 11, 24, 13, 0), @user.notifications_paused_until_active
+      assert_not @user.notifications_paused_by_schedule?
       # Ends after the window closes, so it lasts until the next one
       @user.update!(notifications_paused_until: berlin(2026, 11, 24, 20, 0))
       assert_equal berlin(2026, 11, 25, 9, 0), @user.notifications_paused_until_active
+      assert @user.notifications_paused_by_schedule?
     end
     travel_to berlin(2026, 11, 24, 20, 0) do
       # Ends before the window opens
@@ -202,12 +204,12 @@ class UserNotificationScheduleTest < ActiveSupport::TestCase
     @user.update!(time_zone: "Europe/Berlin")
     travel_to berlin(2026, 11, 24, 20, 0) do
       assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), {
-        type: "notifications_paused", paused_until: berlin(2026, 11, 25, 9, 0).iso8601, schedule_closes_at: nil
+        type: "notifications_paused", paused_until: berlin(2026, 11, 25, 9, 0).iso8601, paused_by_schedule: true, schedule_closes_at: nil
       }) do
         @user.update!(notification_schedule_start_minute: 9 * 60, notification_schedule_end_minute: 18 * 60)
       end
       assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), {
-        type: "notifications_paused", paused_until: nil, schedule_closes_at: berlin(2026, 11, 24, 21, 0).iso8601
+        type: "notifications_paused", paused_until: nil, paused_by_schedule: false, schedule_closes_at: berlin(2026, 11, 24, 21, 0).iso8601
       }) do
         @user.update!(notification_schedule_end_minute: 21 * 60)
       end

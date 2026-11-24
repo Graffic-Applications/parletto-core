@@ -92,6 +92,8 @@ describe("NotificationsProvider", () => {
       handlers.received({
         type: "notifications_paused",
         paused_until: "2026-10-28T16:00:00Z",
+        paused_by_schedule: true,
+        schedule_closes_at: null,
       });
     });
 
@@ -100,14 +102,23 @@ describe("NotificationsProvider", () => {
       id: 1,
       name: "Me",
       notifications_paused_until: "2026-10-28T16:00:00Z",
+      notifications_paused_by_schedule: true,
+      notification_schedule_closes_at: null,
     });
 
     act(() => {
-      handlers.received({ type: "notifications_paused", paused_until: null });
+      handlers.received({
+        type: "notifications_paused",
+        paused_until: null,
+        paused_by_schedule: false,
+        schedule_closes_at: "2026-10-28T17:00:00Z",
+      });
     });
     expect(mockSetUser.mock.calls[1][0]({ id: 1 })).toEqual({
       id: 1,
       notifications_paused_until: null,
+      notifications_paused_by_schedule: false,
+      notification_schedule_closes_at: "2026-10-28T17:00:00Z",
     });
   });
 

@@ -16,6 +16,7 @@ import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
 import { browserTimeZone } from "../lib/utils/localTime";
+import { hasNotificationSchedule } from "../lib/utils/notificationSchedule";
 import {
   UNAUTHORIZED_EVENT,
   confirmSignedOut,
@@ -80,6 +81,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     BrowserNotifications.setPausedUntil(notificationsPausedUntil);
   }, [notificationsPausedUntil]);
+
+  // With a notification schedule, the server computes the pause: ask it
+  // again, once, when the window ends, or when a pause runs out and the
+  // window's end is next. A window is a day at most.
+  const nextScheduleChange = hasNotificationSchedule(user)
+    ? (user?.notification_schedule_closes_at ??
+      user?.notifications_paused_until ??
+      null)
+    : null;
+  useEffect(() => {
+    if (!nextScheduleChange) return;
+    const wait = new Date(nextScheduleChange).getTime() - Date.now();
+    const timer = setTimeout(() => {
+      usersService
+        .current()
+        .then((response) => setUser(response.user))
+        .catch((error) =>
+          console.warn("Failed to refresh the notification pause:", error)
+        );
+    }, Math.max(wait, 0) + 1000);
+    return () => clearTimeout(timer);
+  }, [nextScheduleChange]);
 
   // Light, Dark or Match system. Until the user loads, keep what
   // the layout rendered, which is their saved choice or Match system.

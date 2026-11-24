@@ -102,10 +102,10 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
 
   test "pausing and resuming notifications is broadcast on the user's notifications stream" do
     paused_until = 1.hour.from_now.change(usec: 0)
-    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: paused_until.iso8601, schedule_closes_at: nil }) do
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: paused_until.iso8601, paused_by_schedule: false, schedule_closes_at: nil }) do
       patch "/api/v1/users/current", params: { notifications_paused_until: paused_until.iso8601 }, as: :json
     end
-    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: nil, schedule_closes_at: nil }) do
+    assert_broadcast_on(NotificationsChannel.broadcasting_for(@user), { type: "notifications_paused", paused_until: nil, paused_by_schedule: false, schedule_closes_at: nil }) do
       patch "/api/v1/users/current", params: { notifications_paused_until: nil }, as: :json
     end
   end
@@ -122,6 +122,7 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
       assert_equal [ User::SCHEDULE_WEEKDAYS, 540, 1080 ],
         user.values_at("notification_schedule_days", "notification_schedule_start_minute", "notification_schedule_end_minute")
       assert_equal berlin.local(2026, 11, 30, 9, 0).iso8601, user["notifications_paused_until"]
+      assert user["notifications_paused_by_schedule"]
       assert_nil user["notification_schedule_closes_at"]
     end
 

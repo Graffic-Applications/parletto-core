@@ -107,8 +107,10 @@ module Api
           # An expired pause reads as none
           notifications_paused_until: user.notifications_paused_until_active&.iso8601,
           # Notification schedule: days Monday bit 0, minutes from local
-          # midnight in time_zone. closes_at is when to ask again for the
-          # pause the window's end starts.
+          # midnight in time_zone. paused_by_schedule: the pause above is
+          # the schedule's; closes_at is when to ask again for the pause the
+          # window's end starts.
+          notifications_paused_by_schedule: user.notifications_paused_by_schedule?,
           notification_schedule_days: user.notification_schedule_days,
           notification_schedule_start_minute: user.notification_schedule_start_minute,
           notification_schedule_end_minute: user.notification_schedule_end_minute,
