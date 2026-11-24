@@ -24,12 +24,30 @@ module Api
     # edits, since a reminder set later can fire sooner.
     #
     # ?limit= sizes each page, clamped as on channel reads.
+    #
+    # ?wait= long-polls: with nothing new on any cursor the caller passed, the
+    # request holds up to that many seconds (at most 25) and answers as soon
+    # as something arrives. It re-checks with cheap exists? queries, 0.25 s
+    # apart at first and then 0.5 s, rather than subscribing to Solid Cable,
+    # and holds a Puma thread meanwhile.
     class BotEventsController < BaseController
       include ApplicationConstants
       include ChannelSummaries
 
+      MAX_WAIT = 25
+      FIRST_PAUSE = 0.25
+      MAX_PAUSE = 0.5
+
       before_action :require_login
       before_action :require_bot
+
+      def self.monotonic_now
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      def self.pause(seconds)
+        sleep seconds
+      end
 
       def index
         if params[:after_id].blank?
@@ -52,10 +70,12 @@ module Api
           return render json: { success: false, errors: [ "reminders_after is invalid" ] }, status: :bad_request
         end
 
+        after_id = params[:after_id].to_i
+        wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+
         # Before the reads, so an edit they miss is after the next cursor
         now = Time.current
-        after_id = params[:after_id].to_i
-        page = events_scope.where("messages.id > ?", after_id)
+        page =events_scope.where("messages.id > ?", after_id)
           .order(id: :asc).limit(page_size + 1).to_a
         has_more = page.length > page_size
         events = page.first(page_size)
@@ -92,6 +112,9 @@ module Api
         thread_summaries = Message.thread_summaries(events + edits)
         forward_options = forwarded_card_options(events + edits)
 
+        count = events.size + edits.size + deletions.size + reactions.size + reminders.size
+        log_poll(count) if count.positive?
+
         render json: {
           success: true,
           events: events.map { |m| present_event(m, "new", thread_summaries, forward_options) } +
@@ -119,6 +142,49 @@ module Api
       end
 
       private
+
+      # Whole seconds, 0 to MAX_WAIT; anything else is 0
+      def wait_seconds
+        value = params[:wait].to_s
+        value.match?(/\A\d+\z/) ? value.to_i.clamp(0, MAX_WAIT) : 0
+      end
+
+      # Returns once anything is waiting on a cursor the caller passed, or
+      # when wait runs out. The full read follows either way.
+      def wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+        wait = wait_seconds
+        return if wait.zero?
+
+        deadline = self.class.monotonic_now + wait
+        pause = FIRST_PAUSE
+        # Uncached, or the request's query cache answers every re-check
+        until ActiveRecord::Base.uncached { anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor) }
+          remaining = deadline - self.class.monotonic_now
+          break if remaining <= 0
+
+          self.class.pause([ pause, remaining ].min)
+          pause = [ pause * 2, MAX_PAUSE ].min
+        end
+      end
+
+      def anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+        feed_messages.where("messages.id > ?", after_id).exists? ||
+          (edits_cursor && edits_scope(after_id, *edits_cursor).exists?) ||
+          (deletions_cursor && deletions_scope(after_id, *deletions_cursor).exists?) ||
+          (params[:reactions_after].present? && reactions_scope(params[:reactions_after].to_i).exists?) ||
+          (reminders_cursor && reminders_scope(*reminders_cursor).exists?) ||
+          false
+      end
+
+      # QuietBotEventsPoll silenced this request's own log lines, so a poll
+      # that found something says so in one line
+      def log_poll(count)
+        return unless request.env[QuietBotEventsPoll::ENV_KEY]
+
+        Rails.logger.log_at(Logger::INFO) do
+          Rails.logger.info "Bot events: #{count} #{"event".pluralize(count)} for bot ##{current_bot.id}"
+        end
+      end
 
       def present_event(message, event, thread_summaries, forward_options)
         { event: event, edited_at: message.edited_at&.iso8601(6) }
@@ -238,12 +304,17 @@ module Api
       # removed from drops out at once. Its own DMs count, other
       # DMs and deleted channels never do.
       def events_scope
-        Message.not_deleted
-          .where(channel_id: visible_channel_ids)
-          .where.not(user_id: current_bot.user_id)
+        feed_messages
           .with_rich_text_content
           .includes(:mentions, link_preview: { thumbnail_attachment: :blob }, user: { photo_attachment: :blob }, reactions: :user, poll: [ :options, :votes ],
             forwarded_message: [ :user, :channel ], rich_text_content: { embeds_attachments: :blob })
+      end
+
+      # Without the preloads, for the long-poll's exists? checks
+      def feed_messages
+        Message.not_deleted
+          .where(channel_id: visible_channel_ids)
+          .where.not(user_id: current_bot.user_id)
       end
 
       # The bot's own messages, in the same channels

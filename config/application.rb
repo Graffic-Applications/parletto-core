@@ -25,6 +25,10 @@ module ChatApp
     require_relative "../lib/middleware/incoming_webhook_token_filter"
     config.middleware.insert_before Rails::Rack::Logger, IncomingWebhookTokenFilter
 
+    # Bot event polls log one line, and only when they return events (see the class).
+    require_relative "../lib/middleware/quiet_bot_events_poll"
+    config.middleware.insert_before Rails::Rack::Logger, QuietBotEventsPoll
+
     # Who may sign up: open (default) or invite_only. See app/models/signup_policy.rb.
     # A bad value exits with one line and no backtrace, so it is the last thing
     # in `docker compose logs` while the container restarts.

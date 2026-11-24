@@ -131,13 +131,13 @@ PARLETTO_URL=https://parletto.example.com PARLETTO_BOT_TOKEN=pbot_... CHANNEL_ID
 
 1. [`GET /api/v1/bot`](#who-the-bot-is) for its `name` and `user_id`.
 2. [`GET /api/v1/channels/$CHANNEL_ID/messages?limit=1`](#read-messages): the newest message's `id` is the starting cursor, so it answers only what comes after.
-3. [`GET /api/v1/bot/events?after_id=$cursor`](#polling-all-of-the-bots-channels-at-once), keeping only events with `mentions_bot`. The bot's own messages never come back here, so it can't answer itself.
+3. [`GET /api/v1/bot/events?after_id=$cursor&wait=25`](#polling-all-of-the-bots-channels-at-once), which [waits](#long-polling) up to 25 seconds for something new, keeping only events with `mentions_bot`. The bot's own messages never come back here, so it can't answer itself.
 4. [`POST …/messages/$id/reactions`](#react-to-a-message) with 👀.
 5. [`POST …/messages/$id/replies`](#reply-in-a-thread) with an [`Idempotency-Key`](#retries), keeping the reply's `message.id`.
 6. [`GET …/messages/$id/thread?after_id=…`](#following-a-thread) and counts `replies`.
 7. [`PATCH …/messages/$reply_id`](#edit-or-delete-a-message) to edit its own reply.
 
-Then it moves its cursors (see [Following your channels](#following-your-channels)), asks again at once while `has_more` is `true`, and otherwise sleeps 5 seconds. Any error stops it, with the `{"success":false,"errors":[…]}` body printed (see [Errors](#errors)). A test runs the same requests on every change, so the script and the fields it reads stay in step with the API.
+Then it moves its cursors (see [Following your channels](#following-your-channels)) and asks again at once: `wait=25` does the waiting. Any error stops it, with the `{"success":false,"errors":[…]}` body printed (see [Errors](#errors)). A test runs the same requests on every change, so the script and the fields it reads stay in step with the API.
 
 ## Following your channels
 
@@ -166,7 +166,7 @@ A page lists new messages, then edits, deletions and reactions. Each event's `ev
 
 The feed doesn't replay what came before the bot heard a thread. When the bot joins a thread (an @mention in it), [read it](#following-a-thread) with `?after_id=` its thread cursor for that root (`0` the first time) and `limit=100`, and keep `newest_id` as the new thread cursor. Later, compare a top-level message's `last_reply_id`, on an `"edited"` event or any read, with that cursor: equal means the bot has read every reply, so it skips the thread read. Different means read again from the cursor.
 
-Keep polling as before: at once while `has_more` is `true`, which covers all four lists, otherwise after a few seconds. A lost string cursor or a `400` for one: poll once without it for a fresh one, as in [Edits](#edits), [Deletions](#deletions) and [Reactions](#reactions). A test runs the same requests and checks each cursor round-trip on every change.
+Keep polling as before: at once while `has_more` is `true`, which covers all four lists, otherwise at once with [`wait=25`](#long-polling) or after a few seconds without it. A lost string cursor or a `400` for one: poll once without it for a fresh one, as in [Edits](#edits), [Deletions](#deletions) and [Reactions](#reactions). A test runs the same requests and checks each cursor round-trip on every change.
 
 ## Endpoints
 
@@ -375,7 +375,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-limits)), so poll every few seconds, not in a tight loop.
+Each poll counts against the bot's 300 reads a minute (see [Rate limits](#rate-limits)), so poll every few seconds, not in a tight loop. The [event feed](#polling-all-of-the-bots-channels-at-once) can [long-poll](#long-polling) instead.
 
 #### Polling all of the bot's channels at once
 
@@ -405,6 +405,17 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   "reminders_cursor": "2026-11-04T10:15:02.481920Z_0"
 }
 ```
+
+##### Long polling
+
+Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after` and `reminders_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
+
+- `wait` is whole seconds, up to `25`. A bigger value counts as `25`, and `0`, a missing value or anything that isn't a whole number means no wait, as before.
+- Use `wait=25` and ask again as soon as each answer is handled, with no delay of your own. An idle bot then makes about 2 requests a minute instead of 12 or more, and still hears a message within a second. Each request is still one read (see [Rate limits](#rate-limits)).
+- A held request takes one of the server's request threads until it answers, so run one poller per bot, not one per channel or per thread. The [feed](#polling-all-of-the-bots-channels-at-once) already covers all of them.
+- Keep your HTTP client's read timeout above 25 seconds (30 is fine), and any proxy's in front of Parletto too.
+- Bots that don't send `wait` work exactly as before.
+- Polls that come back empty leave nothing in the server's log at the default `info` level. A poll that returns events logs one line, `Bot events: 3 events for bot #12`. With `RAILS_LOG_LEVEL=debug` every poll is logged in full again.
 
 ##### Edits
 
