@@ -134,7 +134,7 @@ smtp:
   from_email: team@your-domain.com
 ```
 
-Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.7 locally, `bin/rails credentials:edit --environment production` does the same job. `.dockerignore` keeps the resulting `config/credentials/production.key` out of any image you build, but move it out of the repo directory anyway.
+Then restart the container with the new `production.yml.enc`, and set `ACTION_MAILER_HOST` to your domain so that links in emails point to it. If you have Ruby 3.4.13 locally, `bin/rails credentials:edit --environment production` does the same job. `.dockerignore` keeps the resulting `config/credentials/production.key` out of any image you build, but move it out of the repo directory anyway.
 
 `config/credentials.example.yml` shows every supported key. When the credentials have a `user_name` but no `address`, `port` or `authentication`, they default to `smtp.sendgrid.net`, `587` and `plain`. Without a user name or address there is no default server.
 
