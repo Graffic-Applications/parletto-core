@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - "Bo joined #General": when someone joins the organization, joins a channel or is added to one, a muted line says so in each channel they entered, live, as in Slack. It counts as no unread or mention and sends no notification, push or email. Search leaves it out, and it can't be replied to, reacted to, pinned, saved or forwarded. Owners turn it off in Settings → Details ("Post a message when someone joins a channel"). Messages JSON has a `kind` field (`"message"` or `"system_join"`), also in the JSON export. The Members page moves an accepted invitation out of Pending without a reload.
 - Self-hosts can keep the main database in PostgreSQL 16, the database Parletto Pro runs on. Add `COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml` and a `POSTGRES_PASSWORD` to `.env` before the first start, and a `postgres:16` `db` service holds people, channels and messages, while the cache, job queue and WebSocket databases stay in SQLite on the volume. `bin/backup` adds a `pg_dump` of it (`production.pgdump`) to each backup, and `bin/restore` loads it back. It refuses a SQLite backup on a PostgreSQL install and the other way round. A `DATABASE_URL` points at a PostgreSQL server you already run. The image now includes the `pg` gem. See [Use PostgreSQL](README.md#use-postgresql).
+- An install that started on SQLite can move to PostgreSQL with its data: `bin/rails parletto:db:move_to_postgres` copies the main SQLite database into an empty PostgreSQL one made by `db:prepare`, in one transaction. Ids, timestamps and id sequences carry over, and it checks the row count of every table. The SQLite file is left unchanged, so taking the two lines back out of `.env` returns to it. See [Move from SQLite to PostgreSQL](README.md#move-from-sqlite-to-postgresql). `bin/upgrade-test` rehearses it as `sqlite-to-pg`.
 - `parletto:doctor` says where it tried to connect when the database is unreachable ("Could not connect to PostgreSQL at db:5432", with `docker compose ps db`, `logs db` and `up -d`), instead of "The check itself failed" with Rails' multi-line error.
 
 - Bots can page through a big channel's members, as with Slack's `conversations.members`: `GET /api/v1/channels/:id/members?limit=200` answers `{ "members": [...], "next_cursor": "..." }`, and `?cursor=` gets the next page. Without `limit` the answer is the whole list, as before. See [List a channel's members](docs/bots-api.md#list-a-channels-members).
@@ -30,7 +31,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [0.1.3] - TBD (tag pending)
 
-Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 56 migrations run on the first boot.
+Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 58 migrations run on the first boot.
 
 Bot authors: the changes that need a client update are marked **Breaking for bot clients** and listed with what to change in [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes).
 

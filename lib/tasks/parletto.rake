@@ -41,6 +41,21 @@ namespace :parletto do
     exit 1 if doctor.failed?
   end
 
+  namespace :db do
+    # All the work is in Parletto::MoveToPostgres; see "Move from SQLite to
+    # PostgreSQL" in README.md.
+    desc "Copy the main SQLite database (SQLITE_DATABASE, default storage/production.sqlite3) into the empty PostgreSQL database DATABASE_URL points at, in one transaction, and check the row counts"
+    task move_to_postgres: :environment do
+      path = ENV["SQLITE_DATABASE"].presence || Rails.root.join("storage/production.sqlite3")
+      begin
+        Parletto::MoveToPostgres.new(sqlite_path: path).run
+      rescue Parletto::MoveToPostgres::Error => e
+        abort e.message
+      end
+      puts "Start the app (docker compose up -d) and check it with bin/rails parletto:doctor. #{path} is unchanged."
+    end
+  end
+
   namespace :two_factor do
     # For someone who lost both their authenticator app and their
     # recovery codes. Only the server operator can do this: an organization
