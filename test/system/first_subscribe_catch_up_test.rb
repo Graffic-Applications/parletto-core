@@ -50,7 +50,7 @@ class FirstSubscribeCatchUpSystemTest < ApplicationSystemTestCase
 
   test "a message posted before the first subscription shows in the channel" do
     visit_before_subscribed(organization_organization_channel_path(@organization, @channel)) do
-      assert_text "No messages yet"
+      assert_selector "[data-testid=channel-intro]"
     end
 
     message = post_unseen do

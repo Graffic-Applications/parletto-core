@@ -7,6 +7,7 @@ import {
   useState,
   forwardRef,
   useImperativeHandle,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { useInView } from "react-intersection-observer";
@@ -72,6 +73,10 @@ interface MessageListProps {
   // False while lastReadAt is still being fetched; the list waits for it
   // before it picks the scroll position
   readStateReady?: boolean;
+  // The start of the channel (ChannelIntro): shown when it is empty and
+  // above its oldest message once the whole history is loaded. Without it
+  // an empty channel says "No messages yet".
+  intro?: ReactNode;
 }
 
 export interface MessageListHandle {
@@ -128,6 +133,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       repliesClosedNote,
       lastReadAt,
       readStateReady = true,
+      intro,
     },
     ref,
   ) => {
@@ -732,6 +738,13 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }
 
     if (messages.length === 0) {
+      if (intro) {
+        return (
+          <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-end">
+            {intro}
+          </div>
+        );
+      }
       return (
         <div className="flex-1 overflow-y-auto  flex items-center justify-center">
           <div className="text-center py-12">
@@ -762,6 +775,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               {loadingOlder && "Loading older messages..."}
             </div>
           )}
+          {!hasMore && intro}
           <div>
             {messages.map((message) => (
               <Fragment key={message.id}>
