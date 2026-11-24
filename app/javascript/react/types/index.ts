@@ -275,6 +275,10 @@ export interface ChannelWithMembership extends Channel {
   can_rename?: boolean;
   // Whether the current user may set the topic (same rule as adding members)
   can_edit_description?: boolean;
+  // GET /api/v1/channels/:id only, for the channel intro: who created it
+  // (null when no creator is recorded) and whether it is General
+  created_by?: { id: number; name: string } | null;
+  general?: boolean;
   last_read_at?: string;
   unread_count?: number;
 }

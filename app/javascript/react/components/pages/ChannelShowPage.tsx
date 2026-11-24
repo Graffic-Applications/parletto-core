@@ -6,6 +6,7 @@ import { channelsService } from "../../lib/services/channels";
 import { Header } from "../layout/Header";
 import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
+import { ChannelIntro } from "../messages/ChannelIntro";
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
@@ -648,6 +649,18 @@ const ChannelShowPageContent: React.FC = () => {
             }
             lastReadAt={readMarker.lastReadAt}
             readStateReady={readMarker.ready}
+            // DMs keep the plain empty state
+            intro={
+              channel.kind === "direct_message" ? undefined : (
+                <ChannelIntro
+                  channel={channel}
+                  onAddPeople={canAddPeople ? openAddPeople : undefined}
+                  onEditDescription={
+                    canEditTopic ? () => setShowTopicDialog(true) : undefined
+                  }
+                />
+              )
+            }
             // Replace the message link in history, so a reload or a copied
             // address stays on the newest messages
             onJumpToLatest={() =>

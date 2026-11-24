@@ -205,7 +205,10 @@ module Api
           .merge(is_member: member,
                  can_add_members: member && @channel.can_be_edited_by?(current_user),
                  can_rename: member && @channel.can_be_renamed_by?(current_user),
-                 can_edit_description: member && @channel.can_be_edited_by?(current_user))
+                 can_edit_description: member && @channel.can_be_edited_by?(current_user),
+                 # For the channel intro shown at the start of its history
+                 created_by: @channel.created_by&.slice(:id, :name),
+                 general: @channel.general?)
 
         render json: {
           channel: channel,
