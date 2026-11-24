@@ -109,7 +109,7 @@ if [ "$backup_kind" = postgres ]; then
   docker compose up -d --wait db
   # Empty it first, so tables a newer version added don't outlive the restore.
   docker compose exec -T db psql --quiet -v ON_ERROR_STOP=1 --dbname="$database_url" \
-    -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
+    -c "SET client_min_messages = warning" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
   docker compose exec -T db pg_restore --no-owner --exit-on-error --dbname="$database_url" < "$source_dir/production.pgdump"
 fi
 
