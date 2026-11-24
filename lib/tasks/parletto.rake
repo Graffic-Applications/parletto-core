@@ -41,6 +41,18 @@ namespace :parletto do
     exit 1 if doctor.failed?
   end
 
+  namespace :feedback do
+    # What people sent with "Send feedback", for an operator sweeping it from
+    # a shell; Settings → Server health shows the same to server admins
+    desc "Print the feedback sent after SINCE (an ISO date such as 2026-11-01, or 7d for the last 7 days; default 7d): parletto:feedback:list[SINCE]"
+    task :list, [ :since ] => :environment do |_task, args|
+      since = Parletto::FeedbackList.parse_since(args[:since])
+      abort 'SINCE must be an ISO date such as 2026-11-01 or a number of days such as 7d: bin/rails "parletto:feedback:list[7d]"' unless since
+
+      puts Parletto::FeedbackList.new(since).report
+    end
+  end
+
   namespace :db do
     # All the work is in Parletto::MoveToPostgres; see "Move from SQLite to
     # PostgreSQL" in README.md.

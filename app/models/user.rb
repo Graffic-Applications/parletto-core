@@ -42,6 +42,8 @@ class User < ApplicationRecord
   has_many :native_push_devices, dependent: :delete_all
   # Audit log entries this user made; kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
+  # What they sent with "Send feedback"
+  has_many :feedback_items, dependent: :delete_all
   # Reactions this user added to or removed from bots' messages
   has_many :reaction_events, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy

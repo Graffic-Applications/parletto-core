@@ -290,6 +290,9 @@ Rails.application.routes.draw do
       get "insights", to: "insights#show"
       # parletto:doctor's checks, server admins only (see ServerAdmin); ?refresh=1 asks GitHub again
       get "server_health", to: "server_health#show"
+      # "Send feedback": anyone signed in sends it, server admins read it (see ServerAdmin)
+      post "feedback", to: "feedback#create"
+      get "feedback", to: "feedback#index"
       get "dashboard", to: "dashboard#show"
       delete "dashboard/get_started", to: "dashboard#dismiss_get_started"
       delete "dashboard/welcome_message", to: "dashboard#dismiss_welcome_message"
