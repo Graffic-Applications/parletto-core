@@ -22,7 +22,7 @@ class ChannelBookmarksSystemTest < ApplicationSystemTestCase
 
   test "a member adds a bookmark, sees it in the bar and removes it" do
     visit organization_organization_channel_path(@organization, @channel)
-    assert_text "No messages yet"
+    assert_selector "[data-testid=channel-intro]"
     assert_no_selector "nav[aria-label='Channel bookmarks']"
 
     find("button[aria-label='Channel actions']").click

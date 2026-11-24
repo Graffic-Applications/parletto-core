@@ -69,8 +69,9 @@ class OrgSizeListsTest < ActionDispatch::IntegrationTest
     many = paths.transform_values { |path| cost_of(path)[:queries].size }
 
     assert_equal few, many
-    # Pinned so that a new query on these pages is a decision, not a drift
-    assert_equal({ unreads: 8, sidebar: 7, channel: 18, members: 10, mention_suggestions: 12,
+    # Pinned so that a new query on these pages is a decision, not a drift.
+    # channel: +1 for the creator shown in the channel intro (PCORE-529)
+    assert_equal({ unreads: 8, sidebar: 7, channel: 19, members: 10, mention_suggestions: 12,
                    member_page: 10, dm_picker: 9, org_members: 14 }, many)
   end
 

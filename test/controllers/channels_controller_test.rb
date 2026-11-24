@@ -529,6 +529,23 @@ class ChannelsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Shipping the next release", found["description"]
   end
 
+  test "show says who created the channel and whether it is General, for the intro" do
+    channel = create_channel("release-planning")
+    @created_objects << ChannelMembership.create!(user: @user, channel: channel)
+
+    get api_v1_channel_path(channel), as: :json
+    assert_equal({ "id" => @user.id, "name" => "Test User One" }, response.parsed_body.dig("channel", "created_by"))
+    assert_equal false, response.parsed_body.dig("channel", "general")
+
+    channel.update_column(:created_by_id, nil)
+    get api_v1_channel_path(channel), as: :json
+    assert_nil response.parsed_body.dig("channel", "created_by")
+
+    general = @organization.channels.find_by!(name: "General")
+    get api_v1_channel_path(general), as: :json
+    assert_equal true, response.parsed_body.dig("channel", "general")
+  end
+
   test "create accepts a description" do
     post api_v1_channels_path, params: { channel: { name: "launch", description: "  Launch day  " } }, as: :json
     assert_response :success

@@ -42,7 +42,7 @@ class OrganizationTwoFactorRequirementSystemTest < ApplicationSystemTestCase
 
     assert_current_path channel_path
     assert_text "launch-plans"
-    assert_text "No messages yet. Start the conversation!"
+    assert_text "This is the very beginning of the #launch-plans channel"
     assert @member.reload.two_factor_enabled?
   end
 end
