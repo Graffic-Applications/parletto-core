@@ -17,6 +17,12 @@ module ChannelEventMessages
       text: "#{user.name} left ##{channel.name}")
   end
 
+  # After +user+ took +removed_user+ out of it ("Remove from channel")
+  def removed(user:, channel:, removed_user:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_REMOVE_KIND,
+      text: "#{user.name} removed #{removed_user.name} from ##{channel.name}")
+  end
+
   # After an update saved +channel+: a line for a new name and one for a
   # new or cleared description, each only if it changed
   def updated(user:, channel:)

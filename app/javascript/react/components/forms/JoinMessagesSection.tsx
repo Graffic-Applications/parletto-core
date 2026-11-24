@@ -5,7 +5,7 @@ import { extractErrorMessage } from "../../lib/utils/errorHandling";
 
 // One string so it can be found in the built bundle
 export const JOIN_MESSAGES_LABEL =
-  "Post a message when members join or leave, or a channel is renamed, described or archived";
+  "Post a message when members join, leave or are removed, or a channel is renamed, described or archived";
 
 interface JoinMessagesSectionProps {
   organizationId: number;
@@ -14,7 +14,7 @@ interface JoinMessagesSectionProps {
 
 // The "Channel activity" section of Settings → Details, for admins. On,
 // as in Slack, joining a channel posts "Bo joined #General" in it, and
-// leaving, renaming, a description or archiving post their own line
+// leaving, being removed, renaming, a description or archiving post their own line
 // (PCORE-531). None counts as unread or sends a notification.
 export const JoinMessagesSection: React.FC<JoinMessagesSectionProps> = ({
   organizationId,

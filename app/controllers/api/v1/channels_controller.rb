@@ -10,11 +10,11 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member ]
       before_action :require_channel_membership, only: [ :update, :members ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
-      before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section ]
+      before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
       # Guests are added to channels; they don't make them
       before_action :forbid_guests, only: [ :create ]
 
@@ -199,13 +199,15 @@ module Api
         last_read_at = membership&.last_read_at
         load_channel_messages(@channel)
 
-        # Lets the UI hide "Add people", "Rename channel" and topic editing where PATCH would refuse them
+        # Lets the UI hide "Add people", "Rename channel", topic editing and
+        # "Remove from channel" where the API would refuse them
         member = membership.present?
         channel = channel_json(@channel, membership: membership, include_members: @channel.dm?)
           .merge(is_member: member,
                  can_add_members: member && @channel.can_be_edited_by?(current_user),
                  can_rename: member && @channel.can_be_renamed_by?(current_user),
                  can_edit_description: member && @channel.can_be_edited_by?(current_user),
+                 can_remove_members: member && @channel.members_removable_by?(current_user),
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
                  general: @channel.general?)
@@ -374,6 +376,42 @@ module Api
         else
           render json: { error: "Not a member" }, status: :forbidden
         end
+      end
+
+      # "Remove from channel", as in Slack: an organization owner or the
+      # channel's creator takes someone else out (Channel#members_removable_by?).
+      # The people still in it see "Ada removed Bo from #x"; the removed
+      # person's sidebar drops it, and their open channel closes.
+      def remove_member
+        error = if @channel.dm?
+          "People can't be removed from a direct message"
+        elsif @channel.general?
+          "Everyone stays in #General"
+        elsif @channel.archived?
+          "Channel is archived"
+        end
+        return render json: { error: error }, status: :unprocessable_entity if error
+
+        unless @channel.members_removable_by?(current_user)
+          return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
+        if params[:user_id].to_i == current_user.id
+          return render json: { error: "Leave the channel to take yourself out" }, status: :unprocessable_entity
+        end
+
+        membership = @channel.channel_memberships.includes(:user).find_by(user_id: params[:user_id])
+        return render json: { error: "Not a member" }, status: :unprocessable_entity unless membership
+
+        removed_user = membership.user
+        ChannelMembership.transaction do
+          membership.destroy!
+          AuditEvent.record_channel_membership!("channel_member_removed", channel: @channel, actor: current_user, user: removed_user)
+        end
+        ChannelEventMessages.removed(user: current_user, channel: @channel, removed_user: removed_user)
+        broadcast_channel_removed_to(@channel, removed_user) unless removed_user.bot?
+        broadcast_channel_members_changed(@channel)
+        render json: { success: true, message: "#{removed_user.name} was removed from ##{@channel.name}" }
       end
 
       def toggle_mute
@@ -850,6 +888,27 @@ module Api
 
           NotificationBroadcaster.deliver(user: user, payload: payload)
         end
+      end
+
+      # Tells +user+, just removed from +channel+, so their sidebar drops it
+      # and an open copy of it closes
+      def broadcast_channel_removed_to(channel, user)
+        NotificationBroadcaster.deliver(user: user, payload: {
+          type: "channel_removed",
+          channel_id: channel.id,
+          channel_name: channel.name,
+          channel_kind: channel.kind,
+          organization_id: channel.organization_id
+        })
+      end
+
+      # An open Members list of +channel+ refetches
+      def broadcast_channel_members_changed(channel)
+        channel.broadcast_to_recipients({
+          type: "channel_members_changed",
+          channel_id: channel.id,
+          organization_id: channel.organization_id
+        })
       end
 
       # Tells everyone who can see the channel that it was renamed or got a new

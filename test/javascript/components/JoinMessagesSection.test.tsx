@@ -43,7 +43,7 @@ describe("JoinMessagesSection", () => {
 
     expect(container.textContent).toContain(JOIN_MESSAGES_LABEL);
     expect(JOIN_MESSAGES_LABEL).toBe(
-      "Post a message when members join or leave, or a channel is renamed, described or archived",
+      "Post a message when members join, leave or are removed, or a channel is renamed, described or archived",
     );
     const checkbox = container.querySelector<HTMLInputElement>("input[type='checkbox']")!;
     expect(checkbox.checked).toBe(true);
