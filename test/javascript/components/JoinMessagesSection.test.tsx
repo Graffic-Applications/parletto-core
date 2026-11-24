@@ -1,6 +1,8 @@
 /**
- * Settings → Details, for admins: "Post a message when someone joins a
- * channel" turns the "Bo joined #General" lines on and off (PCORE-528).
+ * Settings → Details, for admins: "Post a message when members join or
+ * leave, or a channel is renamed, described or archived" turns the
+ * "Bo joined #General" lines and the other channel event lines on and off
+ * (PCORE-528, PCORE-531).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -40,7 +42,9 @@ describe("JoinMessagesSection", () => {
     act(() => root.render(<JoinMessagesSection organizationId={7} initialEnabled />));
 
     expect(container.textContent).toContain(JOIN_MESSAGES_LABEL);
-    expect(JOIN_MESSAGES_LABEL).toBe("Post a message when someone joins a channel");
+    expect(JOIN_MESSAGES_LABEL).toBe(
+      "Post a message when members join or leave, or a channel is renamed, described or archived",
+    );
     const checkbox = container.querySelector<HTMLInputElement>("input[type='checkbox']")!;
     expect(checkbox.checked).toBe(true);
 

@@ -100,12 +100,20 @@ export interface Channel {
   }>;
 }
 
-export type MessageKind = "message" | "system_join";
+export type MessageKind =
+  | "message"
+  | "system_join"
+  | "system_leave"
+  | "system_rename"
+  | "system_description"
+  | "system_archive"
+  | "system_unarchive";
 
 export interface Message {
   id: number;
   // "system_join" for the "Bo joined #General" line posted when someone
-  // joins a channel (isSystemMessage)
+  // joins a channel, and the other system_ kinds for leaving, renaming,
+  // the description and archiving (isSystemMessage)
   kind?: MessageKind;
   content: string;
   // Null for a message posted by an incoming webhook

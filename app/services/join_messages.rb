@@ -6,23 +6,30 @@
 #
 # Owners turn it off with the organization's join_messages_enabled. DMs,
 # archived channels and bots get none, nor does a Slack or JSON import.
+# The same toggle and rules cover the other channel events
+# (ChannelEventMessages: left, renamed, description, archived).
 module JoinMessages
   module_function
 
   # Posts the line in each of +channels+, returning the messages posted
   def post(user:, channels:)
-    return [] if user.bot?
-
     Array(channels).filter_map do |channel|
-      next unless postable_in?(channel)
-
-      message = channel.messages.create(user: user, kind: Message::SYSTEM_JOIN_KIND,
-        content: ERB::Util.html_escape(text_for(user, channel)))
-      next unless message.persisted?
-
-      MessageNotificationService.broadcast(message: message, organization: channel.organization)
-      message
+      post_line(user: user, channel: channel, kind: Message::SYSTEM_JOIN_KIND, text: text_for(user, channel))
     end
+  end
+
+  # Posts one system line of +kind+ in +channel+ in +user+'s name, or none
+  # (nil) where lines aren't posted. Shared with ChannelEventMessages, so
+  # each kind gets the same broadcast and rules. An archived channel takes
+  # one only when +archived+ says the line is about archiving it.
+  def post_line(user:, channel:, kind:, text:, archived: false)
+    return if user.bot? || !postable_in?(channel, archived: archived)
+
+    message = channel.messages.create(user: user, kind: kind, content: ERB::Util.html_escape(text))
+    return unless message.persisted?
+
+    MessageNotificationService.broadcast(message: message, organization: channel.organization)
+    message
   end
 
   # After joining +organization+: a line in each channel they came into
@@ -39,8 +46,8 @@ module JoinMessages
     "#{user.name} joined ##{channel.name}"
   end
 
-  def postable_in?(channel)
-    !channel.dm? && !channel.archived? && !channel.deleted? && channel.organization.join_messages_enabled?
+  def postable_in?(channel, archived: false)
+    !channel.dm? && (archived || !channel.archived?) && !channel.deleted? && channel.organization.join_messages_enabled?
   end
 
   # The Members page, owners only, refetches its list

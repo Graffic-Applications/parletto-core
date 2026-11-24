@@ -288,6 +288,8 @@ module Api
             true
           end
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity unless updated
+
+          ChannelEventMessages.updated(user: current_user, channel: @channel)
         end
 
         if @channel.saved_change_to_name? || @channel.saved_change_to_description? ||
@@ -312,6 +314,7 @@ module Api
         if @channel.can_be_archived_by?(current_user)
           @channel.update!(archived_at: Time.current)
           record_channel_event("channel_archived", @channel)
+          ChannelEventMessages.archived(user: current_user, channel: @channel)
           render json: { success: true, message: "Channel archived successfully" }
         else
           render json: { error: "Permission denied" }, status: :forbidden
@@ -329,6 +332,7 @@ module Api
 
         @channel.update!(archived_at: nil)
         record_channel_event("channel_unarchived", @channel)
+        ChannelEventMessages.unarchived(user: current_user, channel: @channel)
         render json: { success: true, message: "Channel unarchived successfully" }
       end
 
@@ -365,6 +369,7 @@ module Api
             membership.destroy!
             AuditEvent.record_channel_membership!("channel_member_removed", channel: @channel, actor: current_user, user: current_user)
           end
+          ChannelEventMessages.left(user: current_user, channel: @channel)
           render json: { success: true, message: "You've left ##{@channel.name}" }
         else
           render json: { error: "Not a member" }, status: :forbidden

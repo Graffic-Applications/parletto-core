@@ -5,16 +5,17 @@ import { extractErrorMessage } from "../../lib/utils/errorHandling";
 
 // One string so it can be found in the built bundle
 export const JOIN_MESSAGES_LABEL =
-  "Post a message when someone joins a channel";
+  "Post a message when members join or leave, or a channel is renamed, described or archived";
 
 interface JoinMessagesSectionProps {
   organizationId: number;
   initialEnabled: boolean;
 }
 
-// The "Join messages" section of Settings → Details, for admins. On, as
-// in Slack, joining a channel posts "Bo joined #General" in it, which
-// counts as no unread and sends no notification.
+// The "Channel activity" section of Settings → Details, for admins. On,
+// as in Slack, joining a channel posts "Bo joined #General" in it, and
+// leaving, renaming, a description or archiving post their own line
+// (PCORE-531). None counts as unread or sends a notification.
 export const JoinMessagesSection: React.FC<JoinMessagesSectionProps> = ({
   organizationId,
   initialEnabled,
@@ -31,10 +32,14 @@ export const JoinMessagesSection: React.FC<JoinMessagesSectionProps> = ({
       );
       setEnabled(response.organization.join_messages_enabled !== false);
       toast.success(
-        next ? "Join messages are on" : "Join messages are off",
+        next
+          ? "Channel activity messages are on"
+          : "Channel activity messages are off",
       );
     } catch (err) {
-      toast.error(extractErrorMessage(err, "Failed to update join messages."));
+      toast.error(
+        extractErrorMessage(err, "Failed to update channel activity messages."),
+      );
     } finally {
       setSaving(false);
     }
@@ -50,7 +55,7 @@ export const JoinMessagesSection: React.FC<JoinMessagesSectionProps> = ({
           id="join-messages-heading"
           className="text-lg font-semibold text-gray-900 mb-2"
         >
-          Join messages
+          Channel activity messages
         </h3>
         <label className="flex items-start gap-3">
           <input
@@ -65,8 +70,9 @@ export const JoinMessagesSection: React.FC<JoinMessagesSectionProps> = ({
           </span>
         </label>
         <p className="text-sm text-gray-500 mt-2">
-          A line such as “Bo joined #General” appears in the channel. It
-          doesn&apos;t count as unread or send notifications.
+          A line such as “Bo joined #General” or “Ada renamed the channel
+          from #old to #new” appears in the channel. It doesn&apos;t count as
+          unread or send notifications.
         </p>
       </div>
     </section>
