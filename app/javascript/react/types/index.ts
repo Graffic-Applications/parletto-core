@@ -76,6 +76,9 @@ export interface Organization {
   require_two_factor?: boolean;
   // Joining a channel posts "Bo joined #General" in it
   join_messages_enabled?: boolean;
+  // Sees Settings → Server health: the owner of the server's only
+  // organization, or listed in PARLETTO_SERVER_ADMINS
+  server_admin?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -540,6 +543,24 @@ export interface Insights {
   generated_at: string;
   member_count: number;
   windows: InsightsWindow[];
+}
+
+// Settings → Server health: parletto:doctor's checks, server admins only
+export type ServerHealthStatus = "ok" | "warn" | "fail";
+
+export interface ServerHealthCheck {
+  status: ServerHealthStatus;
+  name: string;
+  message: string;
+  // Where to read how to fix it, or null
+  docs_url: string | null;
+}
+
+export interface ServerHealth {
+  version: string;
+  revision: string | null;
+  checked_at: string;
+  checks: ServerHealthCheck[];
 }
 
 // A shareable invite link. url is only in the create response:

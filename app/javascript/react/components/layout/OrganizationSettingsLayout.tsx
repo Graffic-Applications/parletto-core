@@ -6,6 +6,7 @@ import {
   ChartColumn,
   Cog,
   Hash,
+  HeartPulse,
   History,
   LogOut,
   Smile,
@@ -27,6 +28,7 @@ export const OrganizationSettingsLayout: React.FC<
 
   const { currentOrganization } = useOrganization();
   const isOwner = currentOrganization?.user_role === "owner";
+  const isServerAdmin = currentOrganization?.server_admin === true;
 
   const detailsPath = `/organizations/${organizationId}/settings/details`;
   const membersPath = `/organizations/${organizationId}/settings/members`;
@@ -37,6 +39,7 @@ export const OrganizationSettingsLayout: React.FC<
   const defaultChannelsPath = `/organizations/${organizationId}/settings/channels`;
   const auditLogPath = `/organizations/${organizationId}/settings/audit-log`;
   const insightsPath = `/organizations/${organizationId}/settings/insights`;
+  const healthPath = `/organizations/${organizationId}/settings/health`;
 
   // On mobile, only show content when on a specific settings sub-page
   // This matches the pattern used in Layout.tsx for channels
@@ -44,7 +47,8 @@ export const OrganizationSettingsLayout: React.FC<
   const shouldShowContent = () => {
     const pathname = location.pathname;
     // Return true for sub-pages (details, members, groups, integrations,
-    // emoji, default channels, audit log, insights, membership), false for base route
+    // emoji, default channels, audit log, insights, server health,
+    // membership), false for base route
     return (
       pathname.includes("/settings/details") ||
       pathname.includes("/settings/groups") ||
@@ -53,6 +57,7 @@ export const OrganizationSettingsLayout: React.FC<
       pathname.includes("/settings/channels") ||
       pathname.includes("/settings/audit-log") ||
       pathname.includes("/settings/insights") ||
+      pathname.includes("/settings/health") ||
       pathname.includes("/settings/members") ||
       pathname.includes("/settings/membership")
     );
@@ -116,6 +121,18 @@ export const OrganizationSettingsLayout: React.FC<
             },
           ]
         : []),
+      // The owner of the server's only organization, or a listed admin
+      ...(isServerAdmin
+        ? [
+            {
+              icon: HeartPulse,
+              label: "Server health",
+              to: healthPath,
+              isActive: (pathname: string) =>
+                pathname.includes("/settings/health"),
+            },
+          ]
+        : []),
       {
         icon: LogOut,
         label: "Membership",
@@ -153,6 +170,7 @@ export const OrganizationSettingsLayout: React.FC<
   }, [
     organizationId,
     isOwner,
+    isServerAdmin,
     detailsPath,
     membersPath,
     groupsPath,
@@ -161,6 +179,7 @@ export const OrganizationSettingsLayout: React.FC<
     defaultChannelsPath,
     auditLogPath,
     insightsPath,
+    healthPath,
     membershipPath,
   ]);
 

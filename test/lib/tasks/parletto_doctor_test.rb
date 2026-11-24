@@ -259,6 +259,87 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_equal [ "/repos/grafficmedia/parletto-core/releases/latest", { "Accept" => "application/vnd.github+json", "User-Agent" => "parletto-doctor" } ], calls.second
   end
 
+  test "version: with a cache, asks GitHub once an hour and a failure again after 5 minutes" do
+    cache = ActiveSupport::Cache::MemoryStore.new
+    calls = 0
+    answers = [ -> { raise Net::OpenTimeout }, -> { "v#{Parletto::VERSION}" } ]
+    fresh = -> do
+      Parletto::Doctor.new(env: {}, cache: cache).tap do |d|
+        d.define_singleton_method(:fetch_latest_release_tag) { calls += 1; answers.first.call }
+      end
+    end
+
+    assert_match(/Could not check for a newer release \(Net::OpenTimeout\)/, fresh.call.send(:check_version).message)
+    assert_match(/Could not check/, fresh.call.send(:check_version).message)
+    assert_equal 1, calls
+
+    answers.shift
+    travel 6.minutes do
+      assert_match(/the latest release\.\z/, fresh.call.send(:check_version).message)
+      assert_equal 2, calls
+    end
+    travel 50.minutes do
+      fresh.call.send(:check_version)
+      assert_equal 2, calls
+    end
+    travel 67.minutes do
+      fresh.call.send(:check_version)
+      assert_equal 3, calls
+    end
+  end
+
+  test "version: without a cache, asks GitHub every time" do
+    calls = 0
+    2.times do
+      d = Parletto::Doctor.new(env: {})
+      d.define_singleton_method(:fetch_latest_release_tag) { calls += 1; "v#{Parletto::VERSION}" }
+      d.send(:check_version)
+    end
+    assert_equal 2, calls
+  end
+
+  # A Compose install's doctor whose bin/backup marker is in a scratch directory
+  def backup_doctor(marker_age:, env: SMTP_ENV.merge("PARLETTO_INSTALL" => "compose"))
+    dir = Dir.mktmpdir("doctor-backup")
+    marker = File.join(dir, ".last-backup")
+    if marker_age
+      File.write(marker, "")
+      File.utime(Time.now - marker_age, Time.now - marker_age, marker)
+    end
+    doctor(env: env).tap { |d| d.define_singleton_method(:backup_marker_path) { marker } }
+  ensure
+    @backup_dirs = [ *@backup_dirs, dir ]
+  end
+
+  teardown { Array(@backup_dirs).each { |dir| FileUtils.rm_rf(dir) } }
+
+  test "last backup: OK within 2 days of bin/backup, WARN older or never, never FAIL" do
+    ok = backup_doctor(marker_age: 5.hours).send(:check_backup)
+    assert_equal :ok, ok.status
+    assert_equal "Last backup", ok.name
+    assert_match(/\AThe last backup with bin\/backup was 5 hours ago \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\)\.\z/, ok.message)
+
+    assert_match(/was 30 minutes ago/, backup_doctor(marker_age: 30.minutes).send(:check_backup).message)
+
+    old = backup_doctor(marker_age: 3.days).send(:check_backup)
+    assert_equal :warn, old.status
+    assert_match(/\AThe last backup with bin\/backup was 3 days ago .*Run bin\/backup on the host, and nightly from cron, see README\.md#back-up-and-restore\.\z/, old.message)
+
+    none = backup_doctor(marker_age: nil).send(:check_backup)
+    assert_equal :warn, none.status
+    assert_match(/\ANo backup made with bin\/backup is on record/, none.message)
+  end
+
+  test "last backup: only checked on Docker Compose installs, which back up with bin/backup" do
+    assert_nil backup_doctor(marker_age: nil, env: SMTP_ENV).send(:check_backup)
+    assert_nil backup_doctor(marker_age: nil, env: SMTP_ENV.merge("KAMAL_CONTAINER_NAME" => "parletto-web")).send(:check_backup)
+
+    doctor = backup_doctor(marker_age: 1.hour)
+    out, error = with_migration_context(MIGRATED) { run_task(doctor) }
+    assert_nil error
+    assert_match(/^OK    Last backup +The last backup with bin\/backup was 1 hour ago/, out)
+  end
+
   test "a check that raises is a FAIL line, and the other checks still run" do
     doctor = doctor()
     doctor.define_singleton_method(:check_mail) { raise "boom" }

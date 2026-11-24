@@ -13,6 +13,7 @@ import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationS
 import { OrganizationSettingsDefaultChannelsPage } from "../components/pages/OrganizationSettingsDefaultChannelsPage";
 import { OrganizationSettingsAuditLogPage } from "../components/pages/OrganizationSettingsAuditLogPage";
 import { OrganizationSettingsInsightsPage } from "../components/pages/OrganizationSettingsInsightsPage";
+import { OrganizationSettingsServerHealthPage } from "../components/pages/OrganizationSettingsServerHealthPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
 // Organization settings index. Every member gets here: on mobile it is the
@@ -35,6 +36,22 @@ const OrganizationSettingsRedirect: React.FC = () => {
       replace
     />
   );
+};
+
+// Server health is for server admins (ServerAdmin on the server): anyone
+// else goes back to the organization, as the API behind it is a 404 for them
+const ServerAdminRoute: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const { organizationId } = useParams<{ organizationId: string }>();
+  const { currentOrganization } = useOrganization();
+  if (!currentOrganization) {
+    return null;
+  }
+  if (!currentOrganization.server_admin) {
+    return <Navigate to={`/organizations/${organizationId}`} replace />;
+  }
+  return <>{children}</>;
 };
 
 export default [
@@ -168,6 +185,20 @@ export default [
               <OrganizationSettingsInsightsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/health",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <ServerAdminRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsServerHealthPage />
+            </OrganizationSettingsLayout>
+          </ServerAdminRoute>
         </OrganizationRouteGuard>
       </ProtectedRoute>
     ),

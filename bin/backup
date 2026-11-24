@@ -106,7 +106,8 @@ done
 # Uploads on local disk sit next to the databases (Active Storage's Disk service
 # root is /rails/storage). R2 uploads are not in the volume.
 echo "Copying uploads"
-docker compose exec -T web tar -C "$storage" --exclude '*.sqlite3*' -cf - . | tar -C "$partial" -xf -
+# The marker below is this install's, not part of a backup to restore.
+docker compose exec -T web tar -C "$storage" --exclude '*.sqlite3*' --exclude ./.last-backup -cf - . | tar -C "$partial" -xf -
 
 mv "$partial" "$dest"
 if [ -n "$archive" ]; then
@@ -118,6 +119,9 @@ if [ -n "$archive" ]; then
   dest="$dest.tar.gz"
 fi
 echo "Backup written to $dest ($(du -sh "$dest" | awk '{print $1}'))"
+# Its time is the Last backup line of parletto:doctor and Settings → Server health
+docker compose exec -T web touch "$storage/.last-backup" \
+  || echo "backup: could not record the backup time in the volume; the backup is fine" >&2
 
 if [ -n "$keep" ]; then
   stamp_glob='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'

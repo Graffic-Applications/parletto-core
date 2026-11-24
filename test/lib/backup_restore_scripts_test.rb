@@ -98,6 +98,23 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_empty Dir.children("#{@root}/container_tmp"), "temp files left in the container"
   end
 
+  test "backup records its time in the volume for the doctor, and leaves the marker out of the backup" do
+    File.write("#{@root}/storage/.last-backup", "")
+    File.utime(Time.now - 3.days, Time.now - 3.days, "#{@root}/storage/.last-backup")
+
+    output, status = run_script("bin/backup")
+    assert status.success?, output
+
+    assert_in_delta Time.now, File.mtime("#{@root}/storage/.last-backup"), 60
+    assert_not File.exist?("#{only_backup}/.last-backup"), "the marker was backed up"
+  end
+
+  test "a failed backup records no backup time" do
+    output, status = run_script("bin/backup", env: { "FAKE_FAIL" => "tar -C" })
+    assert_not status.success?, output
+    assert_not File.exist?("#{@root}/storage/.last-backup")
+  end
+
   test "backup --archive writes one timestamped tar.gz that unpacks to a plain backup" do
     output, status = run_script("bin/backup", "--archive")
     assert status.success?, output
