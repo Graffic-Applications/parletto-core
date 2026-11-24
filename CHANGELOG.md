@@ -10,6 +10,9 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Added
 
+- Self-hosts can keep the main database in PostgreSQL 16, the database Parletto Pro runs on. Add `COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml` and a `POSTGRES_PASSWORD` to `.env` before the first start, and a `postgres:16` `db` service holds people, channels and messages, while the cache, job queue and WebSocket databases stay in SQLite on the volume. `bin/backup` adds a `pg_dump` of it (`production.pgdump`) to each backup, and `bin/restore` loads it back. It refuses a SQLite backup on a PostgreSQL install and the other way round. A `DATABASE_URL` points at a PostgreSQL server you already run. The image now includes the `pg` gem. See [Use PostgreSQL](README.md#use-postgresql).
+- `parletto:doctor` says where it tried to connect when the database is unreachable ("Could not connect to PostgreSQL at db:5432", with `docker compose ps db`, `logs db` and `up -d`), instead of "The check itself failed" with Rails' multi-line error.
+
 - Bots can page through a big channel's members, as with Slack's `conversations.members`: `GET /api/v1/channels/:id/members?limit=200` answers `{ "members": [...], "next_cursor": "..." }`, and `?cursor=` gets the next page. Without `limit` the answer is the whole list, as before. See [List a channel's members](docs/bots-api.md#list-a-channels-members).
 
 ### Changed

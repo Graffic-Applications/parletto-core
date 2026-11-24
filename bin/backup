@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Back up a Docker Compose install: a consistent copy of every SQLite database
+# (and, with docker-compose.postgres.yml, a pg_dump of the PostgreSQL database)
 # plus the uploads stored on local disk, into backups/<YYYYMMDD-HHMMSS>/.
 # Restore one with bin/restore. Runs on the host, needs only bash, tar and
 # docker compose, and the app must be running.
@@ -11,7 +12,7 @@
 #               Only directories and archives named like a backup are deleted.
 #   BACKUP_DIR=/mnt/backups bin/backup    write somewhere other than ./backups
 #
-# Nightly from cron:  0 3 * * * cd /srv/parletto && bin/backup --keep 30
+# Nightly from cron:  0 3 * * * cd /srv/parletto && mkdir -p backups && bin/backup --keep 30 >> backups/cron.log 2>&1
 set -euo pipefail
 
 usage() { echo "Usage: bin/backup [--archive] [--keep N]" >&2; exit 2; }
@@ -52,6 +53,19 @@ databases=(production production_cache production_queue production_cable)
 [ -n "$(docker compose ps --status running -q web)" ] \
   || fail "the web service is not running; start it with 'docker compose up -d'"
 
+# With DATABASE_URL pointing at PostgreSQL (docker-compose.postgres.yml), the main
+# database is dumped with pg_dump in the db service instead of copied from the volume.
+database_url="$(docker compose exec -T web printenv DATABASE_URL || true)"
+postgres=""
+case "$database_url" in
+  postgres://*|postgresql://*)
+    postgres=1
+    databases=("${databases[@]:1}")
+    [ -n "$(docker compose ps --status running -q db 2>/dev/null)" ] \
+      || fail "DATABASE_URL points at PostgreSQL, but no db service is running. bin/backup dumps the db service of docker-compose.postgres.yml, which it finds through COMPOSE_FILE in .env (not -f on the command line). For a PostgreSQL server outside this install, back it up with pg_dump yourself."
+    ;;
+esac
+
 backup_root="${BACKUP_DIR:-backups}"
 stamp="$(date +%Y%m%d-%H%M%S)"
 dest="$backup_root/$stamp"
@@ -73,6 +87,11 @@ trap cleanup EXIT
 
 mkdir -p "$partial"
 docker compose exec -T web mkdir -p "$container_tmp"
+
+if [ -n "$postgres" ]; then
+  echo "Backing up the PostgreSQL database"
+  docker compose exec -T db pg_dump --format=custom --no-owner --dbname="$database_url" > "$partial/production.pgdump"
+fi
 
 for db in "${databases[@]}"; do
   if ! docker compose exec -T web test -f "$storage/$db.sqlite3"; then

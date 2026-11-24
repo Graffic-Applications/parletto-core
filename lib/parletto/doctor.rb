@@ -402,6 +402,22 @@ module Parletto
         end
       end
       results
+    rescue ActiveRecord::ConnectionNotEstablished => e
+      result(:fail, "Database", database_unreachable_message(e))
+    end
+
+    # Names where it tried to connect, never the password in DATABASE_URL.
+    def database_unreachable_message(error)
+      config = ActiveRecord::Base.connection_db_config
+      reason = error.message.lines.first.to_s.strip
+      if config.adapter.to_s.match?(/postg/i)
+        where = [ config.host.presence || "localhost", config.configuration_hash[:port] ].compact.join(":")
+        "Could not connect to PostgreSQL at #{where} (#{reason}): Parletto can't serve anything until it can. " \
+          "With docker-compose.postgres.yml, docker compose ps db shows whether it runs, docker compose logs db says why it stopped, " \
+          "and docker compose up -d starts it. Otherwise check DATABASE_URL in .env."
+      else
+        "Could not open the database #{config.database} (#{reason}): check that the storage volume is mounted and writable."
+      end
     end
 
     def check_jobs

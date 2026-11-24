@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Restore a backup made by bin/backup into a Docker Compose install. It stops the
-# app, replaces the databases in the volume with the backup's, copies the backed-up
+# app, replaces the databases in the volume (and the PostgreSQL database, with
+# docker-compose.postgres.yml) with the backup's, copies the backed-up
 # uploads back in, gives the files to the rails user and starts the app again.
 # Anything written since the backup is lost. Uploads added since then stay in the
 # volume, but nothing links to them.
@@ -50,9 +51,19 @@ esac
 [ -d "$source_dir" ] || fail "$source_dir is not a directory"
 source_dir="$(cd "$source_dir" && pwd)"
 [ -n "${unpacked:-}" ] || backup_name="$source_dir"
-[ -f "$source_dir/production.sqlite3" ] \
-  || fail "$source_dir does not look like a backup from bin/backup: it has no production.sqlite3"
+# A backup of a PostgreSQL install (docker-compose.postgres.yml) has a pg_dump of
+# the main database, production.pgdump, instead of production.sqlite3.
+if [ -f "$source_dir/production.pgdump" ]; then
+  backup_kind=postgres
+  [ "$(head -c 5 "$source_dir/production.pgdump")" = "PGDMP" ] \
+    || fail "$source_dir/production.pgdump is not a pg_dump archive"
+elif [ -f "$source_dir/production.sqlite3" ]; then
+  backup_kind=sqlite
+else
+  fail "$source_dir does not look like a backup from bin/backup: it has no production.sqlite3 or production.pgdump"
+fi
 for db in "$source_dir"/*.sqlite3; do
+  [ -e "$db" ] || continue
   [ "$(head -c 15 "$db")" = "SQLite format 3" ] || fail "$db is not a SQLite database"
 done
 case "$source_dir" in
@@ -61,8 +72,24 @@ esac
 
 cd "$(dirname "$0")/.."
 
+[ -n "$yes" ] || [ -t 0 ] || fail "not a terminal; pass --yes to restore without asking"
+
+# Which database this install uses, from the web service's settings, so a backup
+# of a SQLite install is never restored into a PostgreSQL one or the other way round.
+database_url="$(docker compose run --rm --no-deps -T --entrypoint printenv web DATABASE_URL 2>/dev/null || true)"
+case "$database_url" in
+  postgres://*|postgresql://*) install_kind=postgres ;;
+  *) install_kind=sqlite ;;
+esac
+if [ "$backup_kind" != "$install_kind" ]; then
+  if [ "$backup_kind" = postgres ]; then
+    fail "$backup_name is a backup of a PostgreSQL install, but this install uses SQLite. Add COMPOSE_FILE and POSTGRES_PASSWORD to .env first, see README.md (Use PostgreSQL)."
+  else
+    fail "$backup_name is a backup of a SQLite install, but this install uses PostgreSQL (DATABASE_URL). Restore it into a SQLite install."
+  fi
+fi
+
 if [ -z "$yes" ]; then
-  [ -t 0 ] || fail "not a terminal; pass --yes to restore without asking"
   echo "This stops Parletto and replaces its databases with the backup in"
   echo "  $backup_name"
   echo "Anything written since that backup is lost."
@@ -77,9 +104,20 @@ docker compose stop web
 # Make sure a (stopped) container exists to copy into.
 docker compose up --no-start web
 
+if [ "$backup_kind" = postgres ]; then
+  echo "Replacing the PostgreSQL database"
+  docker compose up -d --wait db
+  # Empty it first, so tables a newer version added don't outlive the restore.
+  docker compose exec -T db psql --quiet -v ON_ERROR_STOP=1 --dbname="$database_url" \
+    -c "SET client_min_messages = warning" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
+  docker compose exec -T db pg_restore --no-owner --exit-on-error --dbname="$database_url" < "$source_dir/production.pgdump"
+fi
+
 echo "Replacing the databases"
 docker compose run --rm --no-deps --user root web sh -c "rm -f $storage/*.sqlite3 $storage/*.sqlite3-*"
 docker compose cp "$source_dir/." "web:$storage/"
+# The pg_dump is in PostgreSQL now, so it doesn't stay in the volume.
+[ "$backup_kind" = sqlite ] || docker compose run --rm --no-deps --user root web rm -f "$storage/production.pgdump"
 # docker compose cp leaves the files owned by root; the app runs as rails.
 docker compose run --rm --no-deps --user root web chown -R rails:rails "$storage"
 

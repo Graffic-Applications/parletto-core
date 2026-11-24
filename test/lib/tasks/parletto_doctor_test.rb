@@ -270,6 +270,22 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test "an unreachable PostgreSQL is a Database FAIL that says where and how to start it, without the password" do
+    config = ActiveRecord::DatabaseConfigurations::HashConfig.new("production", "primary",
+      { adapter: "postgresql", host: "db", port: 5432, database: "parletto_production", password: "s3cret-pw" })
+    error = ActiveRecord::DatabaseConnectionError.new("There is an issue connecting with your hostname: db.\n\nPlease check your database configuration.")
+
+    ActiveRecord::Base.stub(:connection, -> { raise error }) do
+      ActiveRecord::Base.stub(:connection_db_config, config) do
+        result = line(doctor, "Database")
+        assert_equal :fail, result.status
+        assert_match(/\ACould not connect to PostgreSQL at db:5432 \(There is an issue connecting with your hostname: db\.\)/, result.message)
+        assert_match(/docker compose logs db/, result.message)
+        assert_no_match(/s3cret-pw/, result.message)
+      end
+    end
+  end
+
   test "host: fails in production when ACTION_MAILER_HOST is unset or local and SMTP sends emails" do
     with_default_url_options(host: "example.com") do
       result = line(doctor(production: true), "Host")

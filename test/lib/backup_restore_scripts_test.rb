@@ -23,13 +23,35 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     }
     command="$1"; shift
     case "$command" in
-      ps) [ "$(cat "$FAKE_ROOT/state")" = running ] && echo fakecontainerid || true ;;
+      ps)
+        if [ "${*: -1}" = db ] && [ -n "${FAKE_DB_STOPPED:-}" ]; then exit 0; fi
+        [ "$(cat "$FAKE_ROOT/state")" = running ] && echo fakecontainerid || true ;;
       stop) echo stopped > "$FAKE_ROOT/state" ;;
       up)
         if [ "$1" = -d ]; then echo running > "$FAKE_ROOT/state"; fi ;;
       exec|run)
-        while [ "$1" != web ]; do shift; done
-        shift
+        entrypoint=""
+        while [ "$1" != web ] && [ "$1" != db ]; do
+          [ "$1" = --entrypoint ] && entrypoint="$2"
+          shift
+        done
+        service="$1"; shift
+        [ -z "$entrypoint" ] || set -- "$entrypoint" "$@"
+        # The web service's DATABASE_URL comes from FAKE_DATABASE_URL, never from
+        # the environment the tests run in (bin/ci-pg sets one).
+        if [ "$1" = printenv ]; then
+          [ -n "${FAKE_DATABASE_URL:-}" ] || exit 1
+          echo "$FAKE_DATABASE_URL"; exit 0
+        fi
+        # The db service: PostgreSQL's contents are the text in $FAKE_ROOT/pg.
+        if [ "$service" = db ]; then
+          case "$1" in
+            pg_dump) printf 'PGDMP %s' "$(cat "$FAKE_ROOT/pg")" ;;
+            pg_restore) cut -c 7- > "$FAKE_ROOT/pg" ;;
+            psql) : > "$FAKE_ROOT/pg" ;;
+          esac
+          exit 0
+        fi
         [ "$1" = chown ] && exit 0
         args=()
         for a in "$@"; do args+=("$(map "$a")"); done
@@ -38,6 +60,8 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
       *) echo "fake docker: unknown compose $command" >&2; exit 1 ;;
     esac
   BASH
+
+  PG_URL = "postgres://parletto:secret@db:5432/parletto_production".freeze
 
   setup do
     skip "sqlite3 not installed" unless system("command -v sqlite3 >/dev/null")
@@ -222,6 +246,64 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_match(/is not a SQLite database/, output)
 
     assert_not File.exist?("#{@root}/log"), "docker compose was called"
+  end
+
+  test "with PostgreSQL, backup dumps the main database in the db service and copies the other databases" do
+    File.write("#{@root}/pg", "hello from postgres")
+    output, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?, output
+
+    dest = only_backup
+    # production.sqlite3 left over from before the switch is not the live database.
+    assert_equal %w[ab production.pgdump production_queue.sqlite3], Dir.children(dest).sort
+    assert_equal "PGDMP hello from postgres", File.read("#{dest}/production.pgdump")
+    assert_match(/^compose exec -T db pg_dump --format=custom --no-owner --dbname=#{Regexp.escape(PG_URL)}$/, File.read("#{@root}/log"))
+  end
+
+  test "with PostgreSQL, backup refuses when the db service is not running" do
+    output, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL, "FAKE_DB_STOPPED" => "1" })
+    assert_not status.success?
+    assert_match(/no db service is running.*COMPOSE_FILE in \.env/, output)
+    assert_not File.exist?(@backups)
+  end
+
+  test "with PostgreSQL, restore replaces the database through the db service and the rest in the volume" do
+    File.write("#{@root}/pg", "before")
+    _, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?
+    File.write("#{@root}/pg", "written after the backup")
+    File.delete("#{@root}/storage/ab/cd/abcd1234")
+
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?, output
+    assert_equal "before", File.read("#{@root}/pg").strip
+    assert_equal "uploaded file", File.read("#{@root}/storage/ab/cd/abcd1234")
+    assert_not File.exist?("#{@root}/storage/production.pgdump")
+    assert_equal "running", File.read("#{@root}/state").strip
+    log = File.read("#{@root}/log")
+    assert_match(/^compose exec -T db psql .*-c DROP SCHEMA public CASCADE -c CREATE SCHEMA public$/, log)
+    assert_match(/^compose exec -T db pg_restore --no-owner --exit-on-error --dbname=#{Regexp.escape(PG_URL)}$/, log)
+  end
+
+  test "restore refuses a backup of the other kind of database and touches nothing" do
+    File.write("#{@root}/pg", "hello")
+    _, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?
+    pg_backup = only_backup
+    FileUtils.mv(pg_backup, "#{@root}/pg-backup")
+
+    output, status = run_script("bin/restore", "--yes", "#{@root}/pg-backup")
+    assert_not status.success?
+    assert_match(/backup of a PostgreSQL install, but this install uses SQLite/, output)
+
+    _, status = run_script("bin/backup")
+    assert status.success?
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert_not status.success?
+    assert_match(/backup of a SQLite install, but this install uses PostgreSQL/, output)
+
+    assert_no_match(/compose stop/, File.read("#{@root}/log"))
+    assert_equal "running", File.read("#{@root}/state").strip
   end
 
   test "restore without --yes refuses when not run from a terminal" do

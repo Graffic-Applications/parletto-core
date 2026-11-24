@@ -4,7 +4,7 @@
 
 # Parletto
 
-Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. [docs/sizing.md](docs/sizing.md) has measured numbers for how many people, messages and connections that holds. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
+Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. PostgreSQL works too ([Use PostgreSQL](#use-postgresql)). [docs/sizing.md](docs/sizing.md) has measured numbers for how many people, messages and connections that holds. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
@@ -36,7 +36,7 @@ This repository, parletto-core, is the open-source app. Parletto Pro is the host
 | Front end | React 19 + TypeScript single-page app, bundled by Vite ([vite_rails](https://vite-ruby.netlify.app/)), styled with Tailwind CSS |
 | Server-rendered views | ERB is used only for the page shell that boots React (`app/views/layouts/react.html.erb`) and for emails |
 | Rich text | Trix and Action Text |
-| Database | SQLite, used for app data, cache (Solid Cache), jobs (Solid Queue) and WebSockets (Solid Cable) |
+| Database | SQLite, used for app data, cache (Solid Cache), jobs (Solid Queue) and WebSockets (Solid Cable). App data can live in PostgreSQL 16 instead (see [Use PostgreSQL](#use-postgresql)) |
 | Real time | Action Cable (async adapter in development, Solid Cable in production; no Redis needed) |
 | File storage | Local disk by default; Cloudflare R2 and an asset CDN optionally (see [Cloudflare R2 is optional](#cloudflare-r2-is-optional)) |
 
@@ -123,7 +123,7 @@ Over the tunnel the browser treats the address as localhost, so the "Copy link" 
 
 There are two ways to get the image: build it from source in a clone of this repository, as below, or [pull the prebuilt one](#use-the-prebuilt-image). Building from source is the one to use for now. It needs no registry access, works on any architecture and runs `main`, which is what this README describes. The prebuilt image is behind: it is v0.1.1 for now.
 
-**While the repository is private** (it becomes public with the first open release), `git clone` asks for GitHub access to it, the prebuilt image can't be pulled (`unauthorized` or `denied`) and the `raw.githubusercontent.com` downloads below return 404. All three work without an account once the repository is public.
+**While the repository is private** (it becomes public with the first open release), `git clone` asks for GitHub access to it, the prebuilt image can't be pulled (`unauthorized` or `denied`) and the `raw.githubusercontent.com` downloads below return 404. All three work without an account once the repository is public. Until then, the Version line of [`parletto:doctor`](#check-your-install) also says it "Could not check for a newer release (GitHub answered HTTP 404)". That is expected, and the line stays OK.
 
 #### Build the image from source
 
@@ -140,6 +140,20 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 `PARLETTO_REVISION` records the commit in the image, so Settings and `parletto:doctor` show it next to the version (for example `0.1.3+unreleased (9f9baa1)` on a build of `main` after a release), which is what a bug report needs. Without it the build still works and shows the version alone. The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, the server's connection to the npm registry was too slow. Run the same command again: the finished steps are cached, and nothing has started yet. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
 
 The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` and `COMPOSE_PROJECT_NAME=<name>` in that install's `.env` (for example `parletto-core:staging` and `staging`) so its builds get their own tag and it gets its own containers and volume. A second clone is also called `parletto-core`, so without `COMPOSE_PROJECT_NAME` it would share the first one's `parletto-core_parletto_storage` volume. Keep the name in `.env` rather than passing `-p`, because `bin/backup` and `bin/restore` read it from there. **Since v0.1.3.** The v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
+
+#### Use PostgreSQL
+
+**Since v0.1.3.** SQLite is the default and needs nothing else. To keep the main database (people, organizations, channels, messages) in PostgreSQL 16 instead, the database Parletto Pro runs on, add two lines to `.env` before the first `docker compose up`, then start it as above:
+
+```bash
+echo "COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml" >> .env
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> .env
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
+```
+
+`docker-compose.postgres.yml` adds a `db` service running `postgres:16`, with its data in a second volume, `parletto_postgres` (`parletto-core_parletto_postgres` in a clone). It points the app at it with `DATABASE_URL`, and the app waits until PostgreSQL is ready. On the first start `db:prepare` creates the tables, as it does with SQLite. The cache, job queue and WebSocket databases stay in SQLite in the `parletto_storage` volume, and so do uploads on local disk, so keep both volumes. Every other step in this README works the same. `parletto:doctor` names `PostgreSQL 16.x` in its header and counts 3 SQLite databases, and `bin/backup` adds a `pg_dump` of the database as `production.pgdump` to each backup (see [Back up and restore](#back-up-and-restore)). Keep `COMPOSE_FILE` in `.env` rather than passing `-f` on the command line, because `bin/backup` and `bin/restore` read it from there. Use a hex password as above: characters such as `@`, `/` or `#` would have to be URL-encoded in `DATABASE_URL`.
+
+This is for a new install. Adding the lines to an install that already has data starts an empty PostgreSQL database: nothing is copied from SQLite. To move, [export each organization](docs/self-hosting.md#import-a-parletto-export) and import it on the new install. To use a PostgreSQL server you already run instead of the `db` service, leave `COMPOSE_FILE` out and set `DATABASE_URL=postgres://user:password@host:5432/parletto_production` in `.env`. The database must exist, or the user needs the right to create it. Back it up with that server's own tools, because `bin/backup` only dumps the `db` service.
 
 #### Use the prebuilt image
 
@@ -223,12 +237,14 @@ bin/restore backups/20250101-120000.tar.gz # restores an archive the same way
 To back up every night at 3:00 and keep the newest 30, add this line to the crontab (`crontab -e`) of a user who can run `docker`, with your install's directory:
 
 ```
-0 3 * * * cd /home/you/parletto-core && bin/backup --keep 30
+0 3 * * * cd /home/you/parletto-core && mkdir -p backups && bin/backup --keep 30 >> backups/cron.log 2>&1
 ```
 
-`bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. With `--archive` it packs that directory into one file, `backups/<YYYYMMDD-HHMMSS>.tar.gz`, which is easier to copy off the server (`--archive --keep 30` works in the cron line too). If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups, counting directories and archives together; without it every backup is kept. It only ever deletes directories and `.tar.gz` files named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
+The `>> backups/cron.log 2>&1` keeps what each run printed. A server usually has no mail set up for cron, and without the redirect a nightly backup that fails leaves no trace. `tail backups/cron.log` shows the last run: it ends with `Backup written to ...` or with the error. `--keep` never deletes the log.
 
-`bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has no SQLite `production.sqlite3`. It stops the app, replaces the databases in the volume with the backup's, copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
+`bin/backup` makes a consistent copy of each database (`production.sqlite3`, plus the cache, queue and cable databases) with SQLite's `.backup` inside the container, copies them and the uploads stored on local disk into `backups/<YYYYMMDD-HHMMSS>/`, and prints the backup's size and path. With `--archive` it packs that directory into one file, `backups/<YYYYMMDD-HHMMSS>.tar.gz`, which is easier to copy off the server (`--archive --keep 30` works in the cron line too). With [PostgreSQL](#use-postgresql), the main database is a `pg_dump` from the `db` service instead, `production.pgdump`, next to the other three SQLite databases. If any step fails it exits non-zero and keeps nothing. `--keep N` then deletes all but the newest N backups, counting directories and archives together; without it every backup is kept. It only ever deletes directories and `.tar.gz` files named like a backup. `BACKUP_DIR=/mnt/backups bin/backup` writes somewhere else. Uploads stored in R2 are not in the volume. Back those up separately, and keep copies of the backups off the server.
+
+`bin/restore` takes a backup directory or an archive from `--archive`, which it unpacks next to itself and deletes again when it is done. It asks you to type `restore` first (`--yes` skips that, for scripts) and refuses a backup that has neither a SQLite `production.sqlite3` nor a `production.pgdump`, or one of a SQLite install on a PostgreSQL one and the other way round. It stops the app, replaces the databases in the volume with the backup's (with PostgreSQL, it also empties the database and loads the dump with `pg_restore`), copies the backed-up uploads back in, gives the files to the app's `rails` user and starts the app, waiting until it is healthy. Anything written since the backup is lost. It also restores a `storage-<time>` copy of the whole volume made by the manual steps of earlier versions.
 
 **Since v0.1.3.** In a clone they are in `bin/`. A clone still on v0.1.2 gets them by checking out the new version, as in [UPGRADING.md](UPGRADING.md#1-back-up) step 1; don't download them into it. If you only downloaded `docker-compose.yml`, put them next to it:
 
@@ -367,10 +383,12 @@ Open https://localhost:8443 and accept the browser warning about Caddy's self-si
 | `PARLETTO_DIGEST_HOURS` | No | **Since v0.1.3.** At most one of those emails per member and organization in this many hours. Defaults to `24`. |
 | `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_KEY` | For iOS app notifications | **Since v0.1.3.** An APNs token key from the Apple Developer account: its key ID, the team ID, and the `.p8` file's contents (or its path in `APNS_KEY_PATH`). Set all three and the iOS app can notify; leave them unset and nothing is sent to Apple. `APNS_TOPIC` is the app's bundle ID (default `com.parletto.app`); `APNS_ENVIRONMENT=sandbox` for development builds of the app. See [docs/mobile.md](docs/mobile.md#notifications). |
 | `FCM_SERVICE_ACCOUNT` | For Android app notifications | **Since v0.1.3.** The JSON key of a Firebase service account allowed to send messages (or its path in `FCM_SERVICE_ACCOUNT_PATH`). Unset, nothing is sent to Firebase. |
+| `DATABASE_URL` | No | **Since v0.1.3.** A `postgres://user:password@host:5432/database` URL keeps the main database in PostgreSQL instead of `storage/production.sqlite3`. `docker-compose.postgres.yml` sets it. See [Use PostgreSQL](#use-postgresql). |
+| `COMPOSE_FILE` / `POSTGRES_PASSWORD` | For PostgreSQL | **Since v0.1.3.** `COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml` adds the `db` service. `POSTGRES_PASSWORD` is its password, in hex (`openssl rand -hex 32`). Set both in `.env`. |
 | `RAILS_LOG_LEVEL` | No | Defaults to `info`. |
 | `WEB_CONCURRENCY` / `RAILS_MAX_THREADS` / `JOB_CONCURRENCY` | No | Puma workers, threads per worker, and Solid Queue processes. |
 
-No Redis or external database is needed. R2 and CDN settings live in the credentials. SMTP can be set in the credentials or, since v0.1.3, with the `SMTP_*` variables above; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
+No Redis or external database is needed: SQLite is the default, and PostgreSQL is optional. R2 and CDN settings live in the credentials. SMTP can be set in the credentials or, since v0.1.3, with the `SMTP_*` variables above; a variable that is set wins over the matching credentials key. [DEPLOYMENT.md](DEPLOYMENT.md) covers TLS options, email, backups, upgrades and troubleshooting.
 
 ## More documentation
 
