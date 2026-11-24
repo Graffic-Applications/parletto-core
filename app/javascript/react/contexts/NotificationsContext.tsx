@@ -191,6 +191,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             : current
         );
         notifySubscribers(data);
+      } else if (data.type === "channel_removed") {
+        // Someone took the user out of a channel: the sidebar drops it, and
+        // an open copy of it closes (ChannelShowPage subscribes)
+        queryClient.invalidateQueries({ queryKey: ["channels"] });
+        notifySubscribers(data);
       } else if (data.type === "notifications_paused") {
         // Paused or resumed in another tab or on another device
         const pausedUntil =
@@ -221,6 +226,13 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // Someone joined: the Members page refetches
         data.type === "members_changed"
       ) {
+        // Forward to all subscribers
+        notifySubscribers(data);
+      } else if (data.type === "channel_members_changed") {
+        // Someone was removed from a channel: its Members list refetches
+        queryClient.invalidateQueries({
+          queryKey: ["channelMembers", data.channel_id],
+        });
         // Forward to all subscribers
         notifySubscribers(data);
       } else {

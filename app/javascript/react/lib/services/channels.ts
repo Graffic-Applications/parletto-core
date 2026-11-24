@@ -86,6 +86,13 @@ export const channelsService = {
       `/api/v1/channels/${id}/leave`
     ),
 
+  // "Remove from channel": someone else, by an organization owner or the
+  // channel's creator
+  removeMember: (id: number, userId: number) =>
+    api.delete<{ success: true; message: string }>(
+      `/api/v1/channels/${id}/members/${userId}`
+    ),
+
   // All messages, only mentions or muted, for the current user
   setNotificationLevel: (id: number, level: NotificationLevel) =>
     api.patch<{

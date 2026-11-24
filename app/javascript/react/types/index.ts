@@ -107,12 +107,13 @@ export type MessageKind =
   | "system_rename"
   | "system_description"
   | "system_archive"
-  | "system_unarchive";
+  | "system_unarchive"
+  | "system_remove";
 
 export interface Message {
   id: number;
   // "system_join" for the "Bo joined #General" line posted when someone
-  // joins a channel, and the other system_ kinds for leaving, renaming,
+  // joins a channel, and the other system_ kinds for leaving, being removed, renaming,
   // the description and archiving (isSystemMessage)
   kind?: MessageKind;
   content: string;
@@ -290,6 +291,10 @@ export interface ChannelWithMembership extends Channel {
   can_rename?: boolean;
   // Whether the current user may set the topic (same rule as adding members)
   can_edit_description?: boolean;
+  // Whether the current user may remove others from it: organization
+  // owners and its creator, never in General or a DM
+  // (Channel#members_removable_by?)
+  can_remove_members?: boolean;
   // GET /api/v1/channels/:id only, for the channel intro: who created it
   // (null when no creator is recorded) and whether it is General
   created_by?: { id: number; name: string } | null;

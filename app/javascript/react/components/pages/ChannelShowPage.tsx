@@ -9,7 +9,10 @@ import { MessageForm } from "../messages/MessageForm";
 import { ChannelIntro } from "../messages/ChannelIntro";
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
-import { useNotifications } from "../../contexts/NotificationsContext";
+import {
+  useNotifications,
+  useNotificationSubscription,
+} from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useOrganizationRole, useChannels } from "../../lib/hooks";
 import { useReadMarker } from "../../lib/hooks/useReadMarker";
@@ -217,6 +220,15 @@ const ChannelShowPageContent: React.FC = () => {
       }
     }
   }, [channel, organizationId, channels, navigate, isLoading]);
+
+  // Removed from this channel by someone else ("Remove from channel"):
+  // it closes, as in Slack, rather than turning into a preview
+  useNotificationSubscription((data) => {
+    if (data.type !== "channel_removed" || data.channel_id !== channelId) return;
+    queryClient.removeQueries({ queryKey: ["channel", channelId] });
+    toast(`You were removed from #${data.channel_name}`);
+    navigate(organizationId ? `/organizations/${organizationId}` : "/");
+  });
 
   // Determine if user can delete channel
   // User can delete if they're an owner and channel is not "General"
@@ -548,6 +560,8 @@ const ChannelShowPageContent: React.FC = () => {
             onClose={() => setShowMembersDialog(false)}
             channelId={channelId}
             onAddPeople={canAddPeople ? openAddPeople : undefined}
+            channelName={channel.name}
+            canRemoveMembers={!!channel.can_remove_members}
           />
           {/* Only mounted where renaming is allowed: a DM has no name to edit */}
           {canRename && (
