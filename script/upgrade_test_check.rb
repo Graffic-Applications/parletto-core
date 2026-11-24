@@ -112,6 +112,9 @@ end
 
 check "row counts kept in every table" do
   before = manifest.fetch("counts")
+  # Moved from SQLite (bin/upgrade-test sqlite-to-pg): message search's FTS5
+  # table and its shadow tables are SQLite's; PostgreSQL indexes messages instead
+  before = before.reject { |table, _| table.start_with?(Message::TextSearchIndex::TABLE) } if connection.adapter_name == "PostgreSQL"
   missing = before.keys.reject { |table| connection.table_exists?(table) }
   expect!(missing.empty?, "tables gone: #{missing.join(", ")}")
   changes = before.filter_map do |table, count|
