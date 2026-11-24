@@ -119,7 +119,13 @@ class ParlettoMoveToPostgresTaskTest < ActionDispatch::IntegrationTest
     tables.each { |table| ActiveRecord::Base.connection.reset_pk_sequence!(table) }
 
     ENV["SQLITE_DATABASE"] = @sqlite_path
-    out, = capture_io { invoke }
+    exit = nil
+    out, err = capture_io do
+      invoke
+    rescue SystemExit => e
+      exit = e
+    end
+    assert_nil exit, "the task failed: #{err}"
 
     assert_includes out, "Copied #{before.values.sum(&:size)} rows in #{tables.size} tables from #{@sqlite_path}."
     assert_includes out, "messages: #{before.fetch("messages").size}"
