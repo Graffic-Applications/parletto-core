@@ -43,6 +43,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 ### Dependencies
 
 - Puma 8.1.2, for [GHSA-4v6q-hvv7-49h9](https://github.com/advisories/GHSA-4v6q-hvv7-49h9): a TLS connection that hit a fatal OpenSSL read error was held until `first_data_timeout` instead of closed. Also bootsnap 1.26.2, Thruster 0.1.28, aws-sdk-s3 1.245.1, aws-sdk-core 3.272.0 and selenium-webdriver 4.53.0.
+- image_processing 2.2.1, lucide-react 1.73.0 and Vite 8.3.8.
 
 ## [0.1.3] - TBD (tag pending)
 
