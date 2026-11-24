@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Bell } from "lucide-react";
+import { Bell, Share } from "lucide-react";
 import { pushSubscriptionsService } from "../../lib/services/pushSubscriptions";
 import {
   currentSubscription,
+  iosOutsideHomeScreenApp,
   subscribeThisDevice,
   webPushSupported,
 } from "../../lib/utils/webPush";
@@ -31,14 +32,6 @@ const rememberDismissed = () => {
   }
 };
 
-// iOS only offers push to the web app added to the Home Screen; Safari
-// itself has navigator.standalone false there
-const iosOutsideHomeScreenApp = () => {
-  const standalone = (navigator as Navigator & { standalone?: boolean })
-    .standalone;
-  return standalone !== undefined && standalone !== true;
-};
-
 // Only where turning it on can work: push supported, the permission not
 // asked yet, not the iOS and Android apps (they have their own push), and
 // not already turned down on this device
@@ -48,6 +41,11 @@ const mayOffer = () =>
   !iosOutsideHomeScreenApp() &&
   Notification.permission === "default" &&
   !dismissed();
+
+// Safari on an iPhone or iPad can't ask at all: the way there is the Home
+// Screen app, so the card says how to add it instead
+const mayExplainHomeScreen = () =>
+  iosOutsideHomeScreenApp() && !inNativeShell() && !dismissed();
 
 /**
  * A card in the sidebar that offers notifications to someone who never
@@ -60,12 +58,25 @@ export const NotificationsPrompt: React.FC = () => {
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [homeScreenHint, setHomeScreenHint] = useState(false);
 
   // Shown once the server's key is in and the browser holds no subscription
   useEffect(() => {
+    let cancelled = false;
+    // Only when the server sends Web Push at all
+    if (mayExplainHomeScreen()) {
+      pushSubscriptionsService
+        .vapidPublicKey()
+        .then(({ vapid_public_key }) => {
+          if (!cancelled && vapid_public_key) setHomeScreenHint(true);
+        })
+        .catch((error) => console.error("Error checking push support:", error));
+      return () => {
+        cancelled = true;
+      };
+    }
     if (!mayOffer()) return;
 
-    let cancelled = false;
     Promise.all([pushSubscriptionsService.vapidPublicKey(), currentSubscription()])
       .then(([{ vapid_public_key }, subscription]) => {
         if (!cancelled && vapid_public_key && !subscription) {
@@ -78,12 +89,53 @@ export const NotificationsPrompt: React.FC = () => {
     };
   }, []);
 
-  if (!vapidPublicKey || hidden) return null;
+  if ((!vapidPublicKey && !homeScreenHint) || hidden) return null;
 
   const hide = () => {
     rememberDismissed();
     setHidden(true);
   };
+
+  if (homeScreenHint) {
+    return (
+      <section
+        aria-labelledby="notifications-prompt-heading"
+        data-notifications-prompt
+        data-home-screen-hint
+        className="mx-4 mb-3 rounded-lg border border-parletto-plum/20 bg-parletto-plum/5 p-3"
+      >
+        <div className="flex items-start gap-2">
+          <Bell className="w-4 h-4 mt-0.5 shrink-0 text-parletto-plum" aria-hidden="true" />
+          <div className="min-w-0">
+            <h2
+              id="notifications-prompt-heading"
+              className="text-sm font-semibold text-gray-900"
+            >
+              Get notifications on this phone
+            </h2>
+            <p className="text-xs text-gray-600">
+              Tap Share <Share className="inline w-3.5 h-3.5 -mt-0.5" aria-hidden="true" />,
+              then Add to Home Screen, and open Parletto from your Home
+              Screen. You can turn on notifications there.
+            </p>
+          </div>
+        </div>
+        <div className="mt-2 flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-11 md:h-9"
+            onClick={hide}
+          >
+            Got it
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!vapidPublicKey) return null;
 
   const turnOn = async () => {
     setSaving(true);

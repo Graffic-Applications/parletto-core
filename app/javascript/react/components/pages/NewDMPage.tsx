@@ -21,6 +21,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
 import { BotBadge } from "../ui/BotBadge";
+import { usePickerKeys } from "../../lib/hooks/usePickerKeys";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
@@ -46,6 +47,9 @@ export const NewDMPage: React.FC = () => {
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<Member[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  // People are listed as soon as the field has focus, as in Slack's New
+  // message: a newcomer doesn't know the names to type yet
+  const [searchFocused, setSearchFocused] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checkingChannel, setCheckingChannel] = useState(false);
   const [existingChannelId, setExistingChannelId] = useState<number | null>(
@@ -146,6 +150,22 @@ export const NewDMPage: React.FC = () => {
     setSelectedMembers((prev) => prev.filter((m) => m.id !== memberId));
   };
 
+  const pickMember = (member: Member) => {
+    toggleMember(member);
+    setSearchQuery("");
+  };
+
+  const suggestions =
+    searchQuery || (searchFocused && selectedMembers.length === 0)
+      ? filteredMembers
+      : [];
+  const { activeIndex, onKeyDown } = usePickerKeys({
+    options: suggestions,
+    onPick: pickMember,
+    onRemoveLast: () => setSelectedMembers((prev) => prev.slice(0, -1)),
+    query: searchQuery,
+  });
+
   const handleMessageSent = async () => {
     // If channel was just created, reload to get the channel ID and messages
     if (!existingChannelId && selectedMembers.length > 0) {
@@ -225,21 +245,29 @@ export const NewDMPage: React.FC = () => {
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={onKeyDown}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
                 className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
               />
             </div>
           </div>
-          {searchQuery && filteredMembers.length > 0 && (
-            <div className="absolute mt-12 z-50 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48">
-              {filteredMembers.map((member) => (
+          {suggestions.length > 0 && (
+            <div
+              aria-label="People to message"
+              className="absolute mt-12 z-50 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
+            >
+              {suggestions.map((member, index) => (
                 <button
                   key={member.id}
                   type="button"
-                  onClick={() => {
-                    toggleMember(member);
-                    setSearchQuery("");
-                  }}
-                  className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
+                  // Keeps the field's focus, so the list stays open to the click
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickMember(member)}
+                  aria-current={index === activeIndex ? "true" : undefined}
+                  className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2 ${
+                    index === activeIndex ? "bg-gray-100" : ""
+                  }`}
                 >
                   <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
                     {member.name.charAt(0).toUpperCase()}
@@ -446,7 +474,9 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         className="flex gap-3 items-end transition-transform duration-150 ease-out"
         onSubmit={handleSubmit}
       >
-        <div className="flex-1">
+        {/* min-w-0: otherwise the toolbar row widens this column past a
+            phone's screen instead of scrolling, and Send ends up off it */}
+        <div className="flex-1 min-w-0">
           <TrixEditor
             inputId="message_content_new_dm"
             inputName="message[content]"

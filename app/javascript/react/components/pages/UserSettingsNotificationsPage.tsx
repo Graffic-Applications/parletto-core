@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getHelpLinks } from "../../lib/utils/browser_detection";
 import { inNativeShell } from "../../lib/utils/nativeShell";
+import { iosOutsideHomeScreenApp } from "../../lib/utils/webPush";
 import { PageHeader } from "../layout/PageHeader";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
@@ -40,6 +41,15 @@ export const UserSettingsNotificationsPage: React.FC = () => {
 
   const checkNotificationPermission = () => {
     if (!("Notification" in window)) {
+      // Safari on an iPhone or iPad: supported, from the Home Screen app
+      if (iosOutsideHomeScreenApp()) {
+        setNotificationStatus("Not Enabled");
+        setStatusMessage(
+          "On an iPhone or iPad, notifications work in the Home Screen app: tap Share, then Add to Home Screen, and open Parletto from there."
+        );
+        setShowHelpLinks(false);
+        return;
+      }
       setNotificationStatus("Not Supported");
       setStatusMessage("Your browser does not support notifications.");
       setShowHelpLinks(true);
