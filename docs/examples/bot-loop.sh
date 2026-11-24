@@ -59,11 +59,13 @@ fi
 
 while true; do
   # 3. Read the event feed with every cursor. The first poll has only after_id;
-  #    its answer starts the other three.
+  #    its answer starts the other three. wait=25 holds the request until
+  #    something happens, up to 25 seconds, so the loop needs no sleep.
   query=$(state '"after_id=\(.after_id)"
     + (if .edits_after then "&edits_after=\(.edits_after | @uri)" else "" end)
     + (if .deletions_after then "&deletions_after=\(.deletions_after | @uri)" else "" end)
-    + (if .reactions_after then "&reactions_after=\(.reactions_after)" else "" end)')
+    + (if .reactions_after then "&reactions_after=\(.reactions_after)" else "" end)
+    + "&wait=25"')
   page=$(api GET "/bot/events?$query")
 
   while read -r event; do
@@ -125,6 +127,4 @@ while true; do
     | .edits_after = $p.edits_cursor
     | .deletions_after = $p.deletions_cursor
     | .reactions_after = $p.reactions_cursor'
-  # More waiting: ask again at once. Otherwise stay well under 300 reads a minute.
-  if [ "$(jq -r '.has_more' <<<"$page")" != "true" ]; then sleep 5; fi
 done

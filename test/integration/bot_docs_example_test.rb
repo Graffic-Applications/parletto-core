@@ -218,7 +218,7 @@ class BotDocsExampleTest < ActionDispatch::IntegrationTest
       ".thread_root_id == null and (.last_reply_id // 0) == $s", "Idempotency-Key: edit-$id-", ".edited_at",
       "del(.threads[$r])", ".emoji == \"✅\"", ".user.name", ".action", ".message_id",
       ".after_id = ($p.newest_id // .after_id)", ".edits_after = $p.edits_cursor",
-      ".deletions_after = $p.deletions_cursor", ".reactions_after = $p.reactions_cursor", ".has_more"
+      ".deletions_after = $p.deletions_cursor", ".reactions_after = $p.reactions_cursor", "+ \"&wait=25\""
     ].each { |snippet| assert_includes script, snippet }
     assert File.executable?(SCRIPT), "bot-loop.sh should be executable"
   end
