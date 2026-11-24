@@ -114,7 +114,9 @@ class ParlettoMoveToPostgresTaskTest < ActionDispatch::IntegrationTest
       assert before.fetch(table).any?, "seeded no #{table}"
     end
     write_sqlite_copy(before)
+    # As db:prepare leaves it: no rows, and every sequence back at 1
     empty_database
+    tables.each { |table| ActiveRecord::Base.connection.reset_pk_sequence!(table) }
 
     ENV["SQLITE_DATABASE"] = @sqlite_path
     out, = capture_io { invoke }
