@@ -38,7 +38,13 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   // Pause notifications
-  const { pausedUntil, resume: resumeNotifications } = useNotificationsPause();
+  // A pause from the notification schedule can't be resumed here; the
+  // bell opens the schedule instead
+  const {
+    pausedUntil,
+    pausedBySchedule,
+    resume: resumeNotifications,
+  } = useNotificationsPause();
   const pausedLabel = pausedUntil
     ? formatNotificationsPausedUntil(pausedUntil)
     : null;
@@ -248,16 +254,26 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 <span className="flex-1 text-left text-sm font-medium">
                   {pausedLabel}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resumeNotifications();
-                    setShowMobileMenu(false);
-                  }}
-                  className="min-h-11 px-3 rounded-lg text-sm font-medium text-parletto-plum hover:bg-parletto-plum/10 transition-colors"
-                >
-                  Resume
-                </button>
+                {pausedBySchedule ? (
+                  <Link
+                    to="/user/settings/notifications"
+                    onClick={() => setShowMobileMenu(false)}
+                    className="min-h-11 px-3 flex items-center rounded-lg text-sm font-medium text-parletto-plum hover:bg-parletto-plum/10 transition-colors"
+                  >
+                    Schedule
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resumeNotifications();
+                      setShowMobileMenu(false);
+                    }}
+                    className="min-h-11 px-3 rounded-lg text-sm font-medium text-parletto-plum hover:bg-parletto-plum/10 transition-colors"
+                  >
+                    Resume
+                  </button>
+                )}
               </div>
             )}
             {onMarkAllRead && (
@@ -499,8 +515,22 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               </button>
             </div>
           )}
-          {/* Notifications paused: click to resume */}
-          {pausedLabel && (
+          {/* Notifications paused: click to resume, or to open the
+              schedule that paused them */}
+          {pausedLabel && pausedBySchedule && (
+            <div className="relative group">
+              <Link
+                to="/user/settings/notifications"
+                className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105"
+                title={`${pausedLabel}, by your notification schedule`}
+                aria-label={`${pausedLabel}, by your notification schedule`}
+                data-notifications-paused
+              >
+                <BellOff className="w-6 h-6" />
+              </Link>
+            </div>
+          )}
+          {pausedLabel && !pausedBySchedule && (
             <div className="relative group">
               <button
                 type="button"

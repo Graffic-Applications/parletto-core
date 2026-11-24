@@ -1,6 +1,7 @@
 require "test_helper"
 require "test_helpers/web_push_test_helper"
 require "test_helpers/native_push_test_helper"
+require "test_helpers/notification_schedule_test_helper"
 
 # WebPushJob's native pushes: the iOS and Android apps get a new message by
 # the same rules as Web Push (who, and only with the app not in the
@@ -9,6 +10,7 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
   include WebPushTestHelper
   include NativePushTestHelper
+  include NotificationScheduleTestHelper
 
   setup do
     # Presence lives in the cache, which is a null store in tests
@@ -95,6 +97,14 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
     assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
 
     Presence.connect(@organization.id, @ana.id, "ana-app", visible: false)
+    assert_equal [ @ana_phone.token ], deliver { post("<div>#{chip('@Ana Member')} again</div>") }.map(&:token)
+  end
+
+  test "the app gets nothing outside the notification schedule, and the push inside it" do
+    schedule_notifications(@ana, now_inside: false)
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    schedule_notifications(@ana, now_inside: true)
     assert_equal [ @ana_phone.token ], deliver { post("<div>#{chip('@Ana Member')} again</div>") }.map(&:token)
   end
 

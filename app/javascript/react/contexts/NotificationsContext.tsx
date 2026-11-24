@@ -197,12 +197,23 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         queryClient.invalidateQueries({ queryKey: ["channels"] });
         notifySubscribers(data);
       } else if (data.type === "notifications_paused") {
-        // Paused or resumed in another tab or on another device
+        // Paused or resumed in another tab or on another device, or the
+        // notification schedule changed
         const pausedUntil =
           typeof data.paused_until === "string" ? data.paused_until : null;
+        const closesAt =
+          typeof data.schedule_closes_at === "string"
+            ? data.schedule_closes_at
+            : null;
         setUser((current) =>
           current
-            ? { ...current, notifications_paused_until: pausedUntil }
+            ? {
+                ...current,
+                notifications_paused_until: pausedUntil,
+                notifications_paused_by_schedule:
+                  data.paused_by_schedule === true,
+                notification_schedule_closes_at: closesAt,
+              }
             : current
         );
       } else if (

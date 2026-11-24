@@ -6,7 +6,9 @@
 #
 # - they are a person (not a bot) with the account still there, the
 #   Settings → Notifications option on (users.away_digest_enabled) and
-#   notifications not paused
+#   notifications not paused, by hand (here) or by their notification
+#   schedule (User#notifications_paused_until_active, in AwayDigestJob), so
+#   the email waits for the window to open
 # - they are away: no request and no open tab, visible or hidden, for
 #   away_minutes (users.last_active_at, User#touch_last_active!)
 # - that organization has not emailed them in the last digest_hours

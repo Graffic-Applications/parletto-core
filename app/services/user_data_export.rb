@@ -63,6 +63,10 @@ class UserDataExport
       presence_visible: @user.presence_visible,
       away_digest_enabled: @user.away_digest_enabled,
       notifications_paused_until: @user.notifications_paused_until_active,
+      # Notification schedule: days Monday bit 0, minutes from local midnight
+      notification_schedule_days: @user.notification_schedule_days,
+      notification_schedule_start_minute: @user.notification_schedule_start_minute,
+      notification_schedule_end_minute: @user.notification_schedule_end_minute,
       notification_keywords: @user.notification_keywords.order(:keyword).pluck(:keyword),
       created_at: @user.created_at
     }

@@ -15,6 +15,9 @@ class AwayDigestJob < ApplicationJob
     now = Time.current
     Organization.find_each do |organization|
       AwayDigest.candidates(organization, now: now).find_each do |membership|
+        # Outside their notification schedule; the email waits for the window
+        next if membership.user.notifications_paused_until_active(now)
+
         digest = AwayDigest.build(membership, now: now)
         next unless digest && AwayDigest.claim(membership, now: now)
 

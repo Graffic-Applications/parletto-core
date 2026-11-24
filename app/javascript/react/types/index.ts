@@ -38,8 +38,18 @@ export interface User {
   status_emoji?: string | null;
   status_text?: string | null;
   status_expires_at?: string | null;
-  // Pause notifications, null unless paused and unexpired
+  // Pause notifications, null unless paused and unexpired. The later of
+  // the manual pause and the notification schedule's next window start.
   notifications_paused_until?: string | null;
+  // Notification schedule: days a bitmask, Monday bit 0; minutes after
+  // local midnight in time_zone, end before start running overnight
+  notification_schedule_days?: number;
+  notification_schedule_start_minute?: number;
+  notification_schedule_end_minute?: number;
+  // The pause above comes from the schedule, so Resume can't end it
+  notifications_paused_by_schedule?: boolean;
+  // When the current window ends and a schedule pause starts
+  notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
   // A bot's user, shown with a BOT badge on its messages

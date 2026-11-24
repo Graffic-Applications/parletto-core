@@ -15,6 +15,7 @@ import {
 import { NotificationKeywordsSection } from "../forms/NotificationKeywordsSection";
 import { WebPushSection } from "../forms/WebPushSection";
 import { NativePushSection } from "../forms/NativePushSection";
+import { NotificationScheduleSection } from "../forms/NotificationScheduleSection";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const mailOff = user?.mail_configured === false;
   const {
     pausedUntil,
+    pausedBySchedule,
     pause,
     resume,
     saving: savingPause,
@@ -305,15 +307,19 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-gray-700" role="status">
                 {formatNotificationsPausedUntil(pausedUntil)}
+                {pausedBySchedule && ", by your notification schedule"}
               </p>
-              <button
-                type="button"
-                onClick={resume}
-                disabled={savingPause}
-                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
-              >
-                Resume
-              </button>
+              {/* Resume can't end the schedule's pause; the schedule can */}
+              {!pausedBySchedule && (
+                <button
+                  type="button"
+                  onClick={resume}
+                  disabled={savingPause}
+                  className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+                >
+                  Resume
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -337,6 +343,9 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             </>
           )}
         </section>
+
+        {/* Allow notifications only on some days and hours */}
+        <NotificationScheduleSection />
 
         {/* The away email (AwayDigestJob) */}
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">

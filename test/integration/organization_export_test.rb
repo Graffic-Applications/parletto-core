@@ -78,7 +78,9 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
   end
 
   test "organization and members carry the listed fields" do
-    @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her")
+    @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her",
+                 notification_schedule_days: User::SCHEDULE_WEEKDAYS, notification_schedule_start_minute: 540,
+                 notification_schedule_end_minute: 1080)
     organization = export[:organization]
     assert_equal "Export Org", organization[:name]
     assert_equal @organization.slug, organization[:slug]
@@ -90,7 +92,8 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
     assert_equal({ id: @ana.id, name: "Ana", email: "export-ana@example.com", time_zone: "Asia/Tokyo",
                    title: "Backend engineer", pronouns: "she/her", role: "member",
                    joined_at: @organization.organization_memberships.find_by!(user: @ana).created_at,
-                   two_factor_enabled: false }, ana)
+                   notification_schedule_days: User::SCHEDULE_WEEKDAYS, notification_schedule_start_minute: 540,
+                   notification_schedule_end_minute: 1080, two_factor_enabled: false }, ana)
     assert_equal "owner", export[:members].find { |member| member[:id] == @user.id }[:role]
   end
 
