@@ -170,6 +170,5 @@ module Parletto
       def count(connection, table)
         connection.select_value("SELECT COUNT(*) FROM #{connection.quote_table_name(table)}").to_i
       end
-
   end
 end
