@@ -41,7 +41,7 @@ This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.
 
 ### Prerequisites
 
-- Ruby 3.4.7 or higher (3.4.7 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
+- Ruby 3.4.13 or higher (3.4.13 is recommended and is what CI uses; see the README for newer Ruby versions and lockfile platforms)
 - SQLite3
 - Google Chrome (the system tests in `bin/ci` run it headless)
 - libvips (`brew install vips` or `apt-get install libvips`; Active Storage image analysis and some tests need it)
