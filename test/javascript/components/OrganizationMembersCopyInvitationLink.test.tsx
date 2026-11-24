@@ -29,6 +29,10 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Owner" } }),
 }));
 
+jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
+  useNotificationSubscription: jest.fn(),
+}));
+
 jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme" } }),
 }));
