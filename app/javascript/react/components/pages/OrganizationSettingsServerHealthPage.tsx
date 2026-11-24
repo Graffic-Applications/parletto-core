@@ -4,6 +4,7 @@ import { ServerHealth, ServerHealthStatus } from "../../types";
 import { serverHealthService } from "../../lib/services/serverHealth";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { PageHeader } from "../layout/PageHeader";
+import { FeedbackSection } from "../forms/FeedbackSection";
 
 const DOT: Record<ServerHealthStatus, { className: string; label: string }> = {
   ok: { className: "bg-green-500", label: "OK" },
@@ -19,7 +20,8 @@ const checkedLabel = (checkedAt: string, now: number) =>
 
 // Organization settings → Server health, for server admins:
 // bin/rails parletto:doctor's checks, one row each with a green, amber or red
-// dot and, for a warning or failure, a link to the docs on fixing it
+// dot and, for a warning or failure, a link to the docs on fixing it, then
+// the feedback people sent
 export const OrganizationSettingsServerHealthPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -146,6 +148,8 @@ export const OrganizationSettingsServerHealthPage: React.FC = () => {
             ))}
           </ul>
         )}
+
+        <FeedbackSection />
       </div>
     </div>
   );

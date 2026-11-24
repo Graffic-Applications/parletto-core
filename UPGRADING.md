@@ -133,7 +133,7 @@ No migrations and no configuration changes: the same `docker-compose.yml`, `.env
 
 ### v0.1.2 → v0.1.3
 
-This also applies to an upgrade to `main` from v0.1.2 (or v0.1.1). Until a v0.1.3 image is published, it is a source build. It has 58 new migrations, all applied on the first boot. Some of them rewrite data, which prints a line in the log:
+This also applies to an upgrade to `main` from v0.1.2 (or v0.1.1). Until a v0.1.3 image is published, it is a source build. It has 60 new migrations, all applied on the first boot. Some of them rewrite data, which prints a line in the log:
 
 - **Files in messages are relinked** to their messages, so the channel checks on files apply to them: `Relinked 6 attachments in 3 rich texts (0 attachments matched no file)`. "Matched no file" counts attachments whose file could not be found in the message's organization (for example, it was deleted); they are left unchanged. Afterwards, files in private channels and DMs open only for that channel's members.
 - **Duplicate channel names are renamed**, because names become unique per organization, ignoring case: `Renamed N duplicate channel names`. The oldest channel keeps its name and a later one gets a number, keeping its own case: next to "design", a later "Design" becomes "Design (2)". A `Renaming channel 3 in organization 1: "Design" -> "Design (2)"` line names each one, and nothing is deleted.
@@ -150,3 +150,4 @@ After the upgrade:
 - **Bots:** some API responses changed. See [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes) before you upgrade a server that bots use.
 - **Background jobs are required.** `docker-compose.yml` already sets `SOLID_QUEUE_IN_PUMA=true`. If you replaced it with your own, keep that setting (see [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required)).
 - **Check your install** with `docker compose exec web bin/rails parletto:doctor`, which is new in v0.1.3.
+- **Feedback:** a new `feedback_items` table holds what people send with "Send feedback" in their account menu. The migration only adds it. Server admins read it in Settings → Server health, or with `bin/rails "parletto:feedback:list[7d]"`.

@@ -1,21 +1,30 @@
-import React from "react";
+import React, { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { UserSettingsForm } from "../forms/UserSettingsForm";
 import { UserSettingsNotificationsPage } from "./UserSettingsNotificationsPage";
 import { UserSettingsAppearancePage } from "./UserSettingsAppearancePage";
 import { SidebarLayout, SidebarConfig } from "../layout/SidebarLayout";
-import { Bell, Keyboard, User, LogOut, Palette } from "lucide-react";
+import {
+  Bell,
+  Keyboard,
+  User,
+  LogOut,
+  MessageSquareText,
+  Palette,
+} from "lucide-react";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { clearUserDrafts } from "../../lib/utils/drafts";
 import { setSigningOut } from "../../lib/utils/signedOut";
+import { SendFeedbackDialog } from "../dialogs/SendFeedbackDialog";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   const { user } = useAuth();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const isNotificationsPage =
     location.pathname === "/user/settings/notifications";
   const isAppearancePage = location.pathname === "/user/settings/appearance";
@@ -75,6 +84,14 @@ export const UserSettingsPage: React.FC = () => {
           <Keyboard className="w-5 h-5 mr-3" />
           Keyboard shortcuts
         </button>
+        <button
+          type="button"
+          onClick={() => setFeedbackOpen(true)}
+          className="w-full flex items-center py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors border-0 bg-transparent cursor-pointer"
+        >
+          <MessageSquareText className="w-5 h-5 mr-3" />
+          Send feedback
+        </button>
         <form
           action="/logout"
           method="post"
@@ -127,16 +144,26 @@ export const UserSettingsPage: React.FC = () => {
   };
 
   return (
-    <SidebarLayout config={config} shouldShowContent={() => shouldShowContent}>
-      <div className="flex-1 overflow-y-auto bg-white">
-        {isNotificationsPage ? (
-          <UserSettingsNotificationsPage />
-        ) : isAppearancePage ? (
-          <UserSettingsAppearancePage />
-        ) : isAboutPage ? (
-          <UserSettingsForm />
-        ) : null}
-      </div>
-    </SidebarLayout>
+    <>
+      <SidebarLayout
+        config={config}
+        shouldShowContent={() => shouldShowContent}
+      >
+        <div className="flex-1 overflow-y-auto bg-white">
+          {isNotificationsPage ? (
+            <UserSettingsNotificationsPage />
+          ) : isAppearancePage ? (
+            <UserSettingsAppearancePage />
+          ) : isAboutPage ? (
+            <UserSettingsForm />
+          ) : null}
+        </div>
+      </SidebarLayout>
+      {/* Outside the layout: on a phone the menu alone has no content pane */}
+      <SendFeedbackDialog
+        isOpen={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+      />
+    </>
   );
 };

@@ -15,6 +15,8 @@ class Organization < ApplicationRecord
   # Their images are purged with them
   has_many :custom_emojis, dependent: :destroy
   has_many :audit_events, dependent: :delete_all
+  # "Send feedback" sent while it was open; kept, without it, when it goes
+  has_many :feedback_items, dependent: :nullify
   has_many :get_started_steps, class_name: "OrganizationGetStartedStep", dependent: :delete_all
 
   has_one_attached :icon

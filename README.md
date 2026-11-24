@@ -298,6 +298,20 @@ It signs that user out of every session and prints a one-time link to choose a n
 
 The link uses `ACTION_MAILER_HOST` from `.env`. If that is not set, the command warns you. In that case set the address people open in their browser, for example `docker compose exec web bin/rails parletto:reset_password EMAIL=ana@example.com BASE_URL=http://localhost:3000`. With `docker run`, use `docker exec parletto bin/rails parletto:reset_password EMAIL=...`.
 
+### Server commands
+
+Run these with `docker compose exec web bin/rails ...` from the directory that holds `docker-compose.yml` (`docker exec parletto bin/rails ...` with `docker run`). Quote a task with brackets, as some shells read them.
+
+| Task | What it does |
+|------|--------------|
+| `parletto:doctor` | Checks the configuration and prints OK, WARN or FAIL for each part. See [Check your install](#check-your-install). |
+| `parletto:reset_password EMAIL=...` | Prints a one-time password reset link. See [Reset a user's password](#reset-a-users-password). |
+| `"parletto:two_factor:reset[EMAIL]"` | Turns off two-factor sign-in for someone who lost their app and recovery codes. See [docs/security.md](docs/security.md#two-factor-sign-in). |
+| `"parletto:feedback:list[SINCE]"` | Prints what people sent with Send feedback after SINCE, an ISO date such as `2026-11-01` or `7d` for the last 7 days (the default), one block each. See [docs/self-hosting.md](docs/self-hosting.md#feedback-from-your-members). |
+| `parletto:db:move_to_postgres` | Copies the SQLite database into an empty PostgreSQL one. See [Move from SQLite to PostgreSQL](#move-from-sqlite-to-postgresql). |
+| `"parletto:import:parletto[ORG_SLUG,FILE]"` | Imports a Parletto organization export. See [docs/self-hosting.md](docs/self-hosting.md#import-a-parletto-export). |
+| `"parletto:import:slack[ORG_SLUG,EXPORT]"` | Imports a Slack workspace export, the zip or its folder. See [docs/slack-import.md](docs/slack-import.md). |
+
 ### Manual setup with `docker run`
 
 These steps build and run the image by hand and add encrypted credentials for SMTP and Cloudflare R2. Use them on a production server, or carry the same settings over to `docker-compose.yml`.

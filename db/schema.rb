@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -140,6 +140,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
     t.index ["created_by_id"], name: "index_custom_emojis_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_custom_emojis_on_organization_id_and_name", unique: true
     t.index ["organization_id"], name: "index_custom_emojis_on_organization_id"
+  end
+
+  create_table "feedback_items", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "organization_id"
+    t.text "body", null: false
+    t.string "page_url", limit: 2048
+    t.string "app_version"
+    t.string "revision"
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_feedback_items_on_created_at"
+    t.index ["organization_id"], name: "index_feedback_items_on_organization_id"
+    t.index ["user_id"], name: "index_feedback_items_on_user_id"
   end
 
   create_table "incoming_webhooks", force: :cascade do |t|
@@ -556,6 +571,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_120000) do
   add_foreign_key "channels", "users", column: "created_by_id"
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
+  add_foreign_key "feedback_items", "organizations"
+  add_foreign_key "feedback_items", "users"
   add_foreign_key "incoming_webhooks", "channels"
   add_foreign_key "incoming_webhooks", "organizations"
   add_foreign_key "incoming_webhooks", "users", column: "created_by_id"
