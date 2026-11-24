@@ -10,6 +10,18 @@ export const webPushSupported = () =>
   "PushManager" in window &&
   "Notification" in window;
 
+// iOS and iPadOS only offer push to the web app added to the Home Screen;
+// Safari itself has navigator.standalone false there, other browsers none.
+// The touch check leaves out Safari on a Mac, where push works in the tab.
+export const iosOutsideHomeScreenApp = () => {
+  if (typeof navigator === "undefined") return false;
+  const standalone = (navigator as Navigator & { standalone?: boolean })
+    .standalone;
+  return (
+    standalone !== undefined && standalone !== true && navigator.maxTouchPoints > 0
+  );
+};
+
 // applicationServerKey wants the raw bytes of the base64url key
 const keyBytes = (base64url: string) => {
   const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4))

@@ -6,6 +6,7 @@ import {
   currentSubscription,
   subscribeThisDevice,
   webPushSupported,
+  iosOutsideHomeScreenApp,
 } from "../../lib/utils/webPush";
 import { Button } from "../ui";
 
@@ -173,7 +174,9 @@ export const WebPushSection: React.FC = () => {
             Notify me on this device when Parletto is closed
           </span>
           <span className="block text-gray-500" role="status">
-            Needs HTTPS and a browser that supports push
+            {iosOutsideHomeScreenApp()
+              ? "Add Parletto to your Home Screen (Share, then Add to Home Screen) and turn this on there"
+              : "Needs HTTPS and a browser that supports push"}
           </span>
         </p>
       )}

@@ -79,7 +79,7 @@ const removePush = () => {
   for (const key of ["isSecureContext", "PushManager", "Notification"]) {
     delete (window as unknown as Record<string, unknown>)[key];
   }
-  for (const key of ["serviceWorker", "standalone"]) {
+  for (const key of ["serviceWorker", "standalone", "maxTouchPoints"]) {
     delete (navigator as unknown as Record<string, unknown>)[key];
   }
 };
@@ -263,11 +263,45 @@ test("no VAPID key from the server: not shown", async () => {
   expect(container.textContent).toBe("");
 });
 
-test("iOS Safari outside the Home Screen app: not shown", async () => {
+test("iOS Safari outside the Home Screen app: says how to add it, no Turn on", async () => {
   setGlobal(navigator, "standalone", false);
+  setGlobal(navigator, "maxTouchPoints", 5);
+  await render();
+
+  expect(container.textContent).toContain("Get notifications on this phone");
+  expect(container.textContent).toContain("Add to Home Screen");
+  expect(container.textContent).not.toContain("Turn on");
+  expect(subscribe).not.toHaveBeenCalled();
+
+  await click(button("Got it")!);
+  expect(container.textContent).toBe("");
+  expect(localStorage.getItem(NOTIFICATIONS_PROMPT_DISMISSED_KEY)).toBe("1");
+});
+
+test("iOS Safari, dismissed before: not shown", async () => {
+  setGlobal(navigator, "standalone", false);
+  setGlobal(navigator, "maxTouchPoints", 5);
+  localStorage.setItem(NOTIFICATIONS_PROMPT_DISMISSED_KEY, "1");
   await render();
 
   expect(container.textContent).toBe("");
+});
+
+test("iOS Safari, no VAPID key from the server: no Home Screen hint", async () => {
+  setGlobal(navigator, "standalone", false);
+  setGlobal(navigator, "maxTouchPoints", 5);
+  vapidPublicKey.mockResolvedValue({ vapid_public_key: null });
+  await render();
+
+  expect(container.textContent).toBe("");
+});
+
+test("Safari on a Mac (standalone false, no touch): the usual Turn on", async () => {
+  setGlobal(navigator, "standalone", false);
+  setGlobal(navigator, "maxTouchPoints", 0);
+  await render();
+
+  expect(container.textContent).toContain(HEADING);
 });
 
 test("the iOS Home Screen app: shown", async () => {

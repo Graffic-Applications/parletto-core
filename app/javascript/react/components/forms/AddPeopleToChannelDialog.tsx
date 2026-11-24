@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { channelsService } from "@/lib/services/channels";
 import { useNavigate } from "react-router-dom";
 import { BotBadge } from "../ui/BotBadge";
+import { usePickerKeys } from "@/lib/hooks/usePickerKeys";
 
 interface Member {
   id: number;
@@ -116,6 +117,14 @@ export default function AddPeopleToChannelDialog({
     setSelectedMembers((prev) => prev.filter((m) => m.id !== memberId));
   };
 
+  const suggestions = memberSearchQuery ? filteredMembers : [];
+  const { activeIndex, onKeyDown } = usePickerKeys({
+    options: suggestions,
+    onPick: toggleMember,
+    onRemoveLast: () => setSelectedMembers((prev) => prev.slice(0, -1)),
+    query: memberSearchQuery,
+  });
+
   const handleAddMembers = async () => {
     if (!createdChannelId) return;
 
@@ -126,26 +135,11 @@ export default function AddPeopleToChannelDialog({
       const memberIds = selectedMembers.map((m) => m.id);
 
       if (onMembersAdded) {
-        if (memberIds.length > 0) {
-          await channelsService.update(createdChannelId, {
-            member_ids: memberIds,
-          });
-        }
+        await channelsService.update(createdChannelId, {
+          member_ids: memberIds,
+        });
         setShowAddMembersDialog(false);
-        if (memberIds.length > 0) onMembersAdded();
-        return;
-      }
-
-      if (memberIds.length === 0) {
-        // No members selected, just close and navigate
-        setShowAddMembersDialog(false);
-        if (currentOrganizationId) {
-          navigate(
-            `/organizations/${currentOrganizationId}/channels/${createdChannelId}`
-          );
-        } else {
-          navigate(`/channels/${createdChannelId}`);
-        }
+        onMembersAdded();
         return;
       }
 
@@ -223,21 +217,25 @@ export default function AddPeopleToChannelDialog({
                   autoFocus
                   value={memberSearchQuery}
                   onChange={(e) => setMemberSearchQuery(e.target.value)}
+                  onKeyDown={onKeyDown}
                   className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
                 />
               </div>
-              {memberSearchQuery && filteredMembers.length > 0 && (
+              {suggestions.length > 0 && (
                 <div
                   ref={memberDropdownRef}
                   aria-label="People and bots to add"
                   className="absolute mt-1 z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
                 >
-                  {filteredMembers.map((member) => (
+                  {suggestions.map((member, index) => (
                     <button
                       key={member.id}
                       type="button"
                       onClick={() => toggleMember(member)}
-                      className="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2"
+                      aria-current={index === activeIndex ? "true" : undefined}
+                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2 ${
+                        index === activeIndex ? "bg-gray-100" : ""
+                      }`}
                     >
                       <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
                         {member.name.charAt(0).toUpperCase()}
@@ -264,7 +262,9 @@ export default function AddPeopleToChannelDialog({
             <button
               type="button"
               onClick={handleAddMembers}
-              disabled={addingMembers}
+              // Nobody picked yet: a typed name alone adds no one (Skip
+              // opens the channel without adding anyone)
+              disabled={addingMembers || selectedMembers.length === 0}
               className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
             >
               {addingMembers ? "Adding..." : "Add People"}
