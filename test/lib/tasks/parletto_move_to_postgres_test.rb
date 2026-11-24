@@ -100,6 +100,9 @@ class ParlettoMoveToPostgresTaskTest < ActionDispatch::IntegrationTest
     root = channel.messages.create!(user: alice, content: "<div>Plans for <strong>Friday</strong> 🎉</div>")
     reply = channel.messages.create!(user: bob, thread_root: root, also_in_channel: true, content: "<div>Count me in</div>")
     channel.messages.create!(user: alice, forwarded_message_id: reply.id, content: "<div>Forwarded</div>")
+    # Non-default values, so the columns are seen to carry over
+    joined = channel.messages.create!(user: bob, content: "<div>Bob joined</div>").tap { |message| message.update_columns(kind: "system_join") }
+    channel.organization.update_columns(join_messages_enabled: false)
     Reaction.create!(message: root, user: bob, emoji: "👍")
     SavedMessage.create!(user: alice, message: root)
     PushSubscription.create!(user: alice, endpoint: "https://push.example.test/#{SecureRandom.hex(8)}",
@@ -134,6 +137,8 @@ class ParlettoMoveToPostgresTaskTest < ActionDispatch::IntegrationTest
     assert_equal Time.utc(2026, 11, 1, 12, 30, 45.123456r), PushSubscription.sole.last_used_at
     assert_equal({ "by" => "operator", "n" => 2 }, AuditEvent.last.metadata)
     assert_equal "image/png", channel.organization.reload.icon.content_type
+    assert_not channel.organization.join_messages_enabled
+    assert_equal "system_join", joined.reload.kind
 
     # New rows continue after the largest copied id
     max_message_id = before.fetch("messages").map { |row| row["id"] }.max
