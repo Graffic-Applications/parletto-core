@@ -39,6 +39,10 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 - The image runs on Ruby 3.4.13, which fixes CVE-2026-132825, a remote code execution vulnerability in Ruby's Regexp and String in 3.4.7. Pulling the new image is enough; no configuration change is needed. Brakeman 8.1.1, which checks for it, is in the CI gate.
 
+### Dependencies
+
+- Puma 8.1.2, for [GHSA-4v6q-hvv7-49h9](https://github.com/advisories/GHSA-4v6q-hvv7-49h9): a TLS connection that hit a fatal OpenSSL read error was held until `first_data_timeout` instead of closed. Also bootsnap 1.26.2, Thruster 0.1.28, aws-sdk-s3 1.245.1, aws-sdk-core 3.272.0 and selenium-webdriver 4.53.0.
+
 ## [0.1.3] - TBD (tag pending)
 
 Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 58 migrations run on the first boot.
