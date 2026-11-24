@@ -1,13 +1,15 @@
 /**
  * Organization settings → Server health lists parletto:doctor's checks with a
  * status dot, links warnings and failures to the docs, and runs them again.
+ * Below them, the feedback people sent, newest first, 50 at a time.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { OrganizationSettingsServerHealthPage } from "../../../app/javascript/react/components/pages/OrganizationSettingsServerHealthPage";
 import { serverHealthService } from "../../../app/javascript/react/lib/services/serverHealth";
-import { ServerHealth } from "../../../app/javascript/react/types";
+import { feedbackService } from "../../../app/javascript/react/lib/services/feedback";
+import { FeedbackItem, ServerHealth } from "../../../app/javascript/react/types";
 
 jest.mock("../../../app/javascript/react/lib/services/serverHealth", () => ({
   serverHealthService: { get: jest.fn() },
@@ -15,7 +17,25 @@ jest.mock("../../../app/javascript/react/lib/services/serverHealth", () => ({
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+jest.mock("../../../app/javascript/react/lib/services/feedback", () => ({
+  feedbackService: { list: jest.fn() },
+}));
+
 const getMock = serverHealthService.get as jest.Mock;
+const listFeedbackMock = feedbackService.list as jest.Mock;
+
+const feedbackItem = (id: number, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
+  id,
+  body: `Feedback ${id}`,
+  page_url: "https://chat.example.com/organizations/7/channels/3",
+  app_version: "0.1.3+unreleased",
+  revision: "9f9baa1",
+  user_agent: "Mozilla/5.0",
+  user: { id: 5, name: "Ada Lovelace", email: "ada@example.com" },
+  organization: { id: 7, name: "Acme" },
+  created_at: new Date().toISOString(),
+  ...overrides,
+});
 
 const MAIL_DOCS = "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#email-smtp";
 const JOBS_DOCS = "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required";
@@ -68,6 +88,8 @@ describe("OrganizationSettingsServerHealthPage", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     getMock.mockReset();
+    listFeedbackMock.mockReset();
+    listFeedbackMock.mockResolvedValue({ feedback: [], page: 1, per_page: 50, has_more: false });
     jest.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -146,5 +168,61 @@ describe("OrganizationSettingsServerHealthPage", () => {
     await render();
 
     expect(container.textContent).toContain("Running checks...");
+  });
+
+  const feedbackRows = () => Array.from(container.querySelectorAll("ul[aria-label='Feedback'] li"));
+
+  it("lists the feedback below the checks: who, organization, when, page, version and body", async () => {
+    getMock.mockResolvedValueOnce(health());
+    listFeedbackMock.mockResolvedValueOnce({
+      feedback: [
+        feedbackItem(2, { body: "Dark mode, please.\nThanks!" }),
+        feedbackItem(1, { organization: null, page_url: null, app_version: null, revision: null }),
+      ],
+      page: 1,
+      per_page: 50,
+      has_more: false,
+    });
+    await render();
+
+    expect(listFeedbackMock).toHaveBeenCalledWith(1);
+    expect(container.querySelector("#feedback-heading")!.textContent).toBe("Feedback");
+    expect(feedbackRows()).toHaveLength(2);
+    const [newest, oldest] = feedbackRows();
+    expect(newest.textContent).toContain("Ada Lovelace");
+    expect(newest.textContent).toContain("ada@example.com");
+    expect(newest.textContent).toContain("in Acme");
+    expect(newest.querySelector("time")!.getAttribute("dateTime")).toBeTruthy();
+    expect(newest.querySelector("p")!.textContent).toBe("Dark mode, please.\nThanks!");
+    expect(newest.querySelector("a")!.getAttribute("href")).toBe(
+      "https://chat.example.com/organizations/7/channels/3"
+    );
+    expect(newest.textContent).toContain("v0.1.3+unreleased (9f9baa1)");
+    expect(newest.textContent).not.toContain("Mozilla");
+    expect(oldest.textContent).not.toContain(" in ");
+    expect(oldest.querySelector("a")).toBeNull();
+    expect(container.textContent).not.toContain("Show older feedback");
+  });
+
+  it("loads older feedback 50 at a time", async () => {
+    getMock.mockResolvedValueOnce(health());
+    listFeedbackMock.mockResolvedValueOnce({ feedback: [feedbackItem(3)], page: 1, per_page: 50, has_more: true });
+    await render();
+
+    listFeedbackMock.mockResolvedValueOnce({ feedback: [feedbackItem(2)], page: 2, per_page: 50, has_more: false });
+    const older = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Show older feedback")!;
+    await act(async () => older.click());
+    await flush();
+
+    expect(listFeedbackMock).toHaveBeenLastCalledWith(2);
+    expect(feedbackRows().map((li) => li.querySelector("p")!.textContent)).toEqual(["Feedback 3", "Feedback 2"]);
+    expect(container.textContent).not.toContain("Show older feedback");
+  });
+
+  it("says when there is no feedback yet", async () => {
+    getMock.mockResolvedValueOnce(health());
+    await render();
+
+    expect(container.textContent).toContain("No feedback yet.");
   });
 });

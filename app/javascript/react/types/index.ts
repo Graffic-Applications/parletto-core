@@ -563,6 +563,27 @@ export interface ServerHealth {
   checks: ServerHealthCheck[];
 }
 
+// What someone sent with "Send feedback"; server admins list them
+export interface FeedbackItem {
+  id: number;
+  body: string;
+  page_url: string | null;
+  app_version: string | null;
+  revision: string | null;
+  user_agent: string | null;
+  user: { id: number; name: string; email: string };
+  // The organization they had open, or null
+  organization: { id: number; name: string } | null;
+  created_at: string;
+}
+
+export interface FeedbackPage {
+  feedback: FeedbackItem[];
+  page: number;
+  per_page: number;
+  has_more: boolean;
+}
+
 // A shareable invite link. url is only in the create response:
 // the server keeps a digest of the token, not the token.
 export interface JoinLink {
