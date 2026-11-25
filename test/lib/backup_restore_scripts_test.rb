@@ -247,6 +247,28 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_equal "stopped", File.read("#{@root}/state").strip
   end
 
+  test "a restore that fails while copying the backup in says so and leaves the app stopped" do
+    _, status = run_script("bin/backup", "--archive")
+    assert status.success?
+    archive = only_backup
+
+    output, status = run_script("bin/restore", "--yes", archive, env: { "FAKE_FAIL" => "cp " })
+    assert_not status.success?, output
+    assert_match(/^restore: failed while replacing the data with #{Regexp.escape(archive)}, see above .*The app is stopped and only part of the backup is in place: don't start it, or it comes up empty\./, output)
+    assert_equal "stopped", File.read("#{@root}/state").strip
+    assert_no_match(/^compose up -d/, File.read("#{@root}/log"))
+    assert_equal [ File.basename(archive) ], Dir.children(@backups), "the unpacked archive was left behind"
+  end
+
+  test "a restore that fails before touching the data doesn't say it was replaced" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_FAIL" => "stop web" })
+    assert_not status.success?, output
+    assert_no_match(/failed while replacing/, output)
+    assert_equal "hello", sqlite("#{@root}/storage/production.sqlite3", "select group_concat(body) from messages;")
+  end
+
   test "restore takes an archive from backup --archive and cleans up what it unpacked" do
     _, status = run_script("bin/backup", "--archive")
     assert status.success?
