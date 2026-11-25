@@ -7,6 +7,7 @@
 #
 #   ruby script/soak_sample.rb soak.csv [web container] [load container prefix]
 
+Encoding.default_external = Encoding::UTF_8
 require "csv"
 require "json"
 require "open3"
@@ -19,6 +20,7 @@ STORAGE = "/rails/storage".freeze
 
 def sh(*cmd)
   out, = Open3.capture2e(*cmd)
+  out = out.force_encoding(Encoding::UTF_8).scrub
   out
 end
 
