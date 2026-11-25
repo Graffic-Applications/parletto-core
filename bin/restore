@@ -17,15 +17,20 @@ set -euo pipefail
 usage() { echo "Usage: bin/restore [--yes] [--no-start] backups/YYYYMMDD-HHMMSS[.tar.gz]" >&2; exit 2; }
 fail() { echo "restore: $*" >&2; exit 1; }
 
-# Set while the volume's data is being replaced. A failure then (a full disk)
-# has removed the databases and copied only part of the backup; started like
-# that, the app comes up healthy but empty, or with files missing.
+# Set while the data is being replaced: postgres while pg_restore loads the
+# database, volume while the volume's databases and uploads are copied. A
+# failure then (a full disk) has removed the old data and put back only part
+# of the backup; started like that, the app comes up healthy but empty, with
+# files missing, or (a PostgreSQL load cut short) with every row but without
+# its unique indexes and foreign keys.
 replacing=""
 on_exit() {
   status=$?
   [ -z "${unpacked:-}" ] || rm -rf "$unpacked"
-  if [ "$status" -ne 0 ] && [ -n "$replacing" ]; then
-    echo "restore: failed while replacing the data with $backup_name, see above (\"no space left on device\": the volume needs free space for the whole backup). The app is stopped and only part of the backup is in place: don't start it, or it comes up empty. Free space (docker compose run --rm --no-deps web df -h $storage) and run bin/restore again." >&2
+  if [ "$status" -ne 0 ] && [ "$replacing" = postgres ]; then
+    echo "restore: failed while replacing the data with $backup_name, see above (\"No space left on device\": the PostgreSQL volume, not the storage volume, needs free space for about twice the database). The app is stopped and only part of the backup is in PostgreSQL: don't start it, or it can look complete while indexes, uploads or rows are missing. Free space (docker compose run --rm --no-deps --entrypoint df db -h /var/lib/postgresql/data) and run bin/restore again." >&2
+  elif [ "$status" -ne 0 ] && [ -n "$replacing" ]; then
+    echo "restore: failed while replacing the data with $backup_name, see above (\"no space left on device\": the volume needs free space for the whole backup). The app is stopped and only part of the backup is in place: don't start it, or it comes up empty or with files missing. Free space (docker compose run --rm --no-deps web df -h $storage) and run bin/restore again." >&2
   fi
   exit "$status"
 }
@@ -119,16 +124,17 @@ docker compose stop web
 # Make sure a (stopped) container exists to copy into.
 docker compose up --no-start web
 
-replacing=1
 if [ "$backup_kind" = postgres ]; then
   echo "Replacing the PostgreSQL database"
   docker compose up -d --wait db
+  replacing=postgres
   # Empty it first, so tables a newer version added don't outlive the restore.
   docker compose exec -T db psql --quiet -v ON_ERROR_STOP=1 --dbname="$database_url" \
     -c "SET client_min_messages = warning" -c "DROP SCHEMA public CASCADE" -c "CREATE SCHEMA public"
   docker compose exec -T db pg_restore --no-owner --exit-on-error --dbname="$database_url" < "$source_dir/production.pgdump"
 fi
 
+replacing=volume
 echo "Replacing the databases"
 docker compose run --rm --no-deps --user root web sh -c "rm -f $storage/*.sqlite3 $storage/*.sqlite3-*"
 docker compose cp "$source_dir/." "web:$storage/"
