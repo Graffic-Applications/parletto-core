@@ -20,8 +20,10 @@ This guide is from `main`. Sections marked **Since v0.1.3** describe features th
 
 ## Server requirements
 
-- **Minimum**: 1 GB RAM, 1 CPU core, 10 GB disk
+- **Minimum**: 2 GB RAM, 1 CPU core, 10 GB disk
 - **Recommended**: 2 GB RAM, 2 CPU cores, 20 GB disk
+
+The app and its job runner use about 550 MB before anyone signs in. On a 1 GB server (700 MB left for the container), 20 people posting and uploading files got it killed for running out of memory twice in three minutes, while 1.4 GB held the same load. See [the container restarts](#troubleshooting).
 - Any Linux host that runs Docker ([Prepare a server](README.md#prepare-a-server) installs it on Ubuntu). Ports 80 and 443 must be reachable if Thruster handles TLS. Docker's rules for published ports take precedence over `ufw`, so close ports you don't want public in your cloud provider's firewall, or publish them on `127.0.0.1` only.
 
 For how many people and messages one server holds, what slows down first and what to do then, see [docs/sizing.md](docs/sizing.md).
@@ -293,6 +295,12 @@ docker exec -it parletto bin/rails runner \
 **Uploads fail or images do not show.** See [File uploads](#file-uploads-local-disk-or-cloudflare-r2). For a 404 from `/uploads/...`, check that you are signed in as a member of the file's organization. For a 401 or 403 from the assets host, check that the Worker's `COOKIE_SECRET` matches `asset_cookie.secret`, that the R2 bindings are right, that `APP_ORIGIN` points at the app (a 500 or 503 for attachments only), and that the `parletto_assets` cookie is set on your parent domain (browser DevTools → Application → Cookies).
 
 **Database locked errors.** Only one container should write to a given volume, apart from an optional `bin/jobs` container. Check free disk space and `bin/rails db:migrate:status`.
+
+**Disk full.** Posting, editing and uploading fail with an error, and an upload says "No space left on device". Nothing already saved is lost. With SQLite, each failed request logs `SQLite3::SQLException: cannot rollback - no transaction is active`: SQLite already undid the write because the disk is full. Check with `docker compose exec web df -h /rails/storage` (or the doctor's Disk space line) and free space. The app works again at once, without a restart.
+
+**The container restarts and its log shows no error.** The kernel stopped it for using too much memory (exit code 137). Compose's `restart: unless-stopped` starts it again within seconds, and open pages reconnect on their own. After the restart, `docker inspect` shows a higher `RestartCount` but no longer `OOMKilled`; `docker events --since 1h --filter event=oom` lists the kills. If it keeps happening, the server is below the [minimum](#server-requirements). For a few minutes after, the doctor's Jobs line also counts the killed run's job processes. A container stopped with `docker kill` or `docker stop` is not restarted: start it with `docker compose up -d`.
+
+**PostgreSQL is down** (with `docker-compose.postgres.yml`). Every page and API call answers 500 and the log says `There is an issue connecting with your hostname: db`, while `/up` still answers 200, so the container stays healthy. Live updates keep working, because they go through SQLite. Start it with `docker compose up -d db` (`docker compose logs db` says why it stopped). The app reconnects without a restart, and scheduled messages and reminders that fell due meanwhile go out within a minute.
 
 ## Security checklist
 
