@@ -280,11 +280,14 @@ module Parletto
       end
     end
 
-    # The sgid of a file attached to the newest message or edit that has one;
+    # The sgid of a file attached to the oldest message or edit that has one;
     # mentions are attachments too, but are matched by content instead.
+    # Oldest, because messages posted after a key change carry new-key sgids
+    # and would hide the mismatch; after rotating the key on purpose,
+    # AttachmentEmbedBackfill re-signs the old ones by their url key.
     def stored_attachment_sgid
       ActionText::RichText.where(record_type: %w[Message MessageEdit], name: "content")
-        .where("body LIKE ?", "%sgid=%").order(id: :desc).limit(20).each do |rich_text|
+        .where("body LIKE ?", "%sgid=%").order(id: :asc).limit(20).each do |rich_text|
         html = rich_text.read_attribute_before_type_cast(:body).to_s
         node = ActionText::Fragment.wrap(html).find_all(ActionText::Attachment.tag_name).find do |n|
           n["sgid"].present? && n["content-type"] != "text/x-mention"
@@ -294,7 +297,7 @@ module Parletto
       nil
     end
 
-    # Only the signature, as AttachmentEmbedBackfill#located_blob reads it, so
+    # Only the signature, as AttachmentRelink#located_blob reads it, so
     # a blob deleted since is not mistaken for a different key
     def attachment_sgid_verifies?(sgid)
       SignedGlobalID.parse(sgid, for: ActionText::Attachable::LOCATOR_NAME).present? || SignedGlobalID.parse(sgid).present?

@@ -819,6 +819,8 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: "notes.txt", content_type: "text/plain")
     foreign = SignedGlobalID.create(blob, for: ActionText::Attachable::LOCATOR_NAME, verifier: other_verifier).to_s
     message_with_attachment(foreign)
+    # A file posted after the key change is signed with the new key and must not hide it
+    message_with_attachment(nil)
 
     secret_key = line(doctor, "Secret key")
     assert_equal :fail, secret_key.status
