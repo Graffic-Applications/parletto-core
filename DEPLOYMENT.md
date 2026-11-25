@@ -22,9 +22,9 @@ This guide is from `main`. Sections marked **Since v0.1.3** describe features th
 
 - **Minimum**: 2 GB RAM, 1 CPU core, 10 GB disk
 - **Recommended**: 2 GB RAM, 2 CPU cores, 20 GB disk
+- Any Linux host that runs Docker ([Prepare a server](README.md#prepare-a-server) installs it on Ubuntu). Ports 80 and 443 must be reachable if Thruster handles TLS. Docker's rules for published ports take precedence over `ufw`, so close ports you don't want public in your cloud provider's firewall, or publish them on `127.0.0.1` only.
 
 The app and its job runner use about 550 MB before anyone signs in. On a 1 GB server (700 MB left for the container), 20 people posting and uploading files got it killed for running out of memory twice in three minutes, while 1.4 GB held the same load. See [the container restarts](#troubleshooting).
-- Any Linux host that runs Docker ([Prepare a server](README.md#prepare-a-server) installs it on Ubuntu). Ports 80 and 443 must be reachable if Thruster handles TLS. Docker's rules for published ports take precedence over `ufw`, so close ports you don't want public in your cloud provider's firewall, or publish them on `127.0.0.1` only.
 
 For how many people and messages one server holds, what slows down first and what to do then, see [docs/sizing.md](docs/sizing.md).
 
@@ -224,6 +224,8 @@ Under Docker Compose, run `bin/backup` instead, from the directory with `docker-
 
 The cache, queue and cable databases can be recreated, so of the databases only `production.sqlite3` needs a backup (`bin/backup` copies them all anyway). Uploads stored on local disk are files in the same volume (`/rails/storage`, excluding the `*.sqlite3` files), so copy those too. If you store uploads in R2, back them up separately. Keep backups off the server, with a copy of the `SECRET_KEY_BASE` you run with (and `RAILS_MASTER_KEY`, if you use credentials): a backup restored under a different key loses two-factor secrets and signs everyone out (see [Back up and restore](README.md#back-up-and-restore)). `bin/restore` ends with `bin/rails parletto:key_check`: if the backup was written under a different key it leaves the app stopped and exits 1, and `parletto:doctor` and Server health show a Secret key FAIL until the old `SECRET_KEY_BASE` is back in `.env`.
 
+Space and time, measured on an install with 100k messages and 3 GB of uploads: a backup directory is about as large as the uploads, and `--archive` needs about twice that free on the host until it has packed the directory and deleted it. Photos and PDFs barely compress, so the archive is about as large as the directory. The directory took 12 s and the archive 72 s. While `bin/backup` reads the uploads, the container's memory in `docker stats` climbs towards its limit. That is file cache, which is given back as needed (the app itself stayed at about 350 MB), not a leak. `bin/restore` needs free space in the volume for the whole backup, and an archive needs its size again on the host to unpack. An upload that finishes while `bin/backup` runs can be in the backup without its database row, and nothing links to that file.
+
 ## Upgrades
 
 ```bash
@@ -297,6 +299,8 @@ docker exec -it parletto bin/rails runner \
 **Database locked errors.** Only one container should write to a given volume, apart from an optional `bin/jobs` container. Check free disk space and `bin/rails db:migrate:status`.
 
 **Disk full.** Posting, editing and uploading fail with an error, and an upload says "No space left on device". Nothing already saved is lost. With SQLite, each failed request logs `SQLite3::SQLException: cannot rollback - no transaction is active`: SQLite already undid the write because the disk is full. Check with `docker compose exec web df -h /rails/storage` (or the doctor's Disk space line) and free space. The app works again at once, without a restart.
+
+**`bin/restore` stops with `no space left on device`.** By then it has removed the databases and copied only part of the backup, and it leaves the app stopped. Don't start the app: it would come up empty, with the doctor showing no failure. Free space in the volume for the whole backup (`docker compose run --rm --no-deps web df -h /rails/storage`) and run `bin/restore` again.
 
 **The container restarts and its log shows no error.** The kernel stopped it for using too much memory (exit code 137). Compose's `restart: unless-stopped` starts it again within seconds, and open pages reconnect on their own. After the restart, `docker inspect` shows a higher `RestartCount` but no longer `OOMKilled`; `docker events --since 1h --filter event=oom` lists the kills. If it keeps happening, the server is below the [minimum](#server-requirements). For a few minutes after, the doctor's Jobs line also counts the killed run's job processes. A container stopped with `docker kill` or `docker stop` is not restarted: start it with `docker compose up -d`.
 
