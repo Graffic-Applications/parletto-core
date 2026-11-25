@@ -34,6 +34,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- Editing a message no longer deletes its files after a restore under a new `SECRET_KEY_BASE` (or a change of it in place). The files' signed links in the message no longer verified, so the edit dropped them from the message and purged them within seconds. Now each file is found again by its key in the organization and its link is signed again before a message or its edit history is saved, and a file the message still names is never purged.
 - A Docker Compose install with `TLS_DOMAIN` set is healthy again. Its healthcheck went through Thruster, which answers a plain-HTTP request for `localhost` with 421, so `docker compose ps` said `unhealthy` forever and `bin/restore` and `docker compose up --wait` exited 1 after doing their work. The healthcheck in `docker-compose.yml` now asks Puma on port 3000 directly. If you overrode the healthcheck in `docker-compose.override.yml` to work around this, you can delete the override.
 - On a phone, back from a thread goes back to where you opened it: the Threads page (on the same rows), Your Mentions, Saved, Unreads or the channel. It went to the channel every time. The header's back button, Android's back button and the browser's back gesture now agree. Back from a thread opened from a link or a notification still goes to its channel.
 
