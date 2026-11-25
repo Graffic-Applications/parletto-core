@@ -14,4 +14,7 @@ production:
     database:
       writing: cable
   polling_interval: 0.1.seconds
-  message_retention: 1.day
+  # Only for clients already listening (each poll reads past the last id it
+  # saw), so a broadcast is never read after a few seconds. A day of them,
+  # one row per recipient, was ~3 GB of the volume for a busy team.
+  message_retention: 1.hour
