@@ -36,6 +36,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ### Fixed
 
+- The app's log no longer grows for as long as the server runs. Docker keeps a container's output forever unless told otherwise, and with 20 people posting about once a second the request log grew 13 MB an hour, about 2 GB a week, on a 10 GB minimum disk. `docker-compose.yml` now keeps the newest 50 MB (5 files of 10 MB), which `docker compose logs` still shows. It applies on the next `docker compose up -d`.
 - `bin/backup` no longer fails when someone uploads a file while it copies the uploads. All of an organization's files share one directory, so any upload during the copy made tar exit with `file changed as we read it` and the backup kept nothing: with steady uploads, no backup made while the app ran ever succeeded, nightly cron runs included.
 - An upload that fails part-way, for example on a full disk, no longer leaves its database row and a partial file behind for good. The failed upload removes both, and the hourly sweep of abandoned uploads also clears what a server killed mid-upload leaves.
 - Editing a message no longer deletes its files after a restore under a new `SECRET_KEY_BASE` (or a change of it in place). The files' signed links in the message no longer verified, so the edit dropped them from the message and purged them within seconds. Now each file is found again by its key in the organization and its link is signed again before a message or its edit history is saved, and a file the message still names is never purged.

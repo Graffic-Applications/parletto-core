@@ -31,6 +31,14 @@ services:
       # Optional encrypted credentials for R2 or SMTP (also set RAILS_MASTER_KEY in .env).
       # SMTP can instead be set with the SMTP_* variables in .env.
       # - ./production.yml.enc:/rails/config/credentials/production.yml.enc:ro
+    # The request log goes to `docker compose logs`, which Docker otherwise
+    # keeps forever: ~13 MB an hour for 20 people posting once a second.
+    # This keeps the newest 50 MB.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     healthcheck:
       # Asks Puma on port 3000 directly. Through Thruster on port 80 it would
       # fail with TLS_DOMAIN set: Thruster answers Host: localhost with 421.
