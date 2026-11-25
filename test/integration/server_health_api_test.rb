@@ -60,7 +60,7 @@ class ServerHealthApiTest < ActionDispatch::IntegrationTest
     assert_in_delta Time.current, Time.iso8601(body["checked_at"]), 60
     expected = Parletto::Doctor.new.results.map(&:name)
     assert_equal expected, body["checks"].map { |c| c["name"] }
-    %w[Version Credentials Host Mail HTTPS Push Migrations Jobs].each { |name| assert check(body, name), "no #{name} check" }
+    %w[Version Credentials Secret\ key Host Mail HTTPS Push Migrations Jobs].each { |name| assert check(body, name), "no #{name} check" }
     body["checks"].each do |c|
       assert_includes %w[ok warn fail], c["status"]
       assert c["message"].present?
@@ -83,6 +83,7 @@ class ServerHealthApiTest < ActionDispatch::IntegrationTest
     assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#email-smtp", mail["docs_url"]
     assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required", check(body, "Jobs")["docs_url"]
     assert_nil check(body, "Disk space")["docs_url"]
+    assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/README.md#back-up-and-restore", check(body, "Secret key")["docs_url"]
   end
 
   test "keeps the latest release for an hour, and ?refresh=1 asks GitHub again" do

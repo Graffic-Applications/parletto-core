@@ -2,7 +2,9 @@
 # Restore a backup made by bin/backup into a Docker Compose install. It stops the
 # app, replaces the databases in the volume (and the PostgreSQL database, with
 # docker-compose.postgres.yml) with the backup's, copies the backed-up
-# uploads back in, gives the files to the rails user and starts the app again.
+# uploads back in, gives the files to the rails user, checks that the data was
+# written under this install's SECRET_KEY_BASE (parletto:key_check; the app
+# stays stopped and it exits 1 if not) and starts the app again.
 # Anything written since the backup is lost. Uploads added since then stay in the
 # volume, but nothing links to them.
 #
@@ -120,6 +122,21 @@ docker compose cp "$source_dir/." "web:$storage/"
 [ "$backup_kind" = sqlite ] || docker compose run --rm --no-deps --user root web rm -f "$storage/production.pgdump"
 # docker compose cp leaves the files owned by root; the app runs as rails.
 docker compose run --rm --no-deps --user root web chown -R rails:rails "$storage"
+
+# A backup restored under a new SECRET_KEY_BASE (bin/backup never copies .env)
+# looks fine until two-factor sign-in fails and editing a message drops its
+# files. Check before anyone can sign in, and leave the app stopped if it fails.
+echo "Checking the backup against SECRET_KEY_BASE"
+if ! key_check="$(docker compose run --rm --no-deps -T web bin/rails parletto:key_check 2>&1)"; then
+  echo "$key_check" >&2
+  case "$key_check" in
+    *"different SECRET_KEY_BASE"*)
+      fail "Restored $backup_name, but this database was written under a different SECRET_KEY_BASE; put the old one back in .env before anyone signs in or edits. The app is stopped; start it with 'docker compose up -d' once SECRET_KEY_BASE is right." ;;
+    *)
+      fail "Restored $backup_name, but could not check it against SECRET_KEY_BASE (see above). The app is stopped; run 'docker compose run --rm web bin/rails parletto:doctor' before starting it with 'docker compose up -d'." ;;
+  esac
+fi
+echo "$key_check"
 
 if [ -z "$start" ]; then
   echo "Restored $backup_name. The app is stopped; start it with 'docker compose up -d'."

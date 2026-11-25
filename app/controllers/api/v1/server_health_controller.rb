@@ -12,6 +12,7 @@ module Api
       DOCS_URLS = {
         "Version" => "UPGRADING.md#upgrade-step-by-step",
         "Credentials" => "README.md#2-create-production-credentials",
+        "Secret key" => "README.md#back-up-and-restore",
         "Host" => "README.md#environment-variables",
         "Mail" => "DEPLOYMENT.md#email-smtp",
         "HTTPS" => "DEPLOYMENT.md#tls",

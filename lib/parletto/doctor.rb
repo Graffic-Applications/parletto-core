@@ -64,6 +64,8 @@ module Parletto
     # completes; bin/backup runs on the host, so the app can't see backups/
     BACKUP_MARKER = "storage/.last-backup".freeze
     BACKUP_MAX_AGE = 2.days
+    # The fix when the data was written under another SECRET_KEY_BASE
+    SECRET_KEY_MISMATCH = "this database was written under a different SECRET_KEY_BASE; put the old one back in .env before anyone signs in or edits".freeze
 
     # Keeps the first character and the domain: c***@example.net
     EMAIL = /\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b/
@@ -80,11 +82,15 @@ module Parletto
     end
 
     def results
-      @results ||= %i[version credentials host mail push storage backup database jobs].flat_map do |check|
-        Array(send(:"check_#{check}"))
-      rescue StandardError => e
-        result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).")
+      @results ||= %i[version credentials secret_key host mail push storage backup database jobs].flat_map do |check|
+        run_check(check)
       end
+    end
+
+    # Only the secret key check, for bin/rails parletto:key_check (bin/restore
+    # runs it after putting a backup in place)
+    def secret_key_results
+      run_check(:secret_key)
     end
 
     def failed?
@@ -121,6 +127,12 @@ module Parletto
 
     def result(status, name, message)
       Result.new(status: status, name: name, message: message)
+    end
+
+    def run_check(check)
+      Array(send(:"check_#{check}"))
+    rescue StandardError => e
+      [ result(:fail, check.to_s.humanize, "The check itself failed (#{e.class}: #{e.message}).") ]
     end
 
     # The image records the Node that built the front end; in a checkout, the
@@ -236,6 +248,59 @@ module Parletto
         "two-factor encryption keys are derived from it"
       end
       result(:ok, "Credentials", "secret_key_base is set (#{source}); #{keys}.")
+    end
+
+    # A backup restored under a new SECRET_KEY_BASE looks healthy, but its
+    # two-factor secrets no longer decrypt and its attachment sgids no longer
+    # verify, so the next edit of a message drops (and purges) its files.
+    # Reads one of each; changes nothing. Never a WARN: either the data
+    # matches the key or it doesn't.
+    def check_secret_key
+      checked = []
+      if (user = User.where.not(otp_secret: nil).order(:id).first)
+        begin
+          user.otp_secret
+          checked << "a two-factor secret decrypts"
+        rescue ActiveRecord::Encryption::Errors::Decryption
+          return result(:fail, "Secret key", "A two-factor secret does not decrypt: #{SECRET_KEY_MISMATCH}.")
+        end
+      end
+
+      if (sgid = stored_attachment_sgid)
+        unless attachment_sgid_verifies?(sgid)
+          return result(:fail, "Secret key", "A message attachment's signed id does not verify: #{SECRET_KEY_MISMATCH}.")
+        end
+        checked << "a message attachment's signed id verifies"
+      end
+
+      if checked.empty?
+        result(:ok, "Secret key", "Nothing encrypted or signed yet to check SECRET_KEY_BASE against.")
+      else
+        result(:ok, "Secret key", "The data matches SECRET_KEY_BASE: #{checked.to_sentence}.")
+      end
+    end
+
+    # The sgid of a file attached to the oldest message or edit that has one;
+    # mentions are attachments too, but are matched by content instead.
+    # Oldest, because messages posted after a key change carry new-key sgids
+    # and would hide the mismatch; after rotating the key on purpose,
+    # AttachmentEmbedBackfill re-signs the old ones by their url key.
+    def stored_attachment_sgid
+      ActionText::RichText.where(record_type: %w[Message MessageEdit], name: "content")
+        .where("body LIKE ?", "%sgid=%").order(id: :asc).limit(20).each do |rich_text|
+        html = rich_text.read_attribute_before_type_cast(:body).to_s
+        node = ActionText::Fragment.wrap(html).find_all(ActionText::Attachment.tag_name).find do |n|
+          n["sgid"].present? && n["content-type"] != "text/x-mention"
+        end
+        return node["sgid"] if node
+      end
+      nil
+    end
+
+    # Only the signature, as AttachmentRelink#located_blob reads it, so
+    # a blob deleted since is not mistaken for a different key
+    def attachment_sgid_verifies?(sgid)
+      SignedGlobalID.parse(sgid, for: ActionText::Attachable::LOCATOR_NAME).present? || SignedGlobalID.parse(sgid).present?
     end
 
     # The links in invitation and password-reset emails, built from the same
