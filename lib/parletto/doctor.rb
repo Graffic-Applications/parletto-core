@@ -247,39 +247,67 @@ module Parletto
       else
         "two-factor encryption keys are derived from it"
       end
-      result(:ok, "Credentials", "secret_key_base is set (#{source}); #{keys}.")
+      previous = if @env["SECRET_KEY_BASE_PREVIOUS"].present?
+        "; SECRET_KEY_BASE_PREVIOUS is set, so what was signed or encrypted under the old key still reads (see Secret key)"
+      end
+      result(:ok, "Credentials", "secret_key_base is set (#{source}); #{keys}#{previous}.")
     end
 
     # A backup restored under a new SECRET_KEY_BASE looks healthy, but its
     # two-factor secrets no longer decrypt and its attachment sgids no longer
     # verify, so the next edit of a message drops (and purges) its files.
-    # Reads one of each; changes nothing. Never a WARN: either the data
-    # matches the key or it doesn't.
+    # Reads one of each; changes nothing. FAILs when the data doesn't match the
+    # key, and WARNs when it only reads under SECRET_KEY_BASE_PREVIOUS, until
+    # it has been re-signed and re-encrypted under the current key.
     def check_secret_key
       checked = []
+      previous = []
       if (user = User.where.not(otp_secret: nil).order(:id).first)
         begin
           user.otp_secret
           checked << "a two-factor secret decrypts"
+          previous << "a two-factor secret" unless otp_secret_decrypts_under_current_key?(user)
         rescue ActiveRecord::Encryption::Errors::Decryption
           return result(:fail, "Secret key", "A two-factor secret does not decrypt: #{SECRET_KEY_MISMATCH}.")
         end
       end
-
+    
       if (sgid = stored_attachment_sgid)
         unless attachment_sgid_verifies?(sgid)
           return result(:fail, "Secret key", "A message attachment's signed id does not verify: #{SECRET_KEY_MISMATCH}.")
         end
         checked << "a message attachment's signed id verifies"
+        previous << "a message attachment's signed id" unless attachment_sgid_verifies?(sgid, verifier: current_sgid_verifier)
       end
-
-      if checked.empty?
+    
+      if previous.any?
+        result(:warn, "Secret key", "#{previous.to_sentence.upcase_first} only #{previous.one? ? "reads" : "read"} under SECRET_KEY_BASE_PREVIOUS: " \
+          "when convenient, re-sign the file links in messages with AttachmentEmbedBackfill.run and re-encrypt two-factor secrets " \
+          "with User.where.not(otp_secret: nil).find_each(&:encrypt) (see DEPLOYMENT.md), then remove SECRET_KEY_BASE_PREVIOUS.")
+      elsif checked.empty?
         result(:ok, "Secret key", "Nothing encrypted or signed yet to check SECRET_KEY_BASE against.")
       else
-        result(:ok, "Secret key", "The data matches SECRET_KEY_BASE: #{checked.to_sentence}.")
+        no_longer_needed = ", under the current key alone, so SECRET_KEY_BASE_PREVIOUS can be removed" if @env["SECRET_KEY_BASE_PREVIOUS"].present?
+        result(:ok, "Secret key", "The data matches SECRET_KEY_BASE: #{checked.to_sentence}#{no_longer_needed}.")
       end
     end
-
+    
+    # Under the current key alone, without the SECRET_KEY_BASE_PREVIOUS
+    # fallback the attribute reads with
+    def otp_secret_decrypts_under_current_key?(user)
+      key_provider = ActiveRecord::Encryption::DerivedSecretKeyProvider.new(ActiveRecord::Encryption.config.primary_key)
+      ActiveRecord::Encryption.encryptor.decrypt(user.read_attribute_before_type_cast(:otp_secret), key_provider: key_provider)
+      true
+    rescue ActiveRecord::Encryption::Errors::Decryption
+      false
+    end
+    
+    # The verifier globalid builds from the current key, without the
+    # SECRET_KEY_BASE_PREVIOUS fallback
+    def current_sgid_verifier
+      GlobalID::Verifier.new(Rails.application.key_generator.generate_key("signed_global_ids"))
+    end
+    
     # The sgid of a file attached to the oldest message or edit that has one;
     # mentions are attachments too, but are matched by content instead.
     # Oldest, because messages posted after a key change carry new-key sgids
@@ -299,8 +327,9 @@ module Parletto
 
     # Only the signature, as AttachmentRelink#located_blob reads it, so
     # a blob deleted since is not mistaken for a different key
-    def attachment_sgid_verifies?(sgid)
-      SignedGlobalID.parse(sgid, for: ActionText::Attachable::LOCATOR_NAME).present? || SignedGlobalID.parse(sgid).present?
+    def attachment_sgid_verifies?(sgid, verifier: SignedGlobalID.verifier)
+      SignedGlobalID.parse(sgid, for: ActionText::Attachable::LOCATOR_NAME, verifier: verifier).present? ||
+        SignedGlobalID.parse(sgid, verifier: verifier).present?
     end
 
     # The links in invitation and password-reset emails, built from the same

@@ -838,4 +838,74 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       assert_match(/\AFAIL  Secret key  The check itself failed \(ActiveRecord::StatementInvalid: no such table\)\./, out)
     end
   end
+
+  PREVIOUS_ENV = SMTP_ENV.merge("SECRET_KEY_BASE_PREVIOUS" => "old-secret-key-base").freeze
+
+  test "credentials: says when SECRET_KEY_BASE_PREVIOUS is set" do
+    assert_no_match(/PREVIOUS/, line(doctor, "Credentials").message)
+
+    credentials = line(doctor(env: PREVIOUS_ENV), "Credentials")
+    assert_equal :ok, credentials.status
+    assert_match(/; SECRET_KEY_BASE_PREVIOUS is set, so what was signed or encrypted under the old key still reads \(see Secret key\)\.\z/, credentials.message)
+  end
+
+  # What config/initializers/secret_key_base_previous.rb and
+  # active_record_encryption.rb set up at boot with SECRET_KEY_BASE_PREVIOUS
+  # (test/integration/secret_key_base_previous_test.rb boots them for real)
+  def with_previous_key_fallback(old_secret, old_key_provider)
+    verifier = SignedGlobalID.verifier
+    SignedGlobalID.verifier = GlobalID::Verifier.new(Rails.application.key_generator.generate_key("signed_global_ids"))
+      .rotate(old_secret)
+    ActiveRecord::Encryption.with_encryption_context(key_provider: old_key_provider) { yield }
+  ensure
+    SignedGlobalID.verifier = verifier
+  end
+
+  test "secret key: data that only reads under SECRET_KEY_BASE_PREVIOUS WARNs, and key_check exits 0" do
+    old_verifier = GlobalID::Verifier.new(old_secret = SecureRandom.hex(64))
+    old_key_provider = other_key_provider
+    ActiveRecord::Encryption.with_encryption_context(key_provider: old_key_provider) do
+      users(:one).update!(otp_secret: ROTP::Base32.random)
+    end
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: "notes.txt", content_type: "text/plain")
+    message_with_attachment(SignedGlobalID.create(blob, for: ActionText::Attachable::LOCATOR_NAME, verifier: old_verifier).to_s)
+
+    with_previous_key_fallback(old_secret, old_key_provider) do
+      secret_key = line(doctor(env: PREVIOUS_ENV), "Secret key")
+      assert_equal :warn, secret_key.status
+      assert_equal "A two-factor secret and a message attachment's signed id only read under SECRET_KEY_BASE_PREVIOUS: " \
+        "when convenient, re-sign the file links in messages with AttachmentEmbedBackfill.run and re-encrypt two-factor secrets " \
+        "with User.where.not(otp_secret: nil).find_each(&:encrypt) (see DEPLOYMENT.md), then remove SECRET_KEY_BASE_PREVIOUS.", secret_key.message
+
+      out, error = run_key_check
+      assert_nil error
+      assert_match(/\AWARN  Secret key  A two-factor secret and a message attachment's signed id only read under SECRET_KEY_BASE_PREVIOUS: /, out)
+    end
+
+    # Without the fallback, as today
+    assert_equal :fail, line(doctor, "Secret key").status
+  end
+
+  test "secret key: one sample under SECRET_KEY_BASE_PREVIOUS is named alone" do
+    old_verifier = GlobalID::Verifier.new(old_secret = SecureRandom.hex(64))
+    users(:one).update!(otp_secret: ROTP::Base32.random)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: "notes.txt", content_type: "text/plain")
+    message_with_attachment(SignedGlobalID.create(blob, for: ActionText::Attachable::LOCATOR_NAME, verifier: old_verifier).to_s)
+
+    with_previous_key_fallback(old_secret, ActiveRecord::Encryption.key_provider) do
+      secret_key = line(doctor(env: PREVIOUS_ENV), "Secret key")
+      assert_equal :warn, secret_key.status
+      assert_match(/\AA message attachment's signed id only reads under SECRET_KEY_BASE_PREVIOUS: /, secret_key.message)
+    end
+  end
+
+  test "secret key: with SECRET_KEY_BASE_PREVIOUS set and everything under the current key, says it can be removed" do
+    users(:one).update!(otp_secret: ROTP::Base32.random)
+    message_with_attachment(nil)
+
+    secret_key = line(doctor(env: PREVIOUS_ENV), "Secret key")
+    assert_equal :ok, secret_key.status
+    assert_equal "The data matches SECRET_KEY_BASE: a two-factor secret decrypts and a message attachment's signed id verifies, " \
+      "under the current key alone, so SECRET_KEY_BASE_PREVIOUS can be removed.", secret_key.message
+  end
 end
