@@ -433,7 +433,12 @@ class MessageSearchTest < ActiveSupport::TestCase
       assert_not_empty prepared.call
 
       connection.clear_cache!
-      7.times { assert_equal [ hit ], search("deploy").to_a }
+      # Rails never prepares an IN list, so only the one-channel search
+      # ("channel_id = $n") would show a preparable query
+      7.times do
+        assert_equal [ hit ], search("deploy").to_a
+        assert_equal [ hit ], Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id).to_a
+      end
     end
 
     assert_empty prepared.call
