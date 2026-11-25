@@ -124,6 +124,21 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_not File.exist?("#{@root}/storage/.last-backup")
   end
 
+  test "an upload landing while the files are copied doesn't fail the backup" do
+    fake_tar(status: 1) # GNU tar's "file changed as we read it"
+    output, status = run_script("bin/backup")
+    assert status.success?, output
+    assert_equal "uploaded file", File.read("#{only_backup}/ab/cd/abcd1234")
+  end
+
+  test "any other tar failure in the container fails the backup" do
+    fake_tar(status: 2)
+    output, status = run_script("bin/backup")
+    assert_not status.success?, output
+    assert_match "backup: failed, nothing was kept", output
+    assert_empty Dir.children(@backups)
+  end
+
   test "backup --archive writes one timestamped tar.gz that unpacks to a plain backup" do
     output, status = run_script("bin/backup", "--archive")
     assert status.success?, output
@@ -390,6 +405,18 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     def run_script(*args, env: {})
       env = { "PATH" => "#{@root}/bin:#{ENV.fetch("PATH")}", "FAKE_ROOT" => @root, "BACKUP_DIR" => @backups }.merge(env)
       Open3.capture2e(env, *args, chdir: Rails.root.to_s, stdin_data: "")
+    end
+
+    # A tar first on PATH that writes the archive with the real one, then exits
+    # with +status+
+    def fake_tar(status:)
+      real = `command -v tar`.strip
+      File.write("#{@root}/bin/tar", <<~BASH)
+        #!/usr/bin/env bash
+        for a in "$@"; do [ "$a" = -cf ] && { "#{real}" "$@"; exit #{status}; }; done
+        exec "#{real}" "$@"
+      BASH
+      File.chmod(0o755, "#{@root}/bin/tar")
     end
 
     def only_backup
