@@ -377,6 +377,7 @@ On a server with a DNS name pointing at it:
 ```bash
 docker run -d --name parletto --restart unless-stopped \
   -p 80:80 -p 443:443 \
+  --log-opt max-size=10m --log-opt max-file=5 \
   -v parletto_storage:/rails/storage \
   -v ~/parletto-secrets/production.yml.enc:/rails/config/credentials/production.yml.enc:ro \
   -e RAILS_MASTER_KEY="$(cat ~/parletto-secrets/production.key)" \
@@ -386,7 +387,7 @@ docker run -d --name parletto --restart unless-stopped \
   parletto
 ```
 
-Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails, delivers reminders and "Send later" messages and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
+The `--log-opt` flags keep the newest 50 MB of the log. Without them Docker keeps all of it, about 2 GB a week for a busy team (`docker-compose.yml` sets the same). Keep `-e SOLID_QUEUE_IN_PUMA=true`. It starts the job runner, which closes polls, fetches link previews, sends password-reset emails, delivers reminders and "Send later" messages and deletes abandoned uploads. If you leave it out, run `bin/jobs` in a second container instead (see [Background jobs](DEPLOYMENT.md#background-jobs-required)).
 
 Open `https://chat.example.com` and set up the admin and workspace (see [Your first 10 minutes](#your-first-10-minutes)). A fresh production database has no accounts. The demo users exist only in development.
 
