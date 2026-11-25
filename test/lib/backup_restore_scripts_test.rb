@@ -269,7 +269,7 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
 
     output, status = run_script("bin/restore", "--yes", archive, env: { "FAKE_FAIL" => "cp " })
     assert_not status.success?, output
-    assert_match(/^restore: failed while replacing the data with #{Regexp.escape(archive)}, see above .*The app is stopped and only part of the backup is in place: don't start it, or it comes up empty\./, output)
+    assert_match(/^restore: failed while replacing the data with #{Regexp.escape(archive)}, see above .*The app is stopped and only part of the backup is in place: don't start it, or it comes up empty or with files missing\. Free space \(docker compose run --rm --no-deps web df -h \/rails\/storage\)/, output)
     assert_equal "stopped", File.read("#{@root}/state").strip
     assert_no_match(/^compose up -d/, File.read("#{@root}/log"))
     assert_equal [ File.basename(archive) ], Dir.children(@backups), "the unpacked archive was left behind"
@@ -377,6 +377,21 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     # Checked against the restored PostgreSQL database, before the app starts
     assert_operator log.index("pg_restore"), :<, log.index("parletto:key_check")
     assert_operator log.index("parletto:key_check"), :<, log.index("up -d --wait web")
+  end
+
+  # A full PostgreSQL volume cut short there leaves every row but no unique
+  # indexes or foreign keys, which looks healthy once started (PCORE-552)
+  test "with PostgreSQL, a restore that fails in pg_restore names the PostgreSQL volume and leaves the app stopped" do
+    File.write("#{@root}/pg", "before")
+    _, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?
+
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_DATABASE_URL" => PG_URL, "FAKE_FAIL" => "pg_restore" })
+    assert_not status.success?, output
+    assert_match(/^restore: failed while replacing the data with .*the PostgreSQL volume, not the storage volume, needs free space.*don't start it, or it can look complete while indexes, uploads or rows are missing\. Free space \(docker compose run --rm --no-deps --entrypoint df db -h \/var\/lib\/postgresql\/data\) and run bin\/restore again\./, output)
+    assert_no_match(/df -h \/rails\/storage/, output)
+    assert_no_match(/^compose up -d --wait web$/, File.read("#{@root}/log"))
+    assert_equal "uploaded file", File.read("#{@root}/storage/ab/cd/abcd1234")
   end
 
   test "with PostgreSQL, restore under a different SECRET_KEY_BASE exits 1 with the app stopped" do
