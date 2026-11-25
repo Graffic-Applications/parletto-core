@@ -1,7 +1,9 @@
 # Purges files uploaded from the composer that were never sent. A pending
 # upload (organizations/:id/files/, embedded nowhere) is left behind when its
 # composer is left: drafts don't keep attachments, so switching channel,
-# reloading or closing the tab drops it, and so does a crashed upload. The
+# reloading or closing the tab drops it, and so does a crashed upload or a
+# server killed while writing one (OrganizationFileUpload cleans up the
+# failures it sees itself). The
 # composer deletes its own unsent uploads when it can (PendingUploads#discard),
 # this catches the rest.
 #
@@ -29,9 +31,11 @@ class PurgeAbandonedUploadsJob < ApplicationJob
 
   private
 
+  # Also under the stripped key ({organization_id}/files/...): the key an
+  # upload has while its file is written, kept by a process killed then
   def candidates
     ActiveStorage::Blob
-      .where("key LIKE ?", "organizations/%/files/%")
+      .where("key LIKE ?", "%/files/%")
       .where(created_at: ...MAX_AGE.ago)
       .where.missing(:attachments)
   end
