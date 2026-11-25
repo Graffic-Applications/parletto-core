@@ -416,8 +416,27 @@ class MessageSearchTest < ActiveSupport::TestCase
     end
   end
 
-  test "channel ids go into the search SQL as literals" do
-    assert_match(/"messages"\."channel_id" (= |IN \(|IN \([\d, ]*, )#{@channel.id}\b/, search("deploy").to_sql)
+  # to_sql inlines binds, so this asks PostgreSQL what it was sent: a
+  # prepared statement goes generic from its sixth run and skips the trigram
+  # index (PCORE-438, PCORE-521)
+  test "the search query runs unprepared, so PostgreSQL never plans it generically" do
+    connection = Message.connection
+    skip "prepared statements and generic plans are PostgreSQL's: run bin/ci-pg" unless connection.adapter_name == "PostgreSQL"
+    hit = send_message(@channel, "deploy at noon")
+    prepared = -> {
+      connection.select_rows("SELECT statement, generic_plans FROM pg_prepared_statements WHERE statement LIKE '%plain_text%'")
+    }
+
+    connection.uncached do
+      # The probe sees prepared statements: a hash condition is one
+      6.times { Message.where(id: hit.id, plain_text: "deploy at noon").to_a }
+      assert_not_empty prepared.call
+
+      connection.clear_cache!
+      7.times { assert_equal [ hit ], search("deploy").to_a }
+    end
+
+    assert_empty prepared.call
   end
 
   test "quotes and FTS syntax in a term match literally" do

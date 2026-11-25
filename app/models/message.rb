@@ -368,10 +368,13 @@ class Message < ApplicationRecord
     if dm_member_prefix.present?
       channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization, archived: archived).select(:id))
     end
-    # The channel ids go into the SQL as literals rather than a subquery or
-    # binds. PostgreSQL switches a prepared statement to a generic plan from
-    # its sixth run, and without the ids that plan reads every message in the
-    # user's channels instead of using the trigram index (PCORE-438).
+    # The channel ids are loaded here rather than kept as a subquery. They
+    # reach PostgreSQL as binds, but the string SQL conditions below make
+    # Rails run the query unprepared, so binds can't go generic: each run
+    # gets a plan for its own values. A prepared statement switches to a
+    # generic plan from its sixth run, and without the ids that plan reads
+    # every message in the user's channels instead of using the trigram index
+    # (PCORE-438). The search test checks pg_prepared_statements (PCORE-521).
     channel_ids = channels.ids
     narrowed = channel_id.present? || channel_name.present? || dm_member_prefix.present?
     per_channel = limit.present? && author_prefix.blank? && !has_link
