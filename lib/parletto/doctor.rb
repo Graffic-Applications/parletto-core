@@ -271,7 +271,7 @@ module Parletto
           return result(:fail, "Secret key", "A two-factor secret does not decrypt: #{SECRET_KEY_MISMATCH}.")
         end
       end
-    
+
       if (sgid = stored_attachment_sgid)
         unless attachment_sgid_verifies?(sgid)
           return result(:fail, "Secret key", "A message attachment's signed id does not verify: #{SECRET_KEY_MISMATCH}.")
@@ -279,7 +279,7 @@ module Parletto
         checked << "a message attachment's signed id verifies"
         previous << "a message attachment's signed id" unless attachment_sgid_verifies?(sgid, verifier: current_sgid_verifier)
       end
-    
+
       if previous.any?
         result(:warn, "Secret key", "#{previous.to_sentence.upcase_first} only #{previous.one? ? "reads" : "read"} under SECRET_KEY_BASE_PREVIOUS: " \
           "when convenient, re-sign and re-encrypt what the old key wrote (DEPLOYMENT.md#change-secret_key_base), then remove SECRET_KEY_BASE_PREVIOUS.")
@@ -290,7 +290,7 @@ module Parletto
         result(:ok, "Secret key", "The data matches SECRET_KEY_BASE: #{checked.to_sentence}#{no_longer_needed}.")
       end
     end
-    
+
     # Under the current key alone, without the SECRET_KEY_BASE_PREVIOUS
     # fallback the attribute reads with
     def otp_secret_decrypts_under_current_key?(user)
@@ -300,13 +300,13 @@ module Parletto
     rescue ActiveRecord::Encryption::Errors::Decryption
       false
     end
-    
+
     # The verifier globalid builds from the current key, without the
     # SECRET_KEY_BASE_PREVIOUS fallback
     def current_sgid_verifier
       GlobalID::Verifier.new(Rails.application.key_generator.generate_key("signed_global_ids"))
     end
-    
+
     # The sgid of a file attached to the oldest message or edit that has one;
     # mentions are attachments too, but are matched by content instead.
     # Oldest, because messages posted after a key change carry new-key sgids
