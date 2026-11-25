@@ -127,6 +127,8 @@ all.each do |m|
     created_at: m[:created_at], updated_at: m[:created_at] }
 end
 insert.(Message, message_rows)
+# The ids above were set by hand, so on PostgreSQL the sequence is still at 1
+ActiveRecord::Base.connection.reset_pk_sequence!("messages") if ActiveRecord::Base.connection.respond_to?(:reset_pk_sequence!)
 insert.(ActionText::RichText, rich_rows)
 insert.(Mention, mention_rows)
 insert.(MessageEdit, edit_rows)
