@@ -282,8 +282,7 @@ module Parletto
     
       if previous.any?
         result(:warn, "Secret key", "#{previous.to_sentence.upcase_first} only #{previous.one? ? "reads" : "read"} under SECRET_KEY_BASE_PREVIOUS: " \
-          "when convenient, re-sign the file links in messages with AttachmentEmbedBackfill.run and re-encrypt two-factor secrets " \
-          "with User.where.not(otp_secret: nil).find_each(&:encrypt) (see DEPLOYMENT.md), then remove SECRET_KEY_BASE_PREVIOUS.")
+          "when convenient, re-sign and re-encrypt what the old key wrote (DEPLOYMENT.md#change-secret_key_base), then remove SECRET_KEY_BASE_PREVIOUS.")
       elsif checked.empty?
         result(:ok, "Secret key", "Nothing encrypted or signed yet to check SECRET_KEY_BASE against.")
       else

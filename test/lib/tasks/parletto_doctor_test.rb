@@ -874,8 +874,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       secret_key = line(doctor(env: PREVIOUS_ENV), "Secret key")
       assert_equal :warn, secret_key.status
       assert_equal "A two-factor secret and a message attachment's signed id only read under SECRET_KEY_BASE_PREVIOUS: " \
-        "when convenient, re-sign the file links in messages with AttachmentEmbedBackfill.run and re-encrypt two-factor secrets " \
-        "with User.where.not(otp_secret: nil).find_each(&:encrypt) (see DEPLOYMENT.md), then remove SECRET_KEY_BASE_PREVIOUS.", secret_key.message
+        "when convenient, re-sign and re-encrypt what the old key wrote (DEPLOYMENT.md#change-secret_key_base), then remove SECRET_KEY_BASE_PREVIOUS.", secret_key.message
 
       out, error = run_key_check
       assert_nil error

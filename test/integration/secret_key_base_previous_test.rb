@@ -27,6 +27,10 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
     message = MessageCreationService.create(user: user, channel: channel, organization: organization, params: { content: html })
     raise message.errors.full_messages.to_sentence unless message.persisted?
 
+    webhook = OutgoingWebhook.new(organization: organization, created_by: user, name: "Hook", url: "https://hooks.example.com/x",
+      token: "webhook-token", channels: [ channel ])
+    webhook.save!(validate: false)
+
     jar = ActionDispatch::Request.new(Rails.application.env_config.dup).cookie_jar
     jar.signed[:session_id] = Session.create!(user: user, last_seen_at: Time.current).id
     puts JSON.generate(otp_secret: user.otp_secret, sgid: blob.attachable_sgid, signed_blob_id: blob.signed_id,
@@ -43,6 +47,7 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
     seen[:otp_secret] = begin user.otp_secret rescue $!.class.name end
     seen[:located] = GlobalID::Locator.locate_signed(written["sgid"], for: ActionText::Attachable::LOCATOR_NAME)&.key
     seen[:signed_blob] = ActiveStorage::Blob.find_signed(written["signed_blob_id"])&.key
+    seen[:webhook_token] = begin OutgoingWebhook.sole.token rescue $!.class.name end
     seen[:rendered] = message.content.body.attachables.grep(ActiveStorage::Blob).map(&:key)
     seen[:secret_key] = secret_key.call
 
@@ -50,7 +55,7 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
       "HTTP_COOKIE" => "session_id=#{CGI.escape(written["session_cookie"])}").then { |r| [ r.status, r.headers ] }
     seen[:download] = status
     seen[:downloaded] = Rack::MockRequest.new(Rails.application).get(headers["location"]).body if status == 302
-    seen[:cookie_resigned] =Array(headers["set-cookie"]).any? { |cookie| cookie.match?(/\Asession_id=[^;]/) }
+    seen[:cookie_resigned] = Array(headers["set-cookie"]).any? { |cookie| cookie.match?(/\Asession_id=[^;]/) }
 
     if ENV["SECRET_KEY_BASE_PREVIOUS"]
       relinked = AttachmentRelink.relink(message.content.read_attribute_before_type_cast(:body),
@@ -62,8 +67,13 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
       seen[:after_edit] = message.reload.content.embeds.map { |embed| embed.blob.key }
       seen[:file_kept] = ActiveStorage::Blob.find_by(key: written["key"])&.service&.exist?(written["key"])
 
+      # The cleanup in DEPLOYMENT.md
       AttachmentEmbedBackfill.run
       User.where.not(otp_secret: nil).find_each(&:encrypt)
+      OutgoingWebhook.find_each(&:encrypt)
+      current_key = ActiveRecord::Encryption::DerivedSecretKeyProvider.new(ActiveRecord::Encryption.config.primary_key)
+      seen[:webhook_token_current_key] = ActiveRecord::Encryption.encryptor
+        .decrypt(OutgoingWebhook.sole.read_attribute_before_type_cast(:token), key_provider: current_key)
       seen[:after_cleanup] = secret_key.call
     end
     puts JSON.generate(seen)
@@ -99,6 +109,7 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
 
     seen = runner(env, READ)
     assert_equal @written["otp_secret"], seen["otp_secret"]
+    assert_equal "webhook-token", seen["webhook_token"]
     assert_equal @written["key"], seen["located"]
     assert_equal @written["key"], seen["signed_blob"]
     assert_equal [ @written["key"] ], seen["rendered"]
@@ -114,6 +125,7 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
     assert seen["file_kept"]
     assert_equal "ok The data matches SECRET_KEY_BASE: a two-factor secret decrypts and a message attachment's signed id verifies, " \
       "under the current key alone, so SECRET_KEY_BASE_PREVIOUS can be removed.", seen["after_cleanup"]
+    assert_equal "webhook-token", seen["webhook_token_current_key"]
   end
 
   test "without SECRET_KEY_BASE_PREVIOUS, key B reads none of it and key_check fails" do
@@ -125,6 +137,7 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
 
     seen = runner(env, READ)
     assert_equal "ActiveRecord::Encryption::Errors::Decryption", seen["otp_secret"]
+    assert_equal "ActiveRecord::Encryption::Errors::Decryption", seen["webhook_token"]
     assert_nil seen["located"]
     assert_nil seen["signed_blob"]
     assert_empty seen["rendered"]
