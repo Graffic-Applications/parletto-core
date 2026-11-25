@@ -433,8 +433,8 @@ class MessageSearchTest < ActiveSupport::TestCase
       assert_not_empty prepared.call
 
       connection.clear_cache!
-      # Rails never prepares an IN list, so only the one-channel search
-      # ("channel_id = $n") would show a preparable query
+      # Over several channels a hash condition would render an IN list, which
+      # Rails never prepares; on one it renders "= $n" and would be prepared
       7.times do
         assert_equal [ hit ], search("deploy").to_a
         assert_equal [ hit ], Message.search("deploy", user: @user, organization: @organization, channel_id: @channel.id).to_a

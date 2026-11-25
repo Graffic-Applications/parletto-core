@@ -368,13 +368,15 @@ class Message < ApplicationRecord
     if dm_member_prefix.present?
       channels = channels.where(id: search_dms(dm_member_prefix, user: user, organization: organization, archived: archived).select(:id))
     end
-    # The channel ids are loaded here rather than kept as a subquery. They
-    # reach PostgreSQL as binds, but the string SQL conditions below make
-    # Rails run the query unprepared, so binds can't go generic: each run
-    # gets a plan for its own values. A prepared statement switches to a
-    # generic plan from its sixth run, and without the ids that plan reads
-    # every message in the user's channels instead of using the trigram index
-    # (PCORE-438). The search test checks pg_prepared_statements (PCORE-521).
+    # The channel ids are loaded here rather than kept as a subquery, and go
+    # in as an Arel IN list (below), which Rails never prepares. So the query
+    # runs unprepared and its binds can't go generic: each run gets a plan for
+    # its own values. A prepared statement switches to a generic plan from its
+    # sixth run, and without the ids that plan reads every message in the
+    # user's channels instead of using the trigram index (PCORE-438). String
+    # conditions with ? don't prevent that, and a hash condition on one id
+    # renders "= $n" and is prepared. The search test checks
+    # pg_prepared_statements (PCORE-521).
     channel_ids = channels.ids
     narrowed = channel_id.present? || channel_name.present? || dm_member_prefix.present?
     per_channel = limit.present? && author_prefix.blank? && !has_link
@@ -412,7 +414,7 @@ class Message < ApplicationRecord
     results = if merged
       newest_per_channel(results, channel_ids, limit)
     else
-      results.where(channel_id: channel_ids)
+      results.where(arel_table[:channel_id].in(channel_ids))
     end
     limit ? results.limit(limit) : results
   end
