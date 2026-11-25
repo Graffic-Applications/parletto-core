@@ -79,8 +79,11 @@ class SecretKeyBasePreviousTest < ActiveSupport::TestCase
     puts JSON.generate(seen)
   RUBY
 
+  # SCHEMA: bin/ci-pg points it at a PostgreSQL dump; the scratch database
+  # is SQLite, so it loads db/schema.rb
   def rails(env, *args)
-    Open3.capture2e({ "RAILS_ENV" => "test", "DATABASE_URL" => "sqlite3:#{@database}", "SECRET_KEY_BASE_PREVIOUS" => nil }.merge(env),
+    Open3.capture2e({ "RAILS_ENV" => "test", "DATABASE_URL" => "sqlite3:#{@database}", "SCHEMA" => nil,
+      "SECRET_KEY_BASE_PREVIOUS" => nil }.merge(env),
       Rails.root.join("bin/rails").to_s, *args, chdir: Rails.root.to_s)
   end
 
