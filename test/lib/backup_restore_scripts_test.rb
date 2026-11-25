@@ -53,6 +53,15 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
           exit 0
         fi
         [ "$1" = chown ] && exit 0
+        # parletto:key_check answers FAKE_KEY_CHECK: ok (default), mismatch or missing
+        if [ "$1" = bin/rails ]; then
+          case "${FAKE_KEY_CHECK:-ok}" in
+            ok) echo "OK    Secret key  The data matches SECRET_KEY_BASE: a two-factor secret decrypts." ;;
+            mismatch) echo "FAIL  Secret key  A two-factor secret does not decrypt: this database was written under a different SECRET_KEY_BASE; put the old one back in .env before anyone signs in or edits."; exit 1 ;;
+            missing) echo "Don't know how to build task 'parletto:key_check'" >&2; exit 1 ;;
+          esac
+          exit 0
+        fi
         args=()
         for a in "$@"; do args+=("$(map "$a")"); done
         exec "${args[@]}" ;;
@@ -208,6 +217,34 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_match(/^compose stop web$/, log)
     assert_match(/^compose run --rm --no-deps --user root web chown -R rails:rails \/rails\/storage$/, log)
     assert_match(/^compose up -d --wait web$/, log)
+    assert_match(/^compose run --rm --no-deps -T web bin\/rails parletto:key_check$/, log)
+    assert_match(/^OK    Secret key /, output)
+  end
+
+  test "restore under a different SECRET_KEY_BASE keeps the files in place, leaves the app stopped and exits 1" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    dest = only_backup
+    sqlite("#{@root}/storage/production.sqlite3", "insert into messages values ('after the backup');")
+
+    [ [], [ "--no-start" ] ].each do |flags|
+      output, status = run_script("bin/restore", "--yes", *flags, dest, env: { "FAKE_KEY_CHECK" => "mismatch" })
+      assert_equal 1, status.exitstatus, output
+      assert_match(/^restore: Restored #{Regexp.escape(dest)}, but this database was written under a different SECRET_KEY_BASE; put the old one back in \.env before anyone signs in or edits\. The app is stopped/, output)
+      assert_equal "hello", sqlite("#{@root}/storage/production.sqlite3", "select group_concat(body) from messages;")
+      assert_equal "stopped", File.read("#{@root}/state").strip
+      assert_no_match(/^compose up -d --wait web$/, File.read("#{@root}/log"))
+    end
+  end
+
+  test "restore exits 1 without blaming the key when the check cannot run" do
+    _, status = run_script("bin/backup")
+    assert status.success?
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_KEY_CHECK" => "missing" })
+    assert_equal 1, status.exitstatus, output
+    assert_match(/Don't know how to build task 'parletto:key_check'/, output)
+    assert_match(/^restore: Restored .*, but could not check it against SECRET_KEY_BASE \(see above\)/, output)
+    assert_equal "stopped", File.read("#{@root}/state").strip
   end
 
   test "restore takes an archive from backup --archive and cleans up what it unpacked" do
@@ -300,6 +337,22 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     log = File.read("#{@root}/log")
     assert_match(/^compose exec -T db psql .*-c DROP SCHEMA public CASCADE -c CREATE SCHEMA public$/, log)
     assert_match(/^compose exec -T db pg_restore --no-owner --exit-on-error --dbname=#{Regexp.escape(PG_URL)}$/, log)
+    # Checked against the restored PostgreSQL database, before the app starts
+    assert_operator log.index("pg_restore"), :<, log.index("parletto:key_check")
+    assert_operator log.index("parletto:key_check"), :<, log.index("up -d --wait web")
+  end
+
+  test "with PostgreSQL, restore under a different SECRET_KEY_BASE exits 1 with the app stopped" do
+    File.write("#{@root}/pg", "before")
+    _, status = run_script("bin/backup", env: { "FAKE_DATABASE_URL" => PG_URL })
+    assert status.success?
+
+    output, status = run_script("bin/restore", "--yes", only_backup, env: { "FAKE_DATABASE_URL" => PG_URL, "FAKE_KEY_CHECK" => "mismatch" })
+    assert_equal 1, status.exitstatus, output
+    assert_match(/^restore: Restored .*, but this database was written under a different SECRET_KEY_BASE/, output)
+    assert_equal "before", File.read("#{@root}/pg").strip
+    # The fake's state follows `up -d --wait db` too, so read the log for web
+    assert_no_match(/^compose up -d --wait web$/, File.read("#{@root}/log"))
   end
 
   test "restore refuses a backup of the other kind of database and touches nothing" do

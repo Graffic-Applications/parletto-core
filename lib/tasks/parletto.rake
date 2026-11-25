@@ -41,6 +41,15 @@ namespace :parletto do
     exit 1 if doctor.failed?
   end
 
+  # parletto:doctor's "Secret key" check alone, for scripts: bin/restore runs
+  # it after putting a backup in place. Exits 1 when it fails.
+  desc "Check that the database was written under this SECRET_KEY_BASE (two-factor secrets decrypt, attachment signed ids verify); exits 1 if not"
+  task key_check: :environment do
+    results = Parletto::Doctor.new.secret_key_results
+    results.each { |r| puts "#{r.status.to_s.upcase.ljust(4)}  #{r.name}  #{r.message}" }
+    exit 1 if results.any? { |r| r.status == :fail }
+  end
+
   namespace :feedback do
     # What people sent with "Send feedback", for an operator sweeping it from
     # a shell; Settings → Server health shows the same to server admins

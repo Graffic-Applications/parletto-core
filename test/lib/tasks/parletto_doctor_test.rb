@@ -741,4 +741,99 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       schedules.each { |task| assert_operator task.next_time_after(Time.current), :<=, 1.day.from_now }
     end
   end
+
+  # Runs parletto:key_check. Returns [stdout, SystemExit or nil].
+  def run_key_check
+    error = nil
+    out, = capture_io do
+      Rake::Task["parletto:key_check"].reenable
+      Rake::Task["parletto:key_check"].invoke
+    rescue SystemExit => e
+      error = e
+    end
+    [ out, error ]
+  end
+
+  # What another install's SECRET_KEY_BASE would have written
+  def other_key_provider
+    ActiveRecord::Encryption::DerivedSecretKeyProvider.new(SecureRandom.hex(32))
+  end
+
+  def other_verifier
+    ActiveSupport::MessageVerifier.new(SecureRandom.hex(64), digest: "SHA256", serializer: JSON)
+  end
+
+  def message_with_attachment(sgid)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: "notes.txt", content_type: "text/plain")
+    sgid ||= blob.attachable_sgid
+    mention = %(<action-text-attachment content-type="text/x-mention" content="@One"></action-text-attachment>)
+    Message.create!(user: users(:one), channel: channels(:one),
+      content: %(<div>file</div><action-text-attachment sgid="#{sgid}"></action-text-attachment>#{mention}))
+    blob
+  end
+
+  test "secret key: nothing encrypted or signed yet is OK, and key_check exits 0" do
+    assert_not User.where.not(otp_secret: nil).exists?
+    # Mentions are matched by their content, so their sgid is not checked
+    foreign = SignedGlobalID.create(users(:one), verifier: other_verifier).to_s
+    rich_text = Message.create!(user: users(:one), channel: channels(:one), content: "<div>hi</div>").content
+    rich_text.update_column(:body, %(<div>hi <action-text-attachment content-type="text/x-mention" sgid="#{foreign}"></action-text-attachment></div>))
+
+    secret_key = line(doctor, "Secret key")
+    assert_equal :ok, secret_key.status
+    assert_equal "Nothing encrypted or signed yet to check SECRET_KEY_BASE against.", secret_key.message
+
+    out, error = run_key_check
+    assert_nil error
+    assert_equal "OK    Secret key  Nothing encrypted or signed yet to check SECRET_KEY_BASE against.\n", out
+  end
+
+  test "secret key: OK when a two-factor secret decrypts and an attachment's signed id verifies" do
+    users(:one).update!(otp_secret: ROTP::Base32.random)
+    blob = message_with_attachment(nil)
+    # A file deleted since is still signed with this key
+    blob.delete
+
+    secret_key = line(doctor, "Secret key")
+    assert_equal :ok, secret_key.status
+    assert_equal "The data matches SECRET_KEY_BASE: a two-factor secret decrypts and a message attachment's signed id verifies.", secret_key.message
+    _, error = run_key_check
+    assert_nil error
+  end
+
+  test "secret key: a two-factor secret from another key FAILs, in the doctor and key_check" do
+    ActiveRecord::Encryption.with_encryption_context(key_provider: other_key_provider) do
+      users(:one).update!(otp_secret: ROTP::Base32.random)
+    end
+
+    out, error = with_migration_context(MIGRATED) { run_task(doctor) }
+    assert_equal 1, error&.status
+    assert_match(/^FAIL  Secret key +A two-factor secret does not decrypt: this database was written under a different SECRET_KEY_BASE; put the old one back in \.env before anyone signs in or edits\.$/, out)
+
+    out, error = run_key_check
+    assert_equal 1, error&.status
+    assert_match(/\AFAIL  Secret key  A two-factor secret does not decrypt: #{Regexp.escape(Parletto::Doctor::SECRET_KEY_MISMATCH)}\.\n\z/, out)
+  end
+
+  test "secret key: an attachment signed with another key FAILs, mentions are skipped" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: "notes.txt", content_type: "text/plain")
+    foreign = SignedGlobalID.create(blob, for: ActionText::Attachable::LOCATOR_NAME, verifier: other_verifier).to_s
+    message_with_attachment(foreign)
+
+    secret_key = line(doctor, "Secret key")
+    assert_equal :fail, secret_key.status
+    assert_equal "A message attachment's signed id does not verify: #{Parletto::Doctor::SECRET_KEY_MISMATCH}.", secret_key.message
+    _, error = run_key_check
+    assert_equal 1, error&.status
+  end
+
+  test "secret key: a check that raises is a FAIL from key_check too" do
+    doctor = doctor()
+    doctor.define_singleton_method(:stored_attachment_sgid) { raise ActiveRecord::StatementInvalid, "no such table" }
+    Parletto::Doctor.stub(:new, doctor) do
+      out, error = run_key_check
+      assert_equal 1, error&.status
+      assert_match(/\AFAIL  Secret key  The check itself failed \(ActiveRecord::StatementInvalid: no such table\)\./, out)
+    end
+  end
 end
