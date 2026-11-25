@@ -47,7 +47,7 @@ Docker images for each release are published as `ghcr.io/grafficmedia/parletto-c
 
 ## [0.1.3] - TBD (tag pending)
 
-Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 58 migrations run on the first boot.
+Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 60 migrations run on the first boot.
 
 Bot authors: the changes that need a client update are marked **Breaking for bot clients** and listed with what to change in [Breaking changes and upgrade notes](docs/bots-api.md#breaking-changes-and-upgrade-notes).
 
