@@ -41,8 +41,8 @@ class AttachmentEmbedBackfillTest < ActionDispatch::IntegrationTest
   test "relinks attachments in message edit history" do
     blob = composer_blob
     message = Message.create!(user: @user, channel: @channel, content: "<div>edited</div>")
-    edit = MessageEdit.create!(message: message, edited_at: Time.current,
-      content: old_attachment_html(blob, sgid: blob.to_sgid.to_s))
+    edit = MessageEdit.create!(message: message, edited_at: Time.current, content: "<div>before</div>")
+    store_old_body(edit.content, old_attachment_html(blob, sgid: blob.to_sgid.to_s))
 
     AttachmentEmbedBackfill.run
 
@@ -109,7 +109,15 @@ class AttachmentEmbedBackfillTest < ActionDispatch::IntegrationTest
   end
 
   def post_old_attachment(blob, sgid:, url: nil)
-    Message.create!(user: @user, channel: @channel, content: old_attachment_html(blob, sgid: sgid, url: url))
+    message = Message.create!(user: @user, channel: @channel, content: "<div>photo</div>")
+    store_old_body(message.content, old_attachment_html(blob, sgid: sgid, url: url))
+    message
+  end
+
+  # Saving it now would relink it (RichTextAttachmentRelink), as the backfill does
+  def store_old_body(rich_text, html)
+    rich_text.update_column(:body, html)
+    rich_text.reload
   end
 
   def old_attachment_html(blob, sgid:, url: nil)
