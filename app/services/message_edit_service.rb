@@ -33,6 +33,9 @@ class MessageEditService
 
     # Update the message
     @message.assign_attributes(@params)
+    # Under a new SECRET_KEY_BASE its file sgids no longer verify, and saving
+    # them as they are would purge the files (PCORE-547)
+    @message.content.relink_attachments
 
     # Saved together with the edit history: an attachment the edit removes is
     # purged after commit unless the history entry still embeds it

@@ -5,15 +5,14 @@
 # each one in a message or message edit gets its blob's attachable sgid and the
 # missing embed row.
 #
-# The blob is found from the old sgid while it is still valid, or else from the
-# organizations/:id/files/... key in the attachment's url, within the message's
-# organization. Attachments that match no blob are left as they are.
+# AttachmentRelink finds each blob: from the old sgid while it is still valid,
+# or else from the organizations/:id/files/... key in the attachment's url,
+# within the message's organization. Attachments that match no blob are left
+# as they are.
 #
 # Only the sgid attribute is rewritten and only embed rows are added. Nothing is
 # deleted, no record is touched, and running it again changes nothing.
 class AttachmentEmbedBackfill
-  KEY_PATTERN = %r{organizations/\d+/files/[^/?#"]+}
-
   Result = Struct.new(:rich_texts, :attachments, :unmatched, keyword_init: true)
 
   def self.run(logger: nil)
@@ -55,66 +54,26 @@ class AttachmentEmbedBackfill
 
   # Returns whether anything changed for this rich text
   def relink(rich_text, organization_id, result)
-    html = rich_text.read_attribute_before_type_cast(:body).to_s
-    fragment = ActionText::Fragment.wrap(html)
-    blobs = []
-    sgid_changed = false
-
-    fragment.find_all(ActionText::Attachment.tag_name).each do |node|
-      next if node["content-type"] == "text/x-mention"
-
-      blob = blob_for(node, organization_id)
-      unless blob
-        result.unmatched += 1
-        next
-      end
-
-      blobs << blob
-      next if node["sgid"] == blob.attachable_sgid
-
-      node["sgid"] = blob.attachable_sgid
-      sgid_changed = true
-    end
+    relinked = AttachmentRelink.relink(rich_text.read_attribute_before_type_cast(:body).to_s,
+      organization_id: organization_id)
+    result.unmatched += relinked.unmatched
 
     embedded_ids = rich_text.embeds_attachments.pluck(:blob_id)
-    missing = blobs.uniq.reject { |blob| embedded_ids.include?(blob.id) }
-    return false if !sgid_changed && missing.empty?
+    missing = relinked.blobs.reject { |blob| embedded_ids.include?(blob.id) }
+    return false if !relinked.changed && missing.empty?
 
     ActiveRecord::Base.no_touching do
       ActionText::RichText.transaction do
-        rich_text.update_column(:body, fragment.to_html) if sgid_changed
+        # Its column, not body=, so RichTextAttachmentRelink doesn't run again
+        rich_text.update_column(:body, relinked.html) if relinked.changed
         missing.each do |blob|
-          # Identifying or analyzing would download the file by a key it isn't
-          # stored under (see FilesController#create), so neither runs on attach
-          blob.update_column(:metadata, blob.metadata.merge("identified" => true, "analyzed" => true))
+          AttachmentRelink.skip_analysis(blob)
           ActiveStorage::Attachment.create!(name: "embeds", record: rich_text, blob: blob)
         end
       end
     end
     result.attachments += missing.size
     true
-  end
-
-  def blob_for(node, organization_id)
-    blob = located_blob(node["sgid"]) || keyed_blob(node["url"]) || keyed_blob(node["href"])
-    blob if blob&.key&.start_with?("organizations/#{organization_id}/files/")
-  end
-
-  def located_blob(sgid)
-    return if sgid.blank?
-
-    record = GlobalID::Locator.locate_signed(sgid, for: ActionText::Attachable::LOCATOR_NAME) ||
-      GlobalID::Locator.locate_signed(sgid)
-    record if record.is_a?(ActiveStorage::Blob)
-  rescue ActiveRecord::RecordNotFound, ActiveSupport::MessageVerifier::InvalidSignature
-    nil
-  end
-
-  def keyed_blob(url)
-    key = CGI.unescape(URI(url.to_s).path.to_s)[KEY_PATTERN]
-    ActiveStorage::Blob.find_by(key: key) if key
-  rescue URI::InvalidURIError
-    nil
   end
 
   def log(message)
