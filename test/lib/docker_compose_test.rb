@@ -12,6 +12,16 @@ class DockerComposeTest < ActiveSupport::TestCase
     assert_equal [ "CMD", "curl", "-fsS", "http://localhost:3000/up" ], check
   end
 
+  # Docker's default json-file log never rotates; in the PCORE-551 soak the
+  # web container's log grew 13 MB an hour, for as long as the box ran
+  test "the web service's log is rotated" do
+    compose = YAML.load_file(Rails.root.join("docker-compose.yml"))
+    logging = compose.dig("services", "web", "logging")
+
+    assert_equal "json-file", logging["driver"]
+    assert_equal({ "max-size" => "10m", "max-file" => "5" }, logging["options"])
+  end
+
   # README "Use PostgreSQL": bin/backup and bin/restore run pg_dump and
   # pg_restore in the service named db, with the web service's DATABASE_URL.
   test "the PostgreSQL file adds a db service the web service waits for and connects to" do
