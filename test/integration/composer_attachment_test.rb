@@ -104,6 +104,33 @@ class ComposerAttachmentTest < ActionDispatch::IntegrationTest
     assert_not ActiveStorage::Blob.exists?(upload["blob_id"])
   end
 
+  # A full disk fails the write part-way: the composer shows the error, and
+  # neither the blob row nor the partial file is left behind (PCORE-549)
+  test "an upload that fails while writing leaves no blob and no partial file" do
+    log_in_as @user
+    service = ActiveStorage::Blob.service
+    written = []
+    failing_upload = ->(key, io, **) {
+      path = service.path_for(key)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.binwrite(path, io.read(10))
+      written << path
+      raise Errno::ENOSPC, "sendfile"
+    }
+
+    assert_no_difference -> { ActiveStorage::Blob.count } do
+      service.stub(:upload, failing_upload) do
+        post "/organizations/#{@organization.id}/files", params: { file: fixture_file_upload("avatar.png", "image/png") },
+          headers: { "Accept" => "application/json" }
+      end
+    end
+
+    assert_response :unprocessable_entity
+    assert_includes response.body, "No space left on device"
+    assert_equal 1, written.size
+    assert_not File.exist?(written.first), "the partial file is still there"
+  end
+
   test "another member cannot delete someone else's pending upload" do
     log_in_as @user
     upload = upload_from_composer

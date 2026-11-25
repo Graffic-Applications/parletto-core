@@ -60,11 +60,28 @@ class OrganizationFileUpload
     # Temporarily update the key for upload, then restore it
     original_key = blob.key
     blob.update_column(:key, r2_key)
-    blob.upload(file)
+    begin
+      blob.upload(file)
+    rescue StandardError
+      discard(blob)
+      raise
+    end
     blob.update_column(:key, original_key)
     blob.reload
     Rails.logger.info "File uploaded successfully to R2 with key: #{r2_key}, database key restored to: #{blob.key}"
 
     blob
   end
+
+  # A write that failed part-way (a full disk, R2 unreachable) leaves the row
+  # and part of the file under the stripped key, where nothing uses them and
+  # PurgeAbandonedUploadsJob would only find them a day later. The file goes
+  # first: on a full disk, deleting it frees the space the row's delete needs.
+  def self.discard(blob)
+    blob.service.delete(blob.key)
+    blob.destroy!
+  rescue StandardError => e
+    Rails.logger.error "Could not clean up failed upload #{blob.id} (#{blob.key}): #{e.message}"
+  end
+  private_class_method :discard
 end

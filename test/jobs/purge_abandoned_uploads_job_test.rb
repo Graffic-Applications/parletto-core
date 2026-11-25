@@ -25,6 +25,21 @@ class PurgeAbandonedUploadsJobTest < ActionDispatch::IntegrationTest
     assert_not stored?(blob), "the stored file is still there"
   end
 
+  # The key an upload has while its file is written; a server killed then
+  # (SIGKILL, out of memory) leaves the row with it (PCORE-549)
+  test "purges an upload left under its stripped key" do
+    blob = upload_from_composer
+    blob.update_column(:key, blob.key.delete_prefix("organizations/"))
+    assert stored?(blob)
+
+    travel PurgeAbandonedUploadsJob::MAX_AGE + 1.minute do
+      PurgeAbandonedUploadsJob.perform_now
+    end
+
+    assert_not ActiveStorage::Blob.exists?(blob.id), "the blob record is still there"
+    assert_not stored?(blob), "the stored file is still there"
+  end
+
   test "keeps a pending upload that may still be sent" do
     blob = upload_from_composer
 
