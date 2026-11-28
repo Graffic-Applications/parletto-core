@@ -15,7 +15,7 @@ permissions:
 jobs:
   release:
     # Forks that merge this repo (such as the hosted Pro app) must not create releases of their own.
-    if: github.repository == 'grafficmedia/parletto-core'
+    if: github.repository == 'Graffic-Applications/parletto-core'
     runs-on: ubuntu-latest
     permissions:
       contents: write

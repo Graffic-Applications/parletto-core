@@ -3,7 +3,7 @@ name: Docker
 # Builds the production image from the Dockerfile, then boots it the way docker-compose.yml does
 # (entrypoint, db:prepare on a fresh storage volume, Thruster on port 80) and waits for /up to
 # return 200. Only an image that boots is published.
-# Only v* release tags publish it to ghcr.io/grafficmedia/parletto-core, as vX.Y.Z, sha-<commit>
+# Only v* release tags publish it to ghcr.io/graffic-applications/parletto-core, as vX.Y.Z, sha-<commit>
 # and latest, so latest is always the newest release. Pushes to main do not build an image.
 # Pull requests that touch the image's inputs (paths below) only build and boot it (no push).
 
@@ -34,7 +34,7 @@ permissions:
 jobs:
   image:
     # Forks that merge this repo (such as the hosted Pro app) must not build or push an image of themselves.
-    if: github.repository == 'grafficmedia/parletto-core'
+    if: github.repository == 'Graffic-Applications/parletto-core'
     runs-on: ubuntu-latest
     # packages: write is only used by the login and push steps, which never run on pull_request.
     # Pull requests from forks get a read-only token whatever this asks for, and read no secrets.
@@ -64,7 +64,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/grafficmedia/parletto-core
+          images: ghcr.io/graffic-applications/parletto-core
           tags: |
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha

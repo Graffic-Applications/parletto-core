@@ -68,7 +68,7 @@ class ParlettoVersionTest < ActionDispatch::IntegrationTest
   end
 
   test "Report a problem opens the bug report template unless the host overrides it" do
-    assert_equal "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md", Parletto.report_problem_url
+    assert_equal "https://github.com/Graffic-Applications/parletto-core/issues/new?template=bug_report.md", Parletto.report_problem_url
     assert Rails.root.join(".github/ISSUE_TEMPLATE/bug_report.md").exist?
 
     with_env("PARLETTO_REPORT_PROBLEM_URL" => "https://help.example.com") do

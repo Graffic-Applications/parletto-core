@@ -8,7 +8,7 @@ module Api
     class ServerHealthController < BaseController
       # Where to read how to fix a WARN or FAIL, by check name: the section
       # the check's message points at
-      DOCS = "https://github.com/grafficmedia/parletto-core/blob/main/".freeze
+      DOCS = "https://github.com/Graffic-Applications/parletto-core/blob/main/".freeze
       DOCS_URLS = {
         "Version" => "UPGRADING.md#upgrade-step-by-step",
         "Credentials" => "README.md#2-create-production-credentials",

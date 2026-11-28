@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/grafficmedia/parletto-core/blob/main/SECURITY.md
+    url: https://github.com/Graffic-Applications/parletto-core/blob/main/SECURITY.md
     about: Please do not open a public issue for security problems. Follow SECURITY.md to report them privately.
   - name: Questions about the hosted app (app.parletto.com)
     url: https://parletto.com

@@ -37,8 +37,8 @@ const feedbackItem = (id: number, overrides: Partial<FeedbackItem> = {}): Feedba
   ...overrides,
 });
 
-const MAIL_DOCS = "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#email-smtp";
-const JOBS_DOCS = "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required";
+const MAIL_DOCS = "https://github.com/Graffic-Applications/parletto-core/blob/main/DEPLOYMENT.md#email-smtp";
+const JOBS_DOCS = "https://github.com/Graffic-Applications/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required";
 
 const health = (overrides: Partial<ServerHealth> = {}): ServerHealth => ({
   version: "0.1.3",

@@ -58,7 +58,7 @@ On Debian/Ubuntu you also need build tools for native gems, libvips and time zon
 ### Set up and start
 
 ```bash
-git clone https://github.com/grafficmedia/parletto-core.git
+git clone https://github.com/Graffic-Applications/parletto-core.git
 cd parletto-core
 bin/setup          # installs gems and npm packages, creates and seeds the database, then starts bin/dev
 ```
@@ -130,7 +130,7 @@ There are two ways to get the image: build it from source in a clone of this rep
 Create `.env` in a clone of this repository and build the image there. The clone's `.env.example` is the one from `main`, with the newer settings:
 
 ```bash
-git clone https://github.com/grafficmedia/parletto-core.git
+git clone https://github.com/Graffic-Applications/parletto-core.git
 cd parletto-core
 cp .env.example .env
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
@@ -139,7 +139,7 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 
 `PARLETTO_REVISION` records the commit in the image, so Settings and `parletto:doctor` show it next to the version (for example `0.1.3+unreleased (9f9baa1)` on a build of `main` after a release), which is what a bug report needs. Without it the build still works and shows the version alone. The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, the server's connection to the npm registry was too slow. Run the same command again: the finished steps are cached, and nothing has started yet. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
 
-The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/grafficmedia/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` and `COMPOSE_PROJECT_NAME=<name>` in that install's `.env` (for example `parletto-core:staging` and `staging`) so its builds get their own tag and it gets its own containers and volume. A second clone is also called `parletto-core`, so without `COMPOSE_PROJECT_NAME` it would share the first one's `parletto-core_parletto_storage` volume. Keep the name in `.env` rather than passing `-p`, because `bin/backup` and `bin/restore` read it from there. **Since v0.1.3.** The v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
+The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/graffic-applications/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` and `COMPOSE_PROJECT_NAME=<name>` in that install's `.env` (for example `parletto-core:staging` and `staging`) so its builds get their own tag and it gets its own containers and volume. A second clone is also called `parletto-core`, so without `COMPOSE_PROJECT_NAME` it would share the first one's `parletto-core_parletto_storage` volume. Keep the name in `.env` rather than passing `-p`, because `bin/backup` and `bin/restore` read it from there. **Since v0.1.3.** The v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
 #### Use PostgreSQL
 
@@ -180,12 +180,12 @@ The move never changes the SQLite file. It stays in the `parletto_storage` volum
 
 #### Use the prebuilt image
 
-A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.3. Fetch the compose file and the example settings from the release tag:
+A prebuilt `linux/amd64` image is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.3. Fetch the compose file and the example settings from the release tag:
 
 ```bash
 mkdir parletto && cd parletto
-curl -fsSL -O https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.3/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.3/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.3/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.3/.env.example
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
@@ -198,9 +198,9 @@ echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 
 Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown above and leave this line out of `.env`.
 
-This runs the `latest` image, which is the newest published release (v0.1.3). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.3`.
+This runs the `latest` image, which is the newest published release (v0.1.3). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/graffic-applications/parletto-core:v0.1.3`.
 
-> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.3](https://github.com/grafficmedia/parletto-core/blob/v0.1.3/README.md) for the current `latest` image.
+> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.3](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.3/README.md) for the current `latest` image.
 
 If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the repository is private), or with `failed to read dockerfile`, build from source instead.
 
@@ -240,7 +240,7 @@ The same checks are in the app, in Organization settings → **Server health**: 
 
 1. **Run the doctor** as in [Check your install](#check-your-install): `docker compose exec web bin/rails parletto:doctor` (`docker exec parletto bin/rails parletto:doctor` with `docker run`). Its first lines name the version and commit, Ruby, Rails, Node, the database, the architecture and how Parletto is installed, and each check below them says how to fix what it finds. It replaces email addresses with `c***@example.com` and prints no secrets, so you can paste its output as it is. `REDACT=0` before the command shows the full addresses.
 2. **Read the log.** `docker compose logs --tail 200 web` (`docker logs --tail 200 parletto` with `docker run`) shows the latest requests and errors. Add `-f` and reproduce the problem to watch it happen. With `bin/dev`, the log is in the terminal and in `log/development.log`.
-3. **Open an issue** with the [bug report template](https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md), which Settings also links to as "Report a problem" under the version. Paste the doctor output, say how you installed Parletto and which browser or app you use, and give the steps, what you expected and what happened, with a screenshot. That is usually enough for a fix without a follow-up question.
+3. **Open an issue** with the [bug report template](https://github.com/Graffic-Applications/parletto-core/issues/new?template=bug_report.md), which Settings also links to as "Report a problem" under the version. Paste the doctor output, say how you installed Parletto and which browser or app you use, and give the steps, what you expected and what happened, with a screenshot. That is usually enough for a fix without a follow-up question.
 
 For a security vulnerability, don't open an issue: report it privately as [SECURITY.md](SECURITY.md) describes.
 
@@ -277,8 +277,8 @@ A backup does not include `.env`. Keep a copy of it off the server too, in a pas
 
 ```bash
 mkdir -p bin
-curl -fsSL -o bin/backup https://raw.githubusercontent.com/grafficmedia/parletto-core/main/bin/backup
-curl -fsSL -o bin/restore https://raw.githubusercontent.com/grafficmedia/parletto-core/main/bin/restore
+curl -fsSL -o bin/backup https://raw.githubusercontent.com/Graffic-Applications/parletto-core/main/bin/backup
+curl -fsSL -o bin/restore https://raw.githubusercontent.com/Graffic-Applications/parletto-core/main/bin/restore
 chmod +x bin/backup bin/restore
 ```
 
@@ -322,7 +322,7 @@ These steps build and run the image by hand and add encrypted credentials for SM
 ### 1. Build the image
 
 ```bash
-git clone https://github.com/grafficmedia/parletto-core.git
+git clone https://github.com/Graffic-Applications/parletto-core.git
 cd parletto-core
 docker build --build-arg PARLETTO_REVISION=$(git rev-parse --short HEAD) -t parletto .
 ```

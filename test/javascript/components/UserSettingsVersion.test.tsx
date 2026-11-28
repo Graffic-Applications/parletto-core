@@ -62,7 +62,7 @@ describe("UserSettingsPage version footer", () => {
   it("shows the commit and a Report a problem link to the issue template", () => {
     document.body.dataset.parlettoVersion = "0.1.2+unreleased (9f9baa1)";
     document.body.dataset.reportProblemUrl =
-      "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md";
+      "https://github.com/Graffic-Applications/parletto-core/issues/new?template=bug_report.md";
     render();
 
     expect(container.textContent).toContain(
@@ -72,7 +72,7 @@ describe("UserSettingsPage version footer", () => {
       (a) => a.textContent === "Report a problem",
     )!;
     expect(link.getAttribute("href")).toBe(
-      "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md",
+      "https://github.com/Graffic-Applications/parletto-core/issues/new?template=bug_report.md",
     );
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
