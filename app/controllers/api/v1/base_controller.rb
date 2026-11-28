@@ -1,8 +1,13 @@
 module Api
   module V1
     class BaseController < ApplicationController
-      # Skip CSRF token verification for API requests
-      skip_before_action :verify_authenticity_token
+      # The React app calls the API with the session cookie, so its
+      # writes need the CSRF token (X-CSRF-Token, from the page's meta tag)
+      # like any form; a missing or stale one is ErrorHandler's JSON 422. A
+      # bot token is the credential on its own and the session is never read,
+      # so bots send none. Any other Authorization header still falls back to
+      # the cookie, so it gets checked too.
+      skip_before_action :verify_authenticity_token, if: :bot_token
 
       # Ensure JSON format
       before_action :ensure_json_request
