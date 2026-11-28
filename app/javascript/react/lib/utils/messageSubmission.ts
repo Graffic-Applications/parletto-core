@@ -1,4 +1,5 @@
 import type { TrixEditorElement } from "../types/trix";
+import { parseHtmlInert } from "./inertHtml";
 
 /**
  * Remove trailing artifacts produced by Trix such as <!--block-->, trailing <br>,
@@ -6,8 +7,7 @@ import type { TrixEditorElement } from "../types/trix";
  */
 export function trimTrixHtml(html: string): string {
   if (typeof html !== "string") return html;
-  const wrapper = document.createElement("div");
-  wrapper.innerHTML = html;
+  const wrapper = parseHtmlInert(html);
 
   // Preserve content of <pre> and <code> blocks to prevent whitespace normalization
   const codeBlockMap = new Map<Element, string>();
@@ -18,7 +18,7 @@ export function trimTrixHtml(html: string): string {
 
   // Drop Trix HTML comments (e.g., <!--block-->)
   const comments: Comment[] = [];
-  const iterator = document.createNodeIterator(
+  const iterator = wrapper.ownerDocument.createNodeIterator(
     wrapper,
     NodeFilter.SHOW_COMMENT
   );
@@ -167,8 +167,7 @@ export function buildTrimmedSubmission({
   }
 
   // Derive visible text from HTML as secondary signal
-  const textProbeWrapper = document.createElement("div");
-  textProbeWrapper.innerHTML = trimmedHtml || "";
+  const textProbeWrapper = parseHtmlInert(trimmedHtml || "");
   const htmlText = (textProbeWrapper.textContent ?? "")
     .replace(/\u00a0/g, " ")
     .trim();
@@ -176,9 +175,7 @@ export function buildTrimmedSubmission({
   // Check if HTML contains attachments (figure elements with data-trix-attachment attribute)
   let hasAttachments = false;
   if (trimmedHtml) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(trimmedHtml, "text/html");
-    const attachmentFigures = doc.querySelectorAll(
+    const attachmentFigures = textProbeWrapper.querySelectorAll(
       "figure[data-trix-attachment]"
     );
     hasAttachments =
