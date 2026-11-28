@@ -80,10 +80,10 @@ class ServerHealthApiTest < ActionDispatch::IntegrationTest
     # No SMTP in the test environment: Mail warns and links to the SMTP section
     mail = check(body, "Mail")
     assert_equal "warn", mail["status"]
-    assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#email-smtp", mail["docs_url"]
-    assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required", check(body, "Jobs")["docs_url"]
+    assert_equal "https://github.com/Graffic-Applications/parletto-core/blob/main/DEPLOYMENT.md#email-smtp", mail["docs_url"]
+    assert_equal "https://github.com/Graffic-Applications/parletto-core/blob/main/DEPLOYMENT.md#background-jobs-required", check(body, "Jobs")["docs_url"]
     assert_nil check(body, "Disk space")["docs_url"]
-    assert_equal "https://github.com/grafficmedia/parletto-core/blob/main/README.md#back-up-and-restore", check(body, "Secret key")["docs_url"]
+    assert_equal "https://github.com/Graffic-Applications/parletto-core/blob/main/README.md#back-up-and-restore", check(body, "Secret key")["docs_url"]
   end
 
   test "keeps the latest release for an hour, and ?refresh=1 asks GitHub again" do

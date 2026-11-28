@@ -14,11 +14,11 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 ## Are you up to date?
 
 - **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.3` or `Parletto v0.1.3+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
-- **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/grafficmedia/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
+- **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
 
-Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/grafficmedia/parletto-core` only for releases, tagged with the version (for example `v0.1.1`) and `sha-<commit>`. `latest` points at the newest published release. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/grafficmedia/parletto-core/releases) for what changed before you upgrade.
+Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/graffic-applications/parletto-core` only for releases, tagged with the version (for example `v0.1.3`) and `sha-<commit>`. `latest` points at the newest published release. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core` (v0.1.1 is the only one). Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/Graffic-Applications/parletto-core/releases) for what changed before you upgrade.
 
 **For now:** the newest published image is v0.1.1, so `latest` is v0.1.1 and there is no `v0.1.2` image. v0.1.2 and `main` are only available as source builds. While the repository is private, the image can't be pulled at all (`unauthorized` or `denied`). In that case build from source, as the README's [Quick start](README.md#build-the-image-from-source) does.
 
@@ -39,7 +39,7 @@ The upgrade also needs free space for the backup and the new image (about 1 GB).
 
 ### 2. Get the new version
 
-**With the prebuilt image**, run `docker compose pull`. If you [pinned](#pin-a-version) a version, change the tag first. The new release may also bring a new `docker-compose.yml` and `.env.example`. Compare yours with the ones at the new tag (`https://raw.githubusercontent.com/grafficmedia/parletto-core/vX.Y.Z/docker-compose.yml`) and copy over what you want. Your `.env` is never replaced.
+**With the prebuilt image**, run `docker compose pull`. If you [pinned](#pin-a-version) a version, change the tag first. The new release may also bring a new `docker-compose.yml` and `.env.example`. Compare yours with the ones at the new tag (`https://raw.githubusercontent.com/Graffic-Applications/parletto-core/vX.Y.Z/docker-compose.yml`) and copy over what you want. Your `.env` is never replaced.
 
 **If you build from source**, check out the new version and build it:
 
@@ -52,7 +52,7 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - A plain `git pull` stops with `You are not currently on a branch` once you have checked out a tag, which is also where rolling back leaves you.
 - If `git checkout` stops with `Your local changes to the following files would be overwritten by checkout: docker-compose.yml`, you edited the compose file (for example its ports or the credentials mount), and the new version changes it too. Move your changes into a `docker-compose.override.yml` next to it, as [DEPLOYMENT.md](DEPLOYMENT.md#docker-compose) shows, then run `git checkout -- docker-compose.yml` and the checkout again. `git diff docker-compose.yml` shows what you changed.
 - If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, run `docker compose build` again until it ends without an error, and only then go on to step 3. The running app is untouched until then; a `docker compose up -d` after a failed build just starts the old version again.
-- `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/grafficmedia/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone whose `.env` sets its own `PARLETTO_IMAGE` and `COMPOSE_PROJECT_NAME` (for example `parletto-core:rehearsal` and `rehearsal`), so neither the running install's image nor its containers and volume are touched. Put the project name in `.env` rather than passing `-p`: `bin/backup` and `bin/restore` run plain `docker compose`, so they never see a `-p` and stop with `the web service is not running`. On v0.1.2 and earlier, which ignore `PARLETTO_IMAGE`, also add the override from [Roll back](#roll-back) before the first build.
+- `docker compose build` replaces the image tag this install uses (`PARLETTO_IMAGE` if `.env` sets it, otherwise `ghcr.io/graffic-applications/parletto-core:latest`). To rehearse an upgrade next to a running install, do it in a second clone whose `.env` sets its own `PARLETTO_IMAGE` and `COMPOSE_PROJECT_NAME` (for example `parletto-core:rehearsal` and `rehearsal`), so neither the running install's image nor its containers and volume are touched. Put the project name in `.env` rather than passing `-p`: `bin/backup` and `bin/restore` run plain `docker compose`, so they never see a `-p` and stop with `the web service is not running`. On v0.1.2 and earlier, which ignore `PARLETTO_IMAGE`, also add the override from [Roll back](#roll-back) before the first build.
 - `backups/` is in `.dockerignore`, so backups are not copied into the image. Releases up to v0.1.2 do not ignore it yet, so an image built from one of those tags (for example when you roll back) contains `backups/`. Don't push that image anywhere.
 
 ### 3. Start it
@@ -75,7 +75,7 @@ Run `docker compose logs web`. Each migration prints `Migrating to <Name> (<vers
 
 `latest` moves whenever a release is published, so `docker compose pull` can bring a new version you did not plan for. To choose when you upgrade, pin a version tag:
 
-- **On v0.1.3 and later**, set it in `.env`, for example `PARLETTO_IMAGE=ghcr.io/grafficmedia/parletto-core:vX.Y.Z`, then run `docker compose up -d`. Pick a tag that is published (see [Releases, `latest` and `main`](#releases-latest-and-main)) and not older than the one you run, or roll back as below.
+- **On v0.1.3 and later**, set it in `.env`, for example `PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:vX.Y.Z`, then run `docker compose up -d`. Pick a tag that is published (see [Releases, `latest` and `main`](#releases-latest-and-main)) and not older than the one you run, or roll back as below.
 - **v0.1.2 and earlier** ignore `PARLETTO_IMAGE`. Put the tag in a `docker-compose.override.yml` next to `docker-compose.yml`:
 
   ```yaml
@@ -129,7 +129,7 @@ No migrations and no configuration changes. Images are now published only for re
 
 ### v0.1.1 → v0.1.2
 
-No migrations and no configuration changes: the same `docker-compose.yml`, `.env` and volume work. v0.1.2 has no published image, so this upgrade means a source build (`git checkout v0.1.2`, then `docker compose build` and `docker compose up -d`). Neither version has `bin/backup`, so back up by hand as the [v0.1.2 README](https://github.com/grafficmedia/parletto-core/blob/v0.1.2/README.md) describes, or get the scripts as in [step 1](#1-back-up).
+No migrations and no configuration changes: the same `docker-compose.yml`, `.env` and volume work. v0.1.2 has no published image, so this upgrade means a source build (`git checkout v0.1.2`, then `docker compose build` and `docker compose up -d`). Neither version has `bin/backup`, so back up by hand as the [v0.1.2 README](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.2/README.md) describes, or get the scripts as in [step 1](#1-back-up).
 
 ### v0.1.2 → v0.1.3
 

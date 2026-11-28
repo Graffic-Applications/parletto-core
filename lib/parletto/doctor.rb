@@ -52,7 +52,7 @@ module Parletto
     PUSH_CONNECT_TIMEOUT = 3 # seconds
     # The newest published release. Anonymous, so while the repository is
     # private GitHub answers 404 and the check says it could not check.
-    LATEST_RELEASE_URL = URI("https://api.github.com/repos/grafficmedia/parletto-core/releases/latest")
+    LATEST_RELEASE_URL = URI("https://api.github.com/repos/Graffic-Applications/parletto-core/releases/latest")
     UPDATE_CHECK_TIMEOUT = 3 # seconds
     RELEASE_TAG = /\Av?(\d+\.\d+\.\d+)\z/
     # With a cache (the Server health page passes Rails.cache), how long the
@@ -196,7 +196,7 @@ module Parletto
         result(:ok, "Version", "#{running}, the latest release.")
       end
     rescue StandardError => e
-      result(:ok, "Version", "Could not check for a newer release (#{e.is_a?(UpdateCheckError) ? e.message : e.class}). See the releases page, https://github.com/grafficmedia/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.")
+      result(:ok, "Version", "Could not check for a newer release (#{e.is_a?(UpdateCheckError) ? e.message : e.class}). See the releases page, https://github.com/Graffic-Applications/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.")
     end
 
     # The tag of the latest release, kept in the cache when there is one. A

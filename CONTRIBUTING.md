@@ -222,7 +222,7 @@ Parletto Core has one maintainer. Expect a first response to an issue or pull re
 
 ### Writing a CHANGELOG entry
 
-Add one bullet under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the matching Keep a Changelog section (`Added`, `Changed`, `Fixed`, `Removed`, `Security`), for any change a user or someone running Parletto would notice. Write one or two sentences about what changed for them, not how, and end with a link to your pull request, for example: `- Direct messages show read receipts ([#123](https://github.com/grafficmedia/parletto-core/pull/123)).` Implementation details, migration notes for forks and the reasoning behind the change go in the pull request description. Refactors, test-only changes and internal tooling don't need an entry.
+Add one bullet under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the matching Keep a Changelog section (`Added`, `Changed`, `Fixed`, `Removed`, `Security`), for any change a user or someone running Parletto would notice. Write one or two sentences about what changed for them, not how, and end with a link to your pull request, for example: `- Direct messages show read receipts ([#123](https://github.com/Graffic-Applications/parletto-core/pull/123)).` Implementation details, migration notes for forks and the reasoning behind the change go in the pull request description. Refactors, test-only changes and internal tooling don't need an entry.
 
 ## Releasing
 
@@ -252,7 +252,7 @@ Maintainers cut releases from `main`. Versions follow [Semantic Versioning](http
    git push origin vX.Y.Z
    ```
 
-5. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/grafficmedia/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+5. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/graffic-applications/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
 
 ## Project Structure
 

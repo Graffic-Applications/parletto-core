@@ -3,7 +3,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/grafficmedia/parletto-core.git"
+    "url": "git+https://github.com/Graffic-Applications/parletto-core.git"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

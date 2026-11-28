@@ -26,7 +26,7 @@ interface Step {
 
 // The same section parletto:doctor's Mail line points at
 export const EMAIL_SETUP_DOCS_URL =
-  'https://github.com/grafficmedia/parletto-core/blob/main/DEPLOYMENT.md#email-smtp';
+  'https://github.com/Graffic-Applications/parletto-core/blob/main/DEPLOYMENT.md#email-smtp';
 
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 

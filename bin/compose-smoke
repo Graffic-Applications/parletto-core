@@ -92,7 +92,7 @@ if grep -Eq '^[[:space:]]*SMTP_' "$env_file"; then
 fi
 
 # Tag the build with the project name so it never overwrites a pulled
-# ghcr.io/grafficmedia/parletto-core:latest, and read the temp env file
+# ghcr.io/graffic-applications/parletto-core:latest, and read the temp env file
 # instead of a developer's .env.
 cat > "$override" <<YAML
 services:
