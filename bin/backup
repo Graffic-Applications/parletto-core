@@ -71,7 +71,9 @@ stamp="$(date +%Y%m%d-%H%M%S)"
 dest="$backup_root/$stamp"
 partial="$dest.partial"
 container_tmp="/tmp/parletto-backup-$stamp"
-[ ! -e "$dest" ] && [ ! -e "$partial" ] && [ ! -e "$dest.tar.gz" ] || fail "$dest already exists"
+if [ -e "$dest" ] || [ -e "$partial" ] || [ -e "$dest.tar.gz" ]; then
+  fail "$dest already exists"
+fi
 
 cleanup() {
   status=$?

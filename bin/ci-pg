@@ -37,7 +37,7 @@ fi
 container="parletto-ci-pg-$$"
 scratch="tmp/ci-pg"
 
-# shellcheck disable=SC2329 # called by the EXIT trap
+# shellcheck disable=SC2317,SC2329 # called by the EXIT trap (SC2317 before shellcheck 0.10)
 cleanup() {
   status=$?
   if [ -n "${KEEP:-}" ]; then
