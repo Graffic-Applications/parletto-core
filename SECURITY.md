@@ -4,7 +4,7 @@
 
 Please do not report security vulnerabilities in public GitHub issues, pull requests or discussions.
 
-Email **security@parletto.com** instead. Include:
+Report it privately through GitHub instead: on the [Security tab](https://github.com/Graffic-Applications/parletto-core/security), click **Report a vulnerability** ([direct link](https://github.com/Graffic-Applications/parletto-core/security/advisories/new)). If you would rather not use GitHub, email **security@parletto.com**. Include:
 
 - a description of the issue and its impact
 - steps to reproduce, or a proof of concept
