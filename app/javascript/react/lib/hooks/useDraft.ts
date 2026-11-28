@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { TrixEditorElement } from "../types/trix";
 import { isMobileDevice } from "../utils/browser_detection";
 import { readDraft, writeDraft } from "../utils/drafts";
+import { parseHtmlInert } from "../utils/inertHtml";
 
 export const DRAFT_SAVE_DELAY_MS = 1000;
 
@@ -14,8 +15,7 @@ export type { DraftScope } from "../utils/drafts";
  * see GH #12), and an editor holding no text yields "".
  */
 export function serializeDraft(html: string): string {
-  const wrapper = document.createElement("div");
-  wrapper.innerHTML = html;
+  const wrapper = parseHtmlInert(html);
   wrapper
     .querySelectorAll("figure[data-trix-attachment]")
     .forEach((figure) => figure.remove());

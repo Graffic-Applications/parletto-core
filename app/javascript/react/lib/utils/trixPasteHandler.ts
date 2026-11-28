@@ -1,4 +1,5 @@
 import type { TrixEditorElement } from "../types/trix";
+import { parseHtmlInert } from "./inertHtml";
 import { insertLinkedUrl } from "./trixAutoLink";
 
 function isUrl(text: string): boolean {
@@ -49,11 +50,11 @@ export function handlePaste(
   let pastedText = clipboardData.getData("text/plain");
   let pastedUrl: string | null = null;
 
+  // Any page can put HTML on the clipboard, so parse it where it can't run
   const htmlData = clipboardData.getData("text/html");
-  if (htmlData) {
-    const tempDiv = document.createElement("div");
-    tempDiv.innerHTML = htmlData;
-    const linkElement = tempDiv.querySelector<HTMLAnchorElement>("a[href]");
+  const htmlBody = htmlData ? parseHtmlInert(htmlData) : null;
+  if (htmlBody) {
+    const linkElement = htmlBody.querySelector<HTMLAnchorElement>("a[href]");
     if (linkElement && linkElement.href) {
       pastedUrl = linkElement.href;
     }
@@ -62,10 +63,8 @@ export function handlePaste(
   if (pastedUrl) {
     pastedText = pastedUrl;
   } else if (!pastedText || !pastedText.trim()) {
-    if (htmlData) {
-      const tempDiv = document.createElement("div");
-      tempDiv.innerHTML = htmlData;
-      pastedText = tempDiv.textContent || tempDiv.innerText || "";
+    if (htmlBody) {
+      pastedText = htmlBody.textContent || htmlBody.innerText || "";
     }
   }
 
