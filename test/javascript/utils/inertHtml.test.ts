@@ -10,54 +10,13 @@ import {
   trimTrixHtml,
 } from "../../../app/javascript/react/lib/utils/messageSubmission";
 import { handlePaste } from "../../../app/javascript/react/lib/utils/trixPasteHandler";
-
-const PAYLOAD =
-  '<img src=x onerror="window.__pwned=1"><a href="https://e.com">e</a>';
-
-type Pwned = Window & { __pwned?: number };
-
-/**
- * jsdom loads no images, so it never fires `error` on its own. Collect every
- * tree the code under test parses into and fire `error` on its images: a
- * handler on an element of the live document runs, one in an inert
- * document doesn't.
- */
-function trackParsedHtml() {
-  const roots: Node[] = [];
-  const createElement = document.createElement.bind(document);
-  const createSpy = jest
-    .spyOn(document, "createElement")
-    .mockImplementation((tagName: string, options?: ElementCreationOptions) => {
-      const element = createElement(tagName, options);
-      roots.push(element);
-      return element;
-    });
-  const parse = DOMParser.prototype.parseFromString;
-  jest
-    .spyOn(DOMParser.prototype, "parseFromString")
-    .mockImplementation(function (
-      this: DOMParser,
-      html: string,
-      type: DOMParserSupportedType
-    ) {
-      const doc = parse.call(this, html, type);
-      roots.push(doc);
-      return doc;
-    });
-
-  return {
-    createSpy,
-    images: () =>
-      roots.flatMap((root) =>
-        Array.from(
-          (root as ParentNode).querySelectorAll<HTMLImageElement>("img")
-        )
-      ),
-    fireImageErrors() {
-      this.images().forEach((img) => img.dispatchEvent(new Event("error")));
-    },
-  };
-}
+import { draftText } from "../../../app/javascript/react/lib/utils/drafts";
+import {
+  meHtml,
+  shrugHtml,
+  stripLeadingText,
+} from "../../../app/javascript/react/lib/utils/slashCommands";
+import { PAYLOAD, Pwned, trackParsedHtml } from "../support/trackParsedHtml";
 
 function fakeEditor(text: string) {
   let selection: [number, number] = [0, text.length];
@@ -209,5 +168,65 @@ describe("editor HTML", () => {
     expect(tracker.createSpy).not.toHaveBeenCalledWith("div");
     expect(isBlank).toBe(false);
     expect(trimmedHtml).toBe(`<div>${PAYLOAD}</div>`);
+  });
+});
+
+// PCORE-562: the remaining live-div parses
+describe("stored draft HTML", () => {
+  it("draftText reads a stored draft's text without running its markup", () => {
+    const tracker = trackParsedHtml();
+    const text = draftText(`<div>Hi${PAYLOAD}</div><div>there</div>`);
+    tracker.fireImageErrors();
+
+    expect((window as Pwned).__pwned).toBeUndefined();
+    expect(tracker.createSpy).not.toHaveBeenCalledWith("div");
+    expect(text).toBe("Hie there");
+  });
+});
+
+describe("slash command HTML", () => {
+  const html = `<div>/shrug ok${PAYLOAD}</div>`;
+
+  it("stripLeadingText parses inertly", () => {
+    const tracker = trackParsedHtml();
+    const stripped = stripLeadingText(html, 7);
+    tracker.fireImageErrors();
+
+    expect((window as Pwned).__pwned).toBeUndefined();
+    expect(tracker.createSpy).not.toHaveBeenCalled();
+    expect(stripped).toBe(
+      '<div>ok<img src="x" onerror="window.__pwned=1"><a href="https://e.com">e</a></div>'
+    );
+  });
+
+  it("shrugHtml parses inertly", () => {
+    const tracker = trackParsedHtml();
+    const shrugged = shrugHtml(html, 7);
+    tracker.fireImageErrors();
+
+    expect((window as Pwned).__pwned).toBeUndefined();
+    expect(tracker.createSpy).not.toHaveBeenCalled();
+    expect(shrugged).toBe(
+      '<div>ok<img src="x" onerror="window.__pwned=1"><a href="https://e.com">e</a> ¯\\_(ツ)_/¯</div>'
+    );
+  });
+
+  it("shrugHtml adds its block in the parsed document", () => {
+    const tracker = trackParsedHtml();
+
+    expect(shrugHtml("/shrug <b>x</b>", 7)).toBe("<b>x</b><div> ¯\\_(ツ)_/¯</div>");
+    expect(tracker.createSpy).not.toHaveBeenCalled();
+  });
+
+  it("meHtml parses inertly", () => {
+    const tracker = trackParsedHtml();
+    const me = meHtml(`<div>/me waves${PAYLOAD}</div>`, 4, "Ana");
+    tracker.fireImageErrors();
+
+    expect((window as Pwned).__pwned).toBeUndefined();
+    expect(tracker.createSpy).not.toHaveBeenCalled();
+    expect(me).toBe(
+      '<div><em>Ana waves<img src="x" onerror="window.__pwned=1"><a href="https://e.com">e</a></em></div>'
+    );
   });
 });

@@ -10,6 +10,7 @@ import { Message } from "../../../app/javascript/react/components/messages/Messa
 import type { Message as MessageType } from "../../../app/javascript/react/types";
 import { findFirstUnread } from "../../../app/javascript/react/lib/utils/unreadDivider";
 import { isSystemMessage } from "../../../app/javascript/react/lib/utils/messageKind";
+import { PAYLOAD, Pwned, trackParsedHtml } from "../support/trackParsedHtml";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,6 +70,7 @@ describe("system message", () => {
 
   afterEach(() => {
     act(() => root.unmount());
+    jest.restoreAllMocks();
     container.remove();
   });
 
@@ -174,5 +176,26 @@ describe("system message", () => {
     expect(isSystemMessage({ kind: "system_join" })).toBe(true);
     expect(isSystemMessage({ kind: "message" })).toBe(false);
     expect(isSystemMessage({})).toBe(false);
+  });
+
+  // PCORE-562: the line's text comes from an inert parse
+  it("reads its text without running the content's markup", () => {
+    delete (window as Pwned).__pwned;
+    const tracker = trackParsedHtml();
+    render(
+      <Message
+        message={joinLine(14, `Bo joined #General${PAYLOAD}`)}
+        currentUserId={1}
+      />
+    );
+    tracker.fireImageErrors();
+
+    expect((window as Pwned).__pwned).toBeUndefined();
+    expect(tracker.images()).toHaveLength(1);
+    expect(tracker.images()[0].ownerDocument.defaultView).toBeNull();
+    expect(container.querySelector("[data-system-message] span")!.textContent).toBe(
+      "Bo joined #Generale"
+    );
+    expect(container.querySelector("img")).toBeNull();
   });
 });

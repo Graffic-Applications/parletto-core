@@ -12,6 +12,8 @@
 // before that (`draft:<org>:<scope>:<id>`) can't be told apart by user, so
 // they are dropped.
 
+import { parseHtmlInert } from "./inertHtml";
+
 export type DraftScope = "channel" | "thread";
 
 /** Fired on window whenever this tab writes or removes a draft. */
@@ -137,9 +139,10 @@ export function discardDraft(key: string): void {
 
 /** The draft's text on one line, for previews. */
 export function draftText(html: string): string {
-  const wrapper = document.createElement("div");
   // Block elements would otherwise run their words together
-  wrapper.innerHTML = html.replace(/<br\s*\/?>|<\/(div|p|li|h\d|pre|blockquote)>/gi, "$& ");
+  const wrapper = parseHtmlInert(
+    html.replace(/<br\s*\/?>|<\/(div|p|li|h\d|pre|blockquote)>/gi, "$& ")
+  );
   return (wrapper.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
