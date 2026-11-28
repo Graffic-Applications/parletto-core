@@ -16,10 +16,14 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]]; then
       echo "fake docker: failing on purpose" >&2; exit 1
     fi
+    # FAKE_ROOT is set aside first: on Linux it is under /tmp/ itself, and host
+    # paths in it (BACKUP_DIR) must not be mapped.
     map() {
       local a="${1#web:}"
-      a="${a//\/rails\/storage/$FAKE_ROOT/storage}"
-      printf '%s' "${a//\/tmp\//$FAKE_ROOT/container_tmp/}"
+      a="${a//"$FAKE_ROOT"/@FAKE_ROOT@}"
+      a="${a//\/rails\/storage/@FAKE_ROOT@/storage}"
+      a="${a//\/tmp\//@FAKE_ROOT@/container_tmp/}"
+      printf '%s' "${a//@FAKE_ROOT@/$FAKE_ROOT}"
     }
     command="$1"; shift
     case "$command" in
@@ -447,7 +451,8 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     # A tar first on PATH that writes the archive with the real one, then exits
     # with +status+
     def fake_tar(status:)
-      real = `command -v tar`.strip
+      # `command` is a shell builtin; Linux has no /usr/bin/command to run it
+      real = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |dir| File.join(dir, "tar") }.find { |path| File.executable?(path) }
       File.write("#{@root}/bin/tar", <<~BASH)
         #!/usr/bin/env bash
         for a in "$@"; do [ "$a" = -cf ] && { "#{real}" "$@"; exit #{status}; }; done
