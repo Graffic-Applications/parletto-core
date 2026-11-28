@@ -51,8 +51,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # The reused Chrome's console log also outlives a test: an earlier test's
   # expected 422 (renaming a channel to a taken name) showed up in the next
   # test's browser_console_errors. Start each test with an empty log.
+  # Forgery protection is off in the test environment, but the browser
+  # sends real CSRF tokens, so system tests turn it on: a request the
+  # app makes without X-CSRF-Token (to /api/v1 too, PCORE-560) fails here.
   def before_setup
     super
+    @original_forgery_protection = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
     browser_console_errors
   end
 
@@ -61,6 +66,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   ensure
     clear_app_storage
     remove_cable_connects_script
+  end
+
+  def after_teardown
+    super
+  ensure
+    ActionController::Base.allow_forgery_protection = @original_forgery_protection
   end
 
   def clear_app_storage
