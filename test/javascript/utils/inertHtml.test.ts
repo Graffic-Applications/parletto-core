@@ -33,7 +33,7 @@ function trackParsedHtml() {
       return element;
     });
   const parse = DOMParser.prototype.parseFromString;
-  const parseSpy = jest
+  jest
     .spyOn(DOMParser.prototype, "parseFromString")
     .mockImplementation(function (
       this: DOMParser,
