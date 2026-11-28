@@ -214,7 +214,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     }.each do |response, reason|
       line = version_line(response: response)
       assert_equal :ok, line.status, reason
-      assert_equal "Could not check for a newer release (#{reason}). See the releases page, https://github.com/grafficmedia/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.", line.message
+      assert_equal "Could not check for a newer release (#{reason}). See the releases page, https://github.com/Graffic-Applications/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.", line.message
     end
 
     [ Net::OpenTimeout.new, SocketError.new("getaddrinfo: nodename nor servname provided"), Errno::ECONNREFUSED.new, OpenSSL::SSL::SSLError.new ].each do |error|
@@ -256,7 +256,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       assert_equal "v#{Parletto::VERSION}", Parletto::Doctor.new(env: {}).send(:latest_release_tag)
     end
     assert_equal [ "api.github.com", 443, { use_ssl: true, open_timeout: 3, read_timeout: 3, ssl_timeout: 3 } ], calls.first
-    assert_equal [ "/repos/grafficmedia/parletto-core/releases/latest", { "Accept" => "application/vnd.github+json", "User-Agent" => "parletto-doctor" } ], calls.second
+    assert_equal [ "/repos/Graffic-Applications/parletto-core/releases/latest", { "Accept" => "application/vnd.github+json", "User-Agent" => "parletto-doctor" } ], calls.second
   end
 
   test "version: with a cache, asks GitHub once an hour and a failure again after 5 minutes" do

@@ -21,7 +21,7 @@ module Parletto
   # Where "Report a problem" in Settings sends people: a new issue from
   # .github/ISSUE_TEMPLATE/bug_report.md. A hosted service can point it at its
   # own support page with PARLETTO_REPORT_PROBLEM_URL.
-  REPORT_PROBLEM_URL = "https://github.com/grafficmedia/parletto-core/issues/new?template=bug_report.md"
+  REPORT_PROBLEM_URL = "https://github.com/Graffic-Applications/parletto-core/issues/new?template=bug_report.md"
 
   def self.report_problem_url
     ENV["PARLETTO_REPORT_PROBLEM_URL"].presence || REPORT_PROBLEM_URL

@@ -4,7 +4,7 @@ All notable changes to Parletto Core are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-Docker images for each release are published as `ghcr.io/grafficmedia/parletto-core:vX.Y.Z`.
+Docker images for each release are published as `ghcr.io/graffic-applications/parletto-core:vX.Y.Z`.
 
 ## [Unreleased]
 
@@ -223,6 +223,7 @@ Bot authors: the changes that need a client update are marked **Breaking for bot
 
 ### Changed
 
+- Repository and image moved to Graffic-Applications: the repository is https://github.com/Graffic-Applications/parletto-core and the image is `ghcr.io/graffic-applications/parletto-core`. Old `ghcr.io/grafficmedia/parletto-core` images stay for v0.1.1/v0.1.2. (PCORE-558)
 - Following a thread means getting its reply notifications, as in Slack. A member mentioned in a thread (an @name, @channel or @here, a user group or a keyword, in its first message or a reply still there) now gets the in-app notification and the Web Push for the replies after the mention, like the people who wrote in it, unless they muted the thread. Before, only the thread's writers did, and a mention reached the member for that one message.
 - The sidebar tells mentions from plain unreads, as in Slack. A channel with unread messages shows its name in bold, and its number now counts only the unread messages that mention you (an @mention, @channel/@here, a group or one of your keywords), including thread replies that mention you; opening the channel clears both. DMs keep their unread count. "Your Mentions" shows the organization's unread mention count, and the organization rail shows its mentions and DM unreads as a number, with a dot for any other unread. The `unread_counts` message on the notifications cable gains `mention_counts` (channel id to unread mentions, DMs left out) and `organization_mention_counts` (organization id to unread mentions plus DM unreads); `counts` and `organization_counts` are unchanged.
 - Unread thread replies work as in Slack. A reply only in a thread no longer marks its channel unread; one that @mentions you still does, and a reply also sent to the channel counts there as before. In the channel the thread's first message shows "N replies", with "M new" in bold and when the last reply came, until you open the thread; reading the channel leaves it. The sidebar's Threads item goes bold while any of your threads has new replies, with a count of the new replies that mention you. The Threads page lists threads with new replies first, marked "New", and opens each at its first new reply. `GET /api/v1/threads/unread` gains `unread_mentions`, `GET /api/v1/threads` gains `first_new_reply_id`, and channel message reads gain `thread_unread_count` and `last_reply_at` on thread roots (people only).
@@ -478,8 +479,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/grafficmedia/parletto-core/compare/v0.1.3...HEAD
-[0.1.3]: https://github.com/grafficmedia/parletto-core/compare/v0.1.2...v0.1.3
-[0.1.2]: https://github.com/grafficmedia/parletto-core/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/grafficmedia/parletto-core/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/grafficmedia/parletto-core/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Graffic-Applications/parletto-core/releases/tag/v0.1.0
