@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Security
+
+- API writes made with the browser's session cookie now need the page's CSRF token (`X-CSRF-Token`), as forms already did; without it they are a `422`. The web and mobile apps already send it, and requests with a bot token are not affected. ([#585](https://github.com/Graffic-Applications/parletto-core/pull/585))
+
 ## [0.1.3] - 2026-11-28
 
 Upgrading from v0.1.2? Read [UPGRADING.md](UPGRADING.md#v012--v013) first: 60 migrations run on the first boot.
