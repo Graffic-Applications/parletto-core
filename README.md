@@ -22,7 +22,7 @@ The same channel on a phone.
 
 ## Project status
 
-Parletto is in early access and has not reached 1.0. The newest release is v0.1.2, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Everything described here is on main; see [CHANGELOG.md](CHANGELOG.md) for what is in the newest release (v0.1.2). Parletto is self-hostable and released under the [MIT License](LICENSE).
+Parletto is in early access and has not reached 1.0. The newest release is v0.1.3, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Everything described here is on main; see [CHANGELOG.md](CHANGELOG.md) for what is in the newest release (v0.1.3). Parletto is self-hostable and released under the [MIT License](LICENSE).
 
 ## Parletto and Parletto Pro
 
@@ -180,12 +180,12 @@ The move never changes the SQLite file. It stays in the `parletto_storage` volum
 
 #### Use the prebuilt image
 
-A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is still v0.1.1, because the v0.1.2 image has not been published yet, so there is no `v0.1.2` tag to pull. v0.1.1 has none of the features marked **Since v0.1.3** below. Fetch the compose file and the example settings from the release tag:
+A prebuilt `linux/amd64` image is published to `ghcr.io/grafficmedia/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.3. Fetch the compose file and the example settings from the release tag:
 
 ```bash
 mkdir parletto && cd parletto
-curl -fsSL -O https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.2/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.2/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.3/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/grafficmedia/parletto-core/v0.1.3/.env.example
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
@@ -198,9 +198,9 @@ echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 
 Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown above and leave this line out of `.env`.
 
-This runs the `latest` image, which is the newest published release (v0.1.1 for now). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.1`.
+This runs the `latest` image, which is the newest published release (v0.1.3). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/grafficmedia/parletto-core:v0.1.3`.
 
-> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. Until a v0.1.3 image is published, build from source as shown above to get them. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.1](https://github.com/grafficmedia/parletto-core/blob/v0.1.1/README.md) for the current `latest` image.
+> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.3](https://github.com/grafficmedia/parletto-core/blob/v0.1.3/README.md) for the current `latest` image.
 
 If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the repository is private), or with `failed to read dockerfile`, build from source instead.
 
