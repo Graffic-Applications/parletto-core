@@ -1,5 +1,7 @@
 // Slash commands typed at the start of the composer
 
+import { parseHtmlInert } from "./inertHtml";
+
 export type SlashCommandName =
   | "shrug"
   | "me"
@@ -100,16 +102,13 @@ export function parseStatusArgs(args: string): StatusArgs {
   return { clear: false, emoji: null, text: trimmed };
 }
 
-const parseHtml = (html: string) => {
-  const wrapper = document.createElement("div");
-  wrapper.innerHTML = html;
-  return wrapper;
-};
-
 /** Drops the first `count` characters of text, keeping the markup around it */
 export function stripLeadingText(html: string, count: number): string {
-  const wrapper = parseHtml(html);
-  const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT);
+  const wrapper = parseHtmlInert(html);
+  const walker = wrapper.ownerDocument.createTreeWalker(
+    wrapper,
+    NodeFilter.SHOW_TEXT
+  );
   let remaining = count;
   let node: Text | null;
   while (remaining > 0 && (node = walker.nextNode() as Text | null)) {
@@ -123,19 +122,21 @@ export function stripLeadingText(html: string, count: number): string {
 const lastBlock = (wrapper: HTMLElement) => {
   const last = wrapper.lastElementChild;
   if (last?.tagName === "DIV" && wrapper.lastChild === last) return last;
-  const block = document.createElement("div");
+  const block = wrapper.ownerDocument.createElement("div");
   wrapper.appendChild(block);
   return block;
 };
 
 /** "/shrug fine" → "fine ¯\_(ツ)_/¯" */
 export function shrugHtml(html: string, prefixLength: number): string {
-  const wrapper = parseHtml(stripLeadingText(html, prefixLength));
+  const wrapper = parseHtmlInert(stripLeadingText(html, prefixLength));
   const block = lastBlock(wrapper);
   const hasText =
     (wrapper.textContent ?? "").replace(/\u00a0/g, " ").trim() !== "" ||
     !!wrapper.querySelector("figure, img");
-  block.appendChild(document.createTextNode(hasText ? ` ${SHRUG}` : SHRUG));
+  block.appendChild(
+    wrapper.ownerDocument.createTextNode(hasText ? ` ${SHRUG}` : SHRUG)
+  );
   return wrapper.innerHTML;
 }
 
@@ -145,19 +146,20 @@ export function meHtml(
   prefixLength: number,
   name: string
 ): string {
-  const wrapper = parseHtml(stripLeadingText(html, prefixLength));
+  const wrapper = parseHtmlInert(stripLeadingText(html, prefixLength));
+  const doc = wrapper.ownerDocument;
   const first = wrapper.firstElementChild;
   if (first?.tagName === "DIV" && wrapper.firstChild === first) {
-    first.prepend(document.createTextNode(`${name} `));
+    first.prepend(doc.createTextNode(`${name} `));
   } else {
-    const block = document.createElement("div");
+    const block = doc.createElement("div");
     block.textContent = name;
     wrapper.prepend(block);
   }
 
   Array.from(wrapper.children).forEach((child) => {
     if (child.tagName !== "DIV") return;
-    const em = document.createElement("em");
+    const em = doc.createElement("em");
     em.append(...Array.from(child.childNodes));
     child.appendChild(em);
   });

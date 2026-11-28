@@ -22,17 +22,15 @@ import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
+import { parseHtmlInert } from "../../lib/utils/inertHtml";
 
 // One string so it can be found in the built bundle
 export const SYSTEM_MESSAGE_MARKER = "data-system-message";
 
 // The text of a system line: the server escapes it, so this only drops the
 // rich-text wrapper around it
-const systemMessageText = (html: string): string => {
-  const element = document.createElement("div");
-  element.innerHTML = html;
-  return element.textContent?.trim() ?? "";
-};
+const systemMessageText = (html: string): string =>
+  parseHtmlInert(html).textContent?.trim() ?? "";
 
 const SystemMessageLine: React.FC<{ message: MessageType; time: string }> = ({
   message,
