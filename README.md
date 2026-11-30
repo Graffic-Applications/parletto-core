@@ -202,7 +202,7 @@ This runs the `latest` image, which is the newest published release (v0.1.4). To
 
 > **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.4](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.4/README.md) for the current `latest` image.
 
-If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the repository is private), or with `failed to read dockerfile`, build from source instead.
+If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the image package is not yet public), or with `failed to read dockerfile`, build from source instead.
 
 #### Open it and set it up
 

@@ -20,7 +20,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/graffic-applications/parletto-core` only for releases, tagged with the version (for example `v0.1.4`) and `sha-<commit>`. `latest` points at the newest published release. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core` (v0.1.1 is the only one). Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/Graffic-Applications/parletto-core/releases) for what changed before you upgrade.
 
-**For now:** the newest published image is v0.1.1, so `latest` is v0.1.1 and there is no `v0.1.2` image. v0.1.2 and `main` are only available as source builds. While the repository is private, the image can't be pulled at all (`unauthorized` or `denied`). In that case build from source, as the README's [Quick start](README.md#build-the-image-from-source) does.
+**For now:** images are published for v0.1.3 and later at `ghcr.io/graffic-applications/parletto-core`, but that image package is not public yet, so an anonymous `docker compose pull` fails with `unauthorized` or `denied` until it is. The old address has only v0.1.1, there is no `v0.1.2` image, and `main` is only available as a source build. Meanwhile, build from source, as the README's [Build the image from source](README.md#build-the-image-from-source) does.
 
 ## Upgrade step by step
 
@@ -158,3 +158,4 @@ A security release: upgrade soon if your server is reachable from the internet. 
 
 - **Custom clients of `/api/v1`:** writes made with the browser's session cookie now need the page's CSRF token in an `X-CSRF-Token` header, or they get a `422` "Your session expired. Please try again.". The web and mobile apps already send it, and bots that use a bot token (`Authorization: Bearer pbot_…`) are not affected. Only a script or client of your own that signs in and calls the API with the session cookie has to change: read the token from the page's `csrf-token` meta tag and send it, or use a [bot token](docs/bots-api.md) instead.
 - **Pasting** into the composer, drafts and sent messages behave as before; HTML is now parsed where it can't run script.
+- **websocket-driver** is updated to 0.9.1 for a critical advisory ([GHSA-pf93-24xc-xgxc](https://github.com/advisories/GHSA-pf93-24xc-xgxc)). The image carries it; there is nothing to configure.
