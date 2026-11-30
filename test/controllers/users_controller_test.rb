@@ -57,6 +57,36 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert organizations(:one).users.exists?(email: "invited@example.com")
   end
 
+  test "the JSON answer to signing up carries only id, name and email" do
+    post users_url, params: { user: { name: "Test User", email: "new.person@example.com", password: "eight-88", password_confirmation: "eight-88" } }, as: :json
+
+    assert_response :success
+    user = User.find_by!(email: "new.person@example.com")
+    body = response.parsed_body
+    assert_equal onboarding_organizations_path, body["redirect_url"]
+    assert_equal({ "id" => user.id, "name" => "Test User", "email" => "new.person@example.com" }, body["user"])
+    assert_no_match(/password_digest|otp_/, response.body)
+  end
+
+  test "the JSON answer to accepting an invitation or a join link carries only id, name and email" do
+    invitation = OrganizationInvitation.create!(organization: organizations(:one), invited_by: users(:one), email: "invited@example.com")
+    post users_url, params: { invitation_token: invitation.token, user: { name: "Invited Person", email: "invited@example.com", password: "eight-88", password_confirmation: "eight-88" } }, as: :json
+
+    assert_response :success
+    assert_equal channels_path, response.parsed_body["redirect_url"]
+    assert_equal %w[email id name], response.parsed_body["user"].keys.sort
+    assert_no_match(/password_digest|otp_/, response.body)
+
+    delete session_url
+    link = organizations(:one).join_links.create!(created_by: users(:one), expires_at: 7.days.from_now)
+    post users_url, params: { join_token: link.token, user: { name: "Joining Person", email: "joining@example.com", password: "eight-88", password_confirmation: "eight-88" } }, as: :json
+
+    assert_response :success
+    assert_equal organization_organization_root_path(organizations(:one)), response.parsed_body["redirect_url"]
+    assert_equal %w[email id name], response.parsed_body["user"].keys.sort
+    assert_no_match(/password_digest|otp_/, response.body)
+  end
+
   test "should not reveal if email is already taken" do
     existing_email = users(:one).email
 

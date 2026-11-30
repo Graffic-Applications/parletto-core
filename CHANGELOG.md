@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Security
+
+- The JSON answer to signing up (and to setting up a new server) no longer includes the account's password hash and two-factor columns; its `user` object is now just `id`, `name` and `email`. It only ever went to the person's own browser, and nothing changes for people. A User rendered as JSON anywhere now always leaves those columns out.
+
 ## [0.1.4] - 2026-11-30
 
 A security release for v0.1.3. Upgrading from v0.1.3 runs no migrations and needs no configuration changes; see [UPGRADING.md](UPGRADING.md#v013--v014).
