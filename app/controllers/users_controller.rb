@@ -49,7 +49,7 @@ class UsersController < ApplicationController
         format.json do
           render json: {
             success: true,
-            user: @user,
+            user: signed_up_user_json,
             redirect_url: redirect_url,
             message: "Welcome to Parletto, #{@user.name}!"
           }
@@ -76,6 +76,12 @@ class UsersController < ApplicationController
 
   private
 
+  # The sign-up page only reads redirect_url; an explicit list keeps the rest
+  # of the row (password hash, two-factor columns) on the server.
+  def signed_up_user_json
+    @user.as_json(only: %i[id name email])
+  end
+
   def create_first_account
     organization = Organization.new(params.require(:organization).permit(:name))
 
@@ -94,7 +100,7 @@ class UsersController < ApplicationController
           flash[:success] = message
           redirect_to redirect_url
         end
-        format.json { render json: { success: true, user: @user, redirect_url: redirect_url, message: message } }
+        format.json { render json: { success: true, user: signed_up_user_json, redirect_url: redirect_url, message: message } }
       end
     else
       # Nobody exists yet, so an email can't be taken: show the errors as they are

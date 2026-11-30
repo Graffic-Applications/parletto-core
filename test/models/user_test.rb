@@ -65,6 +65,19 @@ class UserTest < ActiveSupport::TestCase
     assert_includes @user.errors[:pronouns], "is too long (maximum is 30 characters)"
   end
 
+  test "as_json never includes the password hash or the two-factor columns" do
+    @user.save!
+    @user.update!(otp_secret: "JBSWY3DPEHPK3PXP", otp_enabled_at: Time.current, otp_last_used_at: Time.current, otp_recovery_code_digests: [ "abc" ])
+    secrets = %w[password_digest otp_secret otp_recovery_code_digests otp_last_used_at]
+
+    [ @user.as_json, @user.as_json(only: secrets + %w[id]), @user.as_json(except: %w[name]), JSON.parse(@user.to_json) ].each do |json|
+      assert_empty json.keys & secrets, json.keys.inspect
+    end
+    assert_equal %w[id], @user.as_json(only: secrets + %w[id]).keys
+    assert_includes @user.as_json.keys, "email"
+    assert_includes @user.as_json.keys, "otp_enabled_at"
+  end
+
   test "should require name" do
     user = User.new(email: "test@example.com", password: "parletto-demo-42", password_confirmation: "parletto-demo-42")
     assert_not user.valid?

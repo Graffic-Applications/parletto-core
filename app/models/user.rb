@@ -3,6 +3,15 @@ class User < ApplicationRecord
 
   has_secure_password
 
+  # Never serialized, whatever as_json/to_json is asked for: a controller that
+  # renders a User whole (or with only: naming one of these) still can't send
+  # the password hash or the two-factor secrets to a browser.
+  SECRET_ATTRIBUTES = %w[password_digest otp_secret otp_recovery_code_digests otp_last_used_at].freeze
+
+  def serializable_hash(options = nil)
+    super.except(*SECRET_ATTRIBUTES)
+  end
+
   # The token is signed, not encrypted, so its payload is readable. Embed the
   # bcrypt salt rather than password_digest: it still changes with every new
   # password (invalidating old links) but carries no crackable hash.
