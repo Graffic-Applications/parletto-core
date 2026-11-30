@@ -25,7 +25,7 @@
 #      page's /vite/assets and /assets files, the service worker and manifest
 # Then it prints a summary and exits non-zero if anything failed.
 #
-# Usage: bin/upgrade-test [v0.1.1|v0.1.2|all|<ref>] [sqlite|pg|sqlite-to-pg|all]   default: all all
+# Usage: bin/upgrade-test [v0.1.1|v0.1.2|v0.1.3|all|<ref>] [sqlite|pg|sqlite-to-pg|all]   default: all all
 #   bin/upgrade-test HEAD sqlite      from HEAD itself: seeds what old releases lack
 #                                     (two-factor, pins, push), a check of this script
 #   bin/upgrade-test HEAD sqlite-to-pg   move a HEAD SQLite install to PostgreSQL
@@ -43,7 +43,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 
-ALL_TAGS=(v0.1.1 v0.1.2)
+ALL_TAGS=(v0.1.1 v0.1.2 v0.1.3)
 case "${1:-all}" in
   all) tags=("${ALL_TAGS[@]}") ;;
   -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;

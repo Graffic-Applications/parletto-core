@@ -1,21 +1,38 @@
 require "test_helper"
 
-# UPGRADING.md and CHANGELOG.md tell a v0.1.2 install how many migrations its
+# UPGRADING.md and CHANGELOG.md tell an install how many migrations its
 # upgrade runs. bin/upgrade-test checks the same count, but it is not part of
-# bin/ci, so a PR that adds a migration could leave both numbers stale (the
+# bin/ci, so a PR that adds a migration could leave the numbers stale (the
 # stranger test of PCORE-546 found CHANGELOG.md saying 58 when 60 ran).
 class UpgradeDocsTest < ActiveSupport::TestCase
   # The newest migration in v0.1.2 (and v0.1.1, which has the same ones)
   V012_NEWEST_MIGRATION = "20261022090654"
+  # The newest migration in v0.1.3
+  V013_NEWEST_MIGRATION = "20261124150000"
 
-  test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md is current" do
-    versions = Rails.root.glob("db/migrate/*.rb").map { |path| path.basename.to_s[/\A\d+/] }
-    count = versions.count { |version| version > V012_NEWEST_MIGRATION }
+  test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.3" do
+    count = migration_versions.count { |version| version > V012_NEWEST_MIGRATION && version <= V013_NEWEST_MIGRATION }
 
     upgrading = Rails.root.join("UPGRADING.md").read[/It has (\d+) new migrations/, 1]
     changelog = Rails.root.join("CHANGELOG.md").read[/(\d+) migrations run on the first boot/, 1]
 
     assert_equal count.to_s, upgrading, "UPGRADING.md's v0.1.2 → v0.1.3 note should say \"It has #{count} new migrations\""
-    assert_equal count.to_s, changelog, "CHANGELOG.md's Unreleased section should say \"#{count} migrations run on the first boot\""
+    assert_equal count.to_s, changelog, "CHANGELOG.md's 0.1.3 section should say \"#{count} migrations run on the first boot\""
+  end
+
+  test "the v0.1.3 -> v0.1.4 notes in UPGRADING.md and CHANGELOG.md say it has no migrations" do
+    newer = migration_versions.select { |version| version > V013_NEWEST_MIGRATION }
+    assert_empty newer, "v0.1.4 has no migrations, so #{newer.first} belongs to the next release: " \
+      "add a v0.1.4 → next note to UPGRADING.md with its count and check that count here instead"
+
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.3 → v0\.1\.4\n\n.*$/]
+    assert_includes upgrading, "It has no migrations"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.3 runs no migrations"
+  end
+
+  private
+
+  def migration_versions
+    Rails.root.glob("db/migrate/*.rb").map { |path| path.basename.to_s[/\A\d+/] }
   end
 end

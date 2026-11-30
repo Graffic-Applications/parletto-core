@@ -13,14 +13,14 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.3` or `Parletto v0.1.3+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.4` or `Parletto v0.1.4+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
 
-Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/graffic-applications/parletto-core` only for releases, tagged with the version (for example `v0.1.3`) and `sha-<commit>`. `latest` points at the newest published release. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core` (v0.1.1 is the only one). Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/Graffic-Applications/parletto-core/releases) for what changed before you upgrade.
+Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/graffic-applications/parletto-core` only for releases, tagged with the version (for example `v0.1.4`) and `sha-<commit>`. `latest` points at the newest published release. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core` (v0.1.1 is the only one). Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/Graffic-Applications/parletto-core/releases) for what changed before you upgrade.
 
-**For now:** the newest published image is v0.1.1, so `latest` is v0.1.1 and there is no `v0.1.2` image. v0.1.2 and `main` are only available as source builds. While the repository is private, the image can't be pulled at all (`unauthorized` or `denied`). In that case build from source, as the README's [Quick start](README.md#build-the-image-from-source) does.
+**For now:** images are published for v0.1.3 and later at `ghcr.io/graffic-applications/parletto-core`, but that image package is not public yet, so an anonymous `docker compose pull` fails with `unauthorized` or `denied` until it is. The old address has only v0.1.1, there is no `v0.1.2` image, and `main` is only available as a source build. Meanwhile, build from source, as the README's [Build the image from source](README.md#build-the-image-from-source) does.
 
 ## Upgrade step by step
 
@@ -151,3 +151,11 @@ After the upgrade:
 - **Background jobs are required.** `docker-compose.yml` already sets `SOLID_QUEUE_IN_PUMA=true`. If you replaced it with your own, keep that setting (see [DEPLOYMENT.md](DEPLOYMENT.md#background-jobs-required)).
 - **Check your install** with `docker compose exec web bin/rails parletto:doctor`, which is new in v0.1.3.
 - **Feedback:** a new `feedback_items` table holds what people send with "Send feedback" in their account menu. The migration only adds it. Server admins read it in Settings → Server health, or with `bin/rails "parletto:feedback:list[7d]"`.
+
+### v0.1.3 → v0.1.4
+
+A security release: upgrade soon if your server is reachable from the internet. It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.3 needs no restore. Back up first anyway, as always.
+
+- **Custom clients of `/api/v1`:** writes made with the browser's session cookie now need the page's CSRF token in an `X-CSRF-Token` header, or they get a `422` "Your session expired. Please try again.". The web and mobile apps already send it, and bots that use a bot token (`Authorization: Bearer pbot_…`) are not affected. Only a script or client of your own that signs in and calls the API with the session cookie has to change: read the token from the page's `csrf-token` meta tag and send it, or use a [bot token](docs/bots-api.md) instead.
+- **Pasting** into the composer, drafts and sent messages behave as before; HTML is now parsed where it can't run script.
+- **websocket-driver** is updated to 0.9.1 for a critical advisory ([GHSA-pf93-24xc-xgxc](https://github.com/advisories/GHSA-pf93-24xc-xgxc)). The image carries it; there is nothing to configure.
