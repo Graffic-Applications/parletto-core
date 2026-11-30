@@ -39,6 +39,20 @@ class FirstRunTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "the JSON answer carries only id, name and email of the new admin" do
+    empty_database
+
+    post users_url, params: set_up_params, as: :json
+
+    assert_response :success
+    user = User.find_by!(email: "ada@example.com")
+    organization = Organization.find_by!(name: "Acme")
+    body = response.parsed_body
+    assert_equal organization_organization_home_path(organization), body["redirect_url"]
+    assert_equal({ "id" => user.id, "name" => "Ada Admin", "email" => "ada@example.com" }, body["user"])
+    assert_no_match(/password_digest|otp_/, response.body)
+  end
+
   test "an invite-only instance still lets the first account set it up" do
     empty_database
 

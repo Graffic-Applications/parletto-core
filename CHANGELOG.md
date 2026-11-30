@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Security
+
+- The JSON answer to signing up (and to setting up a new server) no longer includes the account's password hash and two-factor columns; its `user` object is now just `id`, `name` and `email`. It only ever went to the person's own browser, and nothing changes for people. A User rendered as JSON anywhere now always leaves those columns out.
+
 ### Dependencies
 
 - Puma 8.1.3, a security patch release: request and error log lines escape control characters and invalid UTF-8 ([GHSA-rhp6-mwcq-4p4c](https://github.com/advisories/GHSA-rhp6-mwcq-4p4c), [GHSA-9v95-fm6g-2gj5](https://github.com/advisories/GHSA-9v95-fm6g-2gj5)), and its other fixes cover TLS binds certified by the `localhost` gem, absolute-form request paths and the control server, none of which Parletto uses. Also aws-sdk-s3 1.245.2, selenium-webdriver 4.54.0, lucide-react 1.80.0, TanStack Query 5.108.4 and React Router 7.18.7.
