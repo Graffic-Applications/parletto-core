@@ -16,9 +16,16 @@ class TwoFactorRequirementsController < ApplicationController
 
   private
 
-  # Only paths on this site
+  # Only paths on this site. URI.parse refuses tabs, newlines, spaces and
+  # backslashes, which browsers drop or read as "/" (so "/\t/evil" is
+  # "//evil"); Rails would refuse those as open redirects with a 500.
   def safe_return_to
     path = params[:return_to].to_s
-    path if path.start_with?("/") && !path.start_with?("//") && !path.include?("\\")
+    return unless path.start_with?("/") && !path.start_with?("//")
+
+    uri = URI.parse(path)
+    path if uri.scheme.nil? && uri.host.nil?
+  rescue URI::InvalidURIError
+    nil
   end
 end

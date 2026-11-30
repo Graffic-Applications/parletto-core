@@ -75,4 +75,17 @@ class Message::SearchQueryTest < ActiveSupport::TestCase
     assert_equal %(in:@ in:"@ "), query.text
     assert_nil query.dm_member_prefix
   end
+
+  # CodeQL rb/polynomial-redos flags TOKEN. Its lookarounds are one
+  # character and every group ends at the next space or quote, so the scan is
+  # linear: 100,000 characters (500 times the API's cap) take ~25 ms. Quadratic
+  # backtracking would take minutes here, hence the loose bound.
+  test "adversarial queries parse in linear time" do
+    [ "in:" * 20_000, %(in:") * 20_000, " in:a" * 20_000, %(in:" ) * 20_000, %(in:#") * 20_000 ].each do |raw|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      Message::SearchQuery.new(raw)
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      assert_operator elapsed, :<, 1, "#{raw.first(10).inspect}… took #{elapsed.round(2)} s"
+    end
+  end
 end

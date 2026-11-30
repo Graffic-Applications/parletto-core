@@ -143,6 +143,22 @@ class OrganizationTwoFactorRequirementTest < ActionDispatch::IntegrationTest
     assert_redirected_to organization_organization_root_path(@organization)
   end
 
+  # CodeQL rb/url-redirection: browsers drop tabs and newlines and read a
+  # backslash as a slash, so "/\t/evil" is "//evil" to them. Those go to the
+  # organization; escaped ones stay paths on this host.
+  test "return_to can't send the browser to another host" do
+    log_in_as @member
+    [ "/\t/evil.com", "/\n/evil.com", "/\r\n/evil.com", "/ /evil.com", "/\\evil.com", "\\\\evil.com",
+      "https://evil.com", "javascript:alert(1)", " //evil.com" ].each do |return_to|
+      get organization_two_factor_required_path(@organization, return_to: return_to)
+      assert_redirected_to organization_organization_root_path(@organization), return_to.inspect
+    end
+    [ "/%09/evil.com", "/%2F/evil.com", "/%5Cevil.com", "/@evil.com" ].each do |return_to|
+      get organization_two_factor_required_path(@organization, return_to: return_to)
+      assert_equal "http://www.example.com#{return_to}", response.location
+    end
+  end
+
   test "the account itself stays usable: settings, the current user, logout and download my data" do
     require_two_factor!
     log_in_as @member
