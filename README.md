@@ -246,7 +246,7 @@ For a security vulnerability, don't open an issue: report it privately as [SECUR
 
 ### Upgrade
 
-[UPGRADING.md](UPGRADING.md) has the steps: back up with `bin/backup`, `docker compose pull` (or `git checkout` the new version and `docker compose build`), `docker compose up -d`, which runs the migrations when the container starts, then check with `parletto:doctor`. It also covers how to tell whether you are up to date, pinning a version tag instead of `latest`, rolling back, and what each version changes for an upgrade (v0.1.1 → v0.1.2 → v0.1.3).
+[UPGRADING.md](UPGRADING.md) has the steps: back up with `bin/backup`, `docker compose pull` (or `git checkout` the new version and `docker compose build`), `docker compose up -d`, which runs the migrations when the container starts, then check with `parletto:doctor`. It also covers how to tell whether you are up to date, pinning a version tag instead of `latest`, rolling back, and what each version changes for an upgrade (v0.1.1 → v0.1.2 → v0.1.3 → v0.1.4).
 
 ### Back up and restore
 
