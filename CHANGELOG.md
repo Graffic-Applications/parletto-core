@@ -8,9 +8,15 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-30
+
+A security release for v0.1.3. Upgrading from v0.1.3 runs no migrations and needs no configuration changes; see [UPGRADING.md](UPGRADING.md#v013--v014).
+
 ### Security
 
-- API writes made with the browser's session cookie now need the page's CSRF token (`X-CSRF-Token`), as forms already did; without it they are a `422`. The web and mobile apps already send it, and requests with a bot token are not affected. ([#585](https://github.com/Graffic-Applications/parletto-core/pull/585))
+- API writes made with the browser's session cookie now need the page's CSRF token (`X-CSRF-Token`), as forms already did; without it they are a `422` `{"success":false,"errors":["Your session expired. Please try again."]}`. Before, any site a signed-in member visited could post, edit or delete in their name through `/api/v1`. The web and mobile apps already send the token, and requests with a bot token (`Authorization: Bearer pbot_…`) are not affected. A custom client or script that calls `/api/v1` with the session cookie instead of a bot token must now send `X-CSRF-Token`, read from the page's `csrf-token` meta tag, or switch to a bot token. ([#585](https://github.com/Graffic-Applications/parletto-core/pull/585))
+- Pasting HTML into the composer can no longer run script. Clipboard HTML, which any page can set, was parsed in a live element, where an `<img onerror>` in it ran in Parletto's origin, and only the production Content Security Policy stopped it. Pasted HTML, the composer's own HTML when a message is sent and saved drafts are now parsed in an inert document that loads and runs nothing. What is pasted, saved and sent is unchanged. ([#584](https://github.com/Graffic-Applications/parletto-core/pull/584))
+- Hardening: the remaining places that parsed HTML in a live element, draft previews, the `/shrug` and `/me` commands and system messages, use the same inert parse. None of them was known to be exploitable. ([#586](https://github.com/Graffic-Applications/parletto-core/pull/586))
 
 ## [0.1.3] - 2026-11-28
 
@@ -483,7 +489,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.0...v0.1.1

@@ -2,7 +2,7 @@ module Parletto
   # The latest release in CHANGELOG.md. Bump it when cutting a release
   # (CONTRIBUTING.md → Releasing); test/lib/parletto_version_test.rb checks it.
   # Exports record it and imports compare it, so it stays a plain release number.
-  VERSION = "0.1.3"
+  VERSION = "0.1.4"
 
   # The version to show people: VERSION on a release, "0.1.2+unreleased" on a
   # build of main after it. A release tag has an empty `## [Unreleased]` section
