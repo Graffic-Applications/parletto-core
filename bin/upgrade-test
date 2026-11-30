@@ -86,7 +86,7 @@ server_pidfile=""
 container=""
 results=()
 
-# shellcheck disable=SC2329 # called by the EXIT trap
+# shellcheck disable=SC2317,SC2329 # called by the EXIT trap
 cleanup() {
   status=$?
   stop_server
