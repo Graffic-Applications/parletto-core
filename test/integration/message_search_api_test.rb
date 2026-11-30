@@ -102,6 +102,13 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_empty search("   ")
   end
 
+  test "parses only the first 200 characters of a query" do
+    get api_v1_message_search_path(q: "#{"x" * 196} has:link"), as: :json
+    assert_response :success
+    assert_equal "#{"x" * 196} has", response.parsed_body["query"]
+    assert_equal false, response.parsed_body.dig("filters", "has_link")
+  end
+
   def search_page(query, before: nil, tz: nil)
     get api_v1_message_search_path(q: query, before: before, tz: tz), as: :json
     assert_response :success

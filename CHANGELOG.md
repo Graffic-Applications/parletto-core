@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Security
 
 - API writes made with the browser's session cookie now need the page's CSRF token (`X-CSRF-Token`), as forms already did; without it they are a `422`. The web and mobile apps already send it, and requests with a bot token are not affected. ([#585](https://github.com/Graffic-Applications/parletto-core/pull/585))
+- The "Set up two-factor sign-in" page now ignores a `return_to` with a tab, newline, space or backslash, which a browser could read as another site's address (`/\t/evil.com` is `//evil.com` to it), and goes to the organization instead. Rails already refused to redirect there, so these addresses never left the site; they returned an error page instead. ([#PR](https://github.com/Graffic-Applications/parletto-core/pull/PR))
 
 ## [0.1.3] - 2026-11-28
 
