@@ -21,13 +21,19 @@ class UpgradeDocsTest < ActiveSupport::TestCase
   end
 
   test "the v0.1.3 -> v0.1.4 notes in UPGRADING.md and CHANGELOG.md say it has no migrations" do
-    newer = migration_versions.select { |version| version > V013_NEWEST_MIGRATION }
-    assert_empty newer, "v0.1.4 has no migrations, so #{newer.first} belongs to the next release: " \
-      "add a v0.1.4 → next note to UPGRADING.md with its count and check that count here instead"
-
     upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.3 → v0\.1\.4\n\n.*$/]
     assert_includes upgrading, "It has no migrations"
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.3 runs no migrations"
+  end
+
+  test "the v0.1.4 -> v0.1.5 notes in UPGRADING.md and CHANGELOG.md say it has no migrations" do
+    newer = migration_versions.select { |version| version > V013_NEWEST_MIGRATION }
+    assert_empty newer, "v0.1.4 and v0.1.5 have no migrations, so #{newer.first} belongs to the next release: " \
+      "add a v0.1.5 → next note to UPGRADING.md with its count and check that count here instead"
+
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.4 → v0\.1\.5\n\n.*$/]
+    assert_includes upgrading, "It has no migrations"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.4 runs no migrations"
   end
 
   private
