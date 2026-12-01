@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-30
+
+A security release for v0.1.4. Upgrading from v0.1.4 runs no migrations and needs no configuration changes; see [UPGRADING.md](UPGRADING.md#v014--v015).
+
 ### Security
 
 - The JSON answer to signing up (and to setting up a new server) no longer includes the account's password hash and two-factor columns; its `user` object is now just `id`, `name` and `email`. It only ever went to the person's own browser, and nothing changes for people. A User rendered as JSON anywhere now always leaves those columns out.
@@ -499,7 +503,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.1...v0.1.2
