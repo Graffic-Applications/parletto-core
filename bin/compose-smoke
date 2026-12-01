@@ -115,19 +115,28 @@ done
 [ "$code" = "200" ] || fail "/up returned $code after 180s"
 echo "/up returned 200"
 
-# The CSRF token lives in the session, so read it from a page with the same cookie jar.
+# The CSRF token lives in the session, so read it from a page with the same cookie
+# jar, the way the front end reads it from <meta name="csrf-token">. -L follows a
+# signed-in / to the workspace, which renders the React layout with that tag.
 csrf_token() {
-  curl -fsS -b "$cookies" -c "$cookies" "$base$1" \
+  curl -fsS -L -b "$cookies" -c "$cookies" "$base$1" \
     | sed -n 's/.*<meta name="csrf-token" content="\([^"]*\)".*/\1/p'
 }
 
 # request METHOD PATH [JSON] [CSRF] -> prints the body, sets $http_status
+# Cookie-authenticated writes need X-CSRF-Token, /api/v1 included (#585), so a
+# write without an explicit token uses the current session's.
 request() {
   local out="$workdir/response"
+  local token="${4:-}"
   local args=(-sS -o "$out" -w '%{http_code}' -b "$cookies" -c "$cookies"
     -X "$1" -H 'Accept: application/json' -H 'Content-Type: application/json')
   [ -n "${3:-}" ] && args+=(--data "$3")
-  [ -n "${4:-}" ] && args+=(-H "X-CSRF-Token: $4")
+  if [ -z "$token" ] && [ "$1" != "GET" ]; then
+    token="$(csrf_token /)"
+    [ -n "$token" ] || fail "no CSRF token on / for $1 $2"
+  fi
+  [ -n "$token" ] && args+=(-H "X-CSRF-Token: $token")
   http_status="$(curl "${args[@]}" "$base$2")"
   body="$(cat "$out")"
 }
@@ -149,9 +158,15 @@ request POST /users "$(jq -n --arg email "$email" \
   '{organization: {name: "Smoke Org"}, user: {name: "Smoke Owner", email: $email, password: "smoke-test-password", password_confirmation: "smoke-test-password"}}')" "$token"
 expect 200 "POST /users (first run)"
 [ "$(jq -r .success <<<"$body")" = "true" ] || fail "first-run setup did not succeed: $body"
-org_id="$(jq -r .redirect_url <<<"$body" | sed -n 's|^/organizations/\([0-9]*\)$|\1|p')"
-[ -n "$org_id" ] || fail "setup did not land in the workspace: $body"
-echo "landed in organization $org_id"
+# First run lands on the workspace dashboard with the "Get started" card (#530)
+landing="$(jq -r .redirect_url <<<"$body")"
+org_id="$(sed -n 's|^/organizations/\([0-9]*\)/home$|\1|p' <<<"$landing")"
+[ -n "$org_id" ] || fail "setup did not land on the workspace dashboard: $body"
+# 200 rather than a redirect to /login or the first-run page: the session is signed in
+code="$(curl -sS -o "$workdir/landing" -w '%{http_code}' -b "$cookies" -c "$cookies" "$base$landing")"
+[ "$code" = "200" ] || fail "GET $landing after setup returned $code"
+grep -q 'name="csrf-token"' "$workdir/landing" || fail "$landing does not render the workspace"
+echo "landed on $landing in organization $org_id"
 
 step "Creating a second channel"
 request POST /api/v1/channels '{"channel": {"name": "random"}}'
@@ -200,6 +215,8 @@ token="$(csrf_token "$signup_path")"
 request POST /users "$(jq -n --arg join_token "$join_token" \
   '{join_token: $join_token, user: {name: "Smoke Member", email: "member@example.com", password: "smoke-member-password", password_confirmation: "smoke-member-password"}}')" "$token"
 expect 200 "POST /users with the invite link"
+# Joining through a link lands on the organization root (organization_organization_root_path):
+# the dashboard on a desktop, the channel list on a phone
 [ "$(jq -r .redirect_url <<<"$body")" = "/organizations/$org_id" ] \
   || fail "the second person did not land in the workspace: $body"
 request GET /api/v1/channels
