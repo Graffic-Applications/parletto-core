@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Security
+
+- Dev-only lock bumps: cross-spawn 7.1.2, ws 8.23.1 and, in the mobile shell's build tools, tar 8.0.5 (not shipped in the image).
+
 ## [0.1.5] - 2026-11-30
 
 A security release for v0.1.4. Upgrading from v0.1.4 runs no migrations and needs no configuration changes; see [UPGRADING.md](UPGRADING.md#v014--v015).
