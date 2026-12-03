@@ -40,7 +40,7 @@ gem "ruby-vips", require: false
 gem "actiontext"
 
 # Reads Slack export zips (parletto:import:slack)
-gem "rubyzip", "~> 3.0", require: false
+gem "rubyzip", "~> 3.7", require: false
 
 # AWS SDK for S3-compatible storage (Cloudflare R2)
 # Updated to >= 1.208.0 to fix CVE-2025-14762
