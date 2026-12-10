@@ -8,7 +8,7 @@ gem "propshaft"
 gem "sqlite3", ">= 2.1"
 # PostgreSQL instead, when DATABASE_URL points at one (docker-compose.postgres.yml).
 # Its precompiled gems bundle libpq, so the image needs no extra packages.
-gem "pg", "~> 1.6"
+gem "pg", "~> 1.7"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 # Build JSON APIs with ease [https://github.com/rails/jbuilder]
@@ -32,7 +32,7 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 2.2"
+gem "image_processing", "~> 2.3"
 # image_processing 2 no longer pulls in a backend; Active Storage defaults to vips
 gem "ruby-vips", require: false
 
