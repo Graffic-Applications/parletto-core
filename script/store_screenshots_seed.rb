@@ -27,6 +27,9 @@ people = {
   user = User.create!(name: name, email: "#{key}@northwind.example", password: PASSWORD,
     password_confirmation: PASSWORD, last_organization: organization)
   OrganizationMembership.create!(organization: organization, user: user, role: key == :maya ? "owner" : "member")
+  # Under the key layout /uploads serves photos from; credits in mobile/store/README.md
+  user.photo.attach(io: File.open(demo_files.join("avatars/#{key}.jpg")), filename: "#{key}.jpg",
+    content_type: "image/jpeg", key: "users/#{user.id}/photos/#{SecureRandom.base36(28)}")
   [ key, user ]
 end
 maya, priya, jordan, sam, lena, diego, ava = people.values_at(:maya, :priya, :jordan, :sam, :lena, :diego, :ava)
