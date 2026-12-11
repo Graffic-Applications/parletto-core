@@ -33,7 +33,8 @@ channel = ->(name, description, members) do
   members.each { |user| ChannelMembership.find_or_create_by!(channel: record, user: user) }
   record
 end
-launch = channel.call("Launch", "Shipping the spring collection site", people.values)
+# No description: on a phone it would truncate the name in the header
+launch = channel.call("Launch", nil, people.values)
 # Every organization starts with a General channel everyone joins
 general = organization.channels.find_by!(name: "General")
 general.update!(description: "Studio-wide announcements")
@@ -54,8 +55,14 @@ post.call(lena, general, 6, "<div>Studio photo day moved to Thursday at 2pm.</di
 post.call(jordan, engineering, 4, "<div>Staging is green again after the image pipeline fix.</div>")
 post.call(diego, random, 10, "<div>New taco place on Fifth is very good 🌮</div>")
 post.call(ava, design, 12, "<div>Uploaded the new type specimens to the shared drive.</div>")
+post.call(lena, design, 14, "<div>Final launch banners are ready for review.</div>")
+post.call(diego, engineering, 18, "<div>Launch checklist: CDN warmed up, redirects tested ✅</div>")
+post.call(sam, general, 20, "<div>Launch party Friday at 5pm on the roof 🥂</div>")
 
-post.call(jordan, launch, 15, "<div>Release candidate for the spring site is up on staging.</div>")
+post.call(maya, launch, 1, "<div>Plan for the week: content freeze Wednesday, QA Thursday, ship Friday 🗓️</div>")
+post.call(sam, launch, 3, "<div>Product page copy is in review with legal.</div>")
+post.call(ava, launch, 8, "<div>New hero illustrations are exported 🎨</div>")
+post.call(jordan, launch, 15,"<div>Release candidate for the spring site is up on staging.</div>")
 root = post.call(priya, launch, 22, "<div>Homepage hero is final 🎉 Can everyone give it one last look before we ship on <strong>Friday</strong>?</div>")
 post.call(sam, launch, 31, "<div>Copy deck is updated with the new pricing.</div>")
 post.call(lena, launch, 36, "<div>Product photos are retouched and in the assets folder 📸</div>")
@@ -109,7 +116,7 @@ Channel.where(organization: organization).find_each do |record|
 end
 ThreadParticipation.find_or_create_by!(root_message: root, user: maya).update!(last_read_at: replies.last.created_at)
 ChannelMembership.find_by!(channel: general, user: maya).update!(last_read_at: morning, unread_count: 2)
-ChannelMembership.find_by!(channel: design, user: maya).update!(last_read_at: morning, unread_count: 1)
+ChannelMembership.find_by!(channel: design, user: maya).update!(last_read_at: morning, unread_count: 2)
 [ jordan, lena ].each do |user|
   ChannelMembership.find_by!(channel: Channel.find_or_create_dm([ maya.id, user.id ], organization), user: maya)
     .update!(last_read_at: morning, unread_count: 1)
