@@ -1,9 +1,10 @@
 # encoding: utf-8
+
 # Seeds the fictional "Northwind Studio" workspace the app store screenshots
 # in mobile/store/screenshots/ were taken from (PCORE-579). Every person,
 # message and file in it is made up.
 #
-#   bin/rails runner script/store_screenshots_seed.rb path/to/launch-moodboard.png
+#   bin/rails runner script/store_screenshots_seed.rb
 #
 # Sign in as maya@northwind.example / store-screenshots-1. Messages are dated
 # the last hour, so seed a fresh database right before capturing.
@@ -11,11 +12,14 @@
 require "action_dispatch/testing/integration"
 require "json"
 
-image_path = ARGV.fetch(0) { abort "usage: bin/rails runner #{__FILE__} IMAGE.png" }
+demo_files = Rails.root.join("mobile/store/demo")
 abort "store_screenshots_seed: Northwind Studio already exists" if Organization.exists?(slug: "northwind-studio")
 
 PASSWORD = "store-screenshots-1".freeze
 organization = Organization.create!(name: "Northwind Studio", slug: "northwind-studio")
+# Under the key layout /uploads serves icons from
+organization.icon.attach(io: File.open(demo_files.join("northwind-icon.png")), filename: "northwind-icon.png",
+  content_type: "image/png", key: "organizations/#{organization.id}/icons/#{SecureRandom.base36(28)}")
 people = {
   maya: "Maya Chen", priya: "Priya Raman", jordan: "Jordan Ellis", sam: "Sam Okafor",
   lena: "Lena Vogel", diego: "Diego Martín", ava: "Ava Brooks"
@@ -62,7 +66,7 @@ post.call(sam, general, 20, "<div>Launch party Friday at 5pm on the roof 🥂</d
 post.call(maya, launch, 1, "<div>Plan for the week: content freeze Wednesday, QA Thursday, ship Friday 🗓️</div>")
 post.call(sam, launch, 3, "<div>Product page copy is in review with legal.</div>")
 post.call(ava, launch, 8, "<div>New hero illustrations are exported 🎨</div>")
-post.call(jordan, launch, 15,"<div>Release candidate for the spring site is up on staging.</div>")
+post.call(jordan, launch, 15, "<div>Release candidate for the spring site is up on staging.</div>")
 root = post.call(priya, launch, 22, "<div>Homepage hero is final 🎉 Can everyone give it one last look before we ship on <strong>Friday</strong>?</div>")
 post.call(sam, launch, 31, "<div>Copy deck is updated with the new pricing.</div>")
 post.call(lena, launch, 36, "<div>Product photos are retouched and in the assets folder 📸</div>")
@@ -87,7 +91,7 @@ uploaded = Thread.new do
   session.host! "localhost"
   session.post "/login", params: { session: { email: priya.email, password: PASSWORD } }
   abort "store_screenshots_seed: login answered #{session.response.status}" unless session.response.redirect?
-  upload = Rack::Test::UploadedFile.new(image_path, "image/png", original_filename: "launch-moodboard.png")
+  upload = Rack::Test::UploadedFile.new(demo_files.join("launch-moodboard.png"), "image/png", original_filename: "launch-moodboard.png")
   session.post "/organizations/#{organization.id}/files", params: { file: upload }, headers: { "Accept" => "application/json" }
   abort "store_screenshots_seed: upload answered #{session.response.status}" unless session.response.status == 201
   JSON.parse(session.response.body)
@@ -107,6 +111,11 @@ post.call(priya, dm, 45, "<div>Perfect, thank you! 🙌</div>")
     post.call(user, Channel.find_or_create_dm([ maya.id, user.id ], organization), 50 + index * 3, html)
   end
 post.call(maya, Channel.find_or_create_dm([ maya.id, sam.id, diego.id ], organization), 56, "<div>Lunch at the taco place?</div>")
+
+# A mention of Maya, in the composer's markup, for Home's recent mentions
+mention = %(<figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Maya Chen</span>","contentType":"text/x-mention"}'></figure>)
+Mention.create!(user: maya, message: post.call(jordan, engineering, 48,
+  "<div>Release notes are drafted. #{mention} can you sign off before Friday?</div>"))
 
 # Maya has read everything in #launch and the thread; the other channels and
 # two DMs keep a few unread messages for the badges
