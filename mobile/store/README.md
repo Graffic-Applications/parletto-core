@@ -43,7 +43,8 @@ Connect scales them down for the smaller display sizes.
 ## Taking them again
 
 1. Point a development server at a fresh database and seed the workspace
-   (`demo/` holds its image attachment and organization icon):
+   (`demo/` holds its image attachment, organization icon and the people's
+   photos):
 
    ```sh
    bin/rails db:prepare
@@ -52,7 +53,9 @@ Connect scales them down for the smaller display sizes.
 
    The messages are dated within the last hour, so the "today at" times and
    "minutes ago" labels agree with the device clock. Seed again just before
-   you capture. Sign in as `maya@northwind.example` / `store-screenshots-1`.
+   you capture, and not between midnight and 1 AM, or the older messages
+   say "yesterday". Sign in as `maya@northwind.example` /
+   `store-screenshots-1`.
 2. Start the server with APNs and FCM variables set (`APNS_KEY_ID`,
    `APNS_TEAM_ID`, `APNS_KEY_PATH`, `FCM_SERVICE_ACCOUNT_PATH`). Throwaway
    keys you generate locally are enough. Without them, the notifications page
@@ -64,10 +67,40 @@ Connect scales them down for the smaller display sizes.
 3. Devices: use the simulator and emulator sizes in the tables above, with
    light appearance. iOS: `xcrun simctl status_bar <udid> override` (full
    battery and signal). Android: SystemUI demo mode (`sysui_demo_allowed`,
-   battery, wifi, no notification icons).
+   battery, wifi with `-e fully true`, no notification icons). Unplug the
+   emulator first (`adb emu power ac off`, `adb shell dumpsys battery
+   unplug`), or the battery icon shows a charging bolt. The Android sizes are
+   hand-made AVDs on the Android 36 image: copy a Pixel AVD's `config.ini`
+   and set `hw.lcd.width`, `hw.lcd.height` and `hw.lcd.density` (phone
+   1080x1920 at 420, 7-inch 1080x1920 at 213, 10-inch 1440x2560 at 240).
 4. Set the server URL without the connect page (see
    [README.md](../README.md#a-local-server)), sign in, and visit each scene.
    On iOS, drive the web view through `ios_webkit_debug_proxy`. On Android,
    use the WebView's DevTools socket. Blur the focused field before each
    capture, because the wide layout focuses the composer. Capture with
-   `xcrun simctl io <udid> screenshot` and `adb exec-out screencap -p`.
+   `xcrun simctl io <udid> screenshot` and `adb exec-out screencap -p`, then
+   flatten the alpha channel (`magick in.png -alpha remove -alpha off
+   PNG24:out.png`).
+
+## Demo files
+
+- `demo/northwind-icon.png` is a full-bleed square with no rounded corners.
+  The app rounds organization icons itself, with a different radius in the
+  header and in the rail, so corners baked into the image show up as uneven
+  edges.
+- `demo/launch-moodboard.png` is the image Priya sends in the DM.
+- `demo/avatars/` holds each person's photo, cropped to 400x400 around the
+  face. They are from [Unsplash](https://unsplash.com) under the
+  [Unsplash License](https://unsplash.com/license) (free for commercial use,
+  no attribution required, not Unsplash+). The people in them are not the
+  fictional people they stand in for. Credits:
+
+  | File | Person | Photo |
+  |---|---|---|
+  | `maya.jpg` | Maya Chen | [Vitaly Gariev](https://unsplash.com/photos/ZoSb5J3jU28) |
+  | `priya.jpg` | Priya Raman | [Andre Styles](https://unsplash.com/photos/Bg3JaBhnrg4) |
+  | `jordan.jpg` | Jordan Ellis | [itay verchik](https://unsplash.com/photos/5UwpKNuexvY) |
+  | `sam.jpg` | Sam Okafor | [Olawale Munna](https://unsplash.com/photos/_ObjhzjnMmc) |
+  | `lena.jpg` | Lena Vogel | [Alexandra Tudor](https://unsplash.com/photos/7ItZR807q6o) |
+  | `diego.jpg` | Diego Martín | [Tommaso Zandri](https://unsplash.com/photos/8hzZK532D20) |
+  | `ava.jpg` | Ava Brooks | [Michael Dam](https://unsplash.com/photos/mEZ3PoFGs_k) |
