@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Report and block, as the App Store and Google Play require of chat apps. "Report message" in a message's menu and "Report" on a profile send a report, with an optional reason, to the organization's owners, who get a notification and review reports in Organization Settings → Reports, where they delete the message (also in a DM they are not in), remove the member or mark the report resolved. "Block" in a message's menu or on a profile collapses that person's messages for you and stops their DMs and group DMs from reaching you (no notification, unread count, mention, push or away email); they aren't told, and the organization's owners' DMs still arrive. Unblock from the same places or Settings → Blocked people. Bots can block and report too: see [Block or report someone](docs/bots-api.md#block-or-report-someone). Runs one migration, which adds two tables. ([docs/security.md](docs/security.md#reporting-and-blocking))
+- Markdown shortcuts in the message box: typing ``` at the start of a line starts a code block, "1. " a numbered list, and "* " or "- " a bulleted list. One undo (Cmd/Ctrl+Z) right away brings back the typed characters; the same characters elsewhere on a line stay text.
 
 ### Security
 

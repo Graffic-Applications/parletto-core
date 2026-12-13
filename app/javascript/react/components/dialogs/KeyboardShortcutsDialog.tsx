@@ -54,6 +54,18 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["/"]],
         description: "Use a slash command, at the start of a message",
       },
+      {
+        combos: [["```"]],
+        description: "Start a code block, at the start of a line",
+      },
+      {
+        combos: [["1."]],
+        description: "Start a numbered list: type it and a space at the start of a line",
+      },
+      {
+        combos: [["*"], ["-"]],
+        description: "Start a bulleted list: type it and a space at the start of a line",
+      },
     ],
   },
   {
