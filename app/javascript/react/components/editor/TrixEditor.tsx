@@ -6,6 +6,7 @@ import {
   useTrixAutoResize,
   useTrixEditor,
   useTrixFileUpload,
+  useTrixMarkdownShortcuts,
   useTrixMobileKeyboard,
   useTrixShortcuts,
   useTrixToolbar,
@@ -229,6 +230,12 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     onSubmit,
     isAutocompleteOpen: mentionAutocomplete.isOpen || slashAutocomplete.isOpen,
+    disabled,
+  });
+
+  // "```", "1. ", "* " and "- " start a code block or list
+  useTrixMarkdownShortcuts({
+    editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     disabled,
   });
 
