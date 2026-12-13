@@ -4,11 +4,15 @@ import { threadsService } from "../services/threads";
 
 // What changes the Threads page: a reply in a thread (thread_reply, or
 // own_thread_reply to the sender and to channel members outside the thread),
-// or a thread being opened (mark_read answers with thread_unread_counts)
+// or a thread being opened (mark_read answers with thread_unread_counts).
+// Also the first connect: a thread opened from a notification's link marks
+// it read before the subscription is confirmed, so its thread_unread_counts
+// reaches no one (PCORE-582). A reconnect refetches every query already.
 export const THREAD_ACTIVITY = new Set([
   "thread_reply",
   "own_thread_reply",
   "thread_unread_counts",
+  "connected",
 ]);
 
 /**

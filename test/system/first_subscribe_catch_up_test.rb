@@ -81,4 +81,30 @@ class FirstSubscribeCatchUpSystemTest < ApplicationSystemTestCase
       assert_selector "[data-message-id='#{reply.id}']", text: "Reply before the subscription", wait: 10
     end
   end
+
+  # A notification's click loads the thread's URL: the panel marks it read
+  # before the subscription is confirmed, so the thread_unread_counts answer
+  # reaches no one. The sidebar's Threads count still drops (PCORE-582).
+  test "a thread opened before the first subscription clears the sidebar Threads count" do
+    root = MessageCreationService.create(params: { content: "<div>Thread root</div>" },
+      user: @user, channel: @channel, organization: @organization)
+    reply = Message.new(content: "<div>Unseen reply</div>")
+    ThreadReplyService.create(message: reply, user: @author, channel: @channel, root_message: root,
+      organization: @organization)
+    assert_equal 1, ThreadParticipation.find_by!(user: @user, root_message: root).unread_count
+
+    threads_link = "nav[aria-label='Channels and direct messages'] a[href='#{organization_organization_threads_path(@organization)}']"
+    participation = ThreadParticipation.find_by!(user: @user, root_message: root)
+    visit_before_subscribed(organization_organization_channel_thread_path(@organization, @channel, root, message: reply.id)) do
+      within("[aria-label='Thread']") { assert_text "Unseen reply" }
+      deadline = Time.current + Capybara.default_max_wait_time
+      sleep 0.1 while participation.reload.unread_count.positive? && Time.current < deadline
+      assert_equal 0, participation.unread_count
+    end
+
+    within(threads_link) do
+      assert_no_selector "[data-threads-count]", visible: :all, wait: 10
+      assert_no_selector "[data-sidebar-unread]"
+    end
+  end
 end
