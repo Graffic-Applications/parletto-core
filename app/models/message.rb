@@ -20,6 +20,8 @@ class Message < ApplicationRecord
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
+  # Reports about it keep the reporter and reason once it is gone
+  has_many :content_reports, dependent: :nullify
   # The "Send later" row that posted it, if any
   has_one :scheduled_message, dependent: :nullify
   # The message this one forwards, shown as a card under the
@@ -487,6 +489,13 @@ class Message < ApplicationRecord
 
   def author_name
     app_message? ? app_name : user.name
+  end
+
+  # The members of its DM who blocked its author: it is not delivered to them
+  # (no live message, unread count, mention or push). Empty outside DMs.
+  # See UserBlock.
+  def blocked_recipient_ids
+    @blocked_recipient_ids ||= UserBlock.blocker_ids_for(sender: author, channel: channel)
   end
 
   # { id:, name: } for search results, cards and the like; id is nil for an app

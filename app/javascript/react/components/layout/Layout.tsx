@@ -31,6 +31,8 @@ import {
 import { MessageRemindersProvider } from "../../contexts/MessageRemindersContext";
 import { PresenceProvider, usePresence } from "../../contexts/PresenceContext";
 import { CustomEmojiProvider } from "../../contexts/CustomEmojiContext";
+import { BlockedUsersProvider } from "../../contexts/BlockedUsersContext";
+import { ContentReportNotifier } from "./ContentReportNotifier";
 import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import {
@@ -67,7 +69,9 @@ interface LayoutProps {
 // the sidebar, members dialog and user popovers show who is online.
 // And reminders: set from a message's menu, listed on the Saved page and shown
 // as a toast when due, on any of its pages. And custom emoji,
-// shown in every message and offered in every emoji picker.
+// shown in every message and offered in every emoji picker. And the people
+// the user blocked, whose messages show collapsed; owners also hear of new
+// reports on any of its pages.
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization } = useOrganization();
 
@@ -78,7 +82,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       <MessageRemindersProvider organizationId={currentOrganization.id}>
         <PresenceProvider organizationId={currentOrganization.id}>
           <CustomEmojiProvider organizationId={currentOrganization.id}>
-            <LayoutContent>{children}</LayoutContent>
+            <BlockedUsersProvider>
+              <ContentReportNotifier organizationId={currentOrganization.id} />
+              <LayoutContent>{children}</LayoutContent>
+            </BlockedUsersProvider>
           </CustomEmojiProvider>
         </PresenceProvider>
       </MessageRemindersProvider>

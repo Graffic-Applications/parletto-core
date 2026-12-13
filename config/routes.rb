@@ -38,6 +38,7 @@ Rails.application.routes.draw do
   get "user/settings/notifications", to: "user_settings#notifications", as: "user_settings_notifications"
   get "user/settings/about", to: "user_settings#index", as: "user_settings_about"
   get "user/settings/appearance", to: "user_settings#index", as: "user_settings_appearance"
+  get "user/settings/blocked", to: "user_settings#index", as: "user_settings_blocked"
   # "Download my data": the current user's own data as JSON
   get "user/settings/export", to: "user_data_exports#show", as: "user_data_export"
 
@@ -77,6 +78,8 @@ Rails.application.routes.draw do
     get "settings/emoji", to: "organization_settings#emoji", as: "organization_settings_emoji"
     # Owners: default channels, managed through /api/v1/default_channels
     get "settings/channels", to: "organization_settings#default_channels", as: "organization_settings_default_channels"
+    # Owners: reported messages and people, read through /api/v1/reports
+    get "settings/reports", to: "organization_settings#reports", as: "organization_settings_reports"
     # Owners: the audit log, read through /api/v1/audit_events
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
     # Owners: active members and message volume, read through /api/v1/insights
@@ -234,6 +237,13 @@ Rails.application.routes.draw do
       get "messages/search", to: "message_search#index", as: :message_search
       # "@designers"; the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
+      # "Block user", private to the current user, in every organization
+      resources :blocks, only: [ :index, :create, :destroy ], param: :user_id
+      # "Report message" and "Report user" in the current organization:
+      # members send them, owners list and resolve them and delete the reported message
+      resources :reports, only: [ :index, :create, :update ], controller: "content_reports" do
+        delete :message, on: :member, action: :destroy_message
+      end
       # Words that notify the current user like a mention
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 

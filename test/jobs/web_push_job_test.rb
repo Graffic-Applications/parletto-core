@@ -51,6 +51,21 @@ class WebPushJobTest < ActiveSupport::TestCase
     }, push_payload(pushes.sole))
   end
 
+  test "a DM from someone the recipient blocked pushes nothing to them" do
+    dm = Channel.find_or_create_dm([ @ana.id, @ben.id ], @organization)
+    UserBlock.create!(blocker: @ben, blocked: @ana)
+
+    assert_empty deliver { post("<div>Hello?</div>", channel: dm, user: @ana) }
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>Hi</div>", channel: dm, user: @ben) }.map(&:url)
+  end
+
+  test "a DM from an owner still pushes to someone who blocked them" do
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    UserBlock.create!(blocker: @ana, blocked: @user)
+
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>About your report</div>", channel: dm) }.map(&:url)
+  end
+
   test "an @mention pushes to the mentioned member only, titled as a mention" do
     pushes = deliver { post("<div>#{chip('@Ana Member')} can you review?</div>") }
 

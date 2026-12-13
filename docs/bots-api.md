@@ -48,6 +48,8 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/message_reminders` | `index create destroy` | [Remind me](#set-a-reminder): `POST /api/v1/messages/:message_id/reminders`, `GET /api/v1/message_reminders`, `DELETE /api/v1/message_reminders/:id` |
 | `api/v1/sidebar_sections` | `index create update destroy` | [Its sidebar sections](#file-a-channel-under-a-section): `GET` and `POST /api/v1/sidebar_sections`, `PATCH` and `DELETE /api/v1/sidebar_sections/:id` |
 | `api/v1/notification_keywords` | `index create destroy` | [Its keywords](#watch-for-keywords): `GET` and `POST /api/v1/notification_keywords`, `DELETE …/:id` |
+| `api/v1/blocks` | `index create destroy` | [Block and unblock](#block-or-report-someone): `GET` and `POST /api/v1/blocks`, `DELETE /api/v1/blocks/:user_id` |
+| `api/v1/content_reports` | `create` | [Report a message or a person](#block-or-report-someone): `POST /api/v1/reports` |
 | `api/v1/not_found` | `show` | Not a member action: any unknown `/api/v1` path is a JSON `404`, not a `403` (see [Errors](#errors)) |
 
 These `POST`s take an [`Idempotency-Key`](#retries): posting, replying, reacting, forwarding, pinning, creating a poll and voting, scheduling a message, saving one, setting a reminder, creating a sidebar section and adding a keyword. Anything not in the table is a `403` for a bot (see [What a bot can't do](#what-a-bot-cant-do)).
@@ -1301,6 +1303,29 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Setting and cancelling are [writes](#rate-limits); the list is a read.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
 
+### Block or report someone
+
+A bot can block a person and report a message or a person to the organization's owners, as a member does from a message's menu or a profile, for example a moderation bot that reports what its filters catch.
+
+`POST /api/v1/reports` with a `message_id`, or a `user_id` for a person, and an optional `reason` (up to 1000 characters) reports one:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -d '{"message_id": 40, "reason": "Spam link"}' \
+  "$PARLETTO_URL/api/v1/reports"
+```
+
+```json
+{ "success": true, "report": { "id": 5, "status": "open" } }
+```
+
+- It answers `201`. The owners get a notification and find the report in Settings → Reports; the reported person is never told.
+- Reporting the same message, or the same person, again while the report is still open answers with that report and notifies nobody twice.
+- A message in a channel the bot isn't in, a deleted message, an app's message, a person outside the organization and another organization's message are a `404`. The bot's own message, or itself, is a `422`.
+- 20 an hour, and a [write](#rate-limits). Listing, resolving and deleting through reports stays owner-only, so `GET /api/v1/reports`, `PATCH /api/v1/reports/:id` and `DELETE /api/v1/reports/:id/message` are a `403` for a bot.
+
+`POST /api/v1/blocks` with a `user_id` blocks a person in the organization and answers `{ "success": true, "block": { "user_id": 7, "name": "Pat", "blocked_at": "…" } }`, also when they were already blocked. `GET /api/v1/blocks` lists the bot's blocks, newest first, as `{ "success": true, "blocks": [ … ], "user_ids": [ … ] }`, and `DELETE /api/v1/blocks/:user_id` unblocks and answers `{ "success": true }`. Blocks are private to the bot. What a blocked person sends in a DM with the bot doesn't mention it or count as unread for it, unless they are an owner of the organization. The [event feed](#following-your-channels) still lists their messages: skip the `user_ids` the bot blocked if it should ignore them.
+
 ### Find a channel to join
 
 `GET /api/v1/channels/search` lists the public channels of the bot's organization, the ones it is in and the ones it isn't, as a person's channel browser does, so the bot can find one to [join](#join-a-channel). Add `q` to match channel names; without it, up to 20 channels come back sorted by name.
@@ -1597,7 +1622,8 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
   - creating, archiving, unarchiving and deleting channels, and starting or listing DMs;
   - the organization itself: its details, members, invitations and roles, icon, default channels, welcome message, message retention, join links, insights and audit log, and creating, switching or leaving organizations;
   - adding and deleting custom emoji, and creating, editing and deleting user groups;
-  - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks).
+  - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks);
+  - listing and resolving [reports](#block-or-report-someone), and deleting a reported message through one.
 
   Pages outside `/api/v1`, such as Settings and data exports, need a browser session and never take a bot token.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.

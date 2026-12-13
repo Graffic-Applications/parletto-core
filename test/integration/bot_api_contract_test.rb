@@ -92,6 +92,10 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/notification_keywords#index" => { status: :not_acceptable, json: false },
     "api/v1/notification_keywords#create" => { status: :unprocessable_content, params: { notification_keyword: { keyword: "" } } },
     "api/v1/notification_keywords#destroy" => { status: :not_found, path: { id: :other_message } },
+    "api/v1/blocks#index" => { status: :not_acceptable, json: false },
+    "api/v1/blocks#create" => { status: :not_found, params: { user_id: 0 } },
+    "api/v1/blocks#destroy" => { status: :not_acceptable, json: false, path: { user_id: :other_message } },
+    "api/v1/content_reports#create" => { status: :not_found, params: { user_id: 0 } },
     "api/v1/not_found#show" =>{ status: :not_found, path: { path: :unknown_path } }
   }.freeze
 

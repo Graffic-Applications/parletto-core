@@ -88,6 +88,8 @@ class WebPushJob < ApplicationJob
       candidate_ids |= channel.channel_memberships.where(notification_level: "all").pluck(:user_id)
     end
     candidate_ids -= [ message.author.id ] if message.author
+    # Nor, in a DM, anyone who blocked the sender (UserBlock)
+    candidate_ids -= message.blocked_recipient_ids.to_a
 
     memberships = channel.channel_memberships.where(user_id: candidate_ids).index_by(&:user_id)
     with_devices = PushSubscription.where(user_id: memberships.keys).distinct.pluck(:user_id) |

@@ -34,4 +34,12 @@ export default [
       </ProtectedRoute>
     ),
   },
+  {
+    path: "/user/settings/blocked",
+    element: (
+      <ProtectedRoute>
+        <UserSettingsPage />
+      </ProtectedRoute>
+    ),
+  },
 ];

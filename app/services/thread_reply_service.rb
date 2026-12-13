@@ -224,7 +224,7 @@ class ThreadReplyService
   # channel's previewers have no badge for it. Each batch gets the reply,
   # then its members their counts (MessageNotificationService#broadcast).
   def broadcast_to_channel_timeline
-    @channel.broadcast_recipients.find_in_batches do |users|
+    @channel.broadcast_recipients.where.not(id: @message.blocked_recipient_ids.to_a).find_in_batches do |users|
       members = users.select { |user| user.id != @message.user_id && channel_member_ids.include?(user.id) }
       unread_counts = members.empty? ? {} : User.unread_counts_payloads(members)
       users.each do |user|
@@ -257,9 +257,10 @@ class ThreadReplyService
     @mentioned_user_ids ||= @message.mentions.pluck(:user_id).to_set
   end
 
-  # Those the channel broadcasts to
+  # Those the channel broadcasts to, but in a DM nobody who blocked the
+  # sender (UserBlock): they get no participation, count or event
   def recipient_ids
-    @recipient_ids ||= @channel.broadcast_recipients.pluck(:id).to_set
+    @recipient_ids ||= @channel.broadcast_recipients.pluck(:id).to_set - @message.blocked_recipient_ids
   end
 
   # A bot's user is in no organization, so the channel's bots are added for

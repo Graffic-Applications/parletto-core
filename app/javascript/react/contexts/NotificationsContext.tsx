@@ -232,6 +232,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "channel_reply" ||
         data.type === "thread_unread_counts" ||
         data.type === "message_reminder" ||
+        // A new report, to owners only (ContentReportNotifier)
+        data.type === "content_report" ||
         // "Bo joined #General": the open channel appends it, nothing counts it
         data.type === "system_message" ||
         // Someone joined: the Members page refetches

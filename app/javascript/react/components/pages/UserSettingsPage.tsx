@@ -3,8 +3,10 @@ import { useLocation } from "react-router-dom";
 import { UserSettingsForm } from "../forms/UserSettingsForm";
 import { UserSettingsNotificationsPage } from "./UserSettingsNotificationsPage";
 import { UserSettingsAppearancePage } from "./UserSettingsAppearancePage";
+import { UserSettingsBlockedPage } from "./UserSettingsBlockedPage";
 import { SidebarLayout, SidebarConfig } from "../layout/SidebarLayout";
 import {
+  Ban,
   Bell,
   Keyboard,
   User,
@@ -28,6 +30,7 @@ export const UserSettingsPage: React.FC = () => {
   const isNotificationsPage =
     location.pathname === "/user/settings/notifications";
   const isAppearancePage = location.pathname === "/user/settings/appearance";
+  const isBlockedPage = location.pathname === "/user/settings/blocked";
   const isAboutPage =
     location.pathname === "/user/settings" ||
     location.pathname === "/user/settings/about";
@@ -68,6 +71,12 @@ export const UserSettingsPage: React.FC = () => {
             label: "Appearance",
             to: "/user/settings/appearance",
             isActive: (pathname) => pathname === "/user/settings/appearance",
+          },
+          {
+            icon: Ban,
+            label: "Blocked people",
+            to: "/user/settings/blocked",
+            isActive: (pathname) => pathname === "/user/settings/blocked",
           },
         ],
       },
@@ -154,6 +163,8 @@ export const UserSettingsPage: React.FC = () => {
             <UserSettingsNotificationsPage />
           ) : isAppearancePage ? (
             <UserSettingsAppearancePage />
+          ) : isBlockedPage ? (
+            <UserSettingsBlockedPage />
           ) : isAboutPage ? (
             <UserSettingsForm />
           ) : null}

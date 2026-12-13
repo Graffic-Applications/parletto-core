@@ -19,6 +19,8 @@ import {
   MailOpen,
   Forward,
   MoreHorizontal,
+  Flag,
+  Ban,
 } from "lucide-react";
 import {
   SidebarRowMenu,
@@ -28,6 +30,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
+import { ReportDialog } from "../dialogs/ReportDialog";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
 import {
   pickedEmoji,
@@ -38,6 +41,7 @@ import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
+import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
 
@@ -98,6 +102,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const menuClosedAt = useRef(0);
 
   const isOwnMessage = currentUserId === message.user_id;
+  // Someone else's message can be reported, and its author blocked unless
+  // it is a bot's; an app's has no author to report
+  const author = !isOwnMessage && !message.app ? message.user : null;
+  const blockedUsers = useBlockedUsers();
+  const authorBlocked = blockedUsers?.isBlocked(author?.id) ?? false;
+  const [showReportDialog, setShowReportDialog] = useState(false);
   // Poll messages can't be edited (the text mirrors the question)
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
@@ -279,6 +289,25 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       onSelect: handleEditHistory,
     });
   }
+  if (author && !message.deleted) {
+    moreItems.push({
+      label: "Report message",
+      icon: Flag,
+      onSelect: () => setShowReportDialog(true),
+      danger: true,
+    });
+  }
+  if (author && !author.bot && blockedUsers) {
+    moreItems.push({
+      label: authorBlocked ? `Unblock ${author.name}` : `Block ${author.name}`,
+      icon: Ban,
+      onSelect: () =>
+        void (authorBlocked
+          ? blockedUsers.unblock(author)
+          : blockedUsers.block(author)),
+      danger: !authorBlocked,
+    });
+  }
   if (isOwnMessage && !message.deleted) {
     moreItems.push({
       label: "Delete message",
@@ -446,6 +475,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           isOpen={showForwardDialog}
           onClose={() => setShowForwardDialog(false)}
           message={message}
+        />
+      )}
+      {author && !message.deleted && (
+        <ReportDialog
+          isOpen={showReportDialog}
+          onClose={() => setShowReportDialog(false)}
+          messageId={message.id}
+          user={author}
         />
       )}
       {isOwnMessage && !message.deleted && (

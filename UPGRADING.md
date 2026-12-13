@@ -166,3 +166,7 @@ A security release: upgrade soon if your server is reachable from the internet. 
 
 - **Sign-up and first-run JSON:** the `user` object in the answer to signing up (and to setting up a new server) is now just `id`, `name` and `email`; it no longer includes the password hash and two-factor columns. Only a custom client that read other fields from that response would notice.
 - **Puma 8.1.3** is a security patch release: request and error log lines escape control characters and invalid UTF-8. The image carries it; there is nothing to configure.
+
+### v0.1.5 → next release
+
+This applies to an upgrade to `main` from v0.1.5. It has 1 new migration, applied on the first boot. It only adds two tables, `user_blocks` and `content_reports`, for blocking and reporting (see [Reporting and blocking](docs/security.md#reporting-and-blocking)), and rewrites no data, so the first boot takes no longer than usual. No configuration changes. Rolling back to v0.1.5 afterwards needs no restore: v0.1.5 ignores the two tables, and their foreign keys clean up after it in the database. Back up first anyway, as always.

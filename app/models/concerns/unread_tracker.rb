@@ -14,7 +14,7 @@ module UnreadTracker
   # thread for a reply, and is mentioned is counted here. Nobody is counted
   # twice, whichever runs first.
   def count_mentions_past_mute!
-    mentioned_user_ids = mentions.pluck(:user_id)
+    mentioned_user_ids = mentions.pluck(:user_id) - blocked_recipient_ids.to_a
     return if mentioned_user_ids.empty?
 
     if in_channel_timeline?
@@ -35,7 +35,9 @@ module UnreadTracker
     # Increment unread count for channel memberships except the sender
     # Skip muted memberships unless the user is mentioned (mentions bypass mute)
     # Increment if not muted, or if muted but mentioned, in one UPDATE
+    # A DM from someone they blocked counts for nobody who did
     others = ChannelMembership.where(channel: channel).where.not(user: author)
+      .where.not(user_id: blocked_recipient_ids.to_a)
     count_unread_all(others.unmuted.or(others.where(user_id: mentions.select(:user_id))), unread_counted_membership_ids)
   end
 
@@ -43,6 +45,7 @@ module UnreadTracker
     # Increment unread count for thread participants except the sender
     # Skip muted participations unless the user is mentioned (mentions bypass mute)
     others = ThreadParticipation.where(root_message: thread_root).where.not(user: author)
+      .where.not(user_id: blocked_recipient_ids.to_a)
     count_unread_all(others.where(muted: false).or(others.where(user_id: mentions.select(:user_id))), unread_counted_participation_ids)
   end
 
