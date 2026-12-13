@@ -35,7 +35,7 @@ export const UserSettingsBlockedPage: React.FC = () => {
       <div className="max-w-2xl">
         <PageHeader
           title="Blocked people"
-          description="Their messages show collapsed, and their direct messages don't reach you. They aren't told. Admins' messages still reach you."
+          description="Their messages show collapsed, and their direct messages don't reach you. They aren't told. Direct messages from the organization's admins still reach you."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />

@@ -445,6 +445,7 @@ No Redis or external database is needed: SQLite is the default, and PostgreSQL i
 - [Bots and the API](docs/integrations.md#bots-and-the-api): bots read messages, reply in threads, react and edit and delete their own messages through `/api/v1`. [docs/bots-api.md](docs/bots-api.md) lists every endpoint, with curl examples.
 - [Two-factor sign-in](docs/security.md#two-factor-sign-in): people turn it on with an authenticator app, an owner can make it mandatory for an organization, and whoever runs the server can turn it off for someone who lost both their app and all their recovery codes.
 - [Audit log](docs/security.md#audit-log): owners can filter the audit log and download it as CSV.
+- [Reporting and blocking](docs/security.md#reporting-and-blocking): members report a message or a person to the organization's owners, who review them in Settings → Reports, and block someone so their messages collapse and their DMs stop reaching them.
 - [Deleting an account](docs/security.md#deleting-an-account): people delete their own account from Settings → About Me; it is anonymized rather than removed, so conversations stay readable.
 - [Mobile apps](docs/mobile.md), [Cloudflare R2 setup](docs/r2-setup.md) and [DEPLOYMENT.md](DEPLOYMENT.md) for production.
 
