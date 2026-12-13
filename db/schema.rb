@@ -596,11 +596,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
-  add_foreign_key "content_reports", "messages"
-  add_foreign_key "content_reports", "organizations"
-  add_foreign_key "content_reports", "users", column: "reported_user_id"
-  add_foreign_key "content_reports", "users", column: "reporter_id"
-  add_foreign_key "content_reports", "users", column: "resolved_by_id"
+  add_foreign_key "content_reports", "messages", on_delete: :nullify
+  add_foreign_key "content_reports", "organizations", on_delete: :cascade
+  add_foreign_key "content_reports", "users", column: "reported_user_id", on_delete: :cascade
+  add_foreign_key "content_reports", "users", column: "reporter_id", on_delete: :cascade
+  add_foreign_key "content_reports", "users", column: "resolved_by_id", on_delete: :nullify
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
   add_foreign_key "feedback_items", "organizations"
@@ -655,8 +655,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   add_foreign_key "sidebar_sections", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
-  add_foreign_key "user_blocks", "users", column: "blocked_id"
-  add_foreign_key "user_blocks", "users", column: "blocker_id"
+  add_foreign_key "user_blocks", "users", column: "blocked_id", on_delete: :cascade
+  add_foreign_key "user_blocks", "users", column: "blocker_id", on_delete: :cascade
   add_foreign_key "user_group_memberships", "user_groups"
   add_foreign_key "user_group_memberships", "users"
   add_foreign_key "user_groups", "organizations"
