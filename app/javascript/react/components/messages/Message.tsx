@@ -16,6 +16,7 @@ import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
 import { Bookmark, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
@@ -91,6 +92,8 @@ export const Message: React.FC<MessageProps> = ({
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
+  // A blocked person's message shows collapsed until clicked
+  const [revealed, setRevealed] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
   // Previewing a channel before joining it: nothing to act on
   const readOnly = useContext(ChannelPreviewContext);
@@ -98,6 +101,7 @@ export const Message: React.FC<MessageProps> = ({
   // Always call hooks - ThreadPanel is wrapped with providers
   const { user: contextUser } = useAuth();
   const savedMessages = useSavedMessages();
+  const blockedUsers = useBlockedUsers();
   const isSaved =
     !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
   // :name: of the organization's custom emoji shows the image
@@ -199,6 +203,35 @@ export const Message: React.FC<MessageProps> = ({
   if (isSystemMessage(message)) {
     if (message.deleted) return null;
     return <SystemMessageLine message={message} time={time} />;
+  }
+
+  // From someone the viewer blocked: one muted line, no name, avatar,
+  // content or actions, until they choose to see it
+  if (
+    !revealed &&
+    !message.deleted &&
+    !app &&
+    blockedUsers?.isBlocked(message.user_id)
+  ) {
+    return (
+      <article
+        aria-label={`Message from a blocked user, ${time}`}
+        className="pl-16 pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2"
+        data-message-id={message.id}
+        data-blocked-message
+      >
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="italic hover:text-gray-700 hover:underline cursor-pointer min-h-11 md:min-h-0"
+        >
+          Message from a blocked user
+        </button>
+        <time className="text-xs text-gray-400" dateTime={message.created_at}>
+          {time}
+        </time>
+      </article>
+    );
   }
 
   return (

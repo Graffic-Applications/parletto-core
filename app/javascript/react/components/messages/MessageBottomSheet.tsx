@@ -22,10 +22,13 @@ import {
   ChevronDown,
   ChevronRight,
   X,
+  Flag,
+  Ban,
 } from "lucide-react";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
+import { ReportDialog } from "../dialogs/ReportDialog";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
 import {
   pickedEmoji,
@@ -38,6 +41,7 @@ import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
+import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import {
   REMINDER_PRESETS,
   ReminderPreset,
@@ -105,6 +109,12 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const titleId = useId();
 
   const isOwnMessage = currentUserId === message.user_id;
+  // Someone else's message can be reported, and its author blocked unless
+  // it is a bot's; an app's has no author to report
+  const author = !isOwnMessage && !message.app ? message.user : null;
+  const blockedUsers = useBlockedUsers();
+  const authorBlocked = blockedUsers?.isBlocked(author?.id) ?? false;
+  const [showReportDialog, setShowReportDialog] = useState(false);
   // Poll messages can't be edited (the text mirrors the question)
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
@@ -208,6 +218,17 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const handleForward = () => {
     closeSheet();
     setTimeout(() => setShowForwardDialog(true), 300);
+  };
+
+  const handleReport = () => {
+    closeSheet();
+    setTimeout(() => setShowReportDialog(true), 300);
+  };
+
+  const handleToggleBlock = () => {
+    if (!author) return;
+    void (authorBlocked ? blockedUsers?.unblock(author) : blockedUsers?.block(author));
+    closeSheet();
   };
 
   const handleOpenThread = () => {
@@ -493,6 +514,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
         onClose={() => setShowForwardDialog(false)}
         message={message}
       />
+      {author && (
+        <ReportDialog
+          isOpen={showReportDialog}
+          onClose={() => setShowReportDialog(false)}
+          messageId={message.id}
+          user={author}
+        />
+      )}
     </>
   );
 
@@ -759,6 +788,24 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Clock}
                 label="View edit history"
                 onClick={handleEditHistory}
+              />
+            )}
+
+            {author && !message.deleted && (
+              <MenuItem
+                icon={Flag}
+                label="Report message"
+                onClick={handleReport}
+                variant="danger"
+              />
+            )}
+
+            {author && !author.bot && blockedUsers && (
+              <MenuItem
+                icon={Ban}
+                label={authorBlocked ? `Unblock ${author.name}` : `Block ${author.name}`}
+                onClick={handleToggleBlock}
+                variant={authorBlocked ? "default" : "danger"}
               />
             )}
           </div>

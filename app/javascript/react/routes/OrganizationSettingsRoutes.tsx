@@ -12,6 +12,7 @@ import { OrganizationSettingsIntegrationsPage } from "../components/pages/Organi
 import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationSettingsEmojiPage";
 import { OrganizationSettingsDefaultChannelsPage } from "../components/pages/OrganizationSettingsDefaultChannelsPage";
 import { OrganizationSettingsAuditLogPage } from "../components/pages/OrganizationSettingsAuditLogPage";
+import { OrganizationSettingsReportsPage } from "../components/pages/OrganizationSettingsReportsPage";
 import { OrganizationSettingsInsightsPage } from "../components/pages/OrganizationSettingsInsightsPage";
 import { OrganizationSettingsServerHealthPage } from "../components/pages/OrganizationSettingsServerHealthPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
@@ -155,6 +156,20 @@ export default [
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
               <OrganizationSettingsDefaultChannelsPage />
+            </OrganizationSettingsLayout>
+          </OrganizationOwnerRoute>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/settings/reports",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <OrganizationOwnerRoute>
+            <OrganizationSettingsLayout>
+              <OrganizationSettingsReportsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>

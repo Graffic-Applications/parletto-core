@@ -4,11 +4,13 @@ module Api
     # holds in every organization the two share, so the list is the user's
     # whole list. Anyone the user can see in the current organization can be
     # blocked, but not themselves; anyone else gets a 404, as from People.
-    # Blocking and unblocking are idempotent, and nobody is told.
+    # Listing and unblocking need no organization: Settings → Blocked people
+    # is the account's. Blocking and unblocking are idempotent, and nobody is
+    # told.
     class BlocksController < BaseController
       before_action :require_login
-      before_action :require_organization
-      before_action :require_organization_membership
+      before_action :require_organization, only: :create
+      before_action :require_organization_membership, only: :create
 
       # Newest first, with the ids so each message can be checked
       def index

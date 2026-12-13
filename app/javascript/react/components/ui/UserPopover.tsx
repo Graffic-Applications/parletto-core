@@ -12,6 +12,8 @@ import { GuestBadge } from "./GuestBadge";
 import { BotBadge } from "./BotBadge";
 import { channelsService } from "../../lib/services/channels";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
+import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
+import { ReportDialog } from "../dialogs/ReportDialog";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
 
 // What the popover shows: a message author, or a row of the People
@@ -57,6 +59,10 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   const { user: currentUser } = useAuth();
   const { isOnline, statusFor } = usePresence();
   const status = statusFor(user.id);
+  // Report and Block: not for bots, which owners manage
+  const blockedUsers = useBlockedUsers();
+  const isBlocked = blockedUsers?.isBlocked(user.id) ?? false;
+  const [reportOpen, setReportOpen] = useState(false);
   // Their clock, ticking while the popover is open
   const [now, setNow] = useState(() => new Date());
   const localTime = localTimeLine(
@@ -339,8 +345,43 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                 {isCreatingDM ? "Opening..." : "Send direct message"}
               </Button>
             )}
+            {blockedUsers && !user.bot && (
+              <div className="flex gap-2 mt-2">
+                <Button
+                  onClick={() => {
+                    setIsVisible(false);
+                    void (isBlocked
+                      ? blockedUsers.unblock(user)
+                      : blockedUsers.block(user));
+                  }}
+                  size="sm"
+                  variant="ghost"
+                  className="flex-1"
+                >
+                  {isBlocked ? "Unblock" : "Block"}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setIsVisible(false);
+                    setReportOpen(true);
+                  }}
+                  size="sm"
+                  variant="ghost"
+                  className="flex-1"
+                >
+                  Report
+                </Button>
+              </div>
+            )}
           </div>
         )}
+      {reportOpen && (
+        <ReportDialog
+          isOpen={reportOpen}
+          onClose={() => setReportOpen(false)}
+          user={user}
+        />
+      )}
     </div>
   );
 };

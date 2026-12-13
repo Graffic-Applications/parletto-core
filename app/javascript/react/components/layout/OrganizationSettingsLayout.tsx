@@ -5,6 +5,7 @@ import {
   AtSign,
   ChartColumn,
   Cog,
+  Flag,
   Hash,
   HeartPulse,
   History,
@@ -38,6 +39,7 @@ export const OrganizationSettingsLayout: React.FC<
   const emojiPath = `/organizations/${organizationId}/settings/emoji`;
   const defaultChannelsPath = `/organizations/${organizationId}/settings/channels`;
   const auditLogPath = `/organizations/${organizationId}/settings/audit-log`;
+  const reportsPath = `/organizations/${organizationId}/settings/reports`;
   const insightsPath = `/organizations/${organizationId}/settings/insights`;
   const healthPath = `/organizations/${organizationId}/settings/health`;
 
@@ -47,7 +49,7 @@ export const OrganizationSettingsLayout: React.FC<
   const shouldShowContent = () => {
     const pathname = location.pathname;
     // Return true for sub-pages (details, members, groups, integrations,
-    // emoji, default channels, audit log, insights, server health,
+    // emoji, default channels, reports, audit log, insights, server health,
     // membership), false for base route
     return (
       pathname.includes("/settings/details") ||
@@ -55,6 +57,7 @@ export const OrganizationSettingsLayout: React.FC<
       pathname.includes("/settings/integrations") ||
       pathname.includes("/settings/emoji") ||
       pathname.includes("/settings/channels") ||
+      pathname.includes("/settings/reports") ||
       pathname.includes("/settings/audit-log") ||
       pathname.includes("/settings/insights") ||
       pathname.includes("/settings/health") ||
@@ -104,6 +107,14 @@ export const OrganizationSettingsLayout: React.FC<
               to: defaultChannelsPath,
               isActive: (pathname: string) =>
                 pathname.includes("/settings/channels"),
+            },
+            // Reported messages and people
+            {
+              icon: Flag,
+              label: "Reports",
+              to: reportsPath,
+              isActive: (pathname: string) =>
+                pathname.includes("/settings/reports"),
             },
             {
               icon: History,
@@ -177,6 +188,7 @@ export const OrganizationSettingsLayout: React.FC<
     integrationsPath,
     emojiPath,
     defaultChannelsPath,
+    reportsPath,
     auditLogPath,
     insightsPath,
     healthPath,

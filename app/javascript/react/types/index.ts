@@ -203,6 +203,38 @@ export interface Pin {
   };
 }
 
+// Someone the current user blocked (GET /api/v1/blocks)
+export interface BlockedUser {
+  user_id: number;
+  name: string;
+  blocked_at: string;
+}
+
+// A report of a message or a person, as the organization's owners see it
+export interface ContentReport {
+  id: number;
+  status: "open" | "resolved";
+  reason: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: { id: number; name: string } | null;
+  reporter: { id: number; name: string };
+  // role is null once they have left or been removed
+  reported_user: { id: number; name: string; role: string | null };
+  // Null for a report of a person
+  message: {
+    id: number;
+    channel_id: number;
+    thread_root_id: number | null;
+    // Null for a DM
+    channel_name: string | null;
+    channel_kind: "public_channel" | "private_channel" | "dm";
+    excerpt: string;
+    created_at: string;
+    deleted: boolean;
+  } | null;
+}
+
 // A message the current user saved for later
 export interface SavedMessage {
   id: number;
