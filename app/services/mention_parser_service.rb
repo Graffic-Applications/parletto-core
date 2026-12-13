@@ -44,6 +44,8 @@ class MentionParserService
 
     users = usernames.empty? ? [] : resolve_users(usernames)
     users |= resolve_group_bots(groups)
+    # Not in a DM, anyone who blocked the sender (UserBlock)
+    users = users.reject { |user| message.blocked_recipient_ids.include?(user.id) }
     mentions = users.empty? ? [] : create_mentions(users)
     mentions + create_keyword_mentions(keywords, groups) + create_notification_keyword_mentions
   end
@@ -118,7 +120,7 @@ class MentionParserService
     if message.thread_root_id
       user_ids -= ThreadParticipation.where(root_message_id: message.thread_root_id, muted: true).pluck(:user_id)
     end
-    user_ids = NotificationKeyword.matching_user_ids(typed_text, user_ids)
+    user_ids = NotificationKeyword.matching_user_ids(typed_text, user_ids - message.blocked_recipient_ids.to_a)
     return [] if user_ids.empty?
 
     users = organization.users.active.where(id: user_ids).to_a +

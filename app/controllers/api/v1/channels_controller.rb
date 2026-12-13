@@ -50,7 +50,10 @@ module Api
         kept_channel_ids = current_user.channel_memberships
           .where.not(starred_at: nil).or(current_user.channel_memberships.where.not(sidebar_section_id: nil))
           .select(:channel_id)
-        recent_ids = dms.where.not(id: kept_channel_ids).limit(5).pluck(:id)
+        # A DM with someone they blocked doesn't come back up when that
+        # person writes in it (UserBlock); the profile still opens it
+        recent_ids = dms.where.not(id: kept_channel_ids).where.not(id: blocked_dm_ids(member_channel_ids))
+          .limit(5).pluck(:id)
         direct_messages = dms.where(id: kept_channel_ids).or(dms.where(id: recent_ids))
 
         render json: {
@@ -498,6 +501,17 @@ module Api
       end
 
       private
+
+      # The two-person DMs, among the user's, whose other member they blocked.
+      # Not an owner's: their DMs are still delivered.
+      def blocked_dm_ids(member_channel_ids)
+        blocked_ids = current_user.user_blocks.where.not(blocked_id: current_organization.owners.select(:id)).pluck(:blocked_id)
+        return [] if blocked_ids.empty?
+
+        pairs = ChannelMembership.where(channel_id: current_organization.channels.direct_messages.where(id: member_channel_ids).select(:id))
+          .group(:channel_id).having("COUNT(*) = 2").select(:channel_id)
+        ChannelMembership.where(channel_id: pairs, user_id: blocked_ids).pluck(:channel_id)
+      end
 
       # Other people's emails go to organization owners only, as in
       # Settings → Members

@@ -53,6 +53,13 @@ class User < ApplicationRecord
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   # What they sent with "Send feedback"
   has_many :feedback_items, dependent: :delete_all
+  # "Block user": the people this user blocked, and those who blocked them
+  has_many :user_blocks, foreign_key: :blocker_id, dependent: :delete_all
+  has_many :blocked_by_blocks, class_name: "UserBlock", foreign_key: :blocked_id, dependent: :delete_all
+  # "Report message" and "Report user", sent and received
+  has_many :sent_content_reports, class_name: "ContentReport", foreign_key: :reporter_id, dependent: :delete_all
+  has_many :content_reports_about, class_name: "ContentReport", foreign_key: :reported_user_id, dependent: :delete_all
+  has_many :resolved_content_reports, class_name: "ContentReport", foreign_key: :resolved_by_id, dependent: :nullify
   # Reactions this user added to or removed from bots' messages
   has_many :reaction_events, dependent: :delete_all
   has_many :created_incoming_webhooks, class_name: "IncomingWebhook", foreign_key: :created_by_id, dependent: :destroy
@@ -283,6 +290,7 @@ class User < ApplicationRecord
       message_reminders.destroy_all
       scheduled_messages.destroy_all
       notification_keywords.delete_all
+      user_blocks.delete_all
       push_subscriptions.delete_all
       native_push_devices.delete_all
       # Their reactions stay, but not the bot feed's log of them

@@ -88,6 +88,11 @@ module Api
         # The bot's own notification keywords: a message with one,
         # in a channel the bot is in, mentions it as it would a person
         "api/v1/notification_keywords" => %w[index create destroy],
+        # Blocks the bot made, private to it, as a member's (UserBlock)
+        "api/v1/blocks" => %w[index create destroy],
+        # Reporting a message or a person to the organization's owners, as
+        # any member; listing and resolving reports stays owner-only
+        "api/v1/content_reports" => %w[create],
         # Unmatched paths: a JSON 404, not a 403
         "api/v1/not_found" => %w[show]
       }.freeze
@@ -139,7 +144,9 @@ module Api
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
         "api/v1/channels" => %w[join leave update toggle_mute notification_level star sidebar_section],
+        "api/v1/blocks" => %w[create destroy],
         "api/v1/channel_bookmarks" => %w[create update destroy],
+        "api/v1/content_reports" => %w[create],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],

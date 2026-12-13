@@ -6,6 +6,8 @@ class Organization < ApplicationRecord
   has_many :incoming_webhooks, dependent: :destroy
   has_many :outgoing_webhooks, dependent: :destroy
   has_many :join_links, class_name: "OrganizationJoinLink", dependent: :delete_all
+  # Before its channels, whose messages they point at
+  has_many :content_reports, dependent: :delete_all
   has_many :channels, dependent: :destroy
   # After channels, so the messages and reactions of each bot's user are gone
   # when it is destroyed with the bot

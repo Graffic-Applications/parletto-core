@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -129,6 +129,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
+  end
+
+  create_table "content_reports", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "reporter_id", null: false
+    t.integer "reported_user_id", null: false
+    t.integer "message_id"
+    t.text "reason"
+    t.string "status", default: "open", null: false
+    t.integer "resolved_by_id"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id"], name: "index_content_reports_on_message_id"
+    t.index ["organization_id", "status", "created_at"], name: "index_content_reports_on_organization_status_created"
+    t.index ["reported_user_id"], name: "index_content_reports_on_reported_user_id"
+    t.index ["reporter_id"], name: "index_content_reports_on_reporter_id"
+    t.index ["resolved_by_id"], name: "index_content_reports_on_resolved_by_id"
   end
 
   create_table "custom_emojis", force: :cascade do |t|
@@ -504,6 +522,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
     t.index ["user_id"], name: "index_thread_participations_on_user_id"
   end
 
+  create_table "user_blocks", force: :cascade do |t|
+    t.integer "blocker_id", null: false
+    t.integer "blocked_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_user_blocks_on_blocked_id"
+    t.index ["blocker_id", "blocked_id"], name: "index_user_blocks_on_blocker_id_and_blocked_id", unique: true
+  end
+
   create_table "user_group_memberships", force: :cascade do |t|
     t.integer "user_group_id", null: false
     t.integer "user_id", null: false
@@ -569,6 +596,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
+  add_foreign_key "content_reports", "messages"
+  add_foreign_key "content_reports", "organizations"
+  add_foreign_key "content_reports", "users", column: "reported_user_id"
+  add_foreign_key "content_reports", "users", column: "reporter_id"
+  add_foreign_key "content_reports", "users", column: "resolved_by_id"
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
   add_foreign_key "feedback_items", "organizations"
@@ -623,6 +655,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_150000) do
   add_foreign_key "sidebar_sections", "users"
   add_foreign_key "thread_participations", "messages", column: "root_message_id"
   add_foreign_key "thread_participations", "users"
+  add_foreign_key "user_blocks", "users", column: "blocked_id"
+  add_foreign_key "user_blocks", "users", column: "blocker_id"
   add_foreign_key "user_group_memberships", "user_groups"
   add_foreign_key "user_group_memberships", "users"
   add_foreign_key "user_groups", "organizations"

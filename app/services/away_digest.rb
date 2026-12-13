@@ -137,7 +137,15 @@ module AwayDigest
         .where(channel_memberships: { user_id: user.id, notification_level: "all" })
         .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
         .where.not(user_id: user.id)
+        .where.not(user_id: blocked_senders(user, organization_id))
         .where("messages.created_at > ? AND messages.created_at <= ?", after, away_before)
+    end
+
+    # Who they blocked, whose DMs aren't delivered to them, except the
+    # organization's owners (UserBlock)
+    def blocked_senders(user, organization_id)
+      user.user_blocks.where.not(blocked_id: OrganizationMembership.owners.where(organization_id: organization_id).select(:user_id))
+        .select(:blocked_id)
     end
 
     # The messages mentioning them that the mention badge counts unread: after

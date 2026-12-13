@@ -36,11 +36,12 @@ class MessageNotificationService
   # Each batch of recipients gets the message, then its members get their
   # unread counts, so every person still sees the two in that order. The
   # counts are read before anything is sent: Solid Cable's writer thread
-  # starts on the first broadcast, and a query after that waits on it.
+  # starts on the first broadcast, and a query after that waits on it. In a
+  # DM, nobody who blocked the sender gets anything (UserBlock).
   def broadcast
     return broadcast_system_message if message.system?
 
-    message.channel.broadcast_recipients.find_in_batches do |users|
+    message.channel.broadcast_recipients.where.not(id: message.blocked_recipient_ids.to_a).find_in_batches do |users|
       members = users.select { |user| user.id != sender&.id && channel_memberships.key?(user.id) }
       unread_counts = members.empty? ? {} : User.unread_counts_payloads(members)
       broadcast_message_notifications(users)
