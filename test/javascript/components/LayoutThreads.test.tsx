@@ -182,4 +182,17 @@ describe("sidebar Threads entry", () => {
     expect(threads().querySelector("[data-threads-count]")).toBeNull();
     expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
   });
+
+  // A thread opened from a notification is marked read before the first
+  // subscription, whose thread_unread_counts is lost (PCORE-582)
+  it("refetches once the cable first connects", async () => {
+    unread.mockResolvedValue({ unread_threads: 1 });
+    await render();
+    expect(threads().querySelector("[data-threads-count]")).not.toBeNull();
+
+    unread.mockResolvedValue({ unread_threads: 0 });
+    await cable({ type: "connected" });
+    expect(threads().querySelector("[data-threads-count]")).toBeNull();
+    expect(threads().querySelector("[data-sidebar-unread]")).toBeNull();
+  });
 });
