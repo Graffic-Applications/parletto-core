@@ -240,8 +240,10 @@ Rails.application.routes.draw do
       # "Block user", private to the current user, in every organization
       resources :blocks, only: [ :index, :create, :destroy ], param: :user_id
       # "Report message" and "Report user" in the current organization:
-      # members send them, owners list and resolve them
-      resources :reports, only: [ :index, :create, :update ], controller: "content_reports"
+      # members send them, owners list and resolve them and delete the reported message
+      resources :reports, only: [ :index, :create, :update ], controller: "content_reports" do
+        delete :message, on: :member, action: :destroy_message
+      end
       # Words that notify the current user like a mention
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 

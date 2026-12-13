@@ -7,8 +7,9 @@ module Api
     # open report and tells nobody twice.
     #
     # The organization's owners list them, open or resolved, and resolve or
-    # reopen them. Deleting the message or removing the member goes through
-    # the endpoints owners already have. Anyone else gets a 404 here.
+    # reopen them. They delete the reported message from here, with their
+    # usual delete, and remove the member with the endpoint they already
+    # have. Anyone else gets a 404 here.
     class ContentReportsController < BaseController
       PER_PAGE = 50
       MAX_PER_PAGE = 100
@@ -17,7 +18,7 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :require_owner, only: [ :index, :update ]
+      before_action :require_owner, only: [ :index, :update, :destroy_message ]
       rate_limit to: 20, within: LIMIT_WINDOW, only: :create, by: -> { current_user.id },
         with: -> { rate_limited(LIMIT_WINDOW) }
 
@@ -73,6 +74,22 @@ module Api
           return render json: { success: false, errors: [ "Status must be open or resolved" ] }, status: :unprocessable_entity
         end
         render json: { success: true, report: report.as_client_json }
+      end
+
+      # DELETE /reports/:id/message: the owner's delete (MessageDeletionService),
+      # for the reported message wherever it is, since a report may be about
+      # a private channel or DM the owner is not in. Resolves the report.
+      def destroy_message
+        report = current_organization.content_reports.find(params[:id])
+        message = report.message
+        return not_found unless message
+
+        unless message.deleted?
+          result = MessageDeletionService.delete(message: message, user: current_user, organization: current_organization)
+          return render json: { success: false, errors: [ result.error ].compact }, status: :unprocessable_entity unless result.success
+        end
+        report.resolve!(by: current_user) if report.open?
+        render json: { success: true, report: report.reload.as_client_json }
       end
 
       private
