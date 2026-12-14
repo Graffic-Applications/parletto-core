@@ -62,6 +62,17 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   failure or a 5xx shows the bundled error page. `CAMERA` is declared so
   the file chooser can offer a photo, `ACCESS_NETWORK_STATE` so the web
   view's `navigator.onLine` follows the network.
+- Android: GIFs, stickers, Emoji Kitchen images and the clipboard "Image"
+  chip from Gboard (or any keyboard that inserts images) go into the
+  composer (PCORE-614). A plain WebView tells the keyboard it takes no
+  images, so Gboard says the app "doesn't support image insertion here".
+  `ParlettoWebView` (swapped in by `res/layout/capacitor_bridge_layout_main.xml`)
+  lists image types, reads the image the keyboard commits and passes it to
+  the page as a `parletto:keyboard-image` event, which uploads it like a
+  picked file (`lib/utils/trixRichContent.ts`). Stock Chrome on Android
+  still refuses keyboard images; the page takes them once Chrome sends them
+  (a paste with the file, as Chrome does with its `AndroidMediaInsertion`
+  feature on).
 - Both: the bundled error page (`www/error.html`) replaces a network
   failure or a main-frame 5xx, on the first load and on any later
   full-page navigation (PCORE-457; iOS showed the server's or proxy's 5xx

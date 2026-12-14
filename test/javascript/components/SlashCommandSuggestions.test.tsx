@@ -38,6 +38,7 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => ({
   }),
   useTrixShortcuts: jest.fn(),
   useTrixMarkdownShortcuts: jest.fn(),
+  useTrixRichContent: jest.fn(),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

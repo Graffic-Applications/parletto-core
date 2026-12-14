@@ -71,7 +71,8 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     now
   );
 
-  // Don't show popover for current user
+  // Your own popover: the same card, with "Edit profile" in place of
+  // the direct message, Block and Report
   const isCurrentUser = currentUser?.id === user.id;
 
   useCloseOnBack(isVisible, () => setIsVisible(false));
@@ -108,7 +109,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   }, [isVisible, openOnClick]);
 
   const handleMouseEnter = () => {
-    if (!isCurrentUser && !openOnClick) {
+    if (!openOnClick) {
       setIsVisible(true);
     }
   };
@@ -239,10 +240,6 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     });
   }, [isVisible, openOnClick]);
 
-  if (isCurrentUser) {
-    return <>{children}</>;
-  }
-
   // The page column slides in with a transform, which would make it the
   // containing block of a fixed popover; the click mode opens on any row
   const portal = (popover: React.ReactElement) =>
@@ -334,7 +331,22 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                 )}
               </div>
             </div>
-            {canMessage && (
+            {isCurrentUser && (
+              <Button
+                onClick={(e: React.MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsVisible(false);
+                  navigate("/user/settings/about");
+                }}
+                size="sm"
+                variant="outline"
+                className="w-full"
+              >
+                Edit profile
+              </Button>
+            )}
+            {canMessage && !isCurrentUser && (
               <Button
                 onClick={handleSendDM}
                 disabled={isCreatingDM}
@@ -345,7 +357,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                 {isCreatingDM ? "Opening..." : "Send direct message"}
               </Button>
             )}
-            {blockedUsers && !user.bot && (
+            {blockedUsers && !user.bot && !isCurrentUser && (
               <div className="flex gap-2 mt-2">
                 <Button
                   onClick={() => {

@@ -8,6 +8,7 @@ import {
   useTrixFileUpload,
   useTrixMarkdownShortcuts,
   useTrixMobileKeyboard,
+  useTrixRichContent,
   useTrixShortcuts,
   useTrixToolbar,
 } from "../../lib/hooks";
@@ -140,6 +141,12 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     scope: inputId,
     maxFileSize: maxFileSizeBytes,
     maxFileSizeMB,
+  });
+
+  // Keyboard GIFs and stickers, pasted and dropped images: into the uploads
+  useTrixRichContent({
+    editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
+    disabled,
   });
 
   // Block sending while an upload is in flight: the submit path re-checks the
