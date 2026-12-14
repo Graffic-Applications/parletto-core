@@ -89,13 +89,13 @@ describe("invitation date line", () => {
   });
 
   it("says Sent when the invitation was emailed", async () => {
-    await render([invitation({ emailed: true, signup_url: "http://localhost/signup?invitation_token=abc" })]);
+    await render([invitation({ emailed: true, signup_url: "http://localhost/invitations/abc" })]);
 
     expect(container.textContent).toContain(`Sent ${date}`);
   });
 
   it("says not emailed and points at Copy link when the invitation was made without SMTP", async () => {
-    await render([invitation({ emailed: false, signup_url: "http://localhost/signup?invitation_token=abc" })]);
+    await render([invitation({ emailed: false, signup_url: "http://localhost/invitations/abc" })]);
 
     expect(container.textContent).toContain(`Created ${date}, not emailed: copy the link`);
     expect(container.textContent).not.toContain("Sent ");

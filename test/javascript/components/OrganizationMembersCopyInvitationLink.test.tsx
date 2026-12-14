@@ -41,7 +41,7 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 
 const getMembersMock = organizationsService.getMembers as jest.Mock;
 const inviteMemberMock = organizationsService.inviteMember as jest.Mock;
-const signupUrl = "http://localhost/signup?invitation_token=abc123";
+const invitationUrl = "http://localhost/invitations/abc123";
 
 const invitation = (overrides = {}) => ({
   id: 5,
@@ -98,35 +98,35 @@ describe("pending invitation Copy link", () => {
   });
 
   it("copies the invitation's sign-up link", async () => {
-    await render([invitation({ signup_url: signupUrl })]);
+    await render([invitation({ signup_url: invitationUrl })]);
 
     await act(async () => copyButton()!.click());
 
-    expect(writeText).toHaveBeenCalledWith(signupUrl);
+    expect(writeText).toHaveBeenCalledWith(invitationUrl);
     expect(toast.success).toHaveBeenCalledWith("Invitation link copied");
   });
 
   it("shows the link to copy by hand when the clipboard is unavailable", async () => {
     writeText.mockRejectedValue(new Error("insecure context"));
-    await render([invitation({ signup_url: signupUrl })]);
+    await render([invitation({ signup_url: invitationUrl })]);
 
     await act(async () => copyButton()!.click());
 
     expect(container.querySelector("[role=status]")!.textContent).toContain(
-      `Copy this invitation link: ${signupUrl}`
+      `Copy this invitation link: ${invitationUrl}`
     );
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
   describe("after Send Invitation", () => {
-    const notEmailed = `Email is not configured on this server. No invitation email was sent. Ask invitee@example.com to sign up at ${signupUrl} (or log in) with that email address to join.`;
+    const notEmailed = `Email is not configured on this server. No invitation email was sent. Ask invitee@example.com to sign up at ${invitationUrl} (or log in) with that email address to join.`;
 
     const invite = async (response: object) => {
       await render([]);
       inviteMemberMock.mockResolvedValue(response);
       getMembersMock.mockResolvedValue({
         members: [{ id: 1, name: "Owner", email: "owner@example.com", photo_url: null, role: "owner", joined_at: "2026-10-01T10:00:00Z" }],
-        pending_invitations: [invitation({ signup_url: signupUrl })],
+        pending_invitations: [invitation({ signup_url: invitationUrl })],
         expired_invitations: [],
       });
       const input = container.querySelector<HTMLInputElement>("#email")!;

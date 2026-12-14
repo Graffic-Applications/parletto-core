@@ -75,6 +75,6 @@ module InvitationDelivery
 
   def invitation_not_emailed_message(invitation)
     reason = @invitation_delivery_failed ? "The invitation email could not be sent." : "#{ApplicationMailer::NOT_CONFIGURED_MESSAGE} No invitation email was sent."
-    "#{reason} Ask #{invitation.email} to sign up at #{signup_url(invitation_token: invitation.token)} (or log in) with that email address to join."
+    "#{reason} Ask #{invitation.email} to open #{invitation_url(invitation.token)} and log in or sign up with that email address to join."
   end
 end
