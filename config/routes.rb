@@ -27,6 +27,10 @@ Rails.application.routes.draw do
   get "join/:token", to: "join_links#show", as: :join_link
   post "join/:token", to: "join_links#create"
 
+  # The invitation email's link: accept an invitation sent to your email
+  get "invitations/:token", to: "invitations#show", as: :invitation
+  post "invitations/:token", to: "invitations#create"
+
   # The away email's "Stop these emails" link: no sign-in, the token names the user
   get "email/unsubscribe/:token", to: "away_digest_unsubscribes#show", as: :away_digest_unsubscribe
   post "email/unsubscribe/:token", to: "away_digest_unsubscribes#create"

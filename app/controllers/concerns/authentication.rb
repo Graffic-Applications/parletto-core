@@ -65,6 +65,10 @@ module Authentication
     end
 
     def after_authentication_url
+      # The page that sent the visitor to log in, such as an invitation link
+      return_to = session.delete(:return_to_after_authenticating)
+      return return_to if return_to
+
       # Check if user has pending invitations - redirect to onboarding if so
       if Current.user
         pending_invitations = Organization.joins(:organization_invitations)
@@ -80,7 +84,7 @@ module Authentication
         end
       end
 
-      session.delete(:return_to_after_authenticating) || last_organization_url || root_url
+      last_organization_url || root_url
     end
 
     # Reopen the organization the user was last in, if they're still a member
