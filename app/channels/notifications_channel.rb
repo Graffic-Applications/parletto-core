@@ -21,17 +21,15 @@ class NotificationsChannel < ApplicationCable::Channel
 
     membership.mark_as_read!
 
-    # Send updated unread counts after marking as read
-    send_updated_unread_counts
+    # To every tab and device of the user, as the other reads do: sent only
+    # to this one, the phone kept the badge of a channel read on the desktop,
+    # and its Unreads page came up empty under it (PCORE-605)
+    NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
   end
 
   private
 
   def send_initial_unread_counts
-    transmit(current_user.unread_counts_payload)
-  end
-
-  def send_updated_unread_counts
     transmit(current_user.unread_counts_payload)
   end
 
