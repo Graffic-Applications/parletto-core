@@ -10,17 +10,37 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   SMTP_ENV = { "SMTP_ADDRESS" => "smtp.example.net", "SMTP_USERNAME" => "parletto",
                "SMTP_PASSWORD" => "secret", "SMTP_FROM" => "chat@example.net" }.freeze
 
+  # Fails a test that would ask GitHub for real (a doctor built without the
+  # helper below): its answer changes with every release. Tests that stub
+  # Net::HTTP.start never get this far. A Minitest::Assertion, like flunk,
+  # because check_version rescues StandardError.
+  module NoGitHub
+    mattr_accessor :armed, default: false
+
+    private def connect
+      raise Minitest::Assertion, "#{address} reached from a doctor test: build the doctor with `doctor`, or stub Net::HTTP.start" if NoGitHub.armed && address == "api.github.com"
+      super
+    end
+  end
+  Net::HTTP.prepend(NoGitHub)
+
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:doctor")
+    NoGitHub.armed = true
+  end
+
+  teardown do
+    NoGitHub.armed = false
   end
 
   # A doctor with the given environment, plenty of disk space, reachable
   # push services and this version as the latest release, so results do not
   # depend on the machine running the tests and nothing connects to the network.
-  def doctor(env: SMTP_ENV, **options)
+  # push_services: false keeps the real check, for tests that stub Socket.tcp.
+  def doctor(env: SMTP_ENV, push_services: true, **options)
     Parletto::Doctor.new(env: env, **options).tap do |doctor|
       doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
-      doctor.define_singleton_method(:push_service_reachable?) { |_host| true }
+      doctor.define_singleton_method(:push_service_reachable?) { |_host| true } if push_services
       doctor.define_singleton_method(:latest_release_tag) { "v#{Parletto::VERSION}" }
     end
   end
@@ -518,11 +538,10 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       connected << host
       block.call
     end
-    doctor = Parletto::Doctor.new(env: SMTP_ENV.merge("ACTION_MAILER_HOST" => "chat.example.com"), production: true)
-    doctor.define_singleton_method(:free_bytes) { |_path| 50.gigabytes }
+    production = doctor(env: SMTP_ENV.merge("ACTION_MAILER_HOST" => "chat.example.com"), production: true, push_services: false)
     with_default_url_options(host: "chat.example.com") do
       with_migration_context(MIGRATED) do
-        Socket.stub(:tcp, tcp) { yield doctor, connected }
+        Socket.stub(:tcp, tcp) { yield production, connected }
       end
     end
   end
@@ -568,9 +587,9 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   test "push: push services not checked with PARLETTO_DOCTOR_OFFLINE=1, outside production or with DISABLE_SSL=true" do
     Socket.stub(:tcp, ->(*) { flunk "must not connect" }) do
       {
-        Parletto::Doctor.new(env: SMTP_ENV.merge("PARLETTO_DOCTOR_OFFLINE" => "1"), production: true) => "Push services not checked (PARLETTO_DOCTOR_OFFLINE=1).",
-        Parletto::Doctor.new(env: SMTP_ENV) => "Push services not checked outside production.",
-        Parletto::Doctor.new(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true) => "Push services not checked with DISABLE_SSL=true."
+        doctor(env: SMTP_ENV.merge("PARLETTO_DOCTOR_OFFLINE" => "1"), production: true, push_services: false) => "Push services not checked (PARLETTO_DOCTOR_OFFLINE=1).",
+        doctor(env: SMTP_ENV, push_services: false) => "Push services not checked outside production.",
+        doctor(env: SMTP_ENV.merge("DISABLE_SSL" => "true"), production: true, push_services: false) => "Push services not checked with DISABLE_SSL=true."
       }.each do |doctor, message|
         result = push_line(doctor)
         assert_equal :ok, result.status
