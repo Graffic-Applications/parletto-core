@@ -111,7 +111,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     currentUserId,
     onDeleteMode: "remove",
   });
-  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<{
+    url: string;
+    downloadUrl?: string;
+  } | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
   // The root as last read: the thread's opening snapshot, then each read's
   // root_message, so another person's edit of it shows here too
@@ -597,7 +600,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         currentUserPhotoUrl={currentUserPhotoUrl}
         organizationId={organizationId}
         repliesContainerRef={repliesContainerRef}
-        onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
+        onImageClick={(url, downloadUrl) =>
+          setSelectedImage({ url, downloadUrl })
+        }
         onEdit={handleEdit}
         deleteReply={deleteReply}
         onLoadOlder={hasMore && oldestId ? loadOlderReplies : undefined}
@@ -635,8 +640,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       )}
 
       <ImageDialog
-        imageUrl={selectedImageUrl}
-        onClose={() => setSelectedImageUrl(null)}
+        imageUrl={selectedImage?.url ?? null}
+        downloadUrl={selectedImage?.downloadUrl}
+        onClose={() => setSelectedImage(null)}
       />
       {editingMessage && (
         <MessageEditDialog

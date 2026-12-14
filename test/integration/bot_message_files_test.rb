@@ -104,7 +104,12 @@ class BotMessageFilesTest < ActionDispatch::IntegrationTest
     assert_not response.parsed_body["message"].key?("attachments")
     get "/organizations/#{@organization.id}/files/download", params: { key: blob.key }, as: :json
     assert_response :success
+    # Outside the public channel: someone who can preview it reads the file
+    # (PCORE-608), a guest can't
     log_in_as @outsider
+    get "/organizations/#{@organization.id}/files/download", params: { key: blob.key }, as: :json
+    assert_response :success
+    OrganizationMembership.find_by!(user: @outsider, organization: @organization).update!(role: "guest")
     get "/organizations/#{@organization.id}/files/download", params: { key: blob.key }, as: :json
     assert_response :not_found
   end
