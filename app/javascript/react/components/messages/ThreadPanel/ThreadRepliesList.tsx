@@ -8,6 +8,7 @@ import { handleApiError } from "../../../lib/utils/errorHandling";
 import { Button } from "../../ui";
 import { THREAD_LIST_LABEL } from "../../../lib/utils/composerLabel";
 import { useLogLive } from "../../../lib/hooks/useLogLive";
+import { groupMessages } from "../../../lib/utils/messageGrouping";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -17,7 +18,7 @@ interface ThreadRepliesListProps {
   currentUserPhotoUrl?: string;
   organizationId: number;
   repliesContainerRef: RefObject<HTMLDivElement | null>;
-  onImageClick: (imageUrl: string) => void;
+  onImageClick: (imageUrl: string, downloadUrl?: string) => void;
   onEdit: (messageId: number) => void;
   deleteReply: (messageId: number) => Promise<void>;
   // Shown as a "Load older replies" button while older replies remain
@@ -45,6 +46,8 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   // Opening another thread into the panel swaps the whole log, which is
   // kept quiet like a page of older replies
   const ariaLive = useLogLive(loadingOlder, rootMessage.id);
+  // Replies from the same person in a row share one avatar and name
+  const grouping = groupMessages(replies, { breakBeforeId: firstNewReplyId });
   return (
     <div
       ref={repliesContainerRef}
@@ -99,7 +102,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
           </Button>
         </div>
       )}
-      {replies.map((reply) => (
+      {replies.map((reply, i) => (
         <Fragment key={reply.id}>
           {reply.id === firstNewReplyId && (
             <UnreadDividerLine label="New replies" />
@@ -110,6 +113,8 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
             currentUserPhotoUrl={currentUserPhotoUrl}
             organizationId={organizationId}
             inThreadPanel={true}
+            isContinuation={grouping[i].isContinuation}
+            hasContinuation={grouping[i].hasContinuation}
             onImageClick={onImageClick}
             onEdit={onEdit}
             onDelete={async (messageId) => {

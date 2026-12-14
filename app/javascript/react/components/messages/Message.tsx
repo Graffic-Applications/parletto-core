@@ -8,6 +8,7 @@ import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import {
+  formatGutterTime,
   formatMessageTime,
   formatRelativeTime,
 } from "../../lib/utils/dateFormatting";
@@ -68,10 +69,16 @@ interface MessageProps {
   onDelete?: (messageId: number) => Promise<void>;
   onReact?: (messageId: number, emoji: string) => Promise<void>;
   onViewThread?: (messageId: number) => Promise<void>;
-  onImageClick?: (imageUrl: string) => void;
+  // downloadUrl: the attachment link, which opens outside the app too
+  onImageClick?: (imageUrl: string, downloadUrl?: string) => void;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   // "Mark unread" from here on; only channel messages in the list get it
   onMarkUnread?: (messageId: number) => void;
+  // Grouped under the previous message from the same person
+  // (groupMessages): no avatar or name, the time in the gutter on hover
+  isContinuation?: boolean;
+  // The next message is grouped under this one, so it sits closer
+  hasContinuation?: boolean;
 }
 
 export const Message: React.FC<MessageProps> = ({
@@ -89,6 +96,8 @@ export const Message: React.FC<MessageProps> = ({
   onImageClick,
   onThreadMuteChange,
   onMarkUnread,
+  isContinuation = false,
+  hasContinuation = false,
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
@@ -152,11 +161,19 @@ export const Message: React.FC<MessageProps> = ({
     isCurrentUser && (contextUser?.photo_url || currentUserPhotoUrl)
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
+  // A photo that fails to load (an expired link after a long session,
+  // say) shows the initial instead of a blank circle
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const showPhoto = !!displayPhotoUrl && displayPhotoUrl !== failedPhotoUrl;
 
   // Posted by an incoming webhook: its name, no user
   const app = message.app;
   const authorName = app?.name || message.user?.name || "Unknown User";
   const time = formatMessageTime(message.created_at);
+  // A revealed message from someone blocked shows who it is from, as the
+  // one above it may still be collapsed
+  const continuation =
+    isContinuation && !blockedUsers?.isBlocked(message.user_id);
 
   // Set up image click handlers
   useEffect(() => {
@@ -172,20 +189,13 @@ export const Message: React.FC<MessageProps> = ({
         const img = target as HTMLImageElement;
         const imageUrl = img.src;
 
-        // Try to get filename from parent figure's data attribute
-        const figure = img.closest("figure.attachment");
-        if (figure) {
-          try {
-            const attachmentData = figure.getAttribute("data-trix-attachment");
-            if (attachmentData) {
-              JSON.parse(attachmentData);
-            }
-          } catch {
-            // Fallback to alt text if parsing fails
-          }
-        }
+        const downloadUrl =
+          img
+            .closest("figure.attachment")
+            ?.querySelector<HTMLAnchorElement>("a.attachment__fallback")
+            ?.getAttribute("href") ?? undefined;
 
-        onImageClick(imageUrl);
+        onImageClick(imageUrl, downloadUrl);
       }
     };
 
@@ -234,6 +244,37 @@ export const Message: React.FC<MessageProps> = ({
     );
   }
 
+  // Context menu - show for all messages, unless previewing
+  const contextMenu = !readOnly && (
+    <MessageContextMenu
+      message={message}
+      currentUserId={currentUserId}
+      inThreadPanel={inThreadPanel}
+      threadParticipationMuted={threadMuted}
+      placement={continuation ? "corner" : "after-time"}
+      onReactionUpdate={() => {
+        // Trigger a refresh of reactions - this could be handled by parent
+        // For now, we'll rely on WebSocket updates
+      }}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      onViewThread={onViewThread}
+      onThreadMuteChange={onThreadMuteChange}
+      onMarkUnread={onMarkUnread}
+    />
+  );
+
+  const savedMarker = isSaved && (
+    <span
+      className="ml-1 inline-flex items-center text-parletto-plum"
+      title="Saved"
+      data-testid="saved-marker"
+    >
+      <Bookmark className="w-3 h-3 fill-current" aria-hidden="true" />
+      <span className="sr-only">Saved</span>
+    </span>
+  );
+
   return (
     <>
       {/* On touch, a long press opens the bottom sheet, so stop it from also
@@ -242,102 +283,98 @@ export const Message: React.FC<MessageProps> = ({
           screen reader can step through the log one message at a time */}
       <article
         aria-label={`${authorName}, ${time}`}
-        className={`flex gap-3 p-4 group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
+        className={`flex gap-3 px-4 ${continuation ? "pt-1" : "pt-4"} ${
+          hasContinuation ? "pb-1" : "pb-4"
+        } group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
           isHighlighted ? "bg-gray-100" : ""
         }`}
         data-message-id={message.id}
         {...longPressHandlers}
       >
-        <div className="shrink-0">
-          {app ? (
-            <div
-              className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
-              aria-hidden="true"
+        {continuation ? (
+          // The time, on hover or while the long-press sheet is open
+          <div className="shrink-0 w-9 pt-0.5 text-right">
+            <time
+              dateTime={message.created_at}
+              title={time}
+              data-gutter-time
+              className={`text-[10px] leading-5 text-gray-500 whitespace-nowrap group-hover:opacity-100 ${
+                showBottomSheet ? "opacity-100" : "opacity-0"
+              }`}
             >
-              <Webhook className="w-5 h-5" />
-            </div>
-          ) : message.user ? (
-            <UserPopover user={message.user}>
-              <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
-                {displayPhotoUrl ? (
-                  <img
-                    src={displayPhotoUrl}
-                    alt={message.user?.name || "User"}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span>
-                    {message.user?.name?.charAt(0).toUpperCase() || "U"}
+              {formatGutterTime(message.created_at)}
+            </time>
+          </div>
+        ) : (
+          <div className="shrink-0">
+            {app ? (
+              <div
+                className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
+                aria-hidden="true"
+              >
+                <Webhook className="w-5 h-5" />
+              </div>
+            ) : message.user ? (
+              <UserPopover user={message.user}>
+                <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
+                  {showPhoto ? (
+                    <img
+                      src={displayPhotoUrl}
+                      alt={message.user?.name || "User"}
+                      className="w-full h-full object-cover"
+                      onError={() => setFailedPhotoUrl(displayPhotoUrl)}
+                    />
+                  ) : (
+                    <span>
+                      {message.user?.name?.charAt(0).toUpperCase() || "U"}
+                    </span>
+                  )}
+                </div>
+              </UserPopover>
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
+                <span>U</span>
+              </div>
+            )}
+          </div>
+        )}
+        {continuation && contextMenu}
+        <div className="flex-1 min-w-0">
+          {!continuation && (
+            <div className="flex items-center gap-2 mb-1">
+              <strong className="text-gray-900 text-sm font-semibold">
+                {authorName}
+              </strong>
+              {app && (
+                <span
+                  className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                  data-testid="app-badge"
+                >
+                  APP
+                </span>
+              )}
+              {/* Posted with a bot token */}
+              {!app && message.user?.bot && (
+                <span
+                  className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                  data-testid="bot-badge"
+                >
+                  BOT
+                </span>
+              )}
+              <span className="text-gray-500 text-xs relative inline-flex items-center">
+                {time}
+                {message.edited && (
+                  <span className="ml-1 text-gray-400" title="Edited">
+                    (edited)
                   </span>
                 )}
-              </div>
-            </UserPopover>
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
-              <span>U</span>
+                {/* Only the user who saved it sees this */}
+                {savedMarker}
+                {contextMenu}
+              </span>
             </div>
           )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <strong className="text-gray-900 text-sm font-semibold">
-              {authorName}
-            </strong>
-            {app && (
-              <span
-                className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
-                data-testid="app-badge"
-              >
-                APP
-              </span>
-            )}
-            {/* Posted with a bot token */}
-            {!app && message.user?.bot && (
-              <span
-                className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
-                data-testid="bot-badge"
-              >
-                BOT
-              </span>
-            )}
-            <span className="text-gray-500 text-xs relative inline-flex items-center">
-              {time}
-              {message.edited && (
-                <span className="ml-1 text-gray-400" title="Edited">
-                  (edited)
-                </span>
-              )}
-              {/* Only the user who saved it sees this */}
-              {isSaved && (
-                <span
-                  className="ml-1 inline-flex items-center text-parletto-plum"
-                  title="Saved"
-                  data-testid="saved-marker"
-                >
-                  <Bookmark className="w-3 h-3 fill-current" aria-hidden="true" />
-                  <span className="sr-only">Saved</span>
-                </span>
-              )}
-              {/* Context menu - show for all messages, unless previewing */}
-              {!readOnly && (
-                <MessageContextMenu
-                  message={message}
-                  currentUserId={currentUserId}
-                  inThreadPanel={inThreadPanel}
-                  threadParticipationMuted={threadMuted}
-                  onReactionUpdate={() => {
-                    // Trigger a refresh of reactions - this could be handled by parent
-                    // For now, we'll rely on WebSocket updates
-                  }}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                  onViewThread={onViewThread}
-                  onThreadMuteChange={onThreadMuteChange}
-                  onMarkUnread={onMarkUnread}
-                />
-              )}
-            </span>
-          </div>
           {/* A thread reply also sent to the channel */}
           {message.also_in_channel && message.thread_root_id && !inThreadPanel && (
             <ThreadBroadcastLine
@@ -376,6 +413,16 @@ export const Message: React.FC<MessageProps> = ({
               />
             )}
           </div>
+          {continuation && (message.edited || isSaved) && (
+            <div className="text-xs">
+              {message.edited && (
+                <span className="text-gray-400" title="Edited">
+                  (edited)
+                </span>
+              )}
+              {savedMarker}
+            </div>
+          )}
           {!message.deleted && message.forwarded && (
             <ForwardedMessageCard forwarded={message.forwarded} />
           )}
@@ -390,87 +437,92 @@ export const Message: React.FC<MessageProps> = ({
               channelId={message.channel_id}
             />
           )}
-          <div className="mt-2 flex items-center gap-2 flex-wrap">
-            {hasThread && !inThreadPanel && (
-              <button
-                data-thread-replies
-                className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left min-h-11 md:min-h-0 cursor-pointer"
-                onClick={() => onViewThread?.(message.id)}
-              >
-                <svg
-                  className="w-3.5 h-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+          {/* Empty, it would only space out a group */}
+          {(!hasContinuation ||
+            (hasThread && !inThreadPanel) ||
+            !!message.reactions?.length) && (
+            <div className="mt-2 flex items-center gap-2 flex-wrap">
+              {hasThread && !inThreadPanel && (
+                <button
+                  data-thread-replies
+                  className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left min-h-11 md:min-h-0 cursor-pointer"
+                  onClick={() => onViewThread?.(message.id)}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                  />
-                </svg>
-                <span className={threadUnread > 0 ? "font-bold" : undefined}>
-                  {message.reply_count}{" "}
-                  {message.reply_count === 1 ? "reply" : "replies"}
-                </span>
-                {threadUnread > 0 && (
-                  <span
-                    data-thread-new
-                    className="inline-flex items-center justify-center text-[11px] leading-none px-1.5 py-1 rounded-full bg-parletto-plum text-off-white font-semibold"
+                  <svg
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
                   >
-                    {threadUnread} new
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                    />
+                  </svg>
+                  <span className={threadUnread > 0 ? "font-bold" : undefined}>
+                    {message.reply_count}{" "}
+                    {message.reply_count === 1 ? "reply" : "replies"}
                   </span>
-                )}
-                {message.last_reply_at && (
-                  <span className="text-gray-500 font-normal">
-                    Last reply {formatRelativeTime(message.last_reply_at)}
-                  </span>
-                )}
-              </button>
-            )}
-            {message.reactions && message.reactions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1">
-                {message.reactions.map((reaction, idx) => {
-                  const userHasReacted =
-                    currentUserId &&
-                    reaction.users.some((u) => u.id === currentUserId);
-                  return (
-                    // The button is the 44x44 hit area on phones; the inner
-                    // span is the pill, so it looks the same at every width.
-                    <button
-                      key={idx}
-                      className="group inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 cursor-pointer"
-                      onClick={() => onReact?.(message.id, reaction.emoji)}
-                      disabled={readOnly}
-                      title={reaction.users.map((u) => u.name).join(", ")}
+                  {threadUnread > 0 && (
+                    <span
+                      data-thread-new
+                      className="inline-flex items-center justify-center text-[11px] leading-none px-1.5 py-1 rounded-full bg-parletto-plum text-off-white font-semibold"
                     >
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors ${
-                          userHasReacted
-                            ? "bg-parletto-plum/10 border-parletto-plum"
-                            : "border-gray-300 group-hover:border-parletto-plum group-hover:bg-parletto-plum/10"
-                        }`}
+                      {threadUnread} new
+                    </span>
+                  )}
+                  {message.last_reply_at && (
+                    <span className="text-gray-500 font-normal">
+                      Last reply {formatRelativeTime(message.last_reply_at)}
+                    </span>
+                  )}
+                </button>
+              )}
+              {message.reactions && message.reactions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {message.reactions.map((reaction, idx) => {
+                    const userHasReacted =
+                      currentUserId &&
+                      reaction.users.some((u) => u.id === currentUserId);
+                    return (
+                      // The button is the 44x44 hit area on phones; the inner
+                      // span is the pill, so it looks the same at every width.
+                      <button
+                        key={idx}
+                        className="group inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 cursor-pointer"
+                        onClick={() => onReact?.(message.id, reaction.emoji)}
+                        disabled={readOnly}
+                        title={reaction.users.map((u) => u.name).join(", ")}
                       >
-                        <span className="text-xs">
-                          <ReactionEmoji emoji={reaction.emoji} />
-                        </span>
                         <span
-                          className={`text-xs ${
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors ${
                             userHasReacted
-                              ? "text-parletto-plum font-medium"
-                              : "text-gray-600"
+                              ? "bg-parletto-plum/10 border-parletto-plum"
+                              : "border-gray-300 group-hover:border-parletto-plum group-hover:bg-parletto-plum/10"
                           }`}
                         >
-                          {reaction.users.length}
+                          <span className="text-xs">
+                            <ReactionEmoji emoji={reaction.emoji} />
+                          </span>
+                          <span
+                            className={`text-xs ${
+                              userHasReacted
+                                ? "text-parletto-plum font-medium"
+                                : "text-gray-600"
+                            }`}
+                          >
+                            {reaction.users.length}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </article>
 

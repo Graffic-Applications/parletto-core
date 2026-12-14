@@ -14,6 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- A message that arrives live, or a thread reply also sent to the channel, now shows the sender's profile picture right away instead of only after reopening the app. A profile picture that fails to load shows the sender's initial instead of a blank. ([#631](https://github.com/Graffic-Applications/parletto-core/pull/631))
 - The invitation email's link no longer shows the login screen to someone who is already signed in. It opens a page for that invitation: signed in with the invited email, one click joins the organization; signed in as someone else, it says which email the invitation is for; signed out, logging in comes back to the page (sign-up with the invitation joins as before). Opening `/login` while signed in now goes into the app, so invitation emails already sent work too. ([#625](https://github.com/Graffic-Applications/parletto-core/pull/625))
 
 ## [0.1.7] - 2026-12-13

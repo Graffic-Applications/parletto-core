@@ -60,7 +60,10 @@ module Api
           )
         end
 
-        render json: { groups: groups }
+        # The badges as of this list, which the page sets: a badge that missed
+        # a read on another device would otherwise sit over an empty page
+        # (PCORE-605). A bot has no badges.
+        render json: { groups: groups, unread_counts: (current_user.unread_counts_payload unless current_bot) }.compact
       end
 
       private

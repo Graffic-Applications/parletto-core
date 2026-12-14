@@ -3,11 +3,15 @@ import { Dialog, DialogContent } from "../ui/dialog";
 
 interface ImageDialogProps {
   imageUrl: string | null;
+  // The attachment link (an app URL), which opens outside the app too; the
+  // image itself is on the assets CDN, which only the app can read
+  downloadUrl?: string | null;
   onClose: () => void;
 }
 
 export const ImageDialog: React.FC<ImageDialogProps> = ({
   imageUrl,
+  downloadUrl,
   onClose,
 }) => {
   if (!imageUrl) return null;
@@ -27,7 +31,7 @@ export const ImageDialog: React.FC<ImageDialogProps> = ({
       >
         <div className="fixed top-4 right-4 z-20 flex items-center gap-3">
           <a
-            href={imageUrl}
+            href={downloadUrl || imageUrl}
             download
             className="text-white hover:text-gray-300 transition-colors flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-sm cursor-pointer"
             aria-label="Download image"
