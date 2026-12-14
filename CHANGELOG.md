@@ -8,19 +8,29 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-14
+
+Invitation notifications and invite links that open the apps, an organization per tab, and messages grouped by sender. Upgrading from v0.1.7 runs 1 migration, which adds one table; back up first and see [UPGRADING.md](UPGRADING.md#v017--v018). The new `APP_LINKS_*` variables are optional.
+
 ### Added
 
-- Invite links open the mobile app. On a phone with the app installed, the invitation email's `/invitations/…` link (and the `/login` and `/signup?invitation_token=…` links of emails sent before it) and shareable `/join/…` links open the app on that page instead of a browser, Gmail's in-app browser included. Without the app they still open the web page. The server serves `/.well-known/assetlinks.json` (Android App Links) and `/.well-known/apple-app-site-association` (iOS Universal Links) from the new `APP_LINKS_ANDROID_PACKAGE`, `APP_LINKS_ANDROID_CERT_SHA256` and `APP_LINKS_IOS_APP_IDS` variables; without them both are 404s and nothing changes. An Android build takes its link host from `defaultUrl` or `-PparlettoAppLinkHost`; iOS needs the Associated Domains capability. See [docs/mobile.md](docs/mobile.md#links-that-open-the-app).
+- Invite links open the mobile app. On a phone with the app installed, the invitation email's `/invitations/…` link (and the `/login` and `/signup?invitation_token=…` links of emails sent before it) and shareable `/join/…` links open the app on that page instead of a browser, Gmail's in-app browser included. Without the app they still open the web page. The server serves `/.well-known/assetlinks.json` (Android App Links) and `/.well-known/apple-app-site-association` (iOS Universal Links) from the new `APP_LINKS_ANDROID_PACKAGE`, `APP_LINKS_ANDROID_CERT_SHA256` and `APP_LINKS_IOS_APP_IDS` variables; without them both are 404s and nothing changes. An Android build takes its link host from `defaultUrl` or `-PparlettoAppLinkHost`; iOS needs the Associated Domains capability. See [docs/mobile.md](docs/mobile.md#links-that-open-the-app). ([#627](https://github.com/Graffic-Applications/parletto-core/pull/627))
 - Notifications for invitations to another organization. When someone who already has an account is invited (or the invitation is resent), a bell in the organization rail (and in the phone's top bar) shows a badge, a toast says who invited them, and their browsers and iOS/Android apps get a push, "You were invited to join Acme". The bell and the push open a new Notifications page, `/notifications`, which lists pending invitations with Accept and Decline, whichever organization is open. Declining deletes the invitation, so an owner can invite again, and the audit log records who declined. Runs 1 migration, which adds the `user_notifications` table. Invitation emails are now matched without regard to case or surrounding spaces. ([#626](https://github.com/Graffic-Applications/parletto-core/pull/626))
 
 ### Changed
 
-- After signing in on a new device, a small pop-up offers "Turn on notifications" once, in browsers and now in the iOS and Android apps too (it replaces the sidebar card). Nothing asks the browser or phone for permission until "Turn on" is tapped, which runs the same steps as Settings → Notifications; "Not now" keeps it away on that device. It isn't shown where notifications are already on, unsupported, or blocked.
+- After signing in on a new device, a small pop-up offers "Turn on notifications" once, in browsers and now in the iOS and Android apps too (it replaces the sidebar card). Nothing asks the browser or phone for permission until "Turn on" is tapped, which runs the same steps as Settings → Notifications; "Not now" keeps it away on that device. It isn't shown where notifications are already on, unsupported, or blocked. ([#635](https://github.com/Graffic-Applications/parletto-core/pull/635))
+- Consecutive messages from the same person within 5 minutes are grouped under one name and profile picture, as in Slack; the time shows when you hover a continued message. Bots, webhooks, system messages, thread roots with replies and the "New messages" divider start a new group. ([#633](https://github.com/Graffic-Applications/parletto-core/pull/633))
+- Each browser tab (and the app) keeps its own organization: a tab left in one organization keeps working there after another tab switches to a different one, instead of asking for the first organization's channels under the second and filling the log with 404s. A link to a channel of another of your organizations opens it in that organization. ([#629](https://github.com/Graffic-Applications/parletto-core/pull/629))
+- The members page's "Copy invitation link" and the message shown when no invitation email could be sent now give the `/invitations/…` link, so an invitee who already has an account isn't sent to the sign-up form. ([#634](https://github.com/Graffic-Applications/parletto-core/pull/634))
 
 ### Fixed
 
 - A message that arrives live, or a thread reply also sent to the channel, now shows the sender's profile picture right away instead of only after reopening the app. A profile picture that fails to load shows the sender's initial instead of a blank. ([#631](https://github.com/Graffic-Applications/parletto-core/pull/631))
 - The invitation email's link no longer shows the login screen to someone who is already signed in. It opens a page for that invitation: signed in with the invited email, one click joins the organization; signed in as someone else, it says which email the invitation is for; signed out, logging in comes back to the page (sign-up with the invitation joins as before). Opening `/login` while signed in now goes into the app, so invitation emails already sent work too. ([#625](https://github.com/Graffic-Applications/parletto-core/pull/625))
+- Documents posted in a channel open for its other members in the iOS and Android apps. Their links now go through the server (`/uploads/…`), which checks the session and redirects to a short-lived signed URL, so they also open in the browser sheet the apps use; before, the assets CDN answered `Unauthorized`. Members previewing a public channel can open its files too. ([#628](https://github.com/Graffic-Applications/parletto-core/pull/628))
+- Tapping a notification for a message in another organization switches to that organization and opens the message (or its thread), instead of a blank "Channel not found". For an organization you have left, it opens your home with a note. ([#630](https://github.com/Graffic-Applications/parletto-core/pull/630))
+- The Unreads badge always matches the Unreads page: reading a channel on one device or tab now clears its count on all of them. ([#632](https://github.com/Graffic-Applications/parletto-core/pull/632))
 
 ## [0.1.7] - 2026-12-13
 
@@ -557,7 +567,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...v0.1.5
