@@ -251,7 +251,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // "Bo joined #General": the open channel appends it, nothing counts it
         data.type === "system_message" ||
         // Someone joined: the Members page refetches
-        data.type === "members_changed"
+        data.type === "members_changed" ||
+        // A channel or thread was read here or on another device: its
+        // notifications close (BrowserNotificationsListener)
+        data.type === "notifications_read"
       ) {
         // Forward to all subscribers
         notifySubscribers(data);

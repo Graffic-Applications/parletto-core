@@ -29,6 +29,14 @@ export class BrowserNotifications {
   // notifications_paused broadcast
   private static pausedUntil: Date | null = null;
 
+  // The notifications this page showed that are still open, for
+  // notificationDismissal.ts to close once their message is read
+  private static open = new Set<Notification>();
+
+  static openNotifications(): Notification[] {
+    return Array.from(this.open);
+  }
+
   static setPausedUntil(value: string | Date | null | undefined): void {
     this.pausedUntil = value ? new Date(value) : null;
   }
@@ -141,6 +149,13 @@ export class BrowserNotifications {
           }
         }
       };
+
+      // One with the same tag replaced the earlier one
+      this.open.forEach((shown) => {
+        if (notification.tag && shown.tag === notification.tag) this.open.delete(shown);
+      });
+      this.open.add(notification);
+      notification.addEventListener?.("close", () => this.open.delete(notification));
 
       return notification;
     } catch (error) {
