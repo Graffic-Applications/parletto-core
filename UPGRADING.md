@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.5` or `Parletto v0.1.5+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.6` or `Parletto v0.1.6+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access or while the repository is private, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -167,6 +167,26 @@ A security release: upgrade soon if your server is reachable from the internet. 
 - **Sign-up and first-run JSON:** the `user` object in the answer to signing up (and to setting up a new server) is now just `id`, `name` and `email`; it no longer includes the password hash and two-factor columns. Only a custom client that read other fields from that response would notice.
 - **Puma 8.1.3** is a security patch release: request and error log lines escape control characters and invalid UTF-8. The image carries it; there is nothing to configure.
 
-### v0.1.5 → next release
+### v0.1.5 → v0.1.6
 
-This applies to an upgrade to `main` from v0.1.5. It has 1 new migration, applied on the first boot. It only adds two tables, `user_blocks` and `content_reports`, for blocking and reporting (see [Reporting and blocking](docs/security.md#reporting-and-blocking)), and rewrites no data, so the first boot takes no longer than usual. No configuration changes. Rolling back to v0.1.5 afterwards needs no restore: v0.1.5 ignores the two tables, and their foreign keys clean up after it in the database. Back up first anyway, as always.
+This also applies to an upgrade to `main` from v0.1.5. It has 1 new migration, applied on the first boot. It only adds two tables, `user_blocks` and `content_reports`, for blocking and reporting (see [Reporting and blocking](docs/security.md#reporting-and-blocking)), and rewrites no data, so the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work. Rolling back to v0.1.5 afterwards needs no restore: v0.1.5 ignores the two tables, and their foreign keys clean up after it in the database.
+
+Because it migrates the database, take a backup before you start it. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.6 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "CreateUserBlocksAndContentReports: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.6
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **websocket-driver 0.9.2** fixes two high-severity advisories in which a client could exhaust the server's memory over its Action Cable connection, and Rack 3.2.9 fixes two multipart parsing advisories. The image carries both; there is nothing to configure.

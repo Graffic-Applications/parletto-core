@@ -9,6 +9,8 @@ class UpgradeDocsTest < ActiveSupport::TestCase
   V012_NEWEST_MIGRATION = "20261022090654"
   # The newest migration in v0.1.3
   V013_NEWEST_MIGRATION = "20261124150000"
+  # The newest migration in v0.1.6
+  V016_NEWEST_MIGRATION = "20261213120000"
 
   test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.3" do
     count = migration_versions.count { |version| version > V012_NEWEST_MIGRATION && version <= V013_NEWEST_MIGRATION }
@@ -32,15 +34,15 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.4 runs no migrations"
   end
 
-  # v0.1.4 and v0.1.5 have none, so every migration after v0.1.3's is the
-  # next release's
-  test "the v0.1.5 -> next migration count in UPGRADING.md matches main" do
-    count = migration_versions.count { |version| version > V013_NEWEST_MIGRATION }
+  # v0.1.4 and v0.1.5 have none, so v0.1.6's are the ones after v0.1.3's
+  test "the v0.1.5 -> v0.1.6 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.6" do
+    count = migration_versions.count { |version| version > V013_NEWEST_MIGRATION && version <= V016_NEWEST_MIGRATION }
 
-    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.5 → next release\n\n.*$/]
-    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.5 → next release note"
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.5 → v0\.1\.6\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.5 → v0.1.6 note"
     noun = count == 1 ? "migration" : "migrations"
     assert_includes upgrading, "It has #{count} new #{noun}"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.5 runs #{count} #{noun}"
   end
 
   private
