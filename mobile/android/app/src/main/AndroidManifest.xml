@@ -24,6 +24,31 @@
 
         </activity>
 
+        <!-- Invite links open the app (Android App Links, PCORE-598): the
+             invitation email's /login and /signup, and /join/ share links,
+             on the server's host (app/build.gradle sets it; off without one).
+             The same paths as AppLinksController::PATHS. MainActivity opens
+             the link. Android checks /.well-known/assetlinks.json on the host
+             (autoVerify); unverified, the links open in the browser. -->
+        <activity-alias
+            android:name=".AppLinks"
+            android:targetActivity=".MainActivity"
+            android:enabled="${appLinksEnabled}"
+            android:exported="true">
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appLinkHost}" />
+                <data android:path="/login" />
+                <data android:path="/signup" />
+                <data android:pathPrefix="/join/" />
+            </intent-filter>
+
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

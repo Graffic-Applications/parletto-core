@@ -35,8 +35,24 @@ if (releaseSigning) {
     }
 }
 
+// The host whose invite links open the app (Android App Links, PCORE-598):
+// -PparlettoAppLinkHost=chat.example.com, else the host of
+// plugins.ParlettoServer.defaultUrl in capacitor.config.json (a hosted build's
+// server), else none and the intent filter is off. The server must serve
+// /.well-known/assetlinks.json for this app (docs/mobile.md).
+def appLinkHost = project.findProperty("parlettoAppLinkHost")
+if (appLinkHost == null) {
+    def capacitorConfig = rootProject.file('../capacitor.config.json')
+    def defaultUrl = capacitorConfig.exists() ? new groovy.json.JsonSlurper().parse(capacitorConfig)?.plugins?.ParlettoServer?.defaultUrl : null
+    appLinkHost = defaultUrl ? new URI(defaultUrl.trim()).host : null
+}
+appLinkHost = appLinkHost?.trim() ?: ""
+
 android {
     namespace = "com.parletto.app"
+    buildFeatures {
+        buildConfig = true
+    }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId project.findProperty("parlettoAppId") ?: "com.parletto.app"
@@ -47,6 +63,13 @@ android {
         versionCode((project.findProperty("parlettoVersionCode") ?: "1") as int)
         versionName project.findProperty("parlettoVersionName") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // AndroidManifest.xml's AppLinks alias; a placeholder host when off,
+        // since the intent filter needs one
+        manifestPlaceholders = [
+            appLinksEnabled: appLinkHost ? "true" : "false",
+            appLinkHost: appLinkHost ?: "app-links.invalid",
+        ]
+        buildConfigField "String", "APP_LINK_HOST", "\"${appLinkHost}\""
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61

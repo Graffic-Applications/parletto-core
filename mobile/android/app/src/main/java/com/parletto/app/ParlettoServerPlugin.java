@@ -66,8 +66,7 @@ public class ParlettoServerPlugin extends Plugin {
                 Uri failed = url.getQueryParameter("url") == null ? null : Uri.parse(url.getQueryParameter("url"));
                 String server = ServerSettings.origin(getBridge().getServerUrl());
                 if (failed != null && server != null && server.equals(ServerSettings.origin(failed.toString()))) {
-                    String path = failed.getEncodedPath() == null ? "/" : failed.getEncodedPath();
-                    ServerSettings.retryPath = failed.getEncodedQuery() == null ? path : path + "?" + failed.getEncodedQuery();
+                    ServerSettings.startPath = ServerSettings.pathAndQuery(failed);
                 }
                 break;
             default:
