@@ -43,6 +43,7 @@ import {
   UNREAD_LOAD_CAP,
 } from "../../lib/utils/unreadDivider";
 import { findLastEditableMessage } from "../../lib/utils/editLastMessage";
+import { groupMessages } from "../../lib/utils/messageGrouping";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
@@ -757,6 +758,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       );
     }
 
+    // Worked out over the whole list on each render, so a live message
+    // joins the group above it and a prepended page the group below it
+    const grouping = groupMessages(messages, {
+      breakBeforeId: unreadDivider?.messageId,
+    });
+
     return (
       <>
         <div
@@ -778,7 +785,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           )}
           {!hasMore && intro}
           <div>
-            {messages.map((message) => (
+            {messages.map((message, i) => (
               <Fragment key={message.id}>
                 {unreadDivider?.messageId === message.id && (
                   <UnreadDividerLine
@@ -791,6 +798,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                   message={message}
                   currentUserId={currentUserId}
                   isOrganizationOwner={isOrganizationOwner}
+                  isContinuation={grouping[i].isContinuation}
+                  hasContinuation={grouping[i].hasContinuation}
                   onViewThread={handleViewThread}
                   onImageClick={(url, downloadUrl) =>
                     setSelectedImage({ url, downloadUrl })

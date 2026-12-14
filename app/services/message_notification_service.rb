@@ -155,9 +155,11 @@ class MessageNotificationService
     @shared_json.merge(thread_participation_muted: thread_mutes[user.id])
   end
 
+  # With the sender's photo_url, as the REST JSON has it: it is the same
+  # URL for every recipient, so the shared payload still builds once
   def present_for(user)
     MessagePresenter.present(message, organization: organization, viewer: user,
-      include_deleted: false, include_reactions: false, include_photo_url: false,
+      include_deleted: false, include_reactions: false,
       **thread_mute_options(user))
   end
 

@@ -56,6 +56,9 @@ interface MessageContextMenuProps {
   onViewThread?: (messageId: number) => Promise<void>;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   onMarkUnread?: (messageId: number) => void;
+  // "corner": over the top right of the message, for one grouped under
+  // the message before it, which has no header time to sit beside
+  placement?: "after-time" | "corner";
 }
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂"];
@@ -71,6 +74,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onViewThread,
   onThreadMuteChange,
   onMarkUnread,
+  placement = "after-time",
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   // The organization's own emoji, in a "Custom" group
@@ -337,7 +341,11 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   return (
     // Shown on hover, while a keyboard user is in it, and while its menu is open
     <span
-      className={`hidden sm:flex ml-[50px] absolute left-full top-1/2 -translate-y-1/2 pointer-events-none group-hover:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
+      className={`hidden sm:flex absolute ${
+        placement === "corner"
+          ? "right-4 top-0 -translate-y-1/2"
+          : "ml-[50px] left-full top-1/2 -translate-y-1/2"
+      } pointer-events-none group-hover:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
         menuOpen ? "opacity-100" : "opacity-0"
       }`}
     >

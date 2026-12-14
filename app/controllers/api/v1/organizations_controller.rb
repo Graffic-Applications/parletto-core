@@ -133,7 +133,7 @@ module Api
 
         if invitation.save
           record_invitation_event(invitation)
-          email_sent = deliver_invitation_email(invitation)
+          email_sent = deliver_invitation(invitation)
           render json: {
             success: true,
             email_sent: email_sent,
@@ -195,7 +195,7 @@ module Api
         invitation = @organization.organization_invitations.find(params[:invitation_id])
 
         if invitation.resend!
-          email_sent = deliver_invitation_email(invitation)
+          email_sent = deliver_invitation(invitation)
           render json: {
             success: true,
             email_sent: email_sent,

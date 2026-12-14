@@ -51,6 +51,7 @@ class AuditEvent < ApplicationRecord
     message_deleted_by_owner
     channel_unarchived
     member_invitation_rescinded
+    member_invitation_declined
     organization_renamed
     organization_icon_changed
     channel_updated
@@ -59,7 +60,7 @@ class AuditEvent < ApplicationRecord
   # The audit log's "Kind" filter. Every action belongs to exactly
   # one kind; a model test checks that together they cover ACTIONS.
   KINDS = {
-    "membership" => %w[member_invited member_joined member_left member_removed member_role_changed join_link_created join_link_revoked member_invitation_rescinded].freeze,
+    "membership" => %w[member_invited member_joined member_left member_removed member_role_changed join_link_created join_link_revoked member_invitation_rescinded member_invitation_declined].freeze,
     "channels" => %w[channel_created channel_archived channel_deleted channel_member_added channel_member_removed message_deleted_by_owner channel_unarchived channel_updated].freeze,
     "security" => %w[two_factor_required two_factor_requirement_removed two_factor_enabled two_factor_disabled password_changed].freeze,
     "integrations" => %w[bot_created bot_revoked outgoing_webhook_created outgoing_webhook_deleted incoming_webhook_created incoming_webhook_deleted].freeze,
