@@ -27,6 +27,12 @@ class CrossOrganizationNotificationTest < ApplicationSystemTestCase
     @root = post(@news, "Roadmap thread", user: @user)
     # The user's last organization is the home one, where the page opens
     @user.update_column(:last_organization_id, @home.id)
+    # Switching to the other organization would reopen this one (PCORE-619);
+    # a notification opens its own channel instead
+    @organization = @other
+    @random = create_channel("random")
+    ChannelMembership.find_or_create_by!(user: @user, channel: @random)
+    OrganizationMembership.find_by!(user: @user, organization: @other).update_column(:last_channel_id, @random.id)
   end
 
   def teardown

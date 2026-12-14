@@ -22,6 +22,20 @@ interface OrganizationsSidebarProps {
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
 
+// Switching from a channel, DM, thread or the home page opens the
+// conversation last opened in the other organization. Pages of the whole
+// organization (mentions, saved, settings…) open the same page there.
+const opensLastChannel = (path: string) => {
+  const rest = path.replace(/^\/organizations\/\d+/, "");
+  return (
+    rest === "" ||
+    rest === "/" ||
+    rest === "/home" ||
+    rest.startsWith("/channels/") ||
+    rest.startsWith("/dms/")
+  );
+};
+
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
   welcomeMessage,
@@ -98,13 +112,17 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
     }
 
     try {
-      await switchOrganization(orgId);
+      const lastChannelId = await switchOrganization(orgId);
 
       // Preserve current route path when switching organizations
       const currentPath = location.pathname;
       let newPath: string;
 
-      if (currentPath.startsWith("/organizations/")) {
+      if (lastChannelId && opensLastChannel(currentPath)) {
+        // From a conversation or the home page: the channel or DM last
+        // opened in that organization (PCORE-619)
+        newPath = `/organizations/${orgId}/channels/${lastChannelId}`;
+      } else if (currentPath.startsWith("/organizations/")) {
         // Replace organization ID in path
         newPath = currentPath.replace(
           /^\/organizations\/\d+/,

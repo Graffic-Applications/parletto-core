@@ -49,11 +49,14 @@ export const organizationsService = {
   markAllRead: (id: number) =>
     api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
 
-  // Pages of another organization wait for this (OrganizationRouteGuard)
+  // Pages of another organization wait for this (OrganizationRouteGuard).
+  // last_channel_id is the channel or DM the user last opened there, which
+  // the switcher opens (PCORE-619); null when there is none any more.
   switch: async (id: number) => {
     const response = await api.patch<{
       success: true;
       organization: Organization;
+      last_channel_id: number | null;
     }>(`/api/v1/organizations/${id}/switch`);
     switchedOrganizationId = id;
     return response;
