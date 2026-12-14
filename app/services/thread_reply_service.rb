@@ -250,7 +250,7 @@ class ThreadReplyService
 
   def present_for(user)
     MessagePresenter.present(@message, organization: @organization, viewer: user,
-      include_deleted: false, include_reactions: false, include_photo_url: false)
+      include_deleted: false, include_reactions: false)
   end
 
   def mentioned_user_ids

@@ -1,4 +1,5 @@
 import api from "../api";
+import type { NotificationData } from "../../contexts/NotificationsContext";
 
 export interface UnreadMessage {
   id: number;
@@ -24,7 +25,13 @@ export interface UnreadGroup {
   messages: UnreadMessage[];
 }
 
+export interface UnreadsResponse {
+  groups: UnreadGroup[];
+  // The badges as of this list, an "unread_counts" cable payload
+  unread_counts?: NotificationData;
+}
+
 export const unreadsService = {
   // Starred first, then the newest message first
-  list: () => api.get<{ groups: UnreadGroup[] }>("/api/v1/unreads"),
+  list: () => api.get<UnreadsResponse>("/api/v1/unreads"),
 };

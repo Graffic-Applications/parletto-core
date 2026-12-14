@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { BrowserNotifications } from "../utils/browserNotifications";
+import { messagePath } from "../utils/messageLinks";
 import {
   NotificationData,
   useNotificationSubscription,
@@ -20,6 +21,24 @@ const mentionTag = (data: NotificationData, fallback: string): string =>
   data.channel_kind !== "dm" && data.message_id
     ? `mention-${data.message_id}`
     : fallback;
+
+/**
+ * What a click opens: the message link, with its organization, as the Web
+ * Push for the message has it (WebPushJob#url_for). The notification may be
+ * for another organization than the page's, and a bare /channels/:id would
+ * open in the page's (PCORE-603).
+ */
+const clickData = (data: NotificationData, rootMessageId?: number) =>
+  data.organization_id && data.channel_id && data.message_id
+    ? {
+        url: messagePath(
+          data.organization_id,
+          data.channel_id,
+          data.message_id,
+          rootMessageId
+        ),
+      }
+    : { channelId: data.channel_id, rootMessageId };
 
 /**
  * Hook to handle browser notifications for WebSocket notifications.
@@ -101,9 +120,7 @@ export const useBrowserNotifications = () => {
       BrowserNotifications.showNotification(title, {
         body: body,
         tag: `channel-${data.channel_id}`, // Replace notifications for same channel
-        data: {
-          channelId: data.channel_id,
-        },
+        data: clickData(data),
       });
     },
     [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
@@ -125,9 +142,7 @@ export const useBrowserNotifications = () => {
       BrowserNotifications.showNotification(title, {
         body: body,
         tag: mentionTag(data, `channel-${data.channel_id}`),
-        data: {
-          channelId: data.channel_id,
-        },
+        data: clickData(data),
       });
     },
     [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
@@ -155,10 +170,7 @@ export const useBrowserNotifications = () => {
       BrowserNotifications.showNotification(title, {
         body: body,
         tag, // Replace notifications for same thread, unless a mention
-        data: {
-          channelId: data.channel_id,
-          rootMessageId: data.root_message_id,
-        },
+        data: clickData(data, data.root_message_id),
       });
     },
     [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]

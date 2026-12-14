@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { organizationsService } from "../lib/services/organizations";
+import { toast } from "sonner";
+import {
+  lastSwitchedOrganizationId,
+  organizationsService,
+} from "../lib/services/organizations";
 import { pickDefaultOrganization } from "../lib/utils/defaultOrganization";
 import { LoadingSpinner } from "./ui";
 
@@ -17,7 +21,22 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   const location = useLocation();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [isValid, setIsValid] = useState(false);
+  // The organization that was checked and switched to. A page of another
+  // one (a tapped notification navigates straight there) waits for the
+  // check, so it is never drawn from the old organization's sidebar or
+  // ends on "Channel not found" (PCORE-603), and one the user has left
+  // says so. Its requests then send the URL's organization
+  // (tabOrganization.ts). The switcher switches before navigating, so its
+  // pages show at once.
+  const [validOrganizationId, setValidOrganizationId] = useState<number | null>(
+    null
+  );
+  const urlOrganizationId = organizationId ? parseInt(organizationId, 10) : null;
+  const isValid =
+    urlOrganizationId !== null &&
+    (validOrganizationId === urlOrganizationId ||
+      (validOrganizationId !== null &&
+        lastSwitchedOrganizationId() === urlOrganizationId));
 
   useEffect(() => {
     const validateOrganization = async () => {
@@ -47,22 +66,24 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
           if (org) {
             // Switch backend session to this organization
             await organizationsService.switch(orgId);
-            setIsValid(true);
+            setValidOrganizationId(orgId);
             setLoading(false);
             return;
           } else {
-            // Invalid organization ID, redirect to the current (or first) organization
+            // Not one of theirs (any more): its channels and messages
+            // mean nothing in another organization, so open the current
+            // (or first) one's home and say why
             const defaultOrg = pickDefaultOrganization(
               organizations,
               currentOrganizationId
             )!;
-            const currentPath = location.pathname;
-            // Replace organizationId in path with valid one
-            const newPath = currentPath.replace(
-              `/organizations/${organizationId}`,
-              `/organizations/${defaultOrg.id}`
-            );
-            navigate(newPath, { replace: true });
+            toast.error("You're no longer a member of that organization.", {
+              id: "organization-not-a-member",
+            });
+            if (defaultOrg.id !== currentOrganizationId) {
+              await organizationsService.switch(defaultOrg.id);
+            }
+            navigate(`/organizations/${defaultOrg.id}`, { replace: true });
             return;
           }
         } else {
