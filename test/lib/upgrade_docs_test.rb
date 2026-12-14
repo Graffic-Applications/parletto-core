@@ -13,6 +13,8 @@ class UpgradeDocsTest < ActiveSupport::TestCase
   V016_NEWEST_MIGRATION = "20261213120000"
   # The newest migration in v0.1.8
   V018_NEWEST_MIGRATION = "20261214120000"
+  # The newest migration in v0.1.9
+  V019_NEWEST_MIGRATION = "20261214150000"
 
   test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.3" do
     count = migration_versions.count { |version| version > V012_NEWEST_MIGRATION && version <= V013_NEWEST_MIGRATION }
@@ -63,6 +65,16 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     noun = count == 1 ? "migration" : "migrations"
     assert_includes upgrading, "It has #{count} new #{noun}"
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.7 runs #{count} #{noun}"
+  end
+
+  test "the v0.1.8 -> v0.1.9 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.9" do
+    count = migration_versions.count { |version| version > V018_NEWEST_MIGRATION && version <= V019_NEWEST_MIGRATION }
+
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.8 → v0\.1\.9\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.8 → v0.1.9 note"
+    noun = count == 1 ? "migration" : "migrations"
+    assert_includes upgrading, "It has #{count} new #{noun}"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.8 runs #{count} #{noun}"
   end
 
   private
