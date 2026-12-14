@@ -14,9 +14,13 @@ class MessageGroupingTest < ApplicationSystemTestCase
     @channel = create_channel("grouping-room")
     [ @user, @other ].each { |user| user.ensure_membership_in(@channel) }
 
-    @earlier = Message.create!(user: @other, channel: @channel, content: "<div>An hour ago</div>", created_at: 1.hour.ago)
-    @first = Message.create!(user: @other, channel: @channel, content: "<div>First thought</div>", created_at: 2.minutes.ago)
-    @second = Message.create!(user: @other, channel: @channel, content: "<div>Second thought</div>", created_at: 1.minute.ago)
+    # Grouping breaks at the browser's local midnight. Every real timezone's
+    # midnight falls on a UTC quarter hour, so minutes :10 to :12 UTC are on
+    # one local day wherever the browser runs, at any time of day.
+    @base = (1.hour.ago).utc.change(min: 10)
+    @earlier = Message.create!(user: @other, channel: @channel, content: "<div>An hour ago</div>", created_at: @base - 1.hour)
+    @first = Message.create!(user: @other, channel: @channel, content: "<div>First thought</div>", created_at: @base)
+    @second = Message.create!(user: @other, channel: @channel, content: "<div>Second thought</div>", created_at: @base + 1.minute)
     @user.channel_memberships.find_by!(channel: @channel).update!(last_read_at: Time.current)
 
     log_in_as(@user)
@@ -52,8 +56,10 @@ class MessageGroupingTest < ApplicationSystemTestCase
   end
 
   test "a message that arrives live joins the group above it" do
-    live = MessageCreationService.create(params: { content: "<div>Third thought</div>" },
-      user: @other, channel: @channel, organization: @organization)
+    live = travel_to(@base + 2.minutes) do
+      MessageCreationService.create(params: { content: "<div>Third thought</div>" },
+        user: @other, channel: @channel, organization: @organization)
+    end
 
     within("#messages [data-message-id='#{live.id}']") do
       assert_text "Third thought"

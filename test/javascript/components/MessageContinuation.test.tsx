@@ -32,6 +32,9 @@ jest.mock("../../../app/javascript/react/components/messages/MessageBottomSheet"
   MessageBottomSheet: () => null,
 }));
 
+// Local times with the clock pinned to the same day, so "today at 3:07 PM"
+// holds in any timezone and at any hour the suite runs
+const NOW = new Date(2026, 11, 13, 18, 0);
 const createdAt = new Date(2026, 11, 13, 15, 7).toISOString();
 const message = (extra: Partial<MessageType> = {}): MessageType =>
   ({
@@ -60,6 +63,26 @@ describe("a continuation message", () => {
   const article = () => container.querySelector("article")!;
 
   beforeEach(() => {
+    // Only Date is faked; React and the effects keep real timers
+    jest.useFakeTimers({
+      now: NOW,
+      doNotFake: [
+        "hrtime",
+        "nextTick",
+        "performance",
+        "queueMicrotask",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "requestIdleCallback",
+        "cancelIdleCallback",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -68,6 +91,7 @@ describe("a continuation message", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    jest.useRealTimers();
   });
 
   it("shows the avatar, name and time on the first message of a group", () => {
