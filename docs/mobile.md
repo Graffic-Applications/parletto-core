@@ -87,8 +87,9 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
 PCORE-598. On a phone with the app installed, tapping an invite link in an
 email (Gmail included) opens the app on that page instead of a browser.
 Without the app, the link opens the web page as before. The links are the
-invitation email's `/login` (existing users) and `/signup?invitation_token=…`
-(new users), and shareable `/join/<token>` links. The list is
+invitation email's `/invitations/<token>` (and the `/login` and
+`/signup?invitation_token=…` links of emails sent before PCORE-596), and
+shareable `/join/<token>` links. The list is
 `AppLinksController::PATHS` and the Android intent filter in
 `AndroidManifest.xml`; a test keeps the two the same. Other links to the
 server still open in the browser.

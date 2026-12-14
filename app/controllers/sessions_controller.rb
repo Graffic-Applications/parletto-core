@@ -11,6 +11,10 @@ class SessionsController < ApplicationController
     # A fresh instance has nobody to log in as, so start at sign-up.
     return redirect_to signup_path if User.none?
 
+    # Already signed in, say from an older invitation email's "Log in" link:
+    # go where logging in would have gone, the invitations if any are pending
+    return redirect_to after_authentication_url if authenticated?
+
     # The web app sends a device signed out elsewhere here, and one whose
     # session expired after 30 idle days. Redirect so a reload doesn't
     # repeat the notice.

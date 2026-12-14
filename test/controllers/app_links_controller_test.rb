@@ -63,7 +63,7 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
       "applinks" => {
         "details" => [ {
           "appIDs" => [ "ABCDE12345.com.parletto.app", "ABCDE12345.org.example.chat" ],
-          "components" => [ { "/" => "/login" }, { "/" => "/signup" }, { "/" => "/join/*" } ]
+          "components" => [ { "/" => "/invitations/*" }, { "/" => "/login" }, { "/" => "/signup" }, { "/" => "/join/*" } ]
         } ]
       }
     }, JSON.parse(response.body))
@@ -82,6 +82,8 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
   test "the invitation email links to paths the apps open" do
     paths = AppLinksController::PATHS.map { |path| path.delete_suffix("*") }
 
+    assert invitation_path("token").start_with?("/invitations/")
+    assert_includes paths, "/invitations/"
     assert_includes paths, login_path
     assert_includes paths, signup_path
     assert join_link_path("token").start_with?("/join/")

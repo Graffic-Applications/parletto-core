@@ -14,9 +14,9 @@
 # mobile/android/app/src/main/AndroidManifest.xml; keep the two the same.
 # See docs/mobile.md#links-that-open-the-app.
 class AppLinksController < ActionController::Base
-  # The invitation email's links (sign in, or sign up with the invitation)
-  # and shareable invite links
-  PATHS = [ "/login", "/signup", "/join/*" ].freeze
+  # The invitation email's link, the links of emails sent before it
+  # (sign in, or sign up with the invitation) and shareable invite links
+  PATHS = [ "/invitations/*", "/login", "/signup", "/join/*" ].freeze
 
   def assetlinks
     package = ENV["APP_LINKS_ANDROID_PACKAGE"].to_s.strip

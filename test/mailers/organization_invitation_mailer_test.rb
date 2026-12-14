@@ -26,7 +26,7 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     assert_equal "You're invited to join #{@organization.name} on Parletto", email.subject
   end
 
-  test "should include login URL if user exists" do
+  test "links an existing account to the invitation page" do
     existing_user = User.create!(
       name: "Existing User",
       email: "invited@example.com",
@@ -43,10 +43,11 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     text_body = email.text_part ? email.text_part.body.to_s : ""
     combined_body = html_body + text_body
 
-    assert_includes combined_body, login_url
+    assert_includes combined_body, invitation_url(@invitation.token)
+    assert_not_includes combined_body, login_url
   end
 
-  test "should include signup URL with the invitation token if user does not exist" do
+  test "links a new invitee to the invitation page too" do
     email = OrganizationInvitationMailer.invitation_email(@invitation)
     email.deliver_now
 
@@ -55,8 +56,8 @@ class OrganizationInvitationMailerTest < ActionMailer::TestCase
     text_body = email.text_part ? email.text_part.body.to_s : ""
     combined_body = html_body + text_body
 
-    # The token lets the invitee sign up when PARLETTO_SIGNUP=invite_only
-    assert_includes combined_body, signup_url(invitation_token: @invitation.token)
+    # The page offers sign-up with the token (PARLETTO_SIGNUP=invite_only)
+    assert_includes combined_body, invitation_url(@invitation.token)
   end
 
   test "says when the invitation expires, with the time zone" do
