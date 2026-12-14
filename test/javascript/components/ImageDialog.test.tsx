@@ -63,6 +63,31 @@ describe("ImageDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("downloads the image itself when there is no attachment link", () => {
+    const link = content().querySelector('a[aria-label="Download image"]')!;
+
+    expect(link.getAttribute("href")).toBe("/photo.jpg");
+  });
+
+  // PCORE-608: the image is on the assets CDN, which a Custom Tab can't read
+  it("downloads through the attachment link when there is one", () => {
+    act(() => {
+      root.render(
+        <ImageDialog
+          imageUrl="https://assets.example.com/organizations/1/files/a.png"
+          downloadUrl="/uploads/organizations/1/files/a.png"
+          onClose={onClose}
+        />,
+      );
+    });
+
+    const link = content().querySelector('a[aria-label="Download image"]')!;
+    expect(link.getAttribute("href")).toBe("/uploads/organizations/1/files/a.png");
+    expect(content().querySelector("img")!.getAttribute("src")).toBe(
+      "https://assets.example.com/organizations/1/files/a.png",
+    );
+  });
+
   it("fills the viewport instead of the default centered max-w-lg box", () => {
     const classes = content().className.split(/\s+/);
 
