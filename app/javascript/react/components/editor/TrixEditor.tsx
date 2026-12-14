@@ -18,6 +18,7 @@ import {
   mentionOptionId,
 } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
+import { AttachMenu, prefersAttachMenu } from "./AttachMenu";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import {
@@ -148,6 +149,55 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     disabled,
   });
+
+  // On touch devices the attach button opens a menu (Photos & videos,
+  // Camera, File) instead of Trix's plain file dialog, which on Android is
+  // the Files app. Trix opens its dialog on mousedown, so that is stopped too.
+  const [attachMenuOpen, setAttachMenuOpen] = React.useState(false);
+  const [attachButton, setAttachButton] = React.useState<HTMLElement | null>(
+    null
+  );
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container || disabled) return;
+    const attachButtonOf = (event: Event) =>
+      prefersAttachMenu()
+        ? (event.target as Element | null)?.closest?.<HTMLElement>(
+            ".trix-button--icon-attach"
+          )
+        : null;
+    const handleMouseDown = (event: Event) => {
+      if (!attachButtonOf(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const handleClick = (event: Event) => {
+      const button = attachButtonOf(event);
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setAttachButton(button);
+      setAttachMenuOpen((open) => !open);
+    };
+    container.addEventListener("mousedown", handleMouseDown, true);
+    container.addEventListener("click", handleClick, true);
+    return () => {
+      container.removeEventListener("mousedown", handleMouseDown, true);
+      container.removeEventListener("click", handleClick, true);
+    };
+  }, [disabled]);
+  React.useEffect(() => {
+    if (!attachButton) return;
+    attachButton.setAttribute("aria-haspopup", "menu");
+    attachButton.setAttribute("aria-expanded", String(attachMenuOpen));
+  }, [attachButton, attachMenuOpen]);
+  const insertPickedFiles = React.useCallback(
+    (files: File[]) => {
+      const editor = (editorRef.current as TrixEditorElement | null)?.editor;
+      editor?.insertFiles?.(files);
+    },
+    [editorRef]
+  );
 
   // Block sending while an upload is in flight: the submit path re-checks the
   // editor (see hasPendingAttachments); this keeps the send button in sync.
@@ -294,6 +344,13 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       {actionsSlot &&
         toolbarActions &&
         createPortal(toolbarActions, actionsSlot)}
+
+      <AttachMenu
+        anchor={attachButton}
+        open={attachMenuOpen}
+        onOpenChange={setAttachMenuOpen}
+        onPick={insertPickedFiles}
+      />
 
       <UploadProgress
         isVisible={uploadState.isUploading || hasPendingUploads}

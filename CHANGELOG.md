@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker.
+
 ## [0.1.9] - 2026-12-14
 
 Switching organizations reopens your last channel there, notifications close once their message is read, Gboard GIFs and stickers in the Android app, and timestamps with the year. Upgrading from v0.1.8 runs 1 migration, which adds one column; back up first and see [UPGRADING.md](UPGRADING.md#v018--v019). If you build the Android app yourself, rebuild it.
