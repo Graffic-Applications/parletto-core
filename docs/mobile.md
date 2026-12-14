@@ -423,7 +423,8 @@ Android 16 emulator (Pixel 9 Pro), a debug build with
   `pm get-app-links` lists the domain.
 - Connected to `http://10.0.2.2:3000`, a cold start with
   `/signup?invitation_token=…` (sent with `am start -n …/.MainActivity`,
-  since the filter takes https only) opens the invite's sign-up form; the
+  since the filter takes https only) opens the invite's sign-up form, and
+  one with `/invitations/<token>` the invitation page (PCORE-596); the
   running app sent a `/join/<token>` link loads the join page in the web view.
 - With no server, the domain enabled for the app
   (`pm set-app-links-user-selection`), an implicit
