@@ -29,6 +29,7 @@ class NotificationInboxTest < ApplicationSystemTestCase
 
     assert_current_path "/notifications"
     assert_text "Olive Owner invited you to join Acme"
+    assert_no_selector "[data-sonner-toast]" # the inbox answers the toast
     assert_selector "[data-inbox-new]" # unread when the inbox opened
     click_button "Accept"
 

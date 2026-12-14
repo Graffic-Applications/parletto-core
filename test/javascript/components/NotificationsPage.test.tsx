@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { NotificationsPage } from "../../../app/javascript/react/components/pages/NotificationsPage";
 import {
   inboxService,
@@ -14,7 +15,11 @@ import {
 } from "../../../app/javascript/react/lib/services/inbox";
 
 jest.mock("sonner", () => ({
-  toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() }),
+  toast: Object.assign(jest.fn(), {
+    success: jest.fn(),
+    error: jest.fn(),
+    dismiss: jest.fn(),
+  }),
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/inbox", () => ({
@@ -107,6 +112,8 @@ describe("NotificationsPage", () => {
     expect(service.markRead).toHaveBeenCalledTimes(1);
     expect(row(1)?.querySelector("[data-inbox-new]")).not.toBeNull();
     expect(row(2)?.querySelector("[data-inbox-new]")).toBeNull();
+    // The toasts for them close
+    expect(toast.dismiss).toHaveBeenCalledWith("invitation-10");
   });
 
   it("shows an empty state and reads nothing when there are no notifications", async () => {

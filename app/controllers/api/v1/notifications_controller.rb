@@ -22,9 +22,10 @@ module Api
       end
 
       # Opening the inbox reads everything in it; the bell's badge clears
-      # in the user's other tabs too
+      # in the user's other tabs too. updated_at stays when it arrived, the
+      # list's order.
       def read
-        updated = UserNotification.listed(current_user).unread.update_all(read_at: Time.current, updated_at: Time.current)
+        updated = UserNotification.listed(current_user).unread.update_all(read_at: Time.current)
         UserNotification.broadcast_changed(current_user) if updated.positive?
         render json: { unread_count: 0 }
       end

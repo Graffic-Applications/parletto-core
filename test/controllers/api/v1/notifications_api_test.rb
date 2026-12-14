@@ -42,13 +42,15 @@ class Api::V1::NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @notification.id ], response.parsed_body["notifications"].map { |n| n["id"] }
   end
 
-  test "reading clears the badge and tells the user's other tabs" do
+  test "reading clears the badge and tells the user's other tabs, keeping the order" do
+    arrived_at = @notification.updated_at
     assert_broadcasts(NotificationsChannel.broadcasting_for(@invitee), 1) do
       post api_v1_notifications_read_path, as: :json
     end
 
     assert_response :success
     assert @notification.reload.read?
+    assert_equal arrived_at, @notification.updated_at
     get api_v1_notifications_path, as: :json
     assert_equal [ 0, true ], [ response.parsed_body["unread_count"], response.parsed_body["notifications"].sole["read"] ]
   end

@@ -72,6 +72,17 @@ class UserNotificationTest < ActiveSupport::TestCase
     assert_equal 1, UserNotification.unread_count(@invitee)
   end
 
+  test "listed is newest first, and a resend moves an invitation back to the top" do
+    first = UserNotification.notify_invitation(invite(@invitee.email))
+    second = UserNotification.notify_invitation(invite(@invitee.email, organization: other_organization("Second Org")))
+    assert_equal [ second, first ], UserNotification.listed(@invitee).to_a
+
+    travel 1.minute do
+      UserNotification.notify_invitation(first.organization_invitation)
+    end
+    assert_equal [ first, second ], UserNotification.listed(@invitee).to_a
+  end
+
   test "listed leaves out answered, expired, rescinded and other people's invitations, and organizations already joined" do
     accepted = UserNotification.notify_invitation(invite(@invitee.email, organization: other_organization("Accepted Org")))
     expired = UserNotification.notify_invitation(invite(@invitee.email, organization: other_organization("Expired Org")))

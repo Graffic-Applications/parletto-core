@@ -24,6 +24,13 @@ export const NotificationsPage: React.FC = () => {
   const [busyId, setBusyId] = useState<number | null>(null);
   const markingRef = useRef(false);
 
+  // The toasts InboxNotifier showed for them are answered here
+  useEffect(() => {
+    notifications.forEach((n) =>
+      toast.dismiss(`invitation-${n.invitation.id}`),
+    );
+  }, [notifications]);
+
   // Read everything listed, once per batch of unread ones
   useEffect(() => {
     if (unreadCount === 0 || markingRef.current) return;
