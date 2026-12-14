@@ -61,7 +61,13 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   session cookie. A server 404/422 shows the server's page; a network
   failure or a 5xx shows the bundled error page. `CAMERA` is declared so
   the file chooser can offer a photo, `ACCESS_NETWORK_STATE` so the web
-  view's `navigator.onLine` follows the network.
+  view's `navigator.onLine` follows the network. The composer's attach menu
+  (PCORE-618) needs no plugin: Photos & videos is an input with
+  `accept="image/*,video/*"`, which the web view hands to the Android Photo
+  Picker, and Camera an input with `capture`. Capacitor opens the camera
+  only if it can see a camera app, so the manifest's `<queries>` declares
+  `IMAGE_CAPTURE` and `VIDEO_CAPTURE`; without them Android 11+ hides it
+  and Camera falls back to the photo picker.
 - Android: GIFs, stickers, Emoji Kitchen images and the clipboard "Image"
   chip from Gboard (or any keyboard that inserts images) go into the
   composer (PCORE-614). A plain WebView tells the keyboard it takes no

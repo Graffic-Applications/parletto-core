@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - GIFs, stickers and Emoji Kitchen images from the Gboard keyboard go into messages and thread replies in the Android app, along with images from Gboard's clipboard strip. They upload and send like an attached file, and a GIF keeps animating. Before, Gboard said the app "doesn't support image insertion here". In any browser, pasting an image file, or HTML holding only an image (for example one copied from a web page), attaches the image instead of linking to the other site. Text from the keyboard (voice typing, autocorrect, suggestions) is inserted as before. Chrome on Android doesn't pass keyboard images to web pages yet; the composer takes them once it does. The Android app needs a new build.
+- A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker.
 
 ## [0.1.8] - 2026-12-14
 
