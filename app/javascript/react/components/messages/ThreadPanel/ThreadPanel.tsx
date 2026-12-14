@@ -30,6 +30,15 @@ import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 const newestReplyId = (replies: Message[], rootId: number) =>
   replies.reduce((max, reply) => Math.max(max, reply.id), rootId);
 
+// How far from the end the replies still count as read to the newest, so a
+// reply from someone else is scrolled into view. Further up, you are reading
+// older replies and stay where you are.
+const NEAR_BOTTOM_PX = 120;
+
+const isNearBottom = (container: HTMLElement) =>
+  container.scrollHeight - container.scrollTop - container.clientHeight <=
+  NEAR_BOTTOM_PX;
+
 // Whether the app navigated here from an earlier page in this tab. React
 // Router numbers its history entries; a page loaded from its URL is entry 0,
 // and a reload keeps the number.
@@ -134,10 +143,19 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const syncedAtRef = useRef(syncedAt);
   const repliesRef = useRef(replies);
   repliesRef.current = replies;
+  // Set when a thread's replies are put in the panel: it opens on the newest
+  // reply, or on "New replies" when that would be above the view. A linked
+  // reply is centered by its highlight afterwards.
+  const openScrollRef = useRef(true);
+  // Set when live replies are added while you were at the newest one
+  const followScrollRef = useRef(false);
 
   // useMessages only reads initialMessages on mount; when another thread is
   // opened into this panel, replace the replies with the new thread's
   useEffect(() => {
+    // On mount they are in place already, and positioned
+    if (repliesRef.current !== initialReplies) openScrollRef.current = true;
+    followScrollRef.current = false;
     setReplies(initialReplies);
     setHasMore(hasMoreReplies);
     setOldestId(oldestReplyId);
@@ -171,6 +189,16 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     },
     [rootMessage.id]
   );
+
+  // Replies about to be added: when you were at the newest one, the panel
+  // scrolls on to them once they render, as the channel does. Otherwise
+  // they would land below the fold and look as if they never came.
+  const followNewReplies = useCallback((incoming: Message[]) => {
+    const container = repliesContainerRef.current;
+    if (!container || !isNearBottom(container)) return;
+    const seen = new Set(repliesRef.current.map((m) => m.id));
+    if (incoming.some((m) => !seen.has(m.id))) followScrollRef.current = true;
+  }, []);
 
   // A reply in this thread. The notification doesn't carry the
   // message, so fetch the replies after the newest one here. One fetch at a
@@ -231,6 +259,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           applyChanged(response.changed);
         }
         if (response.newest_id) newestIdRef.current = response.newest_id;
+        followNewReplies(response.replies);
         setReplies((prev) => {
           const seen = new Set(prev.map((m) => m.id));
           const added = response.replies.filter((m) => !seen.has(m.id));
@@ -246,7 +275,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         newerFetchingRef.current = false;
       }
     }
-  }, [channelId, rootMessage.id, setReplies, applyChanged, applyRoot]);
+  }, [
+    channelId,
+    rootMessage.id,
+    setReplies,
+    applyChanged,
+    applyRoot,
+    followNewReplies,
+  ]);
 
   // Runs after the effect above has reset the panel for the opened thread
   useEffect(() => {
@@ -319,6 +355,29 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     if (!saved || !container) return;
     prependScrollRef.current = null;
     container.scrollTop = saved.top + (container.scrollHeight - saved.height);
+  }, [replies]);
+
+  // Open the thread on its newest reply, or with "New replies" at the top
+  // when there are more of them than fit; follow live replies from there
+  useLayoutEffect(() => {
+    const container = repliesContainerRef.current;
+    if (!container) return;
+    if (openScrollRef.current) {
+      openScrollRef.current = false;
+      container.scrollTop = container.scrollHeight;
+      const divider = container.querySelector<HTMLElement>(
+        "[role='separator'][aria-label='New replies']"
+      );
+      if (divider) {
+        const above =
+          divider.getBoundingClientRect().top -
+          container.getBoundingClientRect().top;
+        if (above < 0) container.scrollTop += above;
+      }
+    } else if (followScrollRef.current) {
+      followScrollRef.current = false;
+      container.scrollTop = container.scrollHeight;
+    }
   }, [replies]);
 
   useEffect(() => {
@@ -455,6 +514,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         data.message &&
         data.message.thread_root_id === rootMessage.id
       ) {
+        followNewReplies([data.message as Message]);
         // Check if message already exists (avoid duplicates)
         setReplies((prev) => {
           const exists = prev.some((m) => m.id === data.message!.id);
@@ -473,6 +533,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       setReplies,
       loadNewerReplies,
       loadChangedReply,
+      followNewReplies,
     ]
   );
 
