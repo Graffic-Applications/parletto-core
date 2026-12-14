@@ -24,11 +24,18 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
 const mockMarkAsRead = jest.fn();
 const mockReleaseUnreadHold = jest.fn();
 let mockOrganizationCounts: Record<number, number> = { 7: 3 };
+// Sets the badges as the context does, seen on the next render
+const mockApplyUnreadCounts = jest.fn(
+  (data: { organization_counts?: Record<number, number> }) => {
+    if (data.organization_counts) mockOrganizationCounts = data.organization_counts;
+  }
+);
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
   useNotifications: () => ({
     organizationCounts: mockOrganizationCounts,
     markAsRead: mockMarkAsRead,
     releaseUnreadHold: mockReleaseUnreadHold,
+    applyUnreadCounts: mockApplyUnreadCounts,
   }),
 }));
 
@@ -75,8 +82,10 @@ describe("UnreadsPage", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  const render = async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const newClient = () =>
+    new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  const render = async (client = newClient()) => {
     const page = () => (
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={["/organizations/7/unreads"]}>
@@ -100,6 +109,7 @@ describe("UnreadsPage", () => {
     mockOrganizationCounts = { 7: 3 };
     mockMarkAsRead.mockClear();
     mockReleaseUnreadHold.mockClear();
+    mockApplyUnreadCounts.mockClear();
     list.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -194,6 +204,42 @@ describe("UnreadsPage", () => {
     const open = sections()[0].querySelector<HTMLAnchorElement>("a[href='/organizations/7/channels/5']:not(h3 a)");
     expect(open?.textContent).toBe("Open Grace");
     expect(container.textContent).not.toContain(UNREADS_EMPTY);
+  });
+
+  // PCORE-605: the phone's badge missed a read on the desktop, and the page
+  // said there was nothing unread under it. The list brings the badges.
+  it("sets the badges that come with the list, without fetching again for them", async () => {
+    mockOrganizationCounts = { 7: 1 };
+    const unreadCounts = {
+      type: "unread_counts",
+      counts: { 3: 0 },
+      organization_counts: { 7: 0 },
+    };
+    list.mockResolvedValue({ groups: [], unread_counts: unreadCounts });
+    const rerender = await render();
+
+    expect(mockApplyUnreadCounts).toHaveBeenCalledWith(unreadCounts);
+    expect(mockOrganizationCounts).toEqual({ 7: 0 });
+    await rerender();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain(UNREADS_EMPTY);
+  });
+
+  it("doesn't show an empty list cached from an earlier visit under a badge", async () => {
+    mockOrganizationCounts = { 7: 1 };
+    const client = newClient();
+    client.setQueryData(["unreads", 7], { groups: [] });
+    let respond: (value: unknown) => void = () => {};
+    list.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    await render(client);
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain(UNREADS_EMPTY);
+    expect(container.textContent).toContain("Loading...");
+
+    await act(async () => respond({ groups: [groups[1]] }));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(sections().map((s) => s.getAttribute("data-unreads-group"))).toEqual(["5"]);
   });
 
   it("shows the empty state without unread", async () => {

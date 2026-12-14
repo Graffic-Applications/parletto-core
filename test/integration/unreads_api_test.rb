@@ -476,6 +476,34 @@ class UnreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Old", "New" ], group_for(@alpha)["messages"].map { |m| m["excerpt"] }
   end
 
+  # PCORE-605: the sidebar's Unreads badge is organization_counts, and the
+  # page sets it from this response, so the two always agree. A plain root
+  # message from someone else, as in the owner's #general.
+  test "the badges sent with the list count what it lists" do
+    message = post_in(@alpha, "Hello from the other side")
+
+    get "/api/v1/unreads", as: :json
+    body = response.parsed_body
+
+    assert_equal 1, badge(@alpha)
+    assert_equal [ message.id ], body["groups"].flat_map { |group| group["messages"].map { |m| m["id"] } }
+    assert_equal 1, body.dig("unread_counts", "organization_counts", @organization.id.to_s)
+    assert_equal 1, body.dig("unread_counts", "counts", @alpha.id.to_s)
+  end
+
+  # Read on another device: the list is empty, and so is the badge sent with
+  # it, where the phone's own badge had stayed at 1
+  test "after a read elsewhere, the badges sent with the empty list are zero" do
+    post_in(@alpha, "Read on the desktop")
+    @alpha.channel_memberships.find_by!(user: @user).mark_as_read!
+
+    get "/api/v1/unreads", as: :json
+    body = response.parsed_body
+
+    assert_empty body["groups"]
+    assert_equal 0, body.dig("unread_counts", "organization_counts", @organization.id.to_s)
+  end
+
   test "requires login" do
     delete session_path
     get "/api/v1/unreads", as: :json
