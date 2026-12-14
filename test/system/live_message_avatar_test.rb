@@ -13,7 +13,9 @@ class LiveMessageAvatarSystemTest < ApplicationSystemTestCase
     [ @user, @sender ].each { |user| ChannelMembership.find_or_create_by!(user: user, channel: @channel) }
     @sender.photo.attach(io: file_fixture("avatar.png").open, filename: "avatar.png", content_type: "image/png",
       key: "users/#{@sender.id}/photos/#{SecureRandom.hex(8)}")
-    Message.create!(user: @sender, channel: @channel, created_at: 5.minutes.ago, content: "<div>Earlier</div>")
+    # Well outside the 5-minute grouping window (PCORE-606), so the live
+    # message gets its own header and avatar (PCORE-611)
+    Message.create!(user: @sender, channel: @channel, created_at: 30.minutes.ago, content: "<div>Earlier</div>")
     log_in_as(@user)
   end
 
