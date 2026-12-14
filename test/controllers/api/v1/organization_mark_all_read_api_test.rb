@@ -66,10 +66,12 @@ class Api::V1::OrganizationMarkAllReadApiTest < ActionDispatch::IntegrationTest
     assert_equal @long_ago, second_membership.last_read_at
     assert_equal 1, @second_thread.reload.unread_count
 
-    # The new counts go to the user's tabs, the same payload as one channel's mark_read
-    payload = broadcasts.sole[:payload]
-    assert_equal @user, broadcasts.sole[:user]
-    assert_equal "unread_counts", payload[:type]
+    # The new counts go to the user's tabs, the same payload as one channel's
+    # mark_read, and then the organization's notifications close (PCORE-617)
+    assert_equal [ @user ], broadcasts.map { |broadcast| broadcast[:user] }.uniq
+    assert_equal %w[unread_counts notifications_read], broadcasts.map { |broadcast| broadcast[:payload][:type] }
+    assert_equal @organization.id, broadcasts.last[:payload][:organization_id]
+    payload = broadcasts.first[:payload]
     assert_equal 0, payload[:counts][@dm.id]
     assert_equal 0, payload[:organization_counts][@organization.id]
     assert_equal 3, payload[:organization_counts][@second_org.id]
