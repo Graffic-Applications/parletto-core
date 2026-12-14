@@ -149,11 +149,20 @@ end
 # v0.1.3"), and the CHANGELOG.md section of its target when that gives a count,
 # against the migrations that the two tags' db/migrate differ by. The notes'
 # counts plus the migrations since the newest tag are the ones this upgrade ran.
+# The newest note's target may not be tagged yet (the release being cut, as
+# CONTRIBUTING.md → Releasing runs this before tagging): it is this checkout.
 check "UPGRADING.md and CHANGELOG.md give the right migration count" do
   from = ENV["UPGRADE_TEST_FROM"].to_s
   next "not upgrading from a release tag" unless from.match?(/\Av\d+\.\d+\.\d+\z/)
 
+  upgrading = File.read(Rails.root.join("UPGRADING.md"), encoding: "UTF-8")
+  changelog = File.read(Rails.root.join("CHANGELOG.md"), encoding: "UTF-8")
+  notes = upgrading.scan(/^### (v\d+\.\d+\.\d+) → (v\d+\.\d+\.\d+)\n\n(.*)$/)
+  chain = notes.drop_while { |older, _, _| older != from }
+  next "no version note from #{from}" if chain.empty?
+
   tag_migrations = lambda do |tag|
+    tag = "HEAD" if tag == chain.last[1] && !system("git", "-C", Rails.root.to_s, "rev-parse", "-q", "--verify", "#{tag}^{commit}", out: File::NULL)
     listing = `git -C #{Rails.root} ls-tree --name-only #{tag} db/migrate/`
     expect!($?.success?, "git ls-tree #{tag} failed")
     listing.lines.map { |path| File.basename(path)[/\A\d+/] }.compact
@@ -164,12 +173,6 @@ check "UPGRADING.md and CHANGELOG.md give the right migration count" do
     when /\b(?:It has no|No) migrations\b/, /runs no migrations\b/ then 0
     end
   end
-
-  upgrading = File.read(Rails.root.join("UPGRADING.md"), encoding: "UTF-8")
-  changelog = File.read(Rails.root.join("CHANGELOG.md"), encoding: "UTF-8")
-  notes = upgrading.scan(/^### (v\d+\.\d+\.\d+) → (v\d+\.\d+\.\d+)\n\n(.*)$/)
-  chain = notes.drop_while { |older, _, _| older != from }
-  next "no version note from #{from}" if chain.empty?
 
   wrong = []
   spans = chain.map do |older, newer, note|
