@@ -153,6 +153,10 @@ export const Message: React.FC<MessageProps> = ({
     isCurrentUser && (contextUser?.photo_url || currentUserPhotoUrl)
       ? contextUser?.photo_url || currentUserPhotoUrl
       : message.user?.photo_url;
+  // A photo that fails to load (an expired link after a long session,
+  // say) shows the initial instead of a blank circle
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const showPhoto = !!displayPhotoUrl && displayPhotoUrl !== failedPhotoUrl;
 
   // Posted by an incoming webhook: its name, no user
   const app = message.app;
@@ -253,11 +257,12 @@ export const Message: React.FC<MessageProps> = ({
           ) : message.user ? (
             <UserPopover user={message.user}>
               <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
-                {displayPhotoUrl ? (
+                {showPhoto ? (
                   <img
                     src={displayPhotoUrl}
                     alt={message.user?.name || "User"}
                     className="w-full h-full object-cover"
+                    onError={() => setFailedPhotoUrl(displayPhotoUrl)}
                   />
                 ) : (
                   <span>
