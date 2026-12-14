@@ -90,25 +90,25 @@ class FirstHourOnboardingTest < ApplicationSystemTestCase
       delete window.Notification;
       delete window.PushManager;
     JS
+    show_notifications_prompt
     log_in_as(@bo)
     visit organization_path(@organization)
 
-    within("section[data-home-screen-hint]") do
+    within("[role='dialog'][data-home-screen-hint]") do
       assert_text "Get notifications on this phone"
       assert_text "then Add to Home Screen"
       assert_no_button "Turn on"
+      click_button "Got it"
     end
+    assert_no_selector "[data-home-screen-hint]"
 
     visit user_settings_notifications_path
     assert_text "On an iPhone or iPad, notifications work in the Home Screen app"
     assert_no_text "Your browser does not support notifications."
 
     visit organization_path(@organization)
-    within("section[data-home-screen-hint]") { click_button "Got it" }
-    assert_no_selector "section[data-home-screen-hint]"
-    visit organization_path(@organization)
     assert_link "Home"
-    assert_no_selector "section[data-home-screen-hint]"
+    assert_no_selector "[data-home-screen-hint]"
   end
 
   private
