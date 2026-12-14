@@ -107,8 +107,8 @@ class TabOrganizationTest < ActionDispatch::IntegrationTest
   test "deleted, inaccessible and other people's channels still get the plain not found" do
     other = create_user("tabs-other@example.com", "Tabs Other")
     OrganizationMembership.create!(user: other, organization: @org_a, role: "member")
-    secret = Channel.create!(name: "a-secret", kind: :private_channel, organization: @org_a, created_by: other)
-    ChannelMembership.create!(user: other, channel: secret)
+    private_one = Channel.create!(name: "a-private", kind: :private_channel, organization: @org_a, created_by: other)
+    ChannelMembership.create!(user: other, channel: private_one)
     deleted = Channel.create!(name: "a-deleted", organization: @org_a, created_by: @user)
     ChannelMembership.create!(user: @user, channel: deleted)
     deleted.update!(deleted_at: Time.current)
@@ -120,7 +120,7 @@ class TabOrganizationTest < ActionDispatch::IntegrationTest
     log_in_as @user
     patch "/api/v1/organizations/#{@org_b.id}/switch", as: :json
 
-    [ secret, deleted, strangers ].each do |channel|
+    [ private_one, deleted, strangers ].each do |channel|
       get "/organizations/#{@org_b.id}/channels/#{channel.id}"
       assert_response :success, "#{channel.name} should render the shell"
       assert_select "div#react-root"
