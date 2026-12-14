@@ -6,13 +6,13 @@ require "application_system_test_case"
 # click, and "Not now" keeps it away on this device. Chrome answers the
 # permission question through CDP here, as a person clicking Allow would.
 class NotificationsPromptTest < ApplicationSystemTestCase
-  self.notifications_prompt = true
 
   PROMPT = "[role='dialog'][data-notifications-prompt]"
   IPHONE_WIDTH = 390
   ENDPOINT = "https://fcm.googleapis.com/fcm/send/notifications-prompt-test"
 
   def setup
+    show_notifications_prompt
     # Browser.grantPermissions in another test (the clipboard's) denies
     # every permission it doesn't name, notifications included
     page.driver.browser.execute_cdp("Browser.resetPermissions")

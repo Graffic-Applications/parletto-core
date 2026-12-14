@@ -57,18 +57,36 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   #
   # The "Turn on notifications" pop-up (PCORE-601) would cover the page of
   # any test that signs in where the permission is still unasked, which
-  # depends on what an earlier test left in the shared Chrome. Every page
-  # starts with it answered, except in tests that set
-  # self.notifications_prompt = true.
-  class_attribute :notifications_prompt, default: false
-
+  # depends on what an earlier test left in the shared Chrome. Every page,
+  # in every session, starts with it answered; a test about the pop-up calls
+  # show_notifications_prompt before its first visit.
   def before_setup
     super
     @original_forgery_protection = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true
     browser_console_errors
-    answer_notifications_prompt unless notifications_prompt
+    answer_notifications_prompt
   end
+
+  def show_notifications_prompt
+    remove_notifications_prompt_script
+  end
+
+  # A second person's browser (another Chrome, kept for later tests) answers
+  # the pop-up too. Its script stays: no test asks for the pop-up there.
+  def using_session(name, &block)
+    super(name) do
+      browser = page.driver.browser
+      unless name.to_sym == :default || ANSWERED_BROWSERS.include?(browser)
+        browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: ANSWER_NOTIFICATIONS_PROMPT)
+        ANSWERED_BROWSERS << browser
+      end
+      block.call
+    end
+  end
+
+  ANSWER_NOTIFICATIONS_PROMPT = 'try { localStorage.setItem("parletto.notificationsPrompt.dismissed", "1"); } catch {}'
+  ANSWERED_BROWSERS = Set.new
 
   def before_teardown
     super
@@ -194,9 +212,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
 
     def answer_notifications_prompt
-      @notifications_prompt_script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
-        try { localStorage.setItem("parletto.notificationsPrompt.dismissed", "1"); } catch {}
-      JS
+      @notifications_prompt_script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument",
+        source: ANSWER_NOTIFICATIONS_PROMPT)["identifier"]
     end
 
     def remove_notifications_prompt_script
