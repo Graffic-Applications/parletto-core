@@ -70,6 +70,8 @@ class Onboarding::OrganizationsController < ApplicationController
       if invitation.accept!(current_user)
         # Set as current organization
         remember_current_organization(invitation.organization)
+        # The notification inbox's badge in the user's other tabs
+        UserNotification.broadcast_changed(current_user)
 
         respond_to do |format|
           format.html do

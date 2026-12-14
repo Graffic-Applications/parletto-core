@@ -24,14 +24,18 @@ module InvitationDelivery
   # A pending invitation withdrawn by +actor+, with the same
   # metadata as its member_invited row. No target: the invitation is destroyed.
   # Destroys it and records the event together; false when it could not be destroyed.
+  # The invitee's open tabs drop it from their notification inbox.
   def rescind_invitation_with_event(invitation, actor:)
     metadata = invitation_audit_metadata(invitation)
-    OrganizationInvitation.transaction do
+    invitees = invitation.user_notifications.includes(:user).map(&:user)
+    rescinded = OrganizationInvitation.transaction do
       raise ActiveRecord::Rollback unless invitation.destroy
 
       AuditEvent.record!(organization: invitation.organization, actor: actor, action: "member_invitation_rescinded", metadata: metadata)
       true
     end || false
+    invitees.each { |user| UserNotification.broadcast_changed(user) } if rescinded
+    rescinded
   end
 
   def invitation_audit_metadata(invitation)

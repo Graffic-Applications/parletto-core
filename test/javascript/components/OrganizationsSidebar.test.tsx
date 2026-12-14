@@ -34,6 +34,12 @@ jest.mock(
   }),
 );
 
+// The bell's unread count (PCORE-597)
+let mockInboxUnread = 0;
+jest.mock("../../../app/javascript/react/lib/hooks/useInbox", () => ({
+  useInbox: () => ({ notifications: [], unreadCount: mockInboxUnread }),
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   organizationsService: {
     show: jest
@@ -164,5 +170,32 @@ describe("OrganizationsSidebar", () => {
       '[data-mobile-org-menu] a[href="/organizations/1?welcome=1"]',
     );
     expect(mobile?.textContent).toBe("Welcome message");
+  });
+
+  // PCORE-597: the notification inbox's bell, on desktop and the phone's top
+  // bar, with the unread count, in any organization
+  it("links to the notification inbox with its unread count on desktop and phones", async () => {
+    mockUser = { id: 2, name: "Member" };
+    mockInboxUnread = 0;
+    await render();
+    const bells = () =>
+      Array.from(container.querySelectorAll<HTMLAnchorElement>("a[data-inbox-bell]"));
+    expect(bells().map((bell) => bell.getAttribute("href"))).toEqual([
+      "/notifications",
+      "/notifications",
+    ]);
+    expect(container.querySelector("[data-inbox-unread-count]")).toBeNull();
+    expect(bells()[0].getAttribute("aria-label")).toBe("Notifications");
+
+    mockInboxUnread = 2;
+    await render();
+    expect(
+      Array.from(container.querySelectorAll("[data-inbox-unread-count]")).map((b) => b.textContent),
+    ).toEqual(["2", "2"]);
+    expect(bells().map((bell) => bell.getAttribute("aria-label"))).toEqual([
+      "Notifications, 2 unread",
+      "Notifications, 2 unread",
+    ]);
+    mockInboxUnread = 0;
   });
 });
