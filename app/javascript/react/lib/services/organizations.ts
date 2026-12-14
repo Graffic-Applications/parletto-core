@@ -8,6 +8,11 @@ import {
   OrganizationRole,
 } from "../../types";
 
+let switchedOrganizationId: number | null = null;
+
+/** The organization this page last switched the session to, if any */
+export const lastSwitchedOrganizationId = () => switchedOrganizationId;
+
 export const organizationsService = {
   list: () =>
     api.get<{
@@ -44,10 +49,16 @@ export const organizationsService = {
   markAllRead: (id: number) =>
     api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
 
-  switch: (id: number) =>
-    api.patch<{ success: true; organization: Organization }>(
-      `/api/v1/organizations/${id}/switch`
-    ),
+  // The API answers for the session's organization, so pages of another
+  // one wait for this (OrganizationRouteGuard)
+  switch: async (id: number) => {
+    const response = await api.patch<{
+      success: true;
+      organization: Organization;
+    }>(`/api/v1/organizations/${id}/switch`);
+    switchedOrganizationId = id;
+    return response;
+  },
 
   uploadIcon: (id: number, file: File) => {
     const formData = new FormData();

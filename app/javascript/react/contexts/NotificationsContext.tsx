@@ -44,6 +44,7 @@ export interface MessageNotification {
 
 export interface NotificationData {
   type: string;
+  organization_id?: number;
   channel_id?: number;
   channel_name?: string;
   channel_description?: string | null;
