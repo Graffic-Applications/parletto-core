@@ -1,8 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import React from "react";
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { InvitationPage } from "../../../app/javascript/react/components/pages/InvitationPage";
