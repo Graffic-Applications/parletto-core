@@ -48,15 +48,22 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     @root.replies.order(:id).last
   end
 
+  # The replier's own browser, with the thread open
+  def open_replier_session
+    return if @replier_signed_in
+
+    using_session(:replier) do
+      log_in_as(@replier)
+      visit organization_organization_channel_thread_path(@organization, @channel, @root)
+      assert_selector "#{REPLY_EDITOR}:focus"
+    end
+    @replier_signed_in = true
+  end
+
   # The replier sends from the thread in their own browser
   def reply_from_other_browser(text)
+    open_replier_session
     using_session(:replier) do
-      unless @replier_signed_in
-        log_in_as(@replier)
-        visit organization_organization_channel_thread_path(@organization, @channel, @root)
-        assert_selector "#{REPLY_EDITOR}:focus"
-        @replier_signed_in = true
-      end
       find(REPLY_EDITOR).send_keys(text, :enter)
       within(thread_panel) { assert_selector "[data-message-id]", text: text }
     end
@@ -89,6 +96,27 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     assert_equal "in_view", position, "reply #{message.id} should be visible in the thread panel"
   end
 
+  # The ids of the replies in the open panel, in the order shown (the root
+  # is in its own section above them)
+  def thread_reply_ids
+    evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("[role='log'][aria-label='Thread'] > [data-message-id]"))
+        .map((el) => Number(el.dataset.messageId))
+    JS
+  end
+
+  # The after_id read merged the new replies into the loaded ones: the
+  # earlier replies are all still there, each reply once, in id order
+  def assert_thread_replies(expected_ids)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+    ids = thread_reply_ids
+    until ids == expected_ids || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+      ids = thread_reply_ids
+    end
+    assert_equal expected_ids, ids
+  end
+
   def scroll_height_exceeds_panel?
     evaluate_script(<<~JS)
       (() => { const l = document.querySelector("[role='log'][aria-label='Thread']"); return l.scrollHeight > l.clientHeight + 200; })()
@@ -109,14 +137,47 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     open_thread_from_channel
     # It opens on the newest reply
     assert_in_thread_view(newest_earlier_reply)
+    earlier_ids = @root.replies.order(:id).ids
+    assert_equal EARLIER_REPLIES, earlier_ids.size
+    assert_thread_replies(earlier_ids)
 
     first = reply_from_other_browser("Here they are")
     within(thread_panel) { assert_selector "[data-message-id='#{first.id}']", text: "Here they are", count: 1 }
     assert_in_thread_view(first)
+    assert_thread_replies(earlier_ids + [ first.id ])
     within(reply_row) { assert_text "#{EARLIER_REPLIES + 1} replies" }
 
     second = reply_from_other_browser("And the changelog")
     assert_in_thread_view(second)
+    assert_thread_replies(earlier_ids + [ first.id, second.id ])
+    within(reply_row) { assert_text "#{EARLIER_REPLIES + 2} replies" }
+  end
+
+  # The cable drops (the network went away, the laptop slept): a reply sent
+  # meanwhile reached no one, so the panel reads the replies after its newest
+  # one once it has subscribed again, and the next reply comes live as usual
+  test "a reply sent while the cable is down shows after it reconnects, then the next one live" do
+    open_thread_from_channel
+    open_replier_session
+    earlier_ids = @root.replies.order(:id).ids
+    connects = evaluate_script("window.__cableConnects")
+
+    ActionCable.server.connections.each { |connection| connection.close(reason: "test", reconnect: true) }
+    missed = reply_from_other_browser("Sent while you were offline")
+    # Not before the page has reconnected (ActionCable's monitor takes 6 s or more)
+    assert_equal connects, evaluate_script("window.__cableConnects"), "the page reconnected before the reply"
+    assert_no_selector "[data-message-id='#{missed.id}']"
+
+    # Back in the foreground: it reconnects and subscribes again
+    await_cable_connects(connects + 1, "reconnect") do
+      execute_script("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    end
+    assert_in_thread_view(missed)
+    assert_thread_replies(earlier_ids + [ missed.id ])
+
+    after = reply_from_other_browser("And this one live")
+    assert_in_thread_view(after)
+    assert_thread_replies(earlier_ids + [ missed.id, after.id ])
     within(reply_row) { assert_text "#{EARLIER_REPLIES + 2} replies" }
   end
 
