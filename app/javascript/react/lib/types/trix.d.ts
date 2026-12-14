@@ -53,6 +53,7 @@ export interface TrixEditor {
   setSelectedRange(range: [number, number]): void;
   insertString(value: string): void;
   insertAttachment(attachment: TrixAttachment): void;
+  insertFiles?(files: File[] | FileList): void;
   insertHTML?(html: string): void;
   insertLineBreak(): void;
   deleteInDirection?(direction: "forward" | "backward"): void;
