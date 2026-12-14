@@ -6,8 +6,8 @@
 #   UPGRADE_TEST_MANIFEST=/tmp/x/manifest.json UPGRADE_TEST_URL=http://127.0.0.1:4123 \
 #     UPGRADE_TEST_FROM=v0.1.2 bin/rails runner /path/to/script/upgrade_test_check.rb
 #
-# UPGRADE_TEST_FROM (the release seeded) is optional: from v0.1.1 or v0.1.2 it
-# also checks the migration count UPGRADING.md and CHANGELOG.md give.
+# UPGRADE_TEST_FROM (the release seeded) is optional: from a release tag it
+# also checks the migration counts UPGRADING.md and CHANGELOG.md give.
 #
 # Prints one line per check (PASS/FAIL) and exits non-zero if any failed.
 
@@ -145,20 +145,50 @@ check "every migration in db/migrate applied" do
   "#{files.size} migrations, #{ran} ran in this upgrade, newest #{files.max}"
 end
 
-# The count that UPGRADING.md and CHANGELOG.md give for v0.1.2 -> v0.1.3
-# (v0.1.1 has the same migrations as v0.1.2)
+# Each UPGRADING.md version note from the release seeded on ("### v0.1.2 →
+# v0.1.3"), and the CHANGELOG.md section of its target when that gives a count,
+# against the migrations that the two tags' db/migrate differ by. The notes'
+# counts plus the migrations since the newest tag are the ones this upgrade ran.
 check "UPGRADING.md and CHANGELOG.md give the right migration count" do
-  next "not upgrading from v0.1.1 or v0.1.2" unless %w[v0.1.1 v0.1.2].include?(ENV["UPGRADE_TEST_FROM"])
+  from = ENV["UPGRADE_TEST_FROM"].to_s
+  next "not upgrading from a release tag" unless from.match?(/\Av\d+\.\d+\.\d+\z/)
+
+  tag_migrations = lambda do |tag|
+    listing = `git -C #{Rails.root} ls-tree --name-only #{tag} db/migrate/`
+    expect!($?.success?, "git ls-tree #{tag} failed")
+    listing.lines.map { |path| File.basename(path)[/\A\d+/] }.compact
+  end
+  documented_count = lambda do |text|
+    case text
+    when /(\d+) new migrations?\b/, /runs (\d+) migrations?\b/, /(\d+) migrations run on the first boot/ then $1.to_i
+    when /\b(?:It has no|No) migrations\b/, /runs no migrations\b/ then 0
+    end
+  end
+
+  upgrading = File.read(Rails.root.join("UPGRADING.md"), encoding: "UTF-8")
+  changelog = File.read(Rails.root.join("CHANGELOG.md"), encoding: "UTF-8")
+  notes = upgrading.scan(/^### (v\d+\.\d+\.\d+) → (v\d+\.\d+\.\d+)\n\n(.*)$/)
+  chain = notes.drop_while { |older, _, _| older != from }
+  next "no version note from #{from}" if chain.empty?
+
+  wrong = []
+  spans = chain.map do |older, newer, note|
+    count = (tag_migrations.(newer) - tag_migrations.(older)).size
+    said = documented_count.(note)
+    wrong << "UPGRADING.md's #{older} → #{newer} note says #{said.inspect}, but #{count} migrations differ" unless said == count
+    section = changelog[/^## \[#{Regexp.escape(newer.delete_prefix("v"))}\].*?(?=^## \[)/m].to_s
+    said = documented_count.(section[/^(?!- ).*migration.*$/])
+    wrong << "CHANGELOG.md's #{newer} section says #{said}, but #{count} migrations differ" unless said.nil? || said == count
+    "#{older} → #{newer} #{count}"
+  end
 
   files = Dir[Rails.root.join("db/migrate/*.rb")].map { |path| File.basename(path)[/\A\d+/] }
   ran = (files - manifest.fetch("migrations")).size
-  documented = {
-    "UPGRADING.md" => File.read(Rails.root.join("UPGRADING.md"))[/It has (\d+) new migrations/, 1],
-    "CHANGELOG.md" => File.read(Rails.root.join("CHANGELOG.md"))[/(\d+) migrations run on the first boot/, 1]
-  }
-  wrong = documented.reject { |_, count| count.to_i == ran }
-  expect!(wrong.empty?, "#{ran} migrations ran, but #{wrong.map { |file, count| "#{file} says #{count.inspect}" }.join(" and ")}")
-  "#{ran}"
+  unreleased = (files - tag_migrations.(chain.last[1])).size
+  documented = spans.sum { |span| span[/\d+\z/].to_i }
+  wrong << "#{ran} migrations ran, but the notes give #{documented} and #{unreleased} are newer than #{chain.last[1]}" unless ran == documented + unreleased
+  expect!(wrong.empty?, wrong.join("; "))
+  "#{spans.join(", ")}#{"; #{unreleased} unreleased" if unreleased.positive?}"
 end
 
 check "duplicate channel name renamed, not lost" do
