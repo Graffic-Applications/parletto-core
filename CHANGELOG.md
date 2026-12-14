@@ -10,7 +10,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
-- Notifications for invitations to another organization. When someone who already has an account is invited (or the invitation is resent), a bell in the organization rail (and in the phone's top bar) shows a badge, a toast says who invited them, and their browsers and iOS/Android apps get a push, "You were invited to join Acme". The bell and the push open a new Notifications page, `/notifications`, which lists pending invitations with Accept and Decline, whichever organization is open. Declining deletes the invitation, so an owner can invite again, and the audit log records who declined. Runs 1 migration, which adds the `user_notifications` table. Invitation emails are now matched without regard to case or surrounding spaces.
+- Notifications for invitations to another organization. When someone who already has an account is invited (or the invitation is resent), a bell in the organization rail (and in the phone's top bar) shows a badge, a toast says who invited them, and their browsers and iOS/Android apps get a push, "You were invited to join Acme". The bell and the push open a new Notifications page, `/notifications`, which lists pending invitations with Accept and Decline, whichever organization is open. Declining deletes the invitation, so an owner can invite again, and the audit log records who declined. Runs 1 migration, which adds the `user_notifications` table. Invitation emails are now matched without regard to case or surrounding spaces. ([#626](https://github.com/Graffic-Applications/parletto-core/pull/626))
 
 ### Fixed
 
