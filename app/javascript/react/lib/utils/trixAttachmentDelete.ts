@@ -1,4 +1,5 @@
 import { getCSRFToken } from "./csrf";
+import { organizationHeaders } from "./tabOrganization";
 import type { TrixEditorElement } from "../types/trix";
 
 export function extractBlobIdFromElement(element: HTMLElement): string | null {
@@ -231,6 +232,7 @@ export async function deleteAttachmentOnServer(
       headers: {
         "X-CSRF-Token": getCSRFToken(),
         "Content-Type": "application/json",
+        ...organizationHeaders(),
       },
     });
     if (!response.ok) {

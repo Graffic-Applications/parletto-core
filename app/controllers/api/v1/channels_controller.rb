@@ -502,6 +502,17 @@ module Api
 
       private
 
+      # Still a 404, but a channel the user can open in another of their
+      # organizations says where, so the app goes there once instead of
+      # showing "Channel not found" (PCORE-610)
+      def not_found
+        channel = channel_in_other_organization(params[:id]) if action_name == "show" && !current_bot
+        return super unless channel
+
+        render json: { error: "Resource not found", organization_id: channel.organization_id,
+                       redirect_path: organization_organization_channel_path(channel.organization_id, channel) }, status: :not_found
+      end
+
       # The two-person DMs, among the user's, whose other member they blocked.
       # Not an owner's: their DMs are still delivered.
       def blocked_dm_ids(member_channel_ids)

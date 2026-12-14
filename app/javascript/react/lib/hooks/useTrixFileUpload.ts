@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
+import { organizationHeaders } from "../utils/tabOrganization";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
@@ -240,6 +241,9 @@ export function useTrixFileUpload(
 
         xhr.open("POST", uploadUrl);
         xhr.setRequestHeader("X-CSRF-Token", getCSRFToken());
+        Object.entries(organizationHeaders()).forEach(([name, value]) =>
+          xhr.setRequestHeader(name, value)
+        );
         xhr.send(formData);
       });
     },
