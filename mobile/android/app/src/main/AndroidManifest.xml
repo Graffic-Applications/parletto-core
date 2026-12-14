@@ -79,4 +79,17 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Native push (PCORE-445): Android 13+ asks before showing notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- The composer's Camera choice (PCORE-618) is an input with capture.
+         Capacitor opens the camera only if it can see a camera app, which
+         Android 11+ hides from apps that don't declare the intent here;
+         without it Camera fell back to the photo picker. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
+    </queries>
 </manifest>
