@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- GIFs, stickers and Emoji Kitchen images from the Gboard keyboard go into messages and thread replies in the Android app, along with images from Gboard's clipboard strip. They upload and send like an attached file, and a GIF keeps animating. Before, Gboard said the app "doesn't support image insertion here". In any browser, pasting an image file, or HTML holding only an image (for example one copied from a web page), attaches the image instead of linking to the other site. Text from the keyboard (voice typing, autocorrect, suggestions) is inserted as before. Chrome on Android doesn't pass keyboard images to web pages yet; the composer takes them once it does. The Android app needs a new build.
+
 ## [0.1.8] - 2026-12-14
 
 Invitation notifications and invite links that open the apps, an organization per tab, and messages grouped by sender. Upgrading from v0.1.7 runs 1 migration, which adds one table; back up first and see [UPGRADING.md](UPGRADING.md#v017--v018). The new `APP_LINKS_*` variables are optional.
