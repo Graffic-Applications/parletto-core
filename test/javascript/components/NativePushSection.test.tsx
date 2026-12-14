@@ -183,6 +183,8 @@ it("is on when this user opted in here, and turning it off unregisters", async (
   expect(service.unregister).toHaveBeenCalledWith(TOKEN);
   expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   expect(checkbox()!.checked).toBe(false);
+  // Permission is still granted: the pop-up mustn't offer it again
+  expect(localStorage.getItem("parletto.notificationsPrompt.dismissed")).toBe("1");
 });
 
 it("denied permission can't be turned on and says where to allow it", async () => {

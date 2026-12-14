@@ -21,6 +21,19 @@ export function isNotFoundError(error: unknown): boolean {
 }
 
 /**
+ * The channel's page in another of the user's organizations, which the API
+ * names on the 404 for a channel opened under the wrong one
+ */
+export function channelRedirectPath(error: unknown): string | null {
+  if (!isNotFoundError(error)) return null;
+  const data = (error as ApiError).data as { redirect_path?: unknown } | null;
+  const path = data?.redirect_path;
+  return typeof path === "string" && path.startsWith("/organizations/")
+    ? path
+    : null;
+}
+
+/**
  * Reports a 404 from a request scoped to channelId. Returns true when the
  * error was a 404 (the caller should then skip its own error message).
  */

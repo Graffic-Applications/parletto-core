@@ -66,6 +66,14 @@ class ApplicationController < ActionController::Base
       end
     end
 
+    # The tab's own organization, from its URL. Only for this request: the
+    # session is shared by every tab of the browser, so writing it here would
+    # move the other tabs' requests to this organization (PCORE-610).
+    if (organization = tab_organization)
+      @current_organization = organization
+      return
+    end
+
     # If no current organization is set, reopen the last one the user was in
     # (if they're still a member), otherwise fall back to their first organization
     if session[:current_organization_id].nil?
@@ -95,6 +103,20 @@ class ApplicationController < ActionController::Base
     session[:current_organization_id] = organization.id
     @current_organization = organization
     current_user.update_column(:last_organization_id, organization.id) unless current_user.last_organization_id == organization.id
+  end
+
+  # Sent by the React app with every request, see tabOrganization.ts. An
+  # organization the user isn't in is ignored, so the session's applies.
+  def tab_organization
+    id = request.headers["X-Parletto-Organization-Id"]
+    current_user.organizations.find_by(id: id) if id.present?
+  end
+
+  # A channel the user can open, but in another of their organizations than
+  # the current one: a link or notification from another tab or device
+  def channel_in_other_organization(id)
+    channel = Channel.not_deleted.where.not(organization_id: current_organization&.id).find_by(id: id)
+    channel if channel && current_user.member_of?(channel.organization) && channel.visible_to?(current_user)
   end
 
   def require_organization

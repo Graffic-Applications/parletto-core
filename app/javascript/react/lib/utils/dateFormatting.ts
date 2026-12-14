@@ -18,6 +18,14 @@ export function formatMessageTime(dateString: string): string {
 }
 
 /**
+ * Format a date string for the gutter of a grouped message.
+ * Returns "3:45"
+ */
+export function formatGutterTime(dateString: string): string {
+  return format(new Date(dateString), "h:mm");
+}
+
+/**
  * Format a date string with full date and time.
  * Returns "Jan 15, 2024, 3:45 PM"
  */

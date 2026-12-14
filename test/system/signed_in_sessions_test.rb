@@ -45,7 +45,7 @@ class SignedInSessionsSystemTest < ApplicationSystemTestCase
     assert_text "Where you're signed in"
     laptop = @user.sessions.sole
 
-    Capybara.using_session(:other_device) do
+    using_session(:other_device) do
       log_in_as(@user)
       visit user_settings_about_path
       assert_selector "[data-testid='signed-in-session']", count: 2

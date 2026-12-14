@@ -7,6 +7,7 @@ import {
   redirectToTwoFactorSetup,
 } from "./utils/twoFactorRequired";
 import { notifyUnauthorized } from "./utils/signedOut";
+import { organizationHeaders } from "./utils/tabOrganization";
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
@@ -66,6 +67,7 @@ class ApiClient {
       Accept: "application/json",
       "X-CSRF-Token": this.getCSRFToken(),
       "X-Requested-With": "XMLHttpRequest",
+      ...organizationHeaders(),
       ...(fetchOptions.headers as Record<string, string>),
     };
 

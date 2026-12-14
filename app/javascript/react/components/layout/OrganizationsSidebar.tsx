@@ -10,6 +10,7 @@ import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { BellOff, CheckCheck, Keyboard, Sparkles } from "lucide-react";
+import { InboxBell } from "./InboxBell";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
@@ -219,6 +220,8 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
             </Link>
           )}
         </div>
+        {/* The notification inbox: invitations to other organizations */}
+        <InboxBell variant="mobile" />
         <Link
           to="/user/settings"
           className="group w-11 h-11 flex items-center justify-start shrink-0 -mr-3"
@@ -494,6 +497,8 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
 
         {/* Bottom section with user menu and settings */}
         <div className="border-t border-gray-200 p-2 space-y-2">
+          {/* The notification inbox: invitations to other organizations */}
+          <InboxBell variant="rail" />
           {/* Mark all as read, beside the settings link */}
           {onMarkAllRead && (
             <div className="relative group">

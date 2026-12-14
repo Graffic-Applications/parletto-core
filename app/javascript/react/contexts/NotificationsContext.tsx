@@ -44,6 +44,7 @@ export interface MessageNotification {
 
 export interface NotificationData {
   type: string;
+  organization_id?: number;
   channel_id?: number;
   channel_name?: string;
   channel_description?: string | null;
@@ -85,6 +86,9 @@ interface NotificationsContextType {
   markAsRead: (channelId: number) => void;
   markUnread: (channelId: number, messageId: number) => Promise<void>;
   releaseUnreadHold: (channelId: number) => void;
+  // Sets the badges from an unread_counts payload fetched rather than
+  // broadcast (the Unreads page's)
+  applyUnreadCounts: (data: NotificationData) => void;
   markOrganizationRead: (organizationId: number, channelIds: number[]) => void;
   subscribe: (handler: NotificationHandler) => () => void;
 }
@@ -136,22 +140,26 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
     });
   }, []);
 
+  const applyUnreadCounts = useCallback((data: NotificationData) => {
+    if (data.counts) {
+      setUnreadCounts(data.counts);
+    }
+    if (data.organization_counts) {
+      setOrganizationCounts(data.organization_counts);
+    }
+    if (data.mention_counts) {
+      setMentionCounts(data.mention_counts);
+    }
+    if (data.organization_mention_counts) {
+      setOrganizationMentionCounts(data.organization_mention_counts);
+    }
+  }, []);
+
   // Handle received notifications
   const handleReceived = useCallback(
     (data: NotificationData) => {
       if (data.type === "unread_counts") {
-        if (data.counts) {
-          setUnreadCounts(data.counts);
-        }
-        if (data.organization_counts) {
-          setOrganizationCounts(data.organization_counts);
-        }
-        if (data.mention_counts) {
-          setMentionCounts(data.mention_counts);
-        }
-        if (data.organization_mention_counts) {
-          setOrganizationMentionCounts(data.organization_mention_counts);
-        }
+        applyUnreadCounts(data);
       } else if (data.type === "new_channel") {
         // Refresh the sidebar list. Match on the key prefix rather than the
         // current organization: this callback is created once, so a captured
@@ -195,6 +203,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // Someone took the user out of a channel: the sidebar drops it, and
         // an open copy of it closes (ChannelShowPage subscribes)
         queryClient.invalidateQueries({ queryKey: ["channels"] });
+        notifySubscribers(data);
+      } else if (data.type === "notifications_changed") {
+        // The inbox (the bell) changed: an invitation arrived, was answered
+        // or rescinded, or the inbox was read in another tab. InboxNotifier
+        // toasts a new invitation.
+        queryClient.invalidateQueries({ queryKey: ["inbox"] });
         notifySubscribers(data);
       } else if (data.type === "notifications_paused") {
         // Paused or resumed in another tab or on another device, or the
@@ -253,7 +267,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         console.log("Received notification:", data);
       }
     },
-    [queryClient, notifySubscribers, setUser]
+    [queryClient, notifySubscribers, setUser, applyUnreadCounts]
   );
 
   // Mark channel as read. ActionCable drops a perform sent before the socket
@@ -402,6 +416,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         markAsRead,
         markUnread,
         releaseUnreadHold,
+        applyUnreadCounts,
         markOrganizationRead,
         subscribe,
       }}

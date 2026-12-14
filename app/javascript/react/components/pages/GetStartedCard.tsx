@@ -36,7 +36,7 @@ const notificationsAvailable = () => webPushSupported() && !inNativeShell();
 
 // Whether this browser holds a Web Push subscription; null until known.
 // It only reads the subscription: turning notifications on is left to
-// Settings → Notifications and the sidebar prompt, so nothing asks twice.
+// Settings → Notifications and the notifications pop-up, so nothing asks twice.
 const useThisDeviceSubscribed = (available: boolean) => {
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   useEffect(() => {

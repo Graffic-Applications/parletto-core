@@ -66,7 +66,42 @@ class MessagesHelperTest < ActionView::TestCase
     assert_equal [ "@channel" ], chips(html)
   end
 
+  # PCORE-608: in the apps a click opens a Custom Tab or Safari sheet without
+  # the CDN cookie, so the link goes through the app, which checks the session
+  test "with an assets CDN, clicking a document or image opens the app URL; the image still loads from the CDN" do
+    AssetCookieService.stub(:cdn_host, "assets.example.com") do
+      pdf = attachment_html("organizations/#{@organization.id}/files/abc.pdf", "plan.pdf", "application/pdf")
+      png = attachment_html("organizations/#{@organization.id}/files/def.png", "photo.png", "image/png")
+      html = Nokogiri::HTML::DocumentFragment.parse(render_message("<div>#{pdf}#{png}</div>"))
+
+      assert_equal [ "/uploads/organizations/#{@organization.id}/files/abc.pdf",
+        "/uploads/organizations/#{@organization.id}/files/def.png" ], html.css("a.attachment-link").map { |a| a["href"] }
+      assert_equal "https://assets.example.com/organizations/#{@organization.id}/files/def.png",
+        html.at_css("img.attachment__preview-image")["src"]
+    end
+  end
+
+  test "links that aren't organization files on the assets CDN are left alone" do
+    AssetCookieService.stub(:cdn_host, "assets.example.com") do
+      assert_equal "https://elsewhere.example.com/organizations/1/files/a.pdf",
+        attachment_link_url("https://elsewhere.example.com/organizations/1/files/a.pdf")
+      assert_equal "https://assets.example.com/users/1/photos/a.png", attachment_link_url("https://assets.example.com/users/1/photos/a.png")
+      assert_equal "/uploads/organizations/1/files/a.pdf", attachment_link_url("/uploads/organizations/1/files/a.pdf")
+      assert_equal "#", attachment_link_url("#")
+      assert_equal "http://[bad", attachment_link_url("http://[bad")
+    end
+    assert_equal "https://assets.example.com/organizations/1/files/a.pdf",
+      attachment_link_url("https://assets.example.com/organizations/1/files/a.pdf")
+  end
+
   private
+
+  def attachment_html(key, filename, content_type)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: filename,
+      content_type: content_type, key: key)
+    %(<action-text-attachment sgid="#{blob.attachable_sgid}" content-type="#{content_type}" filename="#{filename}" ) +
+      %(url="https://assets.example.com/#{key}"></action-text-attachment>)
+  end
 
   def render_message(content, channel: @channel)
     message = Message.create!(user: @user, channel: channel, content: content)

@@ -10,6 +10,7 @@ import { KeyboardShortcutsProvider } from "./contexts/KeyboardShortcutsContext";
 import { FlashToasts } from "./components/layout/FlashToasts";
 import { NativePush } from "./lib/hooks/useNativePush";
 import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotifications";
+import { InboxNotifier } from "./components/layout/InboxNotifier";
 import { useResolvedTheme } from "./lib/hooks/useResolvedTheme";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -41,6 +42,7 @@ const App = () => {
                   <FlashToasts />
                   <NativePush />
                   <BrowserNotificationsListener />
+                  <InboxNotifier />
                   <Routes>
                     {PublicRoutes.map((props) => (
                       <Route key={props.path} {...props} />

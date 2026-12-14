@@ -58,6 +58,8 @@ module MessagesHelper
         escaped_filename = ERB::Util.html_escape(filename)
         escaped_content_type = ERB::Util.html_escape(content_type)
         escaped_url = ERB::Util.html_escape(url)
+        # What a click opens: see attachment_link_url
+        escaped_link_url = ERB::Util.html_escape(attachment_link_url(url))
         escaped_sgid = sgid ? ERB::Util.html_escape(sgid) : nil
 
         # Build JSON for data-trix-attachment attribute (escape quotes)
@@ -78,7 +80,7 @@ module MessagesHelper
           attachment_html = <<~HTML
             <figure class="attachment attachment--preview attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}"#{sgid_attr}>
               <img src="#{escaped_url}" alt="#{escaped_filename}" class="attachment__preview-image attachment-link" style="max-width: 100%; height: auto; border-radius: 0.5rem; display: block; cursor: pointer;"#{link_sgid_attr}>
-              <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback attachment-link"#{link_sgid_attr}>
+              <a href="#{escaped_link_url}" target="_blank" class="flex items-center gap-2 text-decoration-none attachment__fallback attachment-link"#{link_sgid_attr}>
                 <figcaption class="attachment__caption">
                   <span class="attachment__name">#{escaped_filename}</span>
                   #{size_html}
@@ -94,7 +96,7 @@ module MessagesHelper
                 <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
                 <div class="p-4 text-center text-gray-600">
                   <p class="mb-2">Your browser doesn't support this video format.</p>
-                  <a href="#{escaped_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download video</a>
+                  <a href="#{escaped_link_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download video</a>
                 </div>
               </video>
               <figcaption class="attachment__caption mt-2">
@@ -111,7 +113,7 @@ module MessagesHelper
                 <source src="#{escaped_url}" type="#{escaped_content_type}"#{link_sgid_attr}>
                 <div class="p-4 text-center text-gray-600">
                   <p class="mb-2">Your browser doesn't support this audio format.</p>
-                  <a href="#{escaped_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download audio</a>
+                  <a href="#{escaped_link_url}" target="_blank" class="text-parletto-plum hover:text-parletto-plum/90 underline"#{link_sgid_attr}>Download audio</a>
                 </div>
               </audio>
               <figcaption class="attachment__caption mt-2">
@@ -124,7 +126,7 @@ module MessagesHelper
           size_html = filesize > 0 ? "<span class=\"attachment__size\">#{number_to_human_size(filesize)}</span>" : ""
           attachment_html = <<~HTML
             <figure class="attachment attachment--file attachment--#{extension}" data-trix-attachment='#{json_data}' data-trix-content-type="#{escaped_content_type}"#{sgid_attr}>
-              <a href="#{escaped_url}" target="_blank" class="flex items-center gap-2 text-decoration-none attachment-link"#{link_sgid_attr}>
+              <a href="#{escaped_link_url}" target="_blank" class="flex items-center gap-2 text-decoration-none attachment-link"#{link_sgid_attr}>
                 <figcaption class="attachment__caption">
                   <span class="attachment__name">#{escaped_filename}</span>
                   #{size_html}
@@ -281,5 +283,25 @@ module MessagesHelper
   def top_reactions_for_message(message, limit = 5)
     grouped = reactions_for_message(message)
     grouped.sort_by { |r| -r[:count] }.first(limit)
+  end
+
+  ATTACHMENT_CDN_KEY = %r{\A/(organizations/\d+/files/[^/]+)\z}
+
+  # Where clicking an attachment goes. Images, video and audio still load from
+  # the assets CDN, inside the app. A click opens a new tab, which in the
+  # Android and iOS apps is a Custom Tab or Safari sheet without the web view's
+  # parletto_assets cookie, so the CDN answered "Unauthorized" (PCORE-608). The
+  # app URL checks the session instead (UploadsController), then redirects to a
+  # short-lived signed URL that opens anywhere.
+  def attachment_link_url(url)
+    cdn_host = AssetCookieService.cdn_host
+    return url if cdn_host.blank?
+
+    uri = URI.parse(url.to_s)
+    return url unless uri.host == cdn_host && (key = uri.path[ATTACHMENT_CDN_KEY, 1])
+
+    PresignedUrlService.generate_app_url(key: key)
+  rescue URI::InvalidURIError
+    url
   end
 end

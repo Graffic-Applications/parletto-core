@@ -40,18 +40,39 @@ export const UnreadsPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const queryKey = ["unreads", organizationId];
-  const { organizationCounts, markAsRead, releaseUnreadHold } =
-    useNotifications();
-  const unreadTotal = organizationId ? organizationCounts[organizationId] : 0;
-
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey,
-    queryFn: unreadsService.list,
-    enabled: !!organizationId,
-  });
+  const {
+    organizationCounts,
+    markAsRead,
+    releaseUnreadHold,
+    applyUnreadCounts,
+  } = useNotifications();
+  const unreadTotal = organizationId
+    ? (organizationCounts[organizationId] ?? 0)
+    : 0;
 
   // Skips the first run: the query has just fetched
   const seenTotal = useRef(unreadTotal);
+
+  // The badges come with the list and are set from it, so the sidebar
+  // never shows a number over an empty page: a read on another device
+  // that this one missed had left it there (PCORE-605). Set as fetched,
+  // not from the cache, and not counted as a change to fetch again for.
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const response = await unreadsService.list();
+      if (response.unread_counts) {
+        seenTotal.current = organizationId
+          ? (response.unread_counts.organization_counts?.[organizationId] ??
+            0)
+          : 0;
+        applyUnreadCounts(response.unread_counts);
+      }
+      return response;
+    },
+    enabled: !!organizationId,
+  });
+
   useEffect(() => {
     if (seenTotal.current === unreadTotal) return;
     seenTotal.current = unreadTotal;
@@ -69,6 +90,10 @@ export const UnreadsPage: React.FC = () => {
   };
 
   const groups = data?.groups ?? [];
+  // An empty list cached from an earlier visit is not shown under a badge
+  // while the page fetches again
+  const loading =
+    isLoading || (isFetching && groups.length === 0 && unreadTotal > 0);
   const base = `/organizations/${organizationId}`;
 
   return (
@@ -81,7 +106,7 @@ export const UnreadsPage: React.FC = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto bg-gray-50">
-        {isLoading ? (
+        {loading ? (
           <LoadingSpinner text="Loading..." fullScreen />
         ) : isError ? (
           <p className="p-8 text-center text-gray-600">

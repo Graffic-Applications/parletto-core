@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -549,6 +549,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
     t.index ["organization_id", "handle"], name: "index_user_groups_on_organization_id_and_handle", unique: true
   end
 
+  create_table "user_notifications", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "kind", null: false
+    t.integer "organization_invitation_id"
+    t.datetime "read_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_invitation_id"], name: "index_user_notifications_on_organization_invitation_id"
+    t.index ["user_id", "organization_invitation_id"], name: "index_user_notifications_on_user_and_invitation", unique: true
+  end
+
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
@@ -660,6 +671,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   add_foreign_key "user_group_memberships", "user_groups"
   add_foreign_key "user_group_memberships", "users"
   add_foreign_key "user_groups", "organizations"
+  add_foreign_key "user_notifications", "organization_invitations", on_delete: :cascade
+  add_foreign_key "user_notifications", "users", on_delete: :cascade
   add_foreign_key "users", "organizations", column: "last_organization_id", on_delete: :nullify
 
   # Message search's index: an FTS5 table and triggers on SQLite, pg_trgm on PostgreSQL

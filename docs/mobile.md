@@ -203,6 +203,11 @@ with Parletto in the foreground. The app reports its page hidden when it
 goes to the background (checked on both platforms), so a backgrounded app
 gets the push like a hidden browser tab.
 
+An invitation to another organization (PCORE-597) is pushed by
+OrganizationInvitationPushJob through the same devices, even with the app in
+the foreground, since it is about an organization that isn't open. Tapping
+it opens `/notifications`, the inbox with Accept and Decline.
+
 - **Opting in, per device.** Settings › Notifications in the app has "Notify
   me on this device when the app is in the background". Turning it on asks
   for permission, registers with APNs or FCM through
