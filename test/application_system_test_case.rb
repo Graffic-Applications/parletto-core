@@ -92,7 +92,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # Picks an action from a message's hover bar "More actions" menu.
   # The menu is rendered into <body>, outside the message.
+  # Hovers only once the list has stopped scrolling: grouped messages are
+  # short rows, and a late scroll left the pointer on another one.
   def choose_message_action(message, action)
+    wait_until_still(message)
     message.hover
     within(message) { find("button[aria-label='More actions']").click }
     within("[role='menu'][aria-label='More actions']") do

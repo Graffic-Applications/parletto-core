@@ -108,6 +108,20 @@ describe("a continuation message", () => {
     expect(article().className).toContain("pt-4");
   });
 
+  // PCORE-604: a photo that fails to load shows the initial, on the
+  // message that carries the group's avatar too
+  it("falls back to the initial when the first message's photo fails", () => {
+    render(<Message message={message()} hasContinuation />);
+
+    act(() => {
+      container.querySelector("img")!.dispatchEvent(new Event("error"));
+    });
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.textContent).toContain("B");
+    expect(container.querySelector("strong")?.textContent).toBe("Bea");
+  });
+
   it("has no avatar or name, and the time in the gutter", () => {
     render(<Message message={message({ edited: true })} isContinuation />);
 

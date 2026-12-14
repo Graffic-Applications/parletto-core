@@ -306,37 +306,37 @@ export const Message: React.FC<MessageProps> = ({
             </time>
           </div>
         ) : (
-        <div className="shrink-0">
-          {app ? (
-            <div
-              className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
-              aria-hidden="true"
-            >
-              <Webhook className="w-5 h-5" />
-            </div>
-          ) : message.user ? (
-            <UserPopover user={message.user}>
-              <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
-                {showPhoto ? (
-                  <img
-                    src={displayPhotoUrl}
-                    alt={message.user?.name || "User"}
-                    className="w-full h-full object-cover"
-                    onError={() => setFailedPhotoUrl(displayPhotoUrl)}
-                  />
-                ) : (
-                  <span>
-                    {message.user?.name?.charAt(0).toUpperCase() || "U"}
-                  </span>
-                )}
+          <div className="shrink-0">
+            {app ? (
+              <div
+                className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
+                aria-hidden="true"
+              >
+                <Webhook className="w-5 h-5" />
               </div>
-            </UserPopover>
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
-              <span>U</span>
-            </div>
-          )}
-        </div>
+            ) : message.user ? (
+              <UserPopover user={message.user}>
+                <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden cursor-pointer">
+                  {showPhoto ? (
+                    <img
+                      src={displayPhotoUrl}
+                      alt={message.user?.name || "User"}
+                      className="w-full h-full object-cover"
+                      onError={() => setFailedPhotoUrl(displayPhotoUrl)}
+                    />
+                  ) : (
+                    <span>
+                      {message.user?.name?.charAt(0).toUpperCase() || "U"}
+                    </span>
+                  )}
+                </div>
+              </UserPopover>
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden">
+                <span>U</span>
+              </div>
+            )}
+          </div>
         )}
         {continuation && contextMenu}
         <div className="flex-1 min-w-0">

@@ -20,8 +20,16 @@ class LiveMessageAvatarSystemTest < ApplicationSystemTestCase
   def assert_avatar_loaded(message_id)
     avatar = find("#messages [data-message-id='#{message_id}'] img[alt='Avatar Sender']")
     assert_predicate avatar[:src], :present?
-    # Loaded, not a broken image
-    assert_operator page.evaluate_script("arguments[0].naturalWidth", avatar), :>, 0
+    # Loaded, not a broken image; under load it may still be on its way
+    natural_width = page.evaluate_async_script(<<~JS, avatar)
+      const [img, done] = arguments;
+      if (img.complete) done(img.naturalWidth);
+      else {
+        img.addEventListener("load", () => done(img.naturalWidth));
+        img.addEventListener("error", () => done(0));
+      }
+    JS
+    assert_operator natural_width, :>, 0
   end
 
   test "a live message shows the sender's photo, like one loaded with the channel" do
