@@ -21,11 +21,12 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   const location = useLocation();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  // The organization the session was checked and switched to. The API
-  // answers for the session's organization, so a page of another one (a
-  // tapped notification navigates straight there) waits for its switch;
-  // otherwise it loads the old organization's sidebar and "Channel not
-  // found" (PCORE-603). The switcher switches before navigating, so its
+  // The organization that was checked and switched to. A page of another
+  // one (a tapped notification navigates straight there) waits for the
+  // check, so it is never drawn from the old organization's sidebar or
+  // ends on "Channel not found" (PCORE-603), and one the user has left
+  // says so. Its requests then send the URL's organization
+  // (tabOrganization.ts). The switcher switches before navigating, so its
   // pages show at once.
   const [validOrganizationId, setValidOrganizationId] = useState<number | null>(
     null

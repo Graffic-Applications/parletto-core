@@ -49,8 +49,7 @@ export const organizationsService = {
   markAllRead: (id: number) =>
     api.post<Response>(`/api/v1/organizations/${id}/mark_all_read`),
 
-  // The API answers for the session's organization, so pages of another
-  // one wait for this (OrganizationRouteGuard)
+  // Pages of another organization wait for this (OrganizationRouteGuard)
   switch: async (id: number) => {
     const response = await api.patch<{
       success: true;

@@ -8,6 +8,7 @@ require "application_system_test_case"
 # faked: the page passes for the app by its user agent, and the test fires
 # the push plugin's tap event itself.
 class CrossOrganizationNotificationTest < ApplicationSystemTestCase
+  COMPOSER = "trix-editor[aria-label^='Message']".freeze
   def setup
     page.driver.browser.execute_cdp("Browser.resetPermissions")
     @created_objects = []
@@ -49,6 +50,36 @@ class CrossOrganizationNotificationTest < ApplicationSystemTestCase
     assert_no_selector "nav[aria-label='Channels and direct messages'] a", text: "lobby"
     assert_no_text "Channel not found"
     assert_equal @other.id, @user.reload.last_organization_id
+  end
+
+  # The tab's organization is its URL (tabOrganization.ts, PCORE-610): after
+  # the tap the tab's requests go to the new organization, and another window
+  # still in the old one keeps sending there
+  test "after a tap into another organization this tab works there and another window stays put" do
+    fake_native_app
+    log_in_as(@user)
+    await_cable_subscription { visit organization_organization_channel_path(@home, @lobby) }
+    assert_selector COMPOSER
+    window_home = current_window
+    other_window = open_new_window
+    within_window(other_window) do
+      visit organization_organization_channel_path(@home, @lobby)
+      assert_selector COMPOSER
+    end
+
+    within_window(window_home) do
+      message = post(@news, "Tap me")
+      tap_notification "/organizations/#{@other.id}/channels/#{@news.id}?message=#{message.id}"
+      assert_selector "[data-message-id='#{message.id}']", text: "Tap me"
+      send_message "Answer in news"
+    end
+    within_window(other_window) { send_message "Still in lobby" }
+
+    assert @news.messages.exists?(plain_text: "Answer in news")
+    assert @lobby.messages.exists?(plain_text: "Still in lobby")
+    assert_empty browser_console_errors.grep(/404/), "no request should 404"
+  ensure
+    other_window&.close
   end
 
   test "tapping a native push for a thread reply in another organization opens the thread" do
@@ -100,6 +131,11 @@ class CrossOrganizationNotificationTest < ApplicationSystemTestCase
   end
 
   private
+
+  def send_message(text)
+    find(COMPOSER).send_keys(text, :enter)
+    assert_selector "[data-message-id]", text: text
+  end
 
   def post(channel, text, user: @sender)
     MessageCreationService.create(params: { content: "<div>#{text}</div>" },
