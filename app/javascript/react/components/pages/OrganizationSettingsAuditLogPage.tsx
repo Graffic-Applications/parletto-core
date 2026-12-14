@@ -171,6 +171,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `unarchived ${channelLabel(event)}`;
     case "member_invitation_rescinded":
       return `rescinded the invitation for ${event.metadata.email ?? "someone"}`;
+    case "member_invitation_declined":
+      return "declined the invitation to join";
     case "organization_renamed":
       return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
     case "organization_icon_changed":

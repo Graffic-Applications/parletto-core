@@ -76,21 +76,25 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
   end
 
-  test "top bar Organization Settings and user avatar links are 44px on a 390px phone" do
+  test "top bar Organization Settings, notifications bell and user avatar links are 44px on a 390px phone" do
     emulate_phone
     visit organization_path(@organization)
     gear = "[data-mobile-org-menu] a[title='Organization Settings']"
+    bell = "[data-mobile-org-menu] a[data-inbox-bell]"
     avatar = "[data-mobile-org-menu] a[href='/user/settings']"
     assert_selector gear
+    assert_selector bell
     assert_selector avatar
 
-    assert_tap_targets(gear, avatar)
-    # The visible 32px gear and avatar keep their place: side by side, the
+    assert_tap_targets(gear, bell, avatar)
+    # The visible 32px gear, bell (PCORE-597) and avatar sit 6px apart, the
     # avatar 16px from the right edge. The links don't overlap, and the bar
     # stays 48px plus its border.
-    assert_equal [ [ 310, 342, 8, 40 ] ], element_rects("#{gear} > span")
+    assert_equal [ [ 266, 298, 8, 40 ] ], element_rects("#{gear} > span")
+    assert_equal [ [ 304, 336, 8, 40 ] ], element_rects("#{bell} > span")
     assert_equal [ [ 342, 374, 8, 40 ] ], element_rects("#{avatar} > span")
-    assert_operator element_rects(gear).first[1], :<=, element_rects(avatar).first[0]
+    assert_operator element_rects(gear).first[1], :<=, element_rects(bell).first[0]
+    assert_operator element_rects(bell).first[1], :<=, element_rects(avatar).first[0]
     assert_equal [ [ WIDTH, 49 ] ], element_sizes("div.md\\:hidden[data-mobile-org-menu]")
   end
 

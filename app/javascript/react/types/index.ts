@@ -499,6 +499,7 @@ export type AuditEventAction =
   | "message_deleted_by_owner"
   | "channel_unarchived"
   | "member_invitation_rescinded"
+  | "member_invitation_declined"
   | "organization_renamed"
   | "organization_icon_changed"
   | "channel_updated";

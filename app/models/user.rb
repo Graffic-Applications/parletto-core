@@ -49,6 +49,8 @@ class User < ApplicationRecord
   has_many :push_subscriptions, dependent: :delete_all
   # The iOS and Android apps opted in to native push
   has_many :native_push_devices, dependent: :delete_all
+  # The notification inbox: invitations to other organizations
+  has_many :user_notifications, dependent: :delete_all
   # Audit log entries this user made; kept when the account is anonymized
   has_many :audit_events, foreign_key: :actor_id, dependent: :delete_all
   # What they sent with "Send feedback"
@@ -293,6 +295,7 @@ class User < ApplicationRecord
       user_blocks.delete_all
       push_subscriptions.delete_all
       native_push_devices.delete_all
+      user_notifications.delete_all
       # Their reactions stay, but not the bot feed's log of them
       reaction_events.delete_all
       # Their webhooks would go on posting under their name

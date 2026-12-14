@@ -1,6 +1,11 @@
 class OrganizationInvitation < ApplicationRecord
   belongs_to :organization
   belongs_to :invited_by, class_name: "User"
+  # The invitee's inbox entry, when they already have an account
+  has_many :user_notifications, dependent: :delete_all
+
+  # As User's, so an invitation to Bo@Example.com reaches bo@example.com
+  normalizes :email, with: ->(e) { e.strip.downcase }
 
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :token, presence: true, uniqueness: true

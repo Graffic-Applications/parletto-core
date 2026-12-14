@@ -46,6 +46,9 @@ Rails.application.routes.draw do
   # "Download my data": the current user's own data as JSON
   get "user/settings/export", to: "user_data_exports#show", as: "user_data_export"
 
+  # The notification inbox (the bell), where an invitation push opens
+  get "notifications", to: "notifications#index", as: :notifications
+
   # Onboarding routes
   namespace :onboarding do
     resources :organizations, only: [ :index ] do
@@ -248,6 +251,12 @@ Rails.application.routes.draw do
       resources :reports, only: [ :index, :create, :update ], controller: "content_reports" do
         delete :message, on: :member, action: :destroy_message
       end
+      # The current user's notification inbox, in every organization:
+      # invitations to join another one, answered right in the list
+      get "notifications", to: "notifications#index"
+      post "notifications/read", to: "notifications#read"
+      post "notifications/:id/accept", to: "notifications#accept", as: :accept_notification
+      post "notifications/:id/decline", to: "notifications#decline", as: :decline_notification
       # Words that notify the current user like a mention
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 

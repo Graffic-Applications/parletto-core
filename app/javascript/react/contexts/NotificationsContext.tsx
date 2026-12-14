@@ -204,6 +204,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // an open copy of it closes (ChannelShowPage subscribes)
         queryClient.invalidateQueries({ queryKey: ["channels"] });
         notifySubscribers(data);
+      } else if (data.type === "notifications_changed") {
+        // The inbox (the bell) changed: an invitation arrived, was answered
+        // or rescinded, or the inbox was read in another tab. InboxNotifier
+        // toasts a new invitation.
+        queryClient.invalidateQueries({ queryKey: ["inbox"] });
+        notifySubscribers(data);
       } else if (data.type === "notifications_paused") {
         // Paused or resumed in another tab or on another device, or the
         // notification schedule changed
