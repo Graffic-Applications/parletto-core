@@ -99,6 +99,12 @@ A build under another ID, such as a self-hoster's own store listing:
   `PRODUCT_BUNDLE_IDENTIFIER=org.example.chat` to `xcodebuild`.
 - `appId` in `capacitor.config.json` is only used by the Capacitor CLI.
 
+For your server's invite links to open your build (Android App Links, iOS
+Universal Links), build Android with `-PparlettoAppLinkHost=chat.example.com`
+(or set `defaultUrl`), add `applinks:chat.example.com` under Associated
+Domains on iOS, and set the server's `APP_LINKS_*` variables. See
+[docs/mobile.md](../docs/mobile.md#links-that-open-the-app).
+
 ## Release build (Android)
 
 Google Play takes an Android App Bundle (`.aab`), not an APK, signed with

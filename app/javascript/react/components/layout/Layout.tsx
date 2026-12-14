@@ -420,10 +420,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const config: SidebarConfig = {
     navLabel: "Channels and direct messages",
     header: currentOrganization ? (
-      <>
-        <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
-        <NotificationsPrompt />
-      </>
+      <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
     ) : undefined,
     sections: [
       {
@@ -782,6 +779,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           setDeletingSection(null);
         }}
       />
+      <NotificationsPrompt />
       <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
         {/* Hide channel view on mobile when viewing thread */}
         <div

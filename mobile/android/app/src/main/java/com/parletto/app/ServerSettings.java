@@ -33,10 +33,11 @@ final class ServerSettings {
     static boolean restarting = false;
 
     /**
-     * Set by the error page's Try again: the path (and query) on the server
-     * of the page that failed, where the next bridge starts.
+     * Where the next bridge starts on the server (path and query): the page
+     * that failed, set by the error page's Try again, or an invite link the
+     * app was opened with.
      */
-    static String retryPath = null;
+    static String startPath = null;
 
     private ServerSettings() {}
 
@@ -65,22 +66,20 @@ final class ServerSettings {
     static CapConfig buildConfig(Context context) {
         boolean showConnect = showConnectPage;
         showConnectPage = false;
-        String startPath = retryPath;
-        retryPath = null;
+        String path = startPath;
+        startPath = null;
         if (showConnect) return null;
 
         try {
             JSONObject json = new JSONObject(readAsset(context, "capacitor.config.json"));
-            JSONObject plugin = json.optJSONObject("plugins") == null ? null : json.getJSONObject("plugins").optJSONObject("ParlettoServer");
-            String defaultUrl = origin(plugin == null ? null : plugin.optString("defaultUrl", null));
-            String url = savedUrl(context) != null ? savedUrl(context) : defaultUrl;
+            String url = serverUrl(context, json);
             if (url == null) return null;
 
             // Only this origin stays in the web view; links anywhere else
             // open in a Custom Tab (ServerWebViewClient).
             JSONObject server = json.optJSONObject("server") == null ? new JSONObject() : json.getJSONObject("server");
             server.put("url", url);
-            if (startPath != null) server.put("appStartPath", startPath);
+            if (path != null) server.put("appStartPath", path);
             json.put("server", server);
 
             File dir = new File(context.getFilesDir(), "parletto-config");
@@ -93,6 +92,43 @@ final class ServerSettings {
             Logger.error("ParlettoServer: could not apply the server URL", e);
             return null;
         }
+    }
+
+    /** The path and query of a URL, for server.appStartPath. */
+    static String pathAndQuery(Uri url) {
+        String path = url.getEncodedPath() == null || url.getEncodedPath().isEmpty() ? "/" : url.getEncodedPath();
+        return url.getEncodedQuery() == null ? path : path + "?" + url.getEncodedQuery();
+    }
+
+    /**
+     * Whether the app opens an invite link (App Links, PCORE-598) itself, on
+     * the server it loads; else it goes to a Custom Tab. A link to the
+     * server the app is on, yes. With no server chosen yet and no default,
+     * a link to the build's app-link host makes that host the server: the
+     * intent filter only takes that host, but any app can send the activity
+     * a URL, and the app's server gets the native bridge.
+     */
+    static boolean acceptLink(Context context, Uri link) {
+        String origin = origin(link.toString());
+        if (origin == null) return false;
+        String server;
+        try {
+            server = serverUrl(context, new JSONObject(readAsset(context, "capacitor.config.json")));
+        } catch (IOException | JSONException e) {
+            server = savedUrl(context);
+        }
+        if (server != null) return server.equals(origin);
+        if (!"https".equals(link.getScheme()) || BuildConfig.APP_LINK_HOST.isEmpty() ||
+            !BuildConfig.APP_LINK_HOST.equalsIgnoreCase(link.getHost()) || link.getPort() != -1) return false;
+        save(context, origin);
+        return true;
+    }
+
+    /** The server the user connected to, else the build's defaultUrl, else null. */
+    private static String serverUrl(Context context, JSONObject config) {
+        if (savedUrl(context) != null) return savedUrl(context);
+        JSONObject plugin = config.optJSONObject("plugins") == null ? null : config.optJSONObject("plugins").optJSONObject("ParlettoServer");
+        return origin(plugin == null ? null : plugin.optString("defaultUrl", null));
     }
 
     private static SharedPreferences prefs(Context context) {

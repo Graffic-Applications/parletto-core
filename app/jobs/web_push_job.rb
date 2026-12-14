@@ -38,6 +38,8 @@
 # recipient's unread total, the count the web app shows in the tab title. Failures are logged; the job isn't retried, since a retry would
 # notify again the devices that already got it.
 class WebPushJob < ApplicationJob
+  include PushDelivery
+
   queue_as :default
 
   discard_on ActiveJob::DeserializationError
@@ -61,15 +63,7 @@ class WebPushJob < ApplicationJob
     NativePush.session do |native|
       recipients(message, platforms, mentioned_ids).each do |user|
         payload = payload_for(message, mentioned: mentioned_ids.include?(user.id))
-        user.push_subscriptions.includes(:session).each do |subscription|
-          if signed_in?(subscription)
-            deliver(subscription, payload)
-          else
-            Rails.logger.info("WebPushJob: deleted subscription #{subscription.id}, its session is gone or expired")
-            subscription.delete
-          end
-        end
-        deliver_native(native, user, platforms, payload)
+        deliver_to_user(native, user, platforms, payload)
       end
     end
   end
@@ -140,43 +134,5 @@ class WebPushJob < ApplicationJob
     path = "/organizations/#{message.channel.organization_id}/channels/#{message.channel_id}"
     path += "/threads/#{message.thread_root_id}" if message.thread_root_id
     "#{path}?message=#{message.id}"
-  end
-
-  def signed_in?(device)
-    device.session.present? && !device.session.expired?
-  end
-
-  def deliver_native(native, user, platforms, payload)
-    devices = user.native_push_devices.where(platform: platforms).includes(:session).to_a
-    return if devices.empty?
-
-    payload = payload.merge(badge: user.unread_counts_for_organizations.values.sum)
-    devices.each do |device|
-      unless signed_in?(device)
-        Rails.logger.info("WebPushJob: deleted native push device #{device.id}, its session is gone or expired")
-        next device.delete
-      end
-
-      case native.deliver(device, payload)
-      when :delivered
-        device.update_column(:last_used_at, Time.current)
-      when :gone
-        Rails.logger.info("WebPushJob: deleted native push device #{device.id}, #{device.platform} no longer knows its token")
-        device.delete
-      end
-    rescue StandardError => e
-      Rails.logger.warn("WebPushJob: native push to device #{device.id} failed: #{e.class}: #{e.message}")
-    end
-  end
-
-  def deliver(subscription, payload)
-    case WebPush.deliver(subscription, payload)
-    when :delivered
-      subscription.update_column(:last_used_at, Time.current)
-    when :gone
-      subscription.delete
-    end
-  rescue StandardError => e
-    Rails.logger.warn("WebPushJob: push to subscription #{subscription.id} failed: #{e.class}: #{e.message}")
   end
 end

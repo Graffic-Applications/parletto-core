@@ -23,6 +23,10 @@ Rails.application.routes.draw do
   get "users/new", to: redirect(path: "/signup", status: 301)
   resources :users, only: [ :create ]
 
+  # Android App Links and iOS Universal Links: invite links open the app. See AppLinksController.
+  get ".well-known/assetlinks.json", to: "app_links#assetlinks", format: false
+  get ".well-known/apple-app-site-association", to: "app_links#apple_app_site_association", format: false
+
   # Shareable invite links: anyone with the link joins the organization
   get "join/:token", to: "join_links#show", as: :join_link
   post "join/:token", to: "join_links#create"
@@ -45,6 +49,9 @@ Rails.application.routes.draw do
   get "user/settings/blocked", to: "user_settings#index", as: "user_settings_blocked"
   # "Download my data": the current user's own data as JSON
   get "user/settings/export", to: "user_data_exports#show", as: "user_data_export"
+
+  # The notification inbox (the bell), where an invitation push opens
+  get "notifications", to: "notifications#index", as: :notifications
 
   # Onboarding routes
   namespace :onboarding do
@@ -248,6 +255,12 @@ Rails.application.routes.draw do
       resources :reports, only: [ :index, :create, :update ], controller: "content_reports" do
         delete :message, on: :member, action: :destroy_message
       end
+      # The current user's notification inbox, in every organization:
+      # invitations to join another one, answered right in the list
+      get "notifications", to: "notifications#index"
+      post "notifications/read", to: "notifications#read"
+      post "notifications/:id/accept", to: "notifications#accept", as: :accept_notification
+      post "notifications/:id/decline", to: "notifications#decline", as: :decline_notification
       # Words that notify the current user like a mention
       resources :notification_keywords, only: [ :index, :create, :destroy ]
 

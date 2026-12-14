@@ -82,6 +82,57 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   local addresses (`NSAllowsLocalNetworking`); Android allows cleartext in
   debug builds only.
 
+## Links that open the app
+
+PCORE-598. On a phone with the app installed, tapping an invite link in an
+email (Gmail included) opens the app on that page instead of a browser.
+Without the app, the link opens the web page as before. The links are the
+invitation email's `/invitations/<token>` (and the `/login` and
+`/signup?invitation_token=…` links of emails sent before PCORE-596), and
+shareable `/join/<token>` links. The list is
+`AppLinksController::PATHS` and the Android intent filter in
+`AndroidManifest.xml`; a test keeps the two the same. Other links to the
+server still open in the browser.
+
+The phone only hands a link to the app when the app and the server's host
+vouch for each other:
+
+- **The server** serves `/.well-known/assetlinks.json` and
+  `/.well-known/apple-app-site-association` (`AppLinksController`) from ENV:
+  `APP_LINKS_ANDROID_PACKAGE` (the application ID),
+  `APP_LINKS_ANDROID_CERT_SHA256` (the SHA-256 of every certificate the
+  installed app can be signed with, comma-separated: with Play App Signing
+  that is Play's app signing key, from Play Console › App integrity, plus the
+  upload key for builds installed directly) and `APP_LINKS_IOS_APP_IDS`
+  (`<team ID>.<bundle ID>`, comma-separated). Without them both are 404s.
+  They must be served from the exact path, as JSON, without a redirect.
+- **Android:** an `activity-alias` (`.AppLinks`) with an `autoVerify`
+  intent filter for `https://<host>` and those paths. The host is
+  `-PparlettoAppLinkHost=chat.example.com`, else the host of
+  `plugins.ParlettoServer.defaultUrl` (`app.parletto.com` in the hosted
+  build). With neither (core's default) the alias is disabled. Android checks
+  `assetlinks.json` when the app is installed;
+  `adb shell pm get-app-links com.parletto.app` shows the result
+  (`verified`), and `adb shell pm verify-app-links --re-verify com.parletto.app`
+  checks again.
+- **iOS:** add the Associated Domains capability with
+  `applinks:<host>` to the App target (it needs the capability on the App ID
+  and a provisioning profile that has it, so core doesn't ship it).
+
+What the app does with a link (`MainActivity`, `SceneDelegate` /
+`MainViewController.open(link:)`):
+
+- A link to the server the app loads opens there: a cold start begins at the
+  link's path (`server.appStartPath`), and a running app loads it in the web
+  view. Signed out, the page works as it does in a browser (sign in or sign
+  up, then join).
+- With no server chosen yet (the connect page) and no default, the link's
+  server becomes the app's server. On Android that is only the build's link
+  host, since any app can send the activity a URL. iOS only hands the app
+  links to its associated domains.
+- A link to another server (the app is connected elsewhere) opens in a Custom
+  Tab / Safari sheet, where it would have opened without the app.
+
 ## Running it
 
 See [mobile/README.md](../mobile/README.md): prerequisites, the simulator and
@@ -151,6 +202,11 @@ unchanged: the same people get a push for the same messages, and nobody
 with Parletto in the foreground. The app reports its page hidden when it
 goes to the background (checked on both platforms), so a backgrounded app
 gets the push like a hidden browser tab.
+
+An invitation to another organization (PCORE-597) is pushed by
+OrganizationInvitationPushJob through the same devices, even with the app in
+the foreground, since it is about an organization that isn't open. Tapping
+it opens `/notifications`, the inbox with Accept and Decline.
 
 - **Opting in, per device.** Settings › Notifications in the app has "Notify
   me on this device when the app is in the background". Turning it on asks
@@ -361,9 +417,36 @@ Not driven:
   network can't be switched off. The "Can't reach" variant is the same page.
 - Tapping Done in the Safari sheet.
 
+## What was verified in PCORE-598
+
+Android 16 emulator (Pixel 9 Pro), a debug build with
+`-PparlettoAppLinkHost=chat.example.com`, against a local dev server:
+
+- The merged manifest has the `.AppLinks` alias enabled for that host;
+  without the property and with an empty `defaultUrl` it is disabled, and
+  with `defaultUrl` `https://app.parletto.com` its host is `app.parletto.com`.
+  `pm get-app-links` lists the domain.
+- Connected to `http://10.0.2.2:3000`, a cold start with
+  `/signup?invitation_token=…` (sent with `am start -n …/.MainActivity`,
+  since the filter takes https only) opens the invite's sign-up form, and
+  one with `/invitations/<token>` the invitation page (PCORE-596); the
+  running app sent a `/join/<token>` link loads the join page in the web view.
+- With no server, the domain enabled for the app
+  (`pm set-app-links-user-selection`), an implicit
+  `https://chat.example.com/join/abc` from the connect page goes through the
+  intent filter, saves `https://chat.example.com` as the server and starts
+  there ("Can't reach chat.example.com": no such server).
+- A link to another host (`evil.example.net`, explicit intent, no server)
+  opens in Chrome and leaves the server unset; a link to another server
+  than the app's opens in Chrome too.
+
+Not run: App Links verification against a real host (`assetlinks.json` on
+app.parletto.com, PPRO), a tap from Gmail, and iOS, which builds with
+`xcodebuild` but needs the Associated Domains capability and an Apple
+Developer account.
+
 ## Follow-ups (epic PARLETTO-5)
 
-- Universal Links / App Links (deep links from email and web).
 - **PCORE-446, store release:** iOS signing (the Android release build is
   in [mobile/README.md](../mobile/README.md#release-build-android)), a build/release flow that ships
   TestFlight and Play internal testing together, then both stores released
