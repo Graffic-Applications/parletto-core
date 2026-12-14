@@ -1,6 +1,8 @@
 class OrganizationMembership < ApplicationRecord
   belongs_to :user
   belongs_to :organization
+  # The channel or DM last opened here; see #remembered_channel
+  belongs_to :last_channel, class_name: "Channel", optional: true
 
   validates :user_id, uniqueness: { scope: :organization_id }
   # A guest sees only the channels they were added to; see
@@ -35,6 +37,24 @@ class OrganizationMembership < ApplicationRecord
 
   def guest?
     role == "guest"
+  end
+
+  # Opening a channel or DM in the organization remembers it, so switching
+  # back to the organization opens it again (PCORE-619). One write per
+  # change, not per visit.
+  def remember_channel(channel)
+    update_column(:last_channel_id, channel.id) unless last_channel_id == channel.id
+  end
+
+  # The remembered channel while it can still be opened: in this
+  # organization, not deleted or archived, and the user still in it.
+  # Otherwise nil, and switching opens the organization's home.
+  def remembered_channel
+    return unless last_channel_id
+
+    organization.channels.active
+      .where(id: ChannelMembership.where(user_id: user_id).select(:channel_id))
+      .find_by(id: last_channel_id)
   end
 
   private

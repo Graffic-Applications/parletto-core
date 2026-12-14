@@ -16,7 +16,6 @@ class ChannelsController < ApplicationController
   # API's 404 makes React show "Channel not found". One the user can open in
   # another of their organizations redirects there first.
   def show
-    session[:last_channel_id] = params[:id]
     render html: "", layout: "react"
   end
 

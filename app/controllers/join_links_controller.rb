@@ -53,7 +53,6 @@ class JoinLinksController < ApplicationController
     return invalid_link unless result
 
     remember_current_organization(organization)
-    session.delete(:last_channel_id) # The last channel belongs to the previous organization
     redirect_url = organization_organization_root_path(organization)
     message = result == :joined ? "Welcome to #{organization.name}!" : "You're already a member of #{organization.name}."
 

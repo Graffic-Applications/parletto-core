@@ -340,7 +340,6 @@ class OrganizationSettingsController < ApplicationController
       # Clear session if this was the current organization
       if session[:current_organization_id] == @organization.id
         session.delete(:current_organization_id)
-        session.delete(:last_channel_id)
       end
 
       respond_to do |format|

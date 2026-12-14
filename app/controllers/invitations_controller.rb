@@ -55,7 +55,6 @@ class InvitationsController < ApplicationController
     return invalid_invitation unless @invitation.accept!(current_user)
 
     remember_current_organization(organization)
-    session.delete(:last_channel_id) # The last channel belongs to the previous organization
     # The notification inbox's badge in the user's other tabs
     UserNotification.broadcast_changed(current_user)
     redirect_url = organization_organization_root_path(organization)

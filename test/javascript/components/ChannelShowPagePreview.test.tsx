@@ -18,7 +18,7 @@ jest.mock("sonner", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
-  channelsService: { show: jest.fn(), join: jest.fn() },
+  channelsService: { show: jest.fn(), join: jest.fn(), visit: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
@@ -97,6 +97,7 @@ jest.mock(
 
 const show = channelsService.show as jest.Mock;
 const join = channelsService.join as jest.Mock;
+const visit = channelsService.visit as jest.Mock;
 const index = messagesService.index as jest.Mock;
 
 const channel = {
@@ -146,6 +147,7 @@ describe("ChannelShowPage previewing a public channel", () => {
   beforeEach(() => {
     show.mockReset();
     join.mockReset();
+    visit.mockReset().mockResolvedValue(undefined);
     index.mockReset().mockResolvedValue({
       success: true,
       messages: [{ id: 13, channel_id: 6 }],
@@ -173,6 +175,8 @@ describe("ChannelShowPage previewing a public channel", () => {
     );
     expect(composer()).toBeNull();
     expect(message()?.getAttribute("data-read-only")).toBe("true");
+    // A preview isn't where switching back to the organization goes (PCORE-619)
+    expect(visit).not.toHaveBeenCalled();
   });
 
   it("joining swaps in the composer without leaving the page", async () => {
@@ -194,6 +198,8 @@ describe("ChannelShowPage previewing a public channel", () => {
     expect(composer()).not.toBeNull();
     expect(message()?.getAttribute("data-read-only")).toBe("false");
     expect(toast.success).toHaveBeenCalledWith("You joined #launch");
+    // Joined, it is remembered as the organization's last channel
+    expect(visit).toHaveBeenCalledWith(6);
   });
 
   it("a member gets the composer, as before", async () => {
@@ -204,5 +210,7 @@ describe("ChannelShowPage previewing a public channel", () => {
 
     expect(joinBar()).toBeNull();
     expect(composer()).not.toBeNull();
+    expect(visit).toHaveBeenCalledTimes(1);
+    expect(visit).toHaveBeenCalledWith(6);
   });
 });

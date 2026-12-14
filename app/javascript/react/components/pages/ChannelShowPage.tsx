@@ -235,6 +235,20 @@ const ChannelShowPageContent: React.FC = () => {
     }
   }, [channel, organizationId, channels, navigate, isLoading]);
 
+  // Remember the channel or DM, once it opens as a member in this
+  // organization, so switching back here opens it again (PCORE-619).
+  // Not a preview of a public channel the user hasn't joined.
+  const visitedChannelId =
+    channel?.is_member && channel.organization_id === Number(organizationId)
+      ? channel.id
+      : null;
+  useEffect(() => {
+    if (!visitedChannelId) return;
+    channelsService.visit(visitedChannelId).catch(() => {
+      // Only a convenience: the switch then opens the organization's home
+    });
+  }, [visitedChannelId]);
+
   // Removed from this channel by someone else ("Remove from channel"):
   // it closes, as in Slack, rather than turning into a preview
   useNotificationSubscription((data) => {
