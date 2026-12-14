@@ -37,8 +37,24 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
     membership.reload
     assert_equal 0, membership.unread_count
     assert_in_delta Time.current, membership.last_read_at, 5.seconds
-    assert_equal "unread_counts", transmissions.last["type"]
-    assert_equal 0, transmissions.last["counts"][membership.channel_id]
+  end
+
+  # PCORE-605: read on the desktop, the phone kept the badge and its Unreads
+  # page said there was nothing unread. The counts go to the user's stream,
+  # which every tab and device subscribes to, not just to this subscription.
+  test "mark_as_read sends the new counts to all of the user's subscriptions" do
+    membership = channel_memberships(:one)
+    membership.update!(unread_count: 5, last_read_at: 1.day.ago)
+    subscribe
+
+    broadcasts = capture_broadcasts(NotificationsChannel.broadcasting_for(@user)) do
+      perform :mark_as_read, channel_id: membership.channel_id
+    end
+
+    assert_equal 1, broadcasts.size
+    assert_equal "unread_counts", broadcasts.first["type"]
+    assert_equal 0, broadcasts.first["counts"][membership.channel_id.to_s]
+    assert_equal 0, broadcasts.first["organization_counts"][membership.channel.organization_id.to_s]
   end
 
   test "mark_as_read does not join a private channel the user is not in" do
@@ -84,12 +100,12 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
 
   def assert_no_membership_created_for(channel)
     subscribe
-    sent_before = transmissions.size
 
-    assert_no_difference -> { ChannelMembership.count } do
-      perform :mark_as_read, channel_id: channel.id
+    assert_no_broadcasts(NotificationsChannel.broadcasting_for(@user)) do
+      assert_no_difference -> { ChannelMembership.count } do
+        perform :mark_as_read, channel_id: channel.id
+      end
     end
     assert_not @user.channel_memberships.exists?(channel: channel)
-    assert_equal sent_before, transmissions.size, "should not send unread counts"
   end
 end
