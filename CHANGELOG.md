@@ -8,6 +8,23 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-13
+
+Code blocks styled like GitHub's, and an open thread that keeps new replies in view. Upgrading from v0.1.6 runs no migrations and needs no configuration changes; see [UPGRADING.md](UPGRADING.md#v016--v017).
+
+### Added
+
+- Android release builds: `mobile/scripts/build-android-release.sh VERSION_CODE` builds a signed App Bundle (AAB) for a Google Play upload with your own upload key, from `mobile/android/keystore.properties` or the `PARLETTO_KEYSTORE_*` variables, and prints the upload certificate's SHA-256. Without a key `bundleRelease` stays unsigned and never falls back to the debug key. Android notifications now show a one-colour Parletto icon in the status bar instead of a grey square. See [mobile/README.md](mobile/README.md#release-build-android). ([#618](https://github.com/Graffic-Applications/parletto-core/pull/618))
+
+### Changed
+
+- Code blocks look like GitHub's, in the message box and in sent messages: a tinted background with a border and rounded corners, a smaller monospace font, and long lines that scroll inside the block instead of widening the message. Also in the dark theme. ([#620](https://github.com/Graffic-Applications/parletto-core/pull/620))
+- The README's quick start now starts with the prebuilt image, which is public at `ghcr.io/graffic-applications/parletto-core` for v0.1.3 and later, and pins a release with `PARLETTO_IMAGE` in `.env`. Building from source is still there, for `main` and for a native arm64 image. ([#621](https://github.com/Graffic-Applications/parletto-core/pull/621))
+
+### Fixed
+
+- An open thread now shows new replies as they arrive. It opens on the newest reply (or on the "New replies" divider), and when someone else replies while you're at the bottom it scrolls to the reply; before, a reply to a thread taller than the panel was added out of view and looked missing until a reload. If you have scrolled up to read older replies, it stays where you are. ([#622](https://github.com/Graffic-Applications/parletto-core/pull/622))
+
 ## [0.1.6] - 2026-12-13
 
 Report and block, and markdown shortcuts in the message box. Upgrading from v0.1.5 runs 1 migration, which adds two tables; back up first and see [UPGRADING.md](UPGRADING.md#v015--v016).
@@ -526,7 +543,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...v0.1.4
