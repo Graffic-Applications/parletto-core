@@ -69,6 +69,16 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
     }, JSON.parse(response.body))
   end
 
+  test "the Android intent filter takes the same paths" do
+    manifest = Rails.root.join("mobile/android/app/src/main/AndroidManifest.xml")
+    skip "no mobile/ in this checkout" unless manifest.exist?
+
+    filter = manifest.read[%r{<activity-alias\s+android:name="\.AppLinks".*?</activity-alias>}m]
+    android = filter.scan(/android:(path|pathPrefix)="([^"]+)"/).map { |kind, path| kind == "pathPrefix" ? "#{path}*" : path }
+
+    assert_equal AppLinksController::PATHS.sort, android.sort
+  end
+
   test "the invitation email links to paths the apps open" do
     paths = AppLinksController::PATHS.map { |path| path.delete_suffix("*") }
 
