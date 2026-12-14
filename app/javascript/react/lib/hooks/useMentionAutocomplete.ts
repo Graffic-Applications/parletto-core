@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
+import { organizationHeaders } from "../utils/tabOrganization";
 
 export interface Member {
   id: number;
@@ -117,6 +118,7 @@ export const useMentionAutocomplete = (
         const response = await fetch(membersUrl, {
           headers: {
             Accept: "application/json",
+            ...organizationHeaders(),
           },
           credentials: "same-origin",
         });
@@ -142,7 +144,7 @@ export const useMentionAutocomplete = (
     const loadGroups = async () => {
       try {
         const response = await fetch(USER_GROUPS_URL, {
-          headers: { Accept: "application/json" },
+          headers: { Accept: "application/json", ...organizationHeaders() },
           credentials: "same-origin",
         });
         if (!response.ok) return;
