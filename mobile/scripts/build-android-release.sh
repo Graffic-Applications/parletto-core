@@ -61,12 +61,17 @@ npx cap sync android
 
 AAB=$MOBILE/android/app/build/outputs/bundle/release/app-release.aab
 [[ -f $AAB ]] || fail "gradle finished but $AAB is missing"
-"${JDK_BIN}jarsigner" -verify -strict "$AAB" >/dev/null ||
+# Not -strict: an upload key is self-signed, which -strict counts as an error.
+# An unsigned bundle exits 0 too, with "jar is unsigned."
+"${JDK_BIN}jarsigner" -verify "$AAB" | grep -qx "jar verified." ||
   fail "$AAB is not signed; check the release signing config"
 SHA256=$("${JDK_BIN}keytool" -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
+PUSH="off: no android/app/google-services.json"
+[[ -f android/app/google-services.json ]] && PUSH="on (android/app/google-services.json)"
 
 echo
 echo "Bundle:      $AAB"
 echo "Version:     $VERSION_NAME ($VERSION_CODE)"
 echo "Server:      ${SERVER:-none (the connect page asks)}"
+echo "Push:        $PUSH"
 echo "Upload cert: SHA-256 $SHA256"
