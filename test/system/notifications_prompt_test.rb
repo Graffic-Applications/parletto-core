@@ -1,12 +1,14 @@
 require "application_system_test_case"
 
 # A member who never opens Settings → Notifications still gets
-# asked: the sidebar's "Turn on notifications" card asks for the permission
-# and subscribes this browser to Web Push in one click, and "Not now" keeps it
-# away on this device. Chrome answers the permission question through CDP
-# here, as a person clicking Allow would.
+# asked: after signing in on a new device, a "Turn on notifications" pop-up
+# asks for the permission and subscribes this browser to Web Push in one
+# click, and "Not now" keeps it away on this device. Chrome answers the
+# permission question through CDP here, as a person clicking Allow would.
 class NotificationsPromptTest < ApplicationSystemTestCase
-  PROMPT = "section[aria-labelledby='notifications-prompt-heading']"
+  self.notifications_prompt = true
+
+  PROMPT = "[role='dialog'][data-notifications-prompt]"
   IPHONE_WIDTH = 390
   ENDPOINT = "https://fcm.googleapis.com/fcm/send/notifications-prompt-test"
 
@@ -81,15 +83,28 @@ class NotificationsPromptTest < ApplicationSystemTestCase
     assert_equal 0, PushSubscription.where(user: @user).count
   end
 
-  test "on an iPhone-width screen it sits in the sidebar, inside the screen" do
+  test "shown right after signing in, over the page" do
+    log_in_as(@user)
+
+    within(PROMPT) do
+      assert_text "Hear about new messages on this device"
+      assert_button "Not now"
+    end
+    # Nothing asked before a tap
+    assert_equal "default", page.evaluate_script("Notification.permission")
+  end
+
+  test "on an iPhone-width screen it fits inside the screen" do
     page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: IPHONE_WIDTH, height: 844,
       deviceScaleFactor: 3, mobile: true)
     log_in_as(@user)
     visit organization_path(@organization)
 
     within(PROMPT) { assert_button "Turn on" }
-    right = page.evaluate_script("document.querySelector(\"#{PROMPT}\").getBoundingClientRect().right")
-    assert_operator right, :<=, IPHONE_WIDTH
+    wait_until_still(find(PROMPT))
+    box = page.evaluate_script("document.querySelector(\"#{PROMPT}\").getBoundingClientRect().toJSON()")
+    assert_operator box["left"], :>=, 0
+    assert_operator box["right"], :<=, IPHONE_WIDTH
     heights = page.evaluate_script(<<~JS)
       Array.from(document.querySelectorAll("#{PROMPT} button")).map((button) => button.getBoundingClientRect().height)
     JS

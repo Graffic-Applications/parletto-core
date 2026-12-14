@@ -12,6 +12,7 @@ import {
   storedNativePushToken,
   unregisterNativePush,
 } from "../../lib/utils/nativePush";
+import { rememberNotificationsPromptDismissed } from "../../lib/utils/notificationsPrompt";
 import { Button } from "../ui";
 
 const LABEL = "Notify me on this device when the app is in the background";
@@ -105,6 +106,8 @@ export const NativePushSection: React.FC = () => {
 
   const turnOff = async (id: number) => {
     await unregisterNativePush(id);
+    // Permission stays granted: without this the pop-up would offer it again
+    rememberNotificationsPromptDismissed();
     setEnabled(false);
     toast.success("This device won't be notified when the app is in the background");
   };

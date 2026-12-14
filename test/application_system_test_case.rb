@@ -54,11 +54,20 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Forgery protection is off in the test environment, but the browser
   # sends real CSRF tokens, so system tests turn it on: a request the
   # app makes without X-CSRF-Token (to /api/v1 too, PCORE-560) fails here.
+  #
+  # The "Turn on notifications" pop-up (PCORE-601) would cover the page of
+  # any test that signs in where the permission is still unasked, which
+  # depends on what an earlier test left in the shared Chrome. Every page
+  # starts with it answered, except in tests that set
+  # self.notifications_prompt = true.
+  class_attribute :notifications_prompt, default: false
+
   def before_setup
     super
     @original_forgery_protection = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true
     browser_console_errors
+    answer_notifications_prompt unless notifications_prompt
   end
 
   def before_teardown
@@ -66,6 +75,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   ensure
     clear_app_storage
     remove_cable_connects_script
+    remove_notifications_prompt_script
   end
 
   def after_teardown
@@ -181,6 +191,19 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
         yield if block_given?
         sleep 0.25
       end
+    end
+
+    def answer_notifications_prompt
+      @notifications_prompt_script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+        try { localStorage.setItem("parletto.notificationsPrompt.dismissed", "1"); } catch {}
+      JS
+    end
+
+    def remove_notifications_prompt_script
+      return unless @notifications_prompt_script
+
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @notifications_prompt_script)
+      @notifications_prompt_script = nil
     end
 
     def remove_cable_connects_script

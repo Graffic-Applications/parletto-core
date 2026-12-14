@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- After signing in on a new device, a small pop-up offers "Turn on notifications" once, in browsers and now in the iOS and Android apps too (it replaces the sidebar card). Nothing asks the browser or phone for permission until "Turn on" is tapped, which runs the same steps as Settings → Notifications; "Not now" keeps it away on that device. It isn't shown where notifications are already on, unsupported, or blocked.
+
 ### Fixed
 
 - The invitation email's link no longer shows the login screen to someone who is already signed in. It opens a page for that invitation: signed in with the invited email, one click joins the organization; signed in as someone else, it says which email the invitation is for; signed out, logging in comes back to the page (sign-up with the invitation joins as before). Opening `/login` while signed in now goes into the app, so invitation emails already sent work too. ([#625](https://github.com/Graffic-Applications/parletto-core/pull/625))
