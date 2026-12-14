@@ -23,6 +23,10 @@ Rails.application.routes.draw do
   get "users/new", to: redirect(path: "/signup", status: 301)
   resources :users, only: [ :create ]
 
+  # Android App Links and iOS Universal Links: invite links open the app. See AppLinksController.
+  get ".well-known/assetlinks.json", to: "app_links#assetlinks", format: false
+  get ".well-known/apple-app-site-association", to: "app_links#apple_app_site_association", format: false
+
   # Shareable invite links: anyone with the link joins the organization
   get "join/:token", to: "join_links#show", as: :join_link
   post "join/:token", to: "join_links#create"

@@ -20,6 +20,30 @@ enum ServerSettings {
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 
+    /// An invite link the app was opened with (Universal Links, PCORE-598),
+    /// for the next bridge to start at.
+    static var pendingLink: URL?
+
+    /// Whether the app opens an invite link itself, on the server it loads;
+    /// else it goes to an in-app Safari sheet. A link to the server, yes.
+    /// With no server chosen yet and no default, the link's https host
+    /// becomes the server: iOS only hands the app links on the domains in
+    /// its Associated Domains entitlement.
+    static func accept(link: URL, server: String?) -> Bool {
+        guard let origin = origin(of: link.absoluteString) else { return false }
+        if let server = server { return server == origin }
+        guard link.scheme?.lowercased() == "https" else { return false }
+        savedURL = origin
+        return true
+    }
+
+    /// The path and query of a URL, for appStartPath.
+    static func pathAndQuery(of url: URL) -> String {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "/" }
+        let path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
+        return components.percentEncodedQuery.map { "\(path)?\($0)" } ?? path
+    }
+
     /// The origin of an http(s) URL, or nil.
     static func origin(of string: String) -> String? {
         guard let components = URLComponents(string: string),
@@ -36,16 +60,58 @@ class MainViewController: CAPBridgeViewController {
         let descriptor = super.instanceDescriptor()
         let showConnectPage = ServerSettings.showConnectPage
         ServerSettings.showConnectPage = false
+        let link = ServerSettings.pendingLink
+        ServerSettings.pendingLink = nil
         if showConnectPage { return descriptor }
 
         let pluginConfig = descriptor.pluginConfigurations["ParlettoServer"] as? [String: Any]
         let defaultURL = (pluginConfig?["defaultUrl"] as? String).flatMap(ServerSettings.origin(of:))
+        if let link = link {
+            if ServerSettings.accept(link: link, server: ServerSettings.savedURL ?? defaultURL) {
+                descriptor.appStartPath = ServerSettings.pathAndQuery(of: link)
+            } else {
+                linkForSafari = link
+            }
+        }
         if let url = ServerSettings.savedURL ?? defaultURL {
             // Only this origin stays in the web view; links anywhere else
             // open in an in-app Safari sheet (shouldOverrideWebLoad).
             descriptor.serverURL = url
         }
         return descriptor
+    }
+
+    /// An invite link for another server, opened once the app shows.
+    private var linkForSafari: URL?
+
+    override open func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if let link = linkForSafari {
+            linkForSafari = nil
+            present(SFSafariViewController(url: link), animated: true)
+        }
+    }
+
+    /// An invite link while the app runs (SceneDelegate). A link to the
+    /// server loads in the web view; with no server yet (the connect page),
+    /// a new bridge starts on the link's server; any other link opens in an
+    /// in-app Safari sheet, where it would have opened without the app.
+    func open(link: URL) {
+        guard let bridge = bridge else { return }
+        let server = ServerSettings.origin(of: bridge.config.serverURL.absoluteString)
+        if server != nil, server == ServerSettings.origin(of: link.absoluteString) {
+            bridge.webView?.load(URLRequest(url: link))
+            return
+        }
+        let defaultURL = bridge.config.getPluginConfig("ParlettoServer").getString("defaultUrl").flatMap(ServerSettings.origin(of:))
+        if server == nil, ServerSettings.accept(link: link, server: ServerSettings.savedURL ?? defaultURL) {
+            ServerSettings.pendingLink = link
+            view.window?.rootViewController = MainViewController()
+            return
+        }
+        var presenter: UIViewController = self
+        while let presented = presenter.presentedViewController { presenter = presented }
+        presenter.present(SFSafariViewController(url: link), animated: true)
     }
 
     /// The web view only holds its navigation delegate weakly.

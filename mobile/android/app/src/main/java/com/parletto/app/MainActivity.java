@@ -1,6 +1,8 @@
 package com.parletto.app;
 
 import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -9,6 +11,7 @@ import android.webkit.URLUtil;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
@@ -17,11 +20,22 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ParlettoServerPlugin.class);
+        // Opened with an invite link: the new bridge starts on its page. Taken
+        // off the intent so a recreate (a server change) doesn't open it again.
+        Uri link = savedInstanceState == null ? link(getIntent()) : null;
+        if (link != null) {
+            getIntent().setData(null);
+            if (ServerSettings.acceptLink(this, link)) {
+                ServerSettings.startPath = ServerSettings.pathAndQuery(link);
+                link = null;
+            }
+        }
         config = ServerSettings.buildConfig(this);
         // A server change starts clean: no restored back history.
         boolean restarting = ServerSettings.restarting;
         ServerSettings.restarting = false;
         super.onCreate(restarting ? null : savedInstanceState);
+        if (link != null) openInCustomTab(link);
 
         if (bridge != null) {
             bridge.setWebViewClient(new ServerWebViewClient(bridge));
@@ -71,6 +85,48 @@ public class MainActivity extends BridgeActivity {
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(request);
                 Toast.makeText(this, "Downloading…", Toast.LENGTH_SHORT).show();
             });
+        }
+    }
+
+    /**
+     * An invite link while the app runs (singleTask: the same activity). A
+     * link to the server loads in the web view, as if followed there; with
+     * no server yet (the connect page), a link to the app-link host connects
+     * to it; any other link opens in a Custom Tab, where it would have opened
+     * without the app.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        Uri link = link(intent);
+        if (link == null || bridge == null) return;
+        if (!ServerSettings.acceptLink(this, link)) {
+            openInCustomTab(link);
+        } else if (ServerSettings.origin(link.toString()).equals(ServerSettings.origin(bridge.getServerUrl()))) {
+            bridge.getWebView().loadUrl(link.toString());
+        } else {
+            // The connect page (first launch, or Change server): start a
+            // bridge on the server at the link
+            ServerSettings.startPath = ServerSettings.pathAndQuery(link);
+            ServerSettings.restarting = true;
+            recreate();
+        }
+    }
+
+    /**
+     * The web URL of an App Links intent, or null. The intent filter takes
+     * only https; plain http is a local server's (adb am start).
+     */
+    private static Uri link(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return null;
+        return ServerSettings.origin(intent.getData().toString()) != null ? intent.getData() : null;
+    }
+
+    private void openInCustomTab(Uri url) {
+        try {
+            new CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, url);
+        } catch (ActivityNotFoundException e) {
+            // No browser at all: nothing can open it
         }
     }
 }

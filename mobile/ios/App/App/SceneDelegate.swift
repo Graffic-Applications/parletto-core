@@ -7,6 +7,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        // Launched by an invite link (Universal Links, PCORE-598): the bridge
+        // starts on its page
+        ServerSettings.pendingLink = connectionOptions.userActivities
+            .first { $0.activityType == NSUserActivityTypeBrowsingWeb }?.webpageURL
+
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
@@ -19,6 +24,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let link = userActivity.webpageURL,
+           let viewController = window?.rootViewController as? MainViewController {
+            viewController.open(link: link)
+        }
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 }
