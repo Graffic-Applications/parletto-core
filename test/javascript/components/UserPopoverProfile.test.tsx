@@ -1,10 +1,11 @@
 /**
  * The user popover shows the person's pronouns beside their name
- * and their title under it, and nothing for a blank one.
+ * and their title under it, and nothing for a blank one. Your own
+ * opens too, with "Edit profile" instead of DM, Block and Report.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { PresenceProvider } from "../../../app/javascript/react/contexts/PresenceContext";
 import { UserPopover } from "../../../app/javascript/react/components/ui/UserPopover";
 import { User } from "../../../app/javascript/react/types";
@@ -23,6 +24,15 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
 
 jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme" } }),
+}));
+
+// Block and Report show only where the provider is mounted
+jest.mock("../../../app/javascript/react/contexts/BlockedUsersContext", () => ({
+  useBlockedUsers: () => ({
+    isBlocked: () => false,
+    block: jest.fn(),
+    unblock: jest.fn(),
+  }),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -100,5 +110,77 @@ describe("title and pronouns in the user popover", () => {
     expect(container.textContent).toContain("Send direct message");
     expect(byTestId("user-popover-title")).toBeNull();
     expect(byTestId("user-popover-pronouns")).toBeNull();
+  });
+});
+
+describe("your own user popover", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const Location = () => <div data-testid="location">{useLocation().pathname}</div>;
+
+  const hover = (user: User) => {
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <PresenceProvider organizationId={7}>
+            <UserPopover user={user}>
+              <span>avatar</span>
+            </UserPopover>
+            <Location />
+          </PresenceProvider>
+        </MemoryRouter>
+      );
+    });
+    act(() => {
+      container
+        .querySelector("span")!
+        .parentElement!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+  };
+
+  const buttons = () =>
+    Array.from(container.querySelectorAll("button")).map((b) => b.textContent);
+
+  it("opens on your own avatar with Edit profile instead of DM, Block and Report", () => {
+    hover({
+      id: 1,
+      name: "Me",
+      email: "me@example.com",
+      title: "Founder",
+      pronouns: "they/them",
+      created_at: "2026-10-28T10:00:00Z",
+      updated_at: "2026-10-28T10:00:00Z",
+    });
+
+    expect(container.querySelector("[data-testid='user-popover-title']")!.textContent).toBe(
+      "Founder"
+    );
+    expect(buttons()).toEqual(["Edit profile"]);
+
+    act(() => {
+      container
+        .querySelectorAll("button")[0]
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.querySelector("[data-testid='location']")!.textContent).toBe(
+      "/user/settings/about"
+    );
+  });
+
+  it("keeps Send direct message, Block and Report for someone else", () => {
+    hover(ana({}));
+    expect(buttons()).toEqual(["Send direct message", "Block", "Report"]);
   });
 });
