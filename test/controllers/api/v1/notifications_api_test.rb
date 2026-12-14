@@ -99,6 +99,18 @@ class Api::V1::NotificationsApiTest < ActionDispatch::IntegrationTest
     assert OrganizationInvitation.exists?(@invitation.id)
   end
 
+  test "the owner rescinding it drops it from the invitee's inbox, live" do
+    delete session_path
+    log_in_as(@invitation.invited_by)
+
+    assert_broadcasts(NotificationsChannel.broadcasting_for(@invitee), 1) do
+      delete rescind_invitation_api_v1_organization_path(@organization, invitation_id: @invitation.id), as: :json
+    end
+
+    assert_response :success
+    assert_empty UserNotification.listed(@invitee)
+  end
+
   test "signed out is a 401" do
     delete session_path
 
