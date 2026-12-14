@@ -168,7 +168,7 @@ class OrganizationSettingsController < ApplicationController
 
     if invitation.save
       record_invitation_event(invitation)
-      email_sent = deliver_invitation_email(invitation)
+      email_sent = deliver_invitation(invitation)
       message = email_sent ? "Invitation sent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
       respond_to do |format|
         format.html do
@@ -282,7 +282,7 @@ class OrganizationSettingsController < ApplicationController
     invitation = @organization.organization_invitations.find(params[:invitation_id])
 
     if invitation.resend!
-      email_sent = deliver_invitation_email(invitation)
+      email_sent = deliver_invitation(invitation)
       message = email_sent ? "Invitation resent to #{invitation.email}!" : invitation_not_emailed_message(invitation)
       respond_to do |format|
         format.html do

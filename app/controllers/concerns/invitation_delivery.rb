@@ -40,6 +40,14 @@ module InvitationDelivery
     metadata
   end
 
+  # A new or resent invitation: in the invitee's notification inbox, with a
+  # push, when they already have an account (UserNotification), and by
+  # email when mail is configured. Returns whether the email went out.
+  def deliver_invitation(invitation)
+    UserNotification.notify_invitation(invitation)
+    deliver_invitation_email(invitation)
+  end
+
   # Returns true when the email was handed to the mailer, and records it on
   # the invitation. A failed resend keeps an earlier email on record.
   def deliver_invitation_email(invitation)
