@@ -236,6 +236,41 @@ export function onNativeNotificationTap(callback: (path: string) => void): () =>
   };
 }
 
+/**
+ * A notification the app has in the notification centre or shade. iOS
+ * gives the push's url and tag in data; Android at least the tag.
+ */
+export interface DeliveredNativeNotification {
+  id?: string | number;
+  tag?: string;
+  data?: { url?: unknown; tag?: unknown; [key: string]: unknown };
+  [key: string]: unknown;
+}
+
+/** The app's notifications still shown on this device; none in a browser */
+export async function deliveredNativeNotifications(): Promise<DeliveredNativeNotification[]> {
+  const cap = bridge();
+  if (!cap || !nativePushPlatform()) return [];
+  const { notifications } = await answered(
+    cap.nativePromise<{ notifications?: DeliveredNativeNotification[] }>(
+      PUSH,
+      "getDeliveredNotifications"
+    )
+  );
+  return notifications ?? [];
+}
+
+/** Takes these of deliveredNativeNotifications off the device */
+export async function removeNativeNotifications(
+  notifications: DeliveredNativeNotification[]
+): Promise<void> {
+  const cap = bridge();
+  if (!cap || !nativePushPlatform()) return;
+  await answered(
+    cap.nativePromise(PUSH, "removeDeliveredNotifications", { notifications })
+  );
+}
+
 /** The app icon's badge, where the shell can set it (iOS) */
 export function setNativeBadge(count: number): void {
   const cap = bridge();

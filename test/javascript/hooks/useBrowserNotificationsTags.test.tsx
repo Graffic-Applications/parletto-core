@@ -102,3 +102,27 @@ describe("in-app notification tags match the Web Push", () => {
     expect(shownTag()).toBe("thread-12");
   });
 });
+
+// PCORE-617: the notification closes once its channel is read, however the
+// user got there, and one from another channel stays
+describe("closing notifications once read", () => {
+  afterEach(() => NotificationMock.mockImplementation(() => ({ close: jest.fn() })));
+
+  it("closes the channel's notification on notifications_read", async () => {
+    NotificationMock.mockImplementation((_title: string, options: { tag?: string; data?: unknown }) => ({
+      tag: options.tag,
+      data: options.data,
+      close: jest.fn(),
+    }));
+    handle(payload({ organization_id: 7, channel_id: 5, message_id: 31 }));
+    handle(payload({ organization_id: 7, channel_id: 6, message_id: 32 }));
+    const [read, other] = NotificationMock.mock.results.map((result) => result.value);
+
+    await act(async () => {
+      handle({ type: "notifications_read", organization_id: 7, channel_id: 5, up_to_message_id: 32 });
+    });
+
+    expect(read.close).toHaveBeenCalled();
+    expect(other.close).not.toHaveBeenCalled();
+  });
+});
