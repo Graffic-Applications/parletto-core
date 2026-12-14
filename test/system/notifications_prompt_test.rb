@@ -6,7 +6,6 @@ require "application_system_test_case"
 # click, and "Not now" keeps it away on this device. Chrome answers the
 # permission question through CDP here, as a person clicking Allow would.
 class NotificationsPromptTest < ApplicationSystemTestCase
-
   PROMPT = "[role='dialog'][data-notifications-prompt]"
   IPHONE_WIDTH = 390
   ENDPOINT = "https://fcm.googleapis.com/fcm/send/notifications-prompt-test"
