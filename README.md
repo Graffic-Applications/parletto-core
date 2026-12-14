@@ -121,9 +121,37 @@ Over the tunnel the browser treats the address as localhost, so the "Copy link" 
 
 ### Quick start with Docker Compose
 
-There are two ways to get the image: build it from source in a clone of this repository, as below, or [pull the prebuilt one](#use-the-prebuilt-image). Building from source is the one to use for now. It needs no registry access, works on any architecture and runs `main`, which is what this README describes. The prebuilt image is behind: it is v0.1.1 for now.
+There are two ways to get the image: [pull the prebuilt one](#use-the-prebuilt-image), a release, or [build it from source](#build-the-image-from-source) in a clone of this repository. The prebuilt image is the quickest: no clone and no build, and anyone can pull it without logging in. Build from source to run `main`, which has changes newer than the last release, or for a native image on an arm64 host, because the prebuilt image is `linux/amd64` only.
 
-**While the repository is private** (it becomes public with the first open release), `git clone` asks for GitHub access to it, the prebuilt image can't be pulled (`unauthorized` or `denied`) and the `raw.githubusercontent.com` downloads below return 404. All three work without an account once the repository is public. Until then, the Version line of [`parletto:doctor`](#check-your-install) also says it "Could not check for a newer release (GitHub answered HTTP 404)". That is expected, and the line stays OK.
+#### Use the prebuilt image
+
+A prebuilt `linux/amd64` image of every release since v0.1.3 is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.6. Fetch the compose file and the example settings from the release tag:
+
+```bash
+mkdir parletto && cd parletto
+curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.6/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.6/.env.example
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
+docker compose up -d
+```
+
+On an arm64 host (an Apple Silicon Mac or an ARM server), also run this before `docker compose up -d`:
+
+```bash
+echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
+```
+
+Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, [build from source](#build-the-image-from-source) and leave this line out of `.env`.
+
+This runs the `latest` image, which is the newest published release (v0.1.6), and a later `docker compose pull` moves it to the next release. To stay on a release until you choose to upgrade, pin its tag in `.env` before `docker compose up -d` (see [Pin a version](UPGRADING.md#pin-a-version)):
+
+```bash
+echo "PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.6" >> .env
+```
+
+> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.6](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.6/README.md) for the current `latest` image.
+
+The image is public, so pulling it needs no login. If `docker compose up -d` still stops with `unauthorized` or `denied` while pulling it, Docker is sending old `ghcr.io` credentials that GitHub rejects: run `docker logout ghcr.io` and try again. If it stops with `failed to read dockerfile`, add the `DOCKER_DEFAULT_PLATFORM` line above, or build from source.
 
 #### Build the image from source
 
@@ -149,6 +177,12 @@ The image you build is tagged with the `image:` name from `docker-compose.yml` (
 echo "COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml" >> .env
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> .env
 PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
+```
+
+With the prebuilt image, fetch `docker-compose.postgres.yml` from the same release tag as `docker-compose.yml`, add the same two lines and run `docker compose up -d`:
+
+```bash
+curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.6/docker-compose.postgres.yml
 ```
 
 `docker-compose.postgres.yml` adds a `db` service running `postgres:16`, with its data in a second volume, `parletto_postgres` (`parletto-core_parletto_postgres` in a clone). It points the app at it with `DATABASE_URL`, and the app waits until PostgreSQL is ready. On the first start `db:prepare` creates the tables, as it does with SQLite. The cache, job queue and WebSocket databases stay in SQLite in the `parletto_storage` volume, and so do uploads on local disk, so keep both volumes. Every other step in this README works the same. `parletto:doctor` names `PostgreSQL 16.x` in its header and counts 3 SQLite databases, and `bin/backup` adds a `pg_dump` of the database as `production.pgdump` to each backup (see [Back up and restore](#back-up-and-restore)). Keep `COMPOSE_FILE` in `.env` rather than passing `-f` on the command line, because `bin/backup` and `bin/restore` read it from there. Use a hex password as above: characters such as `@`, `/` or `#` would have to be URL-encoded in `DATABASE_URL`.
@@ -177,32 +211,6 @@ docker compose exec web bin/rails parletto:doctor
 5. The app now runs on PostgreSQL, and `parletto:doctor` names it in its header. Every new `bin/backup` dumps it as `production.pgdump`. Make one now.
 
 The move never changes the SQLite file. It stays in the `parletto_storage` volume, unused, next to the cache, job queue and WebSocket databases, which stay in SQLite, and the uploads, which don't move either. To go back, delete the two lines from `.env` and run `docker compose up -d`: the app is on SQLite again, as it was at the move, and anything written on PostgreSQL since is not there.
-
-#### Use the prebuilt image
-
-A prebuilt `linux/amd64` image is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.6. Fetch the compose file and the example settings from the release tag:
-
-```bash
-mkdir parletto && cd parletto
-curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.6/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.6/.env.example
-echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
-docker compose up -d
-```
-
-On an arm64 host (an Apple Silicon Mac or an ARM server), also run this before `docker compose up -d`:
-
-```bash
-echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
-```
-
-Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, build from source as shown above and leave this line out of `.env`.
-
-This runs the `latest` image, which is the newest published release (v0.1.6). To stay on a specific release, set `image:` in `docker-compose.yml` to a version tag such as `ghcr.io/graffic-applications/parletto-core:v0.1.6`.
-
-> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.6](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.6/README.md) for the current `latest` image.
-
-If `docker compose up -d` stops with `unauthorized` or `denied` while pulling the image (as it does while the image package is not yet public), or with `failed to read dockerfile`, build from source instead.
 
 #### Open it and set it up
 
