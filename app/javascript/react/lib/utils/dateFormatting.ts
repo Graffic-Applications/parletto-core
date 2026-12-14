@@ -1,8 +1,15 @@
-import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
+import {
+  format,
+  isThisYear,
+  isToday,
+  isYesterday,
+  formatDistanceToNow,
+} from "date-fns";
 
 /**
  * Format a date string for message timestamps.
- * Returns "today at 3:45 PM", "yesterday at 3:45 PM", or "Jan 15 at 3:45 PM"
+ * Returns "today at 3:45 PM", "yesterday at 3:45 PM", "Jan 15 at 3:45 PM",
+ * or, from before this calendar year, "Jan 15, 2024 at 3:45 PM"
  */
 export function formatMessageTime(dateString: string): string {
   const date = new Date(dateString);
@@ -12,8 +19,10 @@ export function formatMessageTime(dateString: string): string {
     return `today at ${timeStr}`;
   } else if (isYesterday(date)) {
     return `yesterday at ${timeStr}`;
-  } else {
+  } else if (isThisYear(date)) {
     return `${format(date, "MMM d")} at ${timeStr}`;
+  } else {
+    return `${format(date, "MMM d, yyyy")} at ${timeStr}`;
   }
 }
 
