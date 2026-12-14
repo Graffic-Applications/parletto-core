@@ -26,6 +26,8 @@ export type {
   UseTrixFileUploadOptions,
   UseTrixFileUploadState,
 } from "./useTrixFileUpload";
+export { useTrixRichContent } from "./useTrixRichContent";
+export type { UseTrixRichContentOptions } from "./useTrixRichContent";
 export { useTrixShortcuts } from "./useTrixShortcuts";
 export type { UseTrixShortcutsOptions } from "./useTrixShortcuts";
 export { useTrixMarkdownShortcuts } from "./useTrixMarkdownShortcuts";

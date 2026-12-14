@@ -51,6 +51,7 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => {
     }),
     useTrixShortcuts: jest.fn(),
     useTrixMarkdownShortcuts: jest.fn(),
+    useTrixRichContent: jest.fn(),
   };
 });
 
