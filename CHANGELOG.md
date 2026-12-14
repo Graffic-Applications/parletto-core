@@ -10,8 +10,22 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
-- GIFs, stickers and Emoji Kitchen images from the Gboard keyboard go into messages and thread replies in the Android app, along with images from Gboard's clipboard strip. They upload and send like an attached file, and a GIF keeps animating. Before, Gboard said the app "doesn't support image insertion here". In any browser, pasting an image file, or HTML holding only an image (for example one copied from a web page), attaches the image instead of linking to the other site. Text from the keyboard (voice typing, autocorrect, suggestions) is inserted as before. Chrome on Android doesn't pass keyboard images to web pages yet; the composer takes them once it does. The Android app needs a new build.
 - A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker.
+
+## [0.1.9] - 2026-12-14
+
+Switching organizations reopens your last channel there, notifications close once their message is read, Gboard GIFs and stickers in the Android app, and timestamps with the year. Upgrading from v0.1.8 runs 1 migration, which adds one column; back up first and see [UPGRADING.md](UPGRADING.md#v018--v019). If you build the Android app yourself, rebuild it.
+
+### Added
+
+- GIFs, stickers and Emoji Kitchen images from the Gboard keyboard go into messages and thread replies in the Android app, along with images from Gboard's clipboard strip. They upload and send like an attached file, and a GIF keeps animating. Before, Gboard said the app "doesn't support image insertion here". In any browser, pasting an image file, or HTML holding only an image (for example one copied from a web page), attaches the image instead of linking to the other site. Text from the keyboard (voice typing, autocorrect, suggestions) is inserted as before. Chrome on Android doesn't pass keyboard images to web pages yet; the composer takes them once it does. The Android app needs a new build. ([#641](https://github.com/Graffic-Applications/parletto-core/pull/641))
+
+### Changed
+
+- Switching to another organization reopens the channel or DM you last had open there, on any device, instead of its home. Pages for the whole organization (mentions, saved, drafts, settings) still open the same page in the other one, and a notification or link still opens its own message. If that channel was deleted or archived, or you left it, you get the organization's home as before. Runs 1 migration, which adds `last_channel_id` to `organization_memberships`. ([#639](https://github.com/Graffic-Applications/parletto-core/pull/639))
+- A message's notifications close on every device and browser once you have read it, however you got there: opening the channel, DM or thread, or "Mark all read", not only by tapping the notification. A notification for a message that arrived after you read stays. A device closes them the next time Parletto is open on it. ([#643](https://github.com/Graffic-Applications/parletto-core/pull/643))
+- Clicking your own profile picture on a message, or your own row in People, opens your profile card, with an Edit profile button that goes to Settings → About. Before, it did nothing. ([#640](https://github.com/Graffic-Applications/parletto-core/pull/640))
+- Message times show the year for messages from an earlier year, for example "Mar 4, 2024 at 3:45 PM", so imported history no longer reads like this year. ([#642](https://github.com/Graffic-Applications/parletto-core/pull/642))
 
 ## [0.1.8] - 2026-12-14
 
@@ -572,7 +586,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...v0.1.6

@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.8` or `Parletto v0.1.8+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.9` or `Parletto v0.1.9+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -238,3 +238,27 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 
 - **Invite links that open the apps (optional):** if you build the iOS or Android app for your own server, set `APP_LINKS_ANDROID_PACKAGE`, `APP_LINKS_ANDROID_CERT_SHA256` and `APP_LINKS_IOS_APP_IDS` in `.env` so invitation and `/join/…` links open the app (see `.env.example` and [docs/mobile.md](docs/mobile.md#links-that-open-the-app)). Without them `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` answer 404 and links open in the browser, as before.
 - **Attachment links** in messages now point at `/uploads/…` on your server, which redirects to a short-lived signed URL. Image, video and audio sources stay on the same storage URLs, and stored messages are not rewritten.
+
+### v0.1.8 → v0.1.9
+
+This also applies to an upgrade to `main` from v0.1.8. It has 1 new migration, applied on the first boot. It only adds one column, `organization_memberships.last_channel_id`, which remembers the channel or DM each member last opened in an organization so switching back reopens it, and rewrites no data, so the first boot takes no longer than usual. No configuration changes are required: the same `docker-compose.yml`, `.env` and volume work. Rolling back to v0.1.8 afterwards needs no restore: v0.1.8 ignores the column, and its foreign key empties it when a channel is deleted.
+
+Because it migrates the database, take a backup before you start it. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.9 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddLastChannelToOrganizationMemberships: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.9
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Android apps you build yourself:** the Android shell changed (`ParlettoWebView.java`, so Gboard can insert GIFs, stickers and clipboard images), so build and install the app again to get it (see [mobile/README.md](mobile/README.md)). The old build keeps working, without keyboard images. The iOS app is unchanged.
