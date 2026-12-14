@@ -58,7 +58,7 @@ class ServerHealthApiTest < ActionDispatch::IntegrationTest
     assert_equal Parletto.version, body["version"]
     assert_equal Parletto.revision, body["revision"]
     assert_in_delta Time.current, Time.iso8601(body["checked_at"]), 60
-    expected = Parletto::Doctor.new.results.map(&:name)
+    expected = Net::HTTP.stub(:start, ->(*, **) { raise Net::OpenTimeout }) { Parletto::Doctor.new.results.map(&:name) }
     assert_equal expected, body["checks"].map { |c| c["name"] }
     %w[Version Credentials Secret\ key Host Mail HTTPS Push Migrations Jobs].each { |name| assert check(body, name), "no #{name} check" }
     body["checks"].each do |c|
