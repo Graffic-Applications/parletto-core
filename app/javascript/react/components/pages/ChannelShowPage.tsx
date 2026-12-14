@@ -51,6 +51,7 @@ import {
 import {
   CHANNEL_NOT_FOUND_EVENT,
   ChannelNotFoundDetail,
+  channelRedirectPath,
   isNotFoundError,
   reportChannelNotFound,
 } from "../../lib/utils/channelAccess";
@@ -144,6 +145,19 @@ const ChannelShowPageContent: React.FC = () => {
 
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
+
+  // A channel in another of the user's organizations (a link or
+  // notification from another tab or device): go there once (PCORE-610)
+  const otherOrganizationPath = channelNotFound
+    ? channelRedirectPath(channelError)
+    : null;
+  useEffect(() => {
+    if (!otherOrganizationPath) return;
+    const thread = rootId ? `/threads/${rootId}` : "";
+    navigate(`${otherOrganizationPath}${thread}${window.location.search}`, {
+      replace: true,
+    });
+  }, [otherOrganizationPath, rootId, navigate]);
 
   // A channel the user just lost access to may still be in the sidebar
   useEffect(() => {
@@ -425,7 +439,8 @@ const ChannelShowPageContent: React.FC = () => {
   // Header actions for members only, left out of a preview
   const memberOnly = <T,>(action: T) => (previewing ? undefined : action);
 
-  if (isLoading) {
+  // Also while going to the channel's own organization
+  if (isLoading || otherOrganizationPath) {
     return <LoadingSpinner text="Loading channel..." fullScreen />;
   }
 
