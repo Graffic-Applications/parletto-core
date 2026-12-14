@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -333,6 +333,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.datetime "get_started_dismissed_at"
     t.datetime "welcome_message_dismissed_at"
     t.datetime "away_digest_sent_at"
+    t.integer "last_channel_id"
+    t.index ["last_channel_id"], name: "index_organization_memberships_on_last_channel_id"
     t.index ["organization_id"], name: "index_organization_memberships_on_organization_id"
     t.index ["user_id", "organization_id"], name: "index_organization_memberships_on_user_id_and_organization_id", unique: true
     t.index ["user_id"], name: "index_organization_memberships_on_user_id"
@@ -636,6 +638,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   add_foreign_key "organization_invitations", "users", column: "invited_by_id"
   add_foreign_key "organization_join_links", "organizations"
   add_foreign_key "organization_join_links", "users", column: "created_by_id"
+  add_foreign_key "organization_memberships", "channels", column: "last_channel_id", on_delete: :nullify
   add_foreign_key "organization_memberships", "organizations"
   add_foreign_key "organization_memberships", "users"
   add_foreign_key "outgoing_webhook_channels", "channels"

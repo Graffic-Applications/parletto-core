@@ -201,6 +201,7 @@ Rails.application.routes.draw do
           patch :notification_level
           patch :star
           patch :sidebar_section
+          post :visit
           get :members
           delete "members/:user_id", to: "channels#remove_member", as: :remove_member
         end

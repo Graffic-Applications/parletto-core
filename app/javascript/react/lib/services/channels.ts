@@ -109,6 +109,10 @@ export const channelsService = {
       sidebar_section_id: number | null;
     }>(`/api/v1/channels/${id}/star`, { starred }),
 
+  // The channel page opened it: switching back to its organization opens it
+  // again (PCORE-619). 204 No Content.
+  visit: (id: number) => api.post<Response>(`/api/v1/channels/${id}/visit`),
+
   // Lists it under one of the user's sidebar sections, or back under
   // Channels with null
   setSidebarSection: (id: number, sidebarSectionId: number | null) =>

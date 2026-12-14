@@ -40,7 +40,6 @@ module Api
         end
 
         remember_current_organization(organization)
-        session.delete(:last_channel_id) # The last channel belongs to the previous organization
         UserNotification.broadcast_changed(current_user)
         render json: {
           success: true,

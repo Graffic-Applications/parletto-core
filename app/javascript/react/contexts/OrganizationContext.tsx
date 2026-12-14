@@ -15,7 +15,8 @@ interface OrganizationContextType {
   organizations: Organization[];
   loading: boolean;
   setCurrentOrganization: (org: Organization | null) => void;
-  switchOrganization: (orgId: number) => Promise<void>;
+  /** Resolves to the channel or DM last opened there, if it can still be opened */
+  switchOrganization: (orgId: number) => Promise<number | null>;
   refreshOrganizations: () => Promise<void>;
 }
 
@@ -55,9 +56,10 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
 
   const switchOrganization = async (orgId: number) => {
     try {
-      await organizationsService.switch(orgId);
+      const response = await organizationsService.switch(orgId);
       // Navigation will be handled by the component calling this (e.g., OrganizationsSidebar)
       // which will update the URL, causing the context to update automatically
+      return response.last_channel_id ?? null;
     } catch (error) {
       console.error("Failed to switch organization:", error);
       throw error;

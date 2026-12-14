@@ -10,8 +10,8 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member ]
-      before_action :require_channel_membership, only: [ :update, :members ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member, :visit ]
+      before_action :require_channel_membership, only: [ :update, :members, :visit ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
@@ -441,6 +441,14 @@ module Api
 
         membership.update!(notification_level: params[:level])
         render json: { success: true, notification_level: membership.notification_level, muted: membership.muted }
+      end
+
+      # The channel page opened this channel or DM: switching back to the
+      # organization opens it again (PCORE-619). Its own request, as GET
+      # show is also a prefetch (the channel browser) and a preview.
+      def visit
+        current_user.organization_membership_for(current_organization)&.remember_channel(@channel)
+        head :no_content
       end
 
       # Stars or unstars the channel or DM for the current user only.

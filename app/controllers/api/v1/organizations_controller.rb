@@ -34,7 +34,6 @@ module Api
 
           # Set as current organization
           remember_current_organization(organization)
-          session.delete(:last_channel_id) # Clear last channel when creating new organization
 
           render json: { success: true, organization: organization_json(organization) }
         else
@@ -42,9 +41,13 @@ module Api
         end
       end
 
+      # last_channel_id is the channel or DM the user last opened here, which
+      # the organization switcher opens (PCORE-619); null when there is none
+      # or it can't be opened any more
       def switch
         remember_current_organization(@organization)
-        render json: { success: true, organization: organization_json(@organization) }
+        last_channel = current_user.organization_membership_for(@organization)&.remembered_channel
+        render json: { success: true, organization: organization_json(@organization), last_channel_id: last_channel&.id }
       end
 
       def upload_icon
@@ -261,7 +264,6 @@ module Api
 
         if session[:current_organization_id] == @organization.id
           session.delete(:current_organization_id)
-          session.delete(:last_channel_id)
         end
 
         render json: {
@@ -283,6 +285,7 @@ module Api
 
         # The same payload as marking one channel read, so every tab's badges follow
         NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
+        NotificationDismissal.organization_read(current_user, @organization)
 
         head :no_content
       end

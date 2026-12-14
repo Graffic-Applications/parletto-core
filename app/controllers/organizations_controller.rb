@@ -25,7 +25,6 @@ class OrganizationsController < ApplicationController
 
       # Set as current organization
       session[:current_organization_id] = @organization.id
-      session.delete(:last_channel_id) # Clear last channel when creating new organization
       @current_organization = @organization
 
       respond_to do |format|
@@ -50,16 +49,21 @@ class OrganizationsController < ApplicationController
 
   def switch
     remember_current_organization(@organization)
-    session.delete(:last_channel_id) # Clear last channel when switching organizations
     flash[:success] = "Switched to #{@organization.name}"
 
     respond_to do |format|
-      format.html { redirect_to channels_path }
+      format.html { redirect_to switched_path }
       format.json { render json: { success: true, organization: @organization } }
     end
   end
 
   private
+
+  # The channel or DM last opened in the organization, else its home (PCORE-619)
+  def switched_path
+    last_channel = current_user.organization_membership_for(@organization)&.remembered_channel
+    last_channel ? organization_organization_channel_path(@organization, last_channel) : channels_path
+  end
 
   def set_organization
     @organization = Organization.find(params[:id])

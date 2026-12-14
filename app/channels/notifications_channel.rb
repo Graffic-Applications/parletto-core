@@ -25,6 +25,8 @@ class NotificationsChannel < ApplicationCable::Channel
     # to this one, the phone kept the badge of a channel read on the desktop,
     # and its Unreads page came up empty under it (PCORE-605)
     NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
+    # Its notifications close there too, however the channel was opened
+    NotificationDismissal.channel_read(current_user, membership.channel)
   end
 
   private
