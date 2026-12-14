@@ -180,9 +180,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // The server's time before its read of the loaded messages: a change
     // missed while the cable was down is at or after it
     const syncedAtRef = useRef<string | undefined>(undefined);
-    const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
-      null,
-    );
+    const [selectedImage, setSelectedImage] = useState<{
+      url: string;
+      downloadUrl?: string;
+    } | null>(null);
     const [threadPanelState, setThreadPanelState] =
       useState<ThreadPanelState | null>(null);
 
@@ -791,7 +792,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                   currentUserId={currentUserId}
                   isOrganizationOwner={isOrganizationOwner}
                   onViewThread={handleViewThread}
-                  onImageClick={(imageUrl) => setSelectedImageUrl(imageUrl)}
+                  onImageClick={(url, downloadUrl) =>
+                    setSelectedImage({ url, downloadUrl })
+                  }
                   onEdit={(messageId) => {
                     const messageToEdit = messages.find(
                       (m) => m.id === messageId,
@@ -858,8 +861,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             />
           )}
           <ImageDialog
-            imageUrl={selectedImageUrl}
-            onClose={() => setSelectedImageUrl(null)}
+            imageUrl={selectedImage?.url ?? null}
+            downloadUrl={selectedImage?.downloadUrl}
+            onClose={() => setSelectedImage(null)}
           />
         </div>
 

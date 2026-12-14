@@ -17,7 +17,7 @@ interface ThreadRepliesListProps {
   currentUserPhotoUrl?: string;
   organizationId: number;
   repliesContainerRef: RefObject<HTMLDivElement | null>;
-  onImageClick: (imageUrl: string) => void;
+  onImageClick: (imageUrl: string, downloadUrl?: string) => void;
   onEdit: (messageId: number) => void;
   deleteReply: (messageId: number) => Promise<void>;
   // Shown as a "Load older replies" button while older replies remain

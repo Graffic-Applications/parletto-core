@@ -68,7 +68,8 @@ interface MessageProps {
   onDelete?: (messageId: number) => Promise<void>;
   onReact?: (messageId: number, emoji: string) => Promise<void>;
   onViewThread?: (messageId: number) => Promise<void>;
-  onImageClick?: (imageUrl: string) => void;
+  // downloadUrl: the attachment link, which opens outside the app too
+  onImageClick?: (imageUrl: string, downloadUrl?: string) => void;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   // "Mark unread" from here on; only channel messages in the list get it
   onMarkUnread?: (messageId: number) => void;
@@ -172,20 +173,13 @@ export const Message: React.FC<MessageProps> = ({
         const img = target as HTMLImageElement;
         const imageUrl = img.src;
 
-        // Try to get filename from parent figure's data attribute
-        const figure = img.closest("figure.attachment");
-        if (figure) {
-          try {
-            const attachmentData = figure.getAttribute("data-trix-attachment");
-            if (attachmentData) {
-              JSON.parse(attachmentData);
-            }
-          } catch {
-            // Fallback to alt text if parsing fails
-          }
-        }
+        const downloadUrl =
+          img
+            .closest("figure.attachment")
+            ?.querySelector<HTMLAnchorElement>("a.attachment__fallback")
+            ?.getAttribute("href") ?? undefined;
 
-        onImageClick(imageUrl);
+        onImageClick(imageUrl, downloadUrl);
       }
     };
 
