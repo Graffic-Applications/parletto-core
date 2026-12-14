@@ -68,3 +68,17 @@ for spec in drawable:480x320 \
   mkdir -p "$RES/$night"
   place "$DARK_BG" $((short * 40 / 100)) "$dims" "$RES/$night/splash.png"
 done
+
+# Android status-bar notification icon (24 dp): white where the seal is, the P
+# cut out. Android draws only its alpha, so it must be one flat colour; the
+# purple P is the only part with little green.
+for density in mdpi:24 hdpi:36 xhdpi:48 xxhdpi:72 xxxhdpi:96; do
+  dir="$RES/drawable-${density%%:*}"
+  size="${density##*:}"
+  mkdir -p "$dir"
+  magick "$SEAL" \( +clone -alpha extract \) \
+    \( -clone 0 -alpha off -channel G -separate +channel -threshold 22% \) \
+    -delete 0 -compose Multiply -composite -background white -alpha shape \
+    -resize $((size * 22 / 24))x$((size * 22 / 24)) -gravity center -background none \
+    -extent "${size}x${size}" -depth 8 -strip "$dir/ic_stat_parletto.png"
+done

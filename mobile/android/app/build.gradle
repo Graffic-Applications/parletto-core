@@ -1,5 +1,40 @@
 apply plugin: 'com.android.application'
 
+// The upload key for release builds (README, "Release build (Android)"):
+// android/keystore.properties, or the PARLETTO_KEYSTORE_* variables. Neither
+// is in the repository. Without them release builds are unsigned; they never
+// fall back to the debug key.
+def releaseSigning = [:]
+def keystoreProperties = rootProject.file('keystore.properties')
+if (keystoreProperties.exists()) {
+    def props = new Properties()
+    keystoreProperties.withInputStream { props.load(it) }
+    releaseSigning = [
+        storeFile: props.getProperty('storeFile'),
+        storePassword: props.getProperty('storePassword'),
+        keyAlias: props.getProperty('keyAlias'),
+        keyPassword: props.getProperty('keyPassword'),
+    ]
+} else if (System.getenv('PARLETTO_KEYSTORE_FILE')) {
+    releaseSigning = [
+        storeFile: System.getenv('PARLETTO_KEYSTORE_FILE'),
+        storePassword: System.getenv('PARLETTO_KEYSTORE_PASSWORD'),
+        keyAlias: System.getenv('PARLETTO_KEY_ALIAS'),
+        keyPassword: System.getenv('PARLETTO_KEY_PASSWORD'),
+    ]
+}
+if (releaseSigning) {
+    def missing = releaseSigning.findAll { !it.value }.keySet()
+    if (missing) {
+        throw new GradleException("Release signing is missing ${missing.join(', ')}: set all of storeFile, storePassword, keyAlias and keyPassword in android/keystore.properties (or every PARLETTO_KEYSTORE_* variable)")
+    }
+    // A relative storeFile is relative to android/, where keystore.properties is
+    releaseSigning.storeFile = rootProject.file(releaseSigning.storeFile)
+    if (!releaseSigning.storeFile.exists()) {
+        throw new GradleException("Release keystore not found: ${releaseSigning.storeFile}")
+    }
+}
+
 android {
     namespace = "com.parletto.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +42,10 @@ android {
         applicationId project.findProperty("parlettoAppId") ?: "com.parletto.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // scripts/build-android-release.sh passes both; Play needs a higher
+        // versionCode for every upload
+        versionCode((project.findProperty("parlettoVersionCode") ?: "1") as int)
+        versionName project.findProperty("parlettoVersionName") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +53,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigning) {
+            release {
+                storeFile releaseSigning.storeFile
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
