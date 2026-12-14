@@ -8,18 +8,28 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-13
+
+Report and block, and markdown shortcuts in the message box. Upgrading from v0.1.5 runs 1 migration, which adds two tables; back up first and see [UPGRADING.md](UPGRADING.md#v015--v016).
+
 ### Added
 
 - Report and block, as the App Store and Google Play require of chat apps. "Report message" in a message's menu and "Report" on a profile send a report, with an optional reason, to the organization's owners, who get a notification and review reports in Organization Settings → Reports, where they delete the message (also in a DM they are not in), remove the member or mark the report resolved. "Block" in a message's menu or on a profile collapses that person's messages for you and stops their DMs and group DMs from reaching you (no notification, unread count, mention, push or away email); they aren't told, and the organization's owners' DMs still arrive. Unblock from the same places or Settings → Blocked people. Bots can block and report too: see [Block or report someone](docs/bots-api.md#block-or-report-someone). Runs one migration, which adds two tables. ([docs/security.md](docs/security.md#reporting-and-blocking))
 - Markdown shortcuts in the message box: typing ``` at the start of a line starts a code block, "1. " a numbered list, and "* " or "- " a bulleted list. One undo (Cmd/Ctrl+Z) right away brings back the typed characters; the same characters elsewhere on a line stay text.
 
+### Fixed
+
+- After you open a thread from a notification (Web Push, the iPhone home-screen app or the mobile apps), the Threads count in the Activity sidebar now drops without a reload. ([#614](https://github.com/Graffic-Applications/parletto-core/pull/614))
+
 ### Security
 
-- Dev-only lock bumps: cross-spawn 7.1.2, ws 8.23.1 and, in the mobile shell's build tools, tar 8.0.5 (not shipped in the image).
+- websocket-driver 0.9.2 for two high-severity advisories in which a client could exhaust the server's memory over its Action Cable connection ([GHSA-xr87-hm5c-qpwp](https://github.com/advisories/GHSA-xr87-hm5c-qpwp), [GHSA-q3c8-h5pg-2836](https://github.com/advisories/GHSA-q3c8-h5pg-2836)). ([#605](https://github.com/Graffic-Applications/parletto-core/pull/605))
+- Rack 3.2.9 for two multipart parsing advisories ([GHSA-frgv-948x-h96g](https://github.com/advisories/GHSA-frgv-948x-h96g), [GHSA-r243-pfwh-7rpx](https://github.com/advisories/GHSA-r243-pfwh-7rpx)), DOMPurify 3.5.1 ([GHSA-qm7q-q8h9-jg8q](https://github.com/advisories/GHSA-qm7q-q8h9-jg8q), in its `SAFE_FOR_TEMPLATES` mode, which Parletto doesn't use) and addressable 2.10.0 (two regular-expression slowdowns in URI templates, [GHSA-jrfq-gw62-2f3j](https://github.com/advisories/GHSA-jrfq-gw62-2f3j), [GHSA-h78h-gj97-g737](https://github.com/advisories/GHSA-h78h-gj97-g737)). ([#603](https://github.com/Graffic-Applications/parletto-core/pull/603), [#604](https://github.com/Graffic-Applications/parletto-core/pull/604), [#595](https://github.com/Graffic-Applications/parletto-core/pull/595))
+- Dev-only lock bumps: cross-spawn 7.1.2, ws 8.23.1, minimatch 11.0.10 and, in the mobile shell's build tools, tar 8.0.5 (not shipped in the image).
 
 ### Dependencies
 
-- aws-sdk-s3 1.246.0, rubyzip 3.7.1, lucide-react 1.84.0 and Vite 8.4.0.
+- Puma 8.1.4, pg 1.7.1, image_processing 2.3.1, aws-sdk-s3 1.247.0, rubyzip 3.7.1, lucide-react 1.88.0, TanStack Query 5.108.6 and Vite 8.4.1.
 
 ## [0.1.5] - 2026-11-30
 
@@ -516,7 +526,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.2...v0.1.3
