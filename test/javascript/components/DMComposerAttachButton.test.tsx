@@ -50,6 +50,7 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => {
       selectMember: jest.fn(),
     }),
     useTrixShortcuts: jest.fn(),
+    useTrixMarkdownShortcuts: jest.fn(),
   };
 });
 

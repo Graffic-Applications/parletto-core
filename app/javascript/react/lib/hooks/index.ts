@@ -28,6 +28,8 @@ export type {
 } from "./useTrixFileUpload";
 export { useTrixShortcuts } from "./useTrixShortcuts";
 export type { UseTrixShortcutsOptions } from "./useTrixShortcuts";
+export { useTrixMarkdownShortcuts } from "./useTrixMarkdownShortcuts";
+export type { UseTrixMarkdownShortcutsOptions } from "./useTrixMarkdownShortcuts";
 export { useTrixAutoResize } from "./useTrixAutoResize";
 export type { UseTrixAutoResizeOptions } from "./useTrixAutoResize";
 export { useTrixMobileKeyboard } from "./useTrixMobileKeyboard";
