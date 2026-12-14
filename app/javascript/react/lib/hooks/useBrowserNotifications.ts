@@ -3,6 +3,10 @@ import { useLocation } from "react-router-dom";
 import { BrowserNotifications } from "../utils/browserNotifications";
 import { messagePath } from "../utils/messageLinks";
 import {
+  dismissReadNotifications,
+  NotificationsRead,
+} from "../utils/notificationDismissal";
+import {
   NotificationData,
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
@@ -185,6 +189,10 @@ export const useBrowserNotifications = () => {
         showThreadReplyNotification(data);
       } else if (data.type === "new_message" || data.type === "own_message") {
         showNewMessageNotification(data);
+      } else if (data.type === "notifications_read") {
+        // A channel or thread was read, by any route, here or on another
+        // device: its notifications on this one close (PCORE-617)
+        void dismissReadNotifications(data as NotificationsRead);
       }
       // Note: message_edit, message_delete, reaction_update don't show browser notifications
     },

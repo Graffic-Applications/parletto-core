@@ -283,6 +283,7 @@ module Api
 
         # The same payload as marking one channel read, so every tab's badges follow
         NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
+        NotificationDismissal.organization_read(current_user, @organization)
 
         head :no_content
       end

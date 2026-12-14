@@ -436,6 +436,8 @@ module Api
 
         # Send updated channel and organization unread counts to update badges
         NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
+        # And the thread's notifications close on every device
+        NotificationDismissal.thread_read(current_user, root_message)
 
         render json: { success: true }
       end

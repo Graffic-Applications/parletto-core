@@ -51,10 +51,24 @@ class NotificationsChannelTest < ActionCable::Channel::TestCase
       perform :mark_as_read, channel_id: membership.channel_id
     end
 
-    assert_equal 1, broadcasts.size
-    assert_equal "unread_counts", broadcasts.first["type"]
+    assert_equal %w[unread_counts notifications_read], broadcasts.map { |payload| payload["type"] }
     assert_equal 0, broadcasts.first["counts"][membership.channel_id.to_s]
     assert_equal 0, broadcasts.first["organization_counts"][membership.channel.organization_id.to_s]
+  end
+
+  # PCORE-617: the channel's notifications close on every device, however
+  # it was opened, up to the newest message when it was read
+  test "mark_as_read tells all of the user's subscriptions to close the channel's notifications" do
+    membership = channel_memberships(:one)
+    subscribe
+
+    broadcasts = capture_broadcasts(NotificationsChannel.broadcasting_for(@user)) do
+      perform :mark_as_read, channel_id: membership.channel_id
+    end
+
+    read = broadcasts.find { |payload| payload["type"] == "notifications_read" }
+    assert_equal({ "type" => "notifications_read", "organization_id" => membership.channel.organization_id,
+                   "channel_id" => membership.channel_id, "up_to_message_id" => Message.maximum(:id).to_i }, read)
   end
 
   test "mark_as_read does not join a private channel the user is not in" do
