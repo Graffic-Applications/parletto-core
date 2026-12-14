@@ -406,7 +406,7 @@ module Api
         json
       end
 
-      # The sign-up link carries the invitation token, so it is only sent to
+      # The invitation link carries the invitation token, so it is only sent to
       # owners, who are the ones who manage invitations. They get it even with
       # SMTP configured, so they can share it by hand when an email bounces or
       # could not be sent.
@@ -426,7 +426,9 @@ module Api
           # null for invitations made before this was recorded
           emailed: invitation.emailed
         }
-        json[:signup_url] = signup_url(invitation_token: invitation.token) if include_signup_url
+        # Named signup_url for API clients, but it is the invitation page, which
+        # accepts for a signed-in invitee and sends others to log in or sign up.
+        json[:signup_url] = invitation_url(invitation.token) if include_signup_url
         json
       end
     end

@@ -126,7 +126,7 @@ class OrganizationSettingsControllerTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal false, body["email_sent"]
     assert_match "Email is not configured on this server", body["message"]
-    assert_includes body["message"], signup_url(invitation_token: @organization.organization_invitations.last.token)
+    assert_includes body["message"], invitation_url(@organization.organization_invitations.last.token)
   end
 
   test "invite member with SMTP configured emails the invitation" do

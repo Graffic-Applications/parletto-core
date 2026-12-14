@@ -39,7 +39,7 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal false, body["email_sent"]
     assert_match "Email is not configured on this server", body["message"]
-    assert_match "sign up at #{signup_url}", body["message"]
+    assert_match "open #{invitation_url(@organization.organization_invitations.last.token)} and log in or sign up", body["message"]
     assert_equal false, body["invitation"]["emailed"]
     assert_equal false, @organization.organization_invitations.last.emailed
   end
@@ -70,7 +70,7 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     body = JSON.parse(response.body)
-    assert_equal [ signup_url(invitation_token: invitation.token) ], body["pending_invitations"].map { |i| i["signup_url"] }
+    assert_equal [ invitation_url(invitation.token) ], body["pending_invitations"].map { |i| i["signup_url"] }
     assert_nil body["expired_invitations"].first["signup_url"]
   end
 
@@ -82,7 +82,7 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     invitation = @organization.organization_invitations.last
     @created_objects << invitation
 
-    assert_equal signup_url(invitation_token: invitation.token), JSON.parse(response.body)["invitation"]["signup_url"]
+    assert_equal invitation_url(invitation.token), JSON.parse(response.body)["invitation"]["signup_url"]
   end
 
   test "with SMTP configured, owners still get each pending invitation's sign-up link" do
@@ -92,7 +92,7 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     get members_api_v1_organization_path(@organization), as: :json
 
     assert_response :success
-    assert_equal signup_url(invitation_token: invitation.token), JSON.parse(response.body)["pending_invitations"].first["signup_url"]
+    assert_equal invitation_url(invitation.token), JSON.parse(response.body)["pending_invitations"].first["signup_url"]
   end
 
   test "invite member saves the invitation and returns the sign-up link when SMTP delivery fails" do
@@ -111,8 +111,8 @@ class Api::V1::OrganizationInvitationsApiTest < ActionDispatch::IntegrationTest
     assert_equal false, body["email_sent"]
     assert_match "The invitation email could not be sent.", body["message"]
     assert_no_match "Email is not configured", body["message"]
-    assert_match "sign up at #{signup_url(invitation_token: invitation.token)}", body["message"]
-    assert_equal signup_url(invitation_token: invitation.token), body["invitation"]["signup_url"]
+    assert_match "open #{invitation_url(invitation.token)} and log in or sign up", body["message"]
+    assert_equal invitation_url(invitation.token), body["invitation"]["signup_url"]
     assert_equal false, body["invitation"]["emailed"]
     assert_equal false, invitation.reload.emailed
   end

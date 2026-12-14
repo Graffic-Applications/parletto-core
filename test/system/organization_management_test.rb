@@ -48,8 +48,8 @@ class OrganizationManagementTest < ApplicationSystemTestCase
       end
 
       invitation = organization.organization_invitations.find_by!(email: "ben@example.com")
-      signup_url = "#{Capybara.current_session.server.base_url}/signup?invitation_token=#{invitation.token}"
-      assert_selector "[role=status]", text: signup_url
+      invitation_link = "#{Capybara.current_session.server.base_url}/invitations/#{invitation.token}"
+      assert_selector "[role=status]", text: invitation_link
 
       copy_link = find("button[aria-label='Copy invitation link for ben@example.com']")
       rescind = find("button", text: "Rescind", exact_text: true)
@@ -58,7 +58,7 @@ class OrganizationManagementTest < ApplicationSystemTestCase
 
       copy_link.click
       assert_text "Invitation link copied"
-      assert_equal signup_url, page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+      assert_equal invitation_link, page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
     ensure
       cdp("Emulation.clearDeviceMetricsOverride")
     end
