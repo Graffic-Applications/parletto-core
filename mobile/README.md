@@ -99,7 +99,82 @@ A build under another ID, such as a self-hoster's own store listing:
   `PRODUCT_BUNDLE_IDENTIFIER=org.example.chat` to `xcodebuild`.
 - `appId` in `capacitor.config.json` is only used by the Capacitor CLI.
 
-Signing and store builds are PCORE-446.
+## Release build (Android)
+
+Google Play takes an Android App Bundle (`.aab`), not an APK, signed with
+your upload key. With Play App Signing (the default for new apps), Google
+signs the APKs it delivers with its own app signing key; the upload key only
+proves an upload is yours. If you lose it, Play can reset it, but that takes
+a support request and a wait, so keep it safe.
+
+1. Create an upload key once, somewhere outside the repository:
+
+   ```sh
+   keytool -genkeypair -v -keystore ~/parletto-upload.jks -alias upload \
+     -keyalg RSA -keysize 2048 -validity 9125
+   ```
+
+   It asks for a password and your name. In the default PKCS12 keystore the
+   key has the keystore's password. `keytool` comes with the JDK (Android
+   Studio's is in its `jbr/Contents/Home/bin`).
+
+2. Back up the `.jks` file and its password together, in a password manager
+   or another safe place. Never commit them: `*.jks`, `*.keystore` and
+   `keystore.properties` are in `.gitignore`.
+
+3. Tell the build where it is, in `mobile/android/keystore.properties`:
+
+   ```properties
+   storeFile=/Users/you/parletto-upload.jks
+   storePassword=the keystore password
+   keyAlias=upload
+   keyPassword=the key password
+   ```
+
+   A relative `storeFile` is relative to `mobile/android/`. On a build server,
+   set `PARLETTO_KEYSTORE_FILE`, `PARLETTO_KEYSTORE_PASSWORD`,
+   `PARLETTO_KEY_ALIAS` and `PARLETTO_KEY_PASSWORD` instead. Without either,
+   release builds are unsigned (they never use the debug key), and an
+   incomplete config stops the build.
+
+4. Build, giving a version code higher than every build uploaded to the
+   listing before (1 for the first; Play Console shows the last one):
+
+   ```sh
+   mobile/scripts/build-android-release.sh 1
+   # under your own application ID:
+   mobile/scripts/build-android-release.sh 1 -PparlettoAppId=org.example.chat
+   ```
+
+   The script runs `npm ci` and `npx cap sync android`, then
+   `./gradlew bundleRelease`. The version name is Parletto's version
+   (`lib/parletto.rb`), or `PARLETTO_VERSION_NAME`. It needs JDK 21: it uses
+   `JAVA_HOME`, or Android Studio's on a Mac. It checks the bundle's
+   signature and prints:
+
+   ```
+   Bundle:      …/mobile/android/app/build/outputs/bundle/release/app-release.aab
+   Version:     0.1.5 (1)
+   Server:      none (the connect page asks)
+   Push:        on (android/app/google-services.json)
+   Upload cert: SHA-256 77:E6:…:8B:41
+   ```
+
+   `Server` is `plugins.ParlettoServer.defaultUrl` in `capacitor.config.json`:
+   set it to open your server directly instead of the connect page
+   ([docs/mobile.md](../docs/mobile.md#which-server-the-app-loads)). `Push`
+   is off without `android/app/google-services.json`
+   ([Push notifications](#push-notifications)).
+
+5. In Play Console, upload the `.aab` to a release (internal testing first).
+   The first upload registers your upload key; afterwards, Setup › App
+   signing shows its SHA-256, which must match the script's `Upload cert`.
+
+Play has required new apps and updates to target Android 16 (API 36) since
+31 August 2026; the app targets and compiles against API 36
+(`android/variables.gradle`).
+
+iOS signing and App Store builds are PCORE-446.
 
 ## Icons and splash screens
 

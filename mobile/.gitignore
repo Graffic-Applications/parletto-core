@@ -1,3 +1,7 @@
 node_modules/
 # Local build output (xcodebuild -derivedDataPath, swiftc checks)
 build/
+# Release signing keys and their passwords (README, "Release build (Android)")
+*.jks
+*.keystore
+keystore.properties

@@ -33,6 +33,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- The status-bar icon of a push notification: the seal in one
+             colour (scripts/generate-assets.sh). Without it FCM shows the
+             launcher icon, a grey square on Android 5+. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_parletto" />
     </application>
 
     <!-- Permissions -->
