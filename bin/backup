@@ -108,13 +108,14 @@ done
 # Uploads on local disk sit next to the databases (Active Storage's Disk service
 # root is /rails/storage). R2 uploads are not in the volume.
 echo "Copying uploads"
-# The marker below is this install's, not part of a backup to restore.
+# The markers of the last backup (below) and of the last bin/restore are this
+# install's, not part of a backup to restore.
 # GNU tar exits 1 ("file changed as we read it") when an upload lands during
 # the copy, since all of an organization's uploads share one directory. The
 # database copies above were made first and don't refer to that file, so
 # that exit is fine; any other failure still fails the backup.
 # shellcheck disable=SC2016
-docker compose exec -T web sh -c 'tar -C "$1" --exclude "*.sqlite3*" --exclude ./.last-backup -cf - .; s=$?; [ "$s" -ne 1 ] || s=0; exit "$s"' \
+docker compose exec -T web sh -c 'tar -C "$1" --exclude "*.sqlite3*" --exclude ./.last-backup --exclude ./.last-restore -cf - .; s=$?; [ "$s" -ne 1 ] || s=0; exit "$s"' \
   sh "$storage" | tar -C "$partial" -xf -
 
 mv "$partial" "$dest"

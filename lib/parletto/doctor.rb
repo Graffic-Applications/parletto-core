@@ -507,6 +507,14 @@ module Parletto
 
       fix = "Run bin/backup on the host, and nightly from cron, see README.md#back-up-and-restore."
       marker = backup_marker_path
+      restored_at = File.exist?(restore_marker_path) ? File.mtime(restore_marker_path) : nil
+      # bin/restore never brings a .last-backup along, so a restore with no
+      # backup since says what was restored rather than "no backup".
+      if restored_at && (!File.exist?(marker) || File.mtime(marker) < restored_at)
+        stamp = File.read(restore_marker_path).lines.first.to_s.strip
+        from = stamp.present? ? "the #{stamp} backup" : "a backup"
+        return result(:warn, "Last backup", "Restored from #{from} #{age_in_words(@now - restored_at)} ago (#{restored_at.utc.strftime("%Y-%m-%d %H:%M UTC")}); no backup made on this server since. #{fix}")
+      end
       unless File.exist?(marker)
         return result(:warn, "Last backup", "No backup made with bin/backup is on record (copies of bin/backup older than this version don't record one). #{fix}")
       end
@@ -522,6 +530,11 @@ module Parletto
 
     def backup_marker_path
       Rails.root.join(BACKUP_MARKER).to_s
+    end
+
+    # Written by bin/restore: the restored backup's stamp, at the restore's time
+    def restore_marker_path
+      File.join(File.dirname(backup_marker_path), ".last-restore")
     end
 
     # "5 minutes", "3 hours", "4 days"

@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- After `bin/restore`, the Last backup line of `parletto:doctor` and Server health said no backup made with `bin/backup` was on record and blamed older copies of `bin/backup`. `bin/restore` now records which backup it restored, and the line says `Restored from the <YYYYMMDD-HHMMSS> backup ...; no backup made on this server since` (a WARN) until the first `bin/backup` there. Restoring with an older copy of `bin/restore` still shows the old message.
+
 ## [0.1.10] - 2026-12-14
 
 A media picker for the attach button on phones, and the first release with a prebuilt `linux/arm64` image. Upgrading from v0.1.9 runs no migrations and needs no configuration changes; on an arm64 host, remove `DOCKER_DEFAULT_PLATFORM=linux/amd64` from `.env`. See [UPGRADING.md](UPGRADING.md#v019--v0110). If you build the Android app yourself, rebuild it.
