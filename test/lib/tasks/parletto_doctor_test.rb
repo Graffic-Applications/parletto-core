@@ -10,27 +10,10 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   SMTP_ENV = { "SMTP_ADDRESS" => "smtp.example.net", "SMTP_USERNAME" => "parletto",
                "SMTP_PASSWORD" => "secret", "SMTP_FROM" => "chat@example.net" }.freeze
 
-  # Fails a test that would ask GitHub for real (a doctor built without the
-  # helper below): its answer changes with every release. Tests that stub
-  # Net::HTTP.start never get this far. A Minitest::Assertion, like flunk,
-  # because check_version rescues StandardError.
-  module NoGitHub
-    mattr_accessor :armed, default: false
-
-    private def connect
-      raise Minitest::Assertion, "#{address} reached from a doctor test: build the doctor with `doctor`, or stub Net::HTTP.start" if NoGitHub.armed && address == "api.github.com"
-      super
-    end
-  end
-  Net::HTTP.prepend(NoGitHub)
-
+  # A doctor built without the helper below would ask GitHub for real; the
+  # suite-wide NoNetwork tripwire (test/test_helpers/no_network.rb) fails it.
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("parletto:doctor")
-    NoGitHub.armed = true
-  end
-
-  teardown do
-    NoGitHub.armed = false
   end
 
   # A doctor with the given environment, plenty of disk space, reachable

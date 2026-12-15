@@ -2,6 +2,7 @@ ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
+require_relative "test_helpers/no_network"
 
 # Build the Vite test bundle once, here in the parent process, before the
 # parallel workers fork. vite_ruby's autoBuild lock only works inside one
