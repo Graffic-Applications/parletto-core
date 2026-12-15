@@ -22,7 +22,7 @@ The same channel on a phone.
 
 ## Project status
 
-Parletto is in early access and has not reached 1.0. The newest release is v0.1.9, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Everything described here is on main; see [CHANGELOG.md](CHANGELOG.md) for what is in the newest release (v0.1.9). Parletto is self-hostable and released under the [MIT License](LICENSE).
+Parletto is in early access and has not reached 1.0. The newest release is v0.1.10, and one maintainer runs the project. `main` is deployed continuously and is the supported line: security fixes land there, as [SECURITY.md](SECURITY.md) describes. Releases are tagged from `main` from time to time, and until 1.0 a release can change things without a deprecation period, so read the [CHANGELOG](CHANGELOG.md) before you upgrade. Everything described here is on main; see [CHANGELOG.md](CHANGELOG.md) for what is in the newest release (v0.1.10). Parletto is self-hostable and released under the [MIT License](LICENSE).
 
 ## Parletto and Parletto Pro
 
@@ -125,12 +125,12 @@ There are two ways to get the image: [pull the prebuilt one](#use-the-prebuilt-i
 
 #### Use the prebuilt image
 
-A prebuilt image of every release since v0.1.3 is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.9. Fetch the compose file and the example settings from the release tag:
+A prebuilt image of every release since v0.1.3 is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.10. Fetch the compose file and the example settings from the release tag:
 
 ```bash
 mkdir parletto && cd parletto
-curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.9/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.9/.env.example
+curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.10/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.10/.env.example
 echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
@@ -143,13 +143,13 @@ echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 
 Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Docker runs the amd64 image under emulation: slower than native, and the first boot can take a few minutes. Remove the line once you move to v0.1.10 or later, or [build from source](#build-the-image-from-source) for a native image now.
 
-This runs the `latest` image, which is the newest published release (v0.1.9), and a later `docker compose pull` moves it to the next release. To stay on a release until you choose to upgrade, pin its tag in `.env` before `docker compose up -d` (see [Pin a version](UPGRADING.md#pin-a-version)):
+This runs the `latest` image, which is the newest published release (v0.1.10), and a later `docker compose pull` moves it to the next release. To stay on a release until you choose to upgrade, pin its tag in `.env` before `docker compose up -d` (see [Pin a version](UPGRADING.md#pin-a-version)):
 
 ```bash
-echo "PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.9" >> .env
+echo "PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.10" >> .env
 ```
 
-> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.9](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.9/README.md) for the current `latest` image.
+> **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.10](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.10/README.md) for the current `latest` image.
 
 The image is public, so pulling it needs no login. If `docker compose up -d` still stops with `unauthorized` or `denied` while pulling it, Docker is sending old `ghcr.io` credentials that GitHub rejects: run `docker logout ghcr.io` and try again. If it stops with `failed to read dockerfile` on an arm64 host, the release has no arm64 image (v0.1.9 and older): add the `DOCKER_DEFAULT_PLATFORM` line above, or build from source.
 
@@ -165,7 +165,7 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-`PARLETTO_REVISION` records the commit in the image, so Settings and `parletto:doctor` show it next to the version (for example `0.1.9+unreleased (9f9baa1)` on a build of `main` after a release), which is what a bug report needs. Without it the build still works and shows the version alone. The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, the server's connection to the npm registry was too slow. Run the same command again: the finished steps are cached, and nothing has started yet. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
+`PARLETTO_REVISION` records the commit in the image, so Settings and `parletto:doctor` show it next to the version (for example `0.1.10+unreleased (9f9baa1)` on a build of `main` after a release), which is what a bug report needs. Without it the build still works and shows the version alone. The first build downloads the Ruby base image, Debian packages, gems and npm packages, then compiles the front end. Expect a few minutes: about two and a half on a recent laptop with the base image already downloaded. Later builds reuse most of that work. If the build stops at `npm ci` with a network error such as `ERR_SOCKET_TIMEOUT`, the server's connection to the npm registry was too slow. Run the same command again: the finished steps are cached, and nothing has started yet. The app is ready a few seconds after the build, when `docker compose ps` shows the container as `healthy`. Then [open it and set it up](#open-it-and-set-it-up).
 
 The image you build is tagged with the `image:` name from `docker-compose.yml` (`ghcr.io/graffic-applications/parletto-core:latest`), so `docker compose pull` would replace it with the published release. Every source build on the host writes that same tag, whichever clone or `-p` project builds it, so the newest build takes it over from the others. For a second install on the same host, such as staging or an upgrade rehearsal, set `PARLETTO_IMAGE=parletto-core:<name>` and `COMPOSE_PROJECT_NAME=<name>` in that install's `.env` (for example `parletto-core:staging` and `staging`) so its builds get their own tag and it gets its own containers and volume. A second clone is also called `parletto-core`, so without `COMPOSE_PROJECT_NAME` it would share the first one's `parletto-core_parletto_storage` volume. Keep the name in `.env` rather than passing `-p`, because `bin/backup` and `bin/restore` read it from there. **Since v0.1.3.** The v0.1.2 `docker-compose.yml` ignores `PARLETTO_IMAGE`. To upgrade a source build, use `git pull` and `docker compose up -d --build` instead. The build hides npm's warnings. If you still see `npm WARN EBADENGINE` lines, they come from Debian's Node 20 in the build stage and are harmless.
 
@@ -182,7 +182,7 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose up -d --build
 With the prebuilt image, fetch `docker-compose.postgres.yml` from the same release tag as `docker-compose.yml`, add the same two lines and run `docker compose up -d`:
 
 ```bash
-curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.9/docker-compose.postgres.yml
+curl -fsSL -O https://raw.githubusercontent.com/Graffic-Applications/parletto-core/v0.1.10/docker-compose.postgres.yml
 ```
 
 `docker-compose.postgres.yml` adds a `db` service running `postgres:16`, with its data in a second volume, `parletto_postgres` (`parletto-core_parletto_postgres` in a clone). It points the app at it with `DATABASE_URL`, and the app waits until PostgreSQL is ready. On the first start `db:prepare` creates the tables, as it does with SQLite. The cache, job queue and WebSocket databases stay in SQLite in the `parletto_storage` volume, and so do uploads on local disk, so keep both volumes. Every other step in this README works the same. `parletto:doctor` names `PostgreSQL 16.x` in its header and counts 3 SQLite databases, and `bin/backup` adds a `pg_dump` of the database as `production.pgdump` to each backup (see [Back up and restore](#back-up-and-restore)). Keep `COMPOSE_FILE` in `.env` rather than passing `-f` on the command line, because `bin/backup` and `bin/restore` read it from there. Use a hex password as above: characters such as `@`, `/` or `#` would have to be URL-encoded in `DATABASE_URL`.
@@ -254,7 +254,7 @@ For a security vulnerability, don't open an issue: report it privately as [SECUR
 
 ### Upgrade
 
-[UPGRADING.md](UPGRADING.md) has the steps: back up with `bin/backup`, `docker compose pull` (or `git checkout` the new version and `docker compose build`), `docker compose up -d`, which runs the migrations when the container starts, then check with `parletto:doctor`. It also covers how to tell whether you are up to date, pinning a version tag instead of `latest`, rolling back, and what each version changes for an upgrade (v0.1.1 → v0.1.2 → v0.1.3 → v0.1.4 → v0.1.5 → v0.1.6 → v0.1.7 → v0.1.8 → v0.1.9).
+[UPGRADING.md](UPGRADING.md) has the steps: back up with `bin/backup`, `docker compose pull` (or `git checkout` the new version and `docker compose build`), `docker compose up -d`, which runs the migrations when the container starts, then check with `parletto:doctor`. It also covers how to tell whether you are up to date, pinning a version tag instead of `latest`, rolling back, and what each version changes for an upgrade (v0.1.1 → v0.1.2 → v0.1.3 → v0.1.4 → v0.1.5 → v0.1.6 → v0.1.7 → v0.1.8 → v0.1.9 → v0.1.10).
 
 ### Back up and restore
 
