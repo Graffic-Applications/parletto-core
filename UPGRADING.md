@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.9` or `Parletto v0.1.9+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.10` or `Parletto v0.1.10+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -262,3 +262,26 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
 - **Android apps you build yourself:** the Android shell changed (`ParlettoWebView.java`, so Gboard can insert GIFs, stickers and clipboard images), so build and install the app again to get it (see [mobile/README.md](mobile/README.md)). The old build keeps working, without keyboard images. The iOS app is unchanged.
+
+### v0.1.9 → v0.1.10
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.9 needs no restore. This also applies to an upgrade to `main` from v0.1.9. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.10 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.10
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **arm64 hosts** (Apple Silicon Macs, ARM servers): v0.1.10 is the first release with a prebuilt `linux/arm64` image. Remove `DOCKER_DEFAULT_PLATFORM=linux/amd64` from `.env` before `docker compose pull`, so Docker pulls the native image instead of running the amd64 one under emulation. Keep the line if you pin v0.1.9 or older. On amd64 hosts nothing changes.
+- **Android apps you build yourself:** the Android shell changed (`AndroidManifest.xml` declares the camera intents, so Camera in the attach button's new menu can open the camera), so build and install the app again to get it (see [mobile/README.md](mobile/README.md)). Until then, Camera in that menu opens the photo picker. The iOS app is unchanged.

@@ -8,10 +8,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-14
+
+A media picker for the attach button on phones, and the first release with a prebuilt `linux/arm64` image. Upgrading from v0.1.9 runs no migrations and needs no configuration changes; on an arm64 host, remove `DOCKER_DEFAULT_PLATFORM=linux/amd64` from `.env`. See [UPGRADING.md](UPGRADING.md#v019--v0110). If you build the Android app yourself, rebuild it.
+
 ### Added
 
-- A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker.
-- The prebuilt image is published for `linux/arm64` as well as `linux/amd64`, starting with this release: Apple Silicon Macs and ARM servers pull a native image and no longer need `DOCKER_DEFAULT_PLATFORM=linux/amd64` in `.env` (remove it when you upgrade). v0.1.9 and older stay `linux/amd64` only.
+- A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker. ([#645](https://github.com/Graffic-Applications/parletto-core/pull/645))
+- The prebuilt image is published for `linux/arm64` as well as `linux/amd64`, starting with this release: Apple Silicon Macs and ARM servers pull a native image and no longer need `DOCKER_DEFAULT_PLATFORM=linux/amd64` in `.env` (remove it when you upgrade). v0.1.9 and older stay `linux/amd64` only. ([#648](https://github.com/Graffic-Applications/parletto-core/pull/648))
 
 ## [0.1.9] - 2026-12-14
 
@@ -587,7 +591,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.6...v0.1.7
