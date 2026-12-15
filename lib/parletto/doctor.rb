@@ -64,6 +64,8 @@ module Parletto
     # completes; bin/backup runs on the host, so the app can't see backups/
     BACKUP_MARKER = "storage/.last-backup".freeze
     BACKUP_MAX_AGE = 2.days
+    # A server whose first user is younger than this is new, not un-backed-up
+    FRESH_INSTALL_AGE = 48.hours
     # The fix when the data was written under another SECRET_KEY_BASE
     SECRET_KEY_MISMATCH = "this database was written under a different SECRET_KEY_BASE; put the old one back in .env before anyone signs in or edits".freeze
 
@@ -516,6 +518,7 @@ module Parletto
         return result(:warn, "Last backup", "Restored from #{from} #{age_in_words(@now - restored_at)} ago (#{restored_at.utc.strftime("%Y-%m-%d %H:%M UTC")}); no backup made on this server since. #{fix}")
       end
       unless File.exist?(marker)
+        return result(:warn, "Last backup", "No backup yet on this server. #{fix}") if fresh_install?
         return result(:warn, "Last backup", "No backup made with bin/backup is on record (copies of bin/backup older than this version don't record one). #{fix}")
       end
 
@@ -526,6 +529,16 @@ module Parletto
       else
         result(:ok, "Last backup", "The last backup with bin/backup was #{ago} ago (#{at.utc.strftime("%Y-%m-%d %H:%M UTC")}).")
       end
+    end
+
+    # Setup always creates the first user, so no user older than 2 days means a
+    # new server rather than one backed up by an older copy of bin/backup.
+    # Before migrations there is no users table: that is a new server too.
+    def fresh_install?
+      oldest = User.minimum(:created_at)
+      oldest.nil? || oldest > @now - FRESH_INSTALL_AGE
+    rescue StandardError
+      true
     end
 
     def backup_marker_path

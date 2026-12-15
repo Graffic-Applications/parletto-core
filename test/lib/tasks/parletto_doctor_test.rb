@@ -303,7 +303,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
 
   # A Compose install's doctor whose bin/backup marker is in a scratch directory
   # (and bin/restore's, restored_age ago from the backup +stamp+)
-  def backup_doctor(marker_age:, restored_age: nil, stamp: "20261214-030000", env: SMTP_ENV.merge("PARLETTO_INSTALL" => "compose"))
+  def backup_doctor(marker_age:, restored_age: nil, stamp: "20261214-030000", env: SMTP_ENV.merge("PARLETTO_INSTALL" => "compose"), **options)
     dir = Dir.mktmpdir("doctor-backup")
     marker = File.join(dir, ".last-backup")
     if marker_age
@@ -314,7 +314,7 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
       File.write(File.join(dir, ".last-restore"), "#{stamp}\n")
       File.utime(Time.now - restored_age, Time.now - restored_age, File.join(dir, ".last-restore"))
     end
-    doctor(env: env).tap { |d| d.define_singleton_method(:backup_marker_path) { marker } }
+    doctor(env: env, **options).tap { |d| d.define_singleton_method(:backup_marker_path) { marker } }
   ensure
     @backup_dirs = [ *@backup_dirs, dir ]
   end
@@ -333,9 +333,43 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     assert_equal :warn, old.status
     assert_match(/\AThe last backup with bin\/backup was 3 days ago .*Run bin\/backup on the host, and nightly from cron, see README\.md#back-up-and-restore\.\z/, old.message)
 
+    User.update_all(created_at: 3.days.ago)
     none = backup_doctor(marker_age: nil).send(:check_backup)
     assert_equal :warn, none.status
     assert_match(/\ANo backup made with bin\/backup is on record \(copies of bin\/backup older/, none.message)
+  end
+
+  test "last backup: on a fresh install, WARN no backup yet without blaming older bin/backup copies" do
+    fresh = /\ANo backup yet on this server\. Run bin\/backup on the host, and nightly from cron, see README\.md#back-up-and-restore\.\z/
+
+    # Setup's first user an hour ago
+    User.update_all(created_at: 1.hour.ago)
+    one_hour = backup_doctor(marker_age: nil).send(:check_backup)
+    assert_equal :warn, one_hour.status
+    assert_match fresh, one_hour.message
+
+    # No users yet
+    User.stub(:minimum, nil) do
+      assert_match fresh, backup_doctor(marker_age: nil).send(:check_backup).message
+    end
+
+    # Before migrations: no users table
+    User.stub(:minimum, ->(*) { raise ActiveRecord::StatementInvalid, "no such table: users" }) do
+      none = backup_doctor(marker_age: nil).send(:check_backup)
+      assert_equal :warn, none.status
+      assert_match fresh, none.message
+    end
+
+    # An old install: the first user 3 days ago
+    User.order(:id).first.update_columns(created_at: 3.days.ago)
+    old = backup_doctor(marker_age: nil).send(:check_backup)
+    assert_equal :warn, old.status
+    assert_match(/\ANo backup made with bin\/backup is on record \(copies of bin\/backup older than this version don't record one\)\. Run bin\/backup/, old.message)
+
+    # The doctor's clock decides: the same install 3 days on is no longer fresh
+    User.update_all(created_at: 1.hour.ago)
+    later = backup_doctor(marker_age: nil, now: 3.days.from_now).send(:check_backup)
+    assert_match(/copies of bin\/backup older/, later.message)
   end
 
   test "last backup: after bin/restore with no backup since, WARN naming the restored backup, not old bin/backup copies" do

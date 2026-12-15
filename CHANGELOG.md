@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - After `bin/restore`, the Last backup line of `parletto:doctor` and Server health said no backup made with `bin/backup` was on record and blamed older copies of `bin/backup`. `bin/restore` now records which backup it restored, and the line says `Restored from the <YYYYMMDD-HHMMSS> backup ...; no backup made on this server since` (a WARN) until the first `bin/backup` there. Restoring with an older copy of `bin/restore` still shows the old message.
+- On a fresh install, the Last backup line of `parletto:doctor` and Server health blamed older copies of `bin/backup` for the missing backup. A server whose first user is less than 2 days old now reads `No backup yet on this server.` (still a WARN); older servers with no backup on record keep the hint about older copies of `bin/backup`.
 
 ## [0.1.10] - 2026-12-14
 
