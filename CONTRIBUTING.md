@@ -252,7 +252,7 @@ Maintainers cut releases from `main`. Versions follow [Semantic Versioning](http
    git push origin vX.Y.Z
    ```
 
-5. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/graffic-applications/parletto-core:vX.Y.Z` and moves `latest` to it. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
+5. **Check the release.** Pushing the tag runs two workflows. `release.yml` creates the GitHub Release with notes generated from the merged pull requests, grouped by `.github/release.yml` (Features for `enhancement`, Fixes for `bug`, Dependencies for `dependencies`). `docker.yml` publishes `ghcr.io/graffic-applications/parletto-core:vX.Y.Z` and moves `latest` to it, then its smoke job pulls that tag anonymously on amd64 and arm64, boots it and requires `/up` and `bin/rails parletto:doctor` to pass (re-run it with `gh workflow run docker.yml -f tag=vX.Y.Z`); a red smoke job means don't announce the release. The tag is the only thing that publishes an image; merging to `main` does not. To create the release by hand instead, run `gh release create vX.Y.Z --generate-notes`; the workflow skips a release that already exists.
 
 ## Project Structure
 

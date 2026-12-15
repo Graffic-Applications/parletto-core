@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Boots a Parletto image the way docker-compose.yml does and waits for /up to
+# return 200. Used by .github/workflows/docker.yml, both on the image it just
+# built and on the published release it pulls afterwards.
+#
+# Same settings as the docker-compose.yml quickstart: .env.example's
+# DISABLE_SSL=true, a fresh SECRET_KEY_BASE, SOLID_QUEUE_IN_PUMA from the
+# compose file, and an empty storage volume so the entrypoint's db:prepare
+# creates the SQLite databases from scratch.
+#
+# The container (parletto-smoke) and its volume (parletto_smoke_storage) are
+# left running so the caller can docker exec into it; on failure it prints the
+# container's logs and exits 1. Tear down with:
+#   docker rm -f parletto-smoke; docker volume rm parletto_smoke_storage
+#
+# Usage: bin/docker-smoke IMAGE [SECONDS]   (default: wait 60 seconds for /up)
+set -euo pipefail
+
+image=${1:?usage: bin/docker-smoke IMAGE [SECONDS]}
+timeout=${2:-60}
+
+docker run -d --name parletto-smoke \
+  -e SECRET_KEY_BASE="$(openssl rand -hex 64)" \
+  -e DISABLE_SSL=true \
+  -e SOLID_QUEUE_IN_PUMA=true \
+  -v parletto_smoke_storage:/rails/storage \
+  -p 3000:80 \
+  "$image"
+
+echo "Image architecture: $(docker image inspect -f '{{.Architecture}}' "$image")"
+
+start=$SECONDS
+deadline=$((start + timeout))
+while true; do
+  if curl -fsS --max-time 2 http://localhost:3000/up > /dev/null; then
+    echo "/up returned 200 after $((SECONDS - start))s"
+    exit 0
+  fi
+  if [ "$(docker inspect -f '{{.State.Running}}' parletto-smoke)" != "true" ]; then
+    echo "::error::The container exited before /up returned 200"
+    break
+  fi
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "::error::/up did not return 200 within $timeout seconds"
+    break
+  fi
+  sleep 2
+done
+
+docker ps -a --filter name=parletto-smoke
+docker logs parletto-smoke
+exit 1

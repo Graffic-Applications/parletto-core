@@ -7,6 +7,9 @@ name: Docker
 # and latest, so latest is always the newest release. Each tag is one manifest list with both
 # platforms, so Docker pulls the native image on either kind of host. Pushes to main do not build an image.
 # Pull requests that touch the image's inputs (paths below) only build and boot it (no push).
+# After a release is published, the smoke job pulls it anonymously on amd64 and arm64, as a stranger
+# would, boots it and runs parletto:doctor. A red smoke job is the signal; it never deletes or retags
+# the published image. Run it again on an existing tag with: gh workflow run docker.yml -f tag=vX.Y.Z
 
 on:
   push:
@@ -23,6 +26,13 @@ on:
       - config/**
       - bin/docker*
       - .github/workflows/docker.yml
+  # Only runs the smoke job, against a tag that is already published. Builds and pushes nothing.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to pull and smoke test, for example v0.1.10
+        required: true
+        type: string
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -38,7 +48,7 @@ env:
 jobs:
   image:
     # Forks that merge this repo (such as the hosted Pro app) must not build or push an image of themselves.
-    if: github.repository == 'Graffic-Applications/parletto-core'
+    if: github.repository == 'Graffic-Applications/parletto-core' && github.event_name != 'workflow_dispatch'
     # Each platform builds natively on its own runner, not under QEMU. On ubuntu-latest with a cold
     # cache, amd64 builds in about 4 minutes, but arm64 under QEMU spent 11 minutes in bundle install
     # alone and was still precompiling assets after 23 minutes (PR #57). ubuntu-24.04-arm runners
@@ -102,41 +112,9 @@ jobs:
           cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
           cache-to: type=gha,scope=${{ env.PLATFORM_PAIR }},mode=max
 
-      # Same settings as the docker-compose.yml quickstart: .env.example's DISABLE_SSL=true, a fresh
-      # SECRET_KEY_BASE, SOLID_QUEUE_IN_PUMA from the compose file, and an empty storage volume so
-      # the entrypoint's db:prepare creates the SQLite databases from scratch.
+      # Boots it like the docker-compose.yml quickstart, on a fresh storage volume, and waits for /up.
       - name: Boot the image and check /up
-        run: |
-          docker run -d --name parletto-smoke \
-            -e SECRET_KEY_BASE="$(openssl rand -hex 64)" \
-            -e DISABLE_SSL=true \
-            -e SOLID_QUEUE_IN_PUMA=true \
-            -v parletto_smoke_storage:/rails/storage \
-            -p 3000:80 \
-            parletto-core:smoke
-
-          echo "Image architecture: $(docker image inspect -f '{{.Architecture}}' parletto-core:smoke)"
-
-          deadline=$((SECONDS + 60))
-          while true; do
-            if curl -fsS --max-time 2 http://localhost:3000/up > /dev/null; then
-              echo "/up returned 200 after ${SECONDS}s"
-              exit 0
-            fi
-            if [ "$(docker inspect -f '{{.State.Running}}' parletto-smoke)" != "true" ]; then
-              echo "::error::The container exited before /up returned 200"
-              break
-            fi
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::/up did not return 200 within 60 seconds"
-              break
-            fi
-            sleep 2
-          done
-
-          docker ps -a --filter name=parletto-smoke
-          docker logs parletto-smoke
-          exit 1
+        run: bin/docker-smoke parletto-core:smoke 60
 
       # Pushes this platform's image without a tag. The manifest job tags both by digest.
       - name: Push by digest
@@ -170,7 +148,9 @@ jobs:
   # Joins the per-platform images into one manifest list under every tag, then checks each tag
   # lists both platforms. Runs only after both platforms built, booted and pushed.
   manifest:
-    if: github.repository == 'Graffic-Applications/parletto-core' && github.event_name != 'pull_request'
+    if: >-
+      github.repository == 'Graffic-Applications/parletto-core' &&
+      github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
     needs: image
     runs-on: ubuntu-latest
     permissions:
@@ -233,3 +213,84 @@ jobs:
             done
           done
           exit "$status"
+
+  # Pulls the release that was just published, anonymously and natively on each platform, the way a
+  # stranger following the README would, then boots it and runs the documented health check. On a
+  # tag push it smokes that tag; on workflow_dispatch the tag input (build and manifest are skipped).
+  # A failure only turns the run red: the tag is already public and nothing here deletes or retags it.
+  smoke:
+    if: >-
+      always() && !cancelled() &&
+      github.repository == 'Graffic-Applications/parletto-core' &&
+      (needs.manifest.result == 'success' || github.event_name == 'workflow_dispatch')
+    needs: manifest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    name: smoke (linux/${{ matrix.arch }})
+    # No packages permission and no docker login: the pull must work for anyone.
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      ARCH: ${{ matrix.arch }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pull the published image anonymously
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release tag (vX.Y.Z)"
+            exit 1
+          fi
+          docker logout ghcr.io || true
+          docker pull "$IMAGE:$TAG"
+          echo "SMOKE_IMAGE=$IMAGE:$TAG" >> "$GITHUB_ENV"
+
+      - name: Check the pulled image is native
+        run: |
+          arch=$(docker image inspect -f '{{.Architecture}}' "$SMOKE_IMAGE")
+          echo "$SMOKE_IMAGE on $(uname -m): pulled $arch"
+          if [ "$arch" != "$ARCH" ]; then
+            echo "::error::Pulled a $arch image on a $ARCH runner"
+            exit 1
+          fi
+
+      - name: Boot the image and check /up
+        run: bin/docker-smoke "$SMOKE_IMAGE" 90
+
+      # The documented health check, with the release check on. It exits 1 on a failure (warnings,
+      # such as no SMTP, are fine) and its header must name this release, not "+unreleased".
+      - name: Run parletto:doctor
+        run: |
+          set +e
+          report=$(docker exec parletto-smoke bin/rails parletto:doctor 2>&1)
+          status=$?
+          set -e
+          echo "$report"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::parletto:doctor exited $status"
+            exit 1
+          fi
+          version=${TAG#v}
+          if ! grep -Eq "^Parletto ${version//./\\.}( \(|$)" <<< "$report"; then
+            echo "::error::The doctor header does not name release $version"
+            exit 1
+          fi
+          echo "parletto:doctor exited 0 and names release $version"
+
+      - name: Tear down
+        if: always()
+        run: |
+          docker rm -f parletto-smoke || true
+          docker volume rm parletto_smoke_storage || true
