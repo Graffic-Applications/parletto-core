@@ -20,7 +20,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 Releases are tagged `vX.Y.Z`. Images are published to `ghcr.io/graffic-applications/parletto-core` only for releases, tagged with the version (for example `v0.1.4`) and `sha-<commit>`. `latest` points at the newest published release. Read [CHANGELOG.md](CHANGELOG.md) or the [releases page](https://github.com/Graffic-Applications/parletto-core/releases) for what changed before you upgrade.
 
-Images for v0.1.3 and later are public at `ghcr.io/graffic-applications/parletto-core`: `docker compose pull` needs no login. They are `linux/amd64` only. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core`, which has only v0.1.1. There is no `v0.1.2` image, and `main` is only available as a source build, as in the README's [Build the image from source](README.md#build-the-image-from-source).
+Images for v0.1.3 and later are public at `ghcr.io/graffic-applications/parletto-core`: `docker compose pull` needs no login. Up to v0.1.9 they are `linux/amd64` only; from v0.1.10 on they are `linux/amd64` and `linux/arm64`, so an arm64 host can drop `DOCKER_DEFAULT_PLATFORM=linux/amd64` from `.env` when it upgrades. Images before v0.1.3 stay at the old address, `ghcr.io/grafficmedia/parletto-core`, which has only v0.1.1. There is no `v0.1.2` image, and `main` is only available as a source build, as in the README's [Build the image from source](README.md#build-the-image-from-source).
 
 ## Upgrade step by step
 

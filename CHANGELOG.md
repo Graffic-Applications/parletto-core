@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - A media picker for the composer's attach button on phones and tablets. Instead of the Files app (on Android), the button opens a menu: Photos & videos opens the phone's photo and video picker (the Android Photo Picker, with recent photos and multi-select), Camera takes a photo, and File picks any file. A picked GIF is sent as it is and keeps animating. With a mouse the button still opens the file dialog. For Camera to open the camera in the Android app, the app needs a new build; until then it opens the photo picker.
+- The prebuilt image is published for `linux/arm64` as well as `linux/amd64`, starting with this release: Apple Silicon Macs and ARM servers pull a native image and no longer need `DOCKER_DEFAULT_PLATFORM=linux/amd64` in `.env` (remove it when you upgrade). v0.1.9 and older stay `linux/amd64` only.
 
 ## [0.1.9] - 2026-12-14
 
