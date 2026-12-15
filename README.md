@@ -121,11 +121,11 @@ Over the tunnel the browser treats the address as localhost, so the "Copy link" 
 
 ### Quick start with Docker Compose
 
-There are two ways to get the image: [pull the prebuilt one](#use-the-prebuilt-image), a release, or [build it from source](#build-the-image-from-source) in a clone of this repository. The prebuilt image is the quickest: no clone and no build, and anyone can pull it without logging in. Build from source to run `main`, which has changes newer than the last release, or for a native image on an arm64 host, because the prebuilt image is `linux/amd64` only.
+There are two ways to get the image: [pull the prebuilt one](#use-the-prebuilt-image), a release, or [build it from source](#build-the-image-from-source) in a clone of this repository. The prebuilt image is the quickest: no clone and no build, and anyone can pull it without logging in. Build from source to run `main`, which has changes newer than the last release, or for a native image on an arm64 host before v0.1.10, the first release with a prebuilt `linux/arm64` image.
 
 #### Use the prebuilt image
 
-A prebuilt `linux/amd64` image of every release since v0.1.3 is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.9. Fetch the compose file and the example settings from the release tag:
+A prebuilt image of every release since v0.1.3 is published to `ghcr.io/graffic-applications/parletto-core`, so you only need the compose file and the example settings. Its `latest` tag is the newest release, v0.1.9. Fetch the compose file and the example settings from the release tag:
 
 ```bash
 mkdir parletto && cd parletto
@@ -135,13 +135,13 @@ echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" >> .env
 docker compose up -d
 ```
 
-On an arm64 host (an Apple Silicon Mac or an ARM server), also run this before `docker compose up -d`:
+From v0.1.10 on, each release is published for both `linux/amd64` and `linux/arm64`, and Docker pulls the one that matches the host. v0.1.9 and older are `linux/amd64` only, so on an arm64 host (an Apple Silicon Mac or an ARM server) running one of them, also run this before `docker compose up -d`:
 
 ```bash
 echo "DOCKER_DEFAULT_PLATFORM=linux/amd64" >> .env
 ```
 
-Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Compose pulls the amd64 image and Docker runs it under emulation. This works, but the app is slower than a native image, and the first boot can take a few minutes. For a native arm64 image, [build from source](#build-the-image-from-source) and leave this line out of `.env`.
+Without it, Compose finds no arm64 image to pull, falls back to building one, and stops with `failed to read dockerfile: open Dockerfile: no such file or directory`. With it, Docker runs the amd64 image under emulation: slower than native, and the first boot can take a few minutes. Remove the line once you move to v0.1.10 or later, or [build from source](#build-the-image-from-source) for a native image now.
 
 This runs the `latest` image, which is the newest published release (v0.1.9), and a later `docker compose pull` moves it to the next release. To stay on a release until you choose to upgrade, pin its tag in `.env` before `docker compose up -d` (see [Pin a version](UPGRADING.md#pin-a-version)):
 
@@ -151,7 +151,7 @@ echo "PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.9" >> .env
 
 > **Release or `main`?** This README is from `main`. Sections marked **Since v0.1.3** describe features that v0.1.2 and earlier don't have, such as `PARLETTO_SIGNUP`, the `SMTP_*` variables, `bin/rails parletto:reset_password` and the "Copy link" button for pending invitations. Older images ignore those variables without any warning and don't have the command. To read the docs for exactly the version you run, open the README at that tag, for example [v0.1.9](https://github.com/Graffic-Applications/parletto-core/blob/v0.1.9/README.md) for the current `latest` image.
 
-The image is public, so pulling it needs no login. If `docker compose up -d` still stops with `unauthorized` or `denied` while pulling it, Docker is sending old `ghcr.io` credentials that GitHub rejects: run `docker logout ghcr.io` and try again. If it stops with `failed to read dockerfile`, add the `DOCKER_DEFAULT_PLATFORM` line above, or build from source.
+The image is public, so pulling it needs no login. If `docker compose up -d` still stops with `unauthorized` or `denied` while pulling it, Docker is sending old `ghcr.io` credentials that GitHub rejects: run `docker logout ghcr.io` and try again. If it stops with `failed to read dockerfile` on an arm64 host, the release has no arm64 image (v0.1.9 and older): add the `DOCKER_DEFAULT_PLATFORM` line above, or build from source.
 
 #### Build the image from source
 
