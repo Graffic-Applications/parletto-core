@@ -126,6 +126,19 @@ What a restart keeps: everything in the volumes. That is the databases (messages
 
 What it loses: requests in flight at that moment. A job still running when the container stops goes back in the queue and runs again. If the container was killed instead of stopped (out of memory, or `docker kill`), that job becomes a failed job with `ProcessPrunedError` a few minutes later, which you can retry as [above](#background-jobs). A recurring task whose time passed while the app was down waits for its next time.
 
+## Planned restarts
+
+Restart when a change only takes effect on boot: after editing `.env` or `docker-compose.yml`, use `docker compose down` then `docker compose up -d`, since `restart` doesn't read them again, and after an upgrade, which [Upgrade](../README.md#upgrade) covers. A restart is not a fix for memory that keeps growing: it only starts the curve in [Memory](#memory) again, and memory that never flattens is worth looking into, not restarting away.
+
+What one costs, from a run of the published v0.1.10 image with PostgreSQL under the same load as the soak above (PCORE-633), one restart of each kind about 1.5 hours in:
+
+| | `/up` answers 200 | Container healthy, doctor exit 0 | 5xx responses |
+| --- | ---: | ---: | ---: |
+| `docker compose restart web` | 2.3 s | 8.6 s | 2 |
+| `docker compose stop`, then `docker compose start` | 8.2 s | 14.5 s | 2 |
+
+So expect about 9 seconds for `restart web` and about 15 for the whole stack, counted from the command until Docker reports the container healthy and the doctor passes. The stop and start includes PostgreSQL, which `web` waits for. The 5xx responses all fell inside those windows and none outside them. Both Action Cable clients reconnected on their own each time, Solid Queue came back with 4 processes and 0 failed jobs, and memory dropped from 571 MiB to 479 MiB after `restart web` and climbed again from there. Outside the two restarts the run looked like the SQLite soak at the top of this page: 0 5xx, 0 failed jobs and doctor exit 0 at every sample. This is one run on one small machine, not a guarantee.
+
 ## When to resize
 
 Memory that stays flat at a few hundred MiB over boot, a doctor with no FAIL and a disk that grows with uploads and messages is a healthy install. If pages get slow as more people join, the job runner falls behind (`ready` keeps growing), the container is killed for memory, or the disk fills faster than you can free it, read [docs/sizing.md](sizing.md): it says what one container holds, what slows down first and how you notice, and where one server stops being the right fit.
