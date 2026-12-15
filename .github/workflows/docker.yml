@@ -10,6 +10,9 @@ name: Docker
 # After a release is published, the smoke job pulls it anonymously on amd64 and arm64, as a stranger
 # would, boots it and runs parletto:doctor. A red smoke job is the signal; it never deletes or retags
 # the published image. Run it again on an existing tag with: gh workflow run docker.yml -f tag=vX.Y.Z
+# Every night the same smoke job pulls :latest (and only that: no build, no push), so a GHCR
+# visibility change, a broken manifest or runner drift shows up within a day. A failed nightly run
+# opens, or comments on, one issue titled "Nightly :latest pull smoke failed".
 
 on:
   push:
@@ -27,12 +30,18 @@ on:
       - bin/docker*
       - .github/workflows/docker.yml
   # Only runs the smoke job, against a tag that is already published. Builds and pushes nothing.
+  # tag=latest runs exactly what the nightly schedule runs (except the failure issue).
   workflow_dispatch:
     inputs:
       tag:
-        description: Published release tag to pull and smoke test, for example v0.1.10
+        description: Published tag to pull and smoke test, a release such as v0.1.10 or latest
         required: true
         type: string
+  # Nightly pull smoke of :latest, off the hour to dodge the top-of-hour queue. Schedules run the
+  # workflow file on the default branch, and GitHub disables them after 60 days without repository
+  # activity (re-enable with: gh workflow enable docker.yml).
+  schedule:
+    - cron: "17 4 * * *"
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -48,7 +57,9 @@ env:
 jobs:
   image:
     # Forks that merge this repo (such as the hosted Pro app) must not build or push an image of themselves.
-    if: github.repository == 'Graffic-Applications/parletto-core' && github.event_name != 'workflow_dispatch'
+    if: >-
+      github.repository == 'Graffic-Applications/parletto-core' &&
+      github.event_name != 'workflow_dispatch' && github.event_name != 'schedule'
     # Each platform builds natively on its own runner, not under QEMU. On ubuntu-latest with a cold
     # cache, amd64 builds in about 4 minutes, but arm64 under QEMU spent 11 minutes in bundle install
     # alone and was still precompiling assets after 23 minutes (PR #57). ubuntu-24.04-arm runners
@@ -150,7 +161,8 @@ jobs:
   manifest:
     if: >-
       github.repository == 'Graffic-Applications/parletto-core' &&
-      github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
+      github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' &&
+      github.event_name != 'schedule'
     needs: image
     runs-on: ubuntu-latest
     permissions:
@@ -216,13 +228,15 @@ jobs:
 
   # Pulls the release that was just published, anonymously and natively on each platform, the way a
   # stranger following the README would, then boots it and runs the documented health check. On a
-  # tag push it smokes that tag; on workflow_dispatch the tag input (build and manifest are skipped).
-  # A failure only turns the run red: the tag is already public and nothing here deletes or retags it.
+  # tag push it smokes that tag; on workflow_dispatch the tag input; on the nightly schedule latest
+  # (build and manifest are skipped for both). A failure only turns the run red (plus the nightly
+  # issue below): the tag is already public and nothing here deletes or retags it.
   smoke:
     if: >-
       always() && !cancelled() &&
       github.repository == 'Graffic-Applications/parletto-core' &&
-      (needs.manifest.result == 'success' || github.event_name == 'workflow_dispatch')
+      (needs.manifest.result == 'success' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
     needs: manifest
     strategy:
       fail-fast: false
@@ -238,7 +252,9 @@ jobs:
     permissions:
       contents: read
     env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      TAG: >-
+        ${{ github.event_name == 'workflow_dispatch' && inputs.tag ||
+        github.event_name == 'schedule' && 'latest' || github.ref_name }}
       ARCH: ${{ matrix.arch }}
 
     steps:
@@ -247,15 +263,29 @@ jobs:
         with:
           persist-credentials: false
 
+      # RELEASE is the version the doctor header must name. For latest it is the newest GitHub
+      # Release, which is the tag that last moved latest (only v* tags push the image).
       - name: Pull the published image anonymously
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$TAG is not a release tag (vX.Y.Z)"
+          if [ "$TAG" = latest ]; then
+            RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            echo "latest should be release $RELEASE"
+          elif [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            RELEASE=$TAG
+          else
+            echo "::error::$TAG is not a release tag (vX.Y.Z) or latest"
             exit 1
           fi
+          if [[ ! "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The newest release '$RELEASE' is not a release tag (vX.Y.Z)"
+            exit 1
+          fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
           docker logout ghcr.io || true
           docker pull "$IMAGE:$TAG"
           echo "SMOKE_IMAGE=$IMAGE:$TAG" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Check the pulled image is native
         run: |
@@ -282,7 +312,7 @@ jobs:
             echo "::error::parletto:doctor exited $status"
             exit 1
           fi
-          version=${TAG#v}
+          version=${RELEASE#v}
           if ! grep -Eq "^Parletto ${version//./\\.}( \(|$)" <<< "$report"; then
             echo "::error::The doctor header does not name release $version"
             exit 1
@@ -294,3 +324,33 @@ jobs:
         run: |
           docker rm -f parletto-smoke || true
           docker volume rm parletto_smoke_storage || true
+
+  # Leaves a trail when the nightly smoke fails: one open issue, found by its exact title, gets a
+  # comment per failed night; if none is open, it is created. Never runs on a tag push or dispatch,
+  # nor in a repository that merges this one (its smoke job is skipped, which is not a failure here).
+  report:
+    if: >-
+      always() && github.event_name == 'schedule' &&
+      github.repository == 'Graffic-Applications/parletto-core' &&
+      needs.smoke.result != 'success'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the failure issue
+        run: |
+          title="Nightly :latest pull smoke failed"
+          body="The nightly pull smoke of \`$IMAGE:latest\` ended with \`$RESULT\`: $RUN_URL"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --limit 100 \
+            --json number,title --jq "map(select(.title == \"$title\")) | first | .number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.smoke.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
