@@ -302,12 +302,17 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
   end
 
   # A Compose install's doctor whose bin/backup marker is in a scratch directory
-  def backup_doctor(marker_age:, env: SMTP_ENV.merge("PARLETTO_INSTALL" => "compose"))
+  # (and bin/restore's, restored_age ago from the backup +stamp+)
+  def backup_doctor(marker_age:, restored_age: nil, stamp: "20261214-030000", env: SMTP_ENV.merge("PARLETTO_INSTALL" => "compose"))
     dir = Dir.mktmpdir("doctor-backup")
     marker = File.join(dir, ".last-backup")
     if marker_age
       File.write(marker, "")
       File.utime(Time.now - marker_age, Time.now - marker_age, marker)
+    end
+    if restored_age
+      File.write(File.join(dir, ".last-restore"), "#{stamp}\n")
+      File.utime(Time.now - restored_age, Time.now - restored_age, File.join(dir, ".last-restore"))
     end
     doctor(env: env).tap { |d| d.define_singleton_method(:backup_marker_path) { marker } }
   ensure
@@ -330,7 +335,27 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
 
     none = backup_doctor(marker_age: nil).send(:check_backup)
     assert_equal :warn, none.status
-    assert_match(/\ANo backup made with bin\/backup is on record/, none.message)
+    assert_match(/\ANo backup made with bin\/backup is on record \(copies of bin\/backup older/, none.message)
+  end
+
+  test "last backup: after bin/restore with no backup since, WARN naming the restored backup, not old bin/backup copies" do
+    restored = backup_doctor(marker_age: nil, restored_age: 2.hours).send(:check_backup)
+    assert_equal :warn, restored.status
+    assert_match(/\ARestored from the 20261214-030000 backup 2 hours ago \(\d{4}-\d\d-\d\d \d\d:\d\d UTC\); no backup made on this server since\. Run bin\/backup on the host, and nightly from cron, see README\.md#back-up-and-restore\.\z/, restored.message)
+    assert_no_match(/older than this version/, restored.message)
+
+    # Restoring onto a server that had backed up before: its old marker predates the restore
+    assert_match(/\ARestored from the 20261214-030000 backup 2 hours ago/,
+      backup_doctor(marker_age: 3.days, restored_age: 2.hours).send(:check_backup).message)
+
+    # A record without a stamp still says it was a restore
+    assert_match(/\ARestored from a backup 2 hours ago/,
+      backup_doctor(marker_age: nil, restored_age: 2.hours, stamp: "").send(:check_backup).message)
+
+    # A backup since the restore is the last backup again
+    since = backup_doctor(marker_age: 1.hour, restored_age: 2.hours).send(:check_backup)
+    assert_equal :ok, since.status
+    assert_match(/\AThe last backup with bin\/backup was 1 hour ago/, since.message)
   end
 
   test "last backup: only checked on Docker Compose installs, which back up with bin/backup" do

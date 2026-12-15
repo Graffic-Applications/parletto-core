@@ -122,6 +122,25 @@ class BackupRestoreScriptsTest < ActiveSupport::TestCase
     assert_not File.exist?("#{only_backup}/.last-backup"), "the marker was backed up"
   end
 
+  test "restore records which backup it restored, before the app starts, and backups leave that record out" do
+    _, status = run_script("bin/backup", "--archive")
+    assert status.success?
+    archive = only_backup
+
+    output, status = run_script("bin/restore", "--yes", archive)
+    assert status.success?, output
+    record = "#{@root}/storage/.last-restore"
+    assert_equal "#{File.basename(archive, ".tar.gz")}\n", File.read(record)
+    assert_in_delta Time.now, File.mtime(record), 60
+    log = File.read("#{@root}/log")
+    assert_operator log.index(".last-restore"), :<, log.index("parletto:key_check")
+
+    FileUtils.rm_rf(@backups)
+    _, status = run_script("bin/backup")
+    assert status.success?
+    assert_not File.exist?("#{only_backup}/.last-restore"), "the restore record was backed up"
+  end
+
   test "a failed backup records no backup time" do
     output, status = run_script("bin/backup", env: { "FAKE_FAIL" => "tar -C" })
     assert_not status.success?, output

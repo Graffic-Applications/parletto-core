@@ -140,6 +140,12 @@ docker compose run --rm --no-deps --user root web sh -c "rm -f $storage/*.sqlite
 docker compose cp "$source_dir/." "web:$storage/"
 # The pg_dump is in PostgreSQL now, so it doesn't stay in the volume.
 [ "$backup_kind" = sqlite ] || docker compose run --rm --no-deps --user root web rm -f "$storage/production.pgdump"
+# The backup has no .last-backup, so the doctor's Last backup line reads this
+# instead: which backup was restored (its stamp), and when (the file's time).
+stamp="$(basename "$backup_name")"
+stamp="${stamp%.tar.gz}"
+# shellcheck disable=SC2016
+docker compose run --rm --no-deps --user root web sh -c 'printf "%s\n" "$2" > "$1/.last-restore"' sh "$storage" "$stamp"
 # docker compose cp leaves the files owned by root; the app runs as rails.
 docker compose run --rm --no-deps --user root web chown -R rails:rails "$storage"
 replacing=""
