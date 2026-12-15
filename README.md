@@ -98,7 +98,7 @@ bin/rails db:reset       # drop, recreate and reseed the development database
 
 ## Self-host with Docker
 
-The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md).
+The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md). For what a healthy install looks like after a week (memory, logs, disk, background jobs) and what to do when it isn't, see [docs/operations.md](docs/operations.md).
 
 ### Prepare a server
 
@@ -452,6 +452,7 @@ No Redis or external database is needed: SQLite is the default, and PostgreSQL i
 
 ## More documentation
 
+- [Running Parletto day to day](docs/operations.md): the memory curve to expect, container logs and their cap, what fills the disk, failed background jobs, and what to restart on an error.
 - [Import from Slack](docs/slack-import.md): import a workspace export's public channels, members, messages, threads and reactions into an existing organization with `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export]"`.
 - [Import a Parletto export](docs/self-hosting.md#import-a-parletto-export): move an organization between servers, for example from app.parletto.com to your own.
 - [Notifications when Parletto is closed](docs/self-hosting.md#notifications-when-parletto-is-closed): Settings → Notifications subscribes a browser to Web Push, which needs HTTPS and outbound access to the browser vendor's push service.
