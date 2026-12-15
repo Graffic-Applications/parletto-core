@@ -2,7 +2,7 @@
 
 **Since v0.1.3.** Everything described here is new in v0.1.3 or later; see [CHANGELOG.md](../CHANGELOG.md) for what each release has.
 
-The [README](../README.md#self-host-with-docker) covers installing, checking, upgrading and backing up a server. This page covers the rest.
+The [README](../README.md#self-host-with-docker) covers installing, checking, upgrading and backing up a server, and [docs/operations.md](operations.md) running it day to day: memory, logs, disk, background jobs and restarts. This page covers the rest.
 
 ## Server health in the app
 
