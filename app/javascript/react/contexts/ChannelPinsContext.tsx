@@ -1,4 +1,10 @@
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Message, Pin } from "../types";
@@ -19,8 +25,20 @@ interface ChannelPinsContextType {
   pins: Pin[];
   isLoading: boolean;
   isPinned: (messageId: number) => boolean;
+  // The message's pin, for its "Pinned by" marker
+  pinFor: (messageId: number) => Pin | undefined;
+  // "Pin to channel", or "Pin to conversation" in a DM, as in Slack. The
+  // page sets it once the channel has loaded.
+  place: PinPlace;
+  setPlace: (place: PinPlace) => void;
   togglePin: (message: Pick<Message, "id" | "channel_id">) => Promise<void>;
 }
+
+export type PinPlace = "channel" | "conversation";
+
+// The menu item that pins or unpins a message
+export const pinActionLabel = (isPinned: boolean, place: PinPlace) =>
+  isPinned ? `Unpin from ${place}` : `Pin to ${place}`;
 
 const ChannelPinsContext = createContext<ChannelPinsContextType | undefined>(
   undefined
@@ -37,6 +55,7 @@ export const ChannelPinsProvider: React.FC<{
 }> = ({ channelId, children }) => {
   const queryClient = useQueryClient();
   const queryKey = channelPinsQueryKey(channelId);
+  const [place, setPlace] = useState<PinPlace>("channel");
 
   const { data: pins = [], isLoading } = useQuery({
     queryKey,
@@ -60,18 +79,22 @@ export const ChannelPinsProvider: React.FC<{
     if (data.type === "pin_update" && data.channel_id === channelId) refresh();
   });
 
-  const pinnedIds = useMemo(
-    () => new Set(pins.map((pin) => pin.message_id)),
+  const pinsById = useMemo(
+    () => new Map(pins.map((pin) => [pin.message_id, pin])),
     [pins]
   );
   const isPinned = useCallback(
-    (messageId: number) => pinnedIds.has(messageId),
-    [pinnedIds]
+    (messageId: number) => pinsById.has(messageId),
+    [pinsById]
+  );
+  const pinFor = useCallback(
+    (messageId: number) => pinsById.get(messageId),
+    [pinsById]
   );
 
   const togglePin = useCallback(
     async (message: Pick<Message, "id" | "channel_id">) => {
-      const wasPinned = pinnedIds.has(message.id);
+      const wasPinned = pinsById.has(message.id);
       try {
         if (wasPinned) {
           await pinsService.unpin(message.channel_id, message.id);
@@ -92,12 +115,12 @@ export const ChannelPinsProvider: React.FC<{
       }
       await refresh();
     },
-    [pinnedIds, refresh]
+    [pinsById, refresh]
   );
 
   const value = useMemo(
-    () => ({ pins, isLoading, isPinned, togglePin }),
-    [pins, isLoading, isPinned, togglePin]
+    () => ({ pins, isLoading, isPinned, pinFor, place, setPlace, togglePin }),
+    [pins, isLoading, isPinned, pinFor, place, togglePin]
   );
 
   return (

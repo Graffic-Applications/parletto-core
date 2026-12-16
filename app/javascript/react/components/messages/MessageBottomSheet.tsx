@@ -40,7 +40,10 @@ import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
-import { useChannelPins } from "../../contexts/ChannelPinsContext";
+import {
+  pinActionLabel,
+  useChannelPins,
+} from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
@@ -726,7 +729,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
             {channelPins && !message.deleted && (
               <MenuItem
                 icon={isPinned ? PinOff : Pin}
-                label={isPinned ? "Unpin message" : "Pin message"}
+                label={pinActionLabel(isPinned, channelPins.place)}
                 onClick={handleTogglePin}
               />
             )}

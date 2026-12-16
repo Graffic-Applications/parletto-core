@@ -15,8 +15,9 @@ import {
 import { PollCard } from "./PollCard";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
-import { Bookmark, Webhook } from "lucide-react";
+import { Bookmark, Pin, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
@@ -113,6 +114,9 @@ export const Message: React.FC<MessageProps> = ({
   const blockedUsers = useBlockedUsers();
   const isSaved =
     !message.deleted && (savedMessages?.isSaved(message.id) ?? false);
+  // Pinned in its channel: "Pinned by Ada" above it and a tint, as in Slack
+  const channelPins = useChannelPins();
+  const pin = message.deleted ? undefined : channelPins?.pinFor(message.id);
   // :name: of the organization's custom emoji shows the image
   const { byName: customEmojis } = useCustomEmoji();
   // The viewer's notification keywords are marked
@@ -286,9 +290,10 @@ export const Message: React.FC<MessageProps> = ({
         className={`flex gap-3 px-4 ${continuation ? "pt-1" : "pt-4"} ${
           hasContinuation ? "pb-1" : "pb-4"
         } group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
-          isHighlighted ? "bg-gray-100" : ""
+          isHighlighted ? "bg-gray-100" : pin ? "bg-yellow-50" : ""
         }`}
         data-message-id={message.id}
+        data-pinned={pin ? "" : undefined}
         {...longPressHandlers}
       >
         {continuation ? (
@@ -340,6 +345,15 @@ export const Message: React.FC<MessageProps> = ({
         )}
         {continuation && contextMenu}
         <div className="flex-1 min-w-0">
+          {pin && (
+            <div
+              className="flex items-center gap-1 mb-0.5 text-xs text-gray-500"
+              data-testid="pinned-marker"
+            >
+              <Pin className="w-3 h-3 text-yellow-700" aria-hidden="true" />
+              Pinned by {pin.pinned_by.name}
+            </div>
+          )}
           {!continuation && (
             <div className="flex items-center gap-2 mb-1">
               <strong className="text-gray-900 text-sm font-semibold">
