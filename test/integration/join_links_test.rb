@@ -286,7 +286,7 @@ class JoinLinksTest < ActionDispatch::IntegrationTest
         get signup_path(join_token: link.token)
         assert_includes response.body, %(data-signup-join-organization="#{@organization.name}")
 
-        assert_difference "User.count", 1 do
+        assert_difference "User.where(bot: false).count", 1 do
           sign_up("linked-#{mode}@example.com", join_token: link.token)
         end
       end

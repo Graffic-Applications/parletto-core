@@ -86,7 +86,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
     invitation = invite("invited@example.com")
 
     with_signup("invite_only") do
-      assert_difference "User.count", 1 do
+      assert_difference "User.where(bot: false).count", 1 do
         sign_up("invited@example.com", token: invitation.token)
       end
     end
@@ -101,7 +101,7 @@ class InviteOnlySignupTest < ActionDispatch::IntegrationTest
     invitation = invite("Invited@Example.com")
 
     with_signup("invite_only") do
-      assert_difference "User.count", 1 do
+      assert_difference "User.where(bot: false).count", 1 do
         sign_up(" invited@example.com ", token: invitation.token, as: :json)
       end
     end

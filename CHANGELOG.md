@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A welcome direct message from Parletto. Whoever creates an organization (including the first account on a new server) gets one with an "Invite your team" link to the Members page and three tips: create a channel, turn on notifications or install the phone app, and Ctrl+K (⌘K on a Mac) to jump anywhere. Whoever joins with an invitation or an invite link gets a shorter one naming the organization and the channels they are in. Parletto is a built-in sender, not an account: it can't log in, isn't listed with the members, and its DM takes no replies (the composer gives way to a note). The DM counts as unread like any other but sends no push notification or email, and nothing leaves the server. Organizations and members created by seeds or scripts get none. The words are in `app/services/welcome_copy.rb`. No migration. (PR_LINK)
+
 ### Fixed
 
 - The sidebar's channel and DM lists and the inbox (the bell) of a page left open (a phone that was asleep, a tab in the background, the Android or iOS app) now catch up when you come back to it, without a reload; before, a channel you were added to or one that was renamed while the page missed the live update could stay missing or keep its old name until you reloaded, while its unread badge already counted it. They are fetched again when the tab is shown again, the window is focused or the app comes back to the foreground, with the lists of people and at most every 30 seconds, as one round of requests. A reconnect of the live connection already fetched them, and the open channel and thread already caught up on the messages, edits and deletes made meanwhile.
