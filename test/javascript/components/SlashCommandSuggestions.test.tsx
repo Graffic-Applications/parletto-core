@@ -139,6 +139,38 @@ describe("slash command suggestions", () => {
     expect(editor().getAttribute("aria-activedescendant")).toBe(selected()!.id);
   });
 
+  it("lists a bot's commands after the built-ins, with the bot's name, and Enter fills it in", async () => {
+    const deploy = {
+      name: "deploy",
+      args: "[env]",
+      hint: "Deploy to an environment",
+      botName: "Deploybot",
+    };
+    const page = { name: "page-oncall", hint: "", botName: "Pagerbot" };
+    await renderEditor([...SLASH_COMMANDS, deploy, page]);
+    await type("/");
+
+    const texts = options().map((o) => o.textContent);
+    expect(texts.slice(0, SLASH_COMMANDS.length)).toEqual(
+      SLASH_COMMANDS.map((c) => expect.stringMatching(`^/${c.name}`))
+    );
+    expect(texts.slice(SLASH_COMMANDS.length)).toEqual([
+      "/deploy [env]Deploy to an environmentDeploybot",
+      "/page-oncallPagerbot",
+    ]);
+    expect(
+      document.querySelectorAll('[data-testid="command-bot-name"]')
+    ).toHaveLength(2);
+    expect(new Set(options().map((o) => o.id)).size).toBe(texts.length);
+
+    await type("/dep");
+    expect(options().map((o) => o.textContent)).toEqual([
+      "/deploy [env]Deploy to an environmentDeploybot",
+    ]);
+    await press("Enter");
+    expect(text).toBe("/deploy \n");
+  });
+
   it("narrows the list as the name is typed", async () => {
     await renderEditor();
     await type("/st");
