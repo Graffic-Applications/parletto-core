@@ -19,12 +19,17 @@ export const NOTIFICATION_PAUSE_PRESETS: NotificationPausePreset[] = [
   },
 ];
 
-// "Notifications paused until 3:40 PM", or "... until tomorrow at 9:00 AM"
-export const formatNotificationsPausedUntil = (date: Date | string) => {
+// "Notifications paused until 3:40 PM", or "... until tomorrow at 9:00 AM";
+// "Notifications paused by your schedule until 9:00 AM" for the
+// notification schedule's
+export const formatNotificationsPausedUntil = (
+  date: Date | string,
+  { bySchedule = false }: { bySchedule?: boolean } = {}
+) => {
   const until = typeof date === "string" ? new Date(date) : date;
   const time = format(until, "h:mm a");
   let when = `${format(until, "MMM d")} at ${time}`;
   if (isToday(until)) when = time;
   else if (isTomorrow(until)) when = `tomorrow at ${time}`;
-  return `Notifications paused until ${when}`;
+  return `Notifications paused${bySchedule ? " by your schedule" : ""} until ${when}`;
 };

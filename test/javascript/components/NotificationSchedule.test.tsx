@@ -316,8 +316,8 @@ it("a pause from the schedule shows until when, without Resume", async () => {
   const status = container.querySelector(
     "section[aria-labelledby='pause-notifications-heading'] [role='status']"
   );
-  expect(status?.textContent).toContain("Notifications paused until");
-  expect(status?.textContent).toContain("by your notification schedule");
+  expect(status?.textContent).toContain("Notifications paused by your schedule until");
+
   expect(button("Resume")).toBeUndefined();
   expect(BrowserNotifications.isPaused()).toBe(true);
 });
