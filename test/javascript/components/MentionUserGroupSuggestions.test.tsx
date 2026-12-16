@@ -166,7 +166,8 @@ describe("user group suggestions", () => {
 
     await act(async () => {
       releaseGroups();
-      await wait(0);
+      // React Query hands the result over on a later timer
+      await wait(20);
     });
 
     expect(options().map((o) => o.getAttribute("data-mention-group"))).toEqual([
@@ -199,7 +200,8 @@ describe("user group suggestions", () => {
 
     await act(async () => {
       releaseGroups();
-      await wait(0);
+      // React Query hands the result over on a later timer
+      await wait(20);
     });
     act(() => frames.forEach((callback) => callback(0)));
     raf.mockRestore();

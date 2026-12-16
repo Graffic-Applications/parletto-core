@@ -67,15 +67,15 @@ class MembershipBroadcastMembersTest < ActiveSupport::TestCase
   test "joining a public channel tells everyone who can see it, a private one only its members" do
     OrganizationMembership.create!(user: @newcomer, organization: @organization, role: "member")
     public_channel = Channel.create!(name: "open", organization: @organization, created_by: @user)
-    secret = Channel.create!(name: "secret", organization: @organization, created_by: @user, kind: :private_channel)
-    ChannelMembership.create!(user: @user, channel: secret)
+    back_room = Channel.create!(name: "back-room", organization: @organization, created_by: @user, kind: :private_channel)
+    ChannelMembership.create!(user: @user, channel: back_room)
 
     assert_broadcast_on(stream(@member), channel_changed(public_channel)) do
       ChannelMembership.create!(user: @newcomer, channel: public_channel)
     end
 
     clear_broadcasts
-    ChannelMembership.create!(user: @newcomer, channel: secret)
+    ChannelMembership.create!(user: @newcomer, channel: back_room)
     assert_equal 1, broadcasts_of(@user, "channel_members_changed").size
     assert_empty broadcasts_of(@member, "channel_members_changed")
   end
