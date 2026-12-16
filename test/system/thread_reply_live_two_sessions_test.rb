@@ -9,6 +9,7 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
   REPLY_EDITOR = "trix-editor[aria-label='Reply in thread']".freeze
   IPHONE_WIDTH = 390
   EARLIER_REPLIES = 12
+  NEW_REPLIES_PILL = "button[data-new-replies-pill]".freeze
 
   def setup
     @created_objects = []
@@ -123,6 +124,20 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     JS
   end
 
+  # Notes the pill if it shows at all, even for a moment
+  def watch_for_pill
+    execute_script(<<~JS)
+      window.__newRepliesPillSeen = false;
+      new MutationObserver(() => {
+        if (document.querySelector("[data-new-replies-pill]")) window.__newRepliesPillSeen = true;
+      }).observe(document.body, { childList: true, subtree: true });
+    JS
+  end
+
+  def scroll_thread_to_top
+    execute_script("document.querySelector(\"[role='log'][aria-label='Thread']\").scrollTop = 0")
+  end
+
   def open_thread_from_channel
     log_in_as(@user)
     await_cable_subscription { visit organization_organization_channel_path(@organization, @channel) }
@@ -181,14 +196,72 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     within(reply_row) { assert_text "#{EARLIER_REPLIES + 2} replies" }
   end
 
-  test "a reader scrolled up to older replies stays where they are" do
+  # A reader scrolled up to older replies stays where they are, with a "New
+  # replies" pill above the composer that takes them to the newest (PCORE-593)
+  test "a reader scrolled up to older replies stays where they are, and the pill takes them to the new reply" do
     open_thread_from_channel
-    execute_script("document.querySelector(\"[role='log'][aria-label='Thread']\").scrollTop = 0")
+    scroll_thread_to_top
+    assert_no_selector NEW_REPLIES_PILL
     reply = reply_from_other_browser("Here they are")
 
     within(thread_panel) { assert_selector "[data-message-id='#{reply.id}']", text: "Here they are" }
+    assert_selector NEW_REPLIES_PILL, text: "New replies ↓"
     assert_equal "below", thread_position(reply)
     assert_equal 0, evaluate_script("document.querySelector(\"[role='log'][aria-label='Thread']\").scrollTop")
+
+    find(NEW_REPLIES_PILL).click
+    assert_in_thread_view(reply)
+    assert_no_selector NEW_REPLIES_PILL
+  end
+
+  test "the new replies pill goes once the reader scrolls down to the new reply" do
+    open_thread_from_channel
+    scroll_thread_to_top
+    reply = reply_from_other_browser("Here they are")
+    assert_selector NEW_REPLIES_PILL
+
+    execute_script(<<~JS)
+      const list = document.querySelector("[role='log'][aria-label='Thread']");
+      list.scrollTop = list.scrollHeight;
+    JS
+    assert_no_selector NEW_REPLIES_PILL
+    assert_in_thread_view(reply)
+  end
+
+  test "a reader at the newest reply never sees the new replies pill" do
+    open_thread_from_channel
+    watch_for_pill
+    reply = reply_from_other_browser("Here they are")
+    assert_in_thread_view(reply)
+    assert_not evaluate_script("window.__newRepliesPillSeen"), "the pill showed at the newest reply"
+  end
+
+  test "a reader scrolled up gets no pill for their own reply" do
+    open_thread_from_channel
+    scroll_thread_to_top
+    watch_for_pill
+    find(REPLY_EDITOR).send_keys("My own answer", :enter)
+    within(thread_panel) { assert_selector "[data-message-id]", text: "My own answer" }
+    reply = @channel.messages.find_by!(plain_text: "My own answer")
+    assert_in_thread_view(reply)
+    assert_not evaluate_script("window.__newRepliesPillSeen"), "the pill showed for your own reply"
+  end
+
+  test "a reader scrolled up gets no pill for their own reply from another device" do
+    open_thread_from_channel
+    scroll_thread_to_top
+    watch_for_pill
+    using_session(:viewer_phone) do
+      log_in_as(@user)
+      visit organization_organization_channel_thread_path(@organization, @channel, @root)
+      find("#{REPLY_EDITOR}:focus").send_keys("From my phone", :enter)
+      within(thread_panel) { assert_selector "[data-message-id]", text: "From my phone" }
+    end
+    reply = @channel.messages.find_by!(plain_text: "From my phone")
+
+    within(thread_panel) { assert_selector "[data-message-id='#{reply.id}']", text: "From my phone" }
+    assert_equal "below", thread_position(reply)
+    assert_not evaluate_script("window.__newRepliesPillSeen"), "the pill showed for your own reply"
   end
 
   test "a reply shows in view in a thread opened from the Threads page" do
