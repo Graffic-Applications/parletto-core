@@ -116,8 +116,18 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
       document.addEventListener("mousedown", handleClickOutside);
     }, 100);
 
+    // Escape closes only the popover (an open thread stays open). Focus in
+    // it goes back to the name or avatar that opened it.
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsVisible(false);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      const active = document.activeElement;
+      if (active && popoverRef.current?.contains(active)) {
+        triggerRef.current
+          ?.querySelector<HTMLElement>("button, a[href], [tabindex]")
+          ?.focus();
+      }
+      setIsVisible(false);
     };
     document.addEventListener("keydown", handleEscape);
 

@@ -53,8 +53,13 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
       )
         onOpenChange(false);
     };
+    // Escape is handled here, so an open thread stays open, and focus goes
+    // back to the send later button
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onOpenChange(false);
+      buttonRef.current?.focus();
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);

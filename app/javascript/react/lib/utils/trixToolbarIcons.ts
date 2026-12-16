@@ -297,3 +297,42 @@ export function insertActionsSlot(toolbar: HTMLElement): HTMLElement | null {
   );
   return slot;
 }
+
+/**
+ * Give each toolbar button its accessible name (Trix's title, which the
+ * replaced icons no longer back up) and, for the formats it toggles, an
+ * aria-pressed that follows Trix's own "trix-active" class. Returns
+ * the teardown.
+ */
+export function syncToolbarButtonStates(toolbar: HTMLElement): () => void {
+  const toggles = () =>
+    toolbar.querySelectorAll<HTMLButtonElement>(
+      ".trix-button[data-trix-attribute]:not([data-trix-attribute='href'])"
+    );
+
+  toolbar.querySelectorAll<HTMLButtonElement>(".trix-button").forEach((button) => {
+    const title = button.getAttribute("title");
+    if (title && !button.hasAttribute("aria-label")) {
+      button.setAttribute("aria-label", title);
+    }
+  });
+
+  const update = () => {
+    toggles().forEach((button) => {
+      const pressed = String(button.classList.contains("trix-active"));
+      if (button.getAttribute("aria-pressed") !== pressed) {
+        button.setAttribute("aria-pressed", pressed);
+      }
+    });
+  };
+  update();
+
+  if (typeof MutationObserver === "undefined") return () => {};
+  const observer = new MutationObserver(update);
+  observer.observe(toolbar, {
+    attributes: true,
+    attributeFilter: ["class"],
+    subtree: true,
+  });
+  return () => observer.disconnect();
+}

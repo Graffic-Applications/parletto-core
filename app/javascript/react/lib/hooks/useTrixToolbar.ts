@@ -9,6 +9,7 @@ import {
   hideDefaultLinkDialog,
   injectSendButton,
   insertActionsSlot,
+  syncToolbarButtonStates,
 } from "../utils/trixToolbarIcons";
 import {
   captureLinkInfo,
@@ -47,6 +48,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
 
     let cancelled = false;
     let teardownFormatMenu: (() => void) | null = null;
+    let teardownButtonStates: (() => void) | null = null;
 
     const setupToolbar = () => {
       if (cancelled) return;
@@ -105,6 +107,8 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       if (typeof window.matchMedia === "function") {
         teardownFormatMenu = setupFormatMenu(toolbar);
       }
+      // Names and aria-pressed for screen readers
+      teardownButtonStates = syncToolbarButtonStates(toolbar);
       if (sendButtonTemplateSelector) {
         injectSendButton(editor, toolbar, sendButtonTemplateSelector);
       }
@@ -134,6 +138,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       cancelled = true;
       editor.removeEventListener("trix-initialize", onInit as EventListener);
       teardownFormatMenu?.();
+      teardownButtonStates?.();
     };
   }, [editorRef, sendButtonTemplateSelector, withActionsSlot]);
 
