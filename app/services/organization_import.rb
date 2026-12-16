@@ -75,11 +75,14 @@ class OrganizationImport
     check_version(export.dig("organization", "parletto_version"))
     import_message_retention(export["organization"]["message_retention_days"])
     import_welcome_message(export["organization"]["welcome_message"])
-    import_members(list(export, "members"))
-    import_custom_emojis(list(export, "custom_emojis"))
-    messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
-    list(export, "channels").each do |exported_channel|
-      import_channel(exported_channel, messages_by_channel.fetch(exported_channel["id"], []))
+    # One members refetch for the import, not one per membership
+    MembershipBroadcast.batch do
+      import_members(list(export, "members"))
+      import_custom_emojis(list(export, "custom_emojis"))
+      messages_by_channel = list(export, "messages").group_by { |message| message["channel_id"] }
+      list(export, "channels").each do |exported_channel|
+        import_channel(exported_channel, messages_by_channel.fetch(exported_channel["id"], []))
+      end
     end
     record_audit_event
     self

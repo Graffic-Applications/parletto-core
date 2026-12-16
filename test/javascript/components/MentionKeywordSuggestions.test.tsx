@@ -5,6 +5,7 @@
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TrixEditor } from "../../../app/javascript/react/components/editor/TrixEditor";
 import { ChannelMentionKeywordsContext } from "../../../app/javascript/react/contexts/ChannelMentionKeywordsContext";
 
@@ -72,15 +73,19 @@ describe("@channel and @here suggestions", () => {
   const renderEditor = async (inChannel: boolean) => {
     await act(async () => {
       root.render(
-        <ChannelMentionKeywordsContext.Provider value={inChannel}>
-          <TrixEditor
-            inputId="message_body_1"
-            inputName="message[body]"
-            mentionMembersUrl="/members"
-            uploadUrl="/u"
-            deleteUrl="/d"
-          />
-        </ChannelMentionKeywordsContext.Provider>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <ChannelMentionKeywordsContext.Provider value={inChannel}>
+            <TrixEditor
+              inputId="message_body_1"
+              inputName="message[body]"
+              mentionMembersUrl="/members"
+              uploadUrl="/u"
+              deleteUrl="/d"
+            />
+          </ChannelMentionKeywordsContext.Provider>
+        </QueryClientProvider>
       );
     });
     Object.assign(editor(), {

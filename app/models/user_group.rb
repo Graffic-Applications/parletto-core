@@ -11,6 +11,10 @@ class UserGroup < ApplicationRecord
   has_many :user_group_memberships, dependent: :delete_all
   has_many :users, through: :user_group_memberships
 
+  # The groups offered after "@" refetch (PCORE-652); member changes save
+  # the group too (UserGroupsController). Not when the organization goes.
+  after_commit :broadcast_user_groups_changed, unless: -> { destroyed_by_association&.active_record == Organization }
+
   normalizes :handle, with: ->(handle) { handle.strip.delete_prefix("@").downcase }
   normalizes :name, with: ->(name) { name.strip }
 
@@ -30,6 +34,10 @@ class UserGroup < ApplicationRecord
   end
 
   private
+
+  def broadcast_user_groups_changed
+    MembershipBroadcast.user_groups_changed(organization)
+  end
 
   # "@Designers" already mentions a person named Designers
   def handle_is_not_a_member_name
