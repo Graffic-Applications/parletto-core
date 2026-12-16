@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Copy text in a message's menu, next to Copy link: in the More actions menu on desktop and the long-press menu on phones, in channels, DMs and threads. It copies the message's text as it reads (mentions as `@Name`, a line per paragraph or list item, line breaks kept) without formatting or attachments, and says "Text copied". Deleted messages and messages with only attachments don't offer it. Where the browser has no clipboard API (plain HTTP, older Android WebViews) it falls back to the older copy command.
+
 ### Fixed
 
 - After `bin/restore`, the Last backup line of `parletto:doctor` and Server health said no backup made with `bin/backup` was on record and blamed older copies of `bin/backup`. `bin/restore` now records which backup it restored, and the line says `Restored from the <YYYYMMDD-HHMMSS> backup ...; no backup made on this server since` (a WARN) until the first `bin/backup` there. Restoring with an older copy of `bin/restore` still shows the old message.
