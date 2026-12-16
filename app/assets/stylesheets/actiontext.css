@@ -226,6 +226,35 @@ trix-editor {
   }
 }
 
+/* Below 640px the formatting buttons sit behind the "Aa" button (see
+   setupFormatMenu), leaving their Trix groups empty, and open in this
+   popover above it. Fixed, so the editor container's overflow-hidden and the
+   row's scrolling don't clip it; the script places it. */
+trix-toolbar .trix-button-group:empty {
+  display: none;
+}
+
+trix-toolbar .trix-format-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  padding: 0.25rem;
+  background-color: var(--background-color-white, #fff);
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+trix-toolbar .trix-format-menu[hidden] {
+  display: none;
+}
+
+trix-toolbar .trix-button[aria-expanded="true"] {
+  background-color: var(--color-gray-200, #e5e7eb);
+  color: var(--color-gray-800, #1f2937);
+}
+
 trix-editor:focus {
   border: 2px solid var(--border-color-parletto-plum, var(--color-parletto-plum));
   outline: none;
