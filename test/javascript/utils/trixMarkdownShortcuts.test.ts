@@ -1,6 +1,6 @@
 /**
  * PCORE-584: "```", "1. ", "* " and "- " typed at the start of a line start a
- * code block, numbered list or bulleted list.
+ * code block, numbered list or bulleted list; PCORE-641: "> " starts a quote.
  */
 import {
   applyMarkdownShortcut,
@@ -68,6 +68,7 @@ describe("findMarkdownShortcut", () => {
     ["1. ", "number", [0, 3]],
     ["* ", "bullet", [0, 2]],
     ["- ", "bullet", [0, 2]],
+    ["> ", "quote", [0, 2]],
   ])("%p at the start of the message starts %s", (marker, attribute, range) => {
     expect(findMarkdownShortcut(`${marker}\n`, marker.length)).toEqual({
       attribute,
@@ -87,6 +88,9 @@ describe("findMarkdownShortcut", () => {
     ["see 1. ", 7],
     ["a * ", 4],
     ["a - ", 4],
+    ["a > ", 4],
+    [">", 1],
+    [">> ", 3],
     ["x```", 4],
     [" - ", 3],
     ["2. ", 3],
@@ -131,6 +135,7 @@ describe("attachMarkdownShortcutListener", () => {
       [["1", ".", " "], "number"],
       [["*", " "], "bullet"],
       [["-", " "], "bullet"],
+      [[">", " "], "quote"],
     ] as const) {
       const fake = fakeEditor();
       attachMarkdownShortcutListener(fake.element);
@@ -159,6 +164,46 @@ describe("attachMarkdownShortcutListener", () => {
     await flush();
     expect(fake.text()).toBe("see 1. ");
     expect(fake.active.size).toBe(0);
+  });
+
+  it("leaves a mid-line quote marker alone", async () => {
+    const fake = fakeEditor("a");
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of [" ", ">", " "]) type(fake, key);
+    await flush();
+    expect(fake.text()).toBe("a > ");
+    expect(fake.active.size).toBe(0);
+  });
+
+  it("does not convert inside an existing quote", async () => {
+    const fake = fakeEditor();
+    fake.active.add("quote");
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, ">");
+    type(fake, " ");
+    await flush();
+    expect(fake.text()).toBe("> ");
+    expect([...fake.active]).toEqual(["quote"]);
+  });
+
+  it("records the typed quote marker for undo before removing it", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, ">");
+    type(fake, " ");
+    await flush();
+    expect(fake.calls).toEqual([
+      'undo entry Markdown shortcut at "> "',
+      "delete 0-2",
+      "activate quote",
+    ]);
+
+    const undo = new InputEvent("beforeinput", {
+      inputType: "historyUndo",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(undo);
+    expect(undo.defaultPrevented).toBe(true);
   });
 
   it("does not convert a pasted marker", async () => {
