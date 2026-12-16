@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Pinned messages now look like Slack's. A pinned message shows "Pinned by <name>" above it on a light yellow tint, in the channel or DM and in threads, and it updates live for everyone in the conversation when someone pins or unpins. Pinning also posts a line such as "Ada pinned a message to this channel" ("…to this conversation" in a DM); unpinning posts none. Like the join and rename lines, it doesn't count as unread or send notifications, and it is covered by the same "Channel activity" setting in Settings → Details. The menu item (More actions on desktop, the long-press menu on phones) now reads "Pin to channel" / "Unpin from channel", or "Pin to conversation" / "Unpin from conversation" in a DM. The header's Pinned list is unchanged. ([#669](https://github.com/Graffic-Applications/parletto-core/pull/669))
 
+### Fixed
+
+- The sidebar's channel and DM lists and the inbox (the bell) of a page left open (a phone that was asleep, a tab in the background, the Android or iOS app) now catch up when you come back to it, without a reload; before, a channel you were added to or one that was renamed while the page missed the live update could stay missing or keep its old name until you reloaded, while its unread badge already counted it. They are fetched again when the tab is shown again, the window is focused or the app comes back to the foreground, with the lists of people and at most every 30 seconds, as one round of requests. A reconnect of the live connection already fetched them, and the open channel and thread already caught up on the messages, edits and deletes made meanwhile.
+
 ## [0.1.11] - 2026-12-16
 
 Composer and phone polish, lists that keep up with other devices and new members without a reload, and a day-two operations guide at [docs/operations.md](docs/operations.md). Upgrading from v0.1.10 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0110--v0111).

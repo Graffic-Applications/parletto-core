@@ -10,7 +10,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TrixEditor } from "../../../app/javascript/react/components/editor/TrixEditor";
-import { MemberListsRefresher } from "../../../app/javascript/react/components/layout/MemberListsRefresher";
+import { ForegroundRefresher } from "../../../app/javascript/react/components/layout/ForegroundRefresher";
 import { NotificationsProvider } from "../../../app/javascript/react/contexts/NotificationsContext";
 import { ChannelMentionKeywordsContext } from "../../../app/javascript/react/contexts/ChannelMentionKeywordsContext";
 import { getConsumer } from "../../../app/javascript/react/lib/actioncable";
@@ -127,7 +127,7 @@ describe("@-mention members after someone joins", () => {
           client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
         >
           <NotificationsProvider>
-            <MemberListsRefresher />
+            <ForegroundRefresher />
             <ChannelMentionKeywordsContext.Provider value>
               <TrixEditor
                 inputId="message_body_1"
