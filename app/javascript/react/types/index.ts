@@ -105,6 +105,9 @@ export interface Channel {
   sidebar_section_id?: number | null;
   // Direct messages only: the other members, for their online dot
   dm_user_ids?: number[];
+  // The DM where Parletto sends its welcome: read-only, as nothing reads
+  // replies. Only on a single channel's JSON.
+  system_dm?: boolean;
   members?: Array<{
     id: number;
     name: string;

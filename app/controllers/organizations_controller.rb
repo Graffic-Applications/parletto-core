@@ -22,6 +22,7 @@ class OrganizationsController < ApplicationController
     if @organization.save
       # Make the creator an owner
       @organization.organization_memberships.create!(user: current_user, role: "owner")
+      WelcomeMessages.post_organization_created(user: current_user, organization: @organization)
 
       # Set as current organization
       session[:current_organization_id] = @organization.id

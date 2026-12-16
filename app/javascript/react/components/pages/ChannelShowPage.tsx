@@ -71,6 +71,9 @@ const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   muted: "Channel muted",
 };
 
+// In place of the composer and thread replies in Parletto's welcome DM
+const SYSTEM_DM_NOTE = "Parletto sends tips here. It can't read replies.";
+
 // The channel's pins are shared by the header and every message's menu
 export const ChannelShowPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -278,6 +281,9 @@ const ChannelShowPageContent: React.FC = () => {
   // A public channel the user hasn't joined opens read-only, with a Join bar
   // in place of the composer
   const previewing = channel?.is_member === false;
+  // Parletto's welcome DM takes no messages or replies (the server
+  // refuses them too)
+  const systemDm = !!channel?.system_dm;
 
   // Shows a topic saved from the dialog or with /topic
   const applyTopic = (saved: Channel) => {
@@ -682,13 +688,15 @@ const ChannelShowPageContent: React.FC = () => {
             alsoSendLabel={
               postingRestricted ? undefined : alsoSendLabel(channel)
             }
-            // Archived channels refuse replies, like the composer
+            // Archived channels and Parletto's DM refuse replies, like the composer
             repliesClosedNote={
-              !channel.archived
-                ? undefined
-                : channel.kind === "direct_message"
-                  ? "This conversation is read-only: the bot was revoked."
-                  : "This channel is archived, so the thread takes no new replies."
+              systemDm
+                ? SYSTEM_DM_NOTE
+                : !channel.archived
+                  ? undefined
+                  : channel.kind === "direct_message"
+                    ? "This conversation is read-only: the bot was revoked."
+                    : "This channel is archived, so the thread takes no new replies."
             }
             lastReadAt={readMarker.lastReadAt}
             readStateReady={readMarker.ready}
@@ -732,6 +740,13 @@ const ChannelShowPageContent: React.FC = () => {
               >
                 {joinMutation.isPending ? "Joining..." : "Join channel"}
               </Button>
+            </div>
+          ) : systemDm ? (
+            <div
+              role="status"
+              className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
+            >
+              {SYSTEM_DM_NOTE}
             </div>
           ) : postingRestricted ? (
             <div
