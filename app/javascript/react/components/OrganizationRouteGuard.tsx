@@ -7,11 +7,36 @@ import {
   organizationsService,
 } from "../lib/services/organizations";
 import { pickDefaultOrganization } from "../lib/utils/defaultOrganization";
+import {
+  cacheOrganizations,
+  readCachedOrganizations,
+} from "../lib/utils/organizationCache";
 import { LoadingSpinner } from "./ui";
 
 interface OrganizationRouteGuardProps {
   children: React.ReactNode;
 }
+
+// The organization-scoped path for a URL without an organization id
+const organizationPath = (currentPath: string, organizationId: number) => {
+  if (currentPath === "/") return `/organizations/${organizationId}`;
+  // /channels/:id, /dms/new -> /organizations/:orgId/...
+  if (currentPath.startsWith("/channels/") || currentPath.startsWith("/dms/")) {
+    return `/organizations/${organizationId}${currentPath}`;
+  }
+  if (currentPath === "/mentions") {
+    return `/organizations/${organizationId}/mentions`;
+  }
+  if (currentPath.startsWith("/organizations/")) {
+    // Already has /organizations/ but no valid ID, replace with default org
+    return currentPath.replace(
+      /^\/organizations\/\d+/,
+      `/organizations/${organizationId}`
+    );
+  }
+  // Unknown path, redirect to org root
+  return `/organizations/${organizationId}`;
+};
 
 export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   children,
@@ -21,13 +46,15 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   const location = useLocation();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  // The organization that was checked and switched to. A page of another
-  // one (a tapped notification navigates straight there) waits for the
-  // check, so it is never drawn from the old organization's sidebar or
-  // ends on "Channel not found" (PCORE-603), and one the user has left
-  // says so. Its requests then send the URL's organization
-  // (tabOrganization.ts). The switcher switches before navigating, so its
-  // pages show at once.
+  // The organization that was checked. A page of another one (a tapped
+  // notification navigates straight there) waits for the check, so it is
+  // never drawn from the old organization's sidebar or ends on "Channel not
+  // found" (PCORE-603), and one the user has left says so. One this device
+  // already knows the user is in (organizationCache.ts) shows at once while
+  // the check runs, and is left if the check says so (PCORE-650). Its
+  // requests send the URL's organization (tabOrganization.ts), so they
+  // never need the session's switch() to have landed. The switcher
+  // switches before navigating, so its pages show at once.
   const [validOrganizationId, setValidOrganizationId] = useState<number | null>(
     null
   );
@@ -39,17 +66,43 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
         lastSwitchedOrganizationId() === urlOrganizationId));
 
   useEffect(() => {
-    const validateOrganization = async () => {
-      if (!user) {
-        setLoading(false);
+    let cancelled = false;
+
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    // Open from what this device knew last time
+    const cached = readCachedOrganizations(user.id);
+    let shownFromCache = false;
+    if (cached && cached.organizations.length > 0) {
+      if (urlOrganizationId === null) {
+        const defaultOrg = pickDefaultOrganization(
+          cached.organizations,
+          cached.currentOrganizationId
+        )!;
+        // That page's guard checks it
+        navigate(organizationPath(location.pathname, defaultOrg.id), {
+          replace: true,
+        });
         return;
       }
+      if (cached.organizations.some((o) => o.id === urlOrganizationId)) {
+        setValidOrganizationId(urlOrganizationId);
+        setLoading(false);
+        shownFromCache = true;
+      }
+    }
 
+    const validateOrganization = async () => {
       try {
         // Fetch user's organizations
         const response = await organizationsService.list();
         const organizations = response.organizations;
         const currentOrganizationId = response.current_organization_id;
+        cacheOrganizations(user.id, organizations, currentOrganizationId);
+        if (cancelled) return;
 
         // If no organizations exist, redirect to onboarding
         if (organizations.length === 0) {
@@ -58,14 +111,22 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
         }
 
         // If organizationId is provided in URL
-        if (organizationId) {
-          const orgId = parseInt(organizationId, 10);
+        if (urlOrganizationId !== null) {
+          const orgId = urlOrganizationId;
           const org = organizations.find((o) => o.id === orgId);
 
           // If organization exists and user has access, allow access
           if (org) {
-            // Switch backend session to this organization
-            await organizationsService.switch(orgId);
+            // Move the session there too, for new tabs and the next
+            // launch, unless it already is. Nothing here waits for it.
+            if (currentOrganizationId !== orgId) {
+              organizationsService
+                .switch(orgId)
+                .then(() => cacheOrganizations(user.id, organizations, orgId))
+                .catch((error) =>
+                  console.error("Failed to switch organization:", error)
+                );
+            }
             setValidOrganizationId(orgId);
             setLoading(false);
             return;
@@ -94,42 +155,20 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
             currentOrganizationId
           )!;
 
-          // Get current path and add organization ID
-          const currentPath = location.pathname;
-          // Map legacy paths to organization-scoped paths
-          let newPath: string;
-
-          if (currentPath === "/") {
-            newPath = `/organizations/${defaultOrg.id}`;
-          } else if (currentPath.startsWith("/channels/")) {
-            // /channels/:id -> /organizations/:orgId/channels/:id
-            newPath = `/organizations/${defaultOrg.id}${currentPath}`;
-          } else if (currentPath.startsWith("/dms/")) {
-            // /dms/new -> /organizations/:orgId/dms/new
-            newPath = `/organizations/${defaultOrg.id}${currentPath}`;
-          } else if (currentPath === "/mentions") {
-            newPath = `/organizations/${defaultOrg.id}/mentions`;
-          } else if (currentPath.startsWith("/organizations/")) {
-            // Already has /organizations/ but no valid ID, replace with default org
-            newPath = currentPath.replace(
-              /^\/organizations\/\d+/,
-              `/organizations/${defaultOrg.id}`
-            );
-          } else {
-            // Unknown path, redirect to org root
-            newPath = `/organizations/${defaultOrg.id}`;
-          }
-
           // Switch backend session (unless already there) and navigate
           if (defaultOrg.id !== currentOrganizationId) {
             await organizationsService.switch(defaultOrg.id);
           }
-          navigate(newPath, { replace: true });
+          navigate(organizationPath(location.pathname, defaultOrg.id), {
+            replace: true,
+          });
           // Don't set isValid here since we're redirecting
           return;
         }
       } catch (error) {
         console.error("Failed to validate organization:", error);
+        // Offline, say: stay on the page the cache opened
+        if (shownFromCache || cancelled) return;
         // On error, try to redirect to first organization or onboarding
         try {
           const response = await organizationsService.list();
@@ -156,7 +195,10 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
     };
 
     validateOrganization();
-  }, [organizationId, user, navigate, location.pathname]);
+    return () => {
+      cancelled = true;
+    };
+  }, [urlOrganizationId, user, navigate, location.pathname]);
 
   // Show loading while validating
   if (loading) {

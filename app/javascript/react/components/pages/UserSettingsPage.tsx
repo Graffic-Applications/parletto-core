@@ -19,6 +19,7 @@ import { getCSRFToken } from "../../lib/utils/csrf";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { clearUserDrafts } from "../../lib/utils/drafts";
+import { clearOrganizationCache } from "../../lib/utils/organizationCache";
 import { setSigningOut } from "../../lib/utils/signedOut";
 import { SendFeedbackDialog } from "../dialogs/SendFeedbackDialog";
 
@@ -109,6 +110,7 @@ export const UserSettingsPage: React.FC = () => {
             setSigningOut(true);
             // The next person on this browser must not see them
             if (user) clearUserDrafts(user.id);
+            if (user) clearOrganizationCache(user.id);
             const formData = new FormData();
             formData.append("_method", "delete");
             formData.append("authenticity_token", getCSRFToken());
