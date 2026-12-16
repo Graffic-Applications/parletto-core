@@ -30,6 +30,18 @@ class ChannelMembership < ApplicationRecord
   # Leaving the channel cancels the messages they scheduled in it
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: channel_id) }
 
+  # Joining or leaving, however it happens (join, Add people, a new
+  # channel or DM, the default channels of a new member): an open Members
+  # list or "@" suggestions of the channel refetch (PCORE-652)
+  after_commit :broadcast_channel_members_changed, on: [ :create, :destroy ]
+
+  def broadcast_channel_members_changed
+    # Deleting the channel leaves no list to refresh
+    return if destroyed_by_association&.active_record == Channel
+
+    MembershipBroadcast.channel_members_changed(channel)
+  end
+
   # Only one of the member's own sections in the channel's organization
   def sidebar_section_is_own
     return if sidebar_section.nil?

@@ -163,7 +163,8 @@ class SlackImport
           end
         end
       else
-        import(slack_users, slack_channels)
+        # One members refetch for the import, not one per membership
+        MembershipBroadcast.batch { import(slack_users, slack_channels) }
       end
     end
     self

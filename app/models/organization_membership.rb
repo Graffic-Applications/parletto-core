@@ -66,8 +66,14 @@ class OrganizationMembership < ApplicationRecord
 
   private
 
+  # and the other members' "@" suggestions pick them up or drop them, or
+  # a role change in or out of guest (PCORE-652). Deleting the organization
+  # leaves no one to tell.
   def broadcast_organizations_changed
     MembershipBroadcast.organizations_changed(user_id, organization_id: organization_id)
+    return if destroyed_by_association&.active_record == Organization
+
+    MembershipBroadcast.organization_members_changed(organization)
   end
 
   def default_channels
