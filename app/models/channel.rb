@@ -254,9 +254,18 @@ class Channel < ApplicationRecord
 
   # A bot's DM once the bot is revoked: archived, so nobody posts
   # in it any more. Any other archived channel takes no new messages either,
-  # but it can be unarchived.
+  # but it can be unarchived. A DM with Parletto (system_dm?) is read-only
+  # too: nothing reads what is written to it.
   def read_only?
-    dm? && archived?
+    dm? && (archived? || system_dm?)
+  end
+
+  # The DM where Parletto (SystemSender) sends its welcome
+  def system_dm?
+    return false unless dm?
+    return users.any? { |user| SystemSender.user?(user) } if users.loaded?
+
+    users.exists?(bot: true, email: SystemSender::EMAIL)
   end
 
   # The members of a DM other than +viewer+, which name it. A revoked bot has

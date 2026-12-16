@@ -108,7 +108,7 @@ class GuestInvitationsTest < ActionDispatch::IntegrationTest
 
     assert invitation.reload.accepted?
     assert_equal "guest", guest.organization_membership_for(@organization).role
-    assert_equal [ @client.id, @design.id ].sort, guest.channel_memberships.pluck(:channel_id).sort
+    assert_equal [ @client.id, @design.id ].sort, channel_ids(guest)
     event = @organization.audit_events.where(action: "member_joined", actor: guest).last
     assert_equal "guest", event.metadata["role"]
 
@@ -136,7 +136,7 @@ class GuestInvitationsTest < ActionDispatch::IntegrationTest
 
     assert invitation.reload.accepted?
     assert existing.guest_of?(@organization)
-    assert_equal [ @client.id, @design.id ].sort, existing.channel_memberships.pluck(:channel_id).sort
+    assert_equal [ @client.id, @design.id ].sort, channel_ids(existing)
     get "/api/v1/channels/#{@roadmap.id}", as: :json
     assert_response :not_found
   end
@@ -147,6 +147,13 @@ class GuestInvitationsTest < ActionDispatch::IntegrationTest
     guest = create_user("ginv-guest@example.com", "Gail Guest")
 
     assert invitation.accept!(guest)
-    assert_equal [ @client.id ], guest.channel_memberships.pluck(:channel_id)
+    assert_equal [ @client.id ], channel_ids(guest)
+  end
+
+  private
+
+  # Their channels, without Parletto's welcome DM
+  def channel_ids(user)
+    user.channel_memberships.where(channel: Channel.non_direct).pluck(:channel_id).sort
   end
 end

@@ -27,11 +27,14 @@ class JoinMessagesTest < ActionDispatch::IntegrationTest
     channel ? scope.where(channel: channel) : scope
   end
 
-  # [user_id, payload] for every NotificationBroadcaster.deliver call in the block
+  # [user_id, payload] for every NotificationBroadcaster.deliver call in the
+  # block. The joiner's welcome DM is WelcomeMessagesTest's.
   def record_deliveries
     deliveries = []
     recorder = ->(user:, payload:) { deliveries << [ user.id, payload ] }
-    NotificationBroadcaster.stub(:deliver, recorder) { yield }
+    WelcomeMessages.stub(:post_member_joined, nil) do
+      NotificationBroadcaster.stub(:deliver, recorder) { yield }
+    end
     deliveries
   end
 

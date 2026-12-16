@@ -108,6 +108,7 @@ class OrganizationJoinLink < ApplicationRecord
     return false unless user.member_of?(organization)
 
     JoinMessages.post_organization_join(user: user, organization: organization)
+    WelcomeMessages.post_member_joined(user: user, organization: organization)
     :joined
   rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
     # Joined at the same moment through another request
