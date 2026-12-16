@@ -20,7 +20,11 @@ import { useThreadPanelResize } from "../../../lib/hooks/useThreadPanelResize";
 import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
 import { useCloseOnBack } from "../../../lib/hooks/useCloseOnBack";
 import { useKeepAtBottom } from "../../../lib/hooks/useKeepAtBottom";
-import { useNewItemsPill } from "../../../lib/hooks/useNewItemsPill";
+import {
+  isNearBottom,
+  useNewItemsPill,
+} from "../../../lib/hooks/useNewItemsPill";
+import { NewItemsPill } from "../NewItemsPill";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
@@ -30,15 +34,6 @@ import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 // The newest reply's id, or the root's when there are none (replies come after it)
 const newestReplyId = (replies: Message[], rootId: number) =>
   replies.reduce((max, reply) => Math.max(max, reply.id), rootId);
-
-// How far from the end the replies still count as read to the newest, so a
-// reply from someone else is scrolled into view. Further up, you are reading
-// older replies and stay where you are.
-const NEAR_BOTTOM_PX = 120;
-
-const isNearBottom = (container: HTMLElement) =>
-  container.scrollHeight - container.scrollTop - container.clientHeight <=
-  NEAR_BOTTOM_PX;
 
 // Whether the app navigated here from an earlier page in this tab. React
 // Router numbers its history entries; a page loaded from its URL is entry 0,
@@ -636,18 +631,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
       {newRepliesPill.visible && (
         // Over the end of the replies, just above the composer
-        <div className="relative h-0 shrink-0">
-          <div className="absolute inset-x-0 bottom-2 flex justify-center pointer-events-none">
-            <button
-              type="button"
-              data-new-replies-pill
-              onClick={newRepliesPill.jumpToNewest}
-              className="pointer-events-auto rounded-full bg-parletto-plum px-4 py-1.5 text-sm font-medium text-off-white shadow-md hover:bg-parletto-plum/90 cursor-pointer"
-            >
-              New replies ↓
-            </button>
-          </div>
-        </div>
+        <NewItemsPill data-new-replies-pill onClick={newRepliesPill.jumpToNewest}>
+          New replies ↓
+        </NewItemsPill>
       )}
 
       {readOnly ? null : repliesClosedNote ? (

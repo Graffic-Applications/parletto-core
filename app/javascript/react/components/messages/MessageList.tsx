@@ -14,6 +14,7 @@ import { useInView } from "react-intersection-observer";
 import { Message } from "./Message";
 import { ThreadPanel } from "./ThreadPanel/ThreadPanel";
 import { UnreadDividerLine } from "./UnreadDividerLine";
+import { NewItemsPill } from "./NewItemsPill";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageType } from "../../types";
 import {
@@ -36,6 +37,10 @@ import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
+import {
+  isNearBottom,
+  useNewItemsPill,
+} from "../../lib/hooks/useNewItemsPill";
 import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
 import {
@@ -220,7 +225,38 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { markAsRead, markUnread } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
     // The list is only rendered once there are messages to show
-    useKeepAtBottom(containerRef, !loading && messages.length > 0);
+    const listMounted = !loading && messages.length > 0;
+    useKeepAtBottom(containerRef, listMounted);
+
+    // Whether the list was near the newest message before the latest ones
+    // were added: kept up to date on scroll, as an added message makes the
+    // list taller without scrolling it. Near the bottom the list follows new
+    // messages; scrolled up to older ones you stay where you are and get the
+    // "New messages" pill for someone else's (PCORE-646).
+    const followingRef = useRef(true);
+    const newMessagesPill = useNewItemsPill(containerRef, isNearBottom);
+    const { show: showNewMessagesPill, hide: hideNewMessagesPill } =
+      newMessagesPill;
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!listMounted || !container) return;
+      const onScroll = () => {
+        followingRef.current = isNearBottom(container);
+      };
+      container.addEventListener("scroll", onScroll, { passive: true });
+      return () => container.removeEventListener("scroll", onScroll);
+    }, [listMounted]);
+    // Your own message is scrolled to wherever you are
+    const followNewest = useCallback(
+      (newest: MessageType | undefined) => {
+        if (followingRef.current || newest?.user_id === currentUserId) {
+          scrollDelayed(100);
+        } else {
+          showNewMessagesPill();
+        }
+      },
+      [currentUserId, scrollDelayed, showNewMessagesPill],
+    );
     // The log mounts with its first page already in it, so only messages
     // added afterwards are announced; older pages are kept quiet
     const ariaLive = useLogLive(loadingOlder);
@@ -269,8 +305,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             // Add new message to the end (newest messages are at the bottom)
             return [...prev, data.message as MessageType];
           });
-          // Scroll to bottom when new message arrives
-          scrollDelayed(100);
+          // Scroll to it, or show the pill when scrolled up
+          followNewest(data.message as MessageType);
 
           // Mark channel as read when receiving messages while viewing it
           markAsRead(channelId);
@@ -279,7 +315,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       [
         channelId,
         handleCommonNotifications,
-        scrollDelayed,
+        followNewest,
         markAsRead,
         setMessages,
         currentUserId,
@@ -517,6 +553,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setLinkTarget(null);
       setUnreadDivider(null);
       setUnreadPlaced(false);
+      followingRef.current = true;
+      hideNewMessagesPill();
       if (messageId) {
         loadAround(messageId);
       } else {
@@ -574,7 +612,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           return added.length === 0 ? updated : [...updated, ...added];
         });
         if (missed.length > 0) {
-          scrollDelayed(100);
+          followNewest(missed[missed.length - 1]);
           markAsRead(channelId);
         }
       } catch (error) {
@@ -716,19 +754,20 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Scroll to bottom on initial load and when a message is added at the
     // bottom, not when older ones are prepended; a message link scrolls to
-    // its message, and unread messages open on the divider
+    // its message, and unread messages open on the divider. Scrolled up, a
+    // new message shows the pill instead.
     const newestMessageId = messages[messages.length - 1]?.id;
     useEffect(() => {
       if (newestMessageId === undefined || loading || linkTarget) return;
       if (!unreadPlaced || unreadDivider?.newestId === newestMessageId) return;
-      scrollDelayed(100);
+      followNewest(messages[messages.length - 1]);
     }, [
       newestMessageId,
       loading,
       linkTarget,
       unreadPlaced,
       unreadDivider,
-      scrollDelayed,
+      followNewest,
     ]);
 
     if (loading) {
@@ -875,6 +914,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             onClose={() => setSelectedImage(null)}
           />
         </div>
+
+        {newMessagesPill.visible && (
+          // Over the end of the list, just above the composer
+          <NewItemsPill
+            data-new-messages-pill
+            onClick={newMessagesPill.jumpToNewest}
+          >
+            New messages ↓
+          </NewItemsPill>
+        )}
 
         {/* Thread panel - rendered via portal to document.body */}
         {threadPanelState &&
