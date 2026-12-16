@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A "New replies ↓" pill in the thread panel. When someone else replies while you are scrolled up to older replies, the panel still stays where you are, and the pill shows above the reply box; clicking it scrolls to the newest reply. It goes once you reach the bottom. It doesn't show for your own replies, or when you are already at the newest reply (the panel scrolls on to the new one there).
+
 ### Fixed
 
 - Clicking or tapping someone's profile picture again now closes their profile popover; before, only a click elsewhere did. A click on a message avatar (channels, threads, DMs, your own) keeps the popover open after the pointer leaves, until the next click on that avatar, a click elsewhere or Escape. Opening another person's popover closes the open one.
