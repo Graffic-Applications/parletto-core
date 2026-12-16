@@ -43,6 +43,9 @@ interface UserPopoverProps {
   className?: string;
 }
 
+// Closes the popover that is open, so opening another replaces it
+let closeOpenPopover: (() => void) | null = null;
+
 export const UserPopover: React.FC<UserPopoverProps> = ({
   user,
   children,
@@ -54,6 +57,10 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   const [isCreatingDM, setIsCreatingDM] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
+  // Hover mode: a click on the trigger pins the popover open until the
+  // next click on it, a click outside or Escape. A tap on a phone, where
+  // the emulated hover has already opened it, pins it the same way.
+  const pinnedRef = useRef(false);
   const navigate = useNavigate();
   const { currentOrganization } = useOrganization();
   const { user: currentUser } = useAuth();
@@ -78,6 +85,19 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   useCloseOnBack(isVisible, () => setIsVisible(false));
 
   useEffect(() => {
+    if (!isVisible) {
+      pinnedRef.current = false;
+      return;
+    }
+    const close = () => setIsVisible(false);
+    if (closeOpenPopover) closeOpenPopover();
+    closeOpenPopover = close;
+    return () => {
+      if (closeOpenPopover === close) closeOpenPopover = null;
+    };
+  }, [isVisible]);
+
+  useEffect(() => {
     if (!isVisible) return;
 
     const handleClickOutside = (e: MouseEvent) => {
@@ -99,7 +119,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsVisible(false);
     };
-    if (openOnClick) document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleEscape);
 
     return () => {
       clearTimeout(timeoutId);
@@ -114,8 +134,19 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     }
   };
 
+  const handleTriggerClick = () => {
+    if (openOnClick) {
+      setIsVisible((open) => !open);
+    } else if (isVisible && pinnedRef.current) {
+      setIsVisible(false);
+    } else {
+      pinnedRef.current = true;
+      setIsVisible(true);
+    }
+  };
+
   const handleMouseLeave = (e: React.MouseEvent) => {
-    if (openOnClick) return;
+    if (openOnClick || pinnedRef.current) return;
     // Check if mouse is moving to popover
     const relatedTarget = e.relatedTarget as Node;
     if (
@@ -128,6 +159,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     // Small delay to allow mouse to move from trigger to popover
     setTimeout(() => {
       if (
+        !pinnedRef.current &&
         popoverRef.current &&
         !popoverRef.current.matches(":hover") &&
         triggerRef.current &&
@@ -250,7 +282,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        onClick={openOnClick ? () => setIsVisible((open) => !open) : undefined}
+        onClick={handleTriggerClick}
       >
         {children}
       </div>
@@ -262,7 +294,13 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
             role={openOnClick ? "dialog" : undefined}
             aria-label={openOnClick ? user.name : undefined}
             onMouseEnter={openOnClick ? undefined : () => setIsVisible(true)}
-            onMouseLeave={openOnClick ? undefined : () => setIsVisible(false)}
+            onMouseLeave={
+              openOnClick
+                ? undefined
+                : () => {
+                    if (!pinnedRef.current) setIsVisible(false);
+                  }
+            }
             style={{ position: "fixed" }}
           >
             <div className="flex items-start gap-3 mb-3">

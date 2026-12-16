@@ -14,6 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- Clicking or tapping someone's profile picture again now closes their profile popover; before, only a click elsewhere did. A click on a message avatar (channels, threads, DMs, your own) keeps the popover open after the pointer leaves, until the next click on that avatar, a click elsewhere or Escape. Opening another person's popover closes the open one.
 - After `bin/restore`, the Last backup line of `parletto:doctor` and Server health said no backup made with `bin/backup` was on record and blamed older copies of `bin/backup`. `bin/restore` now records which backup it restored, and the line says `Restored from the <YYYYMMDD-HHMMSS> backup ...; no backup made on this server since` (a WARN) until the first `bin/backup` there. Restoring with an older copy of `bin/restore` still shows the old message.
 - On a fresh install, the Last backup line of `parletto:doctor` and Server health blamed older copies of `bin/backup` for the missing backup. A server whose first user is less than 2 days old now reads `No backup yet on this server.` (still a WARN); older servers with no backup on record keep the hint about older copies of `bin/backup`.
 
