@@ -11,6 +11,7 @@ import {
   Trash2,
   Clock,
   Link,
+  Copy,
   Pin,
   PinOff,
   Bookmark,
@@ -38,6 +39,7 @@ import {
 } from "../../lib/hooks/useCustomEmojiPicker";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
+import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
@@ -116,6 +118,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
   const copyLink = useCopyMessageLink(message);
+  const copyText = useCopyMessageText(message);
   const channelPins = useChannelPins();
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
@@ -242,6 +245,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   }
   if (copyLink) {
     moreItems.push({ label: "Copy link", icon: Link, onSelect: copyLink });
+  }
+  if (copyText) {
+    moreItems.push({ label: "Copy text", icon: Copy, onSelect: copyText });
   }
   if (!message.deleted) {
     moreItems.push({
