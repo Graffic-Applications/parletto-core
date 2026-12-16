@@ -144,6 +144,7 @@ describe("message hover bar", () => {
       expect(menuLabels()).toEqual([
         "Thread notifications",
         "Copy link",
+        "Copy text",
         "Forward",
         "Mark unread",
         "Edit message",
@@ -159,7 +160,7 @@ describe("message hover bar", () => {
 
       await openMoreMenu();
 
-      expect(menuLabels()).toEqual(["Thread notifications", "Copy link", "Forward"]);
+      expect(menuLabels()).toEqual(["Thread notifications", "Copy link", "Copy text", "Forward"]);
     });
 
     it("offers no Edit on your own poll", async () => {

@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Copy text in a message's menu, next to Copy link: in the More actions menu on desktop and the long-press menu on phones, in channels, DMs and threads. It copies the message's text as it reads (mentions as `@Name`, a line per paragraph or list item, line breaks kept) without formatting or attachments, and says "Text copied". Deleted messages and messages with only attachments don't offer it. Where the browser has no clipboard API (plain HTTP, older Android WebViews) it falls back to the older copy command.
+
 ### Fixed
 
 - Clicking or tapping someone's profile picture again now closes their profile popover; before, only a click elsewhere did. A click on a message avatar (channels, threads, DMs, your own) keeps the popover open after the pointer leaves, until the next click on that avatar, a click elsewhere or Escape. Opening another person's popover closes the open one.
