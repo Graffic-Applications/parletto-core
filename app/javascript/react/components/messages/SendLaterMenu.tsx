@@ -13,16 +13,19 @@ import {
 interface SendLaterMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // Schedules the composer's message for this time
-  onSchedule: (at: Date) => void;
+  // The time the composer's message is set to go out, if one is set
+  at?: Date | null;
+  // Sets the composer's send time; the message goes on the next send
+  onPick: (at: Date) => void;
 }
 
 // Viewport offsets of the fixed menu, in px
 type MenuPosition = { bottom: number; right: number };
 
 // "Send later" next to the composer: in 1 hour, tomorrow at
-// 9 AM, or a custom date and time, all in the browser's time zone. On a
-// phone a long press on the send button opens the same menu.
+// 9 AM, or a custom date and time, all in the browser's time zone. Picking
+// one only sets the composer's send time; the message is scheduled when it is
+// sent. On a phone a long press on the send button opens the same menu.
 //
 // The button sits in the editor's toolbar row, which clips what
 // overflows it, so the menu is portalled to the body and placed above the
@@ -30,7 +33,8 @@ type MenuPosition = { bottom: number; right: number };
 export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
   open,
   onOpenChange,
-  onSchedule,
+  at,
+  onPick,
 }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -81,8 +85,10 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
 
   const openCustom = () => {
     onOpenChange(false);
-    // The next whole hour after an hour from now
-    setCustomValue(toDateTimeLocal(startOfHour(addHours(new Date(), 2))));
+    // The time already set, else the next whole hour after an hour from now
+    setCustomValue(
+      toDateTimeLocal(at ?? startOfHour(addHours(new Date(), 2))),
+    );
     setCustomOpen(true);
   };
 
@@ -96,7 +102,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
     event.stopPropagation();
     if (!customAt || !customInFuture) return;
     setCustomOpen(false);
-    onSchedule(customAt);
+    onPick(customAt);
   };
 
   return (
@@ -106,6 +112,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
         type="button"
         onClick={() => onOpenChange(!open)}
         className="composer-action-button"
+        data-armed={at ? "true" : undefined}
         aria-label="Send later"
         title="Send later"
         aria-haspopup="menu"
@@ -133,7 +140,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
                 role="menuitem"
                 onClick={() => {
                   onOpenChange(false);
-                  onSchedule(preset.at(new Date()));
+                  onPick(preset.at(new Date()));
                 }}
                 className="block w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
               >
@@ -181,7 +188,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
                 Cancel
               </Button>
               <Button type="submit" size="sm" disabled={!customInFuture}>
-                Schedule
+                Set time
               </Button>
             </div>
           </form>

@@ -55,6 +55,11 @@ trix-toolbar .composer-action-button[aria-expanded="true"] {
   color: var(--color-gray-800, #1f2937);
 }
 
+/* Send later while the composer has a send time set */
+trix-toolbar .composer-action-button[data-armed="true"] {
+  color: var(--text-color-parletto-plum, var(--color-parletto-plum));
+}
+
 trix-toolbar .trix-button-group {
   display: flex;
   align-items: center;

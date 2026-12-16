@@ -10,6 +10,8 @@ export const LUCIDE_ICONS: Record<string, string> = {
   attach: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`,
   // lucide send-horizontal
   send: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>`,
+  // lucide clock, the send button while a send time is set
+  clock: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
 };
 
 // Map Trix button classes/attributes to Lucide icon names (from icon_replacer.js)
@@ -253,6 +255,21 @@ export function injectSendButton(
 
     buttonRow.appendChild(buttonElement);
   }
+}
+
+/**
+ * Turn the injected send button into a "Schedule" button (clock icon) while
+ * the composer has a send time set, and back again.
+ */
+export function setSendButtonScheduled(
+  button: HTMLButtonElement,
+  scheduled: boolean
+): void {
+  const label = scheduled ? "Schedule" : "Send message";
+  button.setAttribute("aria-label", label);
+  button.title = scheduled ? label : "";
+  button.toggleAttribute("data-scheduled", scheduled);
+  button.innerHTML = scheduled ? LUCIDE_ICONS.clock : LUCIDE_ICONS.send;
 }
 
 
