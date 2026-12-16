@@ -79,6 +79,9 @@ class ReactionPinBookmarkFanoutTest < ActionDispatch::IntegrationTest
   }.each do |label, (type, request, undo)|
     test "#{label} goes to everyone who can see the channel, and over the inline limit the job sends the same" do
       inline, from_job = inline_and_from_job(-> { instance_exec(&request) }, -> { instance_exec(&undo) })
+      # A pin also posts its "pinned a message" line, a system_message that
+      # fans out like the join line (JoinMessagesTest)
+      inline, from_job = [ inline, from_job ].map { |sent| sent.reject { |_, payload| payload[:type] == "system_message" } }
 
       assert_equal @recipient_ids, inline.map(&:first).sort
       assert_equal [ type ], inline.map { |_, payload| payload[:type] }.uniq
