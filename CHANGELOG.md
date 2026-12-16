@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Typing `> ` at the start of a line in the composer (channels, DMs, threads) turns the line into a quote, the way `* `, `- `, `1. ` and ```` ``` ```` start lists and code blocks; one undo brings the typed `> ` back. Quotes show a bar on their left in the composer and in sent messages.
+
 ### Fixed
 
 - Clicking or tapping someone's profile picture again now closes their profile popover; before, only a click elsewhere did. A click on a message avatar (channels, threads, DMs, your own) keeps the popover open after the pointer leaves, until the next click on that avatar, a click elsewhere or Escape. Opening another person's popover closes the open one.
