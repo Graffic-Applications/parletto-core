@@ -423,6 +423,21 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
   end
 
+  test "a mention outside today's custom hours gets no push" do
+    schedule_notifications(@ana, now_inside: true)
+    inside = @ana.slice(:notification_schedule_start_minute, :notification_schedule_end_minute)
+    schedule_notifications(@ana, now_inside: false)
+    today = (Time.current.utc.wday - 1) % 7
+    outside = { day: today, start_minute: @ana.notification_schedule_start_minute, end_minute: @ana.notification_schedule_end_minute }
+    # Every other day is inside the window now; today's own hours are not
+    @ana.update!(inside.merge(notification_schedule_hours: [ outside ]))
+
+    assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    @ana.update!(notification_schedule_hours: [])
+    assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} hi</div>") }.map(&:url)
+  end
+
   test "a member with Parletto open gets no push, even with their presence hidden" do
     @ana.update!(presence_visible: false)
     Presence.connect(@organization.id, @ana.id, "ana-tab")

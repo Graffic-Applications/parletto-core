@@ -137,6 +137,30 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["errors"], "Notification schedule days must include at least one day"
   end
 
+  test "custom hours for each day are saved, returned and cleared with an empty list" do
+    @user.update!(time_zone: "America/Chicago")
+    chicago = ActiveSupport::TimeZone["America/Chicago"]
+    travel_to chicago.local(2026, 11, 27, 14, 0) do # a Friday
+      patch "/api/v1/users/current", params: { notification_schedule_days: User::SCHEDULE_WEEKDAYS,
+        notification_schedule_start_minute: 9 * 60, notification_schedule_end_minute: 18 * 60,
+        notification_schedule_hours: [ { day: 4, start_minute: 9 * 60, end_minute: 13 * 60 } ] }, as: :json
+
+      assert_response :success
+      user = response.parsed_body["user"]
+      assert_equal [ { "day" => 4, "start_minute" => 540, "end_minute" => 780 } ], user["notification_schedule_hours"]
+      assert_equal chicago.local(2026, 11, 30, 9, 0).iso8601, user["notifications_paused_until"]
+      assert user["notifications_paused_by_schedule"]
+
+      patch "/api/v1/users/current", params: { notification_schedule_hours: [ { day: 4, start_minute: 600, end_minute: 600 } ] }, as: :json
+      assert_response :unprocessable_entity
+
+      patch "/api/v1/users/current", params: { notification_schedule_hours: [] }, as: :json
+      assert_response :success
+      assert_nil response.parsed_body.dig("user", "notification_schedule_hours")
+      assert_nil response.parsed_body.dig("user", "notifications_paused_until")
+    end
+  end
+
   test "a status without an expiry has none, and its text is at most 100 characters" do
     patch "/api/v1/users/current", params: { status_emoji: "🌴", status_text: "On vacation" }, as: :json
     assert_nil @user.reload.status_expires_at
