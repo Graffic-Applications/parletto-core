@@ -94,6 +94,14 @@ class MessagesHelperTest < ActionView::TestCase
       attachment_link_url("https://assets.example.com/organizations/1/files/a.pdf")
   end
 
+  test "links open in a new tab, but a path in the app, as in Parletto's welcome, opens in place" do
+    html = render_message(%(<div><a href="https://example.com/x">out</a> <a href="//example.com/y">also out</a> ) +
+      %(<a href="/organizations/1/settings/members">Invite your team</a></div>))
+    links = Nokogiri::HTML::DocumentFragment.parse(html).css("a").to_h { |a| [ a.text, a["target"] ] }
+
+    assert_equal({ "out" => "_blank", "also out" => "_blank", "Invite your team" => nil }, links)
+  end
+
   private
 
   def attachment_html(key, filename, content_type)
