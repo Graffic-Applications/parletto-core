@@ -89,29 +89,29 @@ class BotCommandsTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     put_commands([ { name: "page" } ])
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal [ "page: /page is taken by Pagerbot" ], response.parsed_body["errors"]
 
     put_commands([ { name: "shrug" } ])
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal [ "shrug: /shrug is a built-in command" ], response.parsed_body["errors"]
 
     put_commands([ { name: "Deploy" }, { name: "a" * 33 }, { name: "" } ])
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal 3, response.parsed_body["errors"].size
     assert_match "lowercase letters, digits or dashes", response.parsed_body["errors"].first
 
     put_commands([ { name: "deploy" }, { name: "deploy" } ])
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal [ "/deploy is listed more than once" ], response.parsed_body["errors"]
 
     put "/api/v1/bot/commands", params: { commands: "deploy" }, headers: auth, as: :json
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
 
     # A refused list leaves the old one in place
     put_commands([ { name: "deploy" } ])
     put_commands([ { name: "deploy" }, { name: "page" } ])
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal %w[deploy], listed_names
   end
 
@@ -120,7 +120,7 @@ class BotCommandsTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     put_commands((1..26).map { |i| { name: "cmd-#{i}" } })
-    assert_response :unprocessable_entity
+    assert_response :unprocessable_content
     assert_equal [ "A bot can register at most 25 commands" ], response.parsed_body["errors"]
     assert_equal 25, @bot.commands.count
   end

@@ -50,7 +50,7 @@ module Api
       private
 
       def render_errors(errors)
-        render json: { success: false, errors: errors }, status: :unprocessable_entity
+        render json: { success: false, errors: errors }, status: :unprocessable_content
       end
 
       def require_bot

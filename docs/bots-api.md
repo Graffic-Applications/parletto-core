@@ -23,12 +23,13 @@ If you only need to post one-way notifications into one channel, an [incoming we
 
 ## Member action → bot endpoint
 
-One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as they are listed there, so this table and the constant can be compared line by line. Apart from the first two, which are the bot's own, each endpoint is the one people's browsers use. Every `GET` counts as a [read](#rate-limits) and every `POST`, `PATCH` and `DELETE` as a write.
+One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as they are listed there, so this table and the constant can be compared line by line. Apart from the first three, which are the bot's own, each endpoint is the one people's browsers use. Every `GET` counts as a [read](#rate-limits) and every `POST`, `PATCH` and `DELETE` as a write.
 
 | `BOT_ACTIONS` key | Actions | Member action → bot endpoint |
 |---|---|---|
 | `api/v1/bot` | `show` | [Who the bot is](#who-the-bot-is): `GET /api/v1/bot` |
 | `api/v1/bot_events` | `index` | [Hear all its channels and DMs](#polling-all-of-the-bots-channels-at-once): `GET /api/v1/bot/events` |
+| `api/v1/bot_commands` | `index update destroy` | [Its slash commands](#slash-commands): `GET` and `PUT /api/v1/bot/commands`, `DELETE /api/v1/bot/commands/:name` |
 | `api/v1/channels` | `index show members join leave update toggle_mute notification_level star sidebar_section search` | [List its channels](#list-the-bots-channels): `GET /api/v1/channels`; [read one](#read-one-channel): `GET /api/v1/channels/:id`; [members](#list-a-channels-members): `GET …/:id/members`; [join](#join-a-channel): `POST …/:id/join`; [leave](#leave-a-channel): `DELETE …/:id/leave`; [set the description](#set-a-channels-description): `PATCH …/:id`; [mute and notification level](#mute-a-channel): `PATCH …/:id/toggle_mute`, `PATCH …/:id/notification_level`; [star](#star-a-channel): `PATCH …/:id/star`; [file under a section](#file-a-channel-under-a-section): `PATCH …/:id/sidebar_section`; [browse public channels](#find-a-channel-to-join): `GET /api/v1/channels/search` |
 | `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread` |
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
@@ -385,7 +386,7 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
-To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, and with `reminders_after` the [reminders](#reminders) list.
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, with `reminders_after` the [reminders](#reminders) list, and with `commands_after` the [commands](#commands) list.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -410,7 +411,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ##### Long polling
 
-Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after` and `reminders_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
+Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after`, `reminders_after` and `commands_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
 
 - `wait` is whole seconds, up to `25`. A bigger value counts as `25`, and `0`, a missing value or anything that isn't a whole number means no wait, as before.
 - Use `wait=25` and ask again as soon as each answer is handled, with no delay of your own. An idle bot then makes about 2 requests a minute instead of 12 or more, and still hears a message within a second. Each request is still one read (see [Rate limits](#rate-limits)).
@@ -502,6 +503,27 @@ With `reminders_after`, the answer lists, after the other events, up to 20 (or `
 - A reminder on a message that was deleted, or in a channel the bot left by then, never fires and never comes back.
 - The first `reminders_cursor`, from a poll without `reminders_after`, starts at that moment, so reminders that fired before it never come back. Without `reminders_after` there are no reminder events. Start polling with it before the first reminder is due.
 - A malformed `reminders_after` is a `400` `["reminders_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; reminders that haven't fired yet are in `GET /api/v1/message_reminders`.
+
+##### Commands
+
+When someone runs one of the bot's [slash commands](#slash-commands), the feed tells it. Every answer has `commands_cursor`, an opaque string like `reminders_cursor`. Pass it back as `commands_after` with the next poll, next to `after_id` (and the other cursors the bot uses), and keep the new `commands_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&commands_after=$COMMANDS_CURSOR"
+```
+
+With `commands_after`, the answer lists, after the other events, up to 20 (or `limit`) of the times people ran the bot's commands since that cursor, oldest first:
+
+```json
+{ "event": "command", "id": 12, "name": "deploy", "text": "prod", "channel_id": 1, "user": { "id": 3, "name": "Ada" }, "invoked_at": "2026-11-05T11:00:01.204518Z" }
+```
+
+- `name` is the command without its `/`, and `text` what the person typed after it, trimmed (`""` for nothing). `channel_id` is the channel or DM it was run in; answer there with [a message](#post-a-message) if the command calls for one, since nobody else saw it.
+- Each run comes back once. A run doesn't move `after_id`: `newest_id` is `null` when a page has only commands, and `has_more` is `true` while any kind of event remains.
+- A run in a channel the bot has left since doesn't come back.
+- The first `commands_cursor`, from a poll without `commands_after`, starts at that moment, so earlier runs never come back. Without `commands_after` there are no command events. Start polling with it before registering commands.
+- A malformed `commands_after` is a `400` `["commands_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one.
 
 ### Read one message
 
@@ -1302,6 +1324,29 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - `DELETE /api/v1/message_reminders/:id` cancels one that hasn't fired and answers `{ "success": true }`. A reminder that already fired, or isn't the bot's, is a `404`.
 - Setting and cancelling are [writes](#rate-limits); the list is a read.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
+
+### Slash commands
+
+A bot can register slash commands, like a Slack app's. People in a channel or DM the bot is in see them when they type `/` in the message box, after the built-in ones (`/shrug`, `/me`, `/topic`, `/status`, `/away`, `/active`), with the bot's name on the right: "/deploy [env] Deploy to an environment · Deploybot". Running one, for example `/deploy prod` and Enter, posts no message: the box clears, the person sees "Sent /deploy to Deploybot", and the bot gets a [`command` event](#commands) in its feed. A `/` word that isn't a command of a bot in that channel is sent as an ordinary message, as before.
+
+`PUT /api/v1/bot/commands` replaces the bot's whole list, and answers with it:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"commands": [{"name": "deploy", "args": "[env]", "hint": "Deploy to an environment"}]}' \
+  "$PARLETTO_URL/api/v1/bot/commands"
+```
+
+```json
+{ "success": true, "commands": [ { "name": "deploy", "args": "[env]", "hint": "Deploy to an environment" } ] }
+```
+
+- `name` is 1 to 32 lowercase letters, digits and `-`, without the `/`. `args` (up to 100 characters) and `hint` (up to 200) are optional and only shown in the list.
+- A name belongs to one bot in the organization. A built-in's name or another bot's is a `422` that says which, such as `["shrug: /shrug is a built-in command"]` or `["page: /page is taken by Pagerbot"]`. A bot registers at most 25. Any error leaves the old list as it was.
+- `{"commands": []}` removes them all. `GET /api/v1/bot/commands` lists them by name, and `DELETE /api/v1/bot/commands/:name` removes one (a `404` if the bot has none by that name). Registering and deleting are [writes](#rate-limits), the list is a read.
+- People's lists update right away, in every channel and DM the bot is in. When the bot joins or leaves a channel, its commands come and go there too, and revoking a bot frees its names.
+- Only members of a channel the bot is in see its commands there, and a command can't be run where the bot isn't, nor in an archived channel. Bots can't run commands.
 
 ### Block or report someone
 

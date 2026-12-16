@@ -13,6 +13,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
   SCENARIOS = {
     "api/v1/bot#show" => { status: :not_acceptable, json: false },
     "api/v1/bot_events#index" => { status: :bad_request },
+    "api/v1/bot_commands#index" => { status: :not_acceptable, json: false },
+    "api/v1/bot_commands#update" => { status: :unprocessable_content, params: { commands: "deploy" } },
+    "api/v1/bot_commands#destroy" => { status: :not_found, path: { name: :unknown_command } },
     "api/v1/channels#index" => { status: :not_acceptable, json: false },
     "api/v1/channels#show" => { status: :not_found, path: { id: :other_channel } },
     "api/v1/channels#members" => { status: :not_found, path: { id: :other_channel } },
@@ -135,6 +138,7 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     when :other_organization then other_organization.id
     when :emoji then "👀"
     when :unknown_path then "no/such/path"
+    when :unknown_command then "no-such-command"
     else raise ArgumentError, "Unknown path value #{name.inspect}"
     end
   end

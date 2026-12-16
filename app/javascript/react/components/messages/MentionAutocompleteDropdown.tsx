@@ -84,8 +84,11 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
               data-mention-group={member.group}
             >
               {member.hint || member.botName ? (
-                <span className="flex items-baseline">
-                  <span className="shrink-0">
+                // A bot's command has the bot's name on the right
+                <span
+                  className={member.botName ? "flex items-baseline" : undefined}
+                >
+                  <span className={member.botName ? "shrink-0" : undefined}>
                     {trigger}
                     {member.name}
                     {member.args && ` ${member.args}`}
