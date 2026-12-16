@@ -20,6 +20,7 @@ import { useThreadPanelResize } from "../../../lib/hooks/useThreadPanelResize";
 import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
 import { useCloseOnBack } from "../../../lib/hooks/useCloseOnBack";
 import { useKeepAtBottom } from "../../../lib/hooks/useKeepAtBottom";
+import { useNewItemsPill } from "../../../lib/hooks/useNewItemsPill";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
@@ -97,6 +98,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const repliesContainerRef = useRef<HTMLDivElement>(null);
   useKeepAtBottom(repliesContainerRef);
+  // "New replies" when someone else replies while you read older ones
+  const newRepliesPill = useNewItemsPill(repliesContainerRef, isNearBottom);
+  const { hide: hideNewRepliesPill } = newRepliesPill;
   const formRef = useRef<HTMLFormElement>(null);
   const {
     messages: replies,
@@ -159,6 +163,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     // On mount they are in place already, and positioned
     if (repliesRef.current !== initialReplies) openScrollRef.current = true;
     followScrollRef.current = false;
+    hideNewRepliesPill();
     setReplies(initialReplies);
     setHasMore(hasMoreReplies);
     setOldestId(oldestReplyId);
@@ -170,7 +175,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     newerPendingRef.current = false;
     catchUpPendingRef.current = false;
     syncedAtRef.current = syncedAt;
-  }, [initialReplies, hasMoreReplies, oldestReplyId, syncedAt, setReplies]);
+  }, [
+    initialReplies,
+    hasMoreReplies,
+    oldestReplyId,
+    syncedAt,
+    setReplies,
+    hideNewRepliesPill,
+  ]);
 
   // Replies edited or deleted since they loaded, as they are now: a deleted
   // one becomes its tombstone, as in the channel
@@ -195,13 +207,25 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
   // Replies about to be added: when you were at the newest one, the panel
   // scrolls on to them once they render, as the channel does. Otherwise
-  // they would land below the fold and look as if they never came.
-  const followNewReplies = useCallback((incoming: Message[]) => {
-    const container = repliesContainerRef.current;
-    if (!container || !isNearBottom(container)) return;
-    const seen = new Set(repliesRef.current.map((m) => m.id));
-    if (incoming.some((m) => !seen.has(m.id))) followScrollRef.current = true;
-  }, []);
+  // they would land below the fold and look as if they never came. Scrolled
+  // up to older replies, you stay put and get the "New replies" pill for
+  // someone else's reply (your own were sent from here, or elsewhere by you).
+  const { show: showNewRepliesPill } = newRepliesPill;
+  const followNewReplies = useCallback(
+    (incoming: Message[]) => {
+      const container = repliesContainerRef.current;
+      if (!container) return;
+      const seen = new Set(repliesRef.current.map((m) => m.id));
+      const added = incoming.filter((m) => !seen.has(m.id));
+      if (added.length === 0) return;
+      if (isNearBottom(container)) {
+        followScrollRef.current = true;
+      } else if (added.some((m) => m.user_id !== currentUserId)) {
+        showNewRepliesPill();
+      }
+    },
+    [currentUserId, showNewRepliesPill]
+  );
 
   // A reply in this thread. The notification doesn't carry the
   // message, so fetch the replies after the newest one here. One fetch at a
@@ -609,6 +633,22 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         loadingOlder={loadingOlder}
         firstNewReplyId={firstNewReplyId}
       />
+
+      {newRepliesPill.visible && (
+        // Over the end of the replies, just above the composer
+        <div className="relative h-0 shrink-0">
+          <div className="absolute inset-x-0 bottom-2 flex justify-center pointer-events-none">
+            <button
+              type="button"
+              data-new-replies-pill
+              onClick={newRepliesPill.jumpToNewest}
+              className="pointer-events-auto rounded-full bg-parletto-plum px-4 py-1.5 text-sm font-medium text-off-white shadow-md hover:bg-parletto-plum/90 cursor-pointer"
+            >
+              New replies ↓
+            </button>
+          </div>
+        </div>
+      )}
 
       {readOnly ? null : repliesClosedNote ? (
         <p
