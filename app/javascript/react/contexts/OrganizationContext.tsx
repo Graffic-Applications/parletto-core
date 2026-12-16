@@ -3,12 +3,15 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useRef,
   ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
 import { Organization } from "../types";
 import { organizationsService } from "../lib/services/organizations";
 import { useAuth } from "./AuthContext";
+import { useNotificationSubscription } from "./NotificationsContext";
+import { useRefreshOnForeground } from "../lib/hooks/useRefreshOnForeground";
 import {
   cacheOrganizations,
   readCachedOrganizations,
@@ -22,6 +25,8 @@ interface OrganizationContextType {
   /** Resolves to the channel or DM last opened there, if it can still be opened */
   switchOrganization: (orgId: number) => Promise<number | null>;
   refreshOrganizations: () => Promise<void>;
+  /** When the server last answered the list; null while only the cache has */
+  fetchedAt: number | null;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(
@@ -35,6 +40,10 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
   const { user } = useAuth();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
+  // Only the latest request's answer is kept: a push and a return to the
+  // foreground can overlap, and an older answer may arrive last
+  const requestRef = useRef(0);
 
   // Extract organizationId from URL path
   const organizationIdMatch = location.pathname.match(/\/organizations\/(\d+)/);
@@ -47,10 +56,14 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
       ? organizations.find((o) => o.id === Number(organizationId)) || null
       : null;
 
+  // The one way the list is fetched, so the cache always gets the answer
   const refreshOrganizations = async () => {
+    const request = ++requestRef.current;
     try {
       const response = await organizationsService.list();
+      if (request !== requestRef.current) return;
       setOrganizations(response.organizations);
+      setFetchedAt(Date.now());
       if (user) {
         cacheOrganizations(
           user.id,
@@ -61,7 +74,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
     } catch (error) {
       console.error("Failed to fetch organizations:", error);
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   };
 
@@ -97,10 +110,28 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
       refreshOrganizations();
     } else {
       // Clear organizations when user logs out
+      requestRef.current++;
       setOrganizations([]);
+      setFetchedAt(null);
       setLoading(false);
     }
   }, [user]);
+
+  // Created, joined, left, renamed or deleted on another device or in
+  // another tab (MembershipBroadcast): the switcher shows it at once
+  // (PCORE-651). If the open organization is gone, OrganizationRouteGuard
+  // sees it in the new list and leaves it.
+  useNotificationSubscription((data) => {
+    if (data.type === "organizations_changed" && user) {
+      void refreshOrganizations();
+    }
+  });
+
+  // And what a phone that was asleep, or a tab left in the background,
+  // missed of those
+  useRefreshOnForeground(() => void refreshOrganizations(), {
+    enabled: !!user,
+  });
 
   // When organizationId in URL changes but organization isn't found, refresh once
   // This handles the case where user navigates to a new organization URL
@@ -126,6 +157,7 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
         setCurrentOrganization,
         switchOrganization,
         refreshOrganizations,
+        fetchedAt,
       }}
     >
       {children}

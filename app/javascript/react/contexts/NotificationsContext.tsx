@@ -252,6 +252,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "system_message" ||
         // Someone joined: the Members page refetches
         data.type === "members_changed" ||
+        // Joined, left, created, renamed or deleted an organization
+        // elsewhere: OrganizationContext refetches the switcher
+        data.type === "organizations_changed" ||
         // A channel or thread was read here or on another device: its
         // notifications close (BrowserNotificationsListener)
         data.type === "notifications_read"
