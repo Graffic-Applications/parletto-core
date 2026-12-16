@@ -1,6 +1,6 @@
 import type { TrixEditor } from "../types/trix";
 
-export type MarkdownShortcutAttribute = "code" | "number" | "bullet";
+export type MarkdownShortcutAttribute = "code" | "number" | "bullet" | "quote";
 
 // What a line has to start with to become a block.
 const MARKERS: Array<[string, MarkdownShortcutAttribute]> = [
@@ -8,6 +8,7 @@ const MARKERS: Array<[string, MarkdownShortcutAttribute]> = [
   ["1. ", "number"],
   ["* ", "bullet"],
   ["- ", "bullet"],
+  ["> ", "quote"],
 ];
 
 // Block attributes that already format the line: no shortcut inside them.
@@ -79,11 +80,11 @@ function commonPrefixLength(a: string, b: string): number {
 }
 
 /**
- * Turn "```", "1. ", "* " and "- " typed at the start of a line into a code
- * block, numbered list or bulleted list. Watches trix-change rather than
- * keydown, since phone keyboards often send key "Unidentified", and only
- * acts on changes made by typing. Returns a function that removes the
- * listeners.
+ * Turn "```", "1. ", "* ", "- " and "> " typed at the start of a line into a
+ * code block, numbered list, bulleted list or quote. Watches trix-change
+ * rather than keydown, since phone keyboards often send key "Unidentified",
+ * and only acts on changes made by typing. Returns a function that removes
+ * the listeners.
  */
 export function attachMarkdownShortcutListener(
   editorElement: HTMLElement
