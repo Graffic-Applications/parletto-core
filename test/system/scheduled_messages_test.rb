@@ -1,10 +1,13 @@
 require "application_system_test_case"
 
-# "Send later" from the composer schedules the message instead of
-# sending it, the "1 scheduled message" notice above the composer opens the
-# list, and cancelling it there means it never posts.
+# "Send later" from the composer sets a send time, and the next send
+# schedules the message instead of posting it; the "1 scheduled message"
+# notice above the composer opens the list, and cancelling it there means it
+# never posts.
 class ScheduledMessagesSystemTest < ApplicationSystemTestCase
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
+  IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
+              "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
 
   def setup
     @created_objects = []
@@ -13,6 +16,13 @@ class ScheduledMessagesSystemTest < ApplicationSystemTestCase
     @channel = create_channel("scheduled-room")
     ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
     log_in_as(@user)
+  end
+
+  def teardown
+    cdp("Emulation.clearDeviceMetricsOverride")
+    cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    cdp("Emulation.setUserAgentOverride", userAgent: "")
+    super
   end
 
   test "schedules a message from the composer, sees the notice, and cancels it" do
@@ -26,11 +36,19 @@ class ScheduledMessagesSystemTest < ApplicationSystemTestCase
     click_button "Send later"
     find("[role='menuitem']", text: "In 1 hour").click
 
-    assert_text "Scheduled for"
+    # Picking a time only sets it; the text stays and more can be typed
+    assert_button text: /\AScheduled for (today|tomorrow) at/
+    assert_selector COMPOSER, text: "Release notes are up"
+    assert_equal 0, ScheduledMessage.count
+    composer.send_keys(" today")
+    composer.send_keys(:enter)
+
+    assert_selector "[data-sonner-toast]", text: "Scheduled for"
     assert_selector COMPOSER, exact_text: ""
+    assert_no_button text: /\AScheduled for/
     scheduled = ScheduledMessage.sole
     assert_equal [ @user, @channel ], [ scheduled.user, scheduled.channel ]
-    assert_includes scheduled.content, "Release notes are up"
+    assert_includes scheduled.content, "Release notes are up today"
     assert_in_delta 1.hour.from_now, scheduled.send_at, 1.minute
     assert_no_selector "#messages", text: "Release notes are up"
 
@@ -52,5 +70,42 @@ class ScheduledMessagesSystemTest < ApplicationSystemTestCase
       SendScheduledMessagesJob.perform_now(scheduled)
     end
     assert_equal 0, @channel.messages.count
+  end
+
+  # On a phone the send button turns into Schedule while a time is set, and
+  # the "Scheduled for" toast shows at the top, clear of the composer, and
+  # goes on one tap
+  test "on a phone the send button schedules and the toast stays off the composer" do
+    cdp("Emulation.setUserAgentOverride", userAgent: IPHONE_UA)
+    cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+    visit organization_organization_channel_path(@organization, @channel)
+
+    composer = find(COMPOSER)
+    composer.click
+    composer.send_keys("From the phone")
+    find("form button[aria-label='Send later']").click
+    find("[role='menuitem']", text: "In 1 hour").click
+
+    find("form button[data-trix-send-button][aria-label='Schedule']").click
+
+    toast = find("[data-sonner-toast]", text: "Scheduled for")
+    assert_selector "form button[data-trix-send-button][aria-label='Send message']"
+    assert_includes ScheduledMessage.sole.content, "From the phone"
+    toast_bottom, composer_top = page.evaluate_script(<<~JS)
+      [document.querySelector("[data-sonner-toast]").getBoundingClientRect().bottom,
+       document.querySelector("form:has(trix-editor)").getBoundingClientRect().top]
+    JS
+    assert_operator toast_bottom, :<, composer_top
+
+    toast.find("[data-close-button]").click
+    assert_no_selector "[data-sonner-toast]"
+    assert_equal 0, @channel.messages.count
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
   end
 end

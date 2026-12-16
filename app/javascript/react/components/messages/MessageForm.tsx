@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BarChart3, Clock } from "lucide-react";
+import { BarChart3, Clock, X } from "lucide-react";
 import { toast } from "sonner";
 import { TrixEditor } from "../editor";
 import api from "../../lib/api";
@@ -18,9 +18,13 @@ import { SendLaterMenu } from "./SendLaterMenu";
 import { useScheduledMessages } from "../../lib/hooks/useScheduledMessages";
 import { scheduledMessagesService } from "../../lib/services/scheduledMessages";
 import { formatReminderTime } from "../../lib/utils/reminderPresets";
+import { setSendButtonScheduled } from "../../lib/utils/trixToolbarIcons";
 
 // How long a press on the phone send button opens "Send later" instead
 const SEND_LATER_LONG_PRESS_MS = 500;
+
+// The "Scheduled for ..." toast goes quickly, and on one tap
+const SCHEDULED_TOAST_MS = 2000;
 
 interface MessageFormProps {
   channelId: number;
@@ -57,6 +61,9 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
   const [sendLaterOpen, setSendLaterOpen] = useState(false);
   const [scheduledDialogOpen, setScheduledDialogOpen] = useState(false);
+  // Set from "Send later": the next send schedules the message for this
+  // time instead of posting it
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
   const { scheduled, refresh: refreshScheduled } = useScheduledMessages(
     channelId,
     !channelArchived,
@@ -113,8 +120,19 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     onError: (error) => reportChannelNotFound(error, channelId),
   });
 
-  // "Send later": the composer's content is scheduled instead of
-  // sent, and the composer clears as for a send
+  // A send time belongs to this channel's composer
+  useEffect(() => setScheduledAt(null), [channelId]);
+
+  // While a send time is set, the phone send button reads "Schedule"
+  useEffect(() => {
+    const sendButton = formRef.current?.querySelector<HTMLButtonElement>(
+      "[data-trix-send-button]",
+    );
+    if (sendButton) setSendButtonScheduled(sendButton, !!scheduledAt);
+  }, [scheduledAt]);
+
+  // "Send later": with a send time set, the composer's content is
+  // scheduled instead of sent, and the composer clears as for a send
   const scheduleForm = (at: Date) =>
     submitForm({
       onSubmit: async (content) => {
@@ -123,10 +141,17 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       },
       onSuccess: () => {
         clearDraft();
-        toast.success(`Scheduled for ${formatReminderTime(at)}`);
+        setScheduledAt(null);
+        toast.success(`Scheduled for ${formatReminderTime(at)}`, {
+          duration: SCHEDULED_TOAST_MS,
+          closeButton: true,
+        });
         refreshScheduled();
       },
     });
+
+  // Enter and the send button
+  const send = () => (scheduledAt ? scheduleForm(scheduledAt) : submitForm());
 
   // On a phone, a long press on the send button opens "Send later". The
   // button is added to the editor toolbar after mount, so listen on the form.
@@ -177,7 +202,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    submitForm();
+    send();
   };
 
   // Construct URLs
@@ -203,6 +228,30 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             : `${scheduled.length} scheduled messages`}
         </button>
       )}
+      {scheduledAt && !channelArchived && (
+        <div className="flex items-center gap-1 px-4 pt-2">
+          <div className="inline-flex items-center rounded-full bg-gray-100 text-xs text-gray-700">
+            <button
+              type="button"
+              onClick={() => setSendLaterOpen(true)}
+              className="flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-l-full hover:bg-gray-200 cursor-pointer"
+              title="Change the time"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              Scheduled for {formatReminderTime(scheduledAt)}
+            </button>
+            <button
+              type="button"
+              onClick={() => setScheduledAt(null)}
+              className="p-1 pr-2 rounded-r-full hover:bg-gray-200 cursor-pointer"
+              aria-label="Clear scheduled time"
+              title="Send now instead"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       <TypingIndicator users={typingUsers} />
       <form
         ref={formRef}
@@ -223,7 +272,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           maxFileSizeBytes={maxFileSize}
           maxFileSizeMB={maxFileSizeMB}
           showSendButton
-          onSubmit={() => submitForm()}
+          onSubmit={send}
           slashCommands={slashCommands.commands}
           className="chat-trix-editor"
           toolbarActions={
@@ -241,7 +290,8 @@ export const MessageForm: React.FC<MessageFormProps> = ({
                 <SendLaterMenu
                   open={sendLaterOpen}
                   onOpenChange={setSendLaterOpen}
-                  onSchedule={scheduleForm}
+                  at={scheduledAt}
+                  onPick={setScheduledAt}
                 />
               </>
             )

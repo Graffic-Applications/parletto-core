@@ -1,6 +1,7 @@
 /**
- * "Send later" from the composer. The menu schedules the
- * composer's content in 1 hour, tomorrow at 9 AM or at a custom time, and a
+ * "Send later" from the composer. The menu sets the composer's send time
+ * (in 1 hour, tomorrow at 9 AM or a custom time), shown in a chip until the
+ * message is sent, which then schedules it instead of posting it; and a
  * "N scheduled messages" notice above the composer opens a dialog to edit,
  * send now or cancel each one.
  */
@@ -10,6 +11,7 @@ import { MessageForm } from "../../../app/javascript/react/components/messages/M
 import { scheduledMessagesService } from "../../../app/javascript/react/lib/services/scheduledMessages";
 import type { SubmitOverrides } from "../../../app/javascript/react/lib/hooks/useMessageSubmission";
 import type { ScheduledMessage } from "../../../app/javascript/react/types";
+import { toast } from "sonner";
 
 // Slash commands read the signed-in user; not needed here
 jest.mock("../../../app/javascript/react/lib/hooks/useSlashCommands", () => ({
@@ -138,13 +140,40 @@ describe("Send later", () => {
     await flush();
   };
 
-  it("schedules the composer's message in 1 hour", async () => {
+  const form = () => container.querySelector("form")!;
+
+  const submit = async () => {
+    await act(async () => {
+      form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    await flush();
+  };
+
+  const chip = () =>
+    Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.startsWith("Scheduled for")
+    );
+
+  it("picking a time sets it on the composer without sending", async () => {
     await render();
-    const before = Date.now();
 
     await click(button("Send later"));
     expect(document.querySelector("[role='menu']")?.textContent).toContain("Tomorrow at 9 AM");
     await click(button("In 1 hour"));
+
+    expect(mockSubmitForm).not.toHaveBeenCalled();
+    expect(service.create).not.toHaveBeenCalled();
+    expect(chip()?.textContent).toMatch(/^Scheduled for (today|tomorrow) at \d{1,2}:\d{2} [AP]M$/);
+    expect(button("Send later").getAttribute("data-armed")).toBe("true");
+  });
+
+  it("schedules the composer's message in 1 hour when sent", async () => {
+    await render();
+    const before = Date.now();
+
+    await click(button("Send later"));
+    await click(button("In 1 hour"));
+    await submit();
 
     expect(service.create).toHaveBeenCalledTimes(1);
     const [channelId, content, at] = service.create.mock.calls[0];
@@ -154,18 +183,76 @@ describe("Send later", () => {
     expect(mockClearDraft).toHaveBeenCalled();
     // The list reloads to show the new one
     expect(service.list).toHaveBeenCalledTimes(2);
+    // A short toast with a close button, and the next send is a plain send
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(/^Scheduled for /),
+      { duration: 2000, closeButton: true }
+    );
+    expect(chip()).toBeUndefined();
+    await submit();
+    expect(mockSubmitForm).toHaveBeenCalledTimes(2);
+    expect(mockSubmitForm.mock.calls[1][0]).toBeUndefined();
   });
 
-  it("schedules for tomorrow at 9 AM in the browser's time zone", async () => {
+  it("clearing the time sends normally", async () => {
     await render();
 
     await click(button("Send later"));
-    await click(button("Tomorrow at 9 AM"));
+    await click(button("In 1 hour"));
+    await click(button("Clear scheduled time"));
+    expect(chip()).toBeUndefined();
+    expect(button("Send later").hasAttribute("data-armed")).toBe(false);
 
+    await submit();
+    expect(mockSubmitForm).toHaveBeenCalledWith();
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it("turns the send button into Schedule while a time is set", async () => {
+    await render();
+    // The real one is injected into Trix's toolbar, which jsdom doesn't run
+    const sendButton = document.createElement("button");
+    sendButton.setAttribute("data-trix-send-button", "true");
+    sendButton.setAttribute("aria-label", "Send message");
+    form().appendChild(sendButton);
+
+    await click(button("Send later"));
+    await click(button("In 1 hour"));
+    expect(sendButton.getAttribute("aria-label")).toBe("Schedule");
+    expect(sendButton.title).toBe("Schedule");
+    expect(sendButton.querySelector("circle")).not.toBeNull();
+
+    await click(button("Clear scheduled time"));
+    expect(sendButton.getAttribute("aria-label")).toBe("Send message");
+    expect(sendButton.querySelector("circle")).toBeNull();
+  });
+
+  it("the chip reopens the menu to change the time", async () => {
+    await render();
+
+    await click(button("Send later"));
+    await click(button("In 1 hour"));
+    await click(chip()!);
+    await click(button("Tomorrow at 9 AM"));
+    expect(chip()?.textContent).toBe("Scheduled for tomorrow at 9:00 AM");
+
+    await submit();
     const at = service.create.mock.calls[0][2];
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     expect([at.getDate(), at.getHours(), at.getMinutes()]).toEqual([tomorrow.getDate(), 9, 0]);
+  });
+
+  it("a new channel starts without a time", async () => {
+    await render();
+    await click(button("Send later"));
+    await click(button("In 1 hour"));
+
+    await act(async () => {
+      root.render(<MessageForm channelId={4} organizationId={1} />);
+    });
+    await flush();
+    expect(chip()).toBeUndefined();
   });
 
   it("schedules at a custom date and time", async () => {
@@ -185,12 +272,13 @@ describe("Send later", () => {
       setter.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click(button("Schedule"));
+    await click(button("Set time"));
 
-    expect(service.create.mock.calls[0][2].getTime()).toBe(target.getTime());
-    // Only scheduled; the composer's own submit (send now) didn't run
+    // Only set; the dialog's submit didn't reach the composer's form
+    expect(mockSubmitForm).not.toHaveBeenCalled();
+    await submit();
     expect(mockSubmitForm).toHaveBeenCalledTimes(1);
-    expect(mockSubmitForm.mock.calls[0][0]).toBeDefined();
+    expect(service.create.mock.calls[0][2].getTime()).toBe(target.getTime());
   });
 
   it("shows no notice without scheduled messages", async () => {
