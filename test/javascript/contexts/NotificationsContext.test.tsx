@@ -506,13 +506,28 @@ describe("NotificationsProvider", () => {
       expect(received).toEqual([{ type: "organizations_changed", organization_id: 4 }]);
     });
 
-    // The "@" suggestions and Members lists refetch (PCORE-652)
+    // The "@" suggestions and Members lists refetch (PCORE-652), and the
+    // "/" list, as a bot may have joined or left (PCORE-660)
     it("refetches the channel's member lists on channel_members_changed", () => {
       const invalidate = jest.spyOn(queryClient, "invalidateQueries");
       const { received: receive } = create.mock.calls[0][1];
       const data = { type: "channel_members_changed", channel_id: 5, organization_id: 4 };
       act(() => receive(data));
-      expect(invalidate.mock.calls).toEqual([[{ queryKey: ["channelMembers", 5] }]]);
+      expect(invalidate.mock.calls).toEqual([
+        [{ queryKey: ["channelMembers", 5] }],
+        [{ queryKey: ["channelCommands", 5] }],
+      ]);
+      expect(received).toEqual([data]);
+      invalidate.mockRestore();
+    });
+
+    // A bot changed its slash commands: the composer's "/" list refetches
+    it("refetches the channel's commands on bot_commands_changed", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const { received: receive } = create.mock.calls[0][1];
+      const data = { type: "bot_commands_changed", channel_id: 5, organization_id: 4 };
+      act(() => receive(data));
+      expect(invalidate.mock.calls).toEqual([[{ queryKey: ["channelCommands", 5] }]]);
       expect(received).toEqual([data]);
       invalidate.mockRestore();
     });
