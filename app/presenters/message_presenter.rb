@@ -50,6 +50,10 @@ class MessagePresenter
     result[:app] = message.app_message? ? { name: message.app_name } : nil
     result[:reactions] = reactions_attributes if options[:include_reactions]
     result[:poll] = message.deleted? ? nil : message.poll&.as_json_for(viewer)
+    # A bot's buttons, and who chose which (Message.preload_button_clicks
+    # loads a page's choices at once)
+    result[:buttons] = message.deleted? ? nil : message.buttons
+    result[:button_choices] = message.deleted? ? [] : message.button_choices
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
     # Whether the message @mentions the bot reading it, so it can
     # tell what is addressed to it. Only a bot's reads have it.

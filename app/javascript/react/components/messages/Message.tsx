@@ -13,6 +13,7 @@ import {
   formatRelativeTime,
 } from "../../lib/utils/dateFormatting";
 import { PollCard } from "./PollCard";
+import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
 import { Bookmark, Pin, Webhook } from "lucide-react";
@@ -26,6 +27,9 @@ import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
+
+// So a message without choices passes the same list on every render
+const NO_CHOICES: never[] = [];
 
 // One string so it can be found in the built bundle
 export const SYSTEM_MESSAGE_MARKER = "data-system-message";
@@ -436,6 +440,15 @@ export const Message: React.FC<MessageProps> = ({
               )}
               {savedMarker}
             </div>
+          )}
+          {!message.deleted && !!message.buttons?.length && (
+            <MessageButtons
+              messageId={message.id}
+              channelId={message.channel_id}
+              buttons={message.buttons}
+              choices={message.button_choices ?? NO_CHOICES}
+              currentUserId={contextUser?.id}
+            />
           )}
           {!message.deleted && message.forwarded && (
             <ForwardedMessageCard forwarded={message.forwarded} />
