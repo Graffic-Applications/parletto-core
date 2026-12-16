@@ -1,8 +1,8 @@
 require "application_system_test_case"
 
 # Typing "```", "1. ", "* " or "- " at the start of a line turns it into a code
-# block, numbered list or bulleted list (PCORE-584), and one undo brings back
-# the typed characters. Anywhere else on a line they stay plain text.
+# block, numbered list or bulleted list (PCORE-584), "> " into a quote
+# (PCORE-641), and one undo brings back the typed characters. Anywhere else on a line they stay plain text.
 class ComposerMarkdownShortcutsTest < ApplicationSystemTestCase
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
   REPLY_COMPOSER = "trix-editor[aria-label='Reply in thread']".freeze
@@ -32,6 +32,10 @@ class ComposerMarkdownShortcutsTest < ApplicationSystemTestCase
     assert_blocks composer, [ [ "dashed", %w[bulletList bullet] ] ]
 
     clear(composer)
+    composer.send_keys("> quoted")
+    assert_blocks composer, [ [ "quoted", %w[quote] ] ]
+
+    clear(composer)
     composer.send_keys("```puts 1")
     assert_blocks composer, [ [ "puts 1", %w[code] ] ]
 
@@ -43,15 +47,15 @@ class ComposerMarkdownShortcutsTest < ApplicationSystemTestCase
     assert_blocks composer, [ [ "plain", [] ], [ "item", %w[bulletList bullet] ] ]
 
     clear(composer)
-    composer.send_keys("see 1. and a * b - c ``` d")
-    assert_blocks composer, [ [ "see 1. and a * b - c ``` d", [] ] ]
+    composer.send_keys("see 1. and a * b - c ``` d > e")
+    assert_blocks composer, [ [ "see 1. and a * b - c ``` d > e", [] ] ]
   end
 
   test "undo right after the conversion restores the typed marker" do
     visit organization_organization_channel_path(@organization, @channel)
     composer = find("#{COMPOSER}:focus")
 
-    { "1. " => %w[numberList number], "* " => %w[bulletList bullet], "```" => %w[code] }.each do |marker, attributes|
+    { "1. " => %w[numberList number], "* " => %w[bulletList bullet], "```" => %w[code], "> " => %w[quote] }.each do |marker, attributes|
       clear(composer)
       composer.send_keys(marker)
       assert_blocks composer, [ [ "", attributes ] ]
@@ -82,6 +86,23 @@ class ComposerMarkdownShortcutsTest < ApplicationSystemTestCase
     end
   end
 
+  # The composer's toolbar has no quote button (removeUnwantedButtons), so
+  # the bar on the left is what shows the line is now a quote.
+  test "a quote shortcut shows a quote bar and is sent as a blockquote" do
+    visit organization_organization_channel_path(@organization, @channel)
+    composer = find("#{COMPOSER}:focus")
+
+    composer.send_keys("> hi")
+    assert_blocks composer, [ [ "hi", %w[quote] ] ]
+    assert_quote_bar composer.find("blockquote", text: "hi")
+    composer.send_keys(:enter)
+
+    message = find("[data-message-id] blockquote", text: "hi")
+    assert_quote_bar message
+    assert_no_text "> hi"
+    assert_blocks composer, [ [ "", [] ] ]
+  end
+
   private
 
   # [text, block attributes] for each block of the Trix document
@@ -97,6 +118,11 @@ class ComposerMarkdownShortcutsTest < ApplicationSystemTestCase
       actual = blocks(composer)
       raise Capybara::ExpectationNotMet, "expected #{expected.inspect}, got #{actual.inspect}" unless actual == expected
     end
+  end
+
+  def assert_quote_bar(element)
+    width = evaluate_script("getComputedStyle(arguments[0]).borderLeftWidth", element)
+    assert_operator width.to_f, :>=, 3, "expected a left bar on the quote, got border-left-width #{width}"
   end
 
   def clear(composer)

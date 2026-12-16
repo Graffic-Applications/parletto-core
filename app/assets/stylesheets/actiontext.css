@@ -319,6 +319,17 @@ trix-editor pre,
   tab-size: 4;
 }
 
+/* Quotes ("> " at the start of a line), in the editor and in sent
+   messages: a bar on the left, like the rest of the app's quoted text. */
+trix-editor blockquote,
+.trix-content blockquote {
+  margin: 0.25rem 0;
+  padding-left: 0.75rem;
+  border-left: 4px solid var(--color-gray-300, #d1d5db);
+  color: inherit;
+  font-style: normal;
+}
+
 /* Inline code (HTML from the API can have it; Trix has no inline code button) */
 .trix-content :not(pre) > code {
   padding: 0.1em 0.35em;
