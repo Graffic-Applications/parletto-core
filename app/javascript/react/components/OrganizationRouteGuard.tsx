@@ -45,7 +45,15 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const urlOrganizationId = organizationId ? parseInt(organizationId, 10) : null;
+  // Read once, so even the first frame is the page and not the spinner
+  const [cachedAtMount] = useState(() =>
+    user ? readCachedOrganizations(user.id) : null
+  );
+  const knownAtMount =
+    urlOrganizationId !== null &&
+    !!cachedAtMount?.organizations.some((o) => o.id === urlOrganizationId);
+  const [loading, setLoading] = useState(!knownAtMount);
   // The organization that was checked. A page of another one (a tapped
   // notification navigates straight there) waits for the check, so it is
   // never drawn from the old organization's sidebar or ends on "Channel not
@@ -56,9 +64,8 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
   // never need the session's switch() to have landed. The switcher
   // switches before navigating, so its pages show at once.
   const [validOrganizationId, setValidOrganizationId] = useState<number | null>(
-    null
+    knownAtMount ? urlOrganizationId : null
   );
-  const urlOrganizationId = organizationId ? parseInt(organizationId, 10) : null;
   const isValid =
     urlOrganizationId !== null &&
     (validOrganizationId === urlOrganizationId ||
@@ -199,6 +206,11 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
       cancelled = true;
     };
   }, [urlOrganizationId, user, navigate, location.pathname]);
+
+  // On its way to the cached default organization
+  if (loading && urlOrganizationId === null && cachedAtMount?.organizations.length) {
+    return null;
+  }
 
   // Show loading while validating
   if (loading) {
