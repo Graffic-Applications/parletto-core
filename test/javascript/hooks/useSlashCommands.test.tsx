@@ -2,13 +2,17 @@
  * Running slash commands on send. /shrug and /me change the
  * message, the others call the existing channel and user APIs and send
  * nothing, unknown commands are sent as typed and "//" sends a literal "/".
+ * The commands of the bots in the channel follow the built-ins and go to
+ * their bot.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useSlashCommands } from "../../../app/javascript/react/lib/hooks/useSlashCommands";
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
 import { usersService } from "../../../app/javascript/react/lib/services/users";
+import { channelCommandsService } from "../../../app/javascript/react/lib/services/channelCommands";
 import { ApiError } from "../../../app/javascript/react/lib/api";
 import { SHRUG } from "../../../app/javascript/react/lib/utils/slashCommands";
 
@@ -27,6 +31,16 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { update: jest.fn() },
 }));
+jest.mock("../../../app/javascript/react/lib/services/channelCommands", () => ({
+  channelCommandsService: { list: jest.fn(), run: jest.fn() },
+}));
+
+const DEPLOY = {
+  name: "deploy",
+  args: "[env]",
+  hint: "Deploy to an environment",
+  bot: { id: 9, name: "Deploybot" },
+};
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,14 +51,25 @@ describe("useSlashCommands", () => {
   let root: Root;
   let hook: Hook;
   let onTopicChanged: jest.Mock;
+  let queryClient: QueryClient;
 
   const render = (props: { isDirectMessage?: boolean; canEditTopic?: boolean }) => {
     const Harness = () => {
       hook = useSlashCommands({ channelId: 5, onTopicChanged, ...props });
       return null;
     };
-    act(() => root.render(<Harness />));
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Harness />
+        </QueryClientProvider>
+      )
+    );
   };
+
+  // Lets the bot commands query settle: React Query notifies on a timeout
+  const settle = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   // The composer sends Trix's HTML and plain text, which ends with a line break
   const run = (typed: string) =>
@@ -58,6 +83,17 @@ describe("useSlashCommands", () => {
       channel: { id: 5, description: "Q4 planning" },
     });
     (usersService.update as jest.Mock).mockResolvedValue({ success: true });
+    (channelCommandsService.list as jest.Mock).mockResolvedValue({
+      success: true,
+      commands: [],
+    });
+    (channelCommandsService.run as jest.Mock).mockResolvedValue({
+      success: true,
+      invocation: { id: 1, name: "deploy", bot: DEPLOY.bot },
+    });
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     container = document.createElement("div");
     root = createRoot(container);
     render({ canEditTopic: true });
@@ -180,6 +216,61 @@ describe("useSlashCommands", () => {
     expect(await run("/active")).toEqual({ handled: true });
     expect(usersService.update).toHaveBeenLastCalledWith({
       presence_visible: true,
+    });
+  });
+
+  describe("bot commands", () => {
+    beforeEach(async () => {
+      (channelCommandsService.list as jest.Mock).mockResolvedValue({
+        success: true,
+        commands: [DEPLOY],
+      });
+      await settle();
+      // As if the list had loaded with the bot's command
+      queryClient.setQueryData(["channelCommands", 5], [DEPLOY]);
+      await settle();
+    });
+
+    it("are offered after the built-ins, with the bot's name", () => {
+      expect(channelCommandsService.list).toHaveBeenCalledWith(5);
+      const names = hook.commands.map((c) => c.name);
+      expect(names.indexOf("deploy")).toBe(names.length - 1);
+      expect(hook.commands[names.length - 1]).toEqual({
+        name: "deploy",
+        args: "[env]",
+        hint: "Deploy to an environment",
+        botName: "Deploybot",
+      });
+    });
+
+    it("go to the bot instead of being sent, and say so", async () => {
+      expect(await run("/deploy prod")).toEqual({ handled: true });
+      expect(channelCommandsService.run).toHaveBeenCalledWith(5, "deploy", "prod");
+      expect(toast.success).toHaveBeenCalledWith(
+        "Sent /deploy to Deploybot",
+        expect.objectContaining({ duration: 2000 })
+      );
+    });
+
+    it("keep the text and refetch the list when the command is gone", async () => {
+      (channelCommandsService.run as jest.Mock).mockRejectedValue(
+        new ApiError("Not found", 404, {})
+      );
+      expect(await run("/deploy prod")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenCalledWith(
+        "/deploy isn't available here any more",
+        expect.anything()
+      );
+      await settle();
+      expect(channelCommandsService.list).toHaveBeenCalledTimes(2);
+      expect(hook.commands.map((c) => c.name)).toContain("deploy");
+    });
+
+    it("leave other unknown commands to be sent as typed", async () => {
+      expect(await run("/deploy-all now")).toEqual({
+        send: "<div>/deploy-all now</div>",
+      });
+      expect(channelCommandsService.run).not.toHaveBeenCalled();
     });
   });
 });

@@ -25,6 +25,9 @@ class Bot < ApplicationRecord
   belongs_to :organization
   belongs_to :user, dependent: :destroy
   belongs_to :created_by, class_name: "User"
+  # Its slash commands, and the times members ran them
+  has_many :commands, class_name: "BotCommand", dependent: :delete_all
+  has_many :command_invocations, dependent: :delete_all
 
   validates :name, presence: true, length: { in: MIN_NAME_LENGTH..MAX_NAME_LENGTH }
   validates :token_digest, presence: true, uniqueness: true
@@ -95,6 +98,9 @@ class Bot < ApplicationRecord
     dms = transaction do
       now = Time.current
       update!(revoked_at: now)
+      # Their names are free for other bots; leaving its channels refreshes
+      # the members' "/" lists
+      commands.delete_all
       dms = organization.channels.direct_messages.not_archived
         .where(id: user.channel_memberships.select(:channel_id)).to_a
       Channel.where(id: dms.map(&:id)).update_all(archived_at: now, updated_at: now)
@@ -115,6 +121,17 @@ class Bot < ApplicationRecord
   # deleted
   def addable_channels
     organization.channels.non_direct.active
+  end
+
+  # Everyone in a channel or DM with the bot refetches its "/" list
+  def broadcast_commands_changed
+    organization.channels.not_deleted.where(id: user.channel_memberships.select(:channel_id)).find_each do |channel|
+      channel.broadcast_to_recipients({
+        type: "bot_commands_changed",
+        channel_id: channel.id,
+        organization_id: organization_id
+      })
+    end
   end
 
   def channels

@@ -11,10 +11,13 @@ export type SlashCommandName =
   | "active";
 
 export interface SlashCommand {
-  name: SlashCommandName;
+  /** A built-in's SlashCommandName, or a bot's command */
+  name: string;
   /** What follows the command, e.g. "[text]" */
   args?: string;
   hint: string;
+  /** A bot's command: the bot's name, shown on the right of the list */
+  botName?: string;
 }
 
 export const SHRUG = "¯\\_(ツ)_/¯";
@@ -22,7 +25,7 @@ export const SHRUG = "¯\\_(ツ)_/¯";
 /** The status emoji when none is given, as in Settings → About Me */
 export const DEFAULT_STATUS_EMOJI = "💬";
 
-export const SLASH_COMMANDS: SlashCommand[] = [
+export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   { name: "shrug", args: "[text]", hint: `Send your text followed by ${SHRUG}` },
   { name: "me", args: "[action]", hint: "Send an action, e.g. /me is stepping out" },
   { name: "topic", args: "[text]", hint: "Set the channel topic" },
@@ -48,21 +51,30 @@ export type ParsedComposerText =
       args: string;
       /** Characters of "/name " to strip from the message */
       prefixLength: number;
-    };
+    }
+  /** A command of a bot in the channel: it goes to the bot, nothing is sent */
+  | { type: "bot"; name: string; args: string };
 
 /**
  * Reads the composer's plain text (Trix's document string). The command must
  * be the very first thing, followed by spaces, a line break or the end. Only
  * spaces count as part of the prefix, as a line break is markup in the HTML.
+ * `botCommandNames` are the commands of the bots in the channel.
  */
-export function parseSlashCommand(text: string): ParsedComposerText {
+export function parseSlashCommand(
+  text: string,
+  botCommandNames: string[] = []
+): ParsedComposerText {
   if (text.startsWith("//")) return { type: "escaped" };
 
-  const match = text.match(/^\/([a-zA-Z]+)(?:[ \u00a0]+|(?=\s)|$)/);
+  const match = text.match(/^\/([a-zA-Z0-9-]+)(?:[ \u00a0]+|(?=\s)|$)/);
   if (!match) return { type: "message" };
 
   const name = match[1].toLowerCase();
-  if (!COMMAND_NAMES.has(name)) return { type: "message" };
+  if (!COMMAND_NAMES.has(name)) {
+    if (!botCommandNames.includes(name)) return { type: "message" };
+    return { type: "bot", name, args: text.slice(match[0].length).trim() };
+  }
 
   return {
     type: "command",

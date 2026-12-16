@@ -20,6 +20,8 @@ module Api
       BOT_ACTIONS = {
         "api/v1/bot" => %w[show],
         "api/v1/bot_events" => %w[index],
+        # Its own slash commands: list, replace the list, delete one
+        "api/v1/bot_commands" => %w[index update destroy],
         # show reads one channel the bot is in, without messages;
         # leave steps out of one, but not out of a DM;
         # update sets its description only, as a member may;
@@ -143,6 +145,7 @@ module Api
       # webhooks; reads get a generous limit so a polling loop can't hammer
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
+        "api/v1/bot_commands" => %w[update destroy],
         "api/v1/channels" => %w[join leave update toggle_mute notification_level star sidebar_section],
         "api/v1/blocks" => %w[create destroy],
         "api/v1/channel_bookmarks" => %w[create update destroy],

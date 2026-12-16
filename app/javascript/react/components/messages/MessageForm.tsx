@@ -92,6 +92,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     isDirectMessage,
     canEditTopic,
     onTopicChanged,
+    enabled: !channelArchived,
   });
 
   const { submitForm } = useMessageSubmission({
