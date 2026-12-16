@@ -151,7 +151,7 @@ export const useMentionAutocomplete = (
   // The members, shared by the composers of the channel. A
   // channel_members_changed or organization_members_changed push, Add
   // people and coming back to the app refetch them (NotificationsContext,
-  // MemberListsRefresher), so someone who just joined can be mentioned
+  // ForegroundRefresher), so someone who just joined can be mentioned
   // without a reload (PCORE-652)
   const membersQuery = useQuery({
     queryKey: mentionMembersQueryKey(membersUrl, channelId),
