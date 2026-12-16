@@ -1,7 +1,6 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import { AuthProvider } from "./contexts/AuthContext";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
@@ -11,7 +10,7 @@ import { FlashToasts } from "./components/layout/FlashToasts";
 import { NativePush } from "./lib/hooks/useNativePush";
 import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotifications";
 import { InboxNotifier } from "./components/layout/InboxNotifier";
-import { useResolvedTheme } from "./lib/hooks/useResolvedTheme";
+import { AppToaster } from "./components/layout/AppToaster";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
 import LegacyRoutes from "./routes/LegacyRoutes";
@@ -29,7 +28,6 @@ const queryClient = new QueryClient({
 });
 
 const App = () => {
-  const theme = useResolvedTheme();
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -38,7 +36,7 @@ const App = () => {
             <NotificationsProvider>
               <ThreadPanelProvider>
                 <KeyboardShortcutsProvider>
-                  <Toaster position="bottom-right" theme={theme} />
+                  <AppToaster />
                   <FlashToasts />
                   <NativePush />
                   <BrowserNotificationsListener />
