@@ -1,7 +1,16 @@
 import { RefObject, useCallback, useEffect, useState } from "react";
 
+// How far from the end a message list still counts as read to the newest, so
+// a new message from someone else is scrolled into view. Further up, you are
+// reading older ones and stay where you are.
+export const NEAR_BOTTOM_PX = 120;
+
+export const isNearBottom = (container: HTMLElement) =>
+  container.scrollHeight - container.scrollTop - container.clientHeight <=
+  NEAR_BOTTOM_PX;
+
 /**
- * A "New replies ↓" pill for a scrolling list that stays where you are when
+ * A "New replies ↓" / "New messages ↓" pill for a scrolling list that stays where you are when
  * new items arrive while you are scrolled up to older ones. show() puts it
  * up (it stays down while you are near the bottom: the list follows the new
  * items there); it goes once you scroll back near the bottom, or when
