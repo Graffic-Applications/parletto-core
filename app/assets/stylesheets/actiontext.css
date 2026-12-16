@@ -226,6 +226,15 @@ trix-editor {
   }
 }
 
+/* On a phone the empty composer has room for two lines of text: two line
+   heights plus the 0.5rem padding and 2px border on each side. */
+@media (max-width: 639px) {
+  trix-editor {
+    min-height: 4.25rem;
+    min-height: calc(2lh + 1rem + 4px);
+  }
+}
+
 /* Below 640px the formatting buttons sit behind the "Aa" button (see
    setupFormatMenu), leaving their Trix groups empty, and open in this
    popover above it. Fixed, so the editor container's overflow-hidden and the

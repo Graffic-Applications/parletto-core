@@ -206,6 +206,64 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # The owner found the one-line composer cramped on a phone (PCORE-644): below
+  # 640px the empty box is two lines tall, still grows with what is typed, and
+  # the newest message stays in view above it.
+  test "the empty channel composer is two lines tall at 375px and grows with content" do
+    30.times { |i| Message.create!(user: @user, channel: @channel, content: "<div>Filler message #{i}</div>") }
+    Message.create!(user: @user, channel: @channel, content: "<div>Newest mobile message</div>")
+    emulate_phone(375)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Newest mobile message"
+    form = "form:has(trix-editor[input='message_content_#{@channel.id}'])"
+    within(form) { assert_selector "button[aria-label='Send message']" }
+    assert_selector "main", style: { transform: "none" }
+
+    empty = editor_box(form)
+    assert_two_lines empty
+
+    newest = page.evaluate_script(<<~JS, form)
+      (function(formSelector) {
+        const text = [...document.querySelectorAll("p, div")].reverse()
+          .find((el) => el.children.length === 0 && el.textContent.trim() === "Newest mobile message");
+        return { bottom: text.getBoundingClientRect().bottom, formTop: document.querySelector(formSelector).getBoundingClientRect().top };
+      })(arguments[0])
+    JS
+    assert_operator newest["bottom"], :<=, newest["formTop"], newest.inspect
+
+    page.execute_script(<<~JS, form)
+      document.querySelector(`${arguments[0]} trix-editor`).editor.insertHTML("<div>one<br>two<br>three<br>four</div>")
+    JS
+    grown = nil
+    page.document.synchronize do
+      grown = editor_box(form)
+      raise Capybara::ExpectationNotMet, grown.inspect unless grown["height"] > empty["height"]
+    end
+    assert_operator grown["height"], :<=, 844 * 0.4, grown.inspect
+  end
+
+  test "the empty thread composer is two lines tall at 375px" do
+    emulate_phone(375)
+    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_text "Mobile reply text"
+    form = "form:has(trix-editor[input^='thread_message_content_'])"
+    within(form) { assert_selector "button[aria-label='Send message']" }
+
+    assert_two_lines editor_box(form)
+  end
+
+  test "the empty composer keeps its desktop height at 1280px" do
+    cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 800, deviceScaleFactor: 1, mobile: false)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Mobile root text"
+    form = "form:has(trix-editor[input='message_content_#{@channel.id}'])"
+    within(form) { assert_selector "trix-toolbar .trix-button-row .trix-button", count: 8 }
+
+    box = editor_box(form)
+    assert_equal "128px", box["minHeight"], box.inspect
+    assert_equal 128, box["height"].round, box.inspect
+  end
+
   test "the toolbar is unchanged at 1280px, with no Aa button" do
     cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 800, deviceScaleFactor: 1, mobile: false)
     visit organization_organization_channel_path(@organization, @channel)
@@ -220,6 +278,30 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
   end
 
   private
+
+  # The composer editor's rendered height, its min-height, and the line height,
+  # padding and border it is made of
+  def editor_box(form_selector)
+    page.evaluate_script(<<~JS, form_selector)
+      (function(formSelector) {
+        const editor = document.querySelector(`${formSelector} trix-editor`);
+        const style = getComputedStyle(editor);
+        const px = (name) => parseFloat(style[name]);
+        return {
+          height: editor.getBoundingClientRect().height,
+          minHeight: style.minHeight,
+          lineHeight: px("lineHeight"),
+          chrome: px("paddingTop") + px("paddingBottom") + px("borderTopWidth") + px("borderBottomWidth"),
+        };
+      })(arguments[0])
+    JS
+  end
+
+  # Room for two lines of text when empty, not three
+  def assert_two_lines(box)
+    assert_operator box["lineHeight"], :>, 0, box.inspect
+    assert_in_delta 2 * box["lineHeight"] + box["chrome"], box["height"], 1, box.inspect
+  end
 
   # The channel toolbar row's widths, and each control's box and whether a tap
   # at its centre lands on it
