@@ -7,6 +7,12 @@ import { createRoot, Root } from "react-dom/client";
 import { AuthProvider, useAuth } from "../../../app/javascript/react/contexts/AuthContext";
 import { usersService } from "../../../app/javascript/react/lib/services/users";
 import { ApiError } from "../../../app/javascript/react/lib/api";
+import { UNAUTHORIZED_EVENT } from "../../../app/javascript/react/lib/utils/signedOut";
+import {
+  cacheOrganizations,
+  readCachedOrganizations,
+} from "../../../app/javascript/react/lib/utils/organizationCache";
+import type { Organization } from "../../../app/javascript/react/types";
 
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { current: jest.fn(), update: jest.fn() },
@@ -101,6 +107,35 @@ describe("AuthProvider", () => {
 
     expect(current).toHaveBeenCalledTimes(1);
     expect(state()).toBe("Ana");
+  });
+
+  // PCORE-650: the organizations cache never outlives the session
+  describe("organizations cache", () => {
+    beforeEach(() => window.localStorage.clear());
+
+    it("is cleared for everyone on a page served without a session", async () => {
+      document.body.dataset.loggedIn = "false";
+      cacheOrganizations(1, [{ id: 3, name: "Acme" } as Organization], 3);
+
+      await render();
+
+      expect(readCachedOrganizations(1)).toBeNull();
+    });
+
+    it("drops the user's cache on a 401", async () => {
+      document.body.dataset.loggedIn = "true";
+      current.mockResolvedValue({ user: { id: 1, name: "Ana" } });
+      // Still signed in: the session check answers 200
+      global.fetch = jest.fn().mockResolvedValue({ status: 200 }) as unknown as typeof fetch;
+      await render();
+      cacheOrganizations(1, [{ id: 3, name: "Acme" } as Organization], 3);
+
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+      });
+
+      expect(readCachedOrganizations(1)).toBeNull();
+    });
   });
 
   describe("time zone", () => {

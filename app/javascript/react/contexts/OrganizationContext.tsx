@@ -9,6 +9,10 @@ import { useLocation } from "react-router-dom";
 import { Organization } from "../types";
 import { organizationsService } from "../lib/services/organizations";
 import { useAuth } from "./AuthContext";
+import {
+  cacheOrganizations,
+  readCachedOrganizations,
+} from "../lib/utils/organizationCache";
 
 interface OrganizationContextType {
   currentOrganization: Organization | null;
@@ -47,6 +51,13 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
     try {
       const response = await organizationsService.list();
       setOrganizations(response.organizations);
+      if (user) {
+        cacheOrganizations(
+          user.id,
+          response.organizations,
+          response.current_organization_id
+        );
+      }
     } catch (error) {
       console.error("Failed to fetch organizations:", error);
     } finally {
@@ -77,6 +88,12 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
   // Load organizations when user is available
   useEffect(() => {
     if (user) {
+      // What this device knew last time, until the server answers
+      const cached = readCachedOrganizations(user.id);
+      if (cached && cached.organizations.length > 0) {
+        setOrganizations(cached.organizations);
+        setLoading(false);
+      }
       refreshOrganizations();
     } else {
       // Clear organizations when user logs out
