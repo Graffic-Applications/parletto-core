@@ -1,0 +1,143 @@
+require "application_system_test_case"
+
+# The daily loop from the keyboard alone (PCORE-648): the channel switcher,
+# Alt+Up/Down through the sidebar, Escape closing a thread with focus back
+# where it was, the composer toolbar's pressed state, and no serious axe
+# violations on the chat view.
+class KeyboardNavigationTest < ApplicationSystemTestCase
+  def setup
+    @created_objects = []
+    @user = create_user("keyboard-nav@example.com", "Kira Keys")
+    @organization = create_organization("Keyboard Org")
+    @alpha = create_channel("aaa-alpha")
+    @beta = create_channel("aab-beta")
+    [ @alpha, @beta ].each { |channel| ChannelMembership.find_or_create_by!(user: @user, channel: channel) }
+    @root = Message.create!(user: @user, channel: @alpha, content: "<div>Thread starter</div>")
+    log_in_as(@user)
+  end
+
+  test "Ctrl+K, arrows and Enter open a channel; Escape goes back with focus in the composer" do
+    open_channel(@alpha)
+
+    active_element.send_keys([ :control, "k" ])
+    input = find("input[role=combobox]")
+    assert_equal input, page.active_element
+
+    input.send_keys("aa")
+    assert_selector "[role=option]", text: "aab-beta"
+    # The first match is highlighted; Down moves to the next one
+    until find("[role=option][aria-selected=true]").text.include?("aab-beta")
+      input.send_keys(:down)
+    end
+    input.send_keys(:enter)
+
+    assert_current_path organization_organization_channel_path(@organization, @beta)
+    assert_composer_focused(@beta)
+
+    active_element.send_keys([ :control, "k" ])
+    find("input[role=combobox]").send_keys(:escape)
+
+    assert_current_path organization_organization_channel_path(@organization, @beta)
+    assert_composer_focused(@beta)
+  end
+
+  test "Alt+Down and Alt+Up open the sidebar row below and above" do
+    open_channel(@alpha)
+    assert_composer_focused(@alpha)
+
+    active_element.send_keys([ :alt, :down ])
+    assert_current_path organization_organization_channel_path(@organization, @beta)
+    assert_composer_focused(@beta)
+
+    active_element.send_keys([ :alt, :up ])
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+  end
+
+  test "Escape closes the thread and puts focus back on Reply in thread" do
+    open_channel(@alpha)
+    message = find("#messages [data-message-id='#{@root.id}']")
+    message.hover
+    reply_button = within(message) { find("button[aria-label='Reply in thread']") }
+    reply_button.click
+
+    reply_composer = find("trix-editor[input='thread_message_content_#{@root.id}']")
+    assert wait_until { page.active_element == reply_composer }, "the reply composer has no focus"
+
+    reply_composer.send_keys(:escape)
+
+    assert_no_selector "trix-editor[input='thread_message_content_#{@root.id}']"
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+    assert_equal reply_button, page.active_element
+  end
+
+  test "Escape closes the send later menu and puts focus back on its button" do
+    open_channel(@alpha)
+    send_later = find("button[aria-label='Send later']")
+    send_later.click
+    assert_selector "[role=menu][aria-label='Send later']"
+
+    page.active_element.send_keys(:escape)
+
+    assert_no_selector "[role=menu][aria-label='Send later']"
+    assert_equal send_later, page.active_element
+  end
+
+  test "the composer's toolbar buttons are named and say whether they're on" do
+    open_channel(@alpha)
+    bold = find("trix-toolbar button[aria-label='Bold']", visible: :all)
+    assert_equal "false", bold["aria-pressed"]
+
+    # Trix binds Cmd+B on macOS and Ctrl+B elsewhere
+    modifier = RUBY_PLATFORM.include?("darwin") ? :meta : :control
+    composer(@alpha).send_keys([ modifier, "b" ], "loud")
+    assert_selector "trix-toolbar button[aria-label='Bold'][aria-pressed='true']", visible: :all
+  end
+
+  test "the chat view has no serious or critical axe violations" do
+    open_channel(@alpha)
+    assert_selector "#messages [data-message-id='#{@root.id}']"
+
+    page.execute_script(Rails.root.join("node_modules/axe-core/axe.min.js").read)
+    results = page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      axe.run(document, { resultTypes: ["violations"] })
+        .then((r) => done(r.violations
+          .filter((v) => v.impact === "serious" || v.impact === "critical")
+          .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) }))))
+        .catch((e) => done([{ id: "axe-error", impact: "critical", nodes: [String(e)] }]));
+    JS
+
+    assert_empty results, results.map { |v| "#{v['impact']} #{v['id']}: #{v['nodes'].join(', ')}" }.join("\n")
+  end
+
+  private
+
+  def open_channel(channel)
+    visit organization_organization_channel_path(@organization, channel)
+    # The desktop pane slides in after a page load
+    assert_selector "main", style: { transform: "none" }
+    assert_composer_focused(channel)
+  end
+
+  def composer(channel)
+    find("trix-editor[input='message_content_#{channel.id}']")
+  end
+
+  def assert_composer_focused(channel)
+    editor = composer(channel)
+    assert wait_until { page.active_element == editor }, "the composer of ##{channel.name} has no focus"
+  end
+
+  def active_element
+    page.active_element
+  end
+
+  def wait_until(timeout: Capybara.default_max_wait_time)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      return true if yield
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.05
+    end
+  end
+end
