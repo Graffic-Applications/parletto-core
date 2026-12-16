@@ -146,6 +146,13 @@ const ChannelShowPageContent: React.FC = () => {
   const isStarred = channel?.starred ?? false;
   const starChannel = useStarChannel();
 
+  // A DM's menus say "Pin to conversation"
+  const setPinPlace = channelPins?.setPlace;
+  const isDirectMessage = channel?.kind === "direct_message";
+  useEffect(() => {
+    setPinPlace?.(isDirectMessage ? "conversation" : "channel");
+  }, [setPinPlace, isDirectMessage]);
+
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
 

@@ -7,7 +7,10 @@ import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChannelPinsProvider } from "../../../app/javascript/react/contexts/ChannelPinsContext";
+import {
+  ChannelPinsProvider,
+  useChannelPins,
+} from "../../../app/javascript/react/contexts/ChannelPinsContext";
 import { MessageContextMenu } from "../../../app/javascript/react/components/messages/MessageContextMenu";
 import { MessageBottomSheet } from "../../../app/javascript/react/components/messages/MessageBottomSheet";
 import { PinnedMessagesDialog } from "../../../app/javascript/react/components/dialogs/PinnedMessagesDialog";
@@ -143,15 +146,15 @@ describe("pinned messages", () => {
     await openMoreMenu();
     list.mockResolvedValue({ success: true, pins: [pinFor(12)] });
 
-    await act(async () => button("Pin message")!.click());
+    await act(async () => button("Pin to channel")!.click());
     await settle();
 
     expect(pin).toHaveBeenCalledWith(3, 12);
     expect(toast.success).toHaveBeenCalledWith("Message pinned");
     // The menu closed on the click; it offers Unpin when opened again
     await openMoreMenu();
-    expect(button("Pin message")).toBeUndefined();
-    expect(button("Unpin message")).toBeDefined();
+    expect(button("Pin to channel")).toBeUndefined();
+    expect(button("Unpin from channel")).toBeDefined();
   });
 
   it("unpins a pinned reply from the menu", async () => {
@@ -161,9 +164,28 @@ describe("pinned messages", () => {
     );
     await openMoreMenu();
 
-    await act(async () => button("Unpin message")!.click());
+    await act(async () => button("Unpin from channel")!.click());
 
     expect(unpin).toHaveBeenCalledWith(3, 15);
+  });
+
+  it("says conversation in a DM, as in Slack", async () => {
+    list.mockResolvedValue({ success: true, pins: [pinFor(15)] });
+    const InDirectMessage = ({ children }: { children: React.ReactNode }) => {
+      const setPlace = useChannelPins()!.setPlace;
+      React.useEffect(() => setPlace("conversation"), [setPlace]);
+      return <>{children}</>;
+    };
+    await renderInChannel(
+      <InDirectMessage>
+        <MessageBottomSheet message={message()} isOpen onClose={() => {}} />
+        <MessageBottomSheet message={message({ id: 15 })} isOpen onClose={() => {}} />
+      </InDirectMessage>
+    );
+
+    expect(button("Pin to conversation")).toBeDefined();
+    expect(button("Unpin from conversation")).toBeDefined();
+    expect(button("Pin to channel")).toBeUndefined();
   });
 
   it("says so when pinning fails", async () => {
@@ -171,7 +193,7 @@ describe("pinned messages", () => {
     await renderInChannel(<MessageContextMenu message={message()} />);
     await openMoreMenu();
 
-    await act(async () => button("Pin message")!.click());
+    await act(async () => button("Pin to channel")!.click());
 
     expect(toast.error).toHaveBeenCalled();
   });
@@ -179,7 +201,7 @@ describe("pinned messages", () => {
   it("offers Pin in the mobile bottom sheet too", async () => {
     await renderInChannel(<MessageBottomSheet message={message()} isOpen onClose={() => {}} />);
 
-    await act(async () => button("Pin message")!.click());
+    await act(async () => button("Pin to channel")!.click());
 
     expect(pin).toHaveBeenCalledWith(3, 12);
   });
@@ -187,12 +209,12 @@ describe("pinned messages", () => {
   it("offers no Pin for a deleted message or outside a channel page", async () => {
     await renderInChannel(<MessageContextMenu message={message({ deleted: true })} />);
     await openMoreMenu();
-    expect(button("Pin message")).toBeUndefined();
+    expect(button("Pin to channel")).toBeUndefined();
 
     await renderInChannel(<MessageContextMenu message={message()} />, false);
 
     await openMoreMenu();
-    expect(button("Pin message")).toBeUndefined();
+    expect(button("Pin to channel")).toBeUndefined();
   });
 
   it("lists pins newest first with author, excerpt and who pinned it, and opens one by its link", async () => {
@@ -277,6 +299,6 @@ describe("pinned messages", () => {
     await settle();
 
     expect(list).toHaveBeenCalledTimes(2);
-    expect(button("Unpin message")).toBeDefined();
+    expect(button("Unpin from channel")).toBeDefined();
   });
 });

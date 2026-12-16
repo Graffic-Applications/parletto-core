@@ -1,10 +1,11 @@
 # The other channel events Slack narrates, as system lines in the channel
 # in the actor's name (PCORE-531): "Ada left #general", "Ada renamed the
 # channel from #old to #new", "Ada set the channel description: …" and
-# "Ada archived this channel". Posted through JoinMessages.post_line, so
+# "Ada archived this channel", and "Ada pinned a message to this channel"
+# (PCORE-640). Posted through JoinMessages.post_line, so
 # they follow the join line's rules: no unread, mention or notification,
 # never searched, no replies or reactions, and none when the organization's
-# join_messages_enabled is off, in a DM or by a bot.
+# join_messages_enabled is off, in a DM (but for the pin line) or by a bot.
 module ChannelEventMessages
   module_function
 
@@ -48,6 +49,14 @@ module ChannelEventMessages
   def unarchived(user:, channel:)
     JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_UNARCHIVE_KIND,
       text: "#{user.name} unarchived this channel")
+  end
+
+  # After +user+ pinned a message. Unlike the others this line goes in a DM
+  # too, as in Slack; unpinning posts none.
+  def pinned(user:, channel:)
+    place = channel.dm? ? "this conversation" : "this channel"
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_PIN_KIND,
+      text: "#{user.name} pinned a message to #{place}", in_dm: true)
   end
 
   def description_text(user, description)

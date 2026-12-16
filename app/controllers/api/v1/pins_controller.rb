@@ -32,7 +32,10 @@ module Api
           new_pin.channel = @channel
           new_pin.pinned_by = current_user
         end
-        Pin.broadcast_change(channel: @channel, message_id: message.id, pinned: true) if pin.previously_new_record?
+        if pin.previously_new_record?
+          Pin.broadcast_change(channel: @channel, message_id: message.id, pinned: true)
+          ChannelEventMessages.pinned(user: current_user, channel: @channel)
+        end
 
         render json: { success: true, pin: pin.as_client_json }
       rescue ActiveRecord::RecordNotUnique

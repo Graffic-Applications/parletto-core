@@ -40,7 +40,10 @@ import {
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
-import { useChannelPins } from "../../contexts/ChannelPinsContext";
+import {
+  pinActionLabel,
+  useChannelPins,
+} from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
@@ -258,7 +261,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   }
   if (channelPins && !message.deleted) {
     moreItems.push({
-      label: isPinned ? "Unpin message" : "Pin message",
+      label: pinActionLabel(isPinned, channelPins.place),
       icon: isPinned ? PinOff : Pin,
       onSelect: () => channelPins.togglePin(message),
     });
