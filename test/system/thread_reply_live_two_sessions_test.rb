@@ -247,6 +247,23 @@ class ThreadReplyLiveTwoSessionsTest < ApplicationSystemTestCase
     assert_not evaluate_script("window.__newRepliesPillSeen"), "the pill showed for your own reply"
   end
 
+  test "a reader scrolled up gets no pill for their own reply from another device" do
+    open_thread_from_channel
+    scroll_thread_to_top
+    watch_for_pill
+    using_session(:viewer_phone) do
+      log_in_as(@user)
+      visit organization_organization_channel_thread_path(@organization, @channel, @root)
+      find("#{REPLY_EDITOR}:focus").send_keys("From my phone", :enter)
+      within(thread_panel) { assert_selector "[data-message-id]", text: "From my phone" }
+    end
+    reply = @channel.messages.find_by!(plain_text: "From my phone")
+
+    within(thread_panel) { assert_selector "[data-message-id='#{reply.id}']", text: "From my phone" }
+    assert_equal "below", thread_position(reply)
+    assert_not evaluate_script("window.__newRepliesPillSeen"), "the pill showed for your own reply"
+  end
+
   test "a reply shows in view in a thread opened from the Threads page" do
     log_in_as(@user)
     await_cable_subscription { visit organization_organization_threads_path(@organization) }
