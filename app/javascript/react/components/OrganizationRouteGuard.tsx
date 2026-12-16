@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import { useOrganization } from "../contexts/OrganizationContext";
 import { toast } from "sonner";
 import {
   lastSwitchedOrganizationId,
@@ -71,6 +72,22 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
     (validOrganizationId === urlOrganizationId ||
       (validOrganizationId !== null &&
         lastSwitchedOrganizationId() === urlOrganizationId));
+  // Bumped to check again without a change of URL
+  const [recheck, setRecheck] = useState(0);
+  const { organizations, fetchedAt } = useOrganization();
+
+  // The organizations list came back from the server without this one: the
+  // user left or was removed on another device, or it was deleted, and an
+  // organizations_changed push or a return to the foreground refetched it
+  // (PCORE-651). Check again, which leaves it and says why.
+  useEffect(() => {
+    if (fetchedAt === null || !isValid || urlOrganizationId === null) return;
+    if (!organizations.some((o) => o.id === urlOrganizationId)) {
+      setRecheck((n) => n + 1);
+    }
+    // Only a new answer from the server, not a change of URL, which the
+    // check below handles itself
+  }, [fetchedAt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -205,7 +222,7 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [urlOrganizationId, user, navigate, location.pathname]);
+  }, [urlOrganizationId, user, navigate, location.pathname, recheck]);
 
   // On its way to the cached default organization
   if (loading && urlOrganizationId === null && cachedAtMount?.organizations.length) {

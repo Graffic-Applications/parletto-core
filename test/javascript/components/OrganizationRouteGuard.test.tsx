@@ -2,6 +2,7 @@
  * PCORE-650: the app opens straight into an organization this device
  * already knows the user is in, instead of "Loading organization..." on
  * every launch, and still leaves one the server says they're not in.
+ * PCORE-651: and leaves it when a refetched organizations list drops it.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -20,6 +21,16 @@ import type { Organization } from "../../../app/javascript/react/types";
 const mockUser = { id: 5, name: "Ana" };
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: mockUser }),
+}));
+
+// OrganizationContext's list, as a push or a return to the foreground
+// refetches it
+const mockOrganizationState: {
+  organizations: Organization[];
+  fetchedAt: number | null;
+} = { organizations: [], fetchedAt: null };
+jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
+  useOrganization: () => mockOrganizationState,
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
@@ -87,6 +98,8 @@ describe("OrganizationRouteGuard", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    mockOrganizationState.organizations = [];
+    mockOrganizationState.fetchedAt = null;
     list.mockReset();
     switchTo.mockReset().mockResolvedValue({ success: true, last_channel_id: null });
     (toast.error as jest.Mock).mockReset();
@@ -218,5 +231,35 @@ describe("OrganizationRouteGuard", () => {
 
     expect(path()).toBe("/organizations/2");
     expect(page()).not.toBeNull();
+  });
+
+  it("leaves the open organization when a refetched list drops it", async () => {
+    cacheOrganizations(5, [alpha, beta], 2);
+    list.mockResolvedValue({ organizations: [alpha, beta], current_organization_id: 2 });
+
+    await render("/organizations/2/channels/9");
+    expect(page()).not.toBeNull();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    // A list that still has it changes nothing
+    mockOrganizationState.organizations = [alpha, beta];
+    mockOrganizationState.fetchedAt = 1;
+    await render("/organizations/2/channels/9");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    // Removed on another device: OrganizationContext refetched (and cached)
+    // the list without it
+    list.mockResolvedValue({ organizations: [alpha], current_organization_id: 2 });
+    cacheOrganizations(5, [alpha], 2);
+    mockOrganizationState.organizations = [alpha];
+    mockOrganizationState.fetchedAt = 2;
+    await render("/organizations/2/channels/9");
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "You're no longer a member of that organization.",
+      { id: "organization-not-a-member" },
+    );
+    expect(path()).toBe("/organizations/1");
+    expect(switchTo).toHaveBeenCalledWith(1);
   });
 });
