@@ -14,6 +14,10 @@ import { assetAuthService } from "../lib/services/assetAuth";
 import { ApiError } from "../lib/api";
 import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
+import {
+  clearAllOrganizationCaches,
+  clearOrganizationCache,
+} from "../lib/utils/organizationCache";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
 import { browserTimeZone } from "../lib/utils/localTime";
 import { hasNotificationSchedule } from "../lib/utils/notificationSchedule";
@@ -70,6 +74,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // The React layout marks pages served without a session, so logged-out
     // visitors (login, sign-up) skip a request that can only return 401.
     if (document.body.dataset.loggedIn === "false") {
+      // Nobody is signed in: what the last person's organizations were
+      // is no one's business here
+      clearAllOrganizationCaches();
       setLoading(false);
       return;
     }
@@ -146,7 +153,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // for example a phone that had no live connection
   useEffect(() => {
     if (userId === undefined) return;
-    const onUnauthorized = () => void confirmSignedOut(userId);
+    const onUnauthorized = () => {
+      // The organizations cache is only a hint: rebuilt on the next list
+      clearOrganizationCache(userId);
+      void confirmSignedOut(userId);
+    };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, [userId]);

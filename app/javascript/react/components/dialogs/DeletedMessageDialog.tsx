@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDateTime } from "../../lib/utils/dateFormatting";
+import { organizationHeaders } from "../../lib/utils/tabOrganization";
 
 interface DeletedMessageDialogProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export const DeletedMessageDialog: React.FC<DeletedMessageDialogProps> = ({
           headers: {
             Accept: "application/json",
             "X-Requested-With": "XMLHttpRequest",
+            ...organizationHeaders(),
           },
         }
       );

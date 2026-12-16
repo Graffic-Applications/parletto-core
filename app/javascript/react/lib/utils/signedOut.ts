@@ -6,6 +6,7 @@
  * leave like Logout does, landing on the sign-in page with a notice.
  */
 import { clearUserDrafts } from "./drafts";
+import { clearOrganizationCache } from "./organizationCache";
 import { loadPage } from "./fullPageLoad";
 
 // SessionsController#new turns this into "You were signed out of this device."
@@ -50,7 +51,10 @@ export const confirmSignedOut = (userId: number | null): Promise<boolean> => {
       .then((ended) => {
         if (ended && !signingOut) {
           // The next person on this browser must not see them
-          if (userId !== null) clearUserDrafts(userId);
+          if (userId !== null) {
+            clearUserDrafts(userId);
+            clearOrganizationCache(userId);
+          }
           loadPage(SIGNED_OUT_PATH);
         }
         return ended && !signingOut;

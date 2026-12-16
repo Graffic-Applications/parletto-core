@@ -9,6 +9,11 @@ import {
 } from "../../../app/javascript/react/lib/utils/signedOut";
 import { loadPage } from "../../../app/javascript/react/lib/utils/fullPageLoad";
 import { clearUserDrafts } from "../../../app/javascript/react/lib/utils/drafts";
+import {
+  cacheOrganizations,
+  readCachedOrganizations,
+} from "../../../app/javascript/react/lib/utils/organizationCache";
+import type { Organization } from "../../../app/javascript/react/types";
 
 jest.mock("../../../app/javascript/react/lib/utils/fullPageLoad", () => ({
   loadPage: jest.fn(),
@@ -31,6 +36,7 @@ describe("confirmSignedOut", () => {
 
   it("clears the user's drafts and goes to the sign-in page on a 401", async () => {
     fetchMock.mockResolvedValue({ status: 401 });
+    cacheOrganizations(7, [{ id: 3, name: "Acme" } as Organization], 3);
 
     await expect(confirmSignedOut(7)).resolves.toBe(true);
 
@@ -40,6 +46,8 @@ describe("confirmSignedOut", () => {
       expect.objectContaining({ credentials: "same-origin" })
     );
     expect(clearUserDrafts).toHaveBeenCalledWith(7);
+    // And what the device knew of their organizations (PCORE-650)
+    expect(readCachedOrganizations(7)).toBeNull();
     expect(loadPage).toHaveBeenCalledWith(SIGNED_OUT_PATH);
     expect(SIGNED_OUT_PATH).toBe("/login?signed_out=1");
   });
