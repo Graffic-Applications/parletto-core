@@ -219,6 +219,8 @@ Rails.application.routes.draw do
             get :edit_history
             # A file in the message, for a bot token
             get "attachments/:attachment_id", to: "messages#attachment", as: :attachment
+            # Clicking one of a bot's buttons under the message
+            post "buttons/:button_id", to: "button_clicks#create", as: :button_click
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id

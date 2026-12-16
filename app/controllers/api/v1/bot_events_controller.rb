@@ -27,6 +27,10 @@ module Api
     # slash commands (CommandInvocation), created_at plus id as for
     # reminders.
     #
+    # With clicks_after it also lists members' choices among the buttons
+    # under the bot's own messages (ButtonClick), on the click's id as for
+    # reactions. A member who changes their choice is a new click.
+    #
     # ?limit= sizes each page, clamped as on channel reads.
     #
     # ?wait= long-polls: with nothing new on any cursor the caller passed, the
@@ -78,6 +82,10 @@ module Api
           return render json: { success: false, errors: [ "commands_after is invalid" ] }, status: :bad_request
         end
 
+        if params[:clicks_after].present? && !params[:clicks_after].to_s.match?(/\A\d+\z/)
+          return render json: { success: false, errors: [ "clicks_after is invalid" ] }, status: :bad_request
+        end
+
         after_id = params[:after_id].to_i
         wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor)
 
@@ -123,11 +131,19 @@ module Api
           more_commands = command_page.length > page_size
           commands = command_page.first(page_size)
         end
+        clicks = []
+        more_clicks = false
+        if params[:clicks_after].present?
+          click_page = clicks_scope(params[:clicks_after].to_i).to_a
+          more_clicks = click_page.length > page_size
+          clicks = click_page.first(page_size)
+        end
         # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
         forward_options = forwarded_card_options(events + edits)
+        Message.preload_button_clicks(events + edits)
 
-        count = events.size + edits.size + deletions.size + reactions.size + reminders.size + commands.size
+        count = events.size + edits.size + deletions.size + reactions.size + reminders.size + commands.size + clicks.size
         log_poll(count) if count.positive?
 
         render json: {
@@ -137,8 +153,9 @@ module Api
             deletions.map { |m| present_deletion(m) } +
             reactions.map { |r| present_reaction(r) } +
             reminders.map { |r| present_reminder(r) } +
-            commands.map { |c| present_command(c) },
-          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders || more_commands,
+            commands.map { |c| present_command(c) } +
+            clicks.map { |c| present_click(c) },
+          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders || more_commands || more_clicks,
           newest_id: events.last&.id,
           # The last edit while more are waiting, else now: every edit up to
           # now came back, and a message this page returns as new already
@@ -155,7 +172,10 @@ module Api
           # As for edits: the last reminder while more are waiting, else now
           reminders_cursor: format_edits_cursor(*(more_reminders ? [ reminders.last.delivered_at, reminders.last.id ] : [ now, 0 ])),
           # And for commands
-          commands_cursor: format_edits_cursor(*(more_commands ? [ commands.last.created_at, commands.last.id ] : [ now, 0 ]))
+          commands_cursor: format_edits_cursor(*(more_commands ? [ commands.last.created_at, commands.last.id ] : [ now, 0 ])),
+          # As for reactions: the last click returned, else the caller's
+          # cursor, else the newest click on the bot's messages
+          clicks_cursor: clicks.last&.id || newest_click_id(params[:clicks_after])
         }
       end
 
@@ -192,6 +212,7 @@ module Api
           (params[:reactions_after].present? && reactions_scope(params[:reactions_after].to_i).exists?) ||
           (reminders_cursor && reminders_scope(*reminders_cursor).exists?) ||
           (commands_cursor && commands_scope(*commands_cursor).exists?) ||
+          (params[:clicks_after].present? && clicks_scope(params[:clicks_after].to_i).exists?) ||
           false
       end
 
@@ -260,6 +281,36 @@ module Api
           user: { id: invocation.user.id, name: invocation.user.name },
           invoked_at: invocation.created_at.iso8601(6)
         }
+      end
+
+      # Who clicked which button under which of the bot's messages, and when
+      def present_click(click)
+        {
+          event: "button_click",
+          id: click.id,
+          message_id: click.message_id,
+          button_id: click.button_id,
+          channel_id: click.message.channel_id,
+          thread_root_id: click.message.thread_root_id,
+          user: { id: click.user.id, name: click.user.name },
+          clicked_at: click.clicked_at.iso8601(6)
+        }
+      end
+
+      # Members' choices among the buttons of the bot's own messages, in the
+      # channels it can read now, oldest first. A replaced choice is gone,
+      # so a member who changes their mind between polls is one event.
+      def clicks_scope(after)
+        ButtonClick.where("button_clicks.id > ?", after)
+          .where(message_id: bot_messages_scope.select(:id))
+          .includes(:user, :message)
+          .order(id: :asc).limit(page_size + 1)
+      end
+
+      def newest_click_id(after)
+        return after.to_i if after.present?
+
+        ButtonClick.where(message_id: bot_messages_scope.select(:id)).maximum(:id).to_i
       end
 
       # Times members ran the bot's commands after the cursor, in channels it

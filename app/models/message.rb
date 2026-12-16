@@ -20,6 +20,8 @@ class Message < ApplicationRecord
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
+  # Members' choices among a bot's buttons (buttons), one each
+  has_many :button_clicks, dependent: :delete_all
   # Reports about it keep the reporter and reason once it is gone
   has_many :content_reports, dependent: :nullify
   # The "Send later" row that posted it, if any
@@ -51,6 +53,16 @@ class Message < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
 
   validate :content_presence_and_length
+  validate :buttons_are_valid
+
+  # Buttons a bot posts under its message: [{ "id", "label", "style" }].
+  # The id goes in the click's URL (ButtonClicksController) and comes back
+  # in the bot's feed. nil without buttons.
+  MAX_BUTTONS = 5
+  MAX_BUTTON_LABEL_LENGTH = 40
+  BUTTON_ID_FORMAT = /\A[A-Za-z0-9_-]{1,64}\z/
+  BUTTON_STYLES = %w[primary danger default].freeze
+  before_validation :normalize_buttons, if: :buttons_changed?
   validate :attachments_finished_uploading
 
   # Whitespace around the text, including the no-break and zero-width spaces
@@ -243,6 +255,28 @@ class Message < ApplicationRecord
   # For bot reads: per root among +messages+, how many replies
   # aren't deleted and the newest one's id, in one query. replies_count
   # counts deleted replies too. Roots with no live reply are left out.
+  # The members' current choices on these messages' buttons, loaded in one
+  # query (two with the users) for the ones that have buttons, none otherwise
+  def self.preload_button_clicks(messages)
+    with_buttons = messages.select { |message| message.buttons.present? }
+    ActiveRecord::Associations::Preloader.new(records: with_buttons, associations: { button_clicks: :user }).call
+  end
+
+  # Who chose which button, oldest choice first, leaving out choices of a
+  # button an edit has since removed
+  def button_choices
+    return [] if buttons.blank?
+
+    ids = buttons.map { |button| button["id"] }
+    button_clicks.sort_by { |click| [ click.clicked_at, click.id ] }
+      .select { |click| ids.include?(click.button_id) }
+      .map { |click| { button_id: click.button_id, user: { id: click.user.id, name: click.user.name }, clicked_at: click.clicked_at.iso8601(6) } }
+  end
+
+  def button(id)
+    buttons&.find { |button| button["id"] == id }
+  end
+
   def self.thread_summaries(messages)
     root_ids = messages.select { |message| message.thread_root_id.nil? }.map(&:id)
     return {} if root_ids.empty?
@@ -542,6 +576,41 @@ class Message < ApplicationRecord
   end
 
   private
+
+  # Keys as strings, a left-out style as "default", and an empty list as
+  # none. Anything not a list of objects stays for buttons_are_valid.
+  def normalize_buttons
+    list = buttons
+    list = list.to_unsafe_h if list.respond_to?(:to_unsafe_h)
+    return self.buttons = nil if list.blank?
+    return unless list.is_a?(Array) && list.all? { |b| b.is_a?(Hash) || b.respond_to?(:to_unsafe_h) }
+
+    self.buttons = list.map do |button|
+      button = (button.respond_to?(:to_unsafe_h) ? button.to_unsafe_h : button).stringify_keys
+      label = button["label"].is_a?(String) ? button["label"].strip : button["label"]
+      { "id" => button["id"], "label" => label, "style" => button["style"].presence || "default" }
+    end
+  end
+
+  def buttons_are_valid
+    return if buttons.nil?
+
+    unless buttons.is_a?(Array) && buttons.all?(Hash)
+      return errors.add(:buttons, "must be a list of objects with id, label and style")
+    end
+
+    errors.add(:buttons, "can be at most #{MAX_BUTTONS} per message") if buttons.size > MAX_BUTTONS
+    if buttons.any? { |b| !b["id"].is_a?(String) || !b["id"].match?(BUTTON_ID_FORMAT) }
+      errors.add(:buttons, "need an id of 1 to 64 letters, digits, - or _")
+    end
+    if buttons.any? { |b| !b["label"].is_a?(String) || b["label"].empty? || b["label"].length > MAX_BUTTON_LABEL_LENGTH }
+      errors.add(:buttons, "need a label of 1 to #{MAX_BUTTON_LABEL_LENGTH} characters")
+    end
+    unless buttons.all? { |b| BUTTON_STYLES.include?(b["style"]) }
+      errors.add(:buttons, "style must be primary, danger or default")
+    end
+    errors.add(:buttons, "ids must be unique in a message") if buttons.map { |b| b["id"] }.uniq.size < buttons.size
+  end
 
   def content_presence_and_length
     html = get_html_content
