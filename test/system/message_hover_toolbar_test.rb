@@ -15,7 +15,7 @@ class MessageHoverToolbarTest < ApplicationSystemTestCase
     @channel = create_channel("hover-bar-room")
     ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
     ChannelMembership.find_or_create_by!(user: @other, channel: @channel)
-    @theirs = Message.create!(user: @other, channel: @channel, content: "<div>Their message</div>")
+    @theirs = Message.create!(user: @other, channel: @channel, content: "<div>Their <strong>message</strong><br>on two lines</div>")
     @mine = Message.create!(user: @user, channel: @channel, content: "<div>My message</div>")
     log_in_as(@user)
     visit organization_organization_channel_path(@organization, @channel)
@@ -60,6 +60,7 @@ class MessageHoverToolbarTest < ApplicationSystemTestCase
 
     within("[role='menu'][aria-label='More actions']") do
       assert_selector "[role='menuitem']", text: "Copy link"
+      assert_selector "[role='menuitem']", text: "Copy text"
       assert_selector "[role='menuitem']", text: "Forward"
       assert_no_selector "[role='menuitem']", text: "Edit message"
       assert_no_selector "[role='menuitem']", text: "Delete message"
@@ -67,5 +68,20 @@ class MessageHoverToolbarTest < ApplicationSystemTestCase
 
     find("[role='menu'][aria-label='More actions'] [role='menuitem']", match: :first).send_keys(:escape)
     assert_no_selector "[role='menu']"
+  end
+
+  test "Copy text puts the message's plain text on the clipboard, line breaks kept" do
+    cdp("Browser.grantPermissions", permissions: %w[clipboardReadWrite clipboardSanitizedWrite])
+    theirs = find("#messages [data-message-id='#{@theirs.id}']")
+    choose_message_action(theirs, "Copy text")
+
+    assert_text "Text copied"
+    assert_equal "Their message\non two lines", page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
   end
 end

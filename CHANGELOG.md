@@ -10,6 +10,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- Copy text in a message's menu, next to Copy link: in the More actions menu on desktop and the long-press menu on phones, in channels, DMs and threads. It copies the message's text as it reads (mentions as `@Name`, a line per paragraph or list item, line breaks kept) without formatting or attachments, and says "Text copied". Deleted messages and messages with only attachments don't offer it. Where the browser has no clipboard API (plain HTTP, older Android WebViews) it falls back to the older copy command.
 - Typing `> ` at the start of a line in the composer (channels, DMs, threads) turns the line into a quote, the way `* `, `- `, `1. ` and ```` ``` ```` start lists and code blocks; one undo brings the typed `> ` back. Quotes show a bar on their left in the composer and in sent messages.
 
 ### Fixed

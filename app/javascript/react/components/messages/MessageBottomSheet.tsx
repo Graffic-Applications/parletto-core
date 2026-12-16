@@ -12,6 +12,7 @@ import {
   Trash2,
   Clock,
   Link,
+  Copy,
   Pin,
   PinOff,
   Bookmark,
@@ -37,6 +38,7 @@ import {
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
+import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
@@ -119,6 +121,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const canEdit = isOwnMessage && !message.poll;
   const isRootMessage = message.thread_root_id === null;
   const copyLink = useCopyMessageLink(message);
+  const copyText = useCopyMessageText(message);
   const channelPins = useChannelPins();
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
@@ -170,6 +173,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   // the clipboard, then close the sheet
   const handleCopyLink = () => {
     copyLink?.();
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
+  const handleCopyText = () => {
+    copyText?.();
     setIsClosing(true);
     setIsAnimating(false);
     setTimeout(() => {
@@ -689,6 +704,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Link}
                 label="Copy link"
                 onClick={handleCopyLink}
+              />
+            )}
+
+            {copyText && (
+              <MenuItem
+                icon={Copy}
+                label="Copy text"
+                onClick={handleCopyText}
               />
             )}
 
