@@ -269,7 +269,18 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         queryClient.invalidateQueries({
           queryKey: ["channelMembers", data.channel_id],
         });
+        // A bot joined or left: its commands come or go in the "/" list
+        queryClient.invalidateQueries({
+          queryKey: ["channelCommands", data.channel_id],
+        });
         // Forward to all subscribers
+        notifySubscribers(data);
+      } else if (data.type === "bot_commands_changed") {
+        // A bot in the channel changed its slash commands: the composer's
+        // "/" list refetches (useSlashCommands)
+        queryClient.invalidateQueries({
+          queryKey: ["channelCommands", data.channel_id],
+        });
         notifySubscribers(data);
       } else if (data.type === "organization_members_changed") {
         // Someone joined or left the organization: every "@" list offers

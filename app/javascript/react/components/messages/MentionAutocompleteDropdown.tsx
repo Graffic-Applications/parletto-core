@@ -13,6 +13,8 @@ export type SuggestionItem = Pick<
   keyword?: string;
   /** Shown after the name, e.g. "[text]" for a slash command */
   args?: string;
+  /** A bot's slash command: the bot's name, on the right */
+  botName?: string;
 };
 
 interface MentionAutocompleteDropdownProps<T extends SuggestionItem> {
@@ -81,9 +83,12 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
               data-mention-keyword={member.keyword}
               data-mention-group={member.group}
             >
-              {member.hint ? (
-                <>
-                  <span>
+              {member.hint || member.botName ? (
+                // A bot's command has the bot's name on the right
+                <span
+                  className={member.botName ? "flex items-baseline" : undefined}
+                >
+                  <span className={member.botName ? "shrink-0" : undefined}>
                     {trigger}
                     {member.name}
                     {member.args && ` ${member.args}`}
@@ -95,7 +100,17 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                   >
                     {member.hint}
                   </span>
-                </>
+                  {member.botName && (
+                    <span
+                      className={`ml-auto pl-2 shrink-0 text-xs ${
+                        isSelected ? "text-off-white/80" : "text-gray-500"
+                      }`}
+                      data-testid="command-bot-name"
+                    >
+                      {member.botName}
+                    </span>
+                  )}
+                </span>
               ) : (
                 <>
                   {member.name}

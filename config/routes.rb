@@ -222,6 +222,9 @@ Rails.application.routes.draw do
           end
         end
         resources :pins, only: [ :index, :create, :destroy ], param: :message_id
+        # The bots' slash commands in the "/" list, and running one
+        get "commands", to: "channel_commands#index"
+        post "commands/:name", to: "channel_commands#create", as: :command
         # Links in the bar under the channel header
         resources :bookmarks, only: [ :index, :create, :update, :destroy ], controller: "channel_bookmarks"
         # "Send later", private to the author
@@ -295,6 +298,10 @@ Rails.application.routes.draw do
       get "bot", to: "bot#show"
       # Everything new in the bot's channels, threads included; bots only
       get "bot/events", to: "bot_events#index"
+      # The bot's slash commands: PUT replaces the list; bots only
+      get "bot/commands", to: "bot_commands#index"
+      put "bot/commands", to: "bot_commands#update"
+      delete "bot/commands/:name", to: "bot_commands#destroy", as: :bot_command
       resources :bots, only: [ :index, :create, :destroy ] do
         member do
           post :channels, action: :add_channel

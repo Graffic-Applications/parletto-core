@@ -23,6 +23,10 @@ module Api
     # me" reminders that fired since that cursor, delivered_at plus id as for
     # edits, since a reminder set later can fire sooner.
     #
+    # With commands_after it also lists the times members ran the bot's
+    # slash commands (CommandInvocation), created_at plus id as for
+    # reminders.
+    #
     # ?limit= sizes each page, clamped as on channel reads.
     #
     # ?wait= long-polls: with nothing new on any cursor the caller passed, the
@@ -69,9 +73,13 @@ module Api
         if params[:reminders_after].present? && reminders_cursor.nil?
           return render json: { success: false, errors: [ "reminders_after is invalid" ] }, status: :bad_request
         end
+        commands_cursor = parse_edits_cursor(params[:commands_after]) if params[:commands_after].present?
+        if params[:commands_after].present? && commands_cursor.nil?
+          return render json: { success: false, errors: [ "commands_after is invalid" ] }, status: :bad_request
+        end
 
         after_id = params[:after_id].to_i
-        wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+        wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor)
 
         # Before the reads, so an edit they miss is after the next cursor
         now = Time.current
@@ -108,11 +116,18 @@ module Api
           more_reminders = reminder_page.length > page_size
           reminders = reminder_page.first(page_size)
         end
+        commands = []
+        more_commands = false
+        if commands_cursor
+          command_page = commands_scope(*commands_cursor).to_a
+          more_commands = command_page.length > page_size
+          commands = command_page.first(page_size)
+        end
         # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
         forward_options = forwarded_card_options(events + edits)
 
-        count = events.size + edits.size + deletions.size + reactions.size + reminders.size
+        count = events.size + edits.size + deletions.size + reactions.size + reminders.size + commands.size
         log_poll(count) if count.positive?
 
         render json: {
@@ -121,8 +136,9 @@ module Api
             edits.map { |m| present_event(m, "edited", thread_summaries, forward_options) } +
             deletions.map { |m| present_deletion(m) } +
             reactions.map { |r| present_reaction(r) } +
-            reminders.map { |r| present_reminder(r) },
-          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders,
+            reminders.map { |r| present_reminder(r) } +
+            commands.map { |c| present_command(c) },
+          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders || more_commands,
           newest_id: events.last&.id,
           # The last edit while more are waiting, else now: every edit up to
           # now came back, and a message this page returns as new already
@@ -137,7 +153,9 @@ module Api
           # is no backlog. Ids only grow, so nothing logged later is skipped.
           reactions_cursor: reactions.last&.id || newest_reaction_id(params[:reactions_after]),
           # As for edits: the last reminder while more are waiting, else now
-          reminders_cursor: format_edits_cursor(*(more_reminders ? [ reminders.last.delivered_at, reminders.last.id ] : [ now, 0 ]))
+          reminders_cursor: format_edits_cursor(*(more_reminders ? [ reminders.last.delivered_at, reminders.last.id ] : [ now, 0 ])),
+          # And for commands
+          commands_cursor: format_edits_cursor(*(more_commands ? [ commands.last.created_at, commands.last.id ] : [ now, 0 ]))
         }
       end
 
@@ -151,14 +169,14 @@ module Api
 
       # Returns once anything is waiting on a cursor the caller passed, or
       # when wait runs out. The full read follows either way.
-      def wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+      def wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor)
         wait = wait_seconds
         return if wait.zero?
 
         deadline = self.class.monotonic_now + wait
         pause = FIRST_PAUSE
         # Uncached, or the request's query cache answers every re-check
-        until ActiveRecord::Base.uncached { anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor) }
+        until ActiveRecord::Base.uncached { anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor) }
           remaining = deadline - self.class.monotonic_now
           break if remaining <= 0
 
@@ -167,12 +185,13 @@ module Api
         end
       end
 
-      def anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor)
+      def anything_new?(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor)
         feed_messages.where("messages.id > ?", after_id).exists? ||
           (edits_cursor && edits_scope(after_id, *edits_cursor).exists?) ||
           (deletions_cursor && deletions_scope(after_id, *deletions_cursor).exists?) ||
           (params[:reactions_after].present? && reactions_scope(params[:reactions_after].to_i).exists?) ||
           (reminders_cursor && reminders_scope(*reminders_cursor).exists?) ||
+          (commands_cursor && commands_scope(*commands_cursor).exists?) ||
           false
       end
 
@@ -228,6 +247,30 @@ module Api
           remind_at: reminder.remind_at.iso8601,
           fired_at: reminder.delivered_at.iso8601(6)
         }
+      end
+
+      # Who ran which of the bot's commands, where, and what followed the name
+      def present_command(invocation)
+        {
+          event: "command",
+          id: invocation.id,
+          name: invocation.name,
+          text: invocation.text,
+          channel_id: invocation.channel_id,
+          user: { id: invocation.user.id, name: invocation.user.name },
+          invoked_at: invocation.created_at.iso8601(6)
+        }
+      end
+
+      # Times members ran the bot's commands after the cursor, in channels it
+      # is still in, oldest first. Each comes back once.
+      def commands_scope(created_at, id)
+        current_bot.command_invocations
+          .where("command_invocations.created_at > :at OR (command_invocations.created_at = :at AND command_invocations.id > :id)",
+            at: created_at, id: id)
+          .where(channel_id: visible_channel_ids)
+          .includes(:user)
+          .order(created_at: :asc, id: :asc).limit(page_size + 1)
       end
 
       # The bot's reminders that fired after the cursor, on messages it can

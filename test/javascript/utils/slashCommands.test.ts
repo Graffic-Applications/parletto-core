@@ -23,6 +23,21 @@ describe("parseSlashCommand", () => {
     });
   });
 
+  it("reads the command of a bot in the channel; built-ins come first", () => {
+    expect(parseSlashCommand("/Deploy prod eu\n", ["deploy", "page-me"])).toEqual({
+      type: "bot",
+      name: "deploy",
+      args: "prod eu",
+    });
+    expect(parseSlashCommand("/page-me\n", ["page-me"])).toEqual({
+      type: "bot",
+      name: "page-me",
+      args: "",
+    });
+    expect(parseSlashCommand("/deploy prod\n")).toEqual({ type: "message" });
+    expect(parseSlashCommand("/shrug ok\n", ["shrug"]).type).toBe("command");
+  });
+
   it("reads a command without arguments", () => {
     expect(parseSlashCommand("/away\n")).toEqual({
       type: "command",

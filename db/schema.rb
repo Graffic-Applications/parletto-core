@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -59,6 +59,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
     t.datetime "created_at", null: false
     t.index ["actor_id"], name: "index_audit_events_on_actor_id"
     t.index ["organization_id", "created_at", "id"], name: "index_audit_events_on_organization_id_and_created_at_and_id"
+  end
+
+  create_table "bot_commands", force: :cascade do |t|
+    t.integer "bot_id", null: false
+    t.integer "organization_id", null: false
+    t.string "name", null: false
+    t.string "args"
+    t.string "hint"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bot_id"], name: "index_bot_commands_on_bot_id"
+    t.index ["organization_id", "name"], name: "index_bot_commands_on_organization_id_and_name", unique: true
   end
 
   create_table "bots", force: :cascade do |t|
@@ -129,6 +141,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
+  end
+
+  create_table "command_invocations", force: :cascade do |t|
+    t.integer "bot_id", null: false
+    t.integer "user_id", null: false
+    t.integer "channel_id", null: false
+    t.string "name", null: false
+    t.text "text", default: "", null: false
+    t.datetime "created_at", null: false
+    t.index ["bot_id", "created_at", "id"], name: "index_command_invocations_on_bot_id_and_created_at_and_id"
+    t.index ["channel_id"], name: "index_command_invocations_on_channel_id"
+    t.index ["user_id"], name: "index_command_invocations_on_user_id"
   end
 
   create_table "content_reports", force: :cascade do |t|
@@ -599,6 +623,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "audit_events", "organizations"
   add_foreign_key "audit_events", "users", column: "actor_id"
+  add_foreign_key "bot_commands", "bots", on_delete: :cascade
+  add_foreign_key "bot_commands", "organizations", on_delete: :cascade
   add_foreign_key "bots", "organizations"
   add_foreign_key "bots", "users"
   add_foreign_key "bots", "users", column: "created_by_id"
@@ -609,6 +635,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_150000) do
   add_foreign_key "channel_memberships", "users"
   add_foreign_key "channels", "organizations"
   add_foreign_key "channels", "users", column: "created_by_id"
+  add_foreign_key "command_invocations", "bots", on_delete: :cascade
+  add_foreign_key "command_invocations", "channels", on_delete: :cascade
+  add_foreign_key "command_invocations", "users", on_delete: :cascade
   add_foreign_key "content_reports", "messages", on_delete: :nullify
   add_foreign_key "content_reports", "organizations", on_delete: :cascade
   add_foreign_key "content_reports", "users", column: "reported_user_id", on_delete: :cascade

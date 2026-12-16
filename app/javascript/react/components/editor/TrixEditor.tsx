@@ -27,7 +27,7 @@ import {
 } from "../../lib/utils/slashCommands";
 
 // Stable option ids for the command list
-const SLASH_COMMAND_IDS = SLASH_COMMANDS.map((command) => command.name);
+const SLASH_COMMAND_IDS: string[] = SLASH_COMMANDS.map((command) => command.name);
 
 interface TrixEditorProps {
   inputId: string;
@@ -245,11 +245,18 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   });
   const commandItems = React.useMemo(
     () =>
-      slashAutocomplete.filteredCommands.map((command) => ({
-        id: SLASH_COMMAND_IDS.indexOf(command.name),
-        ...command,
-      })),
-    [slashAutocomplete.filteredCommands]
+      slashAutocomplete.filteredCommands.map((command) => {
+        // A bot's command: after the built-ins, by its place in the list
+        const builtIn = SLASH_COMMAND_IDS.indexOf(command.name);
+        return {
+          ...command,
+          id:
+            builtIn >= 0
+              ? builtIn
+              : SLASH_COMMAND_IDS.length + (slashCommands?.indexOf(command) ?? 0),
+        };
+      }),
+    [slashAutocomplete.filteredCommands, slashCommands]
   );
 
   // The editor acts as the combobox for the suggestion list: while a list
