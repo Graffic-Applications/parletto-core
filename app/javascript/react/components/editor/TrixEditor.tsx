@@ -50,8 +50,6 @@ interface TrixEditorProps {
    * URL template used for deleting attachments, with __BLOB_ID__ placeholder.
    */
   deleteUrl: string;
-  maxFileSizeBytes?: number;
-  maxFileSizeMB?: number;
   /**
    * Optional URL for mention autocomplete member lookup.
    */
@@ -94,8 +92,6 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   disabled = false,
   uploadUrl,
   deleteUrl,
-  maxFileSizeBytes = 5 * 1024 * 1024,
-  maxFileSizeMB = 5,
   mentionMembersUrl,
   showSendButton,
   trixEditorDataAttributes,
@@ -140,8 +136,6 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     uploadUrl,
     deleteUrl,
     scope: inputId,
-    maxFileSize: maxFileSizeBytes,
-    maxFileSizeMB,
   });
 
   // Keyboard GIFs and stickers, pasted and dropped images: into the uploads

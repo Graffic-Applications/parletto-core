@@ -93,6 +93,32 @@ class ComposerAttachmentTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # The limit is 50 MB (PCORE-664). The checksum is read in chunks, so it
+  # must still be the whole file's.
+  test "a file of exactly the size limit uploads, one byte more is a 422" do
+    log_in_as @user
+    Tempfile.create([ "limit", ".bin" ], binmode: true) do |file|
+      file.write(Random.bytes(ApplicationConstants::MAX_FILE_SIZE))
+      file.flush
+
+      post "/organizations/#{@organization.id}/files", params: { file: Rack::Test::UploadedFile.new(file.path, "application/octet-stream") },
+        headers: { "Accept" => "application/json" }
+      assert_response :success
+      blob = ActiveStorage::Blob.find(response.parsed_body["blob_id"])
+      assert_equal 50.megabytes, blob.byte_size
+      assert_equal Digest::MD5.file(file.path).base64digest, blob.checksum
+
+      file.write("x")
+      file.flush
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        post "/organizations/#{@organization.id}/files", params: { file: Rack::Test::UploadedFile.new(file.path, "application/octet-stream") },
+          headers: { "Accept" => "application/json" }
+      end
+      assert_response :unprocessable_entity
+      assert_includes response.body, "File size must be less than 50MB"
+    end
+  end
+
   # Removing a pending upload from the composer deletes it
   test "the uploader can delete their own pending upload" do
     log_in_as @user

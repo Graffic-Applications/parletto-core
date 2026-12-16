@@ -32,6 +32,8 @@ BASE = URI(ENV.fetch("SOAK_URL", "http://web:80"))
 MANIFEST = JSON.parse(File.read(ENV.fetch("SOAK_MANIFEST", "/soak/manifest.json")))
 PASSWORD = MANIFEST.fetch("password")
 ORG_ID = MANIFEST.fetch("organization_id")
+# Every fifth upload; the 5 MB limit until PCORE-664 (now 50 MB), kept so
+# soak numbers stay comparable
 MAX_FILE = 5 * 1024 * 1024
 WORDS = %w[deploy release build review merge branch ticket design meeting lunch coffee customer invoice
   dashboard metrics latency database index cache queue worker sprint roadmap feedback launch staging].freeze

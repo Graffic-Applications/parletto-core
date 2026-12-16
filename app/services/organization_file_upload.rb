@@ -7,6 +7,8 @@ require "digest"
 class OrganizationFileUpload
   class TooLarge < StandardError; end
 
+  CHECKSUM_CHUNK_SIZE = 5.megabytes
+
   def self.too_large?(file)
     file.size > ApplicationConstants::MAX_FILE_SIZE
   end
@@ -25,9 +27,13 @@ class OrganizationFileUpload
     random_id = SecureRandom.alphanumeric(28)
     storage_key = "organizations/#{organization.id}/files/#{random_id}#{file_extension}"
 
-    # Calculate file metadata
+    # Calculate file metadata, in chunks: a file can be 50 MB
     file.rewind if file.respond_to?(:rewind)
-    checksum = Digest::MD5.base64digest(file.read)
+    digest = Digest::MD5.new
+    while (chunk = file.read(CHECKSUM_CHUNK_SIZE))
+      digest << chunk
+    end
+    checksum = digest.base64digest
     file.rewind if file.respond_to?(:rewind)
 
     # Create blob with custom key. Marked as identified and analyzed: both would

@@ -3,6 +3,10 @@ import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
 import { organizationHeaders } from "../utils/tabOrganization";
+import {
+  ATTACHMENT_TOO_LARGE_ERROR,
+  MAX_ATTACHMENT_SIZE,
+} from "../utils/attachmentLimits";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
@@ -21,8 +25,6 @@ export interface UseTrixFileUploadOptions {
    * changes, the uploads left in the editor are deleted, as on unmount.
    */
   scope?: string;
-  maxFileSize?: number; // bytes
-  maxFileSizeMB?: number; // for display
 }
 
 export interface UseTrixFileUploadState {
@@ -78,14 +80,7 @@ function ensureGlobalInterception() {
 export function useTrixFileUpload(
   options: UseTrixFileUploadOptions
 ): UseTrixFileUploadState {
-  const {
-    editorRef,
-    uploadUrl,
-    deleteUrl,
-    scope,
-    maxFileSize = 5 * 1024 * 1024,
-    maxFileSizeMB = 5,
-  } = options;
+  const { editorRef, uploadUrl, deleteUrl, scope } = options;
 
   const {
     isUploading,
@@ -125,13 +120,11 @@ export function useTrixFileUpload(
       const file: File | null = attachment.file ?? null;
       if (!file) return;
 
-      if (file.size > maxFileSize) {
-        const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
-        const errorMessage = `File size (${fileSizeMB}MB) exceeds the maximum allowed size of ${maxFileSizeMB}MB`;
-
+      // Before sending it: the server would refuse it after the whole upload
+      if (file.size > MAX_ATTACHMENT_SIZE) {
         attachment.remove();
-        toast.error(errorMessage);
-        return Promise.reject(new Error(errorMessage));
+        toast.error(`${file.name}: ${ATTACHMENT_TOO_LARGE_ERROR}`);
+        return;
       }
 
       startUpload();
@@ -248,8 +241,6 @@ export function useTrixFileUpload(
       });
     },
     [
-      maxFileSize,
-      maxFileSizeMB,
       showProgress,
       startUpload,
       finishUpload,

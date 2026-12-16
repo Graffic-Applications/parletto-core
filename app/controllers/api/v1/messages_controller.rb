@@ -392,8 +392,15 @@ module Api
         # Anything a browser could run is sent as binary, as UploadsController does
         type = ActiveStorage.content_types_to_serve_as_binary.include?(blob.content_type) ?
           ActiveStorage.binary_content_type : blob.content_type
-        send_data blob.service.download(PresignedUrlService.storage_key_for(blob)),
-          filename: blob.filename.to_s, type: type, disposition: :attachment
+        # Streamed in chunks: a file can be 50 MB, too much to hold in memory
+        key = PresignedUrlService.storage_key_for(blob)
+        response.headers["Content-Type"] = type
+        response.headers["Content-Disposition"] =
+          ActionDispatch::Http::ContentDisposition.format(disposition: "attachment", filename: blob.filename.to_s)
+        response.headers["Content-Length"] = blob.byte_size.to_s
+        self.response_body = Enumerator.new do |chunks|
+          blob.service.download(key) { |chunk| chunks << chunk }
+        end
       end
 
       def mark_read

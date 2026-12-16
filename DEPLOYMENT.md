@@ -86,7 +86,7 @@ Expect `recurring tasks: 8, schedulers: 1` (on v0.1.2, which has only the first 
 Production sets `config.force_ssl` and `config.assume_ssl`, so cookies are `Secure` and HSTS is sent. Pick one of these:
 
 - **Thruster**: set `TLS_DOMAIN=chat.example.com` and publish ports 80 and 443. Certificates come from Let's Encrypt and are stored in `/rails/storage/thruster`, inside the volume.
-- **Your own reverse proxy** (Caddy, nginx, Traefik, a load balancer): leave `TLS_DOMAIN` unset, terminate TLS in the proxy and forward to the container's port 80.
+- **Your own reverse proxy** (Caddy, nginx, Traefik, a load balancer): leave `TLS_DOMAIN` unset, terminate TLS in the proxy and forward to the container's port 80. The proxy must accept request bodies of at least 50 MB, the largest attachment: nginx allows only 1 MB unless you set `client_max_body_size 50m;` (or more, for a bot sending several files at once).
 
 If you use Cloudflare in front of the server, set the SSL/TLS mode to "Full".
 

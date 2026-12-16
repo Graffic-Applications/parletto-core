@@ -855,8 +855,8 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 }
 ```
 
-- The files are stored like a file a person attaches in the message editor, with the same limit: up to 5 MB each, any type. A bot can send up to 10 files with one message. The files go after the text, and with files the text is optional.
-- A file over 5 MB, more than 10 files, or a `files` field that isn't a file upload (for example in a JSON body) is a `422` such as `{"success":false,"errors":["build.log: File size must be less than 5MB"]}`, and nothing is stored or posted.
+- The files are stored like a file a person attaches in the message editor, with the same limit: up to 50 MB each, any type. A bot can send up to 10 files with one message. The files go after the text, and with files the text is optional.
+- A file over 50 MB, more than 10 files, or a `files` field that isn't a file upload (for example in a JSON body) is a `422` such as `{"success":false,"errors":["build.log: File size must be less than 50MB"]}`, and nothing is stored or posted.
 - The `type=` that curl sends is the file's `content_type`. Without it, curl guesses from a few extensions (`.txt` is `text/plain`) and otherwise sends `application/octet-stream`.
 - With an `Idempotency-Key`, a retry posts nothing and stores no second copy, even though curl picks a new multipart boundary on every run. The same key with other file contents is a `422`.
 - Every message a bot reads has `attachments`: the files in it, whether a bot or a person attached them, in the order they were added. `[]` means none. It is in [Read messages](#read-messages), [one message](#read-one-message), [a thread](#read-a-thread) and [the event feed](#polling-all-of-the-bots-channels-at-once). People's reads don't have the field.

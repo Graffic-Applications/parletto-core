@@ -140,8 +140,6 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
   const formAction = `/api/v1/channels/${channelId}/messages/${rootMessageId}/replies`;
-  const maxFileSize = 5 * 1024 * 1024; // 5MB
-  const maxFileSizeMB = 5;
 
   return (
     <div className="relative border-t border-gray-200 p-0 shrink-0">
@@ -160,8 +158,6 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           channelId={channelId}
           uploadUrl={uploadUrl}
           deleteUrl={deleteUrl}
-          maxFileSizeBytes={maxFileSize}
-          maxFileSizeMB={maxFileSizeMB}
           showSendButton
           autoFocus
           className="chat-trix-editor"
