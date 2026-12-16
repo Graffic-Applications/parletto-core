@@ -10,7 +10,8 @@ class ChannelEventMessagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   EVENT_KINDS = [ Message::SYSTEM_LEAVE_KIND, Message::SYSTEM_RENAME_KIND, Message::SYSTEM_DESCRIPTION_KIND,
-    Message::SYSTEM_ARCHIVE_KIND, Message::SYSTEM_UNARCHIVE_KIND, Message::SYSTEM_REMOVE_KIND ].freeze
+    Message::SYSTEM_ARCHIVE_KIND, Message::SYSTEM_UNARCHIVE_KIND, Message::SYSTEM_REMOVE_KIND,
+    Message::SYSTEM_PIN_KIND ].freeze
 
   setup do
     @created_objects = []
@@ -234,5 +235,14 @@ class ChannelEventMessagesTest < ActionDispatch::IntegrationTest
 
     assert_nil ChannelEventMessages.left(user: @bo, channel: dm)
     assert_nil ChannelEventMessages.archived(user: @bo, channel: dm)
+  end
+
+  test "the pin line goes in a DM too, but never in a bot's name" do
+    dm = Channel.find_or_create_dm([ @user.id, @bo.id ], @organization)
+    bot_user = User.create!(name: "Helper", email: "event-pin-bot@example.com", password: "parletto-demo-42",
+      password_confirmation: "parletto-demo-42", bot: true)
+
+    assert_equal "Bo pinned a message to this conversation", ChannelEventMessages.pinned(user: @bo, channel: dm).plain_text
+    assert_nil ChannelEventMessages.pinned(user: bot_user, channel: @design)
   end
 end
