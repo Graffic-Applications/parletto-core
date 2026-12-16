@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { InvalidateOptions, QueryClient } from "@tanstack/react-query";
 import { USER_GROUPS_QUERY_KEY } from "./hooks/useMentionAutocomplete";
 
 /**
@@ -7,8 +7,11 @@ import { USER_GROUPS_QUERY_KEY } from "./hooks/useMentionAutocomplete";
  * people dialogs, and the user groups. Lists nobody shows are only marked
  * stale and refetch when they next open (PCORE-652).
  */
-export const invalidateMemberLists = (queryClient: QueryClient) => {
-  queryClient.invalidateQueries({ queryKey: ["channelMembers"] });
-  queryClient.invalidateQueries({ queryKey: ["mentionMembers"] });
-  queryClient.invalidateQueries({ queryKey: USER_GROUPS_QUERY_KEY });
+export const invalidateMemberLists = (
+  queryClient: QueryClient,
+  options?: InvalidateOptions
+) => {
+  queryClient.invalidateQueries({ queryKey: ["channelMembers"] }, options);
+  queryClient.invalidateQueries({ queryKey: ["mentionMembers"] }, options);
+  queryClient.invalidateQueries({ queryKey: USER_GROUPS_QUERY_KEY }, options);
 };

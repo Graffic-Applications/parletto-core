@@ -10,7 +10,7 @@ import { FlashToasts } from "./components/layout/FlashToasts";
 import { NativePush } from "./lib/hooks/useNativePush";
 import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotifications";
 import { InboxNotifier } from "./components/layout/InboxNotifier";
-import { MemberListsRefresher } from "./components/layout/MemberListsRefresher";
+import { ForegroundRefresher } from "./components/layout/ForegroundRefresher";
 import { AppToaster } from "./components/layout/AppToaster";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -44,7 +44,7 @@ const App = () => {
                   <NativePush />
                   <BrowserNotificationsListener />
                   <InboxNotifier />
-                  <MemberListsRefresher />
+                  <ForegroundRefresher />
                   <Routes>
                     {PublicRoutes.map((props) => (
                       <Route key={props.path} {...props} />
