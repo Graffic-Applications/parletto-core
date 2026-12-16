@@ -505,5 +505,38 @@ describe("NotificationsProvider", () => {
       act(() => receive({ type: "organizations_changed", organization_id: 4 }));
       expect(received).toEqual([{ type: "organizations_changed", organization_id: 4 }]);
     });
+
+    // The "@" suggestions and Members lists refetch (PCORE-652)
+    it("refetches the channel's member lists on channel_members_changed", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const { received: receive } = create.mock.calls[0][1];
+      const data = { type: "channel_members_changed", channel_id: 5, organization_id: 4 };
+      act(() => receive(data));
+      expect(invalidate.mock.calls).toEqual([[{ queryKey: ["channelMembers", 5] }]]);
+      expect(received).toEqual([data]);
+      invalidate.mockRestore();
+    });
+
+    it("refetches every member list and the groups on organization_members_changed", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const { received: receive } = create.mock.calls[0][1];
+      act(() => receive({ type: "organization_members_changed", organization_id: 4 }));
+      expect(invalidate.mock.calls).toEqual([
+        [{ queryKey: ["channelMembers"] }],
+        [{ queryKey: ["mentionMembers"] }],
+        [{ queryKey: ["userGroups"] }],
+      ]);
+      expect(received).toEqual([{ type: "organization_members_changed", organization_id: 4 }]);
+      invalidate.mockRestore();
+    });
+
+    it("refetches the groups on user_groups_changed", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      const { received: receive } = create.mock.calls[0][1];
+      act(() => receive({ type: "user_groups_changed", organization_id: 4 }));
+      expect(invalidate.mock.calls).toEqual([[{ queryKey: ["userGroups"] }]]);
+      expect(received).toEqual([{ type: "user_groups_changed", organization_id: 4 }]);
+      invalidate.mockRestore();
+    });
   });
 });

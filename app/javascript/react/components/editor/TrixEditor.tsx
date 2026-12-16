@@ -232,6 +232,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       (channelId
         ? `/api/v1/channels/${channelId}/members?include_addable=true`
         : ""),
+    channelId,
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     enabled: !disabled && !!(mentionMembersUrl || channelId),
     offerKeywords: offerMentionKeywords,

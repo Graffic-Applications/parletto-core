@@ -5,6 +5,7 @@
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TrixEditor } from "../../../app/javascript/react/components/editor/TrixEditor";
 import { ChannelMentionKeywordsContext } from "../../../app/javascript/react/contexts/ChannelMentionKeywordsContext";
 
@@ -86,15 +87,19 @@ describe("user group suggestions", () => {
   const renderEditor = async (inChannel: boolean) => {
     await act(async () => {
       root.render(
-        <ChannelMentionKeywordsContext.Provider value={inChannel}>
-          <TrixEditor
-            inputId="message_body_1"
-            inputName="message[body]"
-            mentionMembersUrl="/members"
-            uploadUrl="/u"
-            deleteUrl="/d"
-          />
-        </ChannelMentionKeywordsContext.Provider>
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <ChannelMentionKeywordsContext.Provider value={inChannel}>
+            <TrixEditor
+              inputId="message_body_1"
+              inputName="message[body]"
+              mentionMembersUrl="/members"
+              uploadUrl="/u"
+              deleteUrl="/d"
+            />
+          </ChannelMentionKeywordsContext.Provider>
+        </QueryClientProvider>
       );
     });
     Object.assign(editor(), {
@@ -161,7 +166,8 @@ describe("user group suggestions", () => {
 
     await act(async () => {
       releaseGroups();
-      await wait(0);
+      // React Query hands the result over on a later timer
+      await wait(20);
     });
 
     expect(options().map((o) => o.getAttribute("data-mention-group"))).toEqual([
@@ -194,7 +200,8 @@ describe("user group suggestions", () => {
 
     await act(async () => {
       releaseGroups();
-      await wait(0);
+      // React Query hands the result over on a later timer
+      await wait(20);
     });
     act(() => frames.forEach((callback) => callback(0)));
     raf.mockRestore();

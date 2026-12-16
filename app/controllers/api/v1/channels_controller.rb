@@ -413,7 +413,6 @@ module Api
         end
         ChannelEventMessages.removed(user: current_user, channel: @channel, removed_user: removed_user)
         broadcast_channel_removed_to(@channel, removed_user) unless removed_user.bot?
-        broadcast_channel_members_changed(@channel)
         render json: { success: true, message: "#{removed_user.name} was removed from ##{@channel.name}" }
       end
 
@@ -931,15 +930,6 @@ module Api
           channel_id: channel.id,
           channel_name: channel.name,
           channel_kind: channel.kind,
-          organization_id: channel.organization_id
-        })
-      end
-
-      # An open Members list of +channel+ refetches
-      def broadcast_channel_members_changed(channel)
-        channel.broadcast_to_recipients({
-          type: "channel_members_changed",
-          channel_id: channel.id,
           organization_id: channel.organization_id
         })
       end

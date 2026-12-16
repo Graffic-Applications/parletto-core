@@ -17,8 +17,15 @@ class ApplicationController < ActionController::Base
   # without it gets only the setup page. Bots have no session, so they pass.
   before_action :require_two_factor_setup, if: :logged_in?
   before_action :set_time_zone
+  # Adding fifty people to a channel sends its members one refetch
+  around_action :batch_membership_broadcasts
+
 
   private
+
+  def batch_membership_broadcasts(&action)
+    MembershipBroadcast.batch(&action)
+  end
 
   def current_user
     resume_session unless Current.session

@@ -103,8 +103,11 @@ class JoinMessagesTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_empty join_lines
-    # Bo's own tabs and devices refetch their organizations (PCORE-651)
-    assert_equal [ [ @user.id, "members_changed" ], [ @bo.id, "organizations_changed" ] ].sort,
+    # Bo's own tabs and devices refetch their organizations (PCORE-651), and
+    # every member's "@" suggestions their members: one push for the
+    # organization and General together (PCORE-652)
+    assert_equal [ [ @user.id, "members_changed" ], [ @bo.id, "organizations_changed" ],
+                   [ @user.id, "organization_members_changed" ], [ @bo.id, "organization_members_changed" ] ].sort,
       deliveries.map { |user_id, payload| [ user_id, payload[:type] ] }.sort
   end
 

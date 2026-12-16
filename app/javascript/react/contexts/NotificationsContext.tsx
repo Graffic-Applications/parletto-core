@@ -14,6 +14,8 @@ import { useAuth } from "./AuthContext";
 import { confirmSignedOut } from "../lib/utils/signedOut";
 import { LinkPreview, NotificationLevel } from "../types";
 import { messagesService } from "../lib/services/messages";
+import { USER_GROUPS_QUERY_KEY } from "../lib/hooks/useMentionAutocomplete";
+import { invalidateMemberLists } from "../lib/memberLists";
 
 // Types
 export interface UnreadCounts {
@@ -262,11 +264,20 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // Forward to all subscribers
         notifySubscribers(data);
       } else if (data.type === "channel_members_changed") {
-        // Someone was removed from a channel: its Members list refetches
+        // Someone joined or left a channel: its Members list and "@"
+        // suggestions (under the same key) refetch
         queryClient.invalidateQueries({
           queryKey: ["channelMembers", data.channel_id],
         });
         // Forward to all subscribers
+        notifySubscribers(data);
+      } else if (data.type === "organization_members_changed") {
+        // Someone joined or left the organization: every "@" list offers
+        // its members, in the channel or not, and the groups count them
+        invalidateMemberLists(queryClient);
+        notifySubscribers(data);
+      } else if (data.type === "user_groups_changed") {
+        queryClient.invalidateQueries({ queryKey: USER_GROUPS_QUERY_KEY });
         notifySubscribers(data);
       } else {
         // Handle other notification types
