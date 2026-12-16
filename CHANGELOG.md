@@ -14,6 +14,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Copy text in a message's menu, next to Copy link: in the More actions menu on desktop and the long-press menu on phones, in channels, DMs and threads. It copies the message's text as it reads (mentions as `@Name`, a line per paragraph or list item, line breaks kept) without formatting or attachments, and says "Text copied". Deleted messages and messages with only attachments don't offer it. Where the browser has no clipboard API (plain HTTP, older Android WebViews) it falls back to the older copy command.
 - Typing `> ` at the start of a line in the composer (channels, DMs, threads) turns the line into a quote, the way `* `, `- `, `1. ` and ```` ``` ```` start lists and code blocks; one undo brings the typed `> ` back. Quotes show a bar on their left in the composer and in sent messages.
 
+### Changed
+
+- On phones (below 640px wide) the empty message box is two lines tall instead of one, in channels, DMs and threads. It still grows as you type, up to the same height as before, and the newest message stays in view above it. Wider screens are unchanged.
+
 ### Fixed
 
 - Someone who joins the organization or a channel while your composer is open can now be @-mentioned right away; before, typing "@" and their name showed "No members found" until you reloaded the page. Joining or leaving a channel (however it happens: joining, Add people, a new channel or DM, an invitation, an invite link, the default channels), joining or leaving the organization, and creating or changing a user group now tell the people who can see the list. Their "@" suggestions, Members list and Add people dialog fetch it again, and the message only carries ids. Adding many people at once, or an import, sends one update. A page coming back to the foreground (a tab, the Android or iOS app) also fetches the lists again, and so does opening "@" on a list more than a minute old, which keeps showing the old list until the new one arrives.
