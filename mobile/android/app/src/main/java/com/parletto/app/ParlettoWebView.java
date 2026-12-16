@@ -36,9 +36,12 @@ public class ParlettoWebView extends CapacitorWebView {
 
     static final String EVENT = "parletto:keyboard-image";
     private static final String[] IMAGE_TYPES = { "image/gif", "image/png", "image/webp", "image/jpeg", "image/*" };
-    // Well above the server's upload limit, which the page checks; this only
-    // keeps an odd keyboard from filling memory (base64 doubles it)
-    private static final int MAX_BYTES = 25 * 1024 * 1024;
+    // The server's attachment limit (ApplicationConstants::MAX_FILE_SIZE_MB),
+    // which the page checks too. The image is held in memory, then again as
+    // base64 for the event, so one this big can run a low-end phone out of
+    // heap: read() reports that as "too-large" instead of crashing. Keyboard
+    // GIFs and stickers are well under a megabyte.
+    private static final int MAX_BYTES = 50 * 1024 * 1024;
 
     private final ExecutorService reader = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -114,6 +117,13 @@ public class ParlettoWebView extends CapacitorWebView {
             if (type == null) type = described;
             detail.put("mimeType", type == null ? "application/octet-stream" : type);
             detail.put("data", Base64.encodeToString(bytes, Base64.NO_WRAP));
+        } catch (OutOfMemoryError e) {
+            detail = new JSONObject();
+            try {
+                detail.put("error", "too-large");
+            } catch (org.json.JSONException ignored) {
+                // put() only throws for a null name
+            }
         } catch (Exception e) {
             try {
                 detail.put("error", "unreadable");

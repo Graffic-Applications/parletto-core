@@ -488,8 +488,6 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
             ariaLabel={dmComposerLabel(selectedMembers)}
             uploadUrl={`/organizations/${organizationId}/files`}
             deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
-            maxFileSizeBytes={5 * 1024 * 1024}
-            maxFileSizeMB={5}
             disabled={disabled}
             mentionMembersUrl="/api/v1/channels/dm_members"
             showSendButton

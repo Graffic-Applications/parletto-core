@@ -102,6 +102,13 @@ COPY --chown=rails:rails --from=build /rails /rails
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
-# Start server via Thruster by default, this can be overwritten at runtime
+# Start server via Thruster by default, this can be overwritten at runtime.
+# Thruster drops an upload that takes longer than HTTP_READ_TIMEOUT to arrive,
+# and cuts off a response (a file download) still being sent after
+# HTTP_WRITE_TIMEOUT; both default to 30 s. An attachment can be 50 MB, which
+# needs 5 minutes at about 1.4 Mbit/s. Puma reads the whole upload before it
+# takes a thread, so a slow one holds no request thread.
+ENV HTTP_READ_TIMEOUT="300" \
+    HTTP_WRITE_TIMEOUT="300"
 EXPOSE 80
 CMD ["./bin/thrust", "./bin/rails", "server"]

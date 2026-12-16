@@ -2,7 +2,7 @@ require "test_helper"
 
 # With a bot token, a message or a thread reply can carry files,
 # sent as multipart files[]. They are stored like a composer upload (same
-# key, 5 MB limit), embedded like one, listed in the bot's reads and its event
+# key, 50 MB limit), embedded like one, listed in the bot's reads and its event
 # feed, and downloaded with the token.
 class BotMessageFilesTest < ActionDispatch::IntegrationTest
   LOG = "build ok\nall 42 tests passed\n".freeze
@@ -161,7 +161,7 @@ class BotMessageFilesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_response :unprocessable_entity
-    assert_equal({ "success" => false, "errors" => [ "huge.log: File size must be less than 5MB" ] }, response.parsed_body)
+    assert_equal({ "success" => false, "errors" => [ "huge.log: File size must be less than 50MB" ] }, response.parsed_body)
   end
 
   test "too many files, or files that aren't uploads, are a 422" do

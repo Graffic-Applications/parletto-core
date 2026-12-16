@@ -6,7 +6,9 @@
  */
 import React, { act, useRef } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { toast } from "sonner";
 import { useTrixFileUpload } from "../../../app/javascript/react/lib/hooks/useTrixFileUpload";
+import { MAX_ATTACHMENT_SIZE } from "../../../app/javascript/react/lib/utils/attachmentLimits";
 import {
   UNDO_GRACE_MS,
   markSending,
@@ -224,6 +226,37 @@ describe("useTrixFileUpload removal of pending uploads", () => {
     expect(deleteCalls()).toEqual([
       ["/organizations/1/files/8", expect.objectContaining({ method: "DELETE" })],
     ]);
+  });
+
+  describe("the size limit", () => {
+    const fileOfSize = (size: number) => {
+      const file = new File(["x"], "video.mp4", { type: "video/mp4" });
+      Object.defineProperty(file, "size", { value: size });
+      return file;
+    };
+
+    beforeEach(() => {
+      FakeXHR.last = null;
+      (toast.error as jest.Mock).mockClear();
+    });
+
+    it("uploads a file of exactly 50 MB", () => {
+      const attachment = fakeAttachment({}, fileOfSize(MAX_ATTACHMENT_SIZE));
+      fire("trix-attachment-add", attachment);
+
+      expect(MAX_ATTACHMENT_SIZE).toBe(50 * 1024 * 1024);
+      expect(FakeXHR.last).not.toBeNull();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("refuses a bigger file with the server's message, without uploading it", () => {
+      const attachment = fakeAttachment({}, fileOfSize(MAX_ATTACHMENT_SIZE + 1));
+      fire("trix-attachment-add", attachment);
+
+      expect(FakeXHR.last).toBeNull();
+      expect(attachment.remove).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith("video.mp4: File size must be less than 50MB");
+    });
   });
 
   it("deletes removed uploads right away when the composer goes away", () => {

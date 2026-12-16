@@ -95,8 +95,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   // With the people and bots a mention adds
   const membersUrl = `/api/v1/channels/${channelId}/members?include_addable=true`;
   const formAction = `/api/v1/channels/${channelId}/messages/${message.id}`;
-  const maxFileSize = 5 * 1024 * 1024; // 5MB in bytes
-  const maxFileSizeMB = 5;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -127,8 +125,6 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
               channelId={channelId}
               uploadUrl={uploadUrl}
               deleteUrl={deleteUrl}
-              maxFileSizeBytes={maxFileSize}
-              maxFileSizeMB={maxFileSizeMB}
               mentionMembersUrl={membersUrl}
               showSendButton={false}
               className="chat-trix-editor"

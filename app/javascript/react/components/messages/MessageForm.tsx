@@ -209,8 +209,6 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   // Construct URLs
   const uploadUrl = `/organizations/${organizationId}/files`;
   const deleteUrl = `/organizations/${organizationId}/files/__BLOB_ID__`;
-  const maxFileSize = 5 * 1024 * 1024; // 5MB in bytes
-  const maxFileSizeMB = 5;
 
   return (
     <div
@@ -270,8 +268,6 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           disabled={channelArchived}
           uploadUrl={uploadUrl}
           deleteUrl={deleteUrl}
-          maxFileSizeBytes={maxFileSize}
-          maxFileSizeMB={maxFileSizeMB}
           showSendButton
           onSubmit={send}
           slashCommands={slashCommands.commands}
