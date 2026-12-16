@@ -506,6 +506,14 @@ describe("NotificationsProvider", () => {
       expect(received).toEqual([{ type: "organizations_changed", organization_id: 4 }]);
     });
 
+    // A bot's buttons follow it (MessageButtons, PCORE-661)
+    it("passes button_update on to subscribers", () => {
+      const { received: receive } = create.mock.calls[0][1];
+      const data = { type: "button_update", channel_id: 5, message_id: 9, buttons: [], button_choices: [] };
+      act(() => receive(data));
+      expect(received).toEqual([data]);
+    });
+
     // The "@" suggestions and Members lists refetch (PCORE-652), and the
     // "/" list, as a bot may have joined or left (PCORE-660)
     it("refetches the channel's member lists on channel_members_changed", () => {

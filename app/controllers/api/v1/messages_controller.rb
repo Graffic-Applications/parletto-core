@@ -93,7 +93,7 @@ module Api
 
         blobs = upload_message_files(files)
         message = MessageCreationService.create(
-          params: message_params_with_files(blobs),
+          params: with_bot_buttons(message_params_with_files(blobs)),
           user: current_user,
           channel: @channel,
           organization: current_organization
@@ -120,10 +120,12 @@ module Api
         # A deleted message is gone for editing, even for its author
         return not_found if message.deleted?
         return refuse_system_message if message.system?
+        # A bot changing only its buttons, say once it has acted on a click
+        return update_buttons(message) if buttons_only_edit?
 
         result = MessageEditService.update(
           message: message,
-          params: message_edit_params,
+          params: with_bot_buttons(message_edit_params),
           user: current_user,
           organization: current_organization
         )
@@ -348,7 +350,7 @@ module Api
         return render_file_errors(files) if files.is_a?(String)
 
         blobs = upload_message_files(files)
-        message = Message.new(message_params_with_files(blobs))
+        message = Message.new(with_bot_buttons(message_params_with_files(blobs)))
         # "Also send to #channel", only when replying
         message.also_in_channel = ActiveModel::Type::Boolean.new.cast(params.dig(:message, :also_in_channel)) || false
         result = ThreadReplyService.create(
@@ -572,6 +574,43 @@ module Api
         message_params.with_defaults(content: "")
       end
 
+      # A bot's buttons (Message#buttons) from the top-level "buttons", added
+      # to the message's attributes. Only bots post buttons: anyone else's
+      # are ignored.
+      def with_bot_buttons(attributes)
+        return attributes unless current_bot && params.key?(:buttons)
+
+        raw = params[:buttons]
+        raw = raw.to_unsafe_h if raw.respond_to?(:to_unsafe_h)
+        raw = raw.map { |button| button.respond_to?(:to_unsafe_h) ? button.to_unsafe_h : button } if raw.is_a?(Array)
+        attributes.to_h.merge("buttons" => raw)
+      end
+
+      # Buttons and no content. Not params.key?(:message): params wraps a JSON
+      # body's buttons, a Message attribute, in a message.
+      def buttons_only_edit?
+        return false unless current_bot && params.key?(:buttons)
+
+        !(params[:message].is_a?(ActionController::Parameters) && params[:message].key?(:content))
+      end
+
+      # Replaces (or with null or [] clears) a bot's buttons and leaves the
+      # text as it is, so the message isn't marked edited. Everyone sees the
+      # new buttons at once.
+      def update_buttons(message)
+        unless message.user_id == current_user.id && !message.app_message?
+          return render json: { errors: [ "You can only edit your own messages." ] }, status: :forbidden
+        end
+
+        message.assign_attributes(with_bot_buttons({}))
+        if message.save
+          ButtonClick.broadcast_update(message)
+          render json: { success: true, message: message_json(message) }
+        else
+          render json: { errors: message.errors.full_messages }, status: :unprocessable_entity
+        end
+      end
+
       def message_json(message)
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
       end
@@ -617,6 +656,7 @@ module Api
       def messages_json(messages)
         options = current_bot ? { thread_summaries: Message.thread_summaries(messages) } : thread_mute_options(messages)
         options = options.merge(forwarded_card_options(messages))
+        Message.preload_button_clicks(messages)
         messages.map { |m| MessagePresenter.present(m, organization: current_organization, **options) }
       end
 

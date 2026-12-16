@@ -163,6 +163,22 @@ export interface Message {
   link_preview?: LinkPreview | null;
   poll?: Poll | null;
   forwarded?: ForwardedMessage | null;
+  // Buttons a bot posted under its message, and who chose which
+  buttons?: MessageButton[] | null;
+  button_choices?: ButtonChoice[];
+}
+
+export interface MessageButton {
+  id: string;
+  label: string;
+  style: "primary" | "danger" | "default";
+}
+
+// One member's current choice, oldest first
+export interface ButtonChoice {
+  button_id: string;
+  user: { id: number; name: string };
+  clicked_at: string;
 }
 
 // The card of a forwarded message. The server only fills it in

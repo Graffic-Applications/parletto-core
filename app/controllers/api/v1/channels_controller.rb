@@ -155,6 +155,7 @@ module Api
           membership = current_user.ensure_membership_in(existing)
           messages = load_dm_messages(existing)
           forward_options = forwarded_card_options(messages)
+          Message.preload_button_clicks(messages)
 
           render json: {
             exists: true,

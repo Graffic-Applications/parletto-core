@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -88,6 +88,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
     t.index ["organization_id"], name: "index_bots_on_organization_id"
     t.index ["token_digest"], name: "index_bots_on_token_digest", unique: true
     t.index ["user_id"], name: "index_bots_on_user_id", unique: true
+  end
+
+  create_table "button_clicks", force: :cascade do |t|
+    t.integer "message_id", null: false
+    t.integer "user_id", null: false
+    t.string "button_id", null: false
+    t.datetime "clicked_at", null: false
+    t.index ["message_id", "user_id"], name: "index_button_clicks_on_message_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_button_clicks_on_user_id"
   end
 
   create_table "channel_bookmarks", force: :cascade do |t|
@@ -274,6 +283,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
     t.string "app_name"
     t.boolean "also_in_channel", default: false, null: false
     t.string "kind", default: "message", null: false
+    t.json "buttons"
     t.index ["channel_id", "created_at", "id"], name: "index_messages_on_channel_id_and_created_at_and_id"
     t.index ["channel_id", "import_ref"], name: "index_messages_on_channel_id_and_import_ref", unique: true, where: "import_ref IS NOT NULL"
     t.index ["channel_id"], name: "index_messages_on_channel_id"
@@ -628,6 +638,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
   add_foreign_key "bots", "organizations"
   add_foreign_key "bots", "users"
   add_foreign_key "bots", "users", column: "created_by_id"
+  add_foreign_key "button_clicks", "messages", on_delete: :cascade
+  add_foreign_key "button_clicks", "users", on_delete: :cascade
   add_foreign_key "channel_bookmarks", "channels"
   add_foreign_key "channel_bookmarks", "users", column: "created_by_id"
   add_foreign_key "channel_memberships", "channels"

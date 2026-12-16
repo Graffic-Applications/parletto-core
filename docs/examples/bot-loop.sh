@@ -2,6 +2,8 @@
 # A minimal Parletto bot: answers every @mention in a thread, and follows
 # edits, deletions and reactions in all its channels.
 # See docs/bots-api.md, "Quick start: an agent loop" and "Following your channels".
+# To ask for an approval with buttons instead of a ✅ reaction, post with
+# "buttons" and poll with clicks_after: see "Buttons" and "Clicks" there.
 #
 #   PARLETTO_URL=https://parletto.example.com \
 #   PARLETTO_BOT_TOKEN=pbot_... \
