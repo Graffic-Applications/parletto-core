@@ -31,15 +31,20 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     sidebar.find("a[href='#{organization_organization_channel_path(@organization, channel)}']")
   end
 
-  def unreads_link
-    sidebar.find("a[href='#{organization_organization_unreads_path(@organization)}']")
+  def unreads_link(**options)
+    sidebar.find("a[href='#{organization_organization_unreads_path(@organization)}']", **options)
+  end
+
+  # Waits for the count: the sidebar shows "Unreads" before its counts load
+  def assert_unreads_count(count)
+    assert unreads_link(text: /Unreads\s*#{count}/)
   end
 
   test "lists both channels, Mark as read clears one and its badge" do
     visit organization_organization_home_path(@organization)
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
-    assert_match(/Unreads\s*3/, unreads_link.text)
+    assert_unreads_count 3
 
     unreads_link.click
     assert_current_path organization_organization_unreads_path(@organization)
@@ -61,7 +66,7 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     within(channel_link(@channels[0])) { assert_no_selector "[data-sidebar-unread]" }
     within(channel_link(@channels[1])) { assert_selector "[data-sidebar-unread]", text: "south-room" }
     assert_no_match(/south-room\s*1/, channel_link(@channels[1]).text)
-    assert_match(/Unreads\s*1/, unreads_link.text)
+    assert_unreads_count 1
     assert_equal [ 0, 1 ], @channels.map { |c| c.channel_memberships.find_by(user: @user).unread_count }
 
     # A message opens with its message link
@@ -82,8 +87,8 @@ class UnreadsSystemTest < ApplicationSystemTestCase
 
     visit organization_organization_home_path(@organization)
     assert_selector "main", style: { transform: "none" }
-    assert_match(/north-room\s*1/, channel_link(channel).text)
-    assert_match(/Unreads\s*1/, unreads_link.text)
+    assert sidebar.find("a[href='#{organization_organization_channel_path(@organization, channel)}']", text: /north-room\s*1/)
+    assert_unreads_count 1
 
     unreads_link.click
     group = find("section[data-unreads-group='#{channel.id}']")
