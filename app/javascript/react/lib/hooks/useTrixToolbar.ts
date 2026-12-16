@@ -14,6 +14,7 @@ import {
   captureLinkInfo,
   showLinkPopover,
 } from "../utils/trixLinkPopover";
+import { setupFormatMenu } from "../utils/trixFormatMenu";
 import { attachAutoLinkListener } from "../utils/trixAutoLink";
 import { attachPasteListener } from "../utils/trixPasteHandler";
 
@@ -44,7 +45,11 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
     const editor = editorRef.current as HTMLElement | null;
     if (!editor) return;
 
+    let cancelled = false;
+    let teardownFormatMenu: (() => void) | null = null;
+
     const setupToolbar = () => {
+      if (cancelled) return;
       const toolbar = findToolbar(editor);
       if (!toolbar) return;
 
@@ -96,6 +101,10 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       removeUnwantedButtons(toolbar);
       placeAttachButtonAfterLink(toolbar);
       hideDefaultLinkDialog(toolbar);
+      // On a phone: bold to the lists behind one "Aa" button
+      if (typeof window.matchMedia === "function") {
+        teardownFormatMenu = setupFormatMenu(toolbar);
+      }
       if (sendButtonTemplateSelector) {
         injectSendButton(editor, toolbar, sendButtonTemplateSelector);
       }
@@ -108,21 +117,24 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       attachAutoLinkListener(editor);
     };
 
+    const onInit = () => {
+      setTimeout(setupToolbar, 50);
+    };
     const editorWithTrix = editor as unknown as { editor?: unknown };
     if (editorWithTrix && editorWithTrix.editor) {
       // Editor already initialized
-      setTimeout(setupToolbar, 50);
+      onInit();
     } else {
-      const onInit = () => {
-        setTimeout(setupToolbar, 50);
-      };
       editor.addEventListener("trix-initialize", onInit, { once: true });
-      return () => {
-        editor.removeEventListener("trix-initialize", onInit as EventListener);
-      };
     }
 
-    // No explicit cleanup for toolbar modifications; they are tied to the editor's lifecycle
+    // The other toolbar changes are tied to the editor's lifecycle; the
+    // format menu listens to the window and document, so it is undone
+    return () => {
+      cancelled = true;
+      editor.removeEventListener("trix-initialize", onInit as EventListener);
+      teardownFormatMenu?.();
+    };
   }, [editorRef, sendButtonTemplateSelector, withActionsSlot]);
 
   return { actionsSlot };

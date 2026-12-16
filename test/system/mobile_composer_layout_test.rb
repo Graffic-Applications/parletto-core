@@ -71,7 +71,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
       width < 768 ? emulate_phone(width) : cdp("Emulation.setDeviceMetricsOverride", width: width, height: 800, deviceScaleFactor: 1, mobile: false)
       visit organization_organization_channel_path(@organization, @channel)
       assert_text "Mobile root text"
-      assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+      assert_selector "form trix-toolbar .trix-button-row .trix-button", count: width < 640 ? 3 : 8
       assert_selector "form trix-toolbar [data-composer-actions] button[aria-label='Create poll']"
       assert_selector "main", style: { transform: "none" }
 
@@ -133,7 +133,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
       [ dm, group, @channel ].each do |channel|
         visit organization_organization_channel_path(@organization, channel)
         within("form:has(trix-editor[input='message_content_#{channel.id}'])") do
-          assert_selector "trix-toolbar .trix-button-row .trix-button", count: 8
+          assert_selector "trix-toolbar .trix-button-row .trix-button", count: 3
           assert_selector "button[aria-label='Create poll']"
           assert_selector "button[aria-label='Send message']"
         end
@@ -153,7 +153,90 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # The owner's phone showed a sliver of a scrollbar under the toolbar: eleven
+  # 44px buttons don't fit. Below 640px bold to the lists sit behind one "Aa"
+  # button (PCORE-643), so the row fits with nothing scrolled out of view, and
+  # the popover opens above it in full.
+  [ 360, 375, 390 ].each do |width|
+    test "the toolbar fits a #{width}px phone without scrolling and Aa opens the formatting buttons" do
+      emulate_phone(width)
+      visit organization_organization_channel_path(@organization, @channel)
+      assert_text "Mobile root text"
+      within("form:has(trix-editor[input='message_content_#{@channel.id}'])") do
+        assert_selector "trix-toolbar .trix-button-row .trix-button", count: 3
+        assert_selector "button[aria-label='Send message']"
+      end
+      assert_selector "main", style: { transform: "none" }
+
+      row = toolbar_row_layout
+      assert_equal row["clientWidth"], row["scrollWidth"], row.inspect
+      row["buttons"].each do |name, button|
+        assert button["tappable"], "#{name} is covered: #{row.inspect}"
+        assert_operator button["left"], :>=, 0, row.inspect
+        assert_operator button["right"], :<=, width, row.inspect
+      end
+
+      find("button[aria-label='Text formatting']").click
+      assert_selector "[role='group'][aria-label='Text formatting']"
+      menu = page.evaluate_script(<<~JS)
+        (function() {
+          const menu = document.querySelector("form trix-toolbar .trix-format-menu");
+          const toggle = document.querySelector("form button[aria-label='Text formatting']").getBoundingClientRect();
+          const r = menu.getBoundingClientRect();
+          return {
+            menu: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
+            toggleTop: toggle.top,
+            buttons: [...menu.querySelectorAll("button")].map((button) => {
+              const b = button.getBoundingClientRect();
+              const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+              return { title: button.title, width: Math.round(b.width), tappable: button.contains(hit) };
+            }),
+          };
+        })()
+      JS
+      assert_equal %w[Bold Italic Strikethrough Code Bullets Numbers], menu["buttons"].map { |button| button["title"] }
+      assert menu["buttons"].all? { |button| button["tappable"] && button["width"] == 44 }, menu.inspect
+      assert_operator menu["menu"]["bottom"], :<=, menu["toggleTop"], menu.inspect
+      assert_operator menu["menu"]["left"], :>=, 0, menu.inspect
+      assert_operator menu["menu"]["right"], :<=, width, menu.inspect
+
+      find(".trix-format-menu button[title='Bold']").click
+      find("trix-editor").send_keys("strong words")
+      assert_selector "trix-editor strong", text: "strong words"
+    end
+  end
+
+  test "the toolbar is unchanged at 1280px, with no Aa button" do
+    cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 800, deviceScaleFactor: 1, mobile: false)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Mobile root text"
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    assert_no_selector "button[aria-label='Text formatting']"
+    assert_no_selector ".trix-format-menu", visible: :all
+    titles = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll("form trix-toolbar .trix-button-row .trix-button")].map((button) => button.title)
+    JS
+    assert_equal %w[Bold Italic Strikethrough Link Attach\ Files Code Bullets Numbers], titles
+  end
+
   private
+
+  # The channel toolbar row's widths, and each control's box and whether a tap
+  # at its centre lands on it
+  def toolbar_row_layout
+    page.evaluate_script(<<~JS)
+      (function() {
+        const row = document.querySelector("form trix-toolbar .trix-button-row");
+        const buttons = {};
+        for (const button of row.querySelectorAll("button")) {
+          const r = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          buttons[button.getAttribute("aria-label") || button.title] = { left: r.left, right: r.right, tappable: button.contains(hit) };
+        }
+        return { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth, buttons: buttons };
+      })()
+    JS
+  end
 
   # The attach, poll and send buttons' boxes, and whether a tap at each centre
   # lands on it, with the toolbar row scrolled to `scroll`

@@ -35,9 +35,9 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     emulate_phone
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Tap root text"
-    # Wait for useTrixToolbar to strip the stock toolbar down to our 8 buttons
-    # and add the send button.
-    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    # Wait for useTrixToolbar to strip the stock toolbar down to Aa, link and
+    # attach (the formatting buttons go behind Aa) and add the send button.
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 3
     assert_selector "form button[aria-label='Send message']"
 
     assert_tap_targets(
