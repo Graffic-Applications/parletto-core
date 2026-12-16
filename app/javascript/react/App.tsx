@@ -32,8 +32,10 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <OrganizationProvider>
-            <NotificationsProvider>
+          {/* Outside the organizations: OrganizationProvider listens on
+              the notifications stream for organizations_changed */}
+          <NotificationsProvider>
+            <OrganizationProvider>
               <ThreadPanelProvider>
                 <KeyboardShortcutsProvider>
                   <AppToaster />
@@ -64,8 +66,8 @@ const App = () => {
                   </Routes>
                 </KeyboardShortcutsProvider>
               </ThreadPanelProvider>
-            </NotificationsProvider>
-          </OrganizationProvider>
+            </OrganizationProvider>
+          </NotificationsProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

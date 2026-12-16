@@ -23,6 +23,13 @@ class OrganizationMembership < ApplicationRecord
   # and deletes their sidebar sections there
   after_destroy { SidebarSection.where(user_id: user_id, organization_id: organization_id).destroy_all }
 
+  # Their open tabs and devices refetch the organizations switcher; deleting
+  # the organization destroys every membership, so it reaches all members
+  # (one after_commit: after_create_commit and after_destroy_commit naming
+  # the same method keep only the last)
+  after_commit :broadcast_organizations_changed, on: [ :create, :destroy ]
+  after_update_commit -> { broadcast_organizations_changed if saved_change_to_role? }
+
   scope :owners, -> { where(role: "owner") }
   scope :members, -> { where(role: "member") }
   scope :guests, -> { where(role: "guest") }
@@ -58,6 +65,10 @@ class OrganizationMembership < ApplicationRecord
   end
 
   private
+
+  def broadcast_organizations_changed
+    MembershipBroadcast.organizations_changed(user_id, organization_id: organization_id)
+  end
 
   def default_channels
     general_channel = organization.channels.find_by(name: "General")

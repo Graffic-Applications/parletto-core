@@ -38,6 +38,12 @@ class Organization < ApplicationRecord
   before_validation :generate_slug, on: :create
   before_save :track_welcome_message, if: :will_save_change_to_welcome_message?
   after_create :create_general_channel
+  after_update_commit :broadcast_organizations_changed, if: -> { saved_changes.keys.intersect?(SWITCHER_ATTRIBUTES) }
+
+  # What the organizations list (Api::V1::OrganizationsController#index)
+  # shows of it; the icon is an attachment, whose upload calls
+  # broadcast_organizations_changed itself
+  SWITCHER_ATTRIBUTES = %w[name description welcome_message require_two_factor join_messages_enabled].freeze
 
   scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
 
@@ -74,6 +80,11 @@ class Organization < ApplicationRecord
 
   def expired_invitations
     organization_invitations.where(accepted_at: nil).where("expires_at < ?", Time.current)
+  end
+
+  # Every member's open tabs and devices refetch the organizations switcher
+  def broadcast_organizations_changed
+    MembershipBroadcast.organizations_changed(organization_memberships.select(:user_id), organization_id: id)
   end
 
   private

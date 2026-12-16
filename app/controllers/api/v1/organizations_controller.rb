@@ -75,6 +75,8 @@ module Api
         result = service.upload
         # Never the file name or URL; there is no way to remove an icon yet
         AuditEvent.record!(organization: @organization, actor: current_user, action: "organization_icon_changed", metadata: { removed: false })
+        # Every member's switcher shows the new icon
+        @organization.broadcast_organizations_changed
 
         render json: { success: true, icon_url: result[:url] }
       rescue ActiveStorageUploadService::ValidationError => e

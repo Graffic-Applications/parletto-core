@@ -498,5 +498,12 @@ describe("NotificationsProvider", () => {
       expect(received).toEqual([{ type: "connected" }, { type: "reconnected" }]);
       invalidate.mockRestore();
     });
+
+    // OrganizationContext refetches the switcher on it (PCORE-651)
+    it("passes organizations_changed on to subscribers", () => {
+      const { received: receive } = create.mock.calls[0][1];
+      act(() => receive({ type: "organizations_changed", organization_id: 4 }));
+      expect(received).toEqual([{ type: "organizations_changed", organization_id: 4 }]);
+    });
   });
 });

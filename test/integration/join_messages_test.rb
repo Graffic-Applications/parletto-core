@@ -103,8 +103,9 @@ class JoinMessagesTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_empty join_lines
-    assert_equal [ [ @user.id, "members_changed" ] ],
-      deliveries.map { |user_id, payload| [ user_id, payload[:type] ] }
+    # Bo's own tabs and devices refetch their organizations (PCORE-651)
+    assert_equal [ [ @user.id, "members_changed" ], [ @bo.id, "organizations_changed" ] ].sort,
+      deliveries.map { |user_id, payload| [ user_id, payload[:type] ] }.sort
   end
 
   test "joining a public channel posts the line once" do
