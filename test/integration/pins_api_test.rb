@@ -212,6 +212,46 @@ class PinsApiTest < ActionDispatch::IntegrationTest
     assert_empty response.parsed_body["pins"]
   end
 
+  def pin_lines(channel = @channel)
+    channel.messages.where(kind: Message::SYSTEM_PIN_KIND)
+  end
+
+  test "pinning posts a system line in the pinner's name that everyone hears; unpinning and re-pinning a pinned message post none" do
+    message = send_message("Worth a pin")
+
+    broadcasts = capture_broadcasts { pin(message) }
+
+    line = pin_lines.sole
+    assert_equal "Pins Me pinned a message to this channel", line.plain_text
+    assert_equal @user, line.user
+    lines = broadcasts.select { |b| b[:payload][:type] == "system_message" }
+    assert_equal [ @user.id, @other.id ].sort, lines.map { |b| b[:user].id }.sort
+
+    pin(message)
+    unpin(message)
+    assert_equal 1, pin_lines.count
+  end
+
+  test "pinning in a DM says this conversation" do
+    dm = Channel.find_or_create_dm([ @user.id, @other.id ], @organization)
+    message = send_message("Our plan", channel: dm)
+
+    pin(message, channel: dm)
+
+    assert_response :success
+    assert_equal "Pins Me pinned a message to this conversation", pin_lines(dm).sole.plain_text
+  end
+
+  test "pinning posts no line when the organization turned channel activity lines off" do
+    @organization.update!(join_messages_enabled: false)
+
+    pin(send_message("Quiet pin"))
+
+    assert_response :success
+    assert_equal 1, Pin.count
+    assert_empty pin_lines
+  end
+
   test "destroying a message destroys its pin" do
     message = send_message("Destroyed")
     Pin.create!(message: message, channel: @channel, pinned_by: @user)

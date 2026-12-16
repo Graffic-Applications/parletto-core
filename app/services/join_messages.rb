@@ -7,7 +7,7 @@
 # Owners turn it off with the organization's join_messages_enabled. DMs,
 # archived channels and bots get none, nor does a Slack or JSON import.
 # The same toggle and rules cover the other channel events
-# (ChannelEventMessages: left, renamed, description, archived).
+# (ChannelEventMessages: left, renamed, description, archived, pinned).
 module JoinMessages
   module_function
 
@@ -21,9 +21,10 @@ module JoinMessages
   # Posts one system line of +kind+ in +channel+ in +user+'s name, or none
   # (nil) where lines aren't posted. Shared with ChannelEventMessages, so
   # each kind gets the same broadcast and rules. An archived channel takes
-  # one only when +archived+ says the line is about archiving it.
-  def post_line(user:, channel:, kind:, text:, archived: false)
-    return if user.bot? || !postable_in?(channel, archived: archived)
+  # one only when +archived+ says the line is about archiving it, and a DM
+  # only when +in_dm+ allows it (the pin line).
+  def post_line(user:, channel:, kind:, text:, archived: false, in_dm: false)
+    return if user.bot? || !postable_in?(channel, archived: archived, in_dm: in_dm)
 
     message = channel.messages.create(user: user, kind: kind, content: ERB::Util.html_escape(text))
     return unless message.persisted?
@@ -46,8 +47,8 @@ module JoinMessages
     "#{user.name} joined ##{channel.name}"
   end
 
-  def postable_in?(channel, archived: false)
-    !channel.dm? && (archived || !channel.archived?) && !channel.deleted? && channel.organization.join_messages_enabled?
+  def postable_in?(channel, archived: false, in_dm: false)
+    (in_dm || !channel.dm?) &&(archived || !channel.archived?) && !channel.deleted? && channel.organization.join_messages_enabled?
   end
 
   # The Members page, owners only, refetches its list

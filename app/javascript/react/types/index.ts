@@ -121,13 +121,14 @@ export type MessageKind =
   | "system_description"
   | "system_archive"
   | "system_unarchive"
-  | "system_remove";
+  | "system_remove"
+  | "system_pin";
 
 export interface Message {
   id: number;
   // "system_join" for the "Bo joined #General" line posted when someone
   // joins a channel, and the other system_ kinds for leaving, being removed, renaming,
-  // the description and archiving (isSystemMessage)
+  // the description, archiving and pinning (isSystemMessage)
   kind?: MessageKind;
   content: string;
   // Null for a message posted by an incoming webhook
