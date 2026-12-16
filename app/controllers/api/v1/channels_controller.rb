@@ -791,6 +791,8 @@ module Api
           channel.users.load if channel.users.loaded? == false
           others = channel.users.reject { |u| u.id == current_user.id }
           others = channel.dm_others(current_user).to_a if others.empty?
+          # Parletto's welcome DM: no composer
+          json[:system_dm] = channel.system_dm?
           json[:members] = others.sort_by(&:name).map do |user|
             member = { id: user.id, name: user.name, bot: user.bot? }
             member[:email] = user.email if show_member_emails?

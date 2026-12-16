@@ -86,6 +86,7 @@ class UsersController < ApplicationController
     organization = Organization.new(params.require(:organization).permit(:name))
 
     if FirstRun.set_up(@user, organization)
+      WelcomeMessages.post_organization_created(user: @user, organization: organization)
       start_new_session_for @user
       remember_current_organization(organization)
       # Deep links opened before setup belong to no one yet

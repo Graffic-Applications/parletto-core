@@ -259,6 +259,10 @@ module MessagesHelper
       next if href.blank?
       next if href.start_with?("#")
       next if href.downcase.start_with?("javascript:")
+      # A page of the app, as Parletto's welcome DM links (WelcomeCopy),
+      # opens in place: a new tab in the phone app would be a browser
+      # without the session
+      next if href.start_with?("/") && !href.start_with?("//")
 
       a["target"] = "_blank"
 

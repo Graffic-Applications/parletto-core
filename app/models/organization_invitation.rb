@@ -68,6 +68,7 @@ class OrganizationInvitation < ApplicationRecord
     end
     # "Bo joined #General" in each channel they came into
     JoinMessages.post_organization_join(user: user, organization: organization)
+    WelcomeMessages.post_member_joined(user: user, organization: organization)
 
     true
   end

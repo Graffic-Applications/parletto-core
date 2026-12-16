@@ -107,6 +107,7 @@ class Onboarding::OrganizationsController < ApplicationController
     if @organization.save
       # Make the creator an owner
       @organization.organization_memberships.create!(user: current_user, role: "owner")
+      WelcomeMessages.post_organization_created(user: current_user, organization: @organization)
 
       # Set as current organization
       remember_current_organization(@organization)
