@@ -1,6 +1,7 @@
 /**
  * Notification schedule in Settings → Notifications: Every day,
- * Weekdays or Custom days, from–to in the user's time zone, overnight
+ * Weekdays or Custom days (each with its own hours), from–to in the user's
+ * time zone, overnight
  * windows, the form held back until a time zone is set, and a pause the
  * schedule makes shown without Resume.
  */
@@ -79,7 +80,9 @@ const button = (text: string) =>
   ) as HTMLButtonElement;
 
 const day = (label: string) =>
-  section().querySelector(`button[aria-label='${label}']`) as HTMLButtonElement;
+  section().querySelector(
+    `input[type='checkbox'][aria-label='${label}']`
+  ) as HTMLInputElement;
 
 // React tracks the value, so set it the way the browser does
 const setValue = async (element: HTMLInputElement | HTMLSelectElement, value: string) => {
@@ -150,7 +153,9 @@ it("starts on every day, all day, and saves weekdays 09:00–18:00", async () =>
     notification_schedule_days: 31,
     notification_schedule_start_minute: 540,
     notification_schedule_end_minute: 1080,
+    notification_schedule_hours: [],
   });
+  expect(input("notification_schedule_start").step).toBe("900");
   expect(select().value).toBe("weekdays");
   expect(button("Save schedule").disabled).toBe(true);
 });
@@ -162,15 +167,15 @@ it("picks custom days, and needs at least one", async () => {
   await render();
 
   await setValue(select(), "custom");
-  expect(day("Monday").getAttribute("aria-pressed")).toBe("true");
-  expect(day("Saturday").getAttribute("aria-pressed")).toBe("false");
+  expect(day("Monday").checked).toBe(true);
+  expect(day("Saturday").checked).toBe(false);
 
   await click(day("Saturday"));
   for (const name of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
     await click(day(name));
   }
   // Saturday only
-  expect(day("Saturday").getAttribute("aria-pressed")).toBe("true");
+  expect(day("Saturday").checked).toBe(true);
   update.mockResolvedValue({ success: true, user: { ...me, notification_schedule_days: 32 } });
   await click(button("Save schedule"));
   expect(update).toHaveBeenCalledWith(
@@ -179,6 +184,80 @@ it("picks custom days, and needs at least one", async () => {
 
   await click(day("Saturday"));
   expect(section().textContent).toContain("Choose at least one day.");
+  expect(button("Save schedule").disabled).toBe(true);
+});
+
+it("Custom gives each day its own hours, and loads them back", async () => {
+  current.mockResolvedValue({
+    user: {
+      ...me,
+      notification_schedule_days: 31,
+      notification_schedule_start_minute: 540,
+      notification_schedule_end_minute: 1080,
+    },
+  });
+  await render();
+
+  await setValue(select(), "custom");
+  // Every row starts at the form's hours; days off can't be edited
+  expect(input("notification_schedule_start_4").value).toBe("09:00");
+  expect(input("notification_schedule_end_4").value).toBe("18:00");
+  expect(input("notification_schedule_start_5").disabled).toBe(true);
+  expect(input("notification_schedule_start")).toBeNull();
+  expect(input("notification_schedule_start_4").step).toBe("900");
+  // Same windows as saved, nothing to save yet
+  expect(button("Save schedule").disabled).toBe(true);
+
+  // Friday until 13:00; Sunday overnight 22:00–06:00
+  await setValue(input("notification_schedule_end_4"), "13:00");
+  await click(day("Sunday"));
+  await setValue(input("notification_schedule_start_6"), "22:00");
+  await setValue(input("notification_schedule_end_6"), "06:00");
+  expect(
+    section().querySelector("[data-schedule-day='6']")?.textContent
+  ).toContain("(next day)");
+
+  const hours = [
+    { day: 0, start_minute: 540, end_minute: 1080 },
+    { day: 1, start_minute: 540, end_minute: 1080 },
+    { day: 2, start_minute: 540, end_minute: 1080 },
+    { day: 3, start_minute: 540, end_minute: 1080 },
+    { day: 4, start_minute: 540, end_minute: 780 },
+    { day: 6, start_minute: 1320, end_minute: 360 },
+  ];
+  const saved = {
+    ...me,
+    notification_schedule_days: 0b1011111,
+    notification_schedule_start_minute: 540,
+    notification_schedule_end_minute: 1080,
+    notification_schedule_hours: hours,
+  };
+  update.mockResolvedValue({ success: true, user: saved });
+  await click(button("Save schedule"));
+  expect(update).toHaveBeenCalledWith({
+    notification_schedule_days: 0b1011111,
+    notification_schedule_start_minute: 540,
+    notification_schedule_end_minute: 1080,
+    notification_schedule_hours: hours,
+  });
+  expect(button("Save schedule").disabled).toBe(true);
+  expect(hasNotificationSchedule(saved)).toBe(true);
+
+  // A fresh load opens on Custom with the saved rows
+  act(() => root.unmount());
+  root = createRoot(container);
+  current.mockResolvedValue({ user: saved });
+  await render();
+  expect(select().value).toBe("custom");
+  expect(input("notification_schedule_end_4").value).toBe("13:00");
+  expect(input("notification_schedule_start_6").value).toBe("22:00");
+  expect(day("Saturday").checked).toBe(false);
+
+  // An empty day is refused, naming it
+  await setValue(input("notification_schedule_end_6"), "22:00");
+  expect(section().textContent).toContain(
+    "The start and end times for Sunday can't be the same."
+  );
   expect(button("Save schedule").disabled).toBe(true);
 });
 
