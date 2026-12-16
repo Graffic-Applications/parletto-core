@@ -107,6 +107,18 @@ class BotMessageButtonsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "buttons come with files in a multipart post" do
+    post "/api/v1/channels/#{@channel.id}/messages",
+      params: { message: { content: "Logs attached" }, files: [ fixture_file_upload("avatar.png", "image/png") ],
+        buttons: [ { id: "approve", label: "Approve", style: "primary" } ] },
+      headers: auth.merge("Accept" => "application/json")
+
+    assert_response :success
+    message = Message.find(response.parsed_body.dig("message", "id"))
+    assert_equal [ { "id" => "approve", "label" => "Approve", "style" => "primary" } ], message.buttons
+    assert message.has_attachments?
+  end
+
   test "an empty list is no buttons" do
     assert_nil bot_message([]).buttons
   end
@@ -202,7 +214,7 @@ class BotMessageButtonsTest < ActionDispatch::IntegrationTest
 
     # Buttons only: not marked edited, and everyone hears of it
     broadcasts = capture_broadcasts do
-      put "/api/v1/channels/#{@channel.id}/messages/#{message.id}", params: { buttons: [ { id: "done", label: "Done" } ] },
+      patch "/api/v1/channels/#{@channel.id}/messages/#{message.id}", params: { buttons: [ { id: "done", label: "Done" } ] },
         headers: auth, as: :json
     end
     assert_response :success

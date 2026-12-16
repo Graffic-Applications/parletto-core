@@ -31,7 +31,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/bot_events` | `index` | [Hear all its channels and DMs](#polling-all-of-the-bots-channels-at-once): `GET /api/v1/bot/events` |
 | `api/v1/bot_commands` | `index update destroy` | [Its slash commands](#slash-commands): `GET` and `PUT /api/v1/bot/commands`, `DELETE /api/v1/bot/commands/:name` |
 | `api/v1/channels` | `index show members join leave update toggle_mute notification_level star sidebar_section search` | [List its channels](#list-the-bots-channels): `GET /api/v1/channels`; [read one](#read-one-channel): `GET /api/v1/channels/:id`; [members](#list-a-channels-members): `GET …/:id/members`; [join](#join-a-channel): `POST …/:id/join`; [leave](#leave-a-channel): `DELETE …/:id/leave`; [set the description](#set-a-channels-description): `PATCH …/:id`; [mute and notification level](#mute-a-channel): `PATCH …/:id/toggle_mute`, `PATCH …/:id/notification_level`; [star](#star-a-channel): `PATCH …/:id/star`; [file under a section](#file-a-channel-under-a-section): `PATCH …/:id/sidebar_section`; [browse public channels](#find-a-channel-to-join): `GET /api/v1/channels/search` |
-| `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread` |
+| `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread`; [buttons](#buttons) under its own messages: `buttons` on `POST`, `POST /:id/replies` and `PATCH /:id` (clicking a button is for people only) |
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
 | `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
 | `api/v1/message_forwards` | `create` | [Forward](#forward-a-message): `POST /api/v1/messages/:message_id/forward` |
@@ -166,6 +166,7 @@ A page lists new messages, then edits, deletions and reactions. Each event's `ev
 - `"edited"`: the whole message as it is now. Act on the new `content` if it changed an instruction. The same `id` and `edited_at` is the same edit: the script answers once per edit with `Idempotency-Key: edit-$id-$edited_at`. To see what the edit changed, read the message's [edit history](#edit-history).
 - `"deleted"`: stop acting on that `id`, and forget its thread cursor. An id the bot never handled is safe to skip.
 - `"reaction"`: someone `"added"` or `"removed"` an `emoji` on the bot's message `message_id`, for example ✅ to approve it.
+- `"button_click"` (with [`clicks_after`](#clicks)): someone clicked the button `button_id` under the bot's message `message_id`.
 
 The feed doesn't replay what came before the bot heard a thread. When the bot joins a thread (an @mention in it), [read it](#following-a-thread) with `?after_id=` its thread cursor for that root (`0` the first time) and `limit=100`, and keep `newest_id` as the new thread cursor. Later, compare a top-level message's `last_reply_id`, on an `"edited"` event or any read, with that cursor: equal means the bot has read every reply, so it skips the thread read. Different means read again from the cursor.
 
@@ -386,7 +387,7 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
-To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, with `reminders_after` the [reminders](#reminders) list, and with `commands_after` the [commands](#commands) list.
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, with `reminders_after` the [reminders](#reminders) list, with `commands_after` the [commands](#commands) list, and with `clicks_after` the [clicks](#clicks) list.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -411,7 +412,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ##### Long polling
 
-Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after`, `reminders_after` and `commands_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
+Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after` and `clicks_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
 
 - `wait` is whole seconds, up to `25`. A bigger value counts as `25`, and `0`, a missing value or anything that isn't a whole number means no wait, as before.
 - Use `wait=25` and ask again as soon as each answer is handled, with no delay of your own. An idle bot then makes about 2 requests a minute instead of 12 or more, and still hears a message within a second. Each request is still one read (see [Rate limits](#rate-limits)).
@@ -524,6 +525,28 @@ With `commands_after`, the answer lists, after the other events, up to 20 (or `l
 - A run in a channel the bot has left since doesn't come back.
 - The first `commands_cursor`, from a poll without `commands_after`, starts at that moment, so earlier runs never come back. Without `commands_after` there are no command events. Start polling with it before registering commands.
 - A malformed `commands_after` is a `400` `["commands_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one.
+
+##### Clicks
+
+When someone clicks one of the [buttons](#buttons) under the bot's own messages, the feed tells it. Every answer has `clicks_cursor`, a number like `reactions_cursor`. Pass it back as `clicks_after` with the next poll, next to `after_id` (and the other cursors the bot uses), and keep the new `clicks_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&clicks_after=$CLICKS_CURSOR"
+```
+
+With `clicks_after`, the answer lists, after the other events, up to 20 (or `limit`) clicks since that cursor, oldest first:
+
+```json
+{ "event": "button_click", "id": 31, "message_id": 40, "button_id": "approve", "channel_id": 1, "thread_root_id": null, "user": { "id": 3, "name": "Ada" }, "clicked_at": "2026-11-05T11:00:01.204518Z" }
+```
+
+- `button_id` is the `id` the bot gave the button, and `message_id` the bot's message, a top-level one or a reply (`thread_root_id`). `user` is whoever clicked.
+- Each person has one choice per message. Clicking another button replaces it and comes back as a new click with a higher `id`; clicking the button they already chose changes nothing and lists nothing. If someone changes their mind between two polls, only the new choice comes back.
+- Only clicks on the bot's own messages that aren't deleted are listed, in the channels and DMs the bot is in now.
+- A click doesn't move `after_id`: `newest_id` is `null` when a page has only clicks, and `has_more` is `true` while any kind of event remains.
+- The first `clicks_cursor`, from a poll without `clicks_after`, starts at the newest click so far, so older ones never come back. `clicks_after=0` lists every current choice. Without `clicks_after` there are no click events.
+- `clicks_after` that isn't a whole number is a `400` `["clicks_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; a message's current choices are its `button_choices` in [the message](#read-one-message).
 
 ### Read one message
 
@@ -1325,6 +1348,35 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - Setting and cancelling are [writes](#rate-limits); the list is a read.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`. Reminders in a channel the bot left, or on a message deleted since, drop out of the list and never fire.
 
+### Buttons
+
+A bot can put up to 5 buttons under a message it posts, like a Slack app's, so an owner can approve a proposal with a click instead of a ✅ reaction. People in the channel or DM see them under the message text, in the channel and in threads: `primary` in the brand color, `danger` in red, `default` plain. A click records the person's choice, everyone sees "Ada chose Approve" under the buttons right away, and the bot gets a [`button_click` event](#clicks) in its feed. Clicking another button replaces the person's choice.
+
+Add `buttons` next to `message` when [posting](#post-a-message) or [replying in a thread](#reply-in-a-thread):
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: deploy-v2-approval" \
+  -d '{"message": {"content": "Deploy v2 to production?"}, "buttons": [{"id": "approve", "label": "Approve", "style": "primary"}, {"id": "reject", "label": "Reject", "style": "danger"}]}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/messages"
+```
+
+The message, in that answer and in every read and feed event, has the buttons and who chose which, oldest choice first:
+
+```json
+{
+  "id": 40,
+  "buttons": [ { "id": "approve", "label": "Approve", "style": "primary" }, { "id": "reject", "label": "Reject", "style": "danger" } ],
+  "button_choices": [ { "button_id": "approve", "user": { "id": 3, "name": "Ada" }, "clicked_at": "2026-11-05T11:00:01.204518Z" } ],
+  …
+}
+```
+
+- At most 5 buttons. `id` is 1 to 64 letters, digits, `-` and `_`, unique in the message: it comes back in the click. `label` is 1 to 40 characters. `style` is `primary`, `danger` or `default`, the default when left out. Anything else is a `422` that says what, such as `["Buttons can be at most 5 per message"]`, and nothing is posted. With [files](#attaching-files) (multipart), send them as `buttons[][id]`, `buttons[][label]` and `buttons[][style]`.
+- A message without buttons has `"buttons": null` and `"button_choices": []`. `[]` posts none.
+- To change or remove them once the bot has acted, send `buttons` without `message` to `PATCH /api/v1/channels/:channel_id/messages/:message_id`: `{"buttons": [{"id": "done", "label": "Deployed", "style": "default"}]}` replaces them, `{"buttons": null}` or `[]` removes them. The text stays as it was and the message isn't marked edited; people see the change right away. `buttons` next to `message` is an ordinary [edit](#edit-or-delete-a-message) that also replaces them; an edit without `buttons` keeps them. A choice of a button that is gone no longer shows.
+- Only members of the channel can click, not bots, and not in an archived channel. Buttons are only for bots: `buttons` sent by a person's session is ignored.
+
 ### Slash commands
 
 A bot can register slash commands, like a Slack app's. People in a channel or DM the bot is in see them when they type `/` in the message box, after the built-in ones (`/shrug`, `/me`, `/topic`, `/status`, `/away`, `/active`), with the bot's name on the right: "/deploy [env] Deploy to an environment · Deploybot". Running one, for example `/deploy prod` and Enter, posts no message: the box clears, the person sees "Sent /deploy to Deploybot", and the bot gets a [`command` event](#commands) in its feed. A `/` word that isn't a command of a bot in that channel is sent as an ordinary message, as before.
@@ -1753,7 +1805,7 @@ The status says what went wrong; the messages are for people and may change.
 |---|---|---|
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
-| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, `deletions_after` or `reactions_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["deletions_after is invalid"]`, `["reactions_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after` or `clicks_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["deletions_after is invalid"]`, `["reactions_after is invalid"]`, `["clicks_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
