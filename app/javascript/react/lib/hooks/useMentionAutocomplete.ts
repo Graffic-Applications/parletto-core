@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { organizationHeaders } from "../utils/tabOrganization";
 
@@ -40,6 +41,43 @@ export const userGroupSuggestion = (group: UserGroupJson): Member => ({
 
 export const USER_GROUPS_URL = "/api/v1/user_groups";
 
+/** Shared by every list of user groups; user_groups_changed refetches it */
+export const USER_GROUPS_QUERY_KEY = ["userGroups"];
+
+/** A list older than this is refetched when "@" opens it */
+export const MENTION_LIST_MAX_AGE_MS = 60_000;
+
+/**
+ * Under the channel's ["channelMembers", channelId], so whatever refetches
+ * its Members list (a push, Add people) refetches the suggestions too. A
+ * list of no channel (the new-DM composer) is the organization's members.
+ */
+export const mentionMembersQueryKey = (
+  membersUrl: string,
+  channelId?: number
+) =>
+  channelId
+    ? ["channelMembers", channelId, "mention", membersUrl]
+    : ["mentionMembers", membersUrl];
+
+const NO_SUGGESTIONS: Member[] = [];
+
+const fetchMentionList = async <T>(url: string): Promise<T> => {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json", ...organizationHeaders() },
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to load ${url}, status: ${response.status}`);
+  }
+  return response.json();
+};
+
+const groupSuggestions = (data: { user_groups?: UserGroupJson[] }) =>
+  Array.isArray(data?.user_groups)
+    ? data.user_groups.map(userGroupSuggestion)
+    : NO_SUGGESTIONS;
+
 /**
  * @channel and @here, offered above the members in channels (not DMs). Their
  * negative ids keep them apart from members in option ids.
@@ -63,6 +101,8 @@ export const MENTION_KEYWORDS: Member[] = [
 
 interface UseMentionAutocompleteOptions {
   membersUrl: string;
+  /** The channel the members are of, when there is one */
+  channelId?: number;
   editorRef: React.RefObject<HTMLElement | null>;
   enabled?: boolean;
   /** Offer @channel, @here and the user groups above the members */
@@ -86,13 +126,12 @@ export const useMentionAutocomplete = (
 ): UseMentionAutocompleteReturn => {
   const {
     membersUrl,
+    channelId,
     editorRef,
     enabled = true,
     offerKeywords = false,
   } = options;
 
-  const [members, setMembers] = useState<Member[]>([]);
-  const [groups, setGroups] = useState<Member[]>([]);
   const [filteredMembers, setFilteredMembers] = useState<Member[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
@@ -109,60 +148,45 @@ export const useMentionAutocomplete = (
     useRef<(e: KeyboardEvent) => void | undefined>(undefined);
   const handleBlurRef = useRef<() => void | undefined>(undefined);
 
-  // Load members
+  // The members, shared by the composers of the channel. A
+  // channel_members_changed or organization_members_changed push, Add
+  // people and coming back to the app refetch them (NotificationsContext,
+  // MemberListsRefresher), so someone who just joined can be mentioned
+  // without a reload (PCORE-652)
+  const membersQuery = useQuery({
+    queryKey: mentionMembersQueryKey(membersUrl, channelId),
+    queryFn: () => fetchMentionList<Member[]>(membersUrl),
+    enabled: enabled && !!membersUrl,
+  });
+  const members = membersQuery.data ?? NO_SUGGESTIONS;
+
+  // The organization's user groups, offered with the keywords
+  const groupsQuery = useQuery({
+    queryKey: USER_GROUPS_QUERY_KEY,
+    queryFn: () => fetchMentionList<{ user_groups?: UserGroupJson[] }>(USER_GROUPS_URL),
+    select: groupSuggestions,
+    enabled: enabled && offerKeywords,
+  });
+  const groups = groupsQuery.data ?? NO_SUGGESTIONS;
+
+  // A safety net for a push that never came: opening the list on data older
+  // than a minute refetches it. The list shows what it has meanwhile and
+  // takes in the new members when they arrive (the effect below).
+  const refetchMembers = membersQuery.refetch;
+  const membersUpdatedAt = membersQuery.dataUpdatedAt;
+  const refetchGroups = groupsQuery.refetch;
+  const groupsUpdatedAt = groupsQuery.dataUpdatedAt;
   useEffect(() => {
-    if (!enabled || !membersUrl) return;
-
-    const loadMembers = async () => {
-      try {
-        const response = await fetch(membersUrl, {
-          headers: {
-            Accept: "application/json",
-            ...organizationHeaders(),
-          },
-          credentials: "same-origin",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setMembers(data);
-        } else {
-          console.error("Failed to load members, status:", response.status);
-        }
-      } catch (error) {
-        console.error("Failed to load members:", error);
-      }
-    };
-
-    loadMembers();
-  }, [membersUrl, enabled]);
-
-  // Load the organization's user groups, offered with the keywords
-  useEffect(() => {
-    if (!enabled || !offerKeywords) return;
-
-    let cancelled = false;
-    const loadGroups = async () => {
-      try {
-        const response = await fetch(USER_GROUPS_URL, {
-          headers: { Accept: "application/json", ...organizationHeaders() },
-          credentials: "same-origin",
-        });
-        if (!response.ok) return;
-        const data = await response.json();
-        const list: UserGroupJson[] = Array.isArray(data?.user_groups)
-          ? data.user_groups
-          : [];
-        if (!cancelled) setGroups(list.map(userGroupSuggestion));
-      } catch (error) {
-        console.error("Failed to load user groups:", error);
-      }
-    };
-
-    loadGroups();
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, offerKeywords]);
+    if (!isOpen) return;
+    const now = Date.now();
+    if (enabled && membersUrl && now - membersUpdatedAt > MENTION_LIST_MAX_AGE_MS) {
+      refetchMembers();
+    }
+    if (enabled && offerKeywords && now - groupsUpdatedAt > MENTION_LIST_MAX_AGE_MS) {
+      refetchGroups();
+    }
+    // Only on opening: the timestamps change when the refetch lands
+  }, [isOpen]);
 
   const calculatePosition = useCallback(() => {
     const editor = editorRef.current;
