@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - `bin/upgrade-test all` now also rehearses upgrading from v0.1.15 and v0.1.16, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
+- Dependencies: Puma 8.2.0, Bootsnap 1.27.0, ERB 6.1.0, psych 5.5.4, date 3.7.1, Trix 2.1.21, Radix Dialog 1.3.4, lucide-react 1.91.0, TanStack Query 5.108.7 and Vite 8.4.2; in development and CI only, selenium-webdriver 4.55.0, debug 1.11.2, reline 0.8.0 and ruby/setup-ruby 1.349.0. No migration. ([#708](https://github.com/Graffic-Applications/parletto-core/pull/708))
 
 ## [0.1.16] - 2026-12-17
 
