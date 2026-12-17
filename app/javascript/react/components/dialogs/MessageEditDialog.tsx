@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
+  waitForEditorSync,
 } from "@/lib/utils/messageSubmission";
 import { messagesService } from "@/lib/services/messages";
 import { handleApiError } from "../../lib/utils/errorHandling";
@@ -43,6 +44,8 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
     e.stopPropagation();
 
     const form = e.currentTarget;
+    // The last keystrokes reach Trix's hidden input on the next frame
+    await waitForEditorSync();
     const trixEditor = containerRef.current?.querySelector("trix-editor");
     const { content, formData, isBlank, hasPendingUploads } =
       buildTrimmedSubmission({

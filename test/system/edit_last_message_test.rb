@@ -54,6 +54,24 @@ class EditLastMessageTest < ApplicationSystemTestCase
     assert_text "(edited)"
   end
 
+  # The dialog waits for Trix to sync its hidden input before reading it
+  test "Save right after typing keeps the last keystrokes" do
+    mine = Message.create!(user: @user, channel: @channel, content: "<div>Draft</div>")
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    choose_message_action(find("#messages [data-message-id='#{mine.id}']"), "Edit message")
+    within("[role='dialog']") { assert_selector EDIT_EDITOR, text: "Draft" }
+    assert_caret_at_end
+    within("[role='dialog']") do
+      type_and_click_at_once(find(EDIT_EDITOR), " done", find_button("Save"))
+    end
+
+    assert_no_selector "[role='dialog']"
+    within("#messages") { assert_text "Draft done" }
+    assert_includes mine.reload.content.to_s, "Draft done"
+  end
+
   private
 
   # The edit dialog opens with the message text and the caret after it, so

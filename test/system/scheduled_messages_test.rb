@@ -72,6 +72,24 @@ class ScheduledMessagesSystemTest < ApplicationSystemTestCase
     assert_equal 0, @channel.messages.count
   end
 
+  # The edit form waits for Trix to sync its hidden input before reading it
+  test "Save right after typing in the scheduled edit form keeps the last keystrokes" do
+    scheduled = ScheduledMessage.create!(user: @user, channel: @channel,
+                                         content: "<div>Standup notes</div>", send_at: 2.hours.from_now)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    click_button "1 scheduled message"
+    within("[role='dialog']") do
+      click_button "Edit"
+      # Focused by itself with the caret after the text
+      editor = find("trix-editor[aria-label='Edit scheduled message']:focus", text: "Standup notes")
+      type_and_click_at_once(editor, " v2", find_button("Save"))
+      assert_selector "li", text: "Standup notes v2"
+    end
+    assert_includes scheduled.reload.content.to_s, "Standup notes v2"
+  end
+
   # On a phone the send button turns into Schedule while a time is set, and
   # the "Scheduled for" toast shows at the top, clear of the composer, and
   # goes on one tap

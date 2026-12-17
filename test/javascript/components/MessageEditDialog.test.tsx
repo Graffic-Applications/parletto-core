@@ -81,8 +81,26 @@ describe("MessageEditDialog", () => {
     )!;
     await act(async () => {
       save.click();
+      // Save reads the content after the editor's next frame
+      await new Promise((r) => setTimeout(r, 50));
     });
   };
+
+  it("saves the last keystroke when Save follows it at once", async () => {
+    update.mockResolvedValue({ success: true, message });
+    // Like Trix, the hidden input catches up on the next animation frame
+    setEditorContent("New text", "<div>New tex</div>");
+    const input = document.querySelector(
+      'input[name="message[content]"]'
+    ) as HTMLInputElement;
+    requestAnimationFrame(() => {
+      input.value = "<div>New text</div>";
+    });
+
+    await clickSave();
+
+    expect(update).toHaveBeenCalledWith(1, 2, { content: "<div>New text</div>" });
+  });
 
   it("PATCHes the new content through messagesService.update on Save", async () => {
     const updated = { ...message, content: "<div>New text</div>" };
