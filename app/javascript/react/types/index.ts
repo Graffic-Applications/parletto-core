@@ -167,6 +167,9 @@ export interface Message {
   deleted?: boolean;
   deleted_at?: string;
   link_preview?: LinkPreview | null;
+  // Its first link when that is a link to a message: only the link, each
+  // viewer fetches the card (MessageUnfurl) under their own access
+  message_unfurl_url?: string | null;
   poll?: Poll | null;
   forwarded?: ForwardedMessage | null;
   // Buttons a bot posted under its message, and who chose which
@@ -200,6 +203,22 @@ export type ForwardedMessage =
       created_at: string;
       excerpt: string;
       user: { id: number; name: string };
+    };
+
+// The card of a link to a message, for the viewer: GET .../unfurl answers
+// it only when they can read the message's channel, and a 404 otherwise
+export type MessageUnfurl =
+  | { id: number; channel_id: number; thread_root_id: number | null; deleted: true }
+  | {
+      id: number;
+      channel_id: number;
+      thread_root_id: number | null;
+      deleted: false;
+      channel: { id: number; name: string; kind: string };
+      created_at: string;
+      excerpt: string;
+      file_count: number;
+      user: { id: number | null; name: string; photo_url: string | null };
     };
 
 // A message pinned in its channel

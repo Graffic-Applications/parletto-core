@@ -144,7 +144,11 @@ export const useNotificationHandlers = <T extends Message>({
         setMessages((prev) => {
           return prev.map((message) => {
             if (message.id === data.message_id) {
-              return { ...message, link_preview: data.link_preview ?? null };
+              return {
+                ...message,
+                link_preview: data.link_preview ?? null,
+                message_unfurl_url: data.message_unfurl_url ?? null,
+              };
             }
             return message;
           });

@@ -70,6 +70,8 @@ export interface NotificationData {
     users: Array<{ id: number; name: string }>;
   }>;
   link_preview?: LinkPreview | null;
+  // Only the link of a message unfurl, never the linked message
+  message_unfurl_url?: string | null;
   // The recipient's notification level for the channel
   notification_level?: NotificationLevel;
   [key: string]: unknown;

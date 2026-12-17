@@ -1,5 +1,10 @@
 import api from "../api";
-import { Message, MessagesResponse, ThreadResponse } from "../../types";
+import {
+  Message,
+  MessagesResponse,
+  MessageUnfurl,
+  ThreadResponse,
+} from "../../types";
 
 export const messagesService = {
   index: (channelId: number, beforeId?: number) =>
@@ -112,6 +117,13 @@ export const messagesService = {
   removeLinkPreview: (channelId: number, messageId: number) =>
     api.delete<{ success: true; message: Message }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/link_preview`
+    ),
+
+  // The card of a link to this message, for the current user; 404 when
+  // they can't read its channel
+  unfurl: (channelId: number, messageId: number) =>
+    api.get<{ success: true; unfurl: MessageUnfurl }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/unfurl`
     ),
 
   markRead: (channelId: number, messageId: number) =>
