@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
+
 ## [0.1.14] - 2026-12-16
 
 Unsent drafts follow you to your other devices, and a link to another message shows that message quoted under it, checked for each viewer. Upgrading from v0.1.13 runs 1 migration, which adds a `drafts` table; back up first and see [UPGRADING.md](UPGRADING.md#v0113--v0114).
