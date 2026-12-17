@@ -1,9 +1,10 @@
 require "application_system_test_case"
 
-# A photo shared from another app (the PWA's share target POSTs to /share)
-# opens "Share to…"; picking a channel puts the photo and text in its
-# composer, unsent, and sending posts it there, for the channel's members
-# only (PCORE-688).
+# A photo shared from another app (the installed web app's share target
+# POSTs to /share, where the service worker keeps it) opens "Share to…", which
+# uploads it through the composer's upload. Picking a channel puts the photo
+# and text in its composer, unsent, and sending posts it there, for the
+# channel's members only (PCORE-688).
 class ShareTargetSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -20,8 +21,24 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
 
+    # The installed app's service worker, controlling the page
+    result = page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      (async () => {
+        await navigator.serviceWorker.register("/service-worker.js");
+        await navigator.serviceWorker.ready;
+        while (!navigator.serviceWorker.controller) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return "controlled";
+      })().then(done, (error) => done(String(error)));
+    JS
+    assert_equal "controlled", result
+
     # What the system share sheet does: a multipart POST to the manifest's
-    # share_target action, without the page's CSRF token
+    # share_target action, without the page's CSRF token. No blob is made
+    # until the screen uploads it.
+    blobs_before = ActiveStorage::Blob.count
     page.execute_script(<<~JS)
       const form = document.createElement("form");
       form.id = "share-sheet";
@@ -37,6 +54,7 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     page.execute_script("document.getElementById('share-sheet').submit()")
 
     assert_text "Share to…"
+    assert_current_path "/organizations/#{@organization.id}/share"
     within("section[aria-label='Shared items']") do
       assert_text "avatar.png"
       assert_text "Sunset tonight"
@@ -67,8 +85,25 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     # Embedded in the private channel's message: its members see it, the
     # channel checks on /uploads and downloads cover it
     assert_equal [ @channel.id ], blob.attachments.map { |a| a.record.record.channel_id }
-    # Taken once: reopening the channel doesn't put it back
+    assert_equal blobs_before + 1, ActiveStorage::Blob.count
+    assert_equal @user.id, blob.metadata["uploaded_by_id"]
+    # Taken once: reopening the channel doesn't put it back, and the service
+    # worker's copy is gone
     assert_nil page.evaluate_script("sessionStorage.getItem('parletto:share')")
+    assert_equal false, page.evaluate_async_script(
+      "caches.has('parletto-share').then(arguments[0])"
+    )
+  end
+
+  teardown do
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      navigator.serviceWorker.getRegistrations()
+        .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
+        .then(() => done(), () => done());
+    JS
+  rescue StandardError
+    # The browser may already be gone
   end
 
   private

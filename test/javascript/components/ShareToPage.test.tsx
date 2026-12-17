@@ -19,6 +19,11 @@ jest.mock("../../../app/javascript/react/lib/utils/browser_detection", () => ({
   focusPopsKeyboard: () => mockFocusPopsKeyboard(),
 }));
 
+const mockUploadShareStash = jest.fn();
+jest.mock("../../../app/javascript/react/lib/utils/shareStash", () => ({
+  uploadShareStash: (...args: unknown[]) => mockUploadShareStash(...args),
+}));
+
 jest.mock("../../../app/javascript/react/lib/hooks/useChannels", () => ({
   useChannels: () => ({
     data: [
@@ -58,6 +63,8 @@ describe("ShareToPage", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     mockFocusPopsKeyboard.mockReturnValue(false);
+    mockUploadShareStash.mockReset();
+    mockUploadShareStash.mockResolvedValue(null);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -106,6 +113,41 @@ describe("ShareToPage", () => {
     expect(rows()).toEqual(["general", "design", "Grace"]);
   });
 
+  it("uploads a new share the service worker kept, then lists it", async () => {
+    let finish: (items: unknown) => void = () => {};
+    mockUploadShareStash.mockImplementation(
+      (_organizationId: number, onUploading: () => void) => {
+        onUploading();
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      }
+    );
+    render();
+
+    expect(mockUploadShareStash).toHaveBeenCalledWith(7, expect.any(Function));
+    expect(container.querySelector("[role='status']")!.textContent).toBe("Uploading…");
+    expect(container.querySelector("ul[aria-label='Conversations']")).toBeNull();
+
+    await act(async () => {
+      finish({
+        organization_id: 7,
+        title: null,
+        text: "Fresh",
+        url: null,
+        files: [photo],
+        errors: ["big.mov: File size must be less than 50MB"],
+      });
+    });
+
+    expect(container.textContent).not.toContain("Uploading…");
+    expect(container.textContent).toContain("beach.png");
+    expect(container.querySelector("[role='alert']")!.textContent).toContain("big.mov");
+    expect(rows()).toEqual(["general", "design", "Grace"]);
+    // Kept for a reload and for the composer
+    expect(readSharedItems()?.files).toEqual([photo]);
+  });
+
   it("searches channels and people", () => {
     share({ url: "https://example.com" });
     render();
@@ -149,7 +191,7 @@ describe("ShareToPage", () => {
   });
 
   it("shows why files were not kept", () => {
-    share({ text: "Hi", errors: ["big.mov: File size must be less than 50MB"], dropped_files: 0 });
+    share({ text: "Hi", errors: ["big.mov: File size must be less than 50MB"] });
     render();
     expect(container.querySelector("[role='alert']")!.textContent).toContain("big.mov");
   });
