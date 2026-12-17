@@ -12,6 +12,7 @@ import {
   sharedText,
   writeSharedItems,
 } from "../../lib/utils/sharedItems";
+import { loadPage } from "../../lib/utils/fullPageLoad";
 import { uploadShareStash } from "../../lib/utils/shareStash";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
@@ -31,6 +32,19 @@ const channelIcon = (channel: Channel) => {
     return <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />;
   }
   return <Hash className="w-4 h-4 shrink-0" aria-hidden="true" />;
+};
+
+/**
+ * /share opened inside the app: after sign-in, whose redirect_url is the
+ * page that sent you there. The server knows which organization the screen
+ * is in, so load the page from it rather than fall through to the
+ * dashboard.
+ */
+export const ShareRedirect: React.FC = () => {
+  useEffect(() => {
+    loadPage("/share");
+  }, []);
+  return null;
 };
 
 /**

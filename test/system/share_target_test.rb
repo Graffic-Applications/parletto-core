@@ -95,6 +95,36 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     )
   end
 
+  # The Android app opens /share for a share (PCORE-691), signed out too.
+  # Sign-in came back to the dashboard instead, and on a phone the screen
+  # stayed behind the sidebar.
+  test "signed out on a phone, sign-in returns to the Share to… screen" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+      width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+    # Signed out from a page without the app, whose own signed-out handling
+    # would navigate meanwhile
+    visit "/up"
+    page.driver.browser.manage.delete_all_cookies
+
+    # What the screen keeps once the share is read, in this tab
+    page.execute_script("sessionStorage.setItem('parletto:share', JSON.stringify(" \
+      "{ title: null, text: 'https://example.com', url: null, files: [], errors: [] }))")
+    visit "/share"
+    assert_current_path login_path
+
+    fill_in "email", with: @user.email
+    fill_in "password", with: "parletto-demo-42"
+    click_button "Login"
+
+    assert_current_path "/organizations/#{@organization.id}/share"
+    within("section[aria-label='Shared items']") { assert_text "https://example.com" }
+    within("ul[aria-label='Conversations']") { click_button "photos" }
+    assert_current_path organization_organization_channel_path(@organization, @channel)
+    within("trix-editor[input='message_content_#{@channel.id}']") { assert_text "https://example.com" }
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
+
   teardown do
     page.evaluate_async_script(<<~JS)
       const done = arguments[0];

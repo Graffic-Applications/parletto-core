@@ -739,6 +739,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.endsWith("/threads") ||
     location.pathname.endsWith("/people") ||
     location.pathname.endsWith("/files") ||
+    location.pathname.endsWith("/share") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");
