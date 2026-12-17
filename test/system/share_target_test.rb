@@ -59,6 +59,8 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
       assert_text "Sunset tonight"
       assert_selector "img"
     end
+    # The list shows the message before the server has saved it
+    wait_until { @channel.messages.exists? }
     message = @channel.messages.order(:id).last
     blob = message.content.embeds.map(&:blob).sole
     assert_equal "avatar.png", blob.filename.to_s
@@ -67,5 +69,16 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     assert_equal [ @channel.id ], blob.attachments.map { |a| a.record.record.channel_id }
     # Taken once: reopening the channel doesn't put it back
     assert_nil page.evaluate_script("sessionStorage.getItem('parletto:share')")
+  end
+
+  private
+
+  def wait_until(timeout: Capybara.default_max_wait_time)
+    deadline = Time.current + timeout
+    until yield
+      raise "timed out" if Time.current > deadline
+
+      sleep 0.05
+    end
   end
 end
