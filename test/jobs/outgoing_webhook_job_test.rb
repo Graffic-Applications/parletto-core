@@ -343,6 +343,114 @@ class OutgoingWebhookJobTest < ActiveSupport::TestCase
     assert_equal 5, SafeHttpFetcher::POST_TIMEOUT
   end
 
+  # --- Slash commands ----------------------------------------------------------
+
+  def run_command(name = "deploy", text = "prod", channel: @channel)
+    bot = Bot.find_by(organization: @organization, name: "Deploybot") ||
+      Bot.build_for(organization: @organization, created_by: @user, name: "Deploybot").tap(&:save!)
+    bot.user.ensure_membership_in(channel)
+    bot.commands.find_or_create_by!(name: name)
+    CommandInvocation.create!(bot: bot, user: @member, channel: channel, name: name, text: text)
+  end
+
+  # Enqueues like the controller does, then runs the jobs and their retries
+  def deliver_command(invocation)
+    with_fake_http do
+      perform_enqueued_jobs(only: OutgoingWebhookJob) { OutgoingWebhookJob.enqueue_for_command(invocation) }
+    end
+  end
+
+  test "a slash command run is sent to a webhook with /name among its trigger words" do
+    @webhook.update!(trigger_word_list: [ "!deploy", "/Deploy" ])
+    invocation = run_command("deploy", "prod")
+    deliver_command(invocation)
+
+    assert_equal 1, @requests.size
+    form = sent_form
+    assert_equal @webhook.token, form["token"]
+    assert_equal @organization.id.to_s, form["team_id"]
+    assert_equal @webhook.id.to_s, form["service_id"]
+    assert_equal @channel.id.to_s, form["channel_id"]
+    assert_equal "deploys", form["channel_name"]
+    assert_equal @member.id.to_s, form["user_id"]
+    assert_equal "Member Mo", form["user_name"]
+    assert_equal "/deploy prod", form["text"]
+    assert_equal "/deploy", form["trigger_word"]
+    assert_equal "/deploy", form["command"]
+    assert_equal invocation.id.to_s, form["command_invocation_id"]
+    assert_equal format("%.6f", invocation.created_at.to_f), form["timestamp"]
+    assert_nil form["message_id"]
+    assert_equal 200, @webhook.reload.last_status
+  end
+
+  test "a command is sent from any public channel, not just the webhook's" do
+    @webhook.update!(trigger_word_list: [ "/deploy" ])
+    other = create_channel("elsewhere")
+    deliver_command(run_command("deploy", "", channel: other))
+
+    assert_equal 1, @requests.size
+    assert_equal other.id.to_s, sent_form["channel_id"]
+    assert_equal "/deploy", sent_form["text"]
+  end
+
+  test "a command is not sent to webhooks without it, disabled ones or other organizations'" do
+    @webhook.update!(trigger_word_list: [ "/deploy" ])
+    no_words = @organization.outgoing_webhooks.build(name: "All", url: URL, created_by: @user, channels: [ @channel ])
+    no_words.generate_token
+    no_words.save!
+    other_word = @organization.outgoing_webhooks.build(name: "Other", url: URL, created_by: @user, channels: [ @channel ],
+      trigger_word_list: [ "/deployer", "deploy" ])
+    other_word.generate_token
+    other_word.save!
+    disabled = @organization.outgoing_webhooks.build(name: "Off", url: URL, created_by: @user, channels: [ @channel ],
+      trigger_word_list: [ "/deploy" ], disabled_at: Time.current)
+    disabled.generate_token
+    disabled.save!
+
+    deliver_command(run_command("deploy"))
+
+    assert_equal 1, @requests.size
+    assert_equal @webhook.id.to_s, sent_form["service_id"]
+  end
+
+  test "a command run in a private channel or DM is never sent" do
+    @webhook.update!(trigger_word_list: [ "/deploy" ])
+    secret = create_channel("secret")
+    secret.update!(kind: :private_channel)
+
+    deliver_command(run_command("deploy", "prod", channel: secret))
+    assert_empty @requests
+
+    # Nor when the channel went private after the job was enqueued
+    invocation = run_command("deploy")
+    with_fake_http do
+      OutgoingWebhookJob.enqueue_for_command(invocation)
+      @channel.update!(kind: :private_channel)
+      perform_enqueued_jobs(only: OutgoingWebhookJob)
+    end
+    assert_empty @requests
+  end
+
+  test "a command's reply is posted back and failures count as for messages" do
+    @webhook.update!(trigger_word_list: [ "/deploy" ])
+    @response = json_response(text: "Deploying prod")
+    assert_difference -> { @channel.messages.count }, 1 do
+      deliver_command(run_command("deploy"))
+    end
+    assert_equal "Echo bot", @channel.messages.order(:id).last.app_name
+
+    @webhook.update_columns(consecutive_failures: OutgoingWebhook::MAX_CONSECUTIVE_FAILURES - 1)
+    @response = FakeResponse.new(code: 500)
+    deliver_command(run_command("deploy"))
+
+    assert_equal 3, @requests.size # one delivery, then a failure and its retry
+    assert @webhook.reload.disabled?
+    assert_equal 500, @webhook.last_status
+
+    deliver_command(run_command("deploy"))
+    assert_equal 3, @requests.size
+  end
+
   test "a webhook deleted before its job runs is skipped" do
     message = post_message("hello")
     with_fake_http do

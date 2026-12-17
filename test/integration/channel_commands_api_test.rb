@@ -63,6 +63,23 @@ class ChannelCommandsApiTest < ActionDispatch::IntegrationTest
       response.parsed_body["invocation"])
   end
 
+  test "running a command enqueues one delivery per enabled webhook with /name as a trigger word" do
+    webhooks = { "/deploy" => nil, "/page" => nil, "" => nil, "/DEPLOY, !ship" => Time.current }.map do |words, disabled_at|
+      webhook = @organization.outgoing_webhooks.build(name: "Hook #{words}", url: "https://hooks.example.com/x",
+        created_by: @user, channels: [ @channel ], trigger_word_list: words, disabled_at: disabled_at)
+      webhook.generate_token
+      webhook.save!
+      webhook
+    end
+    log_in_as @user
+
+    assert_enqueued_jobs 1, only: OutgoingWebhookJob do
+      run_command("deploy", "prod")
+    end
+    assert_response :created
+    assert_enqueued_with(job: OutgoingWebhookJob, args: [ webhooks.first, CommandInvocation.sole ])
+  end
+
   test "a command of a bot not in the channel, or no command at all, is a 404" do
     log_in_as @user
     run_command("page", "")

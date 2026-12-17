@@ -1399,6 +1399,7 @@ curl -X PUT -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/j
 - `{"commands": []}` removes them all. `GET /api/v1/bot/commands` lists them by name, and `DELETE /api/v1/bot/commands/:name` removes one (a `404` if the bot has none by that name). Registering and deleting are [writes](#rate-limits), the list is a read.
 - People's lists update right away, in every channel and DM the bot is in. When the bot joins or leaves a channel, its commands come and go there too, and revoking a bot frees its names.
 - Only members of a channel the bot is in see its commands there, and a command can't be run where the bot isn't, nor in an archived channel. Bots can't run commands.
+- **Since v0.1.13.** A command run in a public channel is also sent to every enabled [outgoing webhook](#outgoing-webhooks) of the organization that has `/name` (for example `/deploy`) among its trigger words, whichever channels the webhook picked. Commands run in private channels and DMs are never sent. See [Slash commands to outgoing webhooks](#slash-commands-to-outgoing-webhooks).
 
 ### Block or report someone
 
@@ -1877,6 +1878,23 @@ The request is a `POST` with `Content-Type: application/x-www-form-urlencoded` a
 | `message_id` | The message's id |
 | `trigger_word` | The trigger word it starts with, or empty without trigger words |
 | `thread_root_id`, `thread_ts` | Thread replies only: the thread's first message's id and timestamp |
+
+### Slash commands to outgoing webhooks
+
+**Since v0.1.13.** When a member runs a bot's [slash command](#slash-commands), for example `/deploy prod`, it is also sent to every enabled outgoing webhook of the organization that has the command, with its `/`, among its trigger words (`/deploy`, ignoring case). The webhook doesn't need to have picked that channel, but the command must be run in a public channel: commands run in private channels and DMs are never sent. A webhook without trigger words gets no commands, and a trigger word like `deploy` or `/deployer` doesn't match `/deploy`. The bot still gets its [`command` event](#commands) as before.
+
+It is the same request as for a message, with these differences:
+
+| Field | Value |
+|---|---|
+| `text` | The command and what followed it, like `/deploy prod` |
+| `trigger_word`, `command` | The command, like `/deploy` |
+| `user_id`, `user_name` | Who ran it |
+| `timestamp` | When it was run |
+| `command_invocation_id` | The run's id, the `id` of the bot's `command` event |
+| `message_id`, `thread_root_id`, `thread_ts` | Not sent: no message is posted |
+
+[Replying](#replying) and [Failures](#failures) work as for messages: a JSON `text` is posted in the channel the command was run in, and failed command deliveries count towards disabling the webhook.
 
 ### Replying
 
