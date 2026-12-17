@@ -12,12 +12,12 @@ class FilesBrowserSystemTest < ApplicationSystemTestCase
     OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
     @channel = create_channel("design")
     [ @user, @other ].each { |user| ChannelMembership.create!(user: user, channel: @channel) }
-    secret = Channel.create!(name: "secret", kind: :private_channel, organization: @organization, created_by: @other)
-    ChannelMembership.create!(user: @other, channel: secret)
+    closed = Channel.create!(name: "leadership", kind: :private_channel, organization: @organization, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: closed)
 
     @photo_message = share(@channel, "mockup.png", "image/png", text: "The new mockup")
     share(@channel, "spec.pdf", "application/pdf", text: "And the spec")
-    share(secret, "salaries.pdf", "application/pdf", text: "Do not share")
+    share(closed, "salaries.pdf", "application/pdf", text: "Do not share")
     log_in_as(@user)
   end
 

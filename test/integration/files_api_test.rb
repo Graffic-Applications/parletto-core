@@ -75,13 +75,13 @@ class FilesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a private channel the user isn't in shares nothing" do
-    secret = Channel.create!(name: "files-api-secret", organization: @organization, kind: :private_channel, created_by: @other)
-    ChannelMembership.create!(user: @other, channel: secret)
-    share(secret, blob("secret.pdf", "application/pdf"))
+    closed = Channel.create!(name: "files-api-closed", organization: @organization, kind: :private_channel, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: closed)
+    share(closed, blob("closed.pdf", "application/pdf"))
 
     assert_empty filenames
     # Not even by naming it
-    assert_empty filenames(channel_id: secret.id)
+    assert_empty filenames(channel_id: closed.id)
   end
 
   test "a public channel the user hasn't joined shares nothing, as in search" do
