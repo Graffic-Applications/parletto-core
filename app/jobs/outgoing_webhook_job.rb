@@ -1,6 +1,6 @@
-# Sends one new message to one outgoing webhook and posts the
-# "text" of its JSON response, if any, back to the channel as the webhook's
-# reply. The request goes through SafeHttpFetcher#post: only to public
+# Sends one new message, or one slash command run (CommandInvocation), to one
+# outgoing webhook and posts the "text" of its JSON response, if any, back to
+# the channel as the webhook's reply. The request goes through SafeHttpFetcher#post: only to public
 # addresses, never following a redirect, within 5 seconds.
 #
 # A failed delivery is tried once more; when that fails too it is recorded on
@@ -42,25 +42,50 @@ class OutgoingWebhookJob < ApplicationJob
     Rails.logger.error "[OutgoingWebhookJob] Could not enqueue for message #{message.id}: #{e.class}: #{e.message}"
   end
 
-  def perform(webhook, message)
-    return if webhook.disabled? || !webhook.sends?(message)
+  # Enqueues one job per enabled webhook of the organization whose trigger
+  # words include +invocation+'s "/name". Called right after a member runs a
+  # bot's slash command; like enqueue_for it never raises.
+  def self.enqueue_for_command(invocation)
+    channel = invocation.channel
+    return unless channel.public_channel?
 
-    trigger_word = webhook.trigger_word_for(message.plain_text)
-    return if trigger_word.nil?
+    OutgoingWebhook.enabled.where(organization_id: channel.organization_id).find_each do |webhook|
+      perform_later(webhook, invocation) if webhook.command_trigger_word_for(invocation.name)
+    end
+  rescue StandardError => e
+    Rails.logger.error "[OutgoingWebhookJob] Could not enqueue for command invocation #{invocation.id}: #{e.class}: #{e.message}"
+  end
+
+  # +subject+ is a Message or a CommandInvocation
+  def perform(webhook, subject)
+    return if webhook.disabled?
+
+    payload = payload_for(webhook, subject)
+    return if payload.nil?
 
     fetcher = SafeHttpFetcher.new(max_bytes: MAX_RESPONSE_BYTES, user_agent: USER_AGENT)
-    response = deliver(webhook, message, trigger_word, fetcher)
+    response = deliver(webhook, payload, fetcher)
     webhook.record_success!(response.status)
 
     text = reply_text(response)
-    reply(webhook, message, text) if text
+    reply(webhook, subject.channel, text) if text
   end
 
   private
 
-  def deliver(webhook, message, trigger_word, fetcher)
+  # The form to send, or nil when the webhook doesn't send +subject+
+  def payload_for(webhook, subject)
+    if subject.is_a?(CommandInvocation)
+      webhook.payload_for_command(subject) if webhook.sends_command?(subject)
+    elsif webhook.sends?(subject)
+      trigger_word = webhook.trigger_word_for(subject.plain_text)
+      webhook.payload_for(subject, trigger_word: trigger_word) unless trigger_word.nil?
+    end
+  end
+
+  def deliver(webhook, payload, fetcher)
     response = fetcher.post(webhook.url,
-      body: URI.encode_www_form(webhook.payload_for(message, trigger_word: trigger_word)),
+      body: URI.encode_www_form(payload),
       content_type: "application/x-www-form-urlencoded")
     unless (200..299).cover?(response.status)
       raise DeliveryFailed.new("HTTP #{response.status}", status: response.status)
@@ -84,8 +109,8 @@ class OutgoingWebhookJob < ApplicationJob
 
   # The delivery worked, so a reply that can't be posted is recorded without
   # counting as a failure or being sent again
-  def reply(webhook, message, text)
-    posted = webhook.post_reply!(message.channel, text)
+  def reply(webhook, channel, text)
+    posted = webhook.post_reply!(channel, text)
     return if posted.persisted?
 
     webhook.update_columns(last_error: "Reply not posted: #{posted.errors.full_messages.to_sentence}".truncate(OutgoingWebhook::MAX_ERROR_LENGTH),
