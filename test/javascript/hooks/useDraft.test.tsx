@@ -9,6 +9,7 @@ import {
   draftKey,
   readDraft,
   serializeDraft,
+  writeDraft,
   useDraft,
   UseDraftReturn,
 } from "../../../app/javascript/react/lib/hooks/useDraft";
@@ -59,7 +60,7 @@ describe("useDraft", () => {
     api = useDraft(draftId, formRef, channelId);
     return (
       <form ref={formRef}>
-        <trix-editor ref={(el) => el && attachFakeTrix(el)} />
+        <trix-editor tabIndex={0} ref={(el) => el && attachFakeTrix(el)} />
       </form>
     );
   };
@@ -202,6 +203,70 @@ describe("useDraft", () => {
     expect(JSON.parse(window.localStorage.getItem(threadKey)!)).toMatchObject({
       html: "<div>Reply</div>",
       channelId: 7,
+    });
+  });
+
+  it("flushes a pending save when the editor loses focus", () => {
+    render();
+    type(editor(), "<div>Switching apps</div>");
+    act(() => {
+      editor().dispatchEvent(new Event("blur"));
+    });
+
+    expect(readDraft(KEY)).toBe("<div>Switching apps</div>");
+  });
+
+  describe("a draft from another device", () => {
+    const remote = (html: string) =>
+      act(() => writeDraft(KEY, html, 7, { remote: true }));
+
+    it("loads into an empty editor without being sent back", () => {
+      render();
+      remote("<div>From my phone</div>");
+
+      expect(editor().value).toBe("<div>From my phone</div>");
+      act(() => jest.runAllTimers());
+      expect(JSON.parse(window.localStorage.getItem(KEY)!)).toMatchObject({
+        html: "<div>From my phone</div>",
+        synced: true,
+      });
+    });
+
+    it("never replaces typing that isn't saved yet", () => {
+      render();
+      act(() => editor().focus());
+      type(editor(), "<div>Still typ</div>");
+      remote("<div>From my phone</div>");
+
+      expect(editor().value).toBe("<div>Still typ</div>");
+      act(() => jest.runAllTimers());
+      expect(readDraft(KEY)).toBe("<div>Still typ</div>");
+    });
+
+    it("replaces saved text, and a removal empties it (sent elsewhere)", () => {
+      render();
+      act(() => editor().focus());
+      type(editor(), "<div>Saved</div>");
+      act(() => jest.runAllTimers());
+
+      remote("<div>Edited on the desktop</div>");
+      expect(editor().value).toBe("<div>Edited on the desktop</div>");
+
+      remote("");
+      expect(editor().value).toBe("");
+      act(() => jest.runAllTimers());
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("leaves other composers alone", () => {
+      render();
+      act(() =>
+        writeDraft(draftKey(5, 1, "channel", 8), "<div>Elsewhere</div>", 8, {
+          remote: true,
+        })
+      );
+
+      expect(editor().value).toBe("");
     });
   });
 
