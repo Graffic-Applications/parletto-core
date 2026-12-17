@@ -250,6 +250,8 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
+      # The Activity view: your mentions and the reactions to your messages
+      get "activity", to: "activity#index"
       # Unsent composer drafts, private to the current user, in the current
       # organization: list, save one, remove one
       get "drafts", to: "drafts#index"
