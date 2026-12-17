@@ -21,8 +21,9 @@ class SharesController < ApplicationController
   # page's CSRF token. It only stores the user's own pending uploads; nothing
   # is posted until they pick a conversation and send.
   skip_forgery_protection only: :create
+  # Signed out, the text and link are kept for after sign-in
+  allow_unauthenticated_access only: :create
 
-  before_action :require_login, only: :show
   before_action :require_organization, only: [ :show, :index ]
   before_action :require_organization_membership, only: :index
 
