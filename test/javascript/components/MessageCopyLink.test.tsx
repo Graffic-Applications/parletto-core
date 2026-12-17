@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { MessageContextMenu } from "../../../app/javascript/react/components/messages/MessageContextMenu";
 import { MessageBottomSheet } from "../../../app/javascript/react/components/messages/MessageBottomSheet";
 import { MentionsPage } from "../../../app/javascript/react/components/pages/MentionsPage";
-import { mentionsService } from "../../../app/javascript/react/lib/services/mentions";
+import { activityService } from "../../../app/javascript/react/lib/services/activity";
 import type { Message } from "../../../app/javascript/react/types";
 import { openMoreMenu } from "../support/messageMoreMenu";
 
@@ -19,8 +19,8 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Me", notification_keywords: [] } }),
 }));
 
-jest.mock("../../../app/javascript/react/lib/services/mentions", () => ({
-  mentionsService: { list: jest.fn() },
+jest.mock("../../../app/javascript/react/lib/services/activity", () => ({
+  activityService: { list: jest.fn() },
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -144,36 +144,32 @@ describe("message links", () => {
   });
 
   it("links each mention to its message, in its thread for a reply", async () => {
-    (mentionsService.list as jest.Mock).mockResolvedValue({
-      mentions: [
+    (activityService.list as jest.Mock).mockResolvedValue({
+      items: [
         {
+          kind: "mention",
           id: 1,
-          message_id: 12,
-          channel_id: 3,
-          user_id: 1,
           created_at: "2026-10-22T10:00:00Z",
+          user: { id: 2, name: "Bea" },
           message: {
             id: 12,
             thread_root_id: null,
             content: "Hi",
             created_at: "2026-10-22T10:00:00Z",
-            channel: { id: 3, name: "general" },
-            user: { id: 2, name: "Bea" },
+            channel: { id: 3, name: "general", kind: "public_channel" },
           },
         },
         {
+          kind: "mention",
           id: 2,
-          message_id: 15,
-          channel_id: 3,
-          user_id: 1,
           created_at: "2026-10-22T10:00:00Z",
+          user: { id: 2, name: "Bea" },
           message: {
             id: 15,
             thread_root_id: 12,
             content: "Hi again",
             created_at: "2026-10-22T10:00:00Z",
-            channel: { id: 3, name: "general" },
-            user: { id: 2, name: "Bea" },
+            channel: { id: 3, name: "general", kind: "public_channel" },
           },
         },
       ],

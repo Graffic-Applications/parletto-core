@@ -6,10 +6,10 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MentionsPage } from "../../../app/javascript/react/components/pages/MentionsPage";
-import { mentionsService, Mention } from "../../../app/javascript/react/lib/services/mentions";
+import { activityService, ActivityItem } from "../../../app/javascript/react/lib/services/activity";
 
-jest.mock("../../../app/javascript/react/lib/services/mentions", () => ({
-  mentionsService: { list: jest.fn() },
+jest.mock("../../../app/javascript/react/lib/services/activity", () => ({
+  activityService: { list: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
@@ -18,21 +18,19 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const listMock = mentionsService.list as jest.Mock;
+const listMock = activityService.list as jest.Mock;
 
-const mention = (id: number): Mention => ({
+const mention = (id: number): ActivityItem => ({
+  kind: "mention",
   id,
-  message_id: 1000 + id,
-  channel_id: 3,
-  user_id: 1,
   created_at: new Date().toISOString(),
+  user: { id: 2, name: "Bea" },
   message: {
     id: 1000 + id,
     thread_root_id: null,
     content: `Mention number ${id}`,
     created_at: new Date().toISOString(),
-    channel: { id: 3, name: "general" },
-    user: { id: 2, name: "Bea" },
+    channel: { id: 3, name: "general", kind: "public_channel" },
   },
 });
 
@@ -76,25 +74,25 @@ describe("MentionsPage load older", () => {
 
   it("loads older pages with the cursor until the list is exhausted", async () => {
     listMock
-      .mockResolvedValueOnce({ mentions: range(60, 11), has_more: true, next_before: "cursor-1" })
-      .mockResolvedValueOnce({ mentions: range(10, 1), has_more: false, next_before: null });
+      .mockResolvedValueOnce({ items: range(60, 11), has_more: true, next_before: "cursor-1" })
+      .mockResolvedValueOnce({ items: range(10, 1), has_more: false, next_before: null });
     await render();
 
-    expect(listMock).toHaveBeenCalledWith();
+    expect(listMock).toHaveBeenCalledWith("mentions");
     expect(rows()).toHaveLength(50);
     expect(loadOlderButton()!.textContent).toBe("Load older");
 
     await act(async () => loadOlderButton()!.click());
     await flush();
 
-    expect(listMock).toHaveBeenLastCalledWith("cursor-1");
+    expect(listMock).toHaveBeenLastCalledWith("mentions", "cursor-1");
     expect(rows()).toHaveLength(60);
     expect(container.textContent).toContain("Mention number 1");
     expect(loadOlderButton()).toBeUndefined();
   });
 
   it("does not show the button when everything fits on one page", async () => {
-    listMock.mockResolvedValueOnce({ mentions: range(3, 1), has_more: false, next_before: null });
+    listMock.mockResolvedValueOnce({ items: range(3, 1), has_more: false, next_before: null });
     await render();
 
     expect(rows()).toHaveLength(3);
@@ -104,7 +102,7 @@ describe("MentionsPage load older", () => {
   it("keeps the button after a failed load so it can be retried", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
     listMock
-      .mockResolvedValueOnce({ mentions: range(60, 11), has_more: true, next_before: "cursor-1" })
+      .mockResolvedValueOnce({ items: range(60, 11), has_more: true, next_before: "cursor-1" })
       .mockRejectedValueOnce(new Error("boom"));
     await render();
 
