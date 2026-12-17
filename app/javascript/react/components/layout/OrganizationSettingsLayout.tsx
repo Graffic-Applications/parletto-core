@@ -40,7 +40,7 @@ export const OrganizationSettingsLayout: React.FC<
   const defaultChannelsPath = `/organizations/${organizationId}/settings/channels`;
   const auditLogPath = `/organizations/${organizationId}/settings/audit-log`;
   const reportsPath = `/organizations/${organizationId}/settings/reports`;
-  const insightsPath = `/organizations/${organizationId}/settings/insights`;
+  const analyticsPath = `/organizations/${organizationId}/settings/analytics`;
   const healthPath = `/organizations/${organizationId}/settings/health`;
 
   // On mobile, only show content when on a specific settings sub-page
@@ -49,7 +49,7 @@ export const OrganizationSettingsLayout: React.FC<
   const shouldShowContent = () => {
     const pathname = location.pathname;
     // Return true for sub-pages (details, members, groups, integrations,
-    // emoji, default channels, reports, audit log, insights, server health,
+    // emoji, default channels, reports, audit log, analytics, server health,
     // membership), false for base route
     return (
       pathname.includes("/settings/details") ||
@@ -59,7 +59,7 @@ export const OrganizationSettingsLayout: React.FC<
       pathname.includes("/settings/channels") ||
       pathname.includes("/settings/reports") ||
       pathname.includes("/settings/audit-log") ||
-      pathname.includes("/settings/insights") ||
+      pathname.includes("/settings/analytics") ||
       pathname.includes("/settings/health") ||
       pathname.includes("/settings/members") ||
       pathname.includes("/settings/membership")
@@ -125,10 +125,10 @@ export const OrganizationSettingsLayout: React.FC<
             },
             {
               icon: ChartColumn,
-              label: "Insights",
-              to: insightsPath,
+              label: "Analytics",
+              to: analyticsPath,
               isActive: (pathname: string) =>
-                pathname.includes("/settings/insights"),
+                pathname.includes("/settings/analytics"),
             },
           ]
         : []),
@@ -190,7 +190,7 @@ export const OrganizationSettingsLayout: React.FC<
     defaultChannelsPath,
     reportsPath,
     auditLogPath,
-    insightsPath,
+    analyticsPath,
     healthPath,
     membershipPath,
   ]);

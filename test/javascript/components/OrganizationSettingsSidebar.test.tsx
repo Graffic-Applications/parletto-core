@@ -1,6 +1,6 @@
 /**
  * Organization settings sidebar: Server health is listed only for server
- * admins (the organization's server_admin flag), next to Insights.
+ * admins (the organization's server_admin flag), next to Analytics.
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -23,7 +23,7 @@ describe("OrganizationSettingsLayout", () => {
     mockOrganization.current = { id: 7, ...organization };
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/organizations/7/settings/insights"]}>
+        <MemoryRouter initialEntries={["/organizations/7/settings/analytics"]}>
           <Routes>
             <Route
               path="/organizations/:organizationId/settings/*"
@@ -47,10 +47,10 @@ describe("OrganizationSettingsLayout", () => {
     container.remove();
   });
 
-  it("lists Server health after Insights for a server admin", async () => {
+  it("lists Server health after Analytics for a server admin", async () => {
     const items = await labels({ user_role: "owner", server_admin: true });
     expect(items).toContain("Server health");
-    expect(items.indexOf("Server health")).toBe(items.indexOf("Insights") + 1);
+    expect(items.indexOf("Server health")).toBe(items.indexOf("Analytics") + 1);
     const link = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.trim() === "Server health")!;
     expect(link.getAttribute("href")).toBe("/organizations/7/settings/health");
   });
@@ -64,6 +64,6 @@ describe("OrganizationSettingsLayout", () => {
   it("lists it for a listed admin who isn't an owner", async () => {
     const items = await labels({ user_role: "member", server_admin: true });
     expect(items).toContain("Server health");
-    expect(items).not.toContain("Insights");
+    expect(items).not.toContain("Analytics");
   });
 });

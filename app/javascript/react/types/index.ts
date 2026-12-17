@@ -620,26 +620,33 @@ export interface AuditEvent {
   created_at: string;
 }
 
-// Organization insights, owners only: one window per period
-export interface InsightsChannel {
+// Organization settings → Analytics, owners only: counts, never content.
+// Windows are keyed by days ("1", "7", "30"); dates are UTC days
+export interface AnalyticsChannel {
   id: number;
   name: string;
   private: boolean;
   messages: number;
 }
 
-export interface InsightsWindow {
-  days: number;
-  active_members: number;
-  messages: number;
-  new_members: number;
-  top_channels: InsightsChannel[];
+export interface AnalyticsDay {
+  date: string;
+  public: number;
+  private: number;
+  dms: number;
 }
 
-export interface Insights {
+export interface OrganizationAnalytics {
   generated_at: string;
-  member_count: number;
-  windows: InsightsWindow[];
+  days: number;
+  members: {
+    total: number;
+    active: Record<string, number>;
+    new: Record<string, number>;
+  };
+  messages_per_day: AnalyticsDay[];
+  top_channels: AnalyticsChannel[];
+  files: { shared: number; shared_recent: number; bytes: number };
 }
 
 // Settings → Server health: parletto:doctor's checks, server admins only

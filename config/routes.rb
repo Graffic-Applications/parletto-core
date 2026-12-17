@@ -100,8 +100,10 @@ Rails.application.routes.draw do
     get "settings/reports", to: "organization_settings#reports", as: "organization_settings_reports"
     # Owners: the audit log, read through /api/v1/audit_events
     get "settings/audit-log", to: "organization_settings#audit_log", as: "organization_settings_audit_log"
-    # Owners: active members and message volume, read through /api/v1/insights
-    get "settings/insights", to: "organization_settings#insights", as: "organization_settings_insights"
+    # Owners: members, messages per day, busiest channels and files, read
+    # through /api/v1/organization/analytics. Insights was its earlier name
+    get "settings/analytics", to: "organization_settings#analytics", as: "organization_settings_analytics"
+    get "settings/insights", to: redirect { |params, _| "/organizations/#{params[:organization_id]}/settings/analytics" }
     # Server admins (see ServerAdmin): parletto:doctor's checks, read through /api/v1/server_health
     get "settings/health", to: "organization_settings#health", as: "organization_settings_health"
     # Any member: the page to leave the organization
@@ -354,6 +356,9 @@ Rails.application.routes.draw do
       get "audit_events", to: "audit_events#index"
       # Active members, messages and busiest channels of the current organization, owners only
       get "insights", to: "insights#show"
+      # Analytics of the current organization: members, messages per day, busiest
+      # channels, files. Counts only, owners only, people only (not bots)
+      get "organization/analytics", to: "organization_analytics#show"
       # parletto:doctor's checks, server admins only (see ServerAdmin); ?refresh=1 asks GitHub again
       get "server_health", to: "server_health#show"
       # "Send feedback": anyone signed in sends it, server admins read it (see ServerAdmin)
