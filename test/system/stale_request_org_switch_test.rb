@@ -36,11 +36,16 @@ class StaleRequestOrgSwitchSystemTest < ApplicationSystemTestCase
     # The old page's request, in flight across the switch
     SlowShow.organization_id = @org_a.id
     SlowShow.seconds = 2
-    page.execute_script("window.__stale = fetch('/api/v1/organizations/#{@org_a.id}', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => r.status)")
+    page.execute_script("fetch('/api/v1/organizations/#{@org_a.id}', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => { window.__staleStatus = r.status })")
     sleep 0.3
     find("aside button[title='#{@org_b.name}']").click
     assert_current_path %r{\A/organizations/#{@org_b.id}}
-    assert_equal 200, page.evaluate_async_script("window.__stale.then(arguments[0])")
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 20
+    until (status = page.evaluate_script("window.__staleStatus"))
+      flunk "the slow request never answered" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.1
+    end
+    assert_equal 200, status
 
     # What a new tab on / reads
     current = page.evaluate_async_script(<<~JS)
