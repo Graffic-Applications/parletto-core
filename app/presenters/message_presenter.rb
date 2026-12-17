@@ -105,8 +105,15 @@ class MessagePresenter
       updated_at: message.updated_at.iso8601,
       edited: message.edited?,
       reply_count: message.replies_count || 0,
-      link_preview: message.deleted? ? nil : message.link_preview&.as_client_json
+      link_preview: link_preview_attributes
     }
+  end
+
+  # Hidden, not deleted, while the organization has link previews off
+  def link_preview_attributes
+    return nil if message.deleted? || organization&.link_previews_enabled == false
+
+    message.link_preview&.as_client_json
   end
 
   # A deleted message keeps its text only for the show endpoint, which limits

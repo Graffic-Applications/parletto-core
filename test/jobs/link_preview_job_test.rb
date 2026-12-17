@@ -295,4 +295,112 @@ class LinkPreviewJobTest < ActiveSupport::TestCase
 
     assert_equal "A post", json[:link_preview][:title]
   end
+
+  test "the message JSON hides the preview while the organization has previews off" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message)
+    @organization.update!(link_previews_enabled: false)
+
+    json = MessagePresenter.present(message.reload, organization: @organization)
+
+    assert_nil json[:link_preview]
+    assert message.link_preview, "hidden, not deleted"
+  end
+
+  test "fetches nothing while the organization has previews off" do
+    @organization.update!(link_previews_enabled: false)
+    message = create_message(%(<div>https://example.com/post</div>))
+
+    broadcasts, fetched = perform_job(message)
+
+    assert_empty fetched
+    assert_empty broadcasts
+    assert_nil message.reload.link_preview
+  end
+
+  test "creating a message with a link enqueues nothing while the organization has previews off" do
+    @organization.update!(link_previews_enabled: false)
+
+    assert_no_enqueued_jobs(only: LinkPreviewJob) do
+      MessageCreationService.create(
+        params: { content: %(<div>https://example.com/post</div>) },
+        user: @user, channel: @channel, organization: @organization
+      )
+    end
+  end
+
+  test "with previews off, an edit that changes the link drops the old preview without fetching" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message)
+    @organization.update!(link_previews_enabled: false)
+
+    message.update!(content: %(<div>https://example.com/new</div>))
+    _broadcasts, fetched = perform_job(message)
+
+    assert_empty fetched
+    assert_nil message.reload.link_preview
+  end
+
+  test "removing the preview drops it and its thumbnail and broadcasts the card's removal" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message, image: [ png(300, 200), "image/png" ])
+    blob = message.reload.link_preview.thumbnail.blob
+
+    broadcasts = []
+    NotificationBroadcaster.stub(:deliver_to_users, ->(users:, payload:) { broadcasts << [ users.to_a, payload ] }) do
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { assert message.remove_link_preview! }
+    end
+
+    message.reload
+    assert_nil message.link_preview
+    assert_equal "https://example.com/post", message.link_preview_removed_url
+    assert_not message.edited?, "not an edit"
+    assert_not ActiveStorage::Blob.exists?(blob.id)
+    payload = broadcasts.sole.last
+    assert_equal "link_preview", payload[:type]
+    assert_equal message.id, payload[:message_id]
+    assert_nil payload[:link_preview]
+    assert_not message.remove_link_preview!, "nothing left to remove"
+  end
+
+  test "an edit that keeps a removed link does not unfurl it again" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message)
+    NotificationBroadcaster.stub(:deliver_to_users, ->(**) {}) { message.remove_link_preview! }
+
+    message.update!(content: %(<div>Edited, still https://example.com/post</div>))
+    broadcasts, fetched = perform_job(message)
+
+    assert_empty fetched
+    assert_empty broadcasts
+    assert_nil message.reload.link_preview
+  end
+
+  test "an edit to another link after a removal gets its preview" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message)
+    NotificationBroadcaster.stub(:deliver_to_users, ->(**) {}) { message.remove_link_preview! }
+
+    message.update!(content: %(<div>https://example.com/new</div>))
+    _broadcasts, fetched = perform_job(message, result: PREVIEW.merge(url: "https://example.com/new", title: "New"))
+
+    assert_equal [ "https://example.com/new" ], fetched
+    assert_equal "New", message.reload.link_preview.title
+  end
+
+  test "a removal while the page is being fetched wins" do
+    message = create_message(%(<div>https://example.com/post</div>))
+    fetch = lambda do |_url|
+      message.update_columns(link_preview_removed_url: "https://example.com/post")
+      PREVIEW
+    end
+
+    LinkPreviewFetcher.stub(:fetch, fetch) do
+      NotificationBroadcaster.stub(:deliver_to_users, ->(**) { flunk "nothing to broadcast" }) do
+        LinkPreviewJob.perform_now(Message.find(message.id))
+      end
+    end
+
+    assert_nil message.reload.link_preview
+  end
 end
