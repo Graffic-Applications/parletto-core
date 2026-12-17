@@ -65,7 +65,7 @@ class UnreadsSystemTest < ApplicationSystemTestCase
     # Plain unreads make a channel bold, with no number (PCORE-479)
     within(channel_link(@channels[0])) { assert_no_selector "[data-sidebar-unread]" }
     within(channel_link(@channels[1])) { assert_selector "[data-sidebar-unread]", text: "south-room" }
-    assert_no_match(/south-room\s*1/, channel_link(@channels[1]).text)
+    sidebar.assert_no_selector "a[href='#{organization_organization_channel_path(@organization, @channels[1])}']", text: /south-room\s*1/
     assert_unreads_count 1
     assert_equal [ 0, 1 ], @channels.map { |c| c.channel_memberships.find_by(user: @user).unread_count }
 
