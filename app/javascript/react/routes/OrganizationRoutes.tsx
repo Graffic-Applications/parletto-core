@@ -12,6 +12,7 @@ import { UnreadsPage } from "../components/pages/UnreadsPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
 import { PeoplePage } from "../components/pages/PeoplePage";
 import { FilesPage } from "../components/pages/FilesPage";
+import { ShareToPage } from "../components/pages/ShareToPage";
 import { TwoFactorRequiredPage } from "../components/pages/TwoFactorRequiredPage";
 
 export default [
@@ -179,6 +180,19 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <FilesPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // "Share to…": pick the conversation for what another app shared
+    path: "/organizations/:organizationId/share",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <ShareToPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
