@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.13` or `Parletto v0.1.13+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.14` or `Parletto v0.1.14+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -358,5 +358,31 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
 - **Link previews stay on:** every organization starts with "Show link previews" on (Settings → Details), so previews keep working as before. An owner who doesn't want the server fetching linked pages for that organization can turn it off there.
+
+Nothing else changes: no new settings in `.env`, and the Android and iOS apps need no new build.
+
+### v0.1.13 → v0.1.14
+
+This also applies to an upgrade to `main` from v0.1.13. It has 1 new migration, applied on the first boot. It only adds: a new `drafts` table for the unsent composer text that now follows each member to their other devices. It rewrites no data, so the first boot takes no longer than usual. The same `docker-compose.yml`, `.env` and volume work. Rolling back to v0.1.13 afterwards needs no restore: v0.1.13 ignores the table, so drafts stop syncing between devices and each browser keeps only its own copy, until you upgrade again.
+
+Because it migrates the database, take a backup before you start it. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.14 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "CreateDrafts: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.14
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Message unfurls need no migration:** a link to another message is looked up for each viewer when it shows and is never stored. The "Show link previews" switch from v0.1.13 covers them too.
 
 Nothing else changes: no new settings in `.env`, and the Android and iOS apps need no new build.
