@@ -38,8 +38,8 @@ VoiceRecordButton.displayName = "VoiceRecordButton";
 interface VoiceRecordingBarProps {
   recorder: UseVoiceRecorderState;
   maxSeconds?: number;
-  /** The bar closed: the clip was sent, or not (cancelled, dismissed). */
-  onClose?: (sent: boolean) => void;
+  /** The bar closed: the clip was sent or cancelled, or the error dismissed. */
+  onClose?: (how: "sent" | "cancelled" | "dismissed") => void;
 }
 
 /**
@@ -70,7 +70,7 @@ export const VoiceRecordingBar: React.FC<VoiceRecordingBarProps> = ({
           type="button"
           onClick={() => {
             recorder.clearError();
-            onClose?.(false);
+            onClose?.("dismissed");
           }}
           className="p-1 rounded text-gray-600 hover:bg-gray-200 cursor-pointer min-h-11 min-w-11 md:min-h-0 md:min-w-0 flex items-center justify-center"
           aria-label="Dismiss"
@@ -86,7 +86,7 @@ export const VoiceRecordingBar: React.FC<VoiceRecordingBarProps> = ({
   const close = (keep: boolean) => {
     if (keep) recorder.finish();
     else recorder.cancel();
-    onClose?.(keep);
+    onClose?.(keep ? "sent" : "cancelled");
   };
 
   return (

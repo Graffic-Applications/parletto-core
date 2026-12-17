@@ -150,7 +150,8 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
                   : 0;
             if (step === 0) return;
             event.preventDefault();
-            seek(currentTime + step);
+            // From the audio's own time: keys repeat faster than renders
+            seek((audioRef.current?.currentTime ?? currentTime) + step);
           }}
           aria-label={`Seek ${label}`}
           aria-valuetext={`${formatClipTime(currentTime)} of ${formatClipTime(duration)}`}

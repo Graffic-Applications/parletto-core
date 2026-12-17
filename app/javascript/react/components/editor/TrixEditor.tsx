@@ -266,16 +266,23 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     }
   }, [voiceRecorder.status]);
   const closeVoiceRecording = React.useCallback(
-    (sent: boolean) => {
-      if (sent) {
+    (how: "sent" | "cancelled" | "dismissed") => {
+      if (how === "sent") {
         (editorRef.current as HTMLElement | null)?.focus();
       } else {
-        setVoiceAnnouncement("Voice clip cancelled");
-        micButtonRef.current?.focus();
+        if (how === "cancelled") setVoiceAnnouncement("Voice clip cancelled");
+        // Once the mic button is enabled again
+        focusMicRef.current = true;
       }
     },
     [editorRef]
   );
+  const focusMicRef = useRef(false);
+  React.useEffect(() => {
+    if (voiceRecorder.status !== "idle" || !focusMicRef.current) return;
+    focusMicRef.current = false;
+    micButtonRef.current?.focus();
+  });
 
   // Auto-resize
   useTrixAutoResize({
