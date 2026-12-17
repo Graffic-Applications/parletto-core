@@ -27,8 +27,12 @@ class MarkAllReadSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
+  def channel_link_selector(channel)
+    "nav a[href='#{organization_organization_channel_path(@organization, channel)}']"
+  end
+
   def channel_link(channel)
-    find("nav a[href='#{organization_organization_channel_path(@organization, channel)}']")
+    find(channel_link_selector(channel))
   end
 
   test "clears both channels' badges, and a reload stays clean" do
@@ -36,8 +40,9 @@ class MarkAllReadSystemTest < ApplicationSystemTestCase
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
 
-    assert_match(/alpha-room\s*2/, channel_link(@channels[0]).text)
-    assert_match(/beta-room\s*1/, channel_link(@channels[1]).text)
+    # The counts can land after the names (PCORE-658), so wait for them
+    assert_selector channel_link_selector(@channels[0]), text: /alpha-room\s*2/
+    assert_selector channel_link_selector(@channels[1]), text: /beta-room\s*1/
 
     click_button "Mark all as read"
 
