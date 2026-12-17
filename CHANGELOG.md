@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
+
 ## [0.1.14] - 2026-12-16
 
 Unsent drafts follow you to your other devices, and a link to another message shows that message quoted under it, checked for each viewer. Upgrading from v0.1.13 runs 1 migration, which adds a `drafts` table; back up first and see [UPGRADING.md](UPGRADING.md#v0113--v0114).
@@ -16,10 +20,6 @@ Unsent drafts follow you to your other devices, and a link to another message sh
 
 - Drafts follow you to your other devices, as in Slack. Text you type in a channel's, DM's or thread's composer and don't send is saved to the server about a second after you stop typing (and when you leave the composer or the page), and it shows up in the same composer on your phone or another computer, in the sidebar's pencil and on the Drafts page. Sending the message, or emptying the composer, removes it everywhere. A draft from another device fills a composer only when that can't lose anything you are typing: the composer is empty, not focused, or holds just what was last saved. Drafts are private: only your own tabs and devices hear about them, and they are in no search or export. A draft in a channel you left or can no longer read is not shown. The browser's own copy stays, so typing offline still works and is sent once you are back. `GET`, `PUT` and `DELETE /api/v1/drafts` (the current organization, for people only, not bots). Migration: a new `drafts` table, nothing else changes; back up before upgrading as usual (Parletto Pro: take a database dump first). ([#684](https://github.com/Graffic-Applications/parletto-core/pull/684))
 - Message unfurls, like Slack's. When a message's first link is a link to another message in the organization (its "Copy link"), the quoted message shows under it: the author's photo and name, the channel or DM, when it was posted, its first four lines and how many files it has. Clicking it opens the message, in its thread if it is a reply. The card is looked up for each person when it shows, never stored or sent over the live connection: someone who can't read that channel right now (a private channel or DM they aren't in, or a public one for a guest) sees only the link, a link to another organization's message is only a link even for someone in both, and a deleted message reads "This message was deleted". The link is never fetched as a web page. The author's × and the "Show link previews" switches work on it as on link previews. Messages have a new `message_unfurl_url` (only the link), and `GET /api/v1/channels/:channel_id/messages/:id/unfurl` answers the card, or `404` when the viewer can't read the message. No migration. ([#685](https://github.com/Graffic-Applications/parletto-core/pull/685))
-
-### Fixed
-
-- Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration.
 
 ### Security
 
