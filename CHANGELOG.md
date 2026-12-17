@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- On a phone, the composer's link button opens the link popover above the composer, clear of the keyboard, even when the composer wasn't focused before the tap. Before, the keyboard opened after the popover and the composer moved up underneath it, so the popover covered the composer and its bottom half was hidden behind the keyboard. The popover now follows the composer as the keyboard opens or the screen resizes.
 - Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
 
 ## [0.1.14] - 2026-12-16
