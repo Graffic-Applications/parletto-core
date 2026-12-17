@@ -131,7 +131,7 @@ class MessageUnfurlTest < ActionDispatch::IntegrationTest
     log_in_as @user
     broadcasts = []
     NotificationBroadcaster.stub(:deliver_to_users, ->(users:, payload:) { broadcasts << payload }) do
-      NotificationBroadcaster.stub(:deliver, ->(*_args, **_kwargs) {}) do
+      NotificationBroadcaster.stub(:deliver, ->(*_args, **_kwargs) { }) do
         LinkPreviewFetcher.stub(:fetch, ->(_url) { flunk "a message link was fetched" }) do
           perform_enqueued_jobs do
             post "/api/v1/channels/#{@public.id}/messages", params: { message: { content: "<div>Look #{link_to(@target)}</div>" } }, as: :json
