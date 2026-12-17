@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
+
 ## [0.1.15] - 2026-12-17
 
 Voice clips from the composer, a shared canvas in every channel, and a Files page for everything shared in your channels and DMs; the app also opens straight from this browser's last copy, with no "Loading...". Upgrading from v0.1.14 runs 2 migrations, which add two tables and an index; back up first and see [UPGRADING.md](UPGRADING.md#v0114--v0115). The Android app needs a new build for the microphone.
@@ -20,7 +24,6 @@ Voice clips from the composer, a shared canvas in every channel, and a Files pag
 
 ### Fixed
 
-- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
 - On a phone, the composer's link button opens the link popover above the composer, clear of the keyboard, even when the composer wasn't focused before the tap. Before, the keyboard opened after the popover and the composer moved up underneath it, so the popover covered the composer and its bottom half was hidden behind the keyboard. The popover now follows the composer as the keyboard opens or the screen resizes. ([#694](https://github.com/Graffic-Applications/parletto-core/pull/694))
 - Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
 - Editing a message or a scheduled message and clicking Save straight after typing no longer drops the last few characters. The dialogs now wait for the editor to finish writing out what you typed before saving, as the composer and the canvas already do. No migration.
