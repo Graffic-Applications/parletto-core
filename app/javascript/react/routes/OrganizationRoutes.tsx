@@ -11,6 +11,7 @@ import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
 import { PeoplePage } from "../components/pages/PeoplePage";
+import { FilesPage } from "../components/pages/FilesPage";
 import { TwoFactorRequiredPage } from "../components/pages/TwoFactorRequiredPage";
 
 export default [
@@ -165,6 +166,19 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <PeoplePage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Files shared in the user's channels and DMs
+    path: "/organizations/:organizationId/files",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <FilesPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>

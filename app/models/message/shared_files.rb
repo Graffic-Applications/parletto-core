@@ -6,8 +6,8 @@
 #
 # Each row is an ActiveStorage::Attachment (name "embeds", on the message's
 # rich text) with its message's id as `message_id`. The page walks the
-# attachments' primary key backwards and joins the rich text and the message
-# by theirs, so it reads only as many attachments as it takes to fill a page,
+# embeds index (record_type, name, id) backwards and joins the rich text and
+# the message by primary key, so it reads only as many attachments as it takes to fill a page,
 # never every message in the user's channels. The cursor is the last
 # attachment's id. A file added to a message by an edit is shared when the
 # edit was saved, and so is listed by that.
