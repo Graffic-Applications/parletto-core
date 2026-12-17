@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Switching organization in the sidebar sometimes came undone for new tabs: a request the old organization's page had sent before the switch, answered after it, put the old organization back in the browser's session, so a new tab on `/` opened the old one until a full page load. The session cookie is now sent back only by a request that changed the session, so read-only requests no longer rewrite it. The open tab was never affected. No migration. (PCORE-698)
+
 ## [0.1.18] - 2026-12-17
 
 Reply and Mark as read on the Android app's message notifications, Catch up through your unread channels one card at a time, and a phone long-press message sheet that opens only when you mean it. Upgrading from v0.1.17 runs 1 migration, which adds one column (`native_push_devices.actions`); back up first and see [UPGRADING.md](UPGRADING.md#v0117--v0118). The Android app needs a new build for the notification actions, and older builds keep their plain notifications; the iOS app needs none.
