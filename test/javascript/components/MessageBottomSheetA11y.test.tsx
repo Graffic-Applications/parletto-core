@@ -6,7 +6,11 @@
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { MessageBottomSheet } from "../../../app/javascript/react/components/messages/MessageBottomSheet";
+import {
+  BACKDROP_CLICK_GUARD_MS,
+  MessageBottomSheet,
+} from "../../../app/javascript/react/components/messages/MessageBottomSheet";
+import { handleShellBack } from "../../../app/javascript/react/lib/utils/shellBack";
 import type { Message } from "../../../app/javascript/react/types";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -101,5 +105,78 @@ describe("MessageBottomSheet accessibility", () => {
       jest.advanceTimersByTime(300);
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  const tab = (shiftKey = false) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      document.activeElement!.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it("keeps Tab and Shift+Tab inside the sheet", () => {
+    render(true);
+    const buttons = Array.from(dialog()!.querySelectorAll("button"));
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+
+    last.focus();
+    expect(tab().defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+
+    expect(tab(true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("leaves Tab alone between items in the middle of the sheet", () => {
+    render(true);
+    const buttons = Array.from(dialog()!.querySelectorAll("button"));
+    buttons[1].focus();
+
+    expect(tab().defaultPrevented).toBe(false);
+  });
+
+  it("closes on the app's back button", () => {
+    const onClose = jest.fn();
+    render(true, onClose);
+
+    let handled = false;
+    act(() => {
+      handled = handleShellBack();
+    });
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(handled).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on a backdrop tap, but not on the tap that opened it", () => {
+    const onClose = jest.fn();
+    const now = jest.spyOn(Date, "now");
+    now.mockReturnValue(1_000);
+    render(true, onClose);
+    const backdrop = dialog()!.previousElementSibling as HTMLElement;
+
+    now.mockReturnValue(1_000 + BACKDROP_CLICK_GUARD_MS - 1);
+    act(() => backdrop.click());
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    now.mockReturnValue(1_000 + BACKDROP_CLICK_GUARD_MS);
+    act(() => backdrop.click());
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    now.mockRestore();
   });
 });

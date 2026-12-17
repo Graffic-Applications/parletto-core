@@ -66,7 +66,8 @@ interface MessageContextMenuProps {
   placement?: "after-time" | "corner";
 }
 
-const QUICK_REACTIONS = ["👍", "❤️", "😂"];
+// The same on the hover toolbar and the phone's long-press sheet
+export const QUICK_REACTIONS = ["👍", "❤️", "😂"];
 
 export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   message,

@@ -5,6 +5,9 @@ interface UseLongPressOptions {
   onClick?: (e: TouchEvent | MouseEvent) => void;
   delay?: number;
   threshold?: number; // Maximum distance the touch can move before canceling
+  // False leaves this press to the browser: no timer, and its native
+  // context menu (a link's or an image's) is not held back
+  shouldStart?: (e: TouchEvent | MouseEvent) => boolean;
 }
 
 // How long to swallow the compatibility click that follows a long press
@@ -15,12 +18,14 @@ export const useLongPress = ({
   onClick,
   delay = 500,
   threshold = 10,
+  shouldStart,
 }: UseLongPressOptions) => {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
   const isLongPressRef = useRef(false);
   const isTouchPressRef = useRef(false);
   const removeClickSuppressorRef = useRef<(() => void) | null>(null);
+  const removeScrollListenerRef = useRef<(() => void) | null>(null);
 
   // After a long press fires, the browser may still synthesize mousedown/click
   // on whatever is under the finger (e.g. the bottom sheet backdrop). Swallow
@@ -50,12 +55,39 @@ export const useLongPress = ({
     () => () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       removeClickSuppressorRef.current?.();
+      removeScrollListenerRef.current?.();
     },
     []
   );
 
+  // A scroll while the finger is down makes it a scroll, not a press, even
+  // when the browser takes the gesture over before the finger moves far
+  const cancelOnScroll = useCallback(() => {
+    removeScrollListenerRef.current?.();
+    const cancel = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+      remove();
+    };
+    const remove = () => {
+      window.removeEventListener("scroll", cancel, true);
+      removeScrollListenerRef.current = null;
+    };
+    window.addEventListener("scroll", cancel, true);
+    removeScrollListenerRef.current = remove;
+  }, []);
+
   const start = useCallback(
     (e: TouchEvent | MouseEvent) => {
+      isLongPressRef.current = false;
+      isTouchPressRef.current = false;
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+      startPosRef.current = null;
+      if (shouldStart && !shouldStart(e)) return;
+
       // Get initial position
       const clientX =
         "touches" in e ? e.touches[0]?.clientX : e.clientX;
@@ -66,17 +98,17 @@ export const useLongPress = ({
         startPosRef.current = { x: clientX, y: clientY };
       }
 
-      isLongPressRef.current = false;
       isTouchPressRef.current = "touches" in e;
 
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      cancelOnScroll();
       timeoutRef.current = setTimeout(() => {
         timeoutRef.current = null;
+        removeScrollListenerRef.current?.();
         isLongPressRef.current = true;
         onLongPress(e);
       }, delay);
     },
-    [onLongPress, delay]
+    [onLongPress, delay, shouldStart, cancelOnScroll]
   );
 
   const clear = useCallback(
@@ -85,6 +117,7 @@ export const useLongPress = ({
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
+      removeScrollListenerRef.current?.();
 
       // Check if touch moved too far
       if (startPosRef.current) {

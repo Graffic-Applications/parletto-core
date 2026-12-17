@@ -26,6 +26,7 @@ import {
   Flag,
   Ban,
 } from "lucide-react";
+import { QUICK_REACTIONS } from "./MessageContextMenu";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
@@ -67,7 +68,9 @@ interface MessageBottomSheetProps {
   onMarkUnread?: (messageId: number) => void;
 }
 
-const QUICK_REACTIONS = ["👍", "❤️", "😂"];
+// Tab moves between these, and stays inside the sheet
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Backdrop clicks this soon after opening come from the opening long press
 export const BACKDROP_CLICK_GUARD_MS = 300;
@@ -412,11 +415,39 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
     }
   }, [isVisible]);
 
+  // Tab and Shift+Tab wrap around inside the sheet, so focus can't reach
+  // the page behind it
+  const trapTab = (event: KeyboardEvent) => {
+    const sheet = sheetRef.current;
+    if (!sheet || pickerOpen) return;
+    const active = document.activeElement;
+    // Another dialog (edit history) over the sheet keeps its own focus
+    if (active && active !== document.body && !sheet.contains(active)) return;
+    const focusable = Array.from(
+      sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+    );
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const atSheet = active === sheet || !active || active === document.body;
+    if (event.shiftKey && (active === first || atSheet)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || atSheet)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   // Escape closes the emoji picker first, then the sheet. It is left alone
   // while another dialog (edit history) has focus, so that one closes alone.
   useEffect(() => {
     if (!isVisible || isClosing) return;
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        trapTab(event);
+        return;
+      }
       if (event.key !== "Escape") return;
       if (pickerOpen) {
         event.preventDefault();
@@ -638,6 +669,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     key={emoji}
                     onClick={() => handleReactAndClose(emoji)}
                     aria-label={`React with ${emoji}`}
+                    aria-pressed={hasReacted}
                     className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
                       hasReacted
                         ? "bg-parletto-plum/10 border-2 border-parletto-plum"

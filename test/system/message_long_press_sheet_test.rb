@@ -1,0 +1,206 @@
+require "application_system_test_case"
+
+# On a phone, a long press on a message opens the "Message options" sheet,
+# Slack's action sheet: quick reactions, Reply in thread, Copy text and
+# link, Pin, and Edit/Delete for the author only, as on the desktop hover
+# toolbar. A scroll, a link or a desktop mouse press doesn't open it
+# (PCORE-694). Real touches go through CDP Input.dispatchTouchEvent on an
+# emulated 390px iPhone.
+class MessageLongPressSheetTest < ApplicationSystemTestCase
+  IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
+              "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
+  WIDTH = 390
+  SHEET = "[role='dialog'][aria-modal='true']".freeze
+
+  def setup
+    @created_objects = []
+    @user = create_user("long-press-sheet@example.com", "Long Press Sheet")
+    @other = create_user("long-press-other@example.com", "Other Person")
+    @organization = create_organization("Long Press Sheet Org")
+    OrganizationMembership.create!(user: @other, organization: @organization, role: "member")
+    @channel = create_channel("long-press-room")
+    ChannelMembership.find_or_create_by!(user: @user, channel: @channel)
+    ChannelMembership.find_or_create_by!(user: @other, channel: @channel)
+    @theirs = Message.create!(user: @other, channel: @channel,
+                              content: "<div>Their words <a href=\"https://example.com/\">a link</a></div>")
+    @mine = Message.create!(user: @user, channel: @channel, content: "<div>My own words here</div>")
+    log_in_as(@user)
+  end
+
+  def teardown
+    cdp("Emulation.clearDeviceMetricsOverride")
+    cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    cdp("Emulation.setUserAgentOverride", userAgent: "")
+    super
+  end
+
+  test "a long press on your own message opens the sheet with every action, and a reaction lands" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@mine))
+    sheet = find(SHEET)
+    sheet.assert_text "Message options"
+    %w[👍 ❤️ 😂].each { |emoji| sheet.assert_selector "button[aria-label='React with #{emoji}']" }
+    sheet.assert_selector "button[aria-label='More reactions']"
+    [ "Reply in thread", "Copy text", "Copy link", "Pin to channel", "Edit message", "Delete message" ].each do |label|
+      sheet.assert_selector "button", text: label
+    end
+    assert_equal "hidden", evaluate_script("document.body.style.overflow")
+    save_screenshot_if_requested("long-press-sheet-own")
+
+    tap(sheet.find("button[aria-label='React with 👍']"))
+    assert_no_selector SHEET
+    within(message_selector(@mine)) { assert_selector "button[title='Long Press Sheet']", text: "1" }
+    assert_equal "", evaluate_script("document.body.style.overflow")
+  end
+
+  test "someone else's message has no Edit or Delete, and Pin pins it" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@theirs))
+    sheet = find(SHEET)
+    sheet.assert_selector "button", text: "Reply in thread"
+    sheet.assert_no_selector "button", text: "Edit message"
+    sheet.assert_no_selector "button", text: "Delete message"
+    save_screenshot_if_requested("long-press-sheet-theirs")
+
+    tap(sheet.find("button", text: "Pin to channel"))
+    assert_no_selector SHEET
+    within(message_selector(@theirs)) { assert_selector "[data-testid='pinned-marker']", text: "Pinned by Long Press Sheet" }
+  end
+
+  test "Reply in thread opens the thread, and Edit opens the edit dialog" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@mine))
+    tap(find(SHEET).find("button", text: "Edit message"))
+    assert_selector "[role='dialog']", text: "Edit Message"
+    find("button", text: "Cancel").click
+    assert_no_selector "[role='dialog']"
+
+    open_sheet(text_of(@theirs))
+    tap(find(SHEET).find("button", text: "Reply in thread"))
+    assert_current_path(%r{/threads/#{@theirs.id}})
+  end
+
+  test "Escape and the backdrop close the sheet" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@mine))
+    page.driver.browser.action.send_keys(:escape).perform
+    assert_no_selector SHEET
+
+    open_sheet(text_of(@mine)) # also past the guard against the opening press's click
+    tap_at(WIDTH / 2, 40) # the backdrop, above the sheet
+    assert_no_selector SHEET
+  end
+
+  test "a scroll gesture or a long press on a link doesn't open the sheet" do
+    open_channel_on_phone
+
+    x, y = text_of(@mine)
+    touch("touchStart", x, y)
+    touch("touchMove", x, y - 60)
+    sleep 0.8
+    touch("touchEnd", x, y - 60)
+    assert_no_selector SHEET, wait: 0.5
+
+    long_press(center_of("#{message_selector(@theirs)} a[href]"))
+    assert_no_selector SHEET, wait: 0.5
+  end
+
+  test "a long mouse press on the desktop layout opens nothing" do
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "My own words here"
+
+    target = find("#{message_selector(@mine)} .prose")
+    page.driver.browser.action.click_and_hold(target.native).perform
+    sleep 0.8
+    page.driver.browser.action.release.perform
+    assert_no_selector SHEET, visible: :all, wait: 0.5
+    assert_equal "", evaluate_script("document.body.style.overflow")
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
+  end
+
+  def open_channel_on_phone
+    cdp("Emulation.setUserAgentOverride", userAgent: IPHONE_UA)
+    cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    cdp("Emulation.setDeviceMetricsOverride", width: WIDTH, height: 844, deviceScaleFactor: 3, mobile: true)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "My own words here"
+    assert_text "Their words"
+  end
+
+  def message_selector(message)
+    "article[data-message-id='#{message.id}']"
+  end
+
+  # A point on the message's first line of text, clear of any link
+  def text_of(message)
+    evaluate_script(<<~JS)
+      (() => {
+        const prose = document.querySelector("#{message_selector(message)} .prose");
+        const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node && node.textContent.trim() === "") node = walker.nextNode();
+        const range = document.createRange();
+        range.setStart(node, 0);
+        range.setEnd(node, 2);
+        const rect = range.getBoundingClientRect();
+        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+      })()
+    JS
+  end
+
+  def center_of(selector)
+    evaluate_script(<<~JS)
+      (() => {
+        const rect = document.querySelector("#{selector}").getBoundingClientRect();
+        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+      })()
+    JS
+  end
+
+  def touch(type, x, y)
+    points = type == "touchEnd" ? [] : [ { x: x, y: y } ]
+    cdp("Input.dispatchTouchEvent", type: type, touchPoints: points)
+  end
+
+  def long_press((x, y))
+    touch("touchStart", x, y)
+    sleep 0.7 # past useLongPress's 500ms
+    touch("touchEnd", x, y)
+  end
+
+  # A finger tap, as a mouse click right after a long press is swallowed
+  def tap(element)
+    tap_at(*evaluate_script("(() => { const r = arguments[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()", element))
+  end
+
+  # Long-press, then wait for the sheet to finish sliding up, so taps land
+  # where its buttons end up
+  def open_sheet(point)
+    long_press(point)
+    sheet = find("#{SHEET}[style*='translateY(0']")
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until evaluate_script("arguments[0].getAnimations().length", sheet).zero?
+    end
+  end
+
+  def tap_at(x, y)
+    touch("touchStart", x, y)
+    touch("touchEnd", x, y)
+  end
+
+  def save_screenshot_if_requested(name)
+    return unless (dir = ENV["SCREENSHOT_DIR"])
+
+    FileUtils.mkdir_p(dir)
+    page.save_screenshot(File.join(dir, "#{name}.png"))
+  end
+end
