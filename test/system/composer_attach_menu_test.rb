@@ -66,7 +66,9 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
 
   def open_channel
     visit organization_organization_channel_path(@organization, @channel)
-    assert_selector "#{COMPOSER}:focus"
+    # A touch screen doesn't focus the composer on open (PCORE-682)
+    assert_selector COMPOSER
+    assert_selector "main", style: { transform: "none" }
   end
 
   def wait_until(timeout: 10)
