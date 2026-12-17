@@ -3,7 +3,8 @@ require "application_system_test_case"
 # Opening a channel puts the caret in its composer, so typing
 # starts without a click; switching channels from the sidebar or the quick
 # switcher does the same. An open thread keeps its reply composer focused,
-# and phones are left alone (focus would pop the keyboard).
+# and phones and touch screens are left alone (focus would pop the
+# keyboard over what is being read).
 class ComposerFocusTest < ApplicationSystemTestCase
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
   REPLY_COMPOSER = "trix-editor[aria-label='Reply in thread']".freeze
@@ -105,6 +106,38 @@ class ComposerFocusTest < ApplicationSystemTestCase
     # Long enough for the focus to have happened if it were going to
     sleep 0.5
     assert_no_selector "#{COMPOSER}:focus"
+  end
+
+  test "on a phone opening a thread leaves its reply composer unfocused, and a tap focuses it" do
+    root = MessageCreationService.create(params: { content: "<div>Phone thread root</div>" },
+      user: @user, channel: @general, organization: @organization)
+    emulate_phone
+
+    visit organization_organization_channel_thread_path(@organization, @general, root_id: root.id)
+    assert_selector REPLY_COMPOSER
+    assert_text "Phone thread root"
+
+    # Long enough for the focus to have happened if it were going to
+    sleep 0.5
+    assert_no_selector "#{REPLY_COMPOSER}:focus"
+    assert_no_selector "#{COMPOSER}:focus"
+
+    find(REPLY_COMPOSER).click
+    assert_selector "#{REPLY_COMPOSER}:focus"
+  end
+
+  test "on a wide touch screen (an iPad reports a Mac user agent) opening a thread leaves its composer unfocused" do
+    root = MessageCreationService.create(params: { content: "<div>Tablet thread root</div>" },
+      user: @user, channel: @general, organization: @organization)
+    cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    visit organization_organization_channel_path(@organization, @general)
+    assert page.evaluate_script("matchMedia('(pointer: coarse)').matches"), "touch emulation did not make the pointer coarse"
+    assert_not page.evaluate_script("matchMedia('(max-width: 768px)').matches")
+
+    visit organization_organization_channel_thread_path(@organization, @general, root_id: root.id)
+    assert_selector REPLY_COMPOSER
+    sleep 0.5
+    assert_no_selector "#{REPLY_COMPOSER}:focus"
   end
 
   test "on a phone a restored draft does not focus the composer" do

@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
+
 ## [0.1.15] - 2026-12-17
 
 Voice clips from the composer, a shared canvas in every channel, and a Files page for everything shared in your channels and DMs; the app also opens straight from this browser's last copy, with no "Loading...". Upgrading from v0.1.14 runs 2 migrations, which add two tables and an index; back up first and see [UPGRADING.md](UPGRADING.md#v0114--v0115). The Android app needs a new build for the microphone.
