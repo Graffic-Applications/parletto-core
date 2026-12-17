@@ -6,7 +6,8 @@
 #
 # Attachments are listed with an absolute download URL; the file bytes are not in
 # the export. Custom emoji images are small, so their bytes are (base64). Polls
-# are not exported yet.
+# are not exported yet. A channel's canvas comes with its history, its files
+# listed the same way.
 class OrganizationExport
   def initialize(organization:, user:, base_url:)
     @organization = organization
@@ -131,6 +132,9 @@ class OrganizationExport
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
 
     bookmarks = ChannelBookmark.where(channel_id: readable_channels.select(:id)).ordered.group_by(&:channel_id)
+    canvases = ChannelCanvas.where(channel_id: readable_channels.select(:id))
+      .includes(rich_text_body: { embeds_attachments: :blob }, revisions: { rich_text_body: { embeds_attachments: :blob } })
+      .index_by(&:channel_id)
 
     readable_channels.order(:id).map do |channel|
       data = {
@@ -147,8 +151,32 @@ class OrganizationExport
       }
       data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?
       data[:bookmarks] = bookmarks.fetch(channel.id, []).map { |bookmark| bookmark_data(bookmark) }
+      data[:canvas] = canvases[channel.id] && canvas_data(canvases[channel.id])
       data
     end
+  end
+
+  # The channel's canvas with every saved version, oldest first. Users by id,
+  # as in members; nil for a deleted account.
+  def canvas_data(canvas)
+    { version: canvas.lock_version, last_edited_by_id: canvas.last_edited_by_id, updated_at: canvas.updated_at,
+      **rich_text_data(canvas.body),
+      revisions: canvas.revisions.sort_by(&:version).map do |revision|
+        { version: revision.version, editor_id: revision.editor_id, created_at: revision.created_at,
+          **rich_text_data(revision.body) }
+      end }
+  end
+
+  # Rich text as HTML another server can read: a mention becomes its "@Name"
+  # text, and files are left out of the HTML and listed like a message's
+  def rich_text_data(rich_text)
+    return { body_html: "", attachments: [] } unless rich_text&.body
+
+    fragment = rich_text.body.fragment.replace(Message::MENTION_ATTACHMENT_SELECTOR) do |node|
+      ERB::Util.html_escape(Nokogiri::HTML::DocumentFragment.parse(node["content"].to_s).text)
+    end
+    fragment = fragment.replace(ActionText::Attachment.tag_name) { "" }
+    { body_html: fragment.to_html, attachments: rich_text.embeds.map { |attachment| blob_data(attachment.blob) } }
   end
 
   # A channel bookmark, in bar order; created_by_id is a user id, as in members
@@ -195,15 +223,16 @@ class OrganizationExport
   def attachments_for(message)
     return [] unless message.rich_text_content
 
-    message.rich_text_content.embeds.map do |attachment|
-      blob = attachment.blob
-      {
-        filename: blob.filename.to_s,
-        content_type: blob.content_type,
-        byte_size: blob.byte_size,
-        download_url: absolute_url(PresignedUrlService.url_for_blob(blob))
-      }
-    end
+    message.rich_text_content.embeds.map { |attachment| blob_data(attachment.blob) }
+  end
+
+  def blob_data(blob)
+    {
+      filename: blob.filename.to_s,
+      content_type: blob.content_type,
+      byte_size: blob.byte_size,
+      download_url: absolute_url(PresignedUrlService.url_for_blob(blob))
+    }
   end
 
   def absolute_url(url)
