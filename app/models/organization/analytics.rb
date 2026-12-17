@@ -53,26 +53,21 @@ class Organization::Analytics
   end
 
   # One query: today's members who posted or read anything in the
-  # organization within each window. Each person's latest post and latest
-  # read since the longest window, then counted per window.
+  # organization within each window, a member counted once per window.
+  # People who left and bots aren't members, so they never count.
   def active_members
-    longest = @now - ACTIVE_WINDOWS.max.days
+    in_organization = { channels: { organization_id: @organization.id } }
+    member = OrganizationMembership.arel_table[:user_id]
     columns = ACTIVE_WINDOWS.map do |days|
-      sql("COUNT(DISTINCT CASE WHEN activity.at >= ? THEN activity.user_id END)", @now - days.days)
+      since = @now - days.days
+      posted = Message.written.joins(:channel).where(in_organization)
+        .where(messages: { created_at: since.. }).select("messages.user_id")
+      read = ChannelMembership.joins(:channel).where(in_organization)
+        .where(channel_memberships: { last_read_at: since.. }).select("channel_memberships.user_id")
+      active = Arel::Nodes::Case.new.when(member.in(posted.arel).or(member.in(read.arel))).then(1)
+      Arel::Nodes::Count.new([ active ])
     end
-    activity = sql(<<~SQL.squish, @organization.id, Message::MESSAGE_KIND, longest, @organization.id, longest)
-      SELECT messages.user_id AS user_id, MAX(messages.created_at) AS at
-      FROM messages INNER JOIN channels ON channels.id = messages.channel_id
-      WHERE channels.organization_id = ? AND messages.kind = ? AND messages.created_at >= ?
-      GROUP BY messages.user_id
-      UNION ALL
-      SELECT channel_memberships.user_id AS user_id, MAX(channel_memberships.last_read_at) AS at
-      FROM channel_memberships INNER JOIN channels ON channels.id = channel_memberships.channel_id
-      WHERE channels.organization_id = ? AND channel_memberships.last_read_at >= ?
-      GROUP BY channel_memberships.user_id
-    SQL
     @organization.organization_memberships
-      .joins("INNER JOIN (#{activity}) activity ON activity.user_id = organization_memberships.user_id")
       .annotate(ANNOTATION)
       .pick(*columns)
       .map(&:to_i)
