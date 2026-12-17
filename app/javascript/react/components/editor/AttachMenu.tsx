@@ -84,8 +84,13 @@ export const AttachMenu: React.FC<AttachMenuProps> = ({
       if (!anchor?.contains(target) && !menuRef.current?.contains(target))
         onOpenChange(false);
     };
+    // Escape is handled here, so an open thread stays open, and focus goes
+    // back to the attach button
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onOpenChange(false);
+      anchor?.focus();
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);

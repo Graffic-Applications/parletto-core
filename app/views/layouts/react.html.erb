@@ -2,7 +2,7 @@
 <%# Light, Dark or Match system. An explicit Dark is rendered here;
     Match system is resolved by the script below, before first paint. %>
 <% theme = (authenticated? && current_user&.theme) || "system" %>
-<html data-theme="<%= theme %>"<% if theme == "dark" %> class="dark"<% end %>>
+<html lang="en" data-theme="<%= theme %>"<% if theme == "dark" %> class="dark"<% end %>>
   <head>
     <title><%= content_for(:title) || "Parletto" %></title>
     <%# The first frames, before Tailwind and React load, use the app's

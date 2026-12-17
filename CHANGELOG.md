@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- More of the day runs from the keyboard. Alt+↑ and Alt+↓ (⌥↑ / ⌥↓ on a Mac) open the row above or below the open one in the sidebar, as in Slack; rows in collapsed sections are skipped, and the composer takes the focus in the channel you land on. Esc closes the thread panel and puts the focus back on what opened it (the Reply in thread button, or the channel's composer). Esc in the send later menu, the phone attach menu or a person's card now closes just that and returns the focus to its button, instead of also closing an open thread. The composer's formatting buttons tell screen readers their name and whether they are on (Bold, Italic, the lists…). Keyboard focus shows a plum ring everywhere, in both themes; a mouse click shows none. The keyboard shortcuts list (? or Ctrl/⌘+/) has the new keys. Already there and unchanged: Ctrl/⌘+K to jump to a channel (arrows, Enter, Esc goes back), the composer taking the focus when a channel opens on a computer, ↑ in an empty composer to edit your last message, and the message hover bar reachable with Tab. ([#676](https://github.com/Graffic-Applications/parletto-core/pull/676))
+
 ## [0.1.12] - 2026-12-16
 
 The bot platform gets slash commands and message buttons, pinning works like Slack's, new members get a welcome DM from Parletto, attachments can be up to 50 MB, and the message list and sidebar stay put and catch up. Upgrading from v0.1.11 runs 2 migrations, which add three tables and one column; back up first and see [UPGRADING.md](UPGRADING.md#v0111--v0112). If you run your own reverse proxy, let it accept 50 MB request bodies. If you build the Android app yourself, rebuild it for 50 MB keyboard images.
