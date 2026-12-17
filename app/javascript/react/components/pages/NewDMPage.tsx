@@ -492,6 +492,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
             mentionMembersUrl="/api/v1/channels/dm_members"
             showSendButton
             onSubmit={handleEditorSubmit}
+            voiceClips
             className="chat-trix-editor"
           />
         </div>

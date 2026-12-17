@@ -19,6 +19,9 @@ import {
 } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
 import { AttachMenu, prefersAttachMenu } from "./AttachMenu";
+import { VoiceRecordButton, VoiceRecordingBar } from "./VoiceRecorder";
+import { useVoiceRecorder } from "../../lib/hooks/useVoiceRecorder";
+import { voiceRecordingSupported } from "../../lib/utils/voiceClip";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import {
@@ -79,6 +82,11 @@ interface TrixEditorProps {
    * of the toolbar row and sized like its buttons.
    */
   toolbarActions?: React.ReactNode;
+  /**
+   * Show the mic button, which records a voice clip and sends it as an
+   * attachment. Hidden where the browser can't record.
+   */
+  voiceClips?: boolean;
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -99,8 +107,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   onSubmit,
   slashCommands,
   toolbarActions,
+  voiceClips = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [canRecord] = React.useState(voiceRecordingSupported);
+  const showVoiceClips = voiceClips && canRecord && !disabled;
 
   // Automatically show send button on mobile if not explicitly set
   const isMobile = isMobileDevice();
@@ -127,7 +138,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     sendButtonTemplateSelector: shouldShowSendButton
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
-    withActionsSlot: !!toolbarActions,
+    withActionsSlot: !!toolbarActions || showVoiceClips,
   });
 
   // File uploads
@@ -206,6 +217,72 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     sendButton.classList.toggle("opacity-50", hasPendingUploads);
     sendButton.classList.toggle("cursor-not-allowed", hasPendingUploads);
   }, [hasPendingUploads]);
+
+  // Voice clips: a finished recording goes in as a file, through the same
+  // upload as any attachment, and the message is sent once it has uploaded
+  // (with whatever was typed). A failed upload removes the attachment, so
+  // nothing is sent.
+  const micButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [voiceAnnouncement, setVoiceAnnouncement] = React.useState("");
+  const stopWaitingForClipRef = useRef<(() => void) | null>(null);
+  const onSubmitRef = useRef(onSubmit);
+  onSubmitRef.current = onSubmit;
+  const sendVoiceClip = React.useCallback(
+    (file: File) => {
+      const editorElement = editorRef.current as TrixEditorElement | null;
+      const editor = editorElement?.editor;
+      if (!editorElement || !editor?.insertFiles) return;
+      setVoiceAnnouncement("Sending voice clip");
+      stopWaitingForClipRef.current?.();
+      const check = () => {
+        const attachment = editor
+          .getDocument()
+          .getAttachments?.()
+          .find((candidate) => candidate.file === file);
+        if (attachment && !attachment.getAttributes().url) return;
+        stopWaiting();
+        if (!attachment) return;
+        // After the upload hook's own listeners have seen the change
+        setTimeout(() => {
+          if (onSubmitRef.current) onSubmitRef.current();
+          else containerRef.current?.closest("form")?.requestSubmit();
+        }, 0);
+      };
+      const stopWaiting = () => {
+        editorElement.removeEventListener("trix-change", check);
+        stopWaitingForClipRef.current = null;
+      };
+      stopWaitingForClipRef.current = stopWaiting;
+      editor.insertFiles([file]);
+      editorElement.addEventListener("trix-change", check);
+    },
+    [editorRef]
+  );
+  React.useEffect(() => () => stopWaitingForClipRef.current?.(), []);
+  const voiceRecorder = useVoiceRecorder({ onRecorded: sendVoiceClip });
+  React.useEffect(() => {
+    if (voiceRecorder.status === "recording") {
+      setVoiceAnnouncement("Recording voice clip. Press Escape to cancel.");
+    }
+  }, [voiceRecorder.status]);
+  const closeVoiceRecording = React.useCallback(
+    (how: "sent" | "cancelled" | "dismissed") => {
+      if (how === "sent") {
+        (editorRef.current as HTMLElement | null)?.focus();
+      } else {
+        if (how === "cancelled") setVoiceAnnouncement("Voice clip cancelled");
+        // Once the mic button is enabled again
+        focusMicRef.current = true;
+      }
+    },
+    [editorRef]
+  );
+  const focusMicRef = useRef(false);
+  React.useEffect(() => {
+    if (voiceRecorder.status !== "idle" || !focusMicRef.current) return;
+    focusMicRef.current = false;
+    micButtonRef.current?.focus();
+  });
 
   // Auto-resize
   useTrixAutoResize({
@@ -347,8 +424,28 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       )}
 
       {actionsSlot &&
-        toolbarActions &&
-        createPortal(toolbarActions, actionsSlot)}
+        (toolbarActions || showVoiceClips) &&
+        createPortal(
+          <>
+            {showVoiceClips && (
+              <VoiceRecordButton ref={micButtonRef} recorder={voiceRecorder} />
+            )}
+            {toolbarActions}
+          </>,
+          actionsSlot
+        )}
+
+      {showVoiceClips && (
+        <>
+          <VoiceRecordingBar
+            recorder={voiceRecorder}
+            onClose={closeVoiceRecording}
+          />
+          <div className="sr-only" role="status" aria-live="polite">
+            {voiceAnnouncement}
+          </div>
+        </>
+      )}
 
       <AttachMenu
         anchor={attachButton}

@@ -32,6 +32,7 @@ import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
+import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
 
 // So a message without choices passes the same list on every render
 const NO_CHOICES: never[] = [];
@@ -256,6 +257,9 @@ export const Message: React.FC<MessageProps> = ({
     };
   }, [onImageClick, contentHtml]);
 
+  // Audio attachments (voice clips) get a player with a waveform
+  const audioPlayers = useAudioAttachmentPlayers(messageContentRef, contentHtml);
+
   // "Bo joined #General": one muted line with its time, no avatar, actions
   // or thread, so a run of joins stacks up compactly
   if (isSystemMessage(message)) {
@@ -470,6 +474,7 @@ export const Message: React.FC<MessageProps> = ({
                 dangerouslySetInnerHTML={{ __html: contentHtml }}
               />
             )}
+            {audioPlayers}
           </div>
           {continuation && (message.edited || isSaved) && (
             <div className="text-xs">

@@ -77,6 +77,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Lets the file chooser offer "take a photo or video" for attachments -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Voice clips (PCORE-672): the web view's getUserMedia({ audio }) is
+         granted only if the app holds these; Capacitor asks for the
+         microphone the first time the composer's mic button is tapped -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Native push (PCORE-445): Android 13+ asks before showing notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

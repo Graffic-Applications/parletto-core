@@ -49,9 +49,11 @@ module MessagesHelper
         is_web_video = is_video && web_video_types.include?(content_type.to_s.downcase)
 
         # Web-native audio formats that browsers can play
-        # MP3, OGG, WAV, and AAC are widely supported
-        web_audio_types = [ "audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/wave", "audio/aac", "audio/webm" ]
-        is_web_audio = is_audio && web_audio_types.include?(content_type.to_s.downcase)
+        # MP3, OGG, WAV, and AAC are widely supported. Voice clips are WebM
+        # (Chrome, Firefox) or MP4 (Safari), stored as recorded; a
+        # "; codecs=opus" parameter doesn't change the container.
+        web_audio_types = [ "audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/wave", "audio/aac", "audio/webm", "audio/mp4", "audio/x-m4a" ]
+        is_web_audio = is_audio && web_audio_types.include?(content_type.to_s.split(";").first.to_s.strip.downcase)
 
         # Create the rendered attachment HTML (matching the _attachment.html.erb partial)
         # Escape values for JSON and HTML
