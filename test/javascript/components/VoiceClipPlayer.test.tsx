@@ -4,7 +4,7 @@
  * waveform and duration come from decoding the clip, fetched from its
  * attachment URL.
  */
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { VoiceClipPlayer } from "../../../app/javascript/react/components/messages/VoiceClipPlayer";
 import { useAudioAttachmentPlayers } from "../../../app/javascript/react/components/messages/AudioAttachmentPlayers";
@@ -12,7 +12,6 @@ import {
   WAVEFORM_BARS,
   clearDecodedClips,
 } from "../../../app/javascript/react/lib/utils/voiceClip";
-import React from "react";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
