@@ -15,8 +15,10 @@ import { ApiError } from "../lib/api";
 import { BrowserNotifications } from "../lib/utils/browserNotifications";
 import { dropLegacyDrafts } from "../lib/utils/drafts";
 import {
+  cacheUser,
   clearAllOrganizationCaches,
   clearOrganizationCache,
+  readCachedUser,
 } from "../lib/utils/organizationCache";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
 import { browserTimeZone } from "../lib/utils/localTime";
@@ -36,9 +38,17 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// The React layout names the user the page was served for (only the id).
+// What this device knew of them last time draws the app at once, with no
+// "Loading..." on launch, while /users/current is asked again (PCORE-654).
+const launchUser = (): User | null => {
+  const id = Number(document.body.dataset.userId);
+  return Number.isInteger(id) && id > 0 ? readCachedUser(id) : null;
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(launchUser);
+  const [loading, setLoading] = useState(() => user === null);
   // False once the server says there is no assets CDN; then there is nothing to refresh.
   const assetCookieEnabled = useRef(true);
 
@@ -61,10 +71,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       // A 401 just means nobody is logged in, which is normal on public pages.
-      if (!(error instanceof ApiError && error.status === 401)) {
+      if (error instanceof ApiError && error.status === 401) {
+        // Whatever drew the app from the cache goes, and the next page
+        // must not draw it either
+        clearAllOrganizationCaches();
+        setUser(null);
+      } else {
+        // Offline or a server error says nothing about the session: a user
+        // already shown (from the cache, or before a settings save) stays
         console.error("Failed to fetch current user:", error);
       }
-      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -142,6 +158,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       )
       .catch((error) => console.warn("Failed to save time zone:", error));
   }, [userId, needsTimeZone]);
+
+  // The next launch draws from this
+  useEffect(() => {
+    if (user) cacheUser(user);
+  }, [user]);
 
   // Drafts saved before they were keyed by user have no known owner
   const signedIn = user !== null;
