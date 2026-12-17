@@ -44,6 +44,7 @@ import {
   Bookmark,
   CheckCheck,
   Ellipsis,
+  Files,
   FolderInput,
   FolderMinus,
   FolderPlus,
@@ -154,6 +155,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const threadsUnread = useThreadsUnread(currentOrganization?.id);
   // Everyone in the organization
   const peoplePath = `/organizations/${organizationId ?? currentOrganization?.id}/people`;
+  // Files shared in the user's channels and DMs
+  const filesPath = `/organizations/${organizationId ?? currentOrganization?.id}/files`;
   const channelsNewPath = organizationId
     ? `/organizations/${organizationId}/channels/new`
     : "/channels/new";
@@ -596,6 +599,22 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             to: peoplePath,
             isActive: (pathname: string) => pathname.endsWith("/people"),
           },
+          {
+            icon: (
+              <span
+                className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                  location.pathname.endsWith("/files")
+                    ? "text-parletto-plum font-semibold"
+                    : "text-gray-400"
+                }`}
+              >
+                <Files className="w-4 h-4" />
+              </span>
+            ),
+            label: "Files",
+            to: filesPath,
+            isActive: (pathname: string) => pathname.endsWith("/files"),
+          },
         ],
       },
       ...(starredItems.length > 0
@@ -719,6 +738,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.endsWith("/unreads") ||
     location.pathname.endsWith("/threads") ||
     location.pathname.endsWith("/people") ||
+    location.pathname.endsWith("/files") ||
     isHome ||
     location.pathname.includes("/channels/new") ||
     location.pathname.includes("/dms/new");

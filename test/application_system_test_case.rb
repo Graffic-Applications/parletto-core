@@ -149,6 +149,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     JS
   end
 
+  # Types into a Trix editor and clicks a button in the same task, before
+  # the next frame. Trix applies typing to its document at once but copies
+  # it to the form's hidden input when it renders a frame later, so a form
+  # that reads the input straight away submits the text from before.
+  # Sending real keys and a click races that frame; this always beats it.
+  def type_and_click_at_once(editor, text, button)
+    execute_script(<<~JS, editor, text, button)
+      const [editor, text, button] = arguments;
+      editor.dispatchEvent(new InputEvent("beforeinput", {
+        inputType: "insertText", data: text, bubbles: true, cancelable: true
+      }));
+      button.click();
+    JS
+  end
+
   # System tests drive a real browser, so log in through the login page
   # rather than posting to the session endpoint like integration tests do.
   def log_in_as(user, password: "parletto-demo-42")
