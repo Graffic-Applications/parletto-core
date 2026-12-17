@@ -224,6 +224,15 @@ trix-editor {
   trix-toolbar:has([data-composer-actions]) .trix-button-group--file-tools {
     right: 8.75rem;
   }
+
+  /* The thread composer's mic alone; the channel's mic, poll and send later */
+  trix-toolbar:has([data-composer-actions] > :only-child) .trix-button-group--file-tools {
+    right: 6rem;
+  }
+
+  trix-toolbar:has([data-composer-actions] > :nth-child(3)) .trix-button-group--file-tools {
+    right: 11.5rem;
+  }
 }
 
 /* On a phone the empty composer has room for two lines of text: two line

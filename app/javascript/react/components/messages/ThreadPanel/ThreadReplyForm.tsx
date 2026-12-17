@@ -160,6 +160,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           deleteUrl={deleteUrl}
           showSendButton
           autoFocus
+          voiceClips
           className="chat-trix-editor"
         />
         {alsoSendLabel && (

@@ -354,3 +354,44 @@ dialog[open].bottom-positioned::backdrop {
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* A voice clip (any audio attachment) in a message: play button, waveform
+   with a range input over it to scrub, and the time (VoiceClipPlayer) */
+.voice-clip-player {
+  @apply flex items-center gap-3 rounded-full border border-gray-200 bg-gray-50 py-1.5 pl-1.5 pr-4 max-w-sm;
+}
+
+.voice-clip-player__play {
+  @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-parletto-plum text-off-white hover:bg-parletto-plum/90;
+}
+
+.voice-clip-player__wave {
+  @apply relative h-8 min-w-0 flex-1;
+}
+
+.voice-clip-player__bars {
+  @apply pointer-events-none absolute inset-0 flex items-center gap-[2px];
+}
+
+.voice-clip-player__bar {
+  @apply flex-1 rounded-full bg-gray-300 transition-colors;
+}
+
+.voice-clip-player__bar--played {
+  background-color: var(--text-color-parletto-plum);
+}
+
+/* Invisible but focusable: the focus ring goes round the waveform */
+.voice-clip-player__seek {
+  @apply absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none bg-transparent opacity-0 disabled:cursor-default;
+}
+
+.voice-clip-player__wave:has(.voice-clip-player__seek:focus-visible) {
+  outline: 2px solid var(--outline-color-parletto-plum);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.voice-clip-player__time {
+  @apply shrink-0 text-xs tabular-nums text-gray-600;
+}

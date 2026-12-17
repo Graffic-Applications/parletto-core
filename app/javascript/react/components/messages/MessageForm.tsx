@@ -270,6 +270,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           deleteUrl={deleteUrl}
           showSendButton
           onSubmit={send}
+          voiceClips
           slashCommands={slashCommands.commands}
           className="chat-trix-editor"
           toolbarActions={
