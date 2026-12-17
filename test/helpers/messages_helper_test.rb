@@ -81,6 +81,18 @@ class MessagesHelperTest < ActionView::TestCase
     end
   end
 
+  # PCORE-672: voice clips are stored in the container the browser recorded
+  test "voice clips in WebM or MP4, with or without a codecs parameter, get an audio player" do
+    [ "audio/webm", "audio/webm;codecs=opus", "audio/mp4", "audio/x-m4a", "audio/mpeg" ].each_with_index do |type, index|
+      clip = attachment_html("organizations/#{@organization.id}/files/clip#{index}", "Voice clip.webm", type)
+      html = Nokogiri::HTML::DocumentFragment.parse(render_message("<div>#{clip}</div>"))
+
+      assert html.at_css("figure.attachment audio source"), "#{type} has no <audio>"
+    end
+    other = attachment_html("organizations/#{@organization.id}/files/x.mid", "song.mid", "audio/midi")
+    assert_nil Nokogiri::HTML::DocumentFragment.parse(render_message("<div>#{other}</div>")).at_css("audio")
+  end
+
   test "links that aren't organization files on the assets CDN are left alone" do
     AssetCookieService.stub(:cdn_host, "assets.example.com") do
       assert_equal "https://elsewhere.example.com/organizations/1/files/a.pdf",

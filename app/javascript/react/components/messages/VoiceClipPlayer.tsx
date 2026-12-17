@@ -66,6 +66,8 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
   const peaks = decoded?.peaks ?? FLAT_PEAKS;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const label = name ? `voice clip ${name}` : "voice clip";
+  // To the nearest second, so a 0.9 s clip isn't "0:00"
+  const total = formatClipTime(Math.round(duration));
 
   const togglePlay = () => {
     const audio = audioRef.current;
@@ -154,14 +156,14 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
             seek((audioRef.current?.currentTime ?? currentTime) + step);
           }}
           aria-label={`Seek ${label}`}
-          aria-valuetext={`${formatClipTime(currentTime)} of ${formatClipTime(duration)}`}
+          aria-valuetext={`${formatClipTime(currentTime)} of ${total}`}
           data-voice-clip-seek
         />
       </div>
       <span className="voice-clip-player__time" data-voice-clip-time>
         {playing || currentTime > 0
-          ? `${formatClipTime(currentTime)} / ${formatClipTime(duration)}`
-          : formatClipTime(duration)}
+          ? `${formatClipTime(currentTime)} / ${total}`
+          : total}
       </span>
     </div>
   );

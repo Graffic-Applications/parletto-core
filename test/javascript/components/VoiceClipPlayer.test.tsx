@@ -29,13 +29,13 @@ describe("VoiceClipPlayer", () => {
     document.body.appendChild(container);
     root = createRoot(container);
 
-    // 12.5 s, quiet then loud
+    // 12.4 s, quiet then loud
     const samples = new Float32Array(400);
     samples.fill(0.25, 0, 200);
     samples.fill(1, 200);
     class FakeAudioContext {
       decodeAudioData = jest.fn().mockResolvedValue({
-        duration: 12.5,
+        duration: 12.4,
         getChannelData: () => samples,
       });
       close = jest.fn().mockResolvedValue(undefined);
@@ -120,7 +120,7 @@ describe("VoiceClipPlayer", () => {
     expect(bars[0].style.height).toBe("25%");
     expect(bars[WAVEFORM_BARS - 1].style.height).toBe("100%");
     expect(audio().getAttribute("src")).toBe("blob:clip");
-    expect(seek().max).toBe("12.5");
+    expect(seek().max).toBe("12.4");
     expect(seek().getAttribute("aria-label")).toBe("Seek voice clip Hi.webm");
   });
 
@@ -163,14 +163,14 @@ describe("VoiceClipPlayer", () => {
         new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
       );
     });
-    expect(audio().currentTime).toBe(12.5);
+    expect(audio().currentTime).toBe(12.4);
 
     await act(async () => {
       seek().dispatchEvent(
         new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })
       );
     });
-    expect(audio().currentTime).toBe(7.5);
+    expect(audio().currentTime).toBe(7.4);
   });
 
   it("falls back to the audio's own duration when the clip can't be decoded", async () => {
