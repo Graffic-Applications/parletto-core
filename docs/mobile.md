@@ -150,6 +150,38 @@ What the app does with a link (`MainActivity`, `SceneDelegate` /
 - A link to another server (the app is connected elsewhere) opens in a Custom
   Tab / Safari sheet, where it would have opened without the app.
 
+## Sharing to Parletto from other apps
+
+PCORE-691 (Android). "Share" in Photos, Chrome, Files or any other app lists
+Parletto for text, links and files, one or several (`ACTION_SEND` and
+`ACTION_SEND_MULTIPLE` intent filters on `MainActivity`). Picking it opens
+the same "Share to…" screen as the installed web app's share target
+(PCORE-688): the shared items, the channels and DMs, and the picked
+conversation's composer gets them, unsent.
+
+- `NativeShare` copies the shared files (`content://` URIs; name from
+  `OpenableColumns`, type from the `ContentResolver`) to the app's cache in
+  the background, with `EXTRA_SUBJECT` as the title and `EXTRA_TEXT` as the
+  text. A file past the tenth or over 50 MB is not copied, only named. A new
+  share replaces one that was never sent. The web view then opens the
+  server's `/share` (a cold start begins there).
+- The page reads it from its own origin: `ServerWebViewClient` answers
+  `GET /__native-share/meta` (the same shape as the service worker's stash),
+  `GET /__native-share/files/<n>` (streamed from disk) and
+  `DELETE /__native-share` (forget it) from the cache, only for the
+  server's origin, waiting for the copy to finish. Nothing goes through the
+  JS bridge, and no request reaches the server.
+- `lib/utils/shareStash.ts` reads that first in the app (the `ParlettoApp/`
+  user agent) and falls back to the service worker's stash; the server
+  answers 404 there for iOS and app builds before this one. The screen
+  uploads the files through the composer's upload, with the page's session
+  and CSRF token.
+- Signed out, `/share` goes through sign-in and back to the screen; the
+  share waits in the cache. With no server yet (the connect page), the app
+  says to connect first and share again.
+
+iOS needs a share extension for the same; not done yet.
+
 ## Running it
 
 See [mobile/README.md](../mobile/README.md): prerequisites, the simulator and
@@ -461,6 +493,30 @@ Not run: App Links verification against a real host (`assetlinks.json` on
 app.parletto.com, PPRO), a tap from Gmail, and iOS, which builds with
 `xcodebuild` but needs the Associated Domains capability and an Apple
 Developer account.
+
+## What was verified in PCORE-691
+
+Android 16 emulator (Pixel 9 Pro), a debug build connected to a local dev
+server (`http://10.0.2.2:3691`):
+
+- `cmd package query-activities` lists Parletto for `SEND` with
+  `text/plain`, `image/jpeg`, `video/mp4`, `audio/mpeg`, `application/pdf`
+  and `foo/bar`, and for `SEND_MULTIPLE` with `image/png`.
+- Signed out, `am start -a android.intent.action.SEND -t text/plain --es
+  android.intent.extra.TEXT https://example.com -n
+  com.parletto.app/.MainActivity` opened sign-in; after signing in, "Share
+  to…" listed the link, and picking a channel put it in its composer.
+- Signed in, a running app sent an image with text (`--eu
+  android.intent.extra.STREAM content://com.parletto.app.fileprovider/…`,
+  since `adb shell` can't grant a MediaStore URI to the app) opened "Share
+  to…" with `beach.png` and the text; picking General put both in the
+  composer, and Send posted the message with the image. The cache was empty
+  afterwards and `/__native-share/meta` answered 404.
+- A 51 MB file: "big.bin: File size must be less than 50MB" on the screen,
+  nothing uploaded.
+
+Not run: `SEND_MULTIPLE` end to end (`am start` can't send a list of URIs),
+a real share from Photos or Files, and iOS (no share extension yet).
 
 ## Follow-ups (epic PARLETTO-5)
 
