@@ -67,9 +67,10 @@ const canvas = (overrides: Partial<ChannelCanvas> = {}): ChannelCanvas => ({
   ...overrides,
 });
 
+// Long enough for an animation frame: Save waits one for Trix to sync
 const flush = () =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
 const button = (label: string) =>
@@ -83,6 +84,7 @@ const click = async (label: string) => {
   await act(async () => {
     target.click();
   });
+  await flush();
   await flush();
 };
 

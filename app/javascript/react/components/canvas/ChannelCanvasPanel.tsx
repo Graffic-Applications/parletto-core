@@ -11,9 +11,11 @@ import {
 } from "../../lib/utils/channelAccess";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
+import { trixEditableHtml } from "../../lib/utils/trixEditableHtml";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
+  waitForEditorSync,
 } from "../../lib/utils/messageSubmission";
 import {
   formatFullDateTime,
@@ -130,17 +132,20 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
   const save = async () => {
     const form = formRef.current;
     if (!form || editingVersion === null || saving) return;
+    setSaving(true);
+    // The last keystrokes reach Trix's hidden input on the next frame
+    await waitForEditorSync();
     const editorElement = trixEditor();
     const { trimmedHtml, content, hasPendingUploads } = buildTrimmedSubmission({
       form,
       contentElement: editorElement,
     });
     if (hasPendingUploads) {
+      setSaving(false);
       toast.info(PENDING_UPLOAD_MESSAGE, { id: "pending-upload" });
       return;
     }
 
-    setSaving(true);
     markSending(editorElement);
     try {
       const response = await channelCanvasService.save(
@@ -335,7 +340,7 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
               inputName="message[content]"
               placeholder="Write notes, plans or links for this channel…"
               ariaLabel="Canvas"
-              initialContent={canvas.body}
+              initialContent={trixEditableHtml(canvas.body)}
               autoFocus
               uploadUrl={`/organizations/${organizationId}/files`}
               deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
