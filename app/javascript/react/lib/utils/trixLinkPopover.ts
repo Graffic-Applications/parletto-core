@@ -195,6 +195,9 @@ export function applyLink(
   editorElement.focus();
 }
 
+// Removes the open popover and its viewport listeners
+let closeActivePopover: (() => void) | null = null;
+
 export function showLinkPopover(
   editorElement: HTMLElement,
   button: HTMLElement,
@@ -209,11 +212,11 @@ export function showLinkPopover(
   const existingPopover = document.querySelector<HTMLElement>(
     "[data-trix-link-popover]",
   );
+  closeActivePopover?.();
   if (existingPopover) {
     existingPopover.remove();
   }
 
-  const buttonRect = button.getBoundingClientRect();
   toolbar.getBoundingClientRect();
 
   let href: string | null = null;
@@ -277,11 +280,11 @@ export function showLinkPopover(
 
   linkButton.addEventListener("click", () => {
     applyLink(editorElement, urlInput.value, textInput.value, selectedText);
-    popover.remove();
+    close();
   });
 
   cancelButton.addEventListener("click", () => {
-    popover.remove();
+    close();
   });
 
   if (href) {
@@ -291,7 +294,7 @@ export function showLinkPopover(
       "bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-1.5 px-4 rounded-md transition-colors text-sm";
     unlinkButton.addEventListener("click", () => {
       editorElementWithTrix.editor?.deactivateAttribute?.("href");
-      popover.remove();
+      close();
     });
     buttonContainer.appendChild(unlinkButton);
   }
@@ -308,34 +311,46 @@ export function showLinkPopover(
 
   document.body.appendChild(popover);
 
-  // Position the popover relative to the toolbar button (similar to LinkHandler)
-  requestAnimationFrame(() => {
+  // Position the popover above the toolbar button (similar to LinkHandler).
+  // On a phone the keyboard opens after this, when the popover's input takes
+  // focus, and the composer moves up with the shrunk viewport; so measure the
+  // button again on every viewport change, and keep inside the visible part.
+  const position = () => {
+    if (!popover.isConnected) return;
+    const buttonRect = button.getBoundingClientRect();
     const popoverRect = popover.getBoundingClientRect();
-    const viewportHeight = window.innerHeight;
-    const viewportWidth = window.innerWidth;
+    const viewport = window.visualViewport;
+    const viewportTop = viewport ? viewport.offsetTop : 0;
+    const viewportLeft = viewport ? viewport.offsetLeft : 0;
+    const viewportBottom = viewportTop + (viewport ? viewport.height : window.innerHeight);
+    const viewportRight = viewportLeft + (viewport ? viewport.width : window.innerWidth);
     const margin = 8;
 
     let top = buttonRect.top - popoverRect.height - 8;
     let left = buttonRect.left;
 
-    if (left + popoverRect.width > viewportWidth - margin) {
-      left = viewportWidth - popoverRect.width - margin;
-    } else if (left < margin) {
-      left = margin;
+    if (left + popoverRect.width > viewportRight - margin) {
+      left = viewportRight - popoverRect.width - margin;
+    } else if (left < viewportLeft + margin) {
+      left = viewportLeft + margin;
     }
 
-    if (top < margin) {
+    if (top < viewportTop + margin) {
       top = buttonRect.bottom + 8;
-      if (top + popoverRect.height > viewportHeight - margin) {
-        top = margin;
+      if (top + popoverRect.height > viewportBottom - margin) {
+        top = viewportTop + margin;
       }
-    } else if (top + popoverRect.height > viewportHeight - margin) {
-      top = viewportHeight - popoverRect.height - margin;
+    } else if (top + popoverRect.height > viewportBottom - margin) {
+      top = viewportBottom - popoverRect.height - margin;
     }
 
     popover.style.top = `${top}px`;
     popover.style.left = `${left}px`;
-  });
+  };
+  requestAnimationFrame(position);
+  window.addEventListener("resize", position);
+  window.visualViewport?.addEventListener("resize", position);
+  window.visualViewport?.addEventListener("scroll", position);
 
   setTimeout(() => {
     if (selectedText) {
@@ -350,12 +365,21 @@ export function showLinkPopover(
       !popover.contains(e.target as Node) &&
       !button.contains(e.target as Node)
     ) {
-      popover.remove();
-      document.removeEventListener("click", clickOutside);
+      close();
     }
   };
 
   setTimeout(() => {
-    document.addEventListener("click", clickOutside);
+    if (popover.isConnected) document.addEventListener("click", clickOutside);
   }, 0);
+
+  function close() {
+    popover.remove();
+    window.removeEventListener("resize", position);
+    window.visualViewport?.removeEventListener("resize", position);
+    window.visualViewport?.removeEventListener("scroll", position);
+    document.removeEventListener("click", clickOutside);
+    if (closeActivePopover === close) closeActivePopover = null;
+  }
+  closeActivePopover = close;
 }

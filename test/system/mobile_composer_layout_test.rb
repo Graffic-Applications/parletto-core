@@ -153,6 +153,41 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # On the owner's phone, with the composer not focused, the link button
+  # opened the popover above the composer, then the keyboard came up for its
+  # input, the app's webview shrank (Keyboard resize: native) and the composer
+  # moved up under the popover, whose bottom went behind the keyboard
+  # (PCORE-680). Shrinking the viewport stands in for the keyboard here.
+  [ false, true ].each do |focused|
+    test "the link popover stays above the composer when the keyboard opens, composer #{focused ? '' : 'not '}focused" do
+      emulate_phone(390)
+      visit organization_organization_channel_path(@organization, @channel)
+      assert_text "Mobile root text"
+      form = "form:has(trix-editor[input='message_content_#{@channel.id}'])"
+      assert_selector "#{form} trix-toolbar .trix-button-row .trix-button", count: 3
+      assert_selector "main", style: { transform: "none" }
+      if focused
+        find("#{form} trix-editor").click
+        assert_selector "#{form} trix-editor:focus"
+      else
+        assert_no_selector "#{form} trix-editor:focus"
+      end
+
+      find("#{form} trix-toolbar .trix-button--icon-link").click
+      assert_selector "[data-trix-link-popover] input#trix-link-text:focus"
+      assert_link_popover_above_composer(form, 844)
+
+      cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 450, deviceScaleFactor: 3, mobile: true)
+      assert_link_popover_above_composer(form, 450)
+
+      find("[data-trix-link-popover] input#trix-link-text").send_keys("docs")
+      find("[data-trix-link-popover] input#trix-link-url").send_keys("example.com")
+      within("[data-trix-link-popover]") { click_button "Add Link" }
+      assert_no_selector "[data-trix-link-popover]"
+      assert_selector "#{form} trix-editor a[href='https://example.com']", text: "docs"
+    end
+  end
+
   # The owner's phone showed a sliver of a scrollbar under the toolbar: eleven
   # 44px buttons don't fit. Below 640px bold to the lists sit behind one "Aa"
   # button (PCORE-643), so the row fits with nothing scrolled out of view, and
@@ -354,6 +389,24 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     cdp("Emulation.setUserAgentOverride", userAgent: IPHONE_UA)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
     cdp("Emulation.setDeviceMetricsOverride", width: width, height: 844, deviceScaleFactor: 3, mobile: true)
+  end
+
+  # The link popover ends above the composer's toolbar, wholly inside a
+  # viewport of the given height. Retried while it repositions.
+  def assert_link_popover_above_composer(form_selector, height)
+    layout = nil
+    page.document.synchronize do
+      layout = page.evaluate_script(<<~JS)
+        (function() {
+          const popover = document.querySelector("[data-trix-link-popover]").getBoundingClientRect();
+          const toolbar = document.querySelector(#{"#{form_selector} trix-toolbar".to_json}).getBoundingClientRect();
+          return { top: popover.top, bottom: popover.bottom, toolbarTop: toolbar.top, innerHeight: window.innerHeight };
+        })()
+      JS
+      ok = layout["innerHeight"] == height && layout["top"] >= 0 && layout["bottom"] <= layout["toolbarTop"]
+      raise Capybara::ExpectationNotMet, "link popover misplaced: #{layout.inspect}" unless ok
+    end
+    assert_operator layout["bottom"], :<=, layout["toolbarTop"], layout.inspect
   end
 
   # The toolbar, editor and send button all end inside the viewport, and the
