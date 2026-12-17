@@ -130,6 +130,17 @@ export function isMobileDevice(): boolean {
 }
 
 /**
+ * Whether focusing a text field would pop up an on-screen keyboard over
+ * the page: a phone (or the Android app), a narrow viewport, or a touch
+ * screen as the main pointer (an iPad reports a Mac user agent). Composers
+ * don't focus themselves there; the user taps them when they want to type.
+ */
+export function focusPopsKeyboard(): boolean {
+  if (typeof window === "undefined") return false;
+  return isMobileDevice() || window.matchMedia("(pointer: coarse)").matches;
+}
+
+/**
  * Gets help links for browser and OS.
  * @returns Object with browserHelpUrl and osHelpUrl
  */

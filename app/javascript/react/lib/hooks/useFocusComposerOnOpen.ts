@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { TrixEditorElement } from "../types/trix";
-import { isMobileDevice } from "../utils/browser_detection";
+import { focusPopsKeyboard } from "../utils/browser_detection";
 
 /** Something the user may be typing in */
 const EDITABLE =
@@ -53,7 +53,7 @@ export const useFocusComposerOnOpen = (
       frame = requestAnimationFrame(() => {
         const trix = editor.editor;
         if (!trix || !editor.isConnected) return;
-        if (isMobileDevice() || focusIsTaken(form)) return;
+        if (focusPopsKeyboard() || focusIsTaken(form)) return;
         const length = trix.getDocument().getLength?.() ?? 0;
         // The length counts Trix's trailing newline
         const end = Math.max(length - 1, 0);
