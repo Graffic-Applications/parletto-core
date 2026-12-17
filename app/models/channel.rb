@@ -6,6 +6,7 @@ class Channel < ApplicationRecord
   has_many :channel_bookmarks, dependent: :destroy
   has_many :channel_memberships, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
+  has_many :drafts, dependent: :delete_all
   has_many :users, through: :channel_memberships
   has_many :incoming_webhooks, dependent: :destroy
   has_many :outgoing_webhook_channels, dependent: :delete_all

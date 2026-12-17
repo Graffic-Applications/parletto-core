@@ -263,7 +263,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "organizations_changed" ||
         // A channel or thread was read here or on another device: its
         // notifications close (BrowserNotificationsListener)
-        data.type === "notifications_read"
+        data.type === "notifications_read" ||
+        // The user's composer draft was saved or removed on another device
+        // (useDraftSync)
+        data.type === "draft_update"
       ) {
         // Forward to all subscribers
         notifySubscribers(data);

@@ -21,6 +21,7 @@ import {
   SectionNameDialog,
 } from "./SidebarSectionDialogs";
 import { useDrafts } from "../../lib/hooks/useDrafts";
+import { useDraftSync } from "../../lib/hooks/useDraftSync";
 import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
 import { ConfirmDialog, LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
@@ -102,7 +103,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { currentOrganization, loading } = useOrganization();
   const savedMessages = useSavedMessages();
   const savedCount = savedMessages?.count ?? 0;
-  // Unsent composer drafts on this device
+  // Unsent composer drafts on this device, kept in step with the user's
+  // other devices
+  useDraftSync(user?.id, currentOrganization?.id);
   const drafts = useDrafts(user?.id, currentOrganization?.id);
   const channelDraftIds = new Set(
     drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)

@@ -243,6 +243,11 @@ Rails.application.routes.draw do
       end
 
       get "mentions", to: "mentions#index"
+      # Unsent composer drafts, private to the current user, in the current
+      # organization: list, save one, remove one
+      get "drafts", to: "drafts#index"
+      put "drafts", to: "drafts#update"
+      delete "drafts", to: "drafts#destroy"
       # Saved messages, private to the current user
       get "saved_messages", to: "saved_messages#index"
       post "messages/:message_id/save", to: "saved_messages#create", as: :save_message

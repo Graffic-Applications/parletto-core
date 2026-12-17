@@ -20,6 +20,8 @@ class Message < ApplicationRecord
   has_one :pin, dependent: :destroy
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
+  # Thread reply drafts under it (Draft)
+  has_many :drafts, foreign_key: :parent_message_id, dependent: :delete_all
   # Members' choices among a bot's buttons (buttons), one each
   has_many :button_clicks, dependent: :delete_all
   # Reports about it keep the reporter and reason once it is gone
