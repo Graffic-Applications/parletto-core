@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
+  waitForEditorSync,
 } from "../../lib/utils/messageSubmission";
 import { scheduledMessagesService } from "../../lib/services/scheduledMessages";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
@@ -171,10 +172,13 @@ const ScheduledMessageEditForm: React.FC<ScheduledMessageEditFormProps> = ({
     e.stopPropagation();
     if (!sendAt || !sendAtInFuture) return;
 
+    const form = e.currentTarget;
+    // The last keystrokes reach Trix's hidden input on the next frame
+    await waitForEditorSync();
     const trixEditor = containerRef.current?.querySelector("trix-editor");
     const { content, formData, isBlank, hasPendingUploads } =
       buildTrimmedSubmission({
-        form: e.currentTarget,
+        form,
         contentElement: trixEditor as HTMLElement,
       });
     if (hasPendingUploads) {
