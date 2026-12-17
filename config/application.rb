@@ -29,6 +29,11 @@ module ChatApp
     require_relative "../lib/middleware/quiet_bot_events_poll"
     config.middleware.insert_before Rails::Rack::Logger, QuietBotEventsPoll
 
+    # The session cookie is only sent back when the request changed it, so a
+    # stale request can't undo an organization switch (see the class).
+    require_relative "../lib/middleware/unchanged_session_cookie_store"
+    config.session_store UnchangedSessionCookieStore, key: "_chat_app_session"
+
     # Who may sign up: open (default) or invite_only. See app/models/signup_policy.rb.
     # A bad value exits with one line and no backtrace, so it is the last thing
     # in `docker compose logs` while the container restarts.
