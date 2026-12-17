@@ -15,7 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
-- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration.
+- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
 - Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
 
 ## [0.1.14] - 2026-12-16
