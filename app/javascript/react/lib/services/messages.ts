@@ -107,6 +107,13 @@ export const messagesService = {
       `/api/v1/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}`
     ),
 
+  // The author's × on the message's link preview; it doesn't come back
+  // on a later edit that keeps the link
+  removeLinkPreview: (channelId: number, messageId: number) =>
+    api.delete<{ success: true; message: Message }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/link_preview`
+    ),
+
   markRead: (channelId: number, messageId: number) =>
     api.post<{ success: true }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/mark_read`

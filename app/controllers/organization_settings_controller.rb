@@ -402,7 +402,7 @@ class OrganizationSettingsController < ApplicationController
   end
 
   def organization_params
-    params.require(:organization).permit(:name, :description, :require_two_factor, :join_messages_enabled)
+    params.require(:organization).permit(:name, :description, :require_two_factor, :join_messages_enabled, :link_previews_enabled)
   end
 
   def invitation_params

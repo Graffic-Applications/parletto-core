@@ -165,6 +165,10 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
   );
 };
 
+// For components also rendered outside the provider: undefined there
+export const useOptionalOrganization = (): OrganizationContextType | undefined =>
+  useContext(OrganizationContext);
+
 export const useOrganization = (): OrganizationContextType => {
   const context = useContext(OrganizationContext);
   if (context === undefined) {
