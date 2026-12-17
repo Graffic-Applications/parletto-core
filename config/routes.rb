@@ -109,7 +109,8 @@ Rails.application.routes.draw do
     post "settings/icon", to: "organization_settings#upload_icon", as: "organization_settings_icon_upload"
 
     # File uploads
-    resources :files, only: [ :create, :destroy ] do
+    # The Files page (index, React), uploads and pending-upload deletes
+    resources :files, only: [ :index, :create, :destroy ] do
       collection do
         get :download
       end
@@ -267,6 +268,8 @@ Rails.application.routes.draw do
         post :send_now, on: :member
       end
       get "messages/search", to: "message_search#index", as: :message_search
+      # The Files page: files shared in the user's channels and DMs
+      get "files", to: "files#index"
       # "@designers"; the organization is the current one
       resources :user_groups, only: [ :index, :create, :update, :destroy ]
       # "Block user", private to the current user, in every organization
