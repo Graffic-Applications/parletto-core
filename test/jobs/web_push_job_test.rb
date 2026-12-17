@@ -47,7 +47,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "title" => "Pat Author",
       "body" => "Got a minute?",
       "tag" => "channel-#{dm.id}",
-      "url" => "/organizations/#{@organization.id}/channels/#{dm.id}?message=#{message.id}"
+      "url" => "/organizations/#{@organization.id}/channels/#{dm.id}?message=#{message.id}",
+      "organization_id" => @organization.id, "channel_id" => dm.id, "message_id" => message.id
     }, push_payload(pushes.sole))
   end
 
@@ -75,7 +76,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "title" => "Pat Author mentioned you in launch",
       "body" => "@Ana Member can you review?",
       "tag" => "mention-#{message.id}",
-      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}"
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}",
+      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id
     }, push_payload(pushes.sole))
   end
 
@@ -179,7 +181,9 @@ class WebPushJobTest < ActiveSupport::TestCase
       "title" => "launch",
       "body" => "Pat Author: Looks good",
       "tag" => "thread-#{root.id}",
-      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}"
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}",
+      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => reply_message.id,
+      "thread_root_id" => root.id
     }, push_payload(pushes.sole))
   end
 
@@ -328,7 +332,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "title" => "launch",
       "body" => "Pat Author: Morning all",
       "tag" => "channel-#{@channel.id}",
-      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}"
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}",
+      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id
     }, push_payload(pushes.sole))
   end
 

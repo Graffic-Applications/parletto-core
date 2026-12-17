@@ -14,10 +14,12 @@ class NativePushDevice < ApplicationRecord
 
   # Upserts by token: a device that was registered by somebody else (a
   # shared phone) now belongs to the user registering it
-  def self.register!(user:, session:, platform:, token:, user_agent:)
+  # +actions+: the app draws its own notifications with Reply and Mark as
+  # read (PCORE-693), so FCM sends it data-only messages (NativePush::Fcm)
+  def self.register!(user:, session:, platform:, token:, user_agent:, actions: false)
     device = find_or_initialize_by(token: token)
     device.update!(user: user, session: session, platform: platform,
-      user_agent: user_agent.to_s.first(255).presence)
+      user_agent: user_agent.to_s.first(255).presence, actions: actions)
     device
   rescue ActiveRecord::RecordNotUnique
     retry

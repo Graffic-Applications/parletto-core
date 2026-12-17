@@ -99,7 +99,8 @@ class WebPushJob < ApplicationJob
     end
   end
 
-  # { title, body, tag, url }, as public/service-worker.js shows it. Plain
+  # { title, body, tag, url } and the action ids, as public/service-worker.js
+  # shows it. Plain
   # text only, and nothing from attachments but their being there.
   #
   # The tag decides which earlier notification this one replaces on the
@@ -117,7 +118,8 @@ class WebPushJob < ApplicationJob
         title: "#{message.author_name} mentioned you in #{channel.name}",
         body: text.truncate(BODY_LENGTH),
         tag: "mention-#{message.id}",
-        url: url_for(message)
+        url: url_for(message),
+        **action_ids(message)
       }
     end
 
@@ -125,8 +127,20 @@ class WebPushJob < ApplicationJob
       title: channel.dm? ? message.author_name : channel.name,
       body: (channel.dm? ? text : "#{message.author_name}: #{text}").truncate(BODY_LENGTH),
       tag: message.thread_root_id ? "thread-#{message.thread_root_id}" : "channel-#{channel.id}",
-      url: url_for(message)
+      url: url_for(message),
+      **action_ids(message)
     }
+  end
+
+  # What the Android app's Reply and Mark as read need (PCORE-693): where to
+  # post the reply and how far to mark read. Ids only, nothing to read.
+  def action_ids(message)
+    {
+      organization_id: message.channel.organization_id,
+      channel_id: message.channel_id,
+      message_id: message.id,
+      thread_root_id: message.thread_root_id
+    }.compact
   end
 
   # The message link (messageLinks.ts): its channel, or its thread for a reply

@@ -24,8 +24,8 @@ class NativePushDevicesApiTest < ActionDispatch::IntegrationTest
     NativePush.reset!
   end
 
-  def register(platform: "ios", token: IOS_TOKEN, headers: {})
-    post "/api/v1/native_push_devices", params: { native_push_device: { platform: platform, token: token } },
+  def register(platform: "ios", token: IOS_TOKEN, headers: {}, **extra)
+    post "/api/v1/native_push_devices", params: { native_push_device: { platform: platform, token: token, **extra } },
       headers: { "User-Agent" => "Mozilla/5.0 ParlettoApp/0.1" }.merge(headers), as: :json
   end
 
@@ -87,6 +87,17 @@ class NativePushDevicesApiTest < ActionDispatch::IntegrationTest
     assert_equal @user, device.user
     assert_equal @user.sessions.sole, device.session
     assert_equal "Mozilla/5.0 ParlettoApp/0.1", device.user_agent
+  end
+
+  test "an app with notification actions says so, and registering again without it turns them off" do
+    log_in_as @user
+    register(platform: "android", token: ANDROID_TOKEN, actions: true)
+    assert_response :created
+    assert NativePushDevice.find_by!(token: ANDROID_TOKEN).actions?
+
+    # An older build on the same token (a downgrade) gets FCM's own notifications again
+    register(platform: "android", token: ANDROID_TOKEN)
+    assert_not NativePushDevice.find_by!(token: ANDROID_TOKEN).actions?
   end
 
   test "a token registered again, by somebody else, moves to them and their session" do

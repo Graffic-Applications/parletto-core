@@ -35,6 +35,20 @@ public class ParlettoServerPlugin extends Plugin {
         call.resolve(result);
     }
 
+    /**
+     * This build shows Reply and Mark as read on message notifications
+     * (PCORE-693): the web app registers the device saying so, and the
+     * server then sends it data-only messages for NotificationActions. The
+     * web app looks for this method in the plugin's headers; an older build
+     * hasn't got it and keeps FCM's own notifications.
+     */
+    @PluginMethod
+    public void notificationActions(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("available", true);
+        call.resolve(result);
+    }
+
     /** Android launchers badge the icon from the notifications themselves. */
     @PluginMethod
     public void setBadge(PluginCall call) {

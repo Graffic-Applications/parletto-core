@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Reply and Mark as read on the Android app's message notifications, like Slack's. A notification for a channel message, a DM, a thread reply or a mention has two actions. Reply posts your text as you, the way the composer does: a thread reply's notification replies in the thread, and notifications, webhooks and bots follow as usual. The notification shows the reply was sent, then goes away; if sending fails it says "Couldn't send" and shows your text. Mark as read reads the channel up to that message (or the thread), and the badge and the notifications on your other devices clear too. The app uses its own session and the usual CSRF check. A reply retried after a dropped connection is posted once: the API now honours `Idempotency-Key` for people as well as bots. New for the app: `POST /api/v1/channels/:id/mark_read` (`message_id`; moves the read point forward only) and `GET /api/v1/csrf_token`. Pushes to such a device are FCM data messages that carry the organization, channel, message and thread ids; Web Push payloads get those ids too. **The Android app needs a new build**; older builds keep the notifications they had. One migration (`native_push_devices.actions`).
+
 ## [0.1.17] - 2026-12-17
 
 Share to Parletto from other apps through the system share sheet, in the installed web app and in the Android app, and an Analytics page for organization admins with active members, messages per day, the busiest channels and files. Upgrading from v0.1.16 runs no migrations and needs no configuration changes. The Android app needs a new build to receive shares; the iOS app needs none. See [UPGRADING.md](UPGRADING.md#v0116--v0117).

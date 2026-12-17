@@ -170,6 +170,8 @@ Rails.application.routes.draw do
       get "auth/asset_access", to: "asset_access#show"
 
       get "users/current", to: "users#current"
+      # The session's CSRF token, for the Android app's notification actions
+      get "csrf_token", to: "csrf_tokens#show"
       patch "users/current", to: "users#update"
       delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"
@@ -214,6 +216,8 @@ Rails.application.routes.draw do
           patch :star
           patch :sidebar_section
           post :visit
+          # Mark as read from a notification, up to its message (PCORE-693)
+          post :mark_read
           get :members
           delete "members/:user_id", to: "channels#remove_member", as: :remove_member
         end

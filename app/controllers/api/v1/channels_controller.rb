@@ -10,8 +10,8 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member, :visit ]
-      before_action :require_channel_membership, only: [ :update, :members, :visit ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member, :visit, :mark_read ]
+      before_action :require_channel_membership, only: [ :update, :members, :visit, :mark_read ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
@@ -448,6 +448,25 @@ module Api
       # show is also a prefetch (the channel browser) and a preview.
       def visit
         current_user.organization_membership_for(current_organization)&.remember_channel(@channel)
+        head :no_content
+      end
+
+      # "Mark as read" on a notification of the Android app (PCORE-693): the
+      # read point moves up to message_id, the message the notification was
+      # for, as opening the channel would, and only forward: a later read
+      # point (read elsewhere already, or a second tap) stays. Without
+      # later messages from others the channel is read; with some, they stay
+      # unread. Then every tab and device gets the counts and closes the
+      # notifications, as NotificationsChannel#mark_as_read does. A message
+      # of another channel is a 404, as is a channel the user isn't in.
+      def mark_read
+        membership = current_user.channel_memberships.find_by!(channel: @channel)
+        message = @channel.messages.find(params.require(:message_id))
+        if membership.last_read_at.nil? || membership.last_read_at < message.created_at
+          membership.mark_read_up_to!(message)
+          NotificationBroadcaster.deliver(user: current_user, payload: current_user.unread_counts_payload)
+          NotificationDismissal.channel_read(current_user, @channel)
+        end
         head :no_content
       end
 

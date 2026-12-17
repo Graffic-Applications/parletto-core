@@ -664,13 +664,20 @@ class BotsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a session ignores the Idempotency-Key" do
+  # Since PCORE-693 a person's key counts too (the Android app's notification
+  # Reply), but it is theirs: the bot's same key is another request
+  test "a session's Idempotency-Key is kept apart from the bot's" do
     log_in_as @member
 
     with_idempotency_store do
-      assert_difference "Message.count", 2 do
+      assert_difference "Message.count", 1 do
         2.times { post messages_path, params: { message: { content: "<div>person</div>" } }, headers: { "Idempotency-Key" => "k" }, as: :json }
       end
+      assert_difference "Message.count", 1 do
+        post messages_path, params: { message: { content: "<div>person</div>" } }, headers: auth.merge("Idempotency-Key" => "k"), as: :json
+      end
+      assert_response :success
+      assert_nil response.headers["Idempotent-Replayed"]
     end
   end
 

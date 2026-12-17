@@ -123,6 +123,14 @@ module Api
 
       prepend_around_action :idempotent_request, if: -> { current_bot && idempotency_key }
 
+      # A person's POST with an Idempotency-Key is answered once too, as a
+      # bot's: the Android app's notification Reply (PCORE-693) sends one, so
+      # a reply the system retries isn't posted twice. Not prepended: it runs
+      # after the CSRF check and the sign-in, so a replay needs both.
+      # Its own name: a second callback named idempotent_request would replace
+      # the bots' one.
+      around_action :idempotent_person_request, if: -> { !current_bot && idempotency_key && current_user }
+
       # A bot's body that isn't valid JSON is a 400 before the
       # idempotency checks and the rate limits, so it is never stored under
       # an Idempotency-Key and doesn't count as a write. Prepended between
@@ -306,7 +314,8 @@ module Api
 
         # The key is hashed so any characters fit; the fingerprint tells a
         # retry from a different request under the same key
-        cache_key = "idempotency:api/v1/bots:#{current_bot.id}:#{Digest::SHA256.hexdigest(idempotency_key)}"
+        owner = current_bot ? "bots:#{current_bot.id}" : "users:#{current_user.id}"
+        cache_key = "idempotency:api/v1/#{owner}:#{Digest::SHA256.hexdigest(idempotency_key)}"
         fingerprint = Digest::SHA256.hexdigest([ request.method, request.path, idempotency_body ].join("\n"))
         claim = { fingerprint: fingerprint, status: nil, body: nil }
 
@@ -342,6 +351,10 @@ module Api
         else
           Rails.cache.write(cache_key, claim.merge(status: response.status, body: response.body), expires_in: IDEMPOTENCY_WINDOW)
         end
+      end
+
+      def idempotent_person_request(&block)
+        idempotent_request(&block)
       end
 
       # A multipart body's boundary changes with every send (curl picks a

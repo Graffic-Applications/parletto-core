@@ -98,6 +98,18 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
+     * The web view writes its cookies to disk only now and then. Written on
+     * the way to the background, a sign-in just before survives the process
+     * being killed, and the notification actions (NotificationActions), which
+     * may run in a new process, have the session cookie.
+     */
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+    }
+
+    /**
      * An invite link while the app runs (singleTask: the same activity). A
      * link to the server loads in the web view, as if followed there; with
      * no server yet (the connect page), a link to the app-link host connects
