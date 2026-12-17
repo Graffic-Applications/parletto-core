@@ -1,12 +1,14 @@
 import {
   cacheOrganizations,
   cacheSidebar,
+  cacheUser,
   clearAllOrganizationCaches,
   clearOrganizationCache,
   readCachedOrganizations,
   readCachedSidebar,
+  readCachedUser,
 } from "../../../app/javascript/react/lib/utils/organizationCache";
-import type { Channel, Organization } from "../../../app/javascript/react/types";
+import type { Channel, Organization, User } from "../../../app/javascript/react/types";
 
 const org = (id: number, name: string) =>
   ({ id, name, created_at: "", updated_at: "" }) as Organization;
@@ -29,6 +31,24 @@ describe("organizationCache (PCORE-650)", () => {
     window.localStorage.setItem("organizations:5", "{not json");
     expect(readCachedOrganizations(5)).toBeNull();
     expect(readCachedSidebar(5, 1, "channels")).toBeUndefined();
+  });
+
+  // PCORE-654
+  it("keeps the user's own record under their id only", () => {
+    cacheUser({ id: 5, name: "Ana" } as User);
+
+    expect(readCachedUser(5)?.name).toBe("Ana");
+    expect(readCachedUser(6)).toBeNull();
+
+    cacheUser({ id: 6, name: "Bea" } as User);
+    expect(readCachedUser(5)).toBeNull();
+
+    clearOrganizationCache(6);
+    expect(readCachedUser(6)).toBeNull();
+
+    cacheUser({ id: 6, name: "Bea" } as User);
+    clearAllOrganizationCaches();
+    expect(readCachedUser(6)).toBeNull();
   });
 
   it("never gives one user's organizations or sidebar to another", () => {

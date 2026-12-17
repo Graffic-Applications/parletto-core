@@ -8,8 +8,12 @@
 // organization's channels or DMs. The user is in every key so a shared
 // browser never shows one person's organizations to the next; saving for one
 // user drops any other user's entries, and sign-out or a 401 drops them all.
+//
+// `user:<user>` holds the user's own last /users/current answer, so the app
+// shell draws before that request returns too (PCORE-654). The layout says
+// whose it is (body[data-user-id]); nothing is read without it.
 
-import type { Channel, Organization } from "../../types";
+import type { Channel, Organization, User } from "../../types";
 
 export interface CachedOrganizations {
   organizations: Organization[];
@@ -18,8 +22,11 @@ export interface CachedOrganizations {
 
 export type SidebarKind = "channels" | "directMessages";
 
+const USER_KEY = /^user:(\d+)$/;
 const ORGANIZATIONS_KEY = /^organizations:(\d+)$/;
 const SIDEBAR_KEY = /^sidebar:(\d+):\d+:(channels|directMessages)$/;
+
+const userKey = (userId: number) => `user:${userId}`;
 
 const organizationsKey = (userId: number) => `organizations:${userId}`;
 
@@ -28,7 +35,8 @@ const sidebarKey = (userId: number, organizationId: number, kind: SidebarKind) =
 
 /** The user a cache key belongs to, or null for keys that aren't ours. */
 const keyUserId = (key: string): number | null => {
-  const match = ORGANIZATIONS_KEY.exec(key) ?? SIDEBAR_KEY.exec(key);
+  const match =
+    USER_KEY.exec(key) ?? ORGANIZATIONS_KEY.exec(key) ?? SIDEBAR_KEY.exec(key);
   return match ? Number(match[1]) : null;
 };
 
@@ -65,6 +73,17 @@ const write = (userId: number, key: string, value: unknown) => {
     // Full or disabled storage: the app just loads as before
   }
 };
+
+export function readCachedUser(userId: number): User | null {
+  const value = read(userKey(userId)) as User | null;
+  return value && typeof value === "object" && value.id === userId
+    ? value
+    : null;
+}
+
+export function cacheUser(user: User): void {
+  write(user.id, userKey(user.id), user);
+}
 
 export function readCachedOrganizations(
   userId: number

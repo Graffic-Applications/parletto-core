@@ -75,6 +75,10 @@
   <body
     class="h-screen supports-[height:100dvh]:h-dvh overflow-hidden p-safe bg-white"
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
+    <%# Only the id: the app opens from this device's cache of that user (PCORE-654) %>
+    <% if authenticated? %>
+    data-user-id="<%= Current.session.user_id %>"
+    <% end %>
     data-parletto-version="<%= Parletto.full_version %>"
     data-parletto-app-version="<%= Parletto.version %>"
     data-parletto-revision="<%= Parletto.revision %>"

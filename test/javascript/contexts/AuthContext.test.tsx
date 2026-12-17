@@ -10,9 +10,11 @@ import { ApiError } from "../../../app/javascript/react/lib/api";
 import { UNAUTHORIZED_EVENT } from "../../../app/javascript/react/lib/utils/signedOut";
 import {
   cacheOrganizations,
+  cacheUser,
   readCachedOrganizations,
+  readCachedUser,
 } from "../../../app/javascript/react/lib/utils/organizationCache";
-import type { Organization } from "../../../app/javascript/react/types";
+import type { Organization, User } from "../../../app/javascript/react/types";
 
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { current: jest.fn(), update: jest.fn() },
@@ -65,6 +67,7 @@ describe("AuthProvider", () => {
     act(() => root.unmount());
     container.remove();
     delete document.body.dataset.loggedIn;
+    delete document.body.dataset.userId;
     consoleError.mockRestore();
   });
 
@@ -135,6 +138,100 @@ describe("AuthProvider", () => {
       });
 
       expect(readCachedOrganizations(1)).toBeNull();
+    });
+  });
+
+  // PCORE-654: the layout names the user, and the app opens from their cache
+  describe("launch from the cache", () => {
+    const ana = { id: 1, name: "Ana", time_zone: "Europe/Berlin" } as User;
+    // Resolve the background check by hand, to see the first frame
+    let answer: (value: unknown) => void;
+    let fail: (error: unknown) => void;
+
+    beforeEach(() => {
+      window.localStorage.clear();
+      document.body.dataset.loggedIn = "true";
+      current.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = resolve;
+            fail = reject;
+          }),
+      );
+    });
+
+    it("draws the cached user at once and lets the server's answer win", async () => {
+      document.body.dataset.userId = "1";
+      cacheUser(ana);
+
+      await render();
+
+      expect(state()).toBe("Ana");
+      expect(current).toHaveBeenCalledTimes(1);
+
+      await act(async () => answer({ user: { ...ana, name: "Ana B." } }));
+
+      expect(state()).toBe("Ana B.");
+      expect(readCachedUser(1)?.name).toBe("Ana B.");
+    });
+
+    it("signs out on a 401 from the background check and drops the cache", async () => {
+      document.body.dataset.userId = "1";
+      cacheUser(ana);
+      cacheOrganizations(1, [{ id: 3, name: "Acme" } as Organization], 3);
+      // The session check that follows the 401 lands on the sign-in page
+      global.fetch = jest.fn().mockResolvedValue({ status: 401 }) as unknown as typeof fetch;
+      await render();
+      expect(state()).toBe("Ana");
+
+      await act(async () =>
+        fail(new ApiError("Please log in to access this page.", 401, null)),
+      );
+
+      expect(state()).toBe("logged-out");
+      expect(readCachedUser(1)).toBeNull();
+      expect(readCachedOrganizations(1)).toBeNull();
+    });
+
+    it("keeps the cached user when the server can't be reached", async () => {
+      document.body.dataset.userId = "1";
+      cacheUser(ana);
+      await render();
+
+      await act(async () => fail(new TypeError("Failed to fetch")));
+
+      expect(state()).toBe("Ana");
+    });
+
+    it("never draws another user's cache", async () => {
+      document.body.dataset.userId = "2";
+      cacheUser(ana);
+
+      await render();
+
+      expect(state()).toBe("loading");
+      await act(async () => answer({ user: { id: 2, name: "Bea", time_zone: "Europe/Berlin" } }));
+      expect(state()).toBe("Bea");
+      // Saving Bea's drops Ana's
+      expect(readCachedUser(1)).toBeNull();
+    });
+
+    it("waits for the server when nothing is cached", async () => {
+      document.body.dataset.userId = "1";
+
+      await render();
+
+      expect(state()).toBe("loading");
+    });
+
+    it("never draws the cache on a page served without a session", async () => {
+      document.body.dataset.loggedIn = "false";
+      cacheUser(ana);
+
+      await render();
+
+      expect(state()).toBe("logged-out");
+      expect(readCachedUser(1)).toBeNull();
     });
   });
 

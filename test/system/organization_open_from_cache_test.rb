@@ -5,9 +5,12 @@ require "application_system_test_case"
 # launch (PCORE-650). The server is still asked in the background, and its
 # answer wins: an organization the user has left is left with the toast.
 # The cache is per user, so the next person on the browser never opens
-# from it, and Logout removes it.
+# from it, and Logout removes it. The signed-in user is cached too, so not
+# even ProtectedRoute's "Loading..." waits for /users/current (PCORE-654).
 class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
   SPINNER = "Loading organization...".freeze
+  # ProtectedRoute's, and Layout's while the organizations load
+  LOADING = "Loading...".freeze
 
   def setup
     @created_objects = []
@@ -35,8 +38,29 @@ class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
 
     assert_selector "nav[aria-label='Channels and direct messages'] a", text: "cache-news"
     assert_not evaluate_script("window.__spinnerSeen"), "#{SPINNER} showed on a cached reload"
-    # The background check went out all the same
+    assert_not evaluate_script("window.__loadingSeen"), "#{LOADING} showed on a cached reload"
+    # The background checks went out all the same
     assert_operator evaluate_script("window.__organizationLists"), :>=, 1
+    assert_operator evaluate_script("window.__currentUsers"), :>=, 1
+  end
+
+  test "the page shows before /users/current answers, and a 401 then still goes to /login" do
+    open_channel(@other, @news)
+
+    watch_for_spinner(hold_current_user: true)
+    refresh
+
+    # Drawn from the cache while the check is held back
+    assert_selector "nav[aria-label='Channels and direct messages'] a", text: "cache-news"
+    assert_equal 0, evaluate_script("window.__currentUsers")
+
+    # Signed out elsewhere in the meantime
+    @user.sessions.destroy_all
+    execute_script("window.__releaseCurrentUser()")
+
+    assert_current_path login_path
+    assert_no_text "cache-news"
+    assert_empty cache_keys
   end
 
   # The control: without the cache the spinner shows, so the watcher sees it
@@ -49,6 +73,7 @@ class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
 
     assert_selector "nav[aria-label='Channels and direct messages'] a", text: "cache-news"
     assert evaluate_script("window.__spinnerSeen"), "the watcher should see #{SPINNER}"
+    assert evaluate_script("window.__loadingSeen"), "the watcher should see #{LOADING}"
   end
 
   test "a reload of an organization the user has left says so and opens their own" do
@@ -73,6 +98,7 @@ class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
 
     assert_selector "nav[aria-label='Channels and direct messages'] a", text: "cache-news"
     assert_not evaluate_script("window.__spinnerSeen"), "#{SPINNER} showed in the app"
+    assert_not evaluate_script("window.__loadingSeen"), "#{LOADING} showed in the app"
   end
 
   test "Logout removes the cache and the next user never opens from it" do
@@ -102,19 +128,36 @@ class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
   end
 
   # From before the app boots on every page from now on: whether the
-  # spinner ever showed, and how many organization lists went out
-  def watch_for_spinner(clear_cache: false)
+  # spinners ever showed, and how many organization lists and current user
+  # requests went out. hold_current_user keeps the first /users/current
+  # from leaving until window.__releaseCurrentUser().
+  def watch_for_spinner(clear_cache: false, hold_current_user: false)
     @watcher = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
       if (#{clear_cache}) localStorage.clear();
       window.__spinnerSeen = false;
+      window.__loadingSeen = false;
       window.__organizationLists = 0;
+      window.__currentUsers = 0;
       new MutationObserver(() => {
-        if (document.body && document.body.textContent.includes(#{SPINNER.to_json})) window.__spinnerSeen = true;
+        const text = document.body ? document.body.textContent : "";
+        if (text.includes(#{SPINNER.to_json})) window.__spinnerSeen = true;
+        if (text.includes(#{LOADING.to_json})) window.__loadingSeen = true;
       }).observe(document, { childList: true, subtree: true, characterData: true });
+      let held = #{hold_current_user};
+      let release;
+      const released = new Promise((resolve) => { release = resolve; });
+      window.__releaseCurrentUser = () => release();
       const realFetch = window.fetch;
-      window.fetch = (input, init) => {
+      window.fetch = async (input, init) => {
         const url = typeof input === "string" ? input : input.url;
         if (/\\/api\\/v1\\/organizations(\\?|$)/.test(url)) window.__organizationLists += 1;
+        if (/\\/api\\/v1\\/users\\/current(\\?|$)/.test(url)) {
+          if (held) {
+            held = false;
+            await released;
+          }
+          window.__currentUsers += 1;
+        }
         return realFetch(input, init);
       };
     JS
@@ -140,6 +183,6 @@ class OrganizationOpenFromCacheTest < ApplicationSystemTestCase
   end
 
   def cache_keys
-    evaluate_script("Object.keys(localStorage).filter((key) => /^(organizations|sidebar):/.test(key))")
+    evaluate_script("Object.keys(localStorage).filter((key) => /^(user|organizations|sidebar):/.test(key))")
   end
 end
