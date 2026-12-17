@@ -127,7 +127,9 @@ module Api
       # bot's: the Android app's notification Reply (PCORE-693) sends one, so
       # a reply the system retries isn't posted twice. Not prepended: it runs
       # after the CSRF check and the sign-in, so a replay needs both.
-      around_action :idempotent_request, if: -> { !current_bot && idempotency_key && current_user }
+      # Its own name: a second callback named idempotent_request would replace
+      # the bots' one.
+      around_action :idempotent_person_request, if: -> { !current_bot && idempotency_key && current_user }
 
       # A bot's body that isn't valid JSON is a 400 before the
       # idempotency checks and the rate limits, so it is never stored under
@@ -349,6 +351,10 @@ module Api
         else
           Rails.cache.write(cache_key, claim.merge(status: response.status, body: response.body), expires_in: IDEMPOTENCY_WINDOW)
         end
+      end
+
+      def idempotent_person_request(&block)
+        idempotent_request(&block)
       end
 
       # A multipart body's boundary changes with every send (curl picks a
