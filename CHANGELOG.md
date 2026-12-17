@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Share to Parletto from other apps, like Slack's "Share to Slack". With Parletto installed as an app from the browser (on Android: Chrome's "Install app"), Parletto appears in the system share sheet for photos, videos, files, links and text. Sharing opens a "Share to…" screen that shows the items and lists your channels and DMs with a search box. The app's service worker keeps what was shared in the browser; the screen then uploads the files the same way the composer does, so nothing reaches the server until you are signed in on that page. Picking a conversation opens it with the text and files already in its composer, not sent yet, so you can add a note and send, or remove an item first. A link shared alone gets its preview as usual. Up to 10 files at once, each under 50 MB, as in the composer; anything left out is named on the screen. The files are stored in your current organization, and once sent they are seen only by the conversation's members, as with any attachment. If you're signed out, sign in and the screen opens with your share. The share sheet reads the web app manifest and needs the service worker, which the installed app now registers when it opens: after upgrading, open the installed app once (or reinstall it) before sharing to it. The Android app from the store doesn't receive shares yet; that follows separately. No migration. ([#710](https://github.com/Graffic-Applications/parletto-core/pull/710))
 
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.15 and v0.1.16, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
+
 ## [0.1.16] - 2026-12-17
 
 Your Mentions gets All, Mentions and Reactions filters and lists reactions to your messages, the organization export and import carry channel canvases and their history, and opening a thread on a phone no longer pops up the keyboard. Upgrading from v0.1.15 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0115--v0116).
