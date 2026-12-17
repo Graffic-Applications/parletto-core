@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-17
+
+Share to Parletto from other apps through the system share sheet, in the installed web app and in the Android app, and an Analytics page for organization admins with active members, messages per day, the busiest channels and files. Upgrading from v0.1.16 runs no migrations and needs no configuration changes. The Android app needs a new build to receive shares; the iOS app needs none. See [UPGRADING.md](UPGRADING.md#v0116--v0117).
+
 ### Added
 
 - Share to Parletto from other apps, like Slack's "Share to Slack". With Parletto installed as an app from the browser (on Android: Chrome's "Install app"), Parletto appears in the system share sheet for photos, videos, files, links and text. Sharing opens a "Share to…" screen that shows the items and lists your channels and DMs with a search box. The app's service worker keeps what was shared in the browser; the screen then uploads the files the same way the composer does, so nothing reaches the server until you are signed in on that page. Picking a conversation opens it with the text and files already in its composer, not sent yet, so you can add a note and send, or remove an item first. A link shared alone gets its preview as usual. Up to 10 files at once, each under 50 MB, as in the composer; anything left out is named on the screen. The files are stored in your current organization, and once sent they are seen only by the conversation's members, as with any attachment. If you're signed out, sign in and the screen opens with your share. The share sheet reads the web app manifest and needs the service worker, which the installed app now registers when it opens: after upgrading, open the installed app once (or reinstall it) before sharing to it. No migration. ([#710](https://github.com/Graffic-Applications/parletto-core/pull/710))
@@ -706,7 +710,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.13...v0.1.14
