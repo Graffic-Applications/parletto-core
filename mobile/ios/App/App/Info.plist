@@ -32,7 +32,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Parletto uses the camera when you take a photo or video to attach to a message.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Parletto uses the microphone when you record a video to attach to a message.</string>
+	<string>Parletto uses the microphone when you record a voice clip or a video to attach to a message.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Parletto opens your photo library when you choose a photo or video to attach to a message.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
