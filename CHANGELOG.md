@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - On a phone, a long press on a message opens its action sheet only when you mean it, like Slack's. The sheet has quick reactions and the emoji picker, Reply in thread, Copy text, Copy link, Pin, and Edit/Delete for your own messages, the same actions and rules as the desktop hover toolbar. It no longer opens on a scroll that starts on a message, while text is selected, or on a link, image, button or reaction, which keep their own long press (a link's or image's menu comes back on iPhone and Android). It opens only at phone width: a long mouse press on the desktop no longer locks page scrolling behind an invisible sheet. Tab stays inside the open sheet, and Escape, the backdrop or the Android back button closes it. The desktop hover toolbar is unchanged. No migration. (PCORE-694)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.17, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ## [0.1.17] - 2026-12-17
 
