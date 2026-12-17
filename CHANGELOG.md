@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Reactions to your messages, like Slack's Activity tab. Your Mentions now has All, Mentions and Reactions filters at the top; it still opens on Mentions. Reactions lists each reaction someone else added to one of your messages, a bot's too, newest first, 50 at a time with Load older: the emoji (custom emoji included), who reacted, the channel or DM and the start of your message. A row opens the message, in its thread for a reply. All shows your mentions and these reactions together, newest first. Only your own channels and DMs in this organization count, archived ones included, as in search; reactions to messages you deleted, to an app's messages, or your own reactions are not listed. The chosen filter is in the address (`?filter=reactions`), so Back from a message returns to it. Nothing new notifies you or sends a push. `GET /api/v1/activity` (`type` = `all`/`mentions`/`reactions`, `before` = the `next_before` cursor) is for people only, not bots; `GET /api/v1/mentions` is unchanged. No migration. ([#706](https://github.com/Graffic-Applications/parletto-core/pull/706))
 
+### Changed
+
+- Dependencies: Puma 8.2.0, Bootsnap 1.27.0, ERB 6.1.0, psych 5.5.4, date 3.7.1, Trix 2.1.21, Radix Dialog 1.3.4, lucide-react 1.91.0, TanStack Query 5.108.7 and Vite 8.4.2; in development and CI only, selenium-webdriver 4.55.0, debug 1.11.2, reline 0.8.0 and ruby/setup-ruby 1.349.0. No migration.
+
 ### Fixed
 
 - On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
