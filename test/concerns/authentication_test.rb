@@ -35,6 +35,19 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     assert_equal channels_url, session[:return_to_after_authenticating]
   end
 
+  # The sign-in page's own API calls 401 too; sign-in still returns to the
+  # page that sent you there, such as "Share to…" (PCORE-691)
+  test "an API call without a session keeps the page to return to" do
+    get "/share"
+    assert_redirected_to new_session_path
+
+    get "/api/v1/users/current", as: :json
+    assert_response :unauthorized
+
+    post login_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }, as: :json
+    assert_equal "http://www.example.com/share", response.parsed_body["redirect_url"]
+  end
+
   test "should start new session on login" do
     post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
 

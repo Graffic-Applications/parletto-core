@@ -12,7 +12,7 @@ import { UnreadsPage } from "../components/pages/UnreadsPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
 import { PeoplePage } from "../components/pages/PeoplePage";
 import { FilesPage } from "../components/pages/FilesPage";
-import { ShareToPage } from "../components/pages/ShareToPage";
+import { ShareRedirect, ShareToPage } from "../components/pages/ShareToPage";
 import { TwoFactorRequiredPage } from "../components/pages/TwoFactorRequiredPage";
 
 export default [
@@ -184,6 +184,11 @@ export default [
         </OrganizationRouteGuard>
       </ProtectedRoute>
     ),
+  },
+  {
+    // Sign-in returns here after a share (SharesController#show)
+    path: "/share",
+    element: <ShareRedirect />,
   },
   {
     // "Share to…": pick the conversation for what another app shared

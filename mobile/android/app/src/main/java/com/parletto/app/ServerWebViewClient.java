@@ -13,7 +13,7 @@ import com.getcapacitor.BridgeWebViewClient;
 import org.json.JSONObject;
 
 /**
- * Two changes to Capacitor's web view client:
+ * Three changes to Capacitor's web view client:
  *
  * - Links to another origin open in a Custom Tab (the default browser's
  *   in-app tab) rather than switching to the browser app. Capacitor sends
@@ -27,6 +27,8 @@ import org.json.JSONObject;
  *   The page is told what failed: the status of a 5xx and the URL, which
  *   its Try again loads again. That is for any main-frame navigation, the
  *   first load or a later one.
+ * - What another app shared (NativeShare) is served to the server's page at
+ *   /__native-share/, from the app's cache, never from the network.
  */
 class ServerWebViewClient extends BridgeWebViewClient {
 
@@ -48,6 +50,16 @@ class ServerWebViewClient extends BridgeWebViewClient {
             return true;
         }
         return super.shouldOverrideUrlLoading(view, request);
+    }
+
+    @Override
+    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+        WebResourceResponse share = NativeShare.intercept(
+            bridge.getContext(),
+            request,
+            ServerSettings.origin(bridge.getServerUrl())
+        );
+        return share != null ? share : super.shouldInterceptRequest(view, request);
     }
 
     @Override

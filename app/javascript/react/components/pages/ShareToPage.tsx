@@ -12,6 +12,7 @@ import {
   sharedText,
   writeSharedItems,
 } from "../../lib/utils/sharedItems";
+import { loadPage } from "../../lib/utils/fullPageLoad";
 import { uploadShareStash } from "../../lib/utils/shareStash";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
@@ -34,8 +35,22 @@ const channelIcon = (channel: Channel) => {
 };
 
 /**
+ * /share opened inside the app: after sign-in, whose redirect_url is the
+ * page that sent you there. The server knows which organization the screen
+ * is in, so load the page from it rather than fall through to the
+ * dashboard.
+ */
+export const ShareRedirect: React.FC = () => {
+  useEffect(() => {
+    loadPage("/share");
+  }, []);
+  return null;
+};
+
+/**
  * "Share to…": what another app shared (the installed web app's share
- * target, kept by the service worker), and the channels and DMs to send it
+ * target, kept by the service worker, or the Android app's share intent),
+ * and the channels and DMs to send it
  * to, like Slack's share sheet. The files are uploaded first, as from the
  * composer. Picking a conversation opens it with the items in its composer,
  * unsent.
@@ -60,7 +75,7 @@ export const ShareToPage: React.FC = () => {
   );
   const [uploading, setUploading] = useState(false);
 
-  // A new share the service worker kept: upload its files
+  // A new share the Android app or the service worker kept: upload its files
   useEffect(() => {
     if (!organizationId) return;
     let active = true;

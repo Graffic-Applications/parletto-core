@@ -5,7 +5,7 @@
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { ShareToPage } from "../../../app/javascript/react/components/pages/ShareToPage";
+import { ShareRedirect, ShareToPage } from "../../../app/javascript/react/components/pages/ShareToPage";
 import {
   readSharedItems,
   sharedText,
@@ -17,6 +17,11 @@ import type { TrixEditorElement } from "../../../app/javascript/react/lib/types/
 const mockFocusPopsKeyboard = jest.fn(() => false);
 jest.mock("../../../app/javascript/react/lib/utils/browser_detection", () => ({
   focusPopsKeyboard: () => mockFocusPopsKeyboard(),
+}));
+
+const mockLoadPage = jest.fn();
+jest.mock("../../../app/javascript/react/lib/utils/fullPageLoad", () => ({
+  loadPage: (path: string) => mockLoadPage(path),
 }));
 
 const mockUploadShareStash = jest.fn();
@@ -218,6 +223,21 @@ describe("ShareToPage", () => {
     expect(container.querySelector("[data-testid='location']")!.textContent).toBe(
       "/organizations/7"
     );
+  });
+});
+
+// Sign-in sends you back to /share, which only the server can resolve to an
+// organization's screen (PCORE-691); the client routes had none, so it fell
+// through to the dashboard
+describe("ShareRedirect", () => {
+  it("loads /share from the server", () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    act(() => {
+      root.render(<ShareRedirect />);
+    });
+    expect(mockLoadPage).toHaveBeenCalledWith("/share");
+    act(() => root.unmount());
   });
 });
 
