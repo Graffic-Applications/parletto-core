@@ -139,14 +139,10 @@ class InsightsApiTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "the settings page is for owners" do
+  test "the old settings page address leads to Analytics" do
     log_in_as @user
-    get organization_organization_settings_insights_path(@organization)
-    assert_response :success
-
-    log_in_as @member
-    get organization_organization_settings_insights_path(@organization)
-    assert_response :redirect
+    get "/organizations/#{@organization.id}/settings/insights"
+    assert_redirected_to "/organizations/#{@organization.id}/settings/analytics"
   end
 
   private
