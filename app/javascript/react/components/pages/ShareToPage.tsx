@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileIcon, Hash, Lock, Search, Share2, User } from "lucide-react";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
@@ -10,7 +10,9 @@ import {
   pickSharedItemsChannel,
   readSharedItems,
   sharedText,
+  writeSharedItems,
 } from "../../lib/utils/sharedItems";
+import { uploadShareStash } from "../../lib/utils/shareStash";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { Channel } from "../../types";
@@ -32,9 +34,11 @@ const channelIcon = (channel: Channel) => {
 };
 
 /**
- * "Share to…": what another app shared (the PWA's share target, see
- * SharesController), and the channels and DMs to send it to, like Slack's
- * share sheet. Picking one opens it with the items in its composer, unsent.
+ * "Share to…": what another app shared (the installed web app's share
+ * target, kept by the service worker), and the channels and DMs to send it
+ * to, like Slack's share sheet. The files are uploaded first, as from the
+ * composer. Picking a conversation opens it with the items in its composer,
+ * unsent.
  */
 export const ShareToPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -43,18 +47,37 @@ export const ShareToPage: React.FC = () => {
   const { data: channels = [] } = useChannels();
   const { data: directMessages = [] } = useDirectMessages();
 
-  // Read once: the items stay in storage until a conversation takes them
-  const [items] = useState<SharedItems | null>(() => {
-    const stored = readSharedItems();
-    // Files are stored in one organization; another one's can't be sent here
-    if (
-      stored?.organization_id &&
-      String(stored.organization_id) !== organizationId
-    ) {
-      return { ...stored, files: [] };
-    }
-    return stored;
-  });
+  // Files are stored in one organization; another one's can't be sent here
+  const forThisOrganization = (stored: SharedItems | null) =>
+    stored?.organization_id &&
+    String(stored.organization_id) !== organizationId
+      ? { ...stored, files: [] }
+      : stored;
+
+  // Uploaded already (a reload), until a conversation takes them
+  const [items, setItems] = useState<SharedItems | null>(() =>
+    forThisOrganization(readSharedItems())
+  );
+  const [uploading, setUploading] = useState(false);
+
+  // A new share the service worker kept: upload its files
+  useEffect(() => {
+    if (!organizationId) return;
+    let active = true;
+    uploadShareStash(Number(organizationId), () => {
+      if (active) setUploading(true);
+    })
+      .then((uploaded) => {
+        if (uploaded) writeSharedItems(uploaded);
+        if (active && uploaded) setItems(uploaded);
+      })
+      .finally(() => {
+        if (active) setUploading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
 
   const conversations = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -88,7 +111,14 @@ export const ShareToPage: React.FC = () => {
         </div>
       </div>
 
-      {!hasSharedContent(items) ? (
+      {uploading ? (
+        <div
+          role="status"
+          className="flex-1 flex items-center justify-center p-8 bg-gray-50 text-gray-600"
+        >
+          Uploading…
+        </div>
+      ) : !hasSharedContent(items) ? (
         <div className="flex-1 flex items-center justify-center p-8 bg-gray-50">
           <div className="text-center max-w-lg">
             <Share2 className="w-12 h-12 mx-auto mb-4 text-gray-300" />
@@ -96,12 +126,11 @@ export const ShareToPage: React.FC = () => {
               Nothing to share. Share a photo, file or link to Parletto from
               another app.
             </p>
-            {!!items?.dropped_files && (
-              <p className="mt-2 text-sm text-gray-500">
-                Files shared before you signed in weren't kept. Share them
-                again.
+            {items?.errors.map((error) => (
+              <p key={error} role="alert" className="mt-2 text-sm text-red-700">
+                {error}
               </p>
-            )}
+            ))}
           </div>
         </div>
       ) : (
@@ -142,12 +171,6 @@ export const ShareToPage: React.FC = () => {
                 {error}
               </p>
             ))}
-            {!!items!.dropped_files && (
-              <p className="text-sm text-gray-500">
-                Files shared before you signed in weren't kept. Share them
-                again.
-              </p>
-            )}
           </section>
 
           <div className="px-4 py-3 border-b border-gray-200 bg-white">

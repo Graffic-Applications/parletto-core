@@ -1,17 +1,14 @@
 require "test_helper"
 
-# The PWA's Web Share Target (share_target in public/site.webmanifest) posts
-# what another app shared to POST /share (PCORE-688). Files become the user's
-# pending uploads in their current organization; the handoff page puts the
-# items in sessionStorage and goes on to the "Share to…" screen.
+# The installed web app's share target (public/site.webmanifest) POSTs to
+# /share, where the service worker keeps the items and goes on to GET /share
+# (PCORE-688). The server only routes to the "Share to…" screen; the files are
+# uploaded from there through the composer's CSRF-protected upload.
 class ShareTargetTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
     @user = create_user("sharer@example.com", "Sharer")
     @organization = create_organization("Share Org")
-    @other_user = create_user("share-other@example.com", "Other")
-    @other_organization = Organization.create!(name: "Other Share Org")
-    OrganizationMembership.create!(user: @other_user, organization: @other_organization, role: "owner")
   end
 
   test "the manifest declares the share target" do
@@ -23,81 +20,26 @@ class ShareTargetTest < ActionDispatch::IntegrationTest
     assert_equal "files", share_target.dig("params", "files", 0, "name")
   end
 
-  test "shared files become the user's pending uploads in their organization" do
+  test "the service worker takes the share target's POST and opens the screen" do
+    get "/service-worker.js"
+    assert_includes response.body, "url.pathname !== SHARE_PATH"
+    assert_includes response.body, 'const SHARE_PATH = "/share"'
+    assert_includes response.body, "Response.redirect(new URL(SHARE_PATH, self.location.origin).href, 303)"
+  end
+
+  test "GET /share opens the screen in the current organization" do
     log_in_as @user
+    get share_path
+    assert_redirected_to "/organizations/#{@organization.id}/share"
 
-    post share_path, params: {
-      title: "Beach", text: "Look at this", url: "https://example.com/beach",
-      files: [ fixture_file_upload("avatar.png", "image/png") ]
-    }
-
+    follow_redirect!
     assert_response :success
-    payload = handoff_payload
-    assert_equal "/organizations/#{@organization.id}/share", handoff_target
-    assert_equal @organization.id, payload["organization_id"]
-    assert_equal "Look at this", payload["text"]
-    assert_equal "https://example.com/beach", payload["url"]
-    assert_equal [], payload["errors"]
-
-    file = payload["files"].sole
-    blob = ActiveStorage::Blob.find(file["blob_id"])
-    assert_equal "avatar.png", file["filename"]
-    assert_equal "image/png", file["content_type"]
-    assert_equal blob.attachable_sgid, file["sgid"]
-    assert file["url"].present?
-    assert_match %r{\Aorganizations/#{@organization.id}/files/}, blob.key
-    assert_equal @user.id, blob.metadata["uploaded_by_id"]
-    assert_empty blob.attachments
+    assert_select "#react-root"
   end
 
-  test "the share target needs no CSRF token" do
-    log_in_as @user
-    with_forgery_protection do
-      post share_path, params: { text: "hello" }
-    end
-    assert_response :success
-    assert_equal "hello", handoff_payload["text"]
-  end
-
-  test "a file over 50 MB is refused, the rest kept" do
-    log_in_as @user
-    too_large = ->(file) { file.original_filename == "huge.png" }
-
-    OrganizationFileUpload.stub(:too_large?, too_large) do
-      assert_difference -> { ActiveStorage::Blob.count }, 1 do
-        post share_path, params: { files: [
-          fixture_file_upload("avatar.png", "image/png"),
-          Rack::Test::UploadedFile.new(file_fixture("avatar.png"), "image/png", original_filename: "huge.png")
-        ] }
-      end
-    end
-
-    payload = handoff_payload
-    assert_equal [ "avatar.png" ], payload["files"].map { |f| f["filename"] }
-    assert_equal [ "huge.png: File size must be less than 50MB" ], payload["errors"]
-  end
-
-  test "at most 10 files are kept" do
-    log_in_as @user
-    files = Array.new(11) { fixture_file_upload("avatar.png", "image/png") }
-
-    assert_difference -> { ActiveStorage::Blob.count }, 10 do
-      post share_path, params: { files: files }
-    end
-    assert_equal 10, handoff_payload["files"].size
-    assert_match "up to 10 files", handoff_payload["errors"].sole
-  end
-
-  test "signed out: the text is kept, files are not, and sign-in comes back to the share screen" do
-    assert_no_difference -> { ActiveStorage::Blob.count } do
-      post share_path, params: { text: "a link", files: [ fixture_file_upload("avatar.png", "image/png") ] }
-    end
-
-    assert_response :success
-    assert_equal "/login", handoff_target
-    assert_equal "a link", handoff_payload["text"]
-    assert_equal 1, handoff_payload["dropped_files"]
-    assert_empty handoff_payload["files"]
+  test "signed out, sign-in comes back to the share screen" do
+    get share_path
+    assert_redirected_to new_session_path
 
     post session_path, params: { session: { email: @user.email, password: "parletto-demo-42" } }
     assert_redirected_to share_url
@@ -105,49 +47,35 @@ class ShareTargetTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/organizations/#{@organization.id}/share"
   end
 
-  test "files go to the user's own organization, never another one" do
+  test "a POST that gets past the service worker stores nothing and opens the screen" do
     log_in_as @user
-    post share_path, params: { files: [ fixture_file_upload("avatar.png", "image/png") ] }
-
-    blob = ActiveStorage::Blob.find(handoff_payload["files"].sole["blob_id"])
-    assert_match %r{\Aorganizations/#{@organization.id}/}, blob.key
-    refute_match %r{organizations/#{@other_organization.id}/}, blob.key
-  end
-
-  test "a session pointing at an organization the user left stores nothing" do
-    log_in_as @user
-    OrganizationMembership.find_by!(user: @user, organization: @organization).destroy!
-
     assert_no_difference -> { ActiveStorage::Blob.count } do
       post share_path, params: { text: "hi", files: [ fixture_file_upload("avatar.png", "image/png") ] }
     end
-    assert_equal 1, handoff_payload["dropped_files"]
+    assert_response :see_other
+    assert_equal "/share", URI(response.location).path
   end
 
-  test "the share screen is the React app" do
+  test "the share POST is not an endpoint without CSRF protection" do
     log_in_as @user
-    get "/organizations/#{@organization.id}/share"
-    assert_response :success
-    assert_select "#react-root"
-  end
-
-  private
-
-  def handoff_payload
-    json = response.body[/sessionStorage\.setItem\("parletto:share", JSON\.stringify\((.*)\)\);/, 1]
-    assert json, "no share payload in the handoff page"
-    JSON.parse(json)
-  end
-
-  def handoff_target
-    JSON.parse(response.body[/location\.replace\((.*)\);/, 1])
-  end
-
-  def with_forgery_protection
     original = ActionController::Base.allow_forgery_protection
     ActionController::Base.allow_forgery_protection = true
-    yield
-  ensure
-    ActionController::Base.allow_forgery_protection = original
+    begin
+      # The composer's upload, which the screen uses, still wants the token
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        post "/organizations/#{@organization.id}/files", params: { file: fixture_file_upload("avatar.png", "image/png") }
+      end
+      assert_not_equal 201, response.status
+    ensure
+      ActionController::Base.allow_forgery_protection = original
+    end
+    assert_not SharesController.method_defined?(:create)
+  end
+
+  test "the share screen is only for members of the organization" do
+    log_in_as @user
+    OrganizationMembership.find_by!(user: @user, organization: @organization).destroy!
+    get "/organizations/#{@organization.id}/share"
+    assert_response :redirect
   end
 end

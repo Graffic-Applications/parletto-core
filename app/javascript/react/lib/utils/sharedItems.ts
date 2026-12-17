@@ -1,8 +1,8 @@
-// What another app shared to Parletto (PCORE-688). The share target's POST
-// (SharesController) stores the files as pending uploads and leaves the items
-// in this tab's sessionStorage; the "Share to…" screen shows them and, once a
-// conversation is picked, marks it, and that conversation's composer takes
-// them in, unsent.
+// What another app shared to Parletto (PCORE-688), once the "Share to…"
+// screen has uploaded the files the service worker kept (shareStash.ts): kept
+// in this tab's sessionStorage, so a reload still has them. Picking a
+// conversation marks it, and that conversation's composer takes them in,
+// unsent.
 
 const STORAGE_KEY = "parletto:share";
 
@@ -23,8 +23,6 @@ export interface SharedItems {
   files: SharedFile[];
   /** Files that weren't kept (too large, too many, failed) */
   errors: string[];
-  /** Shared while signed out: files can't be kept without an organization */
-  dropped_files?: number;
   /** The conversation picked on the "Share to…" screen */
   channel_id?: number;
 }
@@ -45,7 +43,7 @@ export function readSharedItems(): SharedItems | null {
   }
 }
 
-function writeSharedItems(items: SharedItems): void {
+export function writeSharedItems(items: SharedItems): void {
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   } catch {

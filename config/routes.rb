@@ -27,10 +27,12 @@ Rails.application.routes.draw do
   get ".well-known/assetlinks.json", to: "app_links#assetlinks", format: false
   get ".well-known/apple-app-site-association", to: "app_links#apple_app_site_association", format: false
 
-  # "Share to Parletto" from another app: the PWA's Web Share Target posts
-  # here (public/site.webmanifest). See SharesController.
-  post "share", to: "shares#create", as: :share
-  get "share", to: "shares#show"
+  # "Share to Parletto" from another app: the installed web app's share
+  # target (public/site.webmanifest) POSTs here, and the service worker keeps
+  # the items and goes on to GET /share (SharesController). A POST that gets
+  # past it (no worker yet) just opens the screen, storing nothing.
+  get "share", to: "shares#show", as: :share
+  post "share", to: redirect("/share", status: 303)
 
   # Shareable invite links: anyone with the link joins the organization
   get "join/:token", to: "join_links#show", as: :join_link
