@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { TrixEditorElement } from "../types/trix";
-import { isMobileDevice } from "../utils/browser_detection";
+import { focusPopsKeyboard } from "../utils/browser_detection";
 import {
   DraftsChangedDetail,
   DRAFTS_CHANGED_EVENT,
@@ -132,7 +132,7 @@ export function useDraft(
       if (draft && (isEmpty || switching)) {
         load(draft);
         // Not on phones, where focus pops the keyboard over the messages
-        if (isMobileDevice()) return;
+        if (focusPopsKeyboard()) return;
         caretToEnd();
       } else if (switching) {
         load("");
