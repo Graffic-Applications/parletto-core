@@ -9,6 +9,7 @@ class Organization < ApplicationRecord
   # Before its channels, whose messages they point at
   has_many :content_reports, dependent: :delete_all
   has_many :channels, dependent: :destroy
+  has_many :drafts, dependent: :delete_all
   # After channels, so the messages and reactions of each bot's user are gone
   # when it is destroyed with the bot
   has_many :bots, dependent: :destroy

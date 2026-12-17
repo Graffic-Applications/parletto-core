@@ -41,6 +41,8 @@ class User < ApplicationRecord
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
+  # Unsent composer text, synced to their other devices (Draft)
+  has_many :drafts, dependent: :delete_all
   has_many :user_group_memberships, dependent: :delete_all
   has_many :sidebar_sections, dependent: :destroy
   # Words that notify them like a mention
@@ -302,6 +304,7 @@ class User < ApplicationRecord
       saved_messages.destroy_all
       message_reminders.destroy_all
       scheduled_messages.destroy_all
+      drafts.delete_all
       notification_keywords.delete_all
       user_blocks.delete_all
       push_subscriptions.delete_all
