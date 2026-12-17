@@ -65,6 +65,11 @@ export function voiceClipFile(blob: Blob, recordedAt: Date = new Date()): File {
   });
 }
 
+/** Whether a file name is one voiceClipFile gave a recording. */
+export function isVoiceClipName(name: string): boolean {
+  return /^Voice clip \d{4}-\d{2}-\d{2} at [\d.]+\.(webm|m4a|ogg)$/.test(name);
+}
+
 /** 75 seconds as "1:15". */
 export function formatClipTime(seconds: number): string {
   const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;

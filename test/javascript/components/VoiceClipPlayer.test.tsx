@@ -121,25 +121,25 @@ describe("VoiceClipPlayer", () => {
     expect(bars[WAVEFORM_BARS - 1].style.height).toBe("100%");
     expect(audio().getAttribute("src")).toBe("blob:clip");
     expect(seek().max).toBe("12.4");
-    expect(seek().getAttribute("aria-label")).toBe("Seek voice clip Hi.webm");
+    expect(seek().getAttribute("aria-label")).toBe("Seek Hi.webm");
   });
 
   it("plays and pauses from its button", async () => {
     await renderPlayer();
 
     expect(playButton().getAttribute("aria-label")).toBe(
-      "Play voice clip Hi.webm"
+      "Play Hi.webm"
     );
     await act(async () => playButton().click());
     expect(play).toHaveBeenCalled();
     expect(playButton().getAttribute("aria-label")).toBe(
-      "Pause voice clip Hi.webm"
+      "Pause Hi.webm"
     );
 
     await act(async () => playButton().click());
     expect(pause).toHaveBeenCalled();
     expect(playButton().getAttribute("aria-label")).toBe(
-      "Play voice clip Hi.webm"
+      "Play Hi.webm"
     );
   });
 
@@ -201,7 +201,7 @@ describe("VoiceClipPlayer", () => {
         <audio class="plyr-audio" controls preload="metadata">
           <source src="/uploads/organizations/1/files/a.webm" type="audio/webm">
         </audio>
-        <figcaption class="attachment__caption"><span class="attachment__name">Voice clip.webm</span></figcaption>
+        <figcaption class="attachment__caption"><span class="attachment__name">Voice clip 2026-12-16 at 09.05.07.webm</span></figcaption>
       </figure>`;
     const MessageBody = () => {
       const ref = React.useRef<HTMLDivElement | null>(null);
@@ -222,7 +222,9 @@ describe("VoiceClipPlayer", () => {
     expect(player).not.toBeNull();
     expect(
       player!.querySelector("[data-voice-clip-play]")!.getAttribute("aria-label")
-    ).toBe("Play voice clip Voice clip.webm");
+    ).toBe("Play voice clip");
+    // A recording's name is only its date
+    expect(container.querySelector<HTMLElement>("figcaption")!.hidden).toBe(true);
     expect(time()).toBe("0:12");
   });
 });

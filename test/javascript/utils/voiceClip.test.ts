@@ -1,6 +1,7 @@
 import {
   computePeaks,
   formatClipTime,
+  isVoiceClipName,
   microphoneErrorMessage,
   voiceClipFile,
 } from "../../../app/javascript/react/lib/utils/voiceClip";
@@ -18,6 +19,7 @@ describe("voiceClipFile", () => {
     const file = voiceClipFile(new Blob(["x"], { type: recorded }), at);
     expect(file.type).toBe(type);
     expect(file.name).toBe(`Voice clip 2026-12-16 at 09.05.07.${extension}`);
+    expect(isVoiceClipName(file.name)).toBe(true);
   });
 });
 
@@ -63,5 +65,12 @@ describe("microphoneErrorMessage", () => {
     expect(microphoneErrorMessage(new Error("?"))).toBe(
       "Couldn't start recording. Try again."
     );
+  });
+});
+
+describe("isVoiceClipName", () => {
+  it("is false for other audio files", () => {
+    expect(isVoiceClipName("song.mp3")).toBe(false);
+    expect(isVoiceClipName("Voice clip of the meeting.webm")).toBe(false);
   });
 });

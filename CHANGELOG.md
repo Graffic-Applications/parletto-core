@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Voice clips, like Slack's. The mic button in the composer (channels, DMs, a new DM and threads) records a voice clip: a timer, Cancel and Send, Esc to cancel, and it stops and sends by itself at 5 minutes. Send attaches the clip and sends the message (with anything you typed) once it has uploaded. The clip goes through the same upload as any file, with the same 50 MB limit, storage and access checks: only people who can read the channel can play or download it, everyone else gets 404. It is stored as the browser recorded it (WebM/Opus in Chrome, Firefox and Android, MP4/AAC in Safari), never converted. In the message it plays inline with play/pause, its length and a waveform to scrub along; every other audio attachment gets the same player. The waveform and length are worked out in the viewer's browser the first time the clip shows. Keyboard and screen readers: the mic, Cancel, Send, play/pause and the waveform (arrow keys move 5 seconds) all have names and take the focus, and starting, cancelling and sending a recording are announced. The mic button is hidden where the browser can't record; if microphone access is blocked the composer says so and the button stays for another try. MP4 audio (`audio/mp4`, `audio/x-m4a`) and audio types with a codecs parameter now get a player instead of a file link. No migration.
+
 ## [0.1.14] - 2026-12-16
 
 Unsent drafts follow you to your other devices, and a link to another message shows that message quoted under it, checked for each viewer. Upgrading from v0.1.13 runs 1 migration, which adds a `drafts` table; back up first and see [UPGRADING.md](UPGRADING.md#v0113--v0114).

@@ -73,7 +73,8 @@ class VoiceClipTest < ApplicationSystemTestCase
         # Invisible over the waveform, but focusable
         assert_selector "[data-voice-clip-seek]:not([disabled])", visible: :all
         play = find("[data-voice-clip-play]")
-        assert_match(/\APlay voice clip Voice clip .+\.webm\z/, play["aria-label"])
+        assert_equal "Play voice clip", play["aria-label"]
+        assert_no_selector "figcaption"
         play.click
         assert_selector "[data-voice-clip-play][aria-label^='Pause']"
       end

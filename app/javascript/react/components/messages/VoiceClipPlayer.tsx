@@ -9,7 +9,7 @@ import {
 interface VoiceClipPlayerProps {
   /** The attachment's authorized URL. */
   src: string;
-  /** For the controls' labels, e.g. "Voice clip 2026-12-16 at 10.04.12.webm". */
+  /** An audio file's name, for the controls' labels; a recording has none. */
   name?: string;
 }
 
@@ -65,7 +65,7 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
     (Number.isFinite(mediaDuration) ? mediaDuration : 0);
   const peaks = decoded?.peaks ?? FLAT_PEAKS;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
-  const label = name ? `voice clip ${name}` : "voice clip";
+  const label = name ?? "voice clip";
   // To the nearest second, so a 0.9 s clip isn't "0:00"
   const total = formatClipTime(Math.round(duration));
 
