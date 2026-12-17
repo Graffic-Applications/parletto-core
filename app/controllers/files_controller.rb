@@ -7,6 +7,12 @@ class FilesController < ApplicationController
   before_action :require_organization_membership
   before_action :set_organization
 
+  # GET /organizations/:organization_id/files
+  # The Files page of the React SPA; data comes from Api::V1::FilesController
+  def index
+    render html: "", layout: "react"
+  end
+
   # POST /organizations/:organization_id/files
   def create
     file = params[:file]
