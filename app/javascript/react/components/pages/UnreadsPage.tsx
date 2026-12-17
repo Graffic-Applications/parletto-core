@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AtSign, CheckCheck, Hash, Inbox, Lock, Star } from "lucide-react";
+import { AtSign, CheckCheck, Hash, Inbox, Layers, Lock, Star } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { unreadsService, UnreadGroup } from "../../lib/services/unreads";
@@ -102,6 +102,15 @@ export const UnreadsPage: React.FC = () => {
         <div className="flex flex-row items-center gap-2">
           <BackButton onBack={() => navigate(organizationId ? base : "/")} />
           <ChannelName icon={<Inbox className="w-4 h-4" />} text="Unreads" />
+          {groups.length > 0 && (
+            <Link
+              to={`${base}/catch-up`}
+              className="ml-auto inline-flex items-center gap-1 min-h-11 md:min-h-0 rounded px-2 py-1.5 text-sm font-medium text-parletto-plum hover:bg-gray-100 shrink-0"
+            >
+              <Layers className="w-4 h-4" aria-hidden="true" />
+              Catch up
+            </Link>
+          )}
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import { MentionsPage } from "../components/pages/MentionsPage";
 import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
+import { CatchUpPage } from "../components/pages/CatchUpPage";
 import { ThreadsPage } from "../components/pages/ThreadsPage";
 import { PeoplePage } from "../components/pages/PeoplePage";
 import { FilesPage } from "../components/pages/FilesPage";
@@ -142,6 +143,18 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <UnreadsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/organizations/:organizationId/catch-up",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <CatchUpPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>

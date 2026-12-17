@@ -51,6 +51,7 @@ import {
   Hash,
   House,
   Inbox,
+  Layers,
   Lock,
   MessagesSquare,
   Pencil,
@@ -145,6 +146,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const savedPath = `/organizations/${organizationId ?? currentOrganization?.id}/saved`;
   const draftsPath = `/organizations/${organizationId ?? currentOrganization?.id}/drafts`;
   const unreadsPath = `/organizations/${organizationId ?? currentOrganization?.id}/unreads`;
+  // Unread channels and DMs one card at a time
+  const catchUpPath = `/organizations/${organizationId ?? currentOrganization?.id}/catch-up`;
   // The badge of every unmuted channel and DM here
   const organizationUnread = currentOrganization
     ? organizationCounts[currentOrganization.id] || 0
@@ -481,6 +484,27 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
                   : organizationUnread
                 : undefined,
           },
+          // Only with something to catch up on
+          ...(organizationUnread > 0 || location.pathname.endsWith("/catch-up")
+            ? [
+                {
+                  icon: (
+                    <span
+                      className={`mr-2 text-sm h-4 w-4 flex items-center justify-center ${
+                        location.pathname.endsWith("/catch-up")
+                          ? "text-parletto-plum font-semibold"
+                          : "text-gray-400"
+                      }`}
+                    >
+                      <Layers className="w-4 h-4" />
+                    </span>
+                  ),
+                  label: "Catch up",
+                  to: catchUpPath,
+                  isActive: (pathname: string) => pathname.endsWith("/catch-up"),
+                },
+              ]
+            : []),
           {
             icon: (
               <span
@@ -736,6 +760,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.endsWith("/saved") ||
     location.pathname.endsWith("/drafts") ||
     location.pathname.endsWith("/unreads") ||
+    location.pathname.endsWith("/catch-up") ||
     location.pathname.endsWith("/threads") ||
     location.pathname.endsWith("/people") ||
     location.pathname.endsWith("/files") ||

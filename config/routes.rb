@@ -138,6 +138,8 @@ Rails.application.routes.draw do
     get "drafts", to: "drafts#index", as: "organization_drafts"
     # Every channel and DM with unread messages on one page
     get "unreads", to: "unreads#index", as: "organization_unreads"
+    # The same channels and DMs one card at a time
+    get "catch-up", to: "unreads#catch_up", as: "organization_catch_up"
     # Threads the user started or replied to
     get "threads", to: "threads#index", as: "organization_threads"
     # "Share to…": pick the conversation for what another app shared
