@@ -24,7 +24,7 @@ interface ListenerHandle {
 
 interface CapacitorBridge {
   getPlatform: () => string;
-  PluginHeaders?: { name: string }[];
+  PluginHeaders?: { name: string; methods?: { name: string }[] }[];
   nativePromise: <T>(plugin: string, method: string, options?: object) => Promise<T>;
   addListener: (
     plugin: string,
@@ -83,6 +83,18 @@ const answered = <T,>(promise: Promise<T>): Promise<T> =>
 
 const hasPlugin = (name: string) =>
   !!bridge()?.PluginHeaders?.some((header) => header.name === name);
+
+/**
+ * Whether the app shows Reply and Mark as read on its message notifications
+ * (PCORE-693): an Android build whose shell plugin has notificationActions.
+ * The device is registered saying so, and the server then sends it
+ * data-only messages that the app shows itself.
+ */
+export function nativeNotificationActions(): boolean {
+  return !!bridge()
+    ?.PluginHeaders?.find((header) => header.name === SHELL)
+    ?.methods?.some((method) => method.name === "notificationActions");
+}
 
 /** "ios" or "android" inside the app with the push plugin, else null */
 export function nativePushPlatform(): NativePlatform | null {
@@ -185,7 +197,7 @@ export async function registerNativePush(userId: number): Promise<string> {
   if (!cap || !platform) throw new Error("Native push is not available");
 
   const token = await deviceToken(cap, platform);
-  await nativePushDevicesService.register(platform, token);
+  await nativePushDevicesService.register(platform, token, nativeNotificationActions());
   storeToken(userId, token);
   return token;
 }

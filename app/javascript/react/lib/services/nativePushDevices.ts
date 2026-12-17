@@ -9,10 +9,11 @@ export const nativePushDevicesService = {
   platforms: () =>
     api.get<{ platforms: NativePlatform[] }>('/api/v1/native_push/platforms'),
 
-  register: (platform: NativePlatform, token: string) =>
+  // actions: the app shows Reply and Mark as read on its notifications
+  register: (platform: NativePlatform, token: string, actions = false) =>
     api.post<{ native_push_device: { id: number; platform: NativePlatform } }>(
       '/api/v1/native_push_devices',
-      { native_push_device: { platform, token } }
+      { native_push_device: { platform, token, actions } }
     ),
 
   unregister: (token: string) =>

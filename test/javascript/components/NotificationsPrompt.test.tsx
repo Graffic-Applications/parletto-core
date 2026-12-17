@@ -440,7 +440,7 @@ describe("in the iOS and Android apps", () => {
     expect(nativeCalls.indexOf("requestPermissions")).toBeLessThan(
       nativeCalls.indexOf("register")
     );
-    expect(nativeService.register).toHaveBeenCalledWith("android", TOKEN);
+    expect(nativeService.register).toHaveBeenCalledWith("android", TOKEN, false);
     expect(localStorage.getItem("parletto.nativePush.7")).toBe(TOKEN);
     expect(toast.success).toHaveBeenCalled();
     expect(prompt()).toBeNull();
@@ -463,7 +463,7 @@ describe("in the iOS and Android apps", () => {
     await settle();
 
     expect(nativeCalls).not.toContain("requestPermissions");
-    expect(nativeService.register).toHaveBeenCalledWith("android", TOKEN);
+    expect(nativeService.register).toHaveBeenCalledWith("android", TOKEN, false);
   });
 
   test("Not now: nothing asked, not shown again", async () => {
