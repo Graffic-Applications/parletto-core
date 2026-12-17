@@ -11,9 +11,11 @@ import {
   dropLegacyDrafts,
   draftText,
   listDrafts,
+  markDraftSynced,
   parseDraftKey,
   parseDraftValue,
   readDraft,
+  readStored,
   writeDraft,
 } from "../../../app/javascript/react/lib/utils/drafts";
 
@@ -53,6 +55,7 @@ describe("drafts", () => {
       html: "<div>Reply</div>",
       savedAt: "2026-10-28T12:00:00.000Z",
       channelId: 4,
+      synced: false,
     });
     expect(readDraft("draft:5:1:thread:9")).toBe("<div>Reply</div>");
   });
@@ -65,6 +68,7 @@ describe("drafts", () => {
       html: "<div>Old</div>",
       savedAt: null,
       channelId: null,
+      synced: false,
     });
     // Text that merely starts with a brace isn't mistaken for the new format
     expect(parseDraftValue("{not json")?.html).toBe("{not json");
@@ -141,6 +145,46 @@ describe("drafts", () => {
     discardDraft("draft:5:1:channel:7");
     expect(changed).toHaveBeenCalledTimes(2);
     window.removeEventListener(DRAFTS_CHANGED_EVENT, changed);
+  });
+
+  it("tells listeners whether a change came from another device", () => {
+    const details: unknown[] = [];
+    const changed = (event: Event) =>
+      details.push((event as CustomEvent).detail);
+    window.addEventListener(DRAFTS_CHANGED_EVENT, changed);
+
+    writeDraft("draft:5:1:channel:7", "<div>Here</div>");
+    writeDraft("draft:5:1:channel:7", "<div>There</div>", 7, {
+      remote: true,
+      savedAt: "2026-10-28T13:00:00.000Z",
+    });
+
+    expect(details).toEqual([
+      { key: "draft:5:1:channel:7", remote: false },
+      { key: "draft:5:1:channel:7", remote: true },
+    ]);
+    expect(readStored("draft:5:1:channel:7")).toEqual({
+      html: "<div>There</div>",
+      savedAt: "2026-10-28T13:00:00.000Z",
+      channelId: 7,
+      synced: true,
+    });
+    window.removeEventListener(DRAFTS_CHANGED_EVENT, changed);
+  });
+
+  it("marks a draft synced only while it holds the html that was sent", () => {
+    writeDraft("draft:5:1:channel:7", "<div>Sent</div>");
+    markDraftSynced("draft:5:1:channel:7", "<div>Typed since</div>", "2026-10-28T13:00:00.000Z");
+    expect(readStored("draft:5:1:channel:7")?.synced).toBe(false);
+
+    markDraftSynced("draft:5:1:channel:7", "<div>Sent</div>", "2026-10-28T13:00:00.000Z");
+    expect(readStored("draft:5:1:channel:7")).toMatchObject({
+      synced: true,
+      savedAt: "2026-10-28T13:00:00.000Z",
+    });
+    // Typing again makes it unsynced
+    writeDraft("draft:5:1:channel:7", "<div>More</div>");
+    expect(readStored("draft:5:1:channel:7")?.synced).toBe(false);
   });
 
   it("previews the text on one line", () => {

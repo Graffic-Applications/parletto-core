@@ -7,6 +7,11 @@
 // root message). Older values are the bare html and stay
 // readable, without a time or a thread's channel.
 //
+// localStorage stays the composer's copy, offline too; useDraftSync mirrors it
+// to the server so a draft follows the user to their other devices (PCORE-667).
+// `synced` says the server has this html: a synced draft missing from the
+// server was removed elsewhere, an unsynced one still has to be sent.
+//
 // The user is in the key so a shared browser never shows one person's drafts
 // to the next, and sign-out removes the user's drafts. Keys from
 // before that (`draft:<org>:<scope>:<id>`) can't be told apart by user, so
@@ -16,8 +21,17 @@ import { parseHtmlInert } from "./inertHtml";
 
 export type DraftScope = "channel" | "thread";
 
-/** Fired on window whenever this tab writes or removes a draft. */
+/**
+ * Fired on window whenever this tab writes or removes a draft. The detail
+ * names the key, and `remote` marks a change that came from the server (another
+ * device), which a composer showing it may load.
+ */
 export const DRAFTS_CHANGED_EVENT = "parletto:drafts-changed";
+
+export interface DraftsChangedDetail {
+  key: string;
+  remote: boolean;
+}
 
 const KEY_PATTERN = /^draft:(\d+):(\d+):(channel|thread):(\d+)$/;
 const LEGACY_KEY_PATTERN = /^draft:\d+:(channel|thread):\d+$/;
@@ -26,6 +40,7 @@ export interface StoredDraft {
   html: string;
   savedAt: string | null;
   channelId: number | null;
+  synced: boolean;
 }
 
 export interface Draft extends StoredDraft {
@@ -72,16 +87,17 @@ export function parseDraftValue(value: string | null): StoredDraft | null {
           savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : null,
           channelId:
             typeof parsed.channelId === "number" ? parsed.channelId : null,
+          synced: parsed.synced === true,
         };
       }
     } catch {
       // Not JSON after all: an old draft
     }
   }
-  return { html: value, savedAt: null, channelId: null };
+  return { html: value, savedAt: null, channelId: null, synced: false };
 }
 
-function readStored(key: string): StoredDraft | null {
+export function readStored(key: string): StoredDraft | null {
   try {
     return parseDraftValue(window.localStorage.getItem(key));
   } catch {
@@ -94,6 +110,20 @@ export function readDraft(key: string): string | null {
   return readStored(key)?.html || null;
 }
 
+function notifyChanged(key: string, remote: boolean): void {
+  window.dispatchEvent(
+    new CustomEvent<DraftsChangedDetail>(DRAFTS_CHANGED_EVENT, {
+      detail: { key, remote },
+    })
+  );
+}
+
+export interface WriteDraftOptions {
+  /** The server's copy (another device): kept as synced, with its time */
+  remote?: boolean;
+  savedAt?: string;
+}
+
 /**
  * Store `html` under `key`, or remove the key when there is nothing left to
  * keep. Storage failures (private mode, quota) are ignored: drafts are a
@@ -102,7 +132,8 @@ export function readDraft(key: string): string | null {
 export function writeDraft(
   key: string,
   html: string,
-  channelId?: number | null
+  channelId?: number | null,
+  { remote = false, savedAt }: WriteDraftOptions = {}
 ): void {
   try {
     const current = window.localStorage.getItem(key);
@@ -112,16 +143,20 @@ export function writeDraft(
       if (
         stored?.html === html &&
         stored.savedAt &&
-        stored.channelId === (channelId ?? null)
+        stored.channelId === (channelId ?? null) &&
+        (!remote || stored.synced)
       ) {
         return;
       }
       const value: StoredDraft = {
         html,
-        savedAt: new Date().toISOString(),
+        savedAt: savedAt ?? new Date().toISOString(),
         channelId: channelId ?? null,
+        synced: remote,
       };
       window.localStorage.setItem(key, JSON.stringify(value));
+      // The server catching up with this device changes nothing to show
+      if (remote && stored?.html === html) return;
     } else {
       if (current === null) return;
       window.localStorage.removeItem(key);
@@ -130,7 +165,28 @@ export function writeDraft(
     // Ignore storage errors
     return;
   }
-  window.dispatchEvent(new CustomEvent(DRAFTS_CHANGED_EVENT, { detail: key }));
+  notifyChanged(key, remote);
+}
+
+/**
+ * Mark the draft as on the server, with the server's time, if it still holds
+ * the html that was sent.
+ */
+export function markDraftSynced(
+  key: string,
+  html: string,
+  savedAt: string
+): void {
+  try {
+    const stored = readStored(key);
+    if (!stored || stored.html !== html) return;
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ ...stored, savedAt, synced: true })
+    );
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function discardDraft(key: string): void {

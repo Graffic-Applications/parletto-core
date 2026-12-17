@@ -101,6 +101,8 @@ module Api
         blobs.each(&:purge) unless message.persisted?
 
         if message.persisted?
+          # Sent: the composer's draft goes on every device (Draft)
+          Draft.discard_for(user: current_user, channel: @channel)
           render json: {
             success: true,
             message: message_json(message),
@@ -377,6 +379,7 @@ module Api
         blobs.each(&:purge) unless result.success
 
         if result.success
+          Draft.discard_for(user: current_user, channel: @channel, parent_message: root_message)
           # Get thread participation state for the current user to update UI
           thread_participation = ThreadParticipation.find_by(user: current_user, root_message: root_message)
           is_muted = thread_participation.nil? ? true : thread_participation.muted

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -191,6 +191,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
     t.index ["created_by_id"], name: "index_custom_emojis_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_custom_emojis_on_organization_id_and_name", unique: true
     t.index ["organization_id"], name: "index_custom_emojis_on_organization_id"
+  end
+
+  create_table "drafts", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "organization_id", null: false
+    t.integer "channel_id", null: false
+    t.integer "parent_message_id"
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id"], name: "index_drafts_on_channel_id"
+    t.index ["organization_id"], name: "index_drafts_on_organization_id"
+    t.index ["parent_message_id"], name: "index_drafts_on_parent_message_id"
+    t.index ["user_id", "channel_id", "parent_message_id"], name: "index_drafts_on_user_thread", unique: true, where: "parent_message_id IS NOT NULL"
+    t.index ["user_id", "channel_id"], name: "index_drafts_on_user_channel", unique: true, where: "parent_message_id IS NULL"
+    t.index ["user_id", "organization_id"], name: "index_drafts_on_user_id_and_organization_id"
   end
 
   create_table "feedback_items", force: :cascade do |t|
@@ -660,6 +676,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   add_foreign_key "content_reports", "users", column: "resolved_by_id", on_delete: :nullify
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
+  add_foreign_key "drafts", "channels"
+  add_foreign_key "drafts", "messages", column: "parent_message_id"
+  add_foreign_key "drafts", "organizations"
+  add_foreign_key "drafts", "users"
   add_foreign_key "feedback_items", "organizations"
   add_foreign_key "feedback_items", "users"
   add_foreign_key "incoming_webhooks", "channels"

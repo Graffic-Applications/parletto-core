@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { TrixEditorElement } from "../types/trix";
 import { isMobileDevice } from "../utils/browser_detection";
-import { readDraft, writeDraft } from "../utils/drafts";
+import {
+  DraftsChangedDetail,
+  DRAFTS_CHANGED_EVENT,
+  readDraft,
+  writeDraft,
+} from "../utils/drafts";
 import { parseHtmlInert } from "../utils/inertHtml";
 
 export const DRAFT_SAVE_DELAY_MS = 1000;
@@ -36,10 +41,14 @@ export interface UseDraftReturn {
 
 /**
  * Autosave the unsent content of the Trix editor inside `containerRef` to
- * localStorage under `key`. Saves are debounced, flushed when the page is
- * hidden or the key changes, and the saved draft is loaded back into the
- * editor on mount. Pass a null key to disable. A thread draft passes its
- * `channelId`, so the Drafts page can open the thread.
+ * localStorage under `key`. Saves are debounced, flushed when the editor
+ * loses focus, the page is hidden or the key changes, and the saved draft is
+ * loaded back into the editor on mount. Pass a null key to disable. A thread
+ * draft passes its `channelId`, so the Drafts page can open the thread.
+ *
+ * A draft from another device (useDraftSync) replaces the editor's text only
+ * when that can't lose typing: the editor is empty, unfocused, or holds just
+ * what was last saved or loaded.
  */
 export function useDraft(
   key: string | null,
@@ -51,6 +60,11 @@ export function useDraft(
   const keyRef = useRef<string | null>(null);
   // Set with the key, so a save on leaving keeps the pair it was typed for
   const channelIdRef = useRef<number | undefined>(undefined);
+  // The draft as last saved or loaded, null when unknown; a save of the same
+  // text is skipped, so loading a draft doesn't send it straight back
+  const baselineRef = useRef<string | null>(null);
+  // Set while this hook loads a draft into the editor
+  const loadingRef = useRef(false);
 
   const cancelPendingSave = useCallback(() => {
     if (timerRef.current) {
@@ -64,11 +78,10 @@ export function useDraft(
     const editor = editorRef.current;
     const currentKey = keyRef.current;
     if (!editor || !currentKey) return;
-    writeDraft(
-      currentKey,
-      serializeDraft(editorHtml(editor)),
-      channelIdRef.current
-    );
+    const html = serializeDraft(editorHtml(editor));
+    if (html === baselineRef.current) return;
+    baselineRef.current = html;
+    writeDraft(currentKey, html, channelIdRef.current);
   }, [cancelPendingSave]);
 
   useEffect(() => {
@@ -83,6 +96,33 @@ export function useDraft(
     editorRef.current = editor;
     keyRef.current = key;
     channelIdRef.current = channelId;
+    baselineRef.current = null;
+
+    const load = (html: string) => {
+      const trix = editor.editor;
+      if (!trix) return;
+      loadingRef.current = true;
+      try {
+        trix.loadHTML(html);
+      } finally {
+        loadingRef.current = false;
+      }
+      baselineRef.current = serializeDraft(editorHtml(editor));
+    };
+
+    const caretToEnd = () => {
+      const trix = editor.editor;
+      if (!trix) return;
+      const length = trix.getDocument().getLength?.() ?? 0;
+      // The length counts Trix's trailing newline; a range past the
+      // text leaves the caret where it was
+      const end = Math.max(length - 1, 0);
+      // Setting the range focuses the editor, and the browser puts the
+      // caret of a newly focused editor at the start; focusing first
+      // keeps the range
+      editor.focus();
+      trix.setSelectedRange([end, end]);
+    };
 
     const restore = () => {
       const trix = editor.editor;
@@ -90,21 +130,34 @@ export function useDraft(
       const draft = readDraft(key);
       const isEmpty = trix.getDocument().toString().trim() === "";
       if (draft && (isEmpty || switching)) {
-        trix.loadHTML(draft);
+        load(draft);
         // Not on phones, where focus pops the keyboard over the messages
         if (isMobileDevice()) return;
-        const length = trix.getDocument().getLength?.() ?? 0;
-        // The length counts Trix's trailing newline; a range past the
-        // text leaves the caret where it was
-        const end = Math.max(length - 1, 0);
-        // Setting the range focuses the editor, and the browser puts the
-        // caret of a newly focused editor at the start; focusing first
-        // keeps the range
-        editor.focus();
-        trix.setSelectedRange([end, end]);
+        caretToEnd();
       } else if (switching) {
-        trix.loadHTML("");
+        load("");
+      } else if (isEmpty) {
+        baselineRef.current = "";
       }
+    };
+
+    // Another device saved or removed this draft
+    const onDraftsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<DraftsChangedDetail | undefined>)
+        .detail;
+      if (!detail?.remote || detail.key !== key || !editor.editor) return;
+      // Typing that isn't saved yet
+      if (timerRef.current) return;
+      const current = serializeDraft(editorHtml(editor));
+      const focused = document.activeElement === editor;
+      if (focused && current !== "" && current !== baselineRef.current) return;
+      const draft = readDraft(key) ?? "";
+      if (draft === current) {
+        baselineRef.current = current;
+        return;
+      }
+      load(draft);
+      if (focused) caretToEnd();
     };
 
     if (editor.editor) {
@@ -114,20 +167,25 @@ export function useDraft(
     }
 
     const onChange = () => {
+      if (loadingRef.current) return;
       cancelPendingSave();
       timerRef.current = setTimeout(saveNow, DRAFT_SAVE_DELAY_MS);
     };
-    const onPageHide = () => {
+    const flush = () => {
       if (timerRef.current) saveNow();
     };
 
     editor.addEventListener("trix-change", onChange);
-    window.addEventListener("pagehide", onPageHide);
+    editor.addEventListener("blur", flush);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener(DRAFTS_CHANGED_EVENT, onDraftsChanged);
 
     return () => {
       editor.removeEventListener("trix-initialize", restore);
       editor.removeEventListener("trix-change", onChange);
-      window.removeEventListener("pagehide", onPageHide);
+      editor.removeEventListener("blur", flush);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener(DRAFTS_CHANGED_EVENT, onDraftsChanged);
       // Write out any pending change under the key it was typed for.
       if (timerRef.current) saveNow();
     };
