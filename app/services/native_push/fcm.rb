@@ -77,7 +77,15 @@ module NativePush
     # thread, as for Web Push, a mention's being its own (WebPushJob#payload_for);
     # notification_count is the app icon's badge
     # where the launcher shows one.
+    #
+    # An app that draws its own notifications (+payload[:actions]+, from
+    # NativePushDevice#actions) gets a data-only message instead: Android
+    # can't put Reply and Mark as read on one it shows itself, so the app's
+    # ParlettoMessagingService shows it from the data. The ids are only
+    # those the two actions need.
     def message(token, payload)
+      return data_message(token, payload) if payload[:actions]
+
       notification = { channel_id: CHANNEL_ID, tag: payload[:tag] }
       notification[:notification_count] = payload[:badge] if payload[:badge]
       {
@@ -85,6 +93,18 @@ module NativePush
         notification: { title: payload[:title], body: payload[:body] },
         data: { url: payload[:url].to_s, tag: payload[:tag].to_s },
         android: { priority: "HIGH", ttl: "#{TTL}s", notification: notification.compact }
+      }
+    end
+
+    ACTION_IDS = %i[organization_id channel_id message_id thread_root_id].freeze
+
+    def data_message(token, payload)
+      data = { title: payload[:title], body: payload[:body], url: payload[:url], tag: payload[:tag], badge: payload[:badge] }
+      data.merge!(payload.slice(*ACTION_IDS))
+      {
+        token: token,
+        data: data.compact.transform_values(&:to_s),
+        android: { priority: "HIGH", ttl: "#{TTL}s" }
       }
     end
 
