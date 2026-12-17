@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-17
+
+Your Mentions gets All, Mentions and Reactions filters and lists reactions to your messages, the organization export and import carry channel canvases and their history, and opening a thread on a phone no longer pops up the keyboard. Upgrading from v0.1.15 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0115--v0116).
+
 ### Added
 
 - Reactions to your messages, like Slack's Activity tab. Your Mentions now has All, Mentions and Reactions filters at the top; it still opens on Mentions. Reactions lists each reaction someone else added to one of your messages, a bot's too, newest first, 50 at a time with Load older: the emoji (custom emoji included), who reacted, the channel or DM and the start of your message. A row opens the message, in its thread for a reply. All shows your mentions and these reactions together, newest first. Only your own channels and DMs in this organization count, archived ones included, as in search; reactions to messages you deleted, to an app's messages, or your own reactions are not listed. The chosen filter is in the address (`?filter=reactions`), so Back from a message returns to it. Nothing new notifies you or sends a push. `GET /api/v1/activity` (`type` = `all`/`mentions`/`reactions`, `before` = the `next_before` cursor) is for people only, not bots; `GET /api/v1/mentions` is unchanged. No migration. ([#706](https://github.com/Graffic-Applications/parletto-core/pull/706))
@@ -691,7 +695,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.12...v0.1.13
