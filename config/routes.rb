@@ -233,6 +233,12 @@ Rails.application.routes.draw do
         post "commands/:name", to: "channel_commands#create", as: :command
         # Links in the bar under the channel header
         resources :bookmarks, only: [ :index, :create, :update, :destroy ], controller: "channel_bookmarks"
+        # The Canvas tab: one shared document, saved against the version it
+        # was based on, and its edit history
+        get "canvas", to: "channel_canvases#show"
+        put "canvas", to: "channel_canvases#update"
+        get "canvas/revisions", to: "channel_canvases#revisions"
+        get "canvas/revisions/:revision_id", to: "channel_canvases#revision", as: :canvas_revision
         # "Send later", private to the author
         resources :scheduled_messages, only: [ :index, :create ]
         resources :polls, only: [ :create ] do

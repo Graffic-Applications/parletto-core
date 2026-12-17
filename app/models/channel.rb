@@ -4,6 +4,8 @@ class Channel < ApplicationRecord
   has_many :messages, dependent: :destroy
   has_many :pins
   has_many :channel_bookmarks, dependent: :destroy
+  # The Canvas tab's shared document (ChannelCanvas), once someone saves one
+  has_one :canvas, class_name: "ChannelCanvas", dependent: :destroy
   has_many :channel_memberships, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
   has_many :drafts, dependent: :delete_all

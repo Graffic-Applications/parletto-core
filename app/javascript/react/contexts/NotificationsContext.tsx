@@ -244,6 +244,8 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         data.type === "button_update" ||
         data.type === "pin_update" ||
         data.type === "bookmark_update" ||
+        // A member saved the channel's canvas (ChannelCanvasPanel)
+        data.type === "canvas_update" ||
         data.type === "message_edit" ||
         data.type === "message_delete" ||
         data.type === "link_preview" ||

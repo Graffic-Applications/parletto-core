@@ -233,6 +233,25 @@ export interface ChannelBookmark {
   created_by: { id: number; name: string };
 }
 
+// The channel's Canvas tab document. version 0 is a channel with none yet.
+export interface ChannelCanvas {
+  channel_id: number;
+  version: number;
+  // Rendered HTML, sanitized by the server
+  body: string;
+  last_edited_by: { id: number; name: string } | null;
+  updated_at: string | null;
+}
+
+// One save in the canvas history; body only when one is opened
+export interface ChannelCanvasRevision {
+  id: number;
+  version: number;
+  created_at: string;
+  editor: { id: number; name: string } | null;
+  body?: string;
+}
+
 export interface Pin {
   id: number;
   message_id: number;

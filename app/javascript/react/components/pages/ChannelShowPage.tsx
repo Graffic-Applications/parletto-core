@@ -7,6 +7,14 @@ import { Header } from "../layout/Header";
 import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { ChannelIntro } from "../messages/ChannelIntro";
+import { ChannelCanvasPanel } from "../canvas/ChannelCanvasPanel";
+import {
+  CANVAS_TAB_PARAM,
+  ChannelView,
+  ChannelViewTabs,
+  channelViewPanelId,
+  channelViewTabId,
+} from "../canvas/ChannelViewTabs";
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -291,6 +299,19 @@ const ChannelShowPageContent: React.FC = () => {
   // Parletto's welcome DM takes no messages or replies (the server
   // refuses them too)
   const systemDm = !!channel?.system_dm;
+  // Channels have a Canvas tab (?tab=canvas); DMs only their messages
+  const hasCanvas = !!channel && channel.kind !== "direct_message";
+  const view: ChannelView =
+    hasCanvas && searchParams.get(CANVAS_TAB_PARAM) === "canvas"
+      ? "canvas"
+      : "messages";
+  const showView = (next: ChannelView) =>
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next === "canvas") params.set(CANVAS_TAB_PARAM, "canvas");
+      else params.delete(CANVAS_TAB_PARAM);
+      return params;
+    });
 
   // Shows a topic saved from the dialog or with /topic
   const applyTopic = (saved: Channel) => {
@@ -572,6 +593,7 @@ const ChannelShowPageContent: React.FC = () => {
               navigate(organizationId ? `/organizations/${organizationId}` : "/");
             }}
           />
+          {hasCanvas && <ChannelViewTabs view={view} onChange={showView} />}
           <ChannelBookmarksBar
             channelId={channelId}
             readOnly={channel.archived || previewing}
@@ -685,101 +707,132 @@ const ChannelShowPageContent: React.FC = () => {
             channelName={channel.name}
             isDeleting={deleteMutation.isPending}
           />
-          <MessageList
-            ref={messageListRef}
-            channelId={channelId}
-            currentUserId={user?.id}
-            threadRootId={threadRootId}
-            linkedMessageId={linkedMessageId}
-            ariaLabel={messageListLabel(channel)}
-            alsoSendLabel={
-              postingRestricted ? undefined : alsoSendLabel(channel)
-            }
-            // Archived channels and Parletto's DM refuse replies, like the composer
-            repliesClosedNote={
-              systemDm
-                ? SYSTEM_DM_NOTE
-                : !channel.archived
-                  ? undefined
-                  : channel.kind === "direct_message"
-                    ? "This conversation is read-only: the bot was revoked."
-                    : "This channel is archived, so the thread takes no new replies."
-            }
-            lastReadAt={readMarker.lastReadAt}
-            readStateReady={readMarker.ready}
-            // DMs keep the plain empty state
-            intro={
-              channel.kind === "direct_message" ? undefined : (
-                <ChannelIntro
-                  channel={channel}
-                  onAddPeople={canAddPeople ? openAddPeople : undefined}
-                  onEditDescription={
-                    canEditTopic ? () => setShowTopicDialog(true) : undefined
-                  }
-                />
-              )
-            }
-            // Replace the message link in history, so a reload or a copied
-            // address stays on the newest messages
-            onJumpToLatest={() =>
-              setSearchParams(
-                (current) => {
-                  const params = new URLSearchParams(current);
-                  params.delete(MESSAGE_LINK_PARAM);
-                  return params;
-                },
-                { replace: true }
-              )
-            }
-          />
-          {previewing ? (
+          {view === "canvas" && (
             <div
-              role="region"
-              aria-label="Join channel"
-              className="border-t border-gray-200 px-4 py-4 flex flex-wrap items-center justify-center gap-3 shrink-0"
+              role="tabpanel"
+              id={channelViewPanelId("canvas")}
+              aria-labelledby={channelViewTabId("canvas")}
+              className="flex-1 min-h-0 flex flex-col"
             >
-              <span className="text-sm text-gray-600">
-                You're previewing this channel. Join it to post, reply and react.
-              </span>
-              <Button
-                onClick={() => joinMutation.mutate()}
-                disabled={joinMutation.isPending}
-              >
-                {joinMutation.isPending ? "Joining..." : "Join channel"}
-              </Button>
+              <ChannelCanvasPanel
+                channelId={channelId}
+                organizationId={channel.organization_id}
+                readOnly={channel.archived || previewing}
+                readOnlyNote={
+                  channel.archived
+                    ? "This channel is archived, so its canvas can't be edited."
+                    : previewing
+                      ? "Join the channel to edit its canvas."
+                      : undefined
+                }
+              />
             </div>
-          ) : systemDm ? (
-            <div
-              role="status"
-              className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
-            >
-              {SYSTEM_DM_NOTE}
-            </div>
-          ) : postingRestricted ? (
-            <div
-              role="status"
-              className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
-            >
-              Only organization owners can post in this channel
-            </div>
-          ) : (
-            <MessageForm
+          )}
+          {/* Kept mounted behind the Canvas tab, so the list keeps its place */}
+          <div
+            {...(hasCanvas && {
+              role: "tabpanel",
+              id: channelViewPanelId("messages"),
+              "aria-labelledby": channelViewTabId("messages"),
+            })}
+            className={view === "canvas" ? "hidden" : "contents"}
+          >
+            <MessageList
+              ref={messageListRef}
               channelId={channelId}
-              organizationId={channel.organization_id}
-              userId={user?.id}
-              channelArchived={channel.archived}
-              ariaLabel={composerLabel(channel)}
-              isDirectMessage={channel.kind === "direct_message"}
-              canEditTopic={canEditTopic}
-              onTopicChanged={applyTopic}
-              onMessageSent={() => {
-                // Refresh messages or scroll to bottom
-              }}
-              onEditLast={() =>
-                messageListRef.current?.editLastOwnMessage() ?? false
+              currentUserId={user?.id}
+              threadRootId={threadRootId}
+              linkedMessageId={linkedMessageId}
+              ariaLabel={messageListLabel(channel)}
+              alsoSendLabel={
+                postingRestricted ? undefined : alsoSendLabel(channel)
+              }
+              // Archived channels and Parletto's DM refuse replies, like the composer
+              repliesClosedNote={
+                systemDm
+                  ? SYSTEM_DM_NOTE
+                  : !channel.archived
+                    ? undefined
+                    : channel.kind === "direct_message"
+                      ? "This conversation is read-only: the bot was revoked."
+                      : "This channel is archived, so the thread takes no new replies."
+              }
+              lastReadAt={readMarker.lastReadAt}
+              readStateReady={readMarker.ready}
+              // DMs keep the plain empty state
+              intro={
+                channel.kind === "direct_message" ? undefined : (
+                  <ChannelIntro
+                    channel={channel}
+                    onAddPeople={canAddPeople ? openAddPeople : undefined}
+                    onEditDescription={
+                      canEditTopic ? () => setShowTopicDialog(true) : undefined
+                    }
+                  />
+                )
+              }
+              // Replace the message link in history, so a reload or a copied
+              // address stays on the newest messages
+              onJumpToLatest={() =>
+                setSearchParams(
+                  (current) => {
+                    const params = new URLSearchParams(current);
+                    params.delete(MESSAGE_LINK_PARAM);
+                    return params;
+                  },
+                  { replace: true }
+                )
               }
             />
-          )}
+            {previewing ? (
+              <div
+                role="region"
+                aria-label="Join channel"
+                className="border-t border-gray-200 px-4 py-4 flex flex-wrap items-center justify-center gap-3 shrink-0"
+              >
+                <span className="text-sm text-gray-600">
+                  You're previewing this channel. Join it to post, reply and react.
+                </span>
+                <Button
+                  onClick={() => joinMutation.mutate()}
+                  disabled={joinMutation.isPending}
+                >
+                  {joinMutation.isPending ? "Joining..." : "Join channel"}
+                </Button>
+              </div>
+            ) : systemDm ? (
+              <div
+                role="status"
+                className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
+              >
+                {SYSTEM_DM_NOTE}
+              </div>
+            ) : postingRestricted ? (
+              <div
+                role="status"
+                className="border-t border-gray-200 px-4 py-4 text-center text-sm text-gray-600 shrink-0"
+              >
+                Only organization owners can post in this channel
+              </div>
+            ) : (
+              <MessageForm
+                channelId={channelId}
+                organizationId={channel.organization_id}
+                userId={user?.id}
+                channelArchived={channel.archived}
+                ariaLabel={composerLabel(channel)}
+                isDirectMessage={channel.kind === "direct_message"}
+                canEditTopic={canEditTopic}
+                onTopicChanged={applyTopic}
+                onMessageSent={() => {
+                  // Refresh messages or scroll to bottom
+                }}
+                onEditLast={() =>
+                  messageListRef.current?.editLastOwnMessage() ?? false
+                }
+              />
+            )}
+          </div>
         </div>
       </ChannelPreviewContext.Provider>
     </ChannelMentionKeywordsContext.Provider>
