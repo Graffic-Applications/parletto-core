@@ -14,7 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Security
 
-- The development tools' nested semver copies are now 6.3.2 and 7.8.6, past the moderate ReDoS advisory [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), so a plain `npm audit` is clean again. Nothing in the running app used them.
+- The development tools' nested semver copies are now 6.3.2 and 7.8.6, past the moderate ReDoS advisory [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), so a plain `npm audit` is clean again. Nothing in the running app used them. ([#687](https://github.com/Graffic-Applications/parletto-core/pull/687))
 
 ## [0.1.13] - 2026-12-16
 
