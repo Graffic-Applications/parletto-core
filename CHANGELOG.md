@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-17
+
+Reply and Mark as read on the Android app's message notifications, Catch up through your unread channels one card at a time, and a phone long-press message sheet that opens only when you mean it. Upgrading from v0.1.17 runs 1 migration, which adds one column (`native_push_devices.actions`); back up first and see [UPGRADING.md](UPGRADING.md#v0117--v0118). The Android app needs a new build for the notification actions, and older builds keep their plain notifications; the iOS app needs none.
+
 ### Added
 
 - Reply and Mark as read on the Android app's message notifications, like Slack's. A notification for a channel message, a DM, a thread reply or a mention has two actions. Reply posts your text as you, the way the composer does: a thread reply's notification replies in the thread, and notifications, webhooks and bots follow as usual. The notification shows the reply was sent, then goes away; if sending fails it says "Couldn't send" and shows your text. Mark as read reads the channel up to that message (or the thread), and the badge and the notifications on your other devices clear too. The app uses its own session and the usual CSRF check. A reply retried after a dropped connection is posted once: the API now honours `Idempotency-Key` for people as well as bots. New for the app: `POST /api/v1/channels/:id/mark_read` (`message_id`; moves the read point forward only) and `GET /api/v1/csrf_token`. Pushes to such a device are FCM data messages that carry the organization, channel, message and thread ids; Web Push payloads get those ids too. **The Android app needs a new build**; older builds keep the notifications they had. One migration (`native_push_devices.actions`).
@@ -724,7 +728,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.14...v0.1.15

@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.17` or `Parletto v0.1.17+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.18` or `Parletto v0.1.18+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -460,5 +460,31 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 
 - **Android apps you build yourself:** the Android shell changed (`AndroidManifest.xml` adds share intent filters and `NativeShare.java` receives what is shared), so build and install the app again to see Parletto in the Android share sheet (see [mobile/README.md](mobile/README.md)). The old build keeps working without it.
 - **Sharing to the installed web app:** the share sheet needs the web app's service worker, which the installed app registers when it opens. After upgrading, open the installed app once (or reinstall it) before sharing to it.
+
+Nothing else changes: no new settings in `.env`, and the iOS app needs no new build.
+
+### v0.1.17 → v0.1.18
+
+This also applies to an upgrade to `main` from v0.1.17. It has 1 new migration, applied on the first boot. It only adds one column, `native_push_devices.actions`, which records whether a phone's Android app draws its own notifications with Reply and Mark as read. Every existing device starts at `false`, and it rewrites no data, so the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work. Rolling back to v0.1.17 afterwards needs no restore: v0.1.17 ignores the column, so every phone gets plain notifications again, without the two actions, until you upgrade again.
+
+Because it migrates the database, take a backup before you start it. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.18 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddActionsToNativePushDevices: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.18
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Android apps you build yourself:** Reply and Mark as read on message notifications need a new build of the Android app (the shell adds `NotificationActions.java`, `NotificationActionReceiver.java` and `ParlettoMessagingService.java`; see [mobile/README.md](mobile/README.md)). An older build keeps the plain notifications it had: it doesn't tell the server it can show the actions, so the server keeps sending it the same notifications as before.
 
 Nothing else changes: no new settings in `.env`, and the iOS app needs no new build.
