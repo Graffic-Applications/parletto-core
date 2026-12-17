@@ -27,6 +27,11 @@ Rails.application.routes.draw do
   get ".well-known/assetlinks.json", to: "app_links#assetlinks", format: false
   get ".well-known/apple-app-site-association", to: "app_links#apple_app_site_association", format: false
 
+  # "Share to Parletto" from another app: the PWA's Web Share Target posts
+  # here (public/site.webmanifest). See SharesController.
+  post "share", to: "shares#create", as: :share
+  get "share", to: "shares#show"
+
   # Shareable invite links: anyone with the link joins the organization
   get "join/:token", to: "join_links#show", as: :join_link
   post "join/:token", to: "join_links#create"
@@ -131,6 +136,8 @@ Rails.application.routes.draw do
     get "unreads", to: "unreads#index", as: "organization_unreads"
     # Threads the user started or replied to
     get "threads", to: "threads#index", as: "organization_threads"
+    # "Share to…": pick the conversation for what another app shared
+    get "share", to: "shares#index", as: "share"
     # Everyone in the organization
     get "people", to: "people#index", as: "organization_people"
   end
