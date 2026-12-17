@@ -113,6 +113,13 @@ export const channelsService = {
   // again (PCORE-619). 204 No Content.
   visit: (id: number) => api.post<Response>(`/api/v1/channels/${id}/visit`),
 
+  // Marks it read up to the message, never back: anything newer stays
+  // unread (Catch up). 204 No Content.
+  markReadUpTo: (id: number, messageId: number) =>
+    api.post<Response>(`/api/v1/channels/${id}/mark_read`, {
+      message_id: messageId,
+    }),
+
   // Lists it under one of the user's sidebar sections, or back under
   // Channels with null
   setSidebarSection: (id: number, sidebarSectionId: number | null) =>

@@ -150,6 +150,21 @@ describe("UnreadsPage", () => {
     expect(sections()[1].textContent).not.toContain("more");
   });
 
+  it("offers Catch up while there is something unread", async () => {
+    list.mockResolvedValue({ groups });
+    await render();
+    const catchUp = () =>
+      container.querySelector("a[href='/organizations/7/catch-up']");
+    expect(catchUp()?.textContent).toBe("Catch up");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    list.mockResolvedValue({ groups: [] });
+    mockOrganizationCounts = { 7: 0 };
+    await render();
+    expect(catchUp()).toBeNull();
+  });
+
   it("Mark as read marks that channel read and drops its group", async () => {
     list.mockResolvedValue({ groups });
     await render();
