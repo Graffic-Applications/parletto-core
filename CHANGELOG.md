@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Message unfurls, like Slack's. When a message's first link is a link to another message in the organization (its "Copy link"), the quoted message shows under it: the author's photo and name, the channel or DM, when it was posted, its first four lines and how many files it has. Clicking it opens the message, in its thread if it is a reply. The card is looked up for each person when it shows, never stored or sent over the live connection: someone who can't read that channel right now (a private channel or DM they aren't in, or a public one for a guest) sees only the link, a link to another organization's message is only a link even for someone in both, and a deleted message reads "This message was deleted". The link is never fetched as a web page. The author's × and the "Show link previews" switches work on it as on link previews. Messages have a new `message_unfurl_url` (only the link), and `GET /api/v1/channels/:channel_id/messages/:id/unfurl` answers the card, or `404` when the viewer can't read the message. No migration.
+
 ## [0.1.13] - 2026-12-16
 
 More of Parletto runs from the keyboard and works with screen readers, the notification schedule gets its own hours for each day, bots' slash commands reach outgoing webhooks, and a message's author can remove its link preview, with a switch for organization owners to turn previews off. Upgrading from v0.1.12 runs 2 migrations, which add three columns; back up first and see [UPGRADING.md](UPGRADING.md#v0112--v0113).
