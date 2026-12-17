@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Switching organization in the sidebar sometimes came undone for new tabs: a request the old organization's page had sent before the switch, answered after it, put the old organization back in the browser's session, so a new tab on `/` opened the old one until a full page load. The session cookie is now sent back only by a request that changed the session, so read-only requests no longer rewrite it. The open tab was never affected. No migration. (PCORE-698)
+- The "/" command list now opens for a command typed right after a channel opens. A bot's commands and /topic load with the channel, and a name typed before they arrived (such as "/dep" for a bot's /deploy) left the list closed until the next keystroke. The list now filters again when they arrive, as long as the composer still has focus. No migration. (PCORE-687)
 
 ## [0.1.18] - 2026-12-17
 
