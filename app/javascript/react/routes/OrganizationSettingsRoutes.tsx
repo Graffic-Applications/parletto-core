@@ -13,7 +13,7 @@ import { OrganizationSettingsEmojiPage } from "../components/pages/OrganizationS
 import { OrganizationSettingsDefaultChannelsPage } from "../components/pages/OrganizationSettingsDefaultChannelsPage";
 import { OrganizationSettingsAuditLogPage } from "../components/pages/OrganizationSettingsAuditLogPage";
 import { OrganizationSettingsReportsPage } from "../components/pages/OrganizationSettingsReportsPage";
-import { OrganizationSettingsInsightsPage } from "../components/pages/OrganizationSettingsInsightsPage";
+import { OrganizationSettingsAnalyticsPage } from "../components/pages/OrganizationSettingsAnalyticsPage";
 import { OrganizationSettingsServerHealthPage } from "../components/pages/OrganizationSettingsServerHealthPage";
 import OrganizationSettingsIndexPage from "../components/pages/OrganizationSettingsIndexPage";
 
@@ -191,13 +191,13 @@ export default [
     ),
   },
   {
-    path: "/organizations/:organizationId/settings/insights",
+    path: "/organizations/:organizationId/settings/analytics",
     element: (
       <ProtectedRoute>
         <OrganizationRouteGuard>
           <OrganizationOwnerRoute>
             <OrganizationSettingsLayout>
-              <OrganizationSettingsInsightsPage />
+              <OrganizationSettingsAnalyticsPage />
             </OrganizationSettingsLayout>
           </OrganizationOwnerRoute>
         </OrganizationRouteGuard>
