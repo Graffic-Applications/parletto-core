@@ -219,6 +219,8 @@ Rails.application.routes.draw do
             get :edit_history
             # The author's × on the message's link preview
             delete :link_preview, to: "messages#destroy_link_preview"
+            # The card of a link to this message, for the viewer
+            get :unfurl, to: "message_unfurls#show"
             # A file in the message, for a bot token
             get "attachments/:attachment_id", to: "messages#attachment", as: :attachment
             # Clicking one of a bot's buttons under the message

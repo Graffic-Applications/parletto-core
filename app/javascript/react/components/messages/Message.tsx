@@ -10,6 +10,7 @@ import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
+import { MessageUnfurlCard } from "./MessageUnfurlCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import {
   formatGutterTime,
@@ -154,12 +155,20 @@ export const Message: React.FC<MessageProps> = ({
   const [removedPreviewUrl, setRemovedPreviewUrl] = useState<string | null>(
     null
   );
-  const showLinkPreview =
+  const linkPreviewsOn =
     !message.deleted &&
-    !!message.link_preview &&
-    message.link_preview.url !== removedPreviewUrl &&
     organizationContext?.currentOrganization?.link_previews_enabled !== false &&
     contextUser?.show_link_previews !== false;
+  const showLinkPreview =
+    linkPreviewsOn &&
+    !!message.link_preview &&
+    message.link_preview.url !== removedPreviewUrl;
+  // A link to a message gets the quoted message instead, under the same
+  // switches and ×
+  const messageUnfurlUrl =
+    linkPreviewsOn && message.message_unfurl_url !== removedPreviewUrl
+      ? message.message_unfurl_url
+      : null;
   // Only the author removes it, as in Slack; not an app's message
   const canRemoveLinkPreview =
     !readOnly &&
@@ -168,7 +177,7 @@ export const Message: React.FC<MessageProps> = ({
     (currentUserId ?? contextUser?.id) === message.user_id;
 
   const removeLinkPreview = async () => {
-    const url = message.link_preview?.url;
+    const url = message.link_preview?.url ?? message.message_unfurl_url;
     if (!url) return;
     setRemovedPreviewUrl(url);
     try {
@@ -487,6 +496,12 @@ export const Message: React.FC<MessageProps> = ({
           {showLinkPreview && message.link_preview && (
             <LinkPreviewCard
               preview={message.link_preview}
+              onRemove={canRemoveLinkPreview ? removeLinkPreview : undefined}
+            />
+          )}
+          {messageUnfurlUrl && (
+            <MessageUnfurlCard
+              url={messageUnfurlUrl}
               onRemove={canRemoveLinkPreview ? removeLinkPreview : undefined}
             />
           )}

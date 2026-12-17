@@ -581,13 +581,26 @@ class Message < ApplicationRecord
   # everyone and remembers the link, so LinkPreviewJob doesn't unfurl it
   # again on a later edit. Not an edit: edited_at stays as it is.
   # Returns false when there was no preview.
+  # The message link (LinkPreview.message_link?) to show as a message unfurl:
+  # the first link in the message when it is one and the author hasn't
+  # removed it. Only the link: each viewer fetches the card for themselves.
+  def message_unfurl_url
+    html = get_html_content
+    return nil unless html.include?("message=")
+
+    url = LinkPreview.first_url_in(html)
+    url if url && url != link_preview_removed_url && LinkPreview.message_link?(url)
+  end
+
+  # The author's ×, on a link preview or a message unfurl alike
   def remove_link_preview!
     preview = link_preview
-    return false unless preview
+    url = preview&.url || message_unfurl_url
+    return false unless url
 
     transaction do
-      update_columns(link_preview_removed_url: preview.url, updated_at: Time.current)
-      preview.destroy!
+      update_columns(link_preview_removed_url: url, updated_at: Time.current)
+      preview&.destroy!
     end
     association(:link_preview).reset
     LinkPreviewJob.broadcast(self, nil)

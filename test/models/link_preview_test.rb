@@ -45,6 +45,16 @@ class LinkPreviewTest < ActiveSupport::TestCase
       preview.as_client_json[:thumbnail_url]
   end
 
+  test "message_link? is a channel or thread path with ?message=, on any host" do
+    assert LinkPreview.message_link?("https://app.parletto.com/organizations/1/channels/2?message=3")
+    assert LinkPreview.message_link?("http://localhost:3000/organizations/1/channels/2/threads/9?message=3")
+    assert LinkPreview.message_link?("https://chat.example.org/organizations/1/channels/2?x=1&message=3")
+    assert_not LinkPreview.message_link?("https://app.parletto.com/organizations/1/channels/2")
+    assert_not LinkPreview.message_link?("https://app.parletto.com/organizations/1/channels/2?message=abc")
+    assert_not LinkPreview.message_link?("https://example.com/blog?message=3")
+    assert_not LinkPreview.message_link?("not a url ::")
+  end
+
   test "first_url_in returns nil for blank content" do
     assert_nil LinkPreview.first_url_in("")
     assert_nil LinkPreview.first_url_in("<div>no links</div>")

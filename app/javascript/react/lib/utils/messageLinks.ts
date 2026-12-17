@@ -31,6 +31,31 @@ export const messageUrl = (
 ) =>
   `${window.location.origin}${messagePath(organizationId, channelId, messageId, threadRootId)}`;
 
+const MESSAGE_LINK_PATH =
+  /^\/organizations\/(\d+)\/channels\/(\d+)(?:\/threads\/\d+)?\/?$/;
+
+// The organization, channel and message of a message link to this server
+// (messageUrl), or undefined for any other URL
+export const parseMessageUrl = (url: string) => {
+  let parsed: URL;
+  try {
+    parsed = new URL(url, window.location.origin);
+  } catch {
+    return undefined;
+  }
+  if (parsed.origin !== window.location.origin) return undefined;
+  const match = parsed.pathname.match(MESSAGE_LINK_PATH);
+  const messageId = parseMessageLinkParam(
+    parsed.searchParams.get(MESSAGE_LINK_PARAM)
+  );
+  if (!match || !messageId) return undefined;
+  return {
+    organizationId: Number(match[1]),
+    channelId: Number(match[2]),
+    messageId,
+  };
+};
+
 // The ?message= id, or undefined when it is missing or not a number
 export const parseMessageLinkParam = (value: string | null) => {
   const id = value ? Number(value) : NaN;
