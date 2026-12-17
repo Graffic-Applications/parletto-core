@@ -16,7 +16,8 @@
 # keeps its own.
 # Messages keep their plain text, author, time, thread, reactions and pin.
 # Attachments are only URLs in the export, so they are counted and skipped, and
-# a message with nothing but attachments is skipped.
+# a message with nothing but attachments is skipped. A channel's canvas keeps
+# its formatted text and history, without its files.
 #
 # The message retention period is taken only when the organization
 # has none, so it never shortens one an owner already picked. The welcome
@@ -45,7 +46,7 @@ class OrganizationImport
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
               :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
-              :emojis_created, :emojis_existing, :bookmarks, :message_retention_days,
+              :emojis_created, :emojis_existing, :bookmarks, :canvases, :canvas_revisions, :message_retention_days,
               :welcome_message_imported
 
   def initialize(organization:, path:, keep_owners: false)
@@ -68,6 +69,8 @@ class OrganizationImport
     @emojis_created = 0
     @emojis_existing = 0
     @bookmarks = 0
+    @canvases = 0
+    @canvas_revisions = 0
   end
 
   def run
@@ -96,6 +99,7 @@ class OrganizationImport
     lines << "Reactions: #{@reactions}"
     lines << "Pins: #{@pins}"
     lines << "Bookmarks: #{@bookmarks}"
+    lines << "Canvases: #{@canvases} (#{@canvas_revisions} saved versions)"
     lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
     lines << "Message retention set to #{@message_retention_days} days from the export" if @message_retention_days
     lines << "Welcome message taken from the export" if @welcome_message_imported
@@ -223,7 +227,8 @@ class OrganizationImport
     AuditEvent.record!(organization: @organization, actor: placeholder, action: "organization_imported",
       metadata: { format: "json", by: "operator", users_created: @created_users.size,
                   channels_created: @channels_created, messages_created: @messages, reactions_created: @reactions,
-                  pins_created: @pins, bookmarks_created: @bookmarks, custom_emojis_created: @emojis_created })
+                  pins_created: @pins, bookmarks_created: @bookmarks, canvases_created: @canvases,
+                  custom_emojis_created: @emojis_created })
   end
 
   def import_custom_emojis(exported_emojis)
@@ -290,6 +295,7 @@ class OrganizationImport
       join_members(channel, exported_channel, exported_messages)
       import_messages(channel, exported_messages)
       import_bookmarks(channel, exported_channel["bookmarks"])
+      import_canvas(channel, exported_channel["canvas"])
     end
     mark_read(channel) if channel
   rescue Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
@@ -464,6 +470,53 @@ class OrganizationImport
         @skipped["bookmarks Parletto can't store (#{bookmark.errors.full_messages.to_sentence})"] += 1
       end
     end
+  end
+
+  # A channel that has no canvas yet gets the exported one with its history.
+  # The versions start again at 1, in the exported order, and the canvas is at
+  # the last one. Editors who are not in the export's member list are left
+  # out, like a deleted account. A channel that already has a canvas keeps
+  # it, so a second import adds nothing. Files are only URLs in the export,
+  # so they are counted and skipped, like a message's: the current version's
+  # once, not again for each saved version that has them.
+  def import_canvas(channel, exported_canvas)
+    return unless exported_canvas.is_a?(Hash)
+    return if channel.dm?
+    if channel.canvas
+      @skipped["canvases of channels that already have one"] += 1
+      return
+    end
+
+    exported_revisions = Array(exported_canvas["revisions"]).select { |entry| entry.is_a?(Hash) }
+      .sort_by { |entry| entry["version"].to_i }
+    updated_at = time(exported_canvas["updated_at"]) || Time.current
+    canvas = channel.build_canvas(organization: @organization, body: canvas_html(exported_canvas),
+                                  last_edited_by: @users_by_export_id[exported_canvas["last_edited_by_id"]],
+                                  lock_version: [ exported_revisions.size, 1 ].max,
+                                  created_at: time(exported_revisions.first&.dig("created_at")) || updated_at,
+                                  updated_at: updated_at)
+    # Saving the body would touch the canvas at commit, over the exported time
+    ChannelCanvas.no_touching do
+      unless canvas.save
+        @skipped["canvases Parletto can't store (#{canvas.errors.full_messages.to_sentence})"] += 1
+        return
+      end
+
+      exported_revisions.each.with_index(1) do |entry, version|
+        canvas.revisions.create!(version: version, editor: @users_by_export_id[entry["editor_id"]],
+                                 body: canvas_html(entry, count_files: false), created_at: time(entry["created_at"]) || updated_at)
+        @canvas_revisions += 1
+      end
+    end
+    @canvases += 1
+  end
+
+  # The exported HTML without any attachment element, since those point at
+  # records on the server it came from
+  def canvas_html(entry, count_files: true)
+    @skipped["attachments (uploads are not in the export)"] += Array(entry["attachments"]).size if count_files
+    ActionText::Fragment.from_html(entry["body_html"].to_s)
+      .replace(ActionText::Attachment.tag_name) { "" }.to_html
   end
 
   def time(value)
