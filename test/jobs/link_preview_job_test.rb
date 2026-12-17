@@ -366,7 +366,7 @@ class LinkPreviewJobTest < ActiveSupport::TestCase
   test "an edit that keeps a removed link does not unfurl it again" do
     message = create_message(%(<div>https://example.com/post</div>))
     perform_job(message)
-    NotificationBroadcaster.stub(:deliver_to_users, ->(**) {}) { message.remove_link_preview! }
+    NotificationBroadcaster.stub(:deliver_to_users, ->(**) { }) { message.remove_link_preview! }
 
     message.update!(content: %(<div>Edited, still https://example.com/post</div>))
     broadcasts, fetched = perform_job(message)
@@ -379,7 +379,7 @@ class LinkPreviewJobTest < ActiveSupport::TestCase
   test "an edit to another link after a removal gets its preview" do
     message = create_message(%(<div>https://example.com/post</div>))
     perform_job(message)
-    NotificationBroadcaster.stub(:deliver_to_users, ->(**) {}) { message.remove_link_preview! }
+    NotificationBroadcaster.stub(:deliver_to_users, ->(**) { }) { message.remove_link_preview! }
 
     message.update!(content: %(<div>https://example.com/new</div>))
     _broadcasts, fetched = perform_job(message, result: PREVIEW.merge(url: "https://example.com/new", title: "New"))
