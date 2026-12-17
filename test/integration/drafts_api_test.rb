@@ -91,13 +91,13 @@ class DraftsApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a channel the user is not a member of is a 404, and is never listed" do
-    secret = Channel.create!(name: "drafts-api-secret", organization: @organization, created_by: @other, kind: :private_channel)
-    @created_objects << secret
-    ChannelMembership.create!(user: @other, channel: secret)
+    private_room = Channel.create!(name: "drafts-api-private", organization: @organization, created_by: @other, kind: :private_channel)
+    @created_objects << private_room
+    ChannelMembership.create!(user: @other, channel: private_room)
 
-    save_draft("<div>Let me in</div>", channel: secret)
+    save_draft("<div>Let me in</div>", channel: private_room)
     assert_response :not_found
-    delete "/api/v1/drafts", params: { channel_id: secret.id }, as: :json
+    delete "/api/v1/drafts", params: { channel_id: private_room.id }, as: :json
     assert_response :not_found
     assert_empty Draft.all
   end
