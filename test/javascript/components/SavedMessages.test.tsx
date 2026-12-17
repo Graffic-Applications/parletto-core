@@ -58,6 +58,7 @@ jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
 
 jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Org" }, loading: false }),
+  useOptionalOrganization: () => ({ currentOrganization: { id: 7, name: "Org" }, loading: false }),
 }));
 
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({

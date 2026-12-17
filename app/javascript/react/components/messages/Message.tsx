@@ -1,6 +1,10 @@
 import React, { useContext, useRef, useState, useEffect, useMemo } from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOptionalOrganization } from "../../contexts/OrganizationContext";
+import { messagesService } from "../../lib/services/messages";
+import { extractErrorMessage } from "../../lib/utils/errorHandling";
+import { toast } from "sonner";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
@@ -143,10 +147,37 @@ export const Message: React.FC<MessageProps> = ({
     },
   });
 
+  // The organization's switch overrides the user's own setting
+  const organizationContext = useOptionalOrganization();
+  // The author's × hides the card at once; the link_preview broadcast
+  // clears it for everyone else
+  const [removedPreviewUrl, setRemovedPreviewUrl] = useState<string | null>(
+    null
+  );
   const showLinkPreview =
     !message.deleted &&
     !!message.link_preview &&
+    message.link_preview.url !== removedPreviewUrl &&
+    organizationContext?.currentOrganization?.link_previews_enabled !== false &&
     contextUser?.show_link_previews !== false;
+  // Only the author removes it, as in Slack; not an app's message
+  const canRemoveLinkPreview =
+    !readOnly &&
+    !message.app &&
+    (currentUserId ?? contextUser?.id) !== undefined &&
+    (currentUserId ?? contextUser?.id) === message.user_id;
+
+  const removeLinkPreview = async () => {
+    const url = message.link_preview?.url;
+    if (!url) return;
+    setRemovedPreviewUrl(url);
+    try {
+      await messagesService.removeLinkPreview(message.channel_id, message.id);
+    } catch (err) {
+      setRemovedPreviewUrl(null);
+      toast.error(extractErrorMessage(err, "Could not remove the link preview."));
+    }
+  };
 
   // The thread bell: the prop if given, else what the server
   // sent with the message; not being in the thread counts as muted
@@ -454,7 +485,10 @@ export const Message: React.FC<MessageProps> = ({
             <ForwardedMessageCard forwarded={message.forwarded} />
           )}
           {showLinkPreview && message.link_preview && (
-            <LinkPreviewCard preview={message.link_preview} />
+            <LinkPreviewCard
+              preview={message.link_preview}
+              onRemove={canRemoveLinkPreview ? removeLinkPreview : undefined}
+            />
           )}
           {message.deleted && isOrganizationOwner && (
             <DeletedMessageDialog

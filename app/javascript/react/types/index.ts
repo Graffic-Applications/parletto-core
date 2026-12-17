@@ -76,6 +76,8 @@ export interface Organization {
   require_two_factor?: boolean;
   // Joining a channel posts "Bo joined #General" in it
   join_messages_enabled?: boolean;
+  // Link previews under messages; off overrides each member's own setting
+  link_previews_enabled?: boolean;
   // Sees Settings → Server health: the owner of the server's only
   // organization, or listed in PARLETTO_SERVER_ADMINS
   server_admin?: boolean;

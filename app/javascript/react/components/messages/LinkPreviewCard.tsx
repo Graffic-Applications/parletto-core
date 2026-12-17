@@ -1,17 +1,22 @@
 import React, { useState } from "react";
+import { X } from "lucide-react";
 import { LinkPreview } from "../../types";
 
 interface LinkPreviewCardProps {
   preview: LinkPreview;
+  // The author's × (Slack's): removes the preview for everyone
+  onRemove?: () => void;
 }
 
 const isHttpUrl = (url: string) => /^https?:\/\//i.test(url);
 // The app's /uploads path or the assets CDN
 const isImageUrl = (url: string) => isHttpUrl(url) || /^\/(?!\/)/.test(url);
 
-// Compact card shown under a message for the first link in it.
+// Compact card shown under a message for the first link in it. With
+// onRemove, an × beside it shows on hover on a computer and always on a phone.
 export const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({
   preview,
+  onRemove,
 }) => {
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
 
@@ -26,13 +31,13 @@ export const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({
       ? preview.thumbnail_url
       : null;
 
-  return (
+  const card = (
     <a
       href={preview.url}
       target="_blank"
       rel="noopener noreferrer nofollow"
       data-testid="link-preview"
-      className="mt-1.5 flex w-fit max-w-md items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
+      className="mt-1.5 flex w-fit max-w-md min-w-0 items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
     >
       <span className="block min-w-0 flex-1">
         {preview.site_name && (
@@ -63,5 +68,23 @@ export const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({
         />
       )}
     </a>
+  );
+
+  if (!onRemove) return card;
+
+  return (
+    <div className="group/preview flex items-start gap-1">
+      {card}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Remove link preview"
+        title="Remove link preview"
+        data-testid="link-preview-remove"
+        className="mt-1.5 shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-700 hover:bg-gray-200 opacity-0 group-hover/preview:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:p-2.5 pointer-coarse:-m-2 cursor-pointer"
+      >
+        <X className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 };

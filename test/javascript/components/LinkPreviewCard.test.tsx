@@ -7,6 +7,7 @@ import { createRoot, Root } from "react-dom/client";
 import { LinkPreviewCard } from "../../../app/javascript/react/components/messages/LinkPreviewCard";
 import { Message } from "../../../app/javascript/react/components/messages/Message";
 import { useNotificationHandlers } from "../../../app/javascript/react/lib/hooks/useNotificationHandlers";
+import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import type {
   LinkPreview,
   Message as MessageType,
@@ -20,6 +21,23 @@ const mockUser: { current: { show_link_previews?: boolean } | null } = {
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: mockUser.current }),
+}));
+
+const mockOrganization: { current: { link_previews_enabled?: boolean } | null } = {
+  current: null,
+};
+
+jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
+  useOptionalOrganization: () =>
+    mockOrganization.current ? { currentOrganization: mockOrganization.current } : undefined,
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
+  messagesService: { removeLinkPreview: jest.fn() },
+}));
+
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/components/messages/MessageContextMenu", () => ({
@@ -76,6 +94,8 @@ describe("link previews", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     mockUser.current = { show_link_previews: true };
+    mockOrganization.current = null;
+    (messagesService.removeLinkPreview as jest.Mock).mockReset();
   });
 
   afterEach(() => {
@@ -183,6 +203,63 @@ describe("link previews", () => {
       mockUser.current = { show_link_previews: false };
       render(<Message message={{ ...withThumbnail }} />);
       expect(container.querySelector('[data-testid="link-preview-thumbnail"]')).toBeNull();
+    });
+
+    it("hides the preview when the organization turned link previews off, whatever the user's setting", () => {
+      mockOrganization.current = { link_previews_enabled: false };
+      render(<Message message={message} />);
+      expect(card()).toBeNull();
+
+      mockOrganization.current = { link_previews_enabled: true };
+      render(<Message message={{ ...message }} />);
+      expect(card()).not.toBeNull();
+    });
+
+    const removeButton = () =>
+      container.querySelector<HTMLButtonElement>('[data-testid="link-preview-remove"]');
+
+    it("gives the author an × that shows on hover, and always on a phone", () => {
+      render(<Message message={message} currentUserId={1} />);
+
+      const button = removeButton()!;
+      expect(button.getAttribute("aria-label")).toBe("Remove link preview");
+      expect(button.className).toContain("opacity-0");
+      expect(button.className).toContain("group-hover/preview:opacity-100");
+      expect(button.className).toContain("pointer-coarse:opacity-100");
+      // Not inside the card's link, so clicking it doesn't open the page
+      expect(button.closest("a")).toBeNull();
+    });
+
+    it("gives no × to anyone else, or on an app's message", () => {
+      render(<Message message={message} currentUserId={2} />);
+      expect(card()).not.toBeNull();
+      expect(removeButton()).toBeNull();
+
+      render(<Message message={{ ...message, app: { name: "Deploys" } }} currentUserId={1} />);
+      expect(removeButton()).toBeNull();
+    });
+
+    it("removes the preview at once when the author clicks the ×", async () => {
+      (messagesService.removeLinkPreview as jest.Mock).mockResolvedValue({ success: true });
+      render(<Message message={message} currentUserId={1} />);
+
+      await act(async () => {
+        removeButton()!.click();
+      });
+
+      expect(messagesService.removeLinkPreview).toHaveBeenCalledWith(3, 7);
+      expect(card()).toBeNull();
+    });
+
+    it("puts the preview back when the removal fails", async () => {
+      (messagesService.removeLinkPreview as jest.Mock).mockRejectedValue(new Error("nope"));
+      render(<Message message={message} currentUserId={1} />);
+
+      await act(async () => {
+        removeButton()!.click();
+      });
+
+      expect(card()).not.toBeNull();
     });
 
     it("hides the preview of a deleted message", () => {
