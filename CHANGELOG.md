@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-16
+
+More of Parletto runs from the keyboard and works with screen readers, the notification schedule gets its own hours for each day, bots' slash commands reach outgoing webhooks, and a message's author can remove its link preview, with a switch for organization owners to turn previews off. Upgrading from v0.1.12 runs 2 migrations, which add three columns; back up first and see [UPGRADING.md](UPGRADING.md#v0112--v0113).
+
 ### Added
 
 - More of the day runs from the keyboard. Alt+↑ and Alt+↓ (⌥↑ / ⌥↓ on a Mac) open the row above or below the open one in the sidebar, as in Slack; rows in collapsed sections are skipped, and the composer takes the focus in the channel you land on. Esc closes the thread panel and puts the focus back on what opened it (the Reply in thread button, or the channel's composer). Esc in the send later menu, the phone attach menu or a person's card now closes just that and returns the focus to its button, instead of also closing an open thread. The composer's formatting buttons tell screen readers their name and whether they are on (Bold, Italic, the lists…). Keyboard focus shows a plum ring everywhere, in both themes; a mouse click shows none. The keyboard shortcuts list (? or Ctrl/⌘+/) has the new keys. Already there and unchanged: Ctrl/⌘+K to jump to a channel (arrows, Enter, Esc goes back), the composer taking the focus when a channel opens on a computer, ↑ in an empty composer to edit your last message, and the message hover bar reachable with Tab. ([#676](https://github.com/Graffic-Applications/parletto-core/pull/676))
@@ -645,7 +649,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.12...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.13...HEAD
+[0.1.13]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.9...v0.1.10
