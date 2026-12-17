@@ -35,7 +35,8 @@ const channelIcon = (channel: Channel) => {
 
 /**
  * "Share to…": what another app shared (the installed web app's share
- * target, kept by the service worker), and the channels and DMs to send it
+ * target, kept by the service worker, or the Android app's share intent),
+ * and the channels and DMs to send it
  * to, like Slack's share sheet. The files are uploaded first, as from the
  * composer. Picking a conversation opens it with the items in its composer,
  * unsent.
@@ -60,7 +61,7 @@ export const ShareToPage: React.FC = () => {
   );
   const [uploading, setUploading] = useState(false);
 
-  // A new share the service worker kept: upload its files
+  // A new share the Android app or the service worker kept: upload its files
   useEffect(() => {
     if (!organizationId) return;
     let active = true;

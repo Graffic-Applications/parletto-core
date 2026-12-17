@@ -30,12 +30,21 @@ public class MainActivity extends BridgeActivity {
                 link = null;
             }
         }
+        // Shared from another app (NativeShare): the bridge starts on the
+        // "Share to…" screen. Taken off the intent like a link.
+        boolean shared = savedInstanceState == null && NativeShare.isShare(getIntent());
+        if (shared) {
+            NativeShare.receive(this, getIntent());
+            getIntent().setAction(null);
+            ServerSettings.startPath = NativeShare.SCREEN;
+        }
         config = ServerSettings.buildConfig(this);
         // A server change starts clean: no restored back history.
         boolean restarting = ServerSettings.restarting;
         ServerSettings.restarting = false;
         super.onCreate(restarting ? null : savedInstanceState);
         if (link != null) openInCustomTab(link);
+        if (shared && bridge != null && ServerSettings.origin(bridge.getServerUrl()) == null) connectFirst();
 
         if (bridge != null) {
             bridge.setWebViewClient(new ServerWebViewClient(bridge));
@@ -98,6 +107,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (NativeShare.isShare(intent) && bridge != null) {
+            NativeShare.receive(this, intent);
+            String server = ServerSettings.origin(bridge.getServerUrl());
+            if (server == null) {
+                connectFirst();
+            } else {
+                bridge.getWebView().loadUrl(server + NativeShare.SCREEN);
+            }
+            return;
+        }
         Uri link = link(intent);
         if (link == null || bridge == null) return;
         if (!ServerSettings.acceptLink(this, link)) {
@@ -120,6 +139,11 @@ public class MainActivity extends BridgeActivity {
     private static Uri link(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return null;
         return ServerSettings.origin(intent.getData().toString()) != null ? intent.getData() : null;
+    }
+
+    /** On the connect page there is no screen to share to yet. */
+    private void connectFirst() {
+        Toast.makeText(this, "Connect to your Parletto server, then share again", Toast.LENGTH_LONG).show();
     }
 
     private void openInCustomTab(Uri url) {
