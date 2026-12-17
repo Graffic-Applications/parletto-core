@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: Puma 8.2.0, Bootsnap 1.27.0, ERB 6.1.0, psych 5.5.4, date 3.7.1, Trix 2.1.21, Radix Dialog 1.3.4, lucide-react 1.91.0, TanStack Query 5.108.7 and Vite 8.4.2; in development and CI only, selenium-webdriver 4.55.0, debug 1.11.2, reline 0.8.0 and ruby/setup-ruby 1.349.0. No migration. ([#708](https://github.com/Graffic-Applications/parletto-core/pull/708))
+
 ## [0.1.16] - 2026-12-17
 
 Your Mentions gets All, Mentions and Reactions filters and lists reactions to your messages, the organization export and import carry channel canvases and their history, and opening a thread on a phone no longer pops up the keyboard. Upgrading from v0.1.15 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0115--v0116).
@@ -16,10 +20,6 @@ Your Mentions gets All, Mentions and Reactions filters and lists reactions to yo
 
 - Reactions to your messages, like Slack's Activity tab. Your Mentions now has All, Mentions and Reactions filters at the top; it still opens on Mentions. Reactions lists each reaction someone else added to one of your messages, a bot's too, newest first, 50 at a time with Load older: the emoji (custom emoji included), who reacted, the channel or DM and the start of your message. A row opens the message, in its thread for a reply. All shows your mentions and these reactions together, newest first. Only your own channels and DMs in this organization count, archived ones included, as in search; reactions to messages you deleted, to an app's messages, or your own reactions are not listed. The chosen filter is in the address (`?filter=reactions`), so Back from a message returns to it. Nothing new notifies you or sends a push. `GET /api/v1/activity` (`type` = `all`/`mentions`/`reactions`, `before` = the `next_before` cursor) is for people only, not bots; `GET /api/v1/mentions` is unchanged. No migration. ([#706](https://github.com/Graffic-Applications/parletto-core/pull/706))
 - The organization export now includes channel canvases, which it left out until now. Each readable channel carries its canvas: its current text with formatting, version, last editor and when it was saved, and every saved version with who saved it and when. A mention is kept as its "@Name" text. Files in a canvas are listed with a download URL, like a message's, and left out of the text. `parletto:import:parletto` brings the canvas and its history into a channel that has none yet, with the editors mapped to the imported accounts (someone not in the export is left out, like a deleted account), the versions numbered from 1 again and the saved times kept. Its files are counted and skipped, like a message's attachments. A channel that already has a canvas keeps its own, so running it again adds nothing. The summary and the audit log count the canvases. No migration. ([#704](https://github.com/Graffic-Applications/parletto-core/pull/704))
-
-### Changed
-
-- Dependencies: Puma 8.2.0, Bootsnap 1.27.0, ERB 6.1.0, psych 5.5.4, date 3.7.1, Trix 2.1.21, Radix Dialog 1.3.4, lucide-react 1.91.0, TanStack Query 5.108.7 and Vite 8.4.2; in development and CI only, selenium-webdriver 4.55.0, debug 1.11.2, reline 0.8.0 and ruby/setup-ruby 1.349.0. No migration.
 
 ### Fixed
 
