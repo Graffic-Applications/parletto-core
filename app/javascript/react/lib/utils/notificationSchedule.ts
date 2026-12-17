@@ -20,16 +20,25 @@ export const SCHEDULE_DAYS = [
 
 export type ScheduleMode = "every_day" | "weekdays" | "custom";
 
+// Custom: one day's own hours, Monday day 0
+export interface NotificationScheduleHours {
+  day: number;
+  start_minute: number;
+  end_minute: number;
+}
+
 export interface NotificationSchedule {
   days: number;
   startMinute: number;
   endMinute: number;
+  hours: NotificationScheduleHours[];
 }
 
 interface ScheduleFields {
   notification_schedule_days?: number;
   notification_schedule_start_minute?: number;
   notification_schedule_end_minute?: number;
+  notification_schedule_hours?: NotificationScheduleHours[] | null;
 }
 
 export const scheduleOf = (
@@ -38,15 +47,29 @@ export const scheduleOf = (
   days: user?.notification_schedule_days ?? EVERY_DAY,
   startMinute: user?.notification_schedule_start_minute ?? 0,
   endMinute: user?.notification_schedule_end_minute ?? MINUTES_PER_DAY,
+  hours: user?.notification_schedule_hours ?? [],
 });
+
+// The window that starts on each day, Monday first: [start, end] minutes,
+// or null on a day off. Two schedules with the same windows are the same.
+export const dayWindows = (
+  schedule: NotificationSchedule
+): ([number, number] | null)[] =>
+  SCHEDULE_DAYS.map((_, index) => {
+    if (!dayOn(schedule.days, index)) return null;
+    const own = schedule.hours.find((entry) => entry.day === index);
+    return own
+      ? [own.start_minute, own.end_minute]
+      : [schedule.startMinute, schedule.endMinute];
+  });
 
 // Anything but every day, all day
 export const hasNotificationSchedule = (
   user: ScheduleFields | null | undefined
-) => {
-  const { days, startMinute, endMinute } = scheduleOf(user);
-  return days !== EVERY_DAY || startMinute !== 0 || endMinute !== MINUTES_PER_DAY;
-};
+) =>
+  dayWindows(scheduleOf(user)).some(
+    (window) => window === null || window[0] !== 0 || window[1] !== MINUTES_PER_DAY
+  );
 
 export const scheduleMode = (days: number): ScheduleMode =>
   days === EVERY_DAY ? "every_day" : days === WEEKDAYS ? "weekdays" : "custom";

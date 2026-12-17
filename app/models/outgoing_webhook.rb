@@ -10,6 +10,10 @@
 # shown only once, at creation. With trigger words, only messages that start
 # with one of them are sent.
 #
+# A member running a bot's slash command (CommandInvocation) is also sent, to
+# every enabled webhook of the organization with "/name" among its trigger
+# words, when it was run in a public channel.
+#
 # A "text" in the JSON response is posted back to the channel as an app
 # message under the webhook's name (stored with the creator as user, like an
 # incoming webhook's). App messages and bots' messages are never sent, so two
@@ -87,6 +91,26 @@ class OutgoingWebhook < ApplicationRecord
     outgoing_webhook_channels.exists?(channel_id: channel.id)
   end
 
+  # The trigger word "/name" when one of the trigger words is exactly that
+  # command (ignoring case), else nil. A webhook without trigger words gets
+  # no commands.
+  def command_trigger_word_for(name)
+    command = "/#{name}"
+    trigger_word_list.find { |word| word.casecmp?(command) } && command
+  end
+
+  # Whether +invocation+, a member running a bot's slash command, is one this
+  # webhook sends: its trigger words include the command and it was run in a
+  # public, active channel of the organization. Unlike messages, the channel
+  # doesn't have to be one of the webhook's.
+  def sends_command?(invocation)
+    channel = invocation.channel
+    return false unless channel.organization_id == organization_id
+    return false unless channel.public_channel? && !channel.archived? && !channel.deleted?
+
+    command_trigger_word_for(invocation.name).present?
+  end
+
   # The Slack-format fields for +message+, sent as a form
   def payload_for(message, trigger_word:)
     {
@@ -105,6 +129,28 @@ class OutgoingWebhook < ApplicationRecord
       text: message.plain_text.to_s,
       trigger_word: trigger_word
     }.compact
+  end
+
+  # The same fields for a slash command run, with "/name text" as the text
+  # and the command as the trigger word. It has no message_id: it is
+  # command and command_invocation_id instead.
+  def payload_for_command(invocation)
+    command = "/#{invocation.name}"
+    {
+      token: token,
+      team_id: organization.id.to_s,
+      team_domain: organization.name,
+      service_id: id.to_s,
+      channel_id: invocation.channel_id.to_s,
+      channel_name: invocation.channel.name,
+      timestamp: format("%.6f", invocation.created_at.to_f),
+      user_id: invocation.user_id.to_s,
+      user_name: invocation.user.name,
+      text: [ command, invocation.text.presence ].compact.join(" "),
+      trigger_word: command,
+      command: command,
+      command_invocation_id: invocation.id.to_s
+    }
   end
 
   # Posts +text+ to +channel+ as the webhook's reply, a plain-text app message

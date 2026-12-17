@@ -9,7 +9,7 @@ import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
-import { BellOff, CheckCheck, Keyboard, Sparkles } from "lucide-react";
+import { BellOff, CheckCheck, Keyboard, Moon, Sparkles } from "lucide-react";
 import { InboxBell } from "./InboxBell";
 
 interface OrganizationsSidebarProps {
@@ -36,6 +36,25 @@ const opensLastChannel = (path: string) => {
   );
 };
 
+// Do not disturb: a moon on your own avatar while notifications are
+// paused, by hand or by the notification schedule
+const DoNotDisturbBadge: React.FC<{ label: string; small?: boolean }> = ({
+  label,
+  small = false,
+}) => (
+  <span
+    role="img"
+    aria-label={label}
+    title={label}
+    data-do-not-disturb
+    className={`absolute rounded-full bg-white text-gray-600 ring-2 ring-gray-100 flex items-center justify-center pointer-events-none ${
+      small ? "-bottom-1 -right-1 w-4 h-4" : "bottom-0 right-1 w-5 h-5"
+    }`}
+  >
+    <Moon className={small ? "w-2.5 h-2.5" : "w-3 h-3"} fill="currentColor" aria-hidden="true" />
+  </span>
+);
+
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
   welcomeMessage,
@@ -61,7 +80,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
     resume: resumeNotifications,
   } = useNotificationsPause();
   const pausedLabel = pausedUntil
-    ? formatNotificationsPausedUntil(pausedUntil)
+    ? formatNotificationsPausedUntil(pausedUntil, { bySchedule: pausedBySchedule })
     : null;
   // With PARLETTO_SIGNUP=invite_only the server refuses new organizations from members
   const canCreateOrganization = user?.can_create_organization !== false;
@@ -246,16 +265,19 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
           title={user?.name || "User Settings"}
         >
           {/* 44px hit area, widened to the right of the 32px avatar */}
-          <span className="w-8 h-8 rounded-full flex items-center justify-center text-off-white font-semibold text-sm bg-parletto-plum group-hover:bg-parletto-plum/90 overflow-hidden transition-colors">
-            {user?.photo_url ? (
-              <img
-                src={user.photo_url}
-                alt={user.name || "User avatar"}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span>{user?.name?.charAt(0).toUpperCase() || "U"}</span>
-            )}
+          <span className="relative w-8 h-8 shrink-0">
+            <span className="w-8 h-8 rounded-full flex items-center justify-center text-off-white font-semibold text-sm bg-parletto-plum group-hover:bg-parletto-plum/90 overflow-hidden transition-colors">
+              {user?.photo_url ? (
+                <img
+                  src={user.photo_url}
+                  alt={user.name || "User avatar"}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>{user?.name?.charAt(0).toUpperCase() || "U"}</span>
+              )}
+            </span>
+            {pausedLabel && <DoNotDisturbBadge label={pausedLabel} small />}
           </span>
         </Link>
       </div>
@@ -545,8 +567,8 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               <Link
                 to="/user/settings/notifications"
                 className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105"
-                title={`${pausedLabel}, by your notification schedule`}
-                aria-label={`${pausedLabel}, by your notification schedule`}
+                title={pausedLabel}
+                aria-label={pausedLabel}
                 data-notifications-paused
               >
                 <BellOff className="w-6 h-6" />
@@ -630,6 +652,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 <span>{user?.name?.charAt(0).toUpperCase() || "U"}</span>
               )}
             </Link>
+            {pausedLabel && <DoNotDisturbBadge label={pausedLabel} />}
           </div>
         </div>
       </aside>

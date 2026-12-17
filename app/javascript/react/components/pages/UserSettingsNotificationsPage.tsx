@@ -306,8 +306,9 @@ export const UserSettingsNotificationsPage: React.FC = () => {
           {pausedUntil ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-gray-700" role="status">
-                {formatNotificationsPausedUntil(pausedUntil)}
-                {pausedBySchedule && ", by your notification schedule"}
+                {formatNotificationsPausedUntil(pausedUntil, {
+                  bySchedule: pausedBySchedule,
+                })}
               </p>
               {/* Resume can't end the schedule's pause; the schedule can */}
               {!pausedBySchedule && (

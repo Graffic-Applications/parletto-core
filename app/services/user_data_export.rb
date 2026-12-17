@@ -67,6 +67,7 @@ class UserDataExport
       notification_schedule_days: @user.notification_schedule_days,
       notification_schedule_start_minute: @user.notification_schedule_start_minute,
       notification_schedule_end_minute: @user.notification_schedule_end_minute,
+      notification_schedule_hours: @user.notification_schedule_hours,
       notification_keywords: @user.notification_keywords.order(:keyword).pluck(:keyword),
       # "Block user": who they blocked, private to them
       blocked_users: @user.user_blocks.includes(:blocked).newest_first.map(&:as_client_json),

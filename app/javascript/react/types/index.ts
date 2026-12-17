@@ -1,4 +1,5 @@
 import type { ThemePreference } from "../lib/utils/theme";
+import type { NotificationScheduleHours } from "../lib/utils/notificationSchedule";
 
 // =============================================================================
 // Core Entity Types
@@ -46,6 +47,9 @@ export interface User {
   notification_schedule_days?: number;
   notification_schedule_start_minute?: number;
   notification_schedule_end_minute?: number;
+  // Custom: each day its own hours, Monday day 0; null uses the start and
+  // end. Send [] to clear.
+  notification_schedule_hours?: NotificationScheduleHours[] | null;
   // The pause above comes from the schedule, so Resume can't end it
   notifications_paused_by_schedule?: boolean;
   // When the current window ends and a schedule pause starts

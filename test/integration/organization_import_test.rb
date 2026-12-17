@@ -150,7 +150,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
   test "a created account gets the exported time zone and notification schedule; an existing one keeps its own" do
     @ana.update!(time_zone: "Europe/Berlin", notification_schedule_days: User::SCHEDULE_WEEKDAYS,
-                 notification_schedule_start_minute: 22 * 60, notification_schedule_end_minute: 8 * 60)
+                 notification_schedule_start_minute: 22 * 60, notification_schedule_end_minute: 8 * 60,
+                 notification_schedule_hours: [ { day: 4, start_minute: 23 * 60, end_minute: 10 * 60 } ])
     @owner.update!(time_zone: "Asia/Tokyo")
     write_export do |export|
       owner = export["members"].find { |m| m["email"] == @owner.email }
@@ -161,8 +162,8 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
 
     import
 
-    assert_equal [ "Europe/Berlin", User::SCHEDULE_WEEKDAYS, 22 * 60, 8 * 60 ],
-      new_ana.slice(:time_zone, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute).values
+    assert_equal [ "Europe/Berlin", User::SCHEDULE_WEEKDAYS, 22 * 60, 8 * 60, [ { "day" => 4, "start_minute" => 1380, "end_minute" => 600 } ] ],
+      new_ana.slice(:time_zone, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :notification_schedule_hours).values
     assert_equal [ "Asia/Tokyo", User::SCHEDULE_EVERY_DAY ], @owner.reload.slice(:time_zone, :notification_schedule_days).values
   end
 

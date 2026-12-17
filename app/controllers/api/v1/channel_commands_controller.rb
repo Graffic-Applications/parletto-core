@@ -30,6 +30,7 @@ module Api
 
         invocation = CommandInvocation.create!(bot: command.bot, user: current_user, channel: @channel,
           name: command.name, text: params[:text].to_s.strip)
+        OutgoingWebhookJob.enqueue_for_command(invocation)
 
         render json: {
           success: true,
