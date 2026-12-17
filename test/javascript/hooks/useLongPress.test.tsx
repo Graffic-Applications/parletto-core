@@ -32,10 +32,11 @@ describe("useLongPress", () => {
   let root: Root;
   let onLongPress: jest.Mock;
   let onClick: jest.Mock;
+  let shouldStart: jest.Mock | undefined;
   let target: HTMLElement;
 
   const Harness = () => {
-    const handlers = useLongPress({ onLongPress, onClick, delay: DELAY });
+    const handlers = useLongPress({ onLongPress, onClick, delay: DELAY, shouldStart });
     return <div data-testid="row" {...handlers} />;
   };
 
@@ -43,6 +44,7 @@ describe("useLongPress", () => {
     jest.useFakeTimers();
     onLongPress = jest.fn();
     onClick = jest.fn();
+    shouldStart = undefined;
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -172,5 +174,60 @@ describe("useLongPress", () => {
     const afterTouch = contextMenuEvent();
     target.dispatchEvent(afterTouch);
     expect(afterTouch.defaultPrevented).toBe(false);
+  });
+
+  it("cancels the press when anything scrolls while the finger is down", () => {
+    act(() => {
+      target.dispatchEvent(touchEvent("touchstart"));
+    });
+    act(() => {
+      document.body.dispatchEvent(new Event("scroll"));
+      jest.advanceTimersByTime(DELAY);
+    });
+    expect(onLongPress).not.toHaveBeenCalled();
+  });
+
+  it("ignores scrolls after the press is over", () => {
+    longPress();
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+    act(() => {
+      target.dispatchEvent(touchEvent("touchend"));
+      document.body.dispatchEvent(new Event("scroll"));
+    });
+    longPress();
+    expect(onLongPress).toHaveBeenCalledTimes(2);
+  });
+
+  describe("with shouldStart", () => {
+    const remount = () => {
+      act(() => root.render(<Harness key={Math.random()} />));
+      target = container.querySelector('[data-testid="row"]') as HTMLElement;
+    };
+
+    it("starts no press, and leaves the native context menu, when it says no", () => {
+      shouldStart = jest.fn(() => false);
+      remount();
+
+      act(() => {
+        target.dispatchEvent(touchEvent("touchstart"));
+      });
+      const menu = contextMenuEvent();
+      target.dispatchEvent(menu);
+      act(() => {
+        jest.advanceTimersByTime(DELAY);
+      });
+
+      expect(shouldStart).toHaveBeenCalledTimes(1);
+      expect(onLongPress).not.toHaveBeenCalled();
+      expect(menu.defaultPrevented).toBe(false);
+    });
+
+    it("fires as usual when it says yes", () => {
+      shouldStart = jest.fn(() => true);
+      remount();
+
+      longPress();
+      expect(onLongPress).toHaveBeenCalledTimes(1);
+    });
   });
 });

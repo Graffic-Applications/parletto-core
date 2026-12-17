@@ -45,6 +45,31 @@ export const SYSTEM_MESSAGE_MARKER = "data-system-message";
 const systemMessageText = (html: string): string =>
   parseHtmlInert(html).textContent?.trim() ?? "";
 
+// Below Tailwind's sm, where the hover toolbar is hidden and the sheet shows
+export const PHONE_LAYOUT_QUERY = "(max-width: 639.98px)";
+
+// A long press on these keeps its own behaviour (a link's or an image's
+// native menu, a button's tap)
+const NATIVE_PRESS_SELECTOR =
+  "a[href], img, video, audio, button, input, textarea, select, label, [role='button'], [contenteditable='true']";
+
+const hasTextSelection = (): boolean => {
+  const selection = window.getSelection?.();
+  return !!selection && !selection.isCollapsed && selection.toString() !== "";
+};
+
+// Whether a long press here should open the message sheet: phones only,
+// not on a link, image or control, and not while text is selected
+export const longPressOpensSheet = (e: TouchEvent | MouseEvent): boolean => {
+  if (typeof window.matchMedia !== "function") return false;
+  if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches) return false;
+  const target = e.target;
+  if (target instanceof Element && target.closest(NATIVE_PRESS_SELECTOR)) {
+    return false;
+  }
+  return !hasTextSelection();
+};
+
 const SystemMessageLine: React.FC<{ message: MessageType; time: string }> = ({
   message,
   time,
@@ -140,10 +165,12 @@ export const Message: React.FC<MessageProps> = ({
     [message.content, customEmojis, keywords]
   );
 
-  // Long press handler for mobile
+  // A long press on a phone opens the action sheet
   const longPressHandlers = useLongPress({
+    shouldStart: longPressOpensSheet,
     onLongPress: (e) => {
-      if (readOnly) return;
+      // Text selected while the finger was down: the press was for that
+      if (readOnly || !longPressOpensSheet(e)) return;
       e.preventDefault();
       setShowBottomSheet(true);
     },
@@ -330,14 +357,15 @@ export const Message: React.FC<MessageProps> = ({
   return (
     <>
       {/* On touch, a long press opens the bottom sheet, so stop it from also
-          starting native text selection or the iOS callout */}
+          starting native text selection or the iOS callout; links and
+          images keep their own callout, as they don't open the sheet */}
       {/* Each message is an article named by its author and time, so a
           screen reader can step through the log one message at a time */}
       <article
         aria-label={`${authorName}, ${time}`}
         className={`flex gap-3 px-4 ${continuation ? "pt-1" : "pt-4"} ${
           hasContinuation ? "pb-1" : "pb-4"
-        } group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${
+        } group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default] pointer-coarse:[&_img]:[-webkit-touch-callout:default] ${
           isHighlighted ? "bg-gray-100" : pin ? "bg-yellow-50" : ""
         }`}
         data-message-id={message.id}
