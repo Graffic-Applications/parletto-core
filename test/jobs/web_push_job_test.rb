@@ -428,9 +428,13 @@ class WebPushJobTest < ActiveSupport::TestCase
     inside = @ana.slice(:notification_schedule_start_minute, :notification_schedule_end_minute)
     schedule_notifications(@ana, now_inside: false)
     today = (Time.current.utc.wday - 1) % 7
-    outside = { day: today, start_minute: @ana.notification_schedule_start_minute, end_minute: @ana.notification_schedule_end_minute }
-    # Every other day is inside the window now; today's own hours are not
-    @ana.update!(inside.merge(notification_schedule_hours: [ outside ]))
+    outside = [ today, (today - 1) % 7 ].map do |day|
+      { day: day, start_minute: @ana.notification_schedule_start_minute, end_minute: @ana.notification_schedule_end_minute }
+    end
+    # The start and end are inside the window now; today's own hours are not,
+    # nor yesterday's, whose overnight window could still be running just
+    # after midnight
+    @ana.update!(inside.merge(notification_schedule_hours: outside))
 
     assert_empty deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
 
