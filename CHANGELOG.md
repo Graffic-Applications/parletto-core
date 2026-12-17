@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - The organization export now includes channel canvases, which it left out until now. Each readable channel carries its canvas: its current text with formatting, version, last editor and when it was saved, and every saved version with who saved it and when. A mention is kept as its "@Name" text. Files in a canvas are listed with a download URL, like a message's, and left out of the text. `parletto:import:parletto` brings the canvas and its history into a channel that has none yet, with the editors mapped to the imported accounts (someone not in the export is left out, like a deleted account), the versions numbered from 1 again and the saved times kept. Its files are counted and skipped, like a message's attachments. A channel that already has a canvas keeps its own, so running it again adds nothing. The summary and the audit log count the canvases. No migration. ([#704](https://github.com/Graffic-Applications/parletto-core/pull/704))
 
+### Fixed
+
+- On a phone, opening a thread no longer puts the caret in its reply composer, so the keyboard doesn't pop up over the thread you came to read; tap the composer when you want to reply. This holds in the Android app, in a narrow browser window and on touch screens such as an iPad, which also covers a channel's or DM's composer and a restored draft there. On a computer, opening a thread still focuses its reply composer. No migration. ([#696](https://github.com/Graffic-Applications/parletto-core/pull/696))
+
 ## [0.1.15] - 2026-12-17
 
 Voice clips from the composer, a shared canvas in every channel, and a Files page for everything shared in your channels and DMs; the app also opens straight from this browser's last copy, with no "Loading...". Upgrading from v0.1.14 runs 2 migrations, which add two tables and an index; back up first and see [UPGRADING.md](UPGRADING.md#v0114--v0115). The Android app needs a new build for the microphone.
