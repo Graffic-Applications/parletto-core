@@ -8,10 +8,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-16
+
+Unsent drafts follow you to your other devices, and a link to another message shows that message quoted under it, checked for each viewer. Upgrading from v0.1.13 runs 1 migration, which adds a `drafts` table; back up first and see [UPGRADING.md](UPGRADING.md#v0113--v0114).
+
 ### Added
 
 - Drafts follow you to your other devices, as in Slack. Text you type in a channel's, DM's or thread's composer and don't send is saved to the server about a second after you stop typing (and when you leave the composer or the page), and it shows up in the same composer on your phone or another computer, in the sidebar's pencil and on the Drafts page. Sending the message, or emptying the composer, removes it everywhere. A draft from another device fills a composer only when that can't lose anything you are typing: the composer is empty, not focused, or holds just what was last saved. Drafts are private: only your own tabs and devices hear about them, and they are in no search or export. A draft in a channel you left or can no longer read is not shown. The browser's own copy stays, so typing offline still works and is sent once you are back. `GET`, `PUT` and `DELETE /api/v1/drafts` (the current organization, for people only, not bots). Migration: a new `drafts` table, nothing else changes; back up before upgrading as usual (Parletto Pro: take a database dump first). ([#684](https://github.com/Graffic-Applications/parletto-core/pull/684))
-- Message unfurls, like Slack's. When a message's first link is a link to another message in the organization (its "Copy link"), the quoted message shows under it: the author's photo and name, the channel or DM, when it was posted, its first four lines and how many files it has. Clicking it opens the message, in its thread if it is a reply. The card is looked up for each person when it shows, never stored or sent over the live connection: someone who can't read that channel right now (a private channel or DM they aren't in, or a public one for a guest) sees only the link, a link to another organization's message is only a link even for someone in both, and a deleted message reads "This message was deleted". The link is never fetched as a web page. The author's × and the "Show link previews" switches work on it as on link previews. Messages have a new `message_unfurl_url` (only the link), and `GET /api/v1/channels/:channel_id/messages/:id/unfurl` answers the card, or `404` when the viewer can't read the message. No migration.
+- Message unfurls, like Slack's. When a message's first link is a link to another message in the organization (its "Copy link"), the quoted message shows under it: the author's photo and name, the channel or DM, when it was posted, its first four lines and how many files it has. Clicking it opens the message, in its thread if it is a reply. The card is looked up for each person when it shows, never stored or sent over the live connection: someone who can't read that channel right now (a private channel or DM they aren't in, or a public one for a guest) sees only the link, a link to another organization's message is only a link even for someone in both, and a deleted message reads "This message was deleted". The link is never fetched as a web page. The author's × and the "Show link previews" switches work on it as on link previews. Messages have a new `message_unfurl_url` (only the link), and `GET /api/v1/channels/:channel_id/messages/:id/unfurl` answers the card, or `404` when the viewer can't read the message. No migration. ([#685](https://github.com/Graffic-Applications/parletto-core/pull/685))
 
 ### Fixed
 
@@ -662,7 +666,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.13...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.14...HEAD
+[0.1.14]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.10...v0.1.11
