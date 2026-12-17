@@ -20,14 +20,17 @@ module Api
         render json: { platforms: NativePush.platforms }
       end
 
-      # POST with native_push_device: { platform, token }
+      # POST with native_push_device: { platform, token, actions }. actions
+      # is true from an Android app that shows Reply and Mark as read on its
+      # notifications (PCORE-693); an older app leaves it out.
       def create
         device = NativePushDevice.register!(
           user: current_user,
           session: Current.session,
           platform: device_params[:platform].to_s,
           token: device_params[:token].to_s,
-          user_agent: request.user_agent
+          user_agent: request.user_agent,
+          actions: ActiveModel::Type::Boolean.new.cast(device_params[:actions]) || false
         )
         render json: { native_push_device: { id: device.id, platform: device.platform } }, status: :created
       end
@@ -75,7 +78,7 @@ module Api
       end
 
       def device_params
-        params.require(:native_push_device).permit(:platform, :token)
+        params.require(:native_push_device).permit(:platform, :token, :actions)
       end
     end
   end

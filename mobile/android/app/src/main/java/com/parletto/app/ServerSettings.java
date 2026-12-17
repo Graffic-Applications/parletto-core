@@ -111,17 +111,24 @@ final class ServerSettings {
     static boolean acceptLink(Context context, Uri link) {
         String origin = origin(link.toString());
         if (origin == null) return false;
-        String server;
-        try {
-            server = serverUrl(context, new JSONObject(readAsset(context, "capacitor.config.json")));
-        } catch (IOException | JSONException e) {
-            server = savedUrl(context);
-        }
+        String server = server(context);
         if (server != null) return server.equals(origin);
         if (!"https".equals(link.getScheme()) || BuildConfig.APP_LINK_HOST.isEmpty() ||
             !BuildConfig.APP_LINK_HOST.equalsIgnoreCase(link.getHost()) || link.getPort() != -1) return false;
         save(context, origin);
         return true;
+    }
+
+    /**
+     * The server the app loads, without a bridge: for the notification
+     * actions, which may run with the app closed (NotificationActions).
+     */
+    static String server(Context context) {
+        try {
+            return serverUrl(context, new JSONObject(readAsset(context, "capacitor.config.json")));
+        } catch (IOException | JSONException e) {
+            return savedUrl(context);
+        }
     }
 
     /** The server the user connected to, else the build's defaultUrl, else null. */

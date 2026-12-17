@@ -83,6 +83,29 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
     assert_equal "thread-#{root.id}", message.dig("android", "notification", "tag")
   end
 
+  test "an app that shows its own Reply and Mark as read gets a data-only message with the ids they need" do
+    @ben_phone.update!(actions: true)
+    root = post("<div>Root</div>", user: @ben)
+
+    requests = deliver { reply(root, "<div>An answer</div>") }
+
+    message = requests.sole.json.fetch("message")
+    reply_message = Message.where(thread_root_id: root.id).last
+    assert_equal({
+      "title" => "launch",
+      "body" => "Pat Author: An answer",
+      "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}",
+      "tag" => "thread-#{root.id}",
+      "badge" => "0",
+      "organization_id" => @organization.id.to_s,
+      "channel_id" => @channel.id.to_s,
+      "message_id" => reply_message.id.to_s,
+      "thread_root_id" => root.id.to_s
+    }, message["data"])
+    assert_nil message["notification"], "Android would show it itself, without the actions"
+    assert_equal({ "priority" => "HIGH", "ttl" => "86400s" }, message["android"])
+  end
+
   test "the badge is the recipient's unread total, as in the tab title" do
     other = create_channel("other")
     ChannelMembership.create!(user: @ana, channel: other, unread_count: 4)

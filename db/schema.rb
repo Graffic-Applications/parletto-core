@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_160000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -343,6 +343,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_150000) do
     t.datetime "last_used_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "actions", default: false, null: false
     t.index ["session_id"], name: "index_native_push_devices_on_session_id"
     t.index ["token"], name: "index_native_push_devices_on_token", unique: true
     t.index ["user_id"], name: "index_native_push_devices_on_user_id"

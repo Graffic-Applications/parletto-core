@@ -56,10 +56,17 @@ let registerAnswer: { event: string; data: unknown };
 const emit = (event: string, data: unknown) =>
   listeners.filter((l) => l.event === event).forEach((l) => l.callback(data));
 
-const installBridge = (platform = "ios", plugins = ["PushNotifications", "ParlettoServer"]) => {
+const installBridge = (
+  platform = "ios",
+  plugins = ["PushNotifications", "ParlettoServer"],
+  shellMethods: string[] = []
+) => {
   (window as unknown as { Capacitor: unknown }).Capacitor = {
     getPlatform: () => platform,
-    PluginHeaders: plugins.map((name) => ({ name })),
+    PluginHeaders: plugins.map((name) => ({
+      name,
+      methods: name === "ParlettoServer" ? shellMethods.map((method) => ({ name: method })) : [],
+    })),
     addListener: (plugin: string, event: string, callback: Callback) => {
       const entry = { plugin, event, callback };
       listeners.push(entry);
@@ -140,7 +147,7 @@ it("turning it on asks for permission, registers the token and remembers it", as
   expect(calls.map((c) => c.method)).toEqual(
     expect.arrayContaining(["requestPermissions", "register"])
   );
-  expect(service.register).toHaveBeenCalledWith("ios", TOKEN);
+  expect(service.register).toHaveBeenCalledWith("ios", TOKEN, false);
   expect(localStorage.getItem(STORAGE_KEY)).toBe(TOKEN);
   expect(checkbox()!.checked).toBe(true);
   expect(listeners.filter((l) => l.event.startsWith("registration"))).toHaveLength(0);
@@ -155,7 +162,16 @@ it("on Android it creates the messages channel before registering", async () => 
   const methods = calls.filter((c) => c.plugin === "PushNotifications").map((c) => c.method);
   expect(methods.indexOf("createChannel")).toBeLessThan(methods.indexOf("register"));
   expect(calls.find((c) => c.method === "createChannel")!.options).toMatchObject({ id: "messages", importance: 4 });
-  expect(service.register).toHaveBeenCalledWith("android", TOKEN);
+  expect(service.register).toHaveBeenCalledWith("android", TOKEN, false);
+});
+
+it("an Android build with notification actions registers saying so", async () => {
+  installBridge("android", ["PushNotifications", "ParlettoServer"], ["get", "notificationActions"]);
+  await render();
+
+  await click(checkbox());
+
+  expect(service.register).toHaveBeenCalledWith("android", TOKEN, true);
 });
 
 it("a registration error leaves it off and says so", async () => {
@@ -266,7 +282,7 @@ it("at the start of the app, re-registers an opted-in user's token without askin
   await settle();
 
   expect(calls.map((c) => c.method)).not.toContain("requestPermissions");
-  expect(service.register).toHaveBeenCalledWith("ios", "new-token");
+  expect(service.register).toHaveBeenCalledWith("ios", "new-token", false);
   expect(localStorage.getItem(STORAGE_KEY)).toBe("new-token");
 });
 

@@ -290,12 +290,71 @@ it opens `/notifications`, the inbox with Accept and Decline.
   `data.url`. The app opens `url` when the notification is tapped, also when
   the tap launched it; only paths on the same server are followed. While the
   app is open, the iOS badge follows the unread total (`ParlettoServer.setBadge`).
+- **Reply and Mark as read (Android, PCORE-693).** A message notification
+  (channel, DM, thread reply, mention) has two actions, like Slack's. See
+  the next section.
 - **iOS project:** `App/App.entitlements` has `aps-environment`
   (`CODE_SIGN_ENTITLEMENTS`), and `AppDelegate` hands the APNs token to
   Capacitor. Android declares `POST_NOTIFICATIONS`.
 
 Real Apple and Firebase accounts, `google-services.json` and signing are
 PCORE-446 (store release); a real-device test waits for them.
+
+### Reply and Mark as read on Android
+
+Android draws an FCM *notification* message itself and can't put actions on
+it, so the app draws these itself:
+
+- **Which devices.** A build with the actions has
+  `ParlettoServer.notificationActions`. The web app looks for that method in
+  the plugin headers and registers the device with `actions: true`
+  (`native_push_devices.actions`). It registers again on every start, so an
+  updated app switches over on its first launch. Older builds, and iOS, keep
+  the notification messages they always got.
+- **Payload.** For those devices `NativePush::Fcm` sends a *data-only*
+  message (`android.priority` HIGH) carrying `title`, `body`, `tag`, `url`,
+  `badge` and the action ids `organization_id`, `channel_id`, `message_id`
+  and `thread_root_id` (the last only for a thread reply). The ids are all
+  that is added; Web Push gets them too, and APNs doesn't.
+- **Showing it.** `ParlettoMessagingService` replaces the push plugin's FCM
+  service (the manifest removes that one) and passes every message on to
+  it, so the web app's events and new tokens work as before.
+  `NotificationActions` shows the message on the `messages` channel with
+  the same tag (id 0), so the web app finds and closes it as before
+  (`notificationDismissal.ts`). Tapping it opens `url` through the plugin's
+  tap event.
+- **Reply** (RemoteInput) posts the text as a message through the normal
+  path: `POST /api/v1/channels/:id/messages`, or
+  `…/messages/:root/replies` for a thread reply's notification. Mentions
+  (chips only: a typed `@name` is plain text, as in the composer), keywords,
+  notifications, webhooks and bots all follow. The text is sent as the
+  composer sends it: a `<div>`, HTML-escaped, line breaks as `<br>`. The
+  notification shows "You: …" with "Sending…", then "Sent", then goes away.
+  If the reply fails, the notification comes back saying "Couldn't send"
+  with the text, so you can reply again.
+- **Mark as read** on a thread reply's notification uses
+  `POST …/messages/:id/mark_read`. On anything else it uses
+  `POST /api/v1/channels/:id/mark_read` with `message_id`, which moves the
+  read point up to that message and never back (anything later from others
+  stays unread). Both send the usual unread counts and `notifications_read`,
+  so other devices clear too. The notification goes at once and comes back,
+  silently, if the request fails.
+- **Auth.** `NotificationActionReceiver` runs with the app closed too. It
+  makes the requests itself, with the web view's session cookie
+  (`CookieManager`; any `Set-Cookie` goes back there). It sends the
+  session's CSRF token from `GET /api/v1/csrf_token` (signed in only, the
+  same token as the page's meta tag) as `X-CSRF-Token`, and the
+  notification's organization as `X-Parletto-Organization-Id`. Nothing is
+  exempt from the CSRF check. A channel the user isn't in, or another
+  organization's channel, is a 404.
+- **Idempotent.** A reply carries an `Idempotency-Key` (a UUID per reply),
+  and a dropped connection or a 5xx is retried once with the same key. Since
+  PCORE-693 the API honours the key for people too, not only bots: per user,
+  24 h, checked after the CSRF check and sign-in. Mark as read is
+  idempotent by itself.
+- **Server.** The actions go to the server the app loads
+  (`ServerSettings.server`). A push from a server the app has since left
+  would act on the current one (only hosted builds share a Firebase project).
 
 ## What was verified in PCORE-443, and what was not
 
@@ -517,6 +576,38 @@ server (`http://10.0.2.2:3691`):
 
 Not run: `SEND_MULTIPLE` end to end (`am start` can't send a list of URIs),
 a real share from Photos or Files, and iOS (no share extension yet).
+
+## What was verified in PCORE-693
+
+Android 16 emulator (Pixel 9 Pro), a debug build on a local dev server
+(`adb reverse`), forgery protection on. There was no Firebase project, so a
+temporary, uncommitted hook in the activity called
+`NotificationActions.show` with the data FCM would carry. Each time the app
+was sent home and its process killed (`am kill`) before the action, so the
+actions ran in a fresh process:
+
+- The notification showed the title, body, Reply and Mark as read.
+- Reply on a channel push: `GET /api/v1/csrf_token` 200, then
+  `POST /api/v1/channels/1/messages` 200. The message was posted as the
+  signed-in user, as `<div>…</div>`. The notification showed "You: …" with
+  "Sending…", then went away.
+- Reply when the request failed (the first try, before the cookie flush
+  below): the notification came back with "Couldn't send your reply:" and the
+  text, and both actions still there.
+- Reply on a thread push: `POST …/messages/14/replies` 200, and the reply
+  went into the thread.
+- Mark as read on a channel push: `POST /api/v1/channels/1/mark_read` 204.
+  The read point moved to the message, and a later message from someone else
+  stayed unread (1). The notification went away.
+- Tapping the notification with the app killed opened
+  `/organizations/1/channels/1/threads/14?message=15`.
+
+Found while testing: a sign-in seconds before the process was killed lost its
+session cookie (the web view writes cookies to disk only now and then), so
+the action got a 401. `MainActivity.onPause` now flushes the cookies.
+
+Not run: a real FCM delivery (no Firebase project here) and iOS (no actions
+there yet). Web Push notifications have no Mark as read yet: PCORE-696.
 
 ## Follow-ups (epic PARLETTO-5)
 

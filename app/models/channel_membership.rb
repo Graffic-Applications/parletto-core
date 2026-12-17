@@ -57,6 +57,16 @@ class ChannelMembership < ApplicationRecord
     )
   end
 
+  # Read up to +message+ (a notification's Mark as read): what came after
+  # it from others stays unread, counted as mark_unread_from! counts
+  def mark_read_up_to!(message)
+    later = channel.messages.not_deleted.written.in_channel_timeline
+      .where("messages.id > ?", message.id).where.not(user_id: user_id).count
+    return mark_as_read! if later.zero?
+
+    update!(last_read_at: message.created_at, unread_count: [ later, unread_count ].min)
+  end
+
   # "Mark unread" on a message: the read point moves to just
   # before it, and the count is that message plus the later ones from
   # others. Read points are sent to the client to the second, so it goes

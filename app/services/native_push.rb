@@ -100,6 +100,7 @@ module NativePush
       return :off unless provider&.configured?
 
       client = clients[device.platform] ||= provider.connect
+      payload = payload.merge(actions: true) if device.actions?
       provider.deliver(client, device.token, payload)
     rescue Error
       clients.delete(device.platform)&.close
