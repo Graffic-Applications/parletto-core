@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.15 and v0.1.16, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
+
 ## [0.1.16] - 2026-12-17
 
 Your Mentions gets All, Mentions and Reactions filters and lists reactions to your messages, the organization export and import carry channel canvases and their history, and opening a thread on a phone no longer pops up the keyboard. Upgrading from v0.1.15 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0115--v0116).
