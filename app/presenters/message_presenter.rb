@@ -105,8 +105,17 @@ class MessagePresenter
       updated_at: message.updated_at.iso8601,
       edited: message.edited?,
       reply_count: message.replies_count || 0,
-      link_preview: link_preview_attributes
+      link_preview: link_preview_attributes,
+      message_unfurl_url: message_unfurl_url
     }
+  end
+
+  # Only the link: what it shows depends on who reads it, so each viewer
+  # fetches the card (MessageUnfurlsController). Off with link previews.
+  def message_unfurl_url
+    return nil if message.deleted? || organization&.link_previews_enabled == false
+
+    message.message_unfurl_url
   end
 
   # Hidden, not deleted, while the organization has link previews off

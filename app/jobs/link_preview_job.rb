@@ -15,21 +15,26 @@ class LinkPreviewJob < ApplicationJob
 
   # Enqueues the job if the message has a link, or had a preview to clear.
   def self.enqueue_for(message)
+    url = LinkPreview.first_url_in(message.get_html_content)
     return unless message.link_preview || (
-      LinkPreview.first_url_in(message.get_html_content) && message.channel.organization.link_previews_enabled?
+      url && !LinkPreview.message_link?(url) && message.channel.organization.link_previews_enabled?
     )
 
     perform_later(message)
   end
 
-  # Sets (or with nil clears) the message's card for everyone who sees it
+  # Sets (or with nil clears) the message's card for everyone who sees it.
+  # message_unfurl_url is only the link, never the linked message: each
+  # viewer fetches that under their own access.
   def self.broadcast(message, preview)
+    unfurl_url = message.message_unfurl_url if !message.deleted? && message.channel.organization.link_previews_enabled?
     NotificationBroadcaster.deliver_to_users(users: message.channel.broadcast_recipients.find_each, payload: {
       type: "link_preview",
       message_id: message.id,
       channel_id: message.channel_id,
       thread_root_id: message.thread_root_id,
-      link_preview: preview&.as_client_json
+      link_preview: preview&.as_client_json,
+      message_unfurl_url: unfurl_url
     })
   end
 
@@ -37,7 +42,8 @@ class LinkPreviewJob < ApplicationJob
     existing = message.link_preview
     url = LinkPreview.first_url_in(message.get_html_content) unless message.deleted?
 
-    if url.nil? || url == message.link_preview_removed_url
+    # A message link is a message unfurl, which is never fetched
+    if url.nil? || url == message.link_preview_removed_url || LinkPreview.message_link?(url)
       clear(message, existing)
       return
     end

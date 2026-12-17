@@ -137,6 +137,22 @@ class LinkPreviewJobTest < ActiveSupport::TestCase
     assert_nil broadcasts.sole.last[:link_preview]
   end
 
+  test "never fetches a message link, and an edit to one drops the old preview" do
+    link = "https://app.example.com/organizations/#{@organization.id}/channels/#{@channel.id}?message=1"
+    assert_no_enqueued_jobs(only: LinkPreviewJob) { LinkPreviewJob.enqueue_for(create_message(%(<div>#{link}</div>))) }
+
+    message = create_message(%(<div>https://example.com/post</div>))
+    perform_job(message)
+    message.update!(content: %(<div>#{link}</div>))
+    broadcasts, fetched = perform_job(message)
+
+    assert_empty fetched
+    assert_nil message.reload.link_preview
+    payload = broadcasts.sole.last
+    assert_nil payload[:link_preview]
+    assert_equal link, payload[:message_unfurl_url]
+  end
+
   test "only broadcasts a private channel's preview to its members" do
     private_channel = Channel.create!(name: "Secret", organization: @organization, created_by: @user, kind: :private_channel)
     @created_objects << private_channel

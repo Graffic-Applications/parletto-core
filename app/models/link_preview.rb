@@ -28,6 +28,22 @@ class LinkPreview < ApplicationRecord
     first_url_in_node(fragment)
   end
 
+  # The path of a message link ("Copy link"), with ?message=:id
+  MESSAGE_LINK_PATH = %r{\A/organizations/\d+/channels/\d+(?:/threads/\d+)?/?\z}
+
+  # Whether +url+ is a link to a Parletto message. Such a link becomes a
+  # message unfurl, resolved for each viewer (MessageUnfurlsController), and
+  # is never fetched, on any host: another server's would only be its
+  # sign-in page.
+  def self.message_link?(url)
+    uri = URI.parse(url.to_s)
+    return false unless uri.path.to_s.match?(MESSAGE_LINK_PATH)
+
+    URI.decode_www_form(uri.query.to_s).any? { |key, value| key == "message" && value.match?(/\A\d+\z/) }
+  rescue URI::InvalidURIError, ArgumentError
+    false
+  end
+
   def self.first_url_in_node(node)
     node.children.each do |child|
       url = if child.element? && child.name == "a" && http_url?(child["href"])
