@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_140000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -109,6 +109,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
     t.datetime "updated_at", null: false
     t.index ["channel_id", "position"], name: "index_channel_bookmarks_on_channel_id_and_position"
     t.index ["created_by_id"], name: "index_channel_bookmarks_on_created_by_id"
+  end
+
+  create_table "channel_canvas_revisions", force: :cascade do |t|
+    t.integer "channel_canvas_id", null: false
+    t.integer "editor_id"
+    t.integer "version", null: false
+    t.datetime "created_at", null: false
+    t.index ["channel_canvas_id", "version"], name: "index_channel_canvas_revisions_on_canvas_and_version", unique: true
+    t.index ["editor_id"], name: "index_channel_canvas_revisions_on_editor_id"
+  end
+
+  create_table "channel_canvases", force: :cascade do |t|
+    t.integer "channel_id", null: false
+    t.integer "organization_id", null: false
+    t.integer "last_edited_by_id"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["channel_id"], name: "index_channel_canvases_on_channel_id", unique: true
+    t.index ["last_edited_by_id"], name: "index_channel_canvases_on_last_edited_by_id"
+    t.index ["organization_id"], name: "index_channel_canvases_on_organization_id"
   end
 
   create_table "channel_memberships", force: :cascade do |t|
@@ -661,6 +682,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
   add_foreign_key "button_clicks", "users", on_delete: :cascade
   add_foreign_key "channel_bookmarks", "channels"
   add_foreign_key "channel_bookmarks", "users", column: "created_by_id"
+  add_foreign_key "channel_canvas_revisions", "channel_canvases"
+  add_foreign_key "channel_canvas_revisions", "users", column: "editor_id"
+  add_foreign_key "channel_canvases", "channels"
+  add_foreign_key "channel_canvases", "organizations"
+  add_foreign_key "channel_canvases", "users", column: "last_edited_by_id"
   add_foreign_key "channel_memberships", "channels"
   add_foreign_key "channel_memberships", "sidebar_sections", on_delete: :nullify
   add_foreign_key "channel_memberships", "users"

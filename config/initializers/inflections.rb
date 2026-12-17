@@ -14,3 +14,8 @@
 # ActiveSupport::Inflector.inflections(:en) do |inflect|
 #   inflect.acronym "RESTful"
 # end
+
+# Rails would make "canvas" its own plural (ChannelCanvas)
+ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.irregular "canvas", "canvases"
+end
