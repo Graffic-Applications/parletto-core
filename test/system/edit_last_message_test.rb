@@ -60,7 +60,7 @@ class EditLastMessageTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
 
-    find("trix-editor[aria-label^='Message']").send_keys(:up)
+    choose_message_action(find("#messages [data-message-id='#{mine.id}']"), "Edit message")
     within("[role='dialog']") { assert_selector EDIT_EDITOR, text: "Draft" }
     assert_caret_at_end
     within("[role='dialog']") do

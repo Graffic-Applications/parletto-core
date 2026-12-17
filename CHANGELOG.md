@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Opening or reloading Parletto no longer shows "Loading..." before your organization appears. The page now carries only your user id, and the app draws you, your organization and its sidebar straight from what this browser saved last time, while it checks your session with the server in the background. The server's answer replaces the saved one. If the session has ended, you land on the sign-in page and the saved copy is deleted. The copy is kept per user, so the next person on a shared browser never sees yours, and Logout deletes it. No migration. ([#688](https://github.com/Graffic-Applications/parletto-core/pull/688))
+- Editing a message or a scheduled message and clicking Save straight after typing no longer drops the last few characters. The dialogs now wait for the editor to finish writing out what you typed before saving, as the composer and the canvas already do. No migration.
 
 ## [0.1.14] - 2026-12-16
 
