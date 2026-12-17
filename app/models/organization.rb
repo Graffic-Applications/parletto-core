@@ -43,7 +43,7 @@ class Organization < ApplicationRecord
   # What the organizations list (Api::V1::OrganizationsController#index)
   # shows of it; the icon is an attachment, whose upload calls
   # broadcast_organizations_changed itself
-  SWITCHER_ATTRIBUTES = %w[name description welcome_message require_two_factor join_messages_enabled].freeze
+  SWITCHER_ATTRIBUTES = %w[name description welcome_message require_two_factor join_messages_enabled link_previews_enabled].freeze
 
   scope :for_user, ->(user) { joins(:organization_memberships).where(organization_memberships: { user: user }) }
 

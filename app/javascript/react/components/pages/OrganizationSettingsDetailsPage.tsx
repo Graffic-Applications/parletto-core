@@ -7,6 +7,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { MessageRetentionSection } from "../forms/MessageRetentionSection";
 import { WelcomeMessageSection } from "../forms/WelcomeMessageSection";
 import { TwoFactorRequirementSection } from "../forms/TwoFactorRequirementSection";
+import { LinkPreviewsSection } from "../forms/LinkPreviewsSection";
 import { JoinMessagesSection } from "../forms/JoinMessagesSection";
 import { DeleteOrganizationConfirmDialog } from "../dialogs/DeleteOrganizationConfirmDialog";
 import { ApiError } from "../../lib/api";
@@ -328,6 +329,12 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
           <JoinMessagesSection
             organizationId={organization.id}
             initialEnabled={organization.join_messages_enabled !== false}
+          />
+        )}
+        {isOwner && (
+          <LinkPreviewsSection
+            organizationId={organization.id}
+            initialEnabled={organization.link_previews_enabled !== false}
           />
         )}
         {isOwner && (

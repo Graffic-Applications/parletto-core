@@ -575,6 +575,23 @@ class Message < ApplicationRecord
     message_edits.count
   end
 
+  # Slack's × on a link preview: drops the card (and its thumbnail) for
+  # everyone and remembers the link, so LinkPreviewJob doesn't unfurl it
+  # again on a later edit. Not an edit: edited_at stays as it is.
+  # Returns false when there was no preview.
+  def remove_link_preview!
+    preview = link_preview
+    return false unless preview
+
+    transaction do
+      update_columns(link_preview_removed_url: preview.url, updated_at: Time.current)
+      preview.destroy!
+    end
+    association(:link_preview).reset
+    LinkPreviewJob.broadcast(self, nil)
+    true
+  end
+
   private
 
   # Keys as strings, a left-out style as "default", and an empty list as

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -284,6 +284,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_200000) do
     t.boolean "also_in_channel", default: false, null: false
     t.string "kind", default: "message", null: false
     t.json "buttons"
+    t.string "link_preview_removed_url", limit: 2048
     t.index ["channel_id", "created_at", "id"], name: "index_messages_on_channel_id_and_created_at_and_id"
     t.index ["channel_id", "import_ref"], name: "index_messages_on_channel_id_and_import_ref", unique: true, where: "import_ref IS NOT NULL"
     t.index ["channel_id"], name: "index_messages_on_channel_id"
@@ -385,6 +386,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_200000) do
     t.datetime "welcome_message_set_at"
     t.boolean "require_two_factor", default: false, null: false
     t.boolean "join_messages_enabled", default: true, null: false
+    t.boolean "link_previews_enabled", default: true, null: false
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
   end
 
