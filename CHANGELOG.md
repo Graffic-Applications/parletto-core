@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Switching organization in the sidebar sometimes came undone for new tabs: a request the old organization's page had sent before the switch, answered after it, put the old organization back in the browser's session, so a new tab on `/` opened the old one until a full page load. The session cookie is now sent back only by a request that changed the session, so read-only requests no longer rewrite it. The open tab was never affected. No migration. (PCORE-698)
+
 ## [0.1.18] - 2026-12-17
 
 Reply and Mark as read on the Android app's message notifications, Catch up through your unread channels one card at a time, and a phone long-press message sheet that opens only when you mean it. Upgrading from v0.1.17 runs 1 migration, which adds one column (`native_push_devices.actions`); back up first and see [UPGRADING.md](UPGRADING.md#v0117--v0118). The Android app needs a new build for the notification actions, and older builds keep their plain notifications; the iOS app needs none.
@@ -21,10 +25,6 @@ Reply and Mark as read on the Android app's message notifications, Catch up thro
 
 - On a phone, a long press on a message opens its action sheet only when you mean it, like Slack's. The sheet has quick reactions and the emoji picker, Reply in thread, Copy text, Copy link, Pin, and Edit/Delete for your own messages, the same actions and rules as the desktop hover toolbar. It no longer opens on a scroll that starts on a message, while text is selected, or on a link, image, button or reaction, which keep their own long press (a link's or image's menu comes back on iPhone and Android). It opens only at phone width: a long mouse press on the desktop no longer locks page scrolling behind an invisible sheet. Tab stays inside the open sheet, and Escape, the backdrop or the Android back button closes it. The desktop hover toolbar is unchanged. No migration. (PCORE-694)
 - `bin/upgrade-test all` now also rehearses upgrading from v0.1.17, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
-
-### Fixed
-
-- Switching organization in the sidebar sometimes came undone for new tabs: a request the old organization's page had sent before the switch, answered after it, put the old organization back in the browser's session, so a new tab on `/` opened the old one until a full page load. The session cookie is now sent back only by a request that changed the session, so read-only requests no longer rewrite it. The open tab was never affected. No migration. (PCORE-698)
 
 ## [0.1.17] - 2026-12-17
 
