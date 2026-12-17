@@ -227,6 +227,30 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
     assert_not_includes export_json, "png bytes"
   end
 
+  test "a channel's canvas carries its version, last editor and history, mentions as text and files as download urls" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("pdf bytes"), filename: "plan.pdf",
+      content_type: "application/pdf", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
+    mention = %(<figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Ana</span>","contentType":"text/x-mention"}'></figure>)
+    ChannelCanvas.save_edit!(channel: @public, user: @ana, body: "<div><b>Goals</b></div>", base_version: 0)
+    ChannelCanvas.save_edit!(channel: @public, user: @user, base_version: 1,
+      body: %(<div><b>Goals</b> for #{mention}</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+    ChannelCanvas.save_edit!(channel: @private_out, user: @ana, body: "<div>Secret canvas</div>", base_version: 0)
+
+    channels = export[:channels].index_by { |channel| channel[:id] }
+    canvas = channels[@public.id][:canvas]
+
+    assert_equal [ 2, @user.id ], canvas.values_at(:version, :last_edited_by_id)
+    assert_equal "<div><b>Goals</b> for @Ana</div>", canvas[:body_html].strip
+    assert_equal [ [ "plan.pdf", "application/pdf", 9 ] ], canvas[:attachments].map { |a| a.values_at(:filename, :content_type, :byte_size) }
+    assert_includes canvas[:attachments].first[:download_url], blob.key
+    assert_equal [ [ 1, @ana.id, [] ], [ 2, @user.id, [ "plan.pdf" ] ] ],
+      canvas[:revisions].map { |r| [ r[:version], r[:editor_id], r[:attachments].map { |a| a[:filename] } ] }
+    assert_includes canvas[:revisions].first[:body_html], "Goals"
+    assert_nil channels[@private_in.id][:canvas]
+    assert_not_includes export_json, "Secret canvas"
+    assert_not_includes export_json, "sgid"
+  end
+
   # Saved messages are private to each user
   test "leaves out saved messages" do
     SavedMessage.create!(user: @user, message: @public_message)
