@@ -577,6 +577,38 @@ server (`http://10.0.2.2:3691`):
 Not run: `SEND_MULTIPLE` end to end (`am start` can't send a list of URIs),
 a real share from Photos or Files, and iOS (no share extension yet).
 
+## What was verified in PCORE-693
+
+Android 16 emulator (Pixel 9 Pro), a debug build on a local dev server
+(`adb reverse`), forgery protection on. There was no Firebase project, so a
+temporary, uncommitted hook in the activity called
+`NotificationActions.show` with the data FCM would carry. Each time the app
+was sent home and its process killed (`am kill`) before the action, so the
+actions ran in a fresh process:
+
+- The notification showed the title, body, Reply and Mark as read.
+- Reply on a channel push: `GET /api/v1/csrf_token` 200, then
+  `POST /api/v1/channels/1/messages` 200. The message was posted as the
+  signed-in user, as `<div>…</div>`. The notification showed "You: …" with
+  "Sending…", then went away.
+- Reply when the request failed (the first try, before the cookie flush
+  below): the notification came back with "Couldn't send your reply:" and the
+  text, and both actions still there.
+- Reply on a thread push: `POST …/messages/14/replies` 200, and the reply
+  went into the thread.
+- Mark as read on a channel push: `POST /api/v1/channels/1/mark_read` 204.
+  The read point moved to the message, and a later message from someone else
+  stayed unread (1). The notification went away.
+- Tapping the notification with the app killed opened
+  `/organizations/1/channels/1/threads/14?message=15`.
+
+Found while testing: a sign-in seconds before the process was killed lost its
+session cookie (the web view writes cookies to disk only now and then), so
+the action got a 401. `MainActivity.onPause` now flushes the cookies.
+
+Not run: a real FCM delivery (no Firebase project here) and iOS (no actions
+there yet). Web Push notifications have no Mark as read yet: PCORE-696.
+
 ## Follow-ups (epic PARLETTO-5)
 
 - **PCORE-446, store release:** iOS signing (the Android release build is
