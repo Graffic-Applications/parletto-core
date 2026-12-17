@@ -6,10 +6,13 @@ import { usersService } from "../../lib/services/users";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   EVERY_DAY,
+  NotificationSchedule,
+  NotificationScheduleHours,
   SCHEDULE_DAYS,
   ScheduleMode,
   WEEKDAYS,
   dayOn,
+  dayWindows,
   endTimeToMinute,
   minuteToTime,
   scheduleMode,
@@ -18,33 +21,69 @@ import {
   toggleDay,
 } from "../../lib/utils/notificationSchedule";
 
+// Custom: one row per day, its from–to as the time inputs hold them
+interface DayRow {
+  start: string;
+  end: string;
+}
+
+// Time inputs step by 15 minutes, as in Slack
+const TIME_STEP_SECONDS = 15 * 60;
+
+const rowsOf = (schedule: NotificationSchedule): DayRow[] =>
+  SCHEDULE_DAYS.map((_, index) => {
+    const own = schedule.hours.find((entry) => entry.day === index);
+    return {
+      start: minuteToTime(own?.start_minute ?? schedule.startMinute),
+      end: minuteToTime(own?.end_minute ?? schedule.endMinute),
+    };
+  });
+
+// Custom hours set apart from the start and end, so switching to Custom
+// shows them
+const hasOwnHours = (schedule: NotificationSchedule) =>
+  schedule.hours.some(
+    (entry) =>
+      entry.start_minute !== schedule.startMinute ||
+      entry.end_minute !== schedule.endMinute
+  );
+
+const timeInputClass = "border border-gray-300 rounded-md px-2 py-1 text-sm";
+
 /**
  * Notification schedule, as in Slack: notifications only on the
- * chosen days and hours, in the user's time zone. Outside them, no push and
- * no away email; badges still count. The server works out the pause
- * (User#notifications_paused_until_active), so the bell shows it like a
- * manual one.
+ * chosen days and hours, in the user's time zone; Custom gives each day its
+ * own hours. Outside them, no push and no away email; badges still count.
+ * The server works out the pause (User#notifications_paused_until_active),
+ * so the bell shows it like a manual one.
  */
 export const NotificationScheduleSection: React.FC = () => {
   const { user, setUser } = useAuth();
   const saved = scheduleOf(user);
-  const [mode, setMode] = useState<ScheduleMode>(scheduleMode(saved.days));
+  const savedMode = hasOwnHours(saved) ? "custom" : scheduleMode(saved.days);
+  const savedKey = JSON.stringify(dayWindows(saved));
+  const [mode, setMode] = useState<ScheduleMode>(savedMode);
   const [days, setDays] = useState(saved.days);
   const [start, setStart] = useState(minuteToTime(saved.startMinute));
   const [end, setEnd] = useState(minuteToTime(saved.endMinute));
+  const [rows, setRows] = useState<DayRow[]>(rowsOf(saved));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Saved elsewhere (another tab) or loaded late
   useEffect(() => {
-    setMode(scheduleMode(saved.days));
+    setMode(savedMode);
     setDays(saved.days);
     setStart(minuteToTime(saved.startMinute));
     setEnd(minuteToTime(saved.endMinute));
-  }, [saved.days, saved.startMinute, saved.endMinute]);
+    setRows(rowsOf(saved));
+    // savedKey stands for the schedule's windows, so a new user object
+    // with the same schedule keeps what is being typed
+  }, [savedKey, saved.startMinute, saved.endMinute]);
 
   const timeZone = user?.time_zone ?? null;
   const disabled = !user || !timeZone || saving;
+  const custom = mode === "custom";
   const chosenDays =
     mode === "every_day" ? EVERY_DAY : mode === "weekdays" ? WEEKDAYS : days;
   const startMinute = timeToMinute(start);
@@ -52,37 +91,88 @@ export const NotificationScheduleSection: React.FC = () => {
   const overnight =
     startMinute !== null && endMinute !== null && endMinute < startMinute;
 
+  const rowMinutes = rows.map((row) => ({
+    start: timeToMinute(row.start),
+    end: endTimeToMinute(row.end),
+  }));
+  const chosenIndexes = SCHEDULE_DAYS.map((_, index) => index).filter(
+    (index) => dayOn(chosenDays, index)
+  );
+
   let problem: string | null = null;
   if (chosenDays === 0) problem = "Choose at least one day.";
-  else if (startMinute === null || endMinute === null)
-    problem = "Enter both times.";
-  else if (startMinute === endMinute)
-    problem = "The start and end times can't be the same.";
+  else if (!custom) {
+    if (startMinute === null || endMinute === null) problem = "Enter both times.";
+    else if (startMinute === endMinute)
+      problem = "The start and end times can't be the same.";
+  } else {
+    for (const index of chosenIndexes) {
+      const { start: from, end: to } = rowMinutes[index];
+      const label = SCHEDULE_DAYS[index].label;
+      if (from === null || to === null) problem = `Enter both times for ${label}.`;
+      else if (from === to)
+        problem = `The start and end times for ${label} can't be the same.`;
+      if (problem) break;
+    }
+  }
+
+  // What Save sends: Custom keeps the first chosen day's hours as the start
+  // and end and lists every chosen day's own
+  const payload = (() => {
+    if (problem) return null;
+    if (!custom)
+      return {
+        notification_schedule_days: chosenDays,
+        notification_schedule_start_minute: startMinute as number,
+        notification_schedule_end_minute: endMinute as number,
+        notification_schedule_hours: [] as NotificationScheduleHours[],
+      };
+    const hours = chosenIndexes.map((index) => ({
+      day: index,
+      start_minute: rowMinutes[index].start as number,
+      end_minute: rowMinutes[index].end as number,
+    }));
+    return {
+      notification_schedule_days: chosenDays,
+      notification_schedule_start_minute: hours[0].start_minute,
+      notification_schedule_end_minute: hours[0].end_minute,
+      notification_schedule_hours: hours,
+    };
+  })();
 
   const changed =
-    chosenDays !== saved.days ||
-    startMinute !== saved.startMinute ||
-    endMinute !== saved.endMinute;
+    payload !== null &&
+    JSON.stringify(
+      dayWindows({
+        days: payload.notification_schedule_days,
+        startMinute: payload.notification_schedule_start_minute,
+        endMinute: payload.notification_schedule_end_minute,
+        hours: payload.notification_schedule_hours,
+      })
+    ) !== savedKey;
 
   const changeMode = (next: ScheduleMode) => {
     setMode(next);
     if (next === "every_day") setDays(EVERY_DAY);
     if (next === "weekdays") setDays(WEEKDAYS);
+    // Custom starts from what the form shows: those days, at those hours
+    if (next === "custom" && !hasOwnHours(saved))
+      setRows(SCHEDULE_DAYS.map(() => ({ start, end })));
   };
+
+  const changeRow = (index: number, field: keyof DayRow, value: string) =>
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, [field]: value } : row))
+    );
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (disabled || problem || startMinute === null || endMinute === null)
-      return;
+    if (disabled || !payload) return;
 
     setSaving(true);
     setError(null);
     try {
-      const response = await usersService.update({
-        notification_schedule_days: chosenDays,
-        notification_schedule_start_minute: startMinute,
-        notification_schedule_end_minute: endMinute,
-      });
+      const response = await usersService.update(payload);
       setUser(response.user);
       toast.success("Notification schedule saved");
     } catch (err) {
@@ -141,50 +231,82 @@ export const NotificationScheduleSection: React.FC = () => {
               <option value="weekdays">Weekdays</option>
               <option value="custom">Custom</option>
             </select>
-            <label htmlFor="notification_schedule_start">from</label>
-            <input
-              id="notification_schedule_start"
-              type="time"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1 text-sm"
-            />
-            <label htmlFor="notification_schedule_end">to</label>
-            <input
-              id="notification_schedule_end"
-              type="time"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1 text-sm"
-            />
+            {!custom && (
+              <>
+                <label htmlFor="notification_schedule_start">from</label>
+                <input
+                  id="notification_schedule_start"
+                  type="time"
+                  step={TIME_STEP_SECONDS}
+                  value={start}
+                  onChange={(e) => setStart(e.target.value)}
+                  className={timeInputClass}
+                />
+                <label htmlFor="notification_schedule_end">to</label>
+                <input
+                  id="notification_schedule_end"
+                  type="time"
+                  step={TIME_STEP_SECONDS}
+                  value={end}
+                  onChange={(e) => setEnd(e.target.value)}
+                  className={timeInputClass}
+                />
+              </>
+            )}
           </div>
 
-          {mode === "custom" && (
-            <div
-              role="group"
-              aria-label="Days"
-              className="flex flex-wrap gap-2"
-            >
-              {SCHEDULE_DAYS.map((day, index) => (
-                <button
-                  key={day.label}
-                  type="button"
-                  aria-pressed={dayOn(days, index)}
-                  aria-label={day.label}
-                  onClick={() => setDays((current) => toggleDay(current, index))}
-                  className={`text-sm font-medium py-1.5 px-3 rounded-md border transition-colors ${
-                    dayOn(days, index)
-                      ? "bg-parletto-plum text-off-white border-parletto-plum"
-                      : "border-gray-300 text-gray-700 hover:bg-gray-50"
-                  }`}
-                >
-                  {day.short}
-                </button>
-              ))}
+          {custom && (
+            <div role="group" aria-label="Days" className="space-y-2">
+              {SCHEDULE_DAYS.map((day, index) => {
+                const on = dayOn(days, index);
+                const { start: from, end: to } = rowMinutes[index];
+                const rowOvernight = from !== null && to !== null && to < from;
+                return (
+                  <div
+                    key={day.label}
+                    className="flex flex-wrap items-center gap-2 text-sm text-gray-700"
+                    data-schedule-day={index}
+                  >
+                    <label className="flex items-center gap-2 w-32">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        aria-label={day.label}
+                        onChange={() => setDays((current) => toggleDay(current, index))}
+                      />
+                      <span className="font-medium">{day.label}</span>
+                    </label>
+                    <input
+                      id={`notification_schedule_start_${index}`}
+                      type="time"
+                      step={TIME_STEP_SECONDS}
+                      aria-label={`${day.label} from`}
+                      value={rows[index].start}
+                      disabled={!on}
+                      onChange={(e) => changeRow(index, "start", e.target.value)}
+                      className={`${timeInputClass} disabled:opacity-50`}
+                    />
+                    <span aria-hidden="true">to</span>
+                    <input
+                      id={`notification_schedule_end_${index}`}
+                      type="time"
+                      step={TIME_STEP_SECONDS}
+                      aria-label={`${day.label} to`}
+                      value={rows[index].end}
+                      disabled={!on}
+                      onChange={(e) => changeRow(index, "end", e.target.value)}
+                      className={`${timeInputClass} disabled:opacity-50`}
+                    />
+                    {on && rowOvernight && (
+                      <span className="text-gray-500">(next day)</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {overnight && !problem && (
+          {!custom && overnight && !problem && (
             <p className="text-sm text-gray-600" data-testid="notification-schedule-overnight">
               Overnight: from {start} until {end} the next day.
             </p>
@@ -200,7 +322,7 @@ export const NotificationScheduleSection: React.FC = () => {
 
           <button
             type="submit"
-            disabled={!changed || problem !== null}
+            disabled={!changed}
             className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save schedule"}

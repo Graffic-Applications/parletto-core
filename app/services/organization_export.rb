@@ -62,6 +62,7 @@ class OrganizationExport
         notification_schedule_days: user.notification_schedule_days,
         notification_schedule_start_minute: user.notification_schedule_start_minute,
         notification_schedule_end_minute: user.notification_schedule_end_minute,
+        notification_schedule_hours: user.notification_schedule_hours,
         # Whether it is on, never the secret or recovery codes
         two_factor_enabled: user.two_factor_enabled? }
     end

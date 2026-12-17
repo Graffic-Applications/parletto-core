@@ -188,7 +188,7 @@ class OrganizationImport
 
   # The time zone and notification schedule of an account the import
   # created; one it doesn't know or can't save leaves the defaults
-  NOTIFICATION_SETTINGS = %w[time_zone notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute].freeze
+  NOTIFICATION_SETTINGS = %w[time_zone notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours].freeze
 
   def import_notification_settings(user, member)
     settings = member.slice(*NOTIFICATION_SETTINGS).compact

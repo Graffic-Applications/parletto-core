@@ -124,6 +124,9 @@ class User < ApplicationRecord
   # holds across DST. A window ending before it starts runs overnight and
   # belongs to the day it starts on: on weekdays only, Friday 22:00–08:00
   # still allows Saturday 07:00. The defaults are every day, all day.
+  # Custom gives each day its own hours: notification_schedule_hours,
+  # [{ "day", "start_minute", "end_minute" }], overrides the start and end
+  # for the days it lists.
   SCHEDULE_EVERY_DAY = 0b1111111
   SCHEDULE_WEEKDAYS = 0b0011111
   MINUTES_PER_DAY = 1440
@@ -131,9 +134,10 @@ class User < ApplicationRecord
   validates :notification_schedule_start_minute, numericality: { only_integer: true, in: 0...MINUTES_PER_DAY }
   validates :notification_schedule_end_minute, numericality: { only_integer: true, in: 1..MINUTES_PER_DAY }
   validate :notification_schedule_window_not_empty
+  validate :notification_schedule_hours_valid
 
   NOTIFICATIONS_PAUSED_ATTRIBUTES = %w[notifications_paused_until notification_schedule_days
-    notification_schedule_start_minute notification_schedule_end_minute time_zone].freeze
+    notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours time_zone].freeze
   after_update_commit :broadcast_notifications_paused, if: -> { saved_changes.keys.intersect?(NOTIFICATIONS_PAUSED_ATTRIBUTES) }
 
   after_update_commit :broadcast_presence_visibility, if: :saved_change_to_presence_visible?
@@ -219,14 +223,8 @@ class User < ApplicationRecord
     local = time.in_time_zone(notification_time_zone)
     minute = local.hour * 60 + local.min
     date = local.to_date
-    start_minute = notification_schedule_start_minute
-    end_minute = notification_schedule_end_minute
-    if start_minute < end_minute
-      notification_schedule_day?(date) && minute >= start_minute && minute < end_minute
-    else
-      (notification_schedule_day?(date) && minute >= start_minute) ||
-        (notification_schedule_day?(date - 1) && minute < end_minute)
-    end
+    notification_window_started?(notification_window(date), minute) ||
+      notification_window_runs_over?(notification_window(date - 1), minute)
   end
 
   # When the window +now+ is in ends, so the client can ask again then; nil
@@ -238,16 +236,29 @@ class User < ApplicationRecord
     zone = notification_time_zone
     local = now.in_time_zone(zone)
     date = local.to_date
-    start_minute = notification_schedule_start_minute
-    if start_minute > notification_schedule_end_minute && local.hour * 60 + local.min >= start_minute
-      date += 1
+    minute = local.hour * 60 + local.min
+    today = notification_window(date)
+    if notification_window_started?(today, minute)
+      start_minute, end_minute = today
+      notification_schedule_time(zone, start_minute > end_minute ? date + 1 : date, end_minute)
+    elsif (yesterday = notification_window(date - 1))
+      notification_schedule_time(zone, date, yesterday.last)
     end
-    notification_schedule_time(zone, date, notification_schedule_end_minute)
   end
 
   def notification_schedule_always?
-    notification_schedule_days == SCHEDULE_EVERY_DAY && notification_schedule_start_minute.zero? &&
-      notification_schedule_end_minute == MINUTES_PER_DAY
+    notification_schedule_days == SCHEDULE_EVERY_DAY &&
+      (0..6).all? { |day| notification_window_on(day) == [ 0, MINUTES_PER_DAY ] }
+  end
+
+  # Custom hours from the settings form or an import: nil, or day/minute
+  # hashes with string or symbol keys. Stored by day, as integers.
+  def notification_schedule_hours=(value)
+    hours = Array(value).presence&.map do |entry|
+      entry = entry.is_a?(Hash) || entry.is_a?(ActionController::Parameters) ? entry.to_h.stringify_keys : {}
+      entry.slice("day", "start_minute", "end_minute").transform_values { |v| Integer(v, exception: false) || v }
+    end
+    super(hours&.sort_by { |entry| entry["day"].is_a?(Integer) ? entry["day"] : 7 })
   end
 
   # Organizations that would be left without an owner but still have other
@@ -544,9 +555,49 @@ class User < ApplicationRecord
     (time_zone && ActiveSupport::TimeZone[time_zone]) || ActiveSupport::TimeZone["UTC"]
   end
 
+  def notification_schedule_hours_valid
+    hours = notification_schedule_hours
+    return if hours.nil?
+
+    days = hours.map { |entry| entry.is_a?(Hash) ? entry["day"] : nil }
+    valid = hours.is_a?(Array) && days.uniq.size == days.size && hours.all? do |entry|
+      entry.is_a?(Hash) && entry["day"].in?(0..6) && entry["start_minute"].in?(0...MINUTES_PER_DAY) &&
+        entry["end_minute"].in?(1..MINUTES_PER_DAY) && entry["start_minute"] != entry["end_minute"]
+    end
+    errors.add(:notification_schedule_hours, "must give each day once, with a start from 0 to 1439 and a different end from 1 to 1440") unless valid
+  end
+
   # Monday is bit 0
   def notification_schedule_day?(date)
     notification_schedule_days[(date.wday - 1) % 7] == 1
+  end
+
+  # [start_minute, end_minute] of the window that starts on +date+, nil on a
+  # day off
+  def notification_window(date)
+    notification_window_on((date.wday - 1) % 7) if notification_schedule_day?(date)
+  end
+
+  # Day 0 is Monday. Its custom hours, or the start and end.
+  def notification_window_on(day)
+    custom = notification_schedule_hours&.find { |entry| entry["day"] == day }
+    custom ? [ custom["start_minute"], custom["end_minute"] ] : [ notification_schedule_start_minute, notification_schedule_end_minute ]
+  end
+
+  # +minute+ falls in +window+ on the day it starts
+  def notification_window_started?(window, minute)
+    return false unless window
+
+    start_minute, end_minute = window
+    minute >= start_minute && (start_minute > end_minute || minute < end_minute)
+  end
+
+  # +minute+ falls in the overnight part of +window+, the day after it starts
+  def notification_window_runs_over?(window, minute)
+    return false unless window
+
+    start_minute, end_minute = window
+    start_minute > end_minute && minute < end_minute
   end
 
   # +minute+ after midnight on +date+ by the wall clock, in +zone+. A time
@@ -563,9 +614,10 @@ class User < ApplicationRecord
     date = time.in_time_zone(zone).to_date
     (0..7).each do |offset|
       day = date + offset
-      next unless notification_schedule_day?(day)
+      window = notification_window(day)
+      next unless window
 
-      start = notification_schedule_time(zone, day, notification_schedule_start_minute)
+      start = notification_schedule_time(zone, day, window.first)
       return start if start > time
     end
     nil

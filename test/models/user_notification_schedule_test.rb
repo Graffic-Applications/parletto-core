@@ -200,6 +200,105 @@ class UserNotificationScheduleTest < ActiveSupport::TestCase
     assert @user.valid?
   end
 
+  def chicago(*args) = ActiveSupport::TimeZone["America/Chicago"].local(*args)
+
+  test "do not disturb 18:00–09:00 on weekdays, America/Chicago against UTC" do
+    # Allowed 09:00–18:00 Monday to Friday: outside it, do not disturb
+    schedule(days: User::SCHEDULE_WEEKDAYS, from: 9 * 60, to: 18 * 60, zone: "America/Chicago")
+
+    # Tuesday 24 November 2026: 17:59 in Chicago is 23:59 UTC, 18:00 is past midnight UTC
+    assert @user.notifications_allowed_at?(chicago(2026, 11, 24, 17, 59))
+    assert_not @user.notifications_allowed_at?(Time.utc(2026, 11, 25, 0, 0))
+    # 08:59 Wednesday in Chicago, 14:59 UTC, still before the window
+    assert_not @user.notifications_allowed_at?(Time.utc(2026, 11, 25, 14, 59))
+    assert @user.notifications_allowed_at?(Time.utc(2026, 11, 25, 15, 0))
+    travel_to Time.utc(2026, 11, 25, 3, 0) do
+      assert_equal chicago(2026, 11, 25, 9, 0), @user.notifications_paused_until_active
+      assert @user.notifications_paused_by_schedule?
+    end
+    # Friday evening to Monday morning
+    travel_to chicago(2026, 11, 27, 18, 0) do
+      assert_equal chicago(2026, 11, 30, 9, 0), @user.notifications_paused_until_active
+    end
+
+    # The same schedule in UTC: Tuesday 18:30 UTC is noon in Chicago
+    schedule(days: User::SCHEDULE_WEEKDAYS, from: 9 * 60, to: 18 * 60, zone: "UTC")
+    assert_not @user.notifications_allowed_at?(Time.utc(2026, 11, 24, 18, 30))
+    schedule(days: User::SCHEDULE_WEEKDAYS, from: 9 * 60, to: 18 * 60, zone: "America/Chicago")
+    assert @user.notifications_allowed_at?(Time.utc(2026, 11, 24, 18, 30))
+  end
+
+  test "custom hours for each day" do
+    # Monday to Thursday 09:00–18:00 (the start and end), Friday 09:00–13:00,
+    # Sunday overnight 22:00–06:00 into Monday, Saturday off
+    schedule(days: 0b1011111, from: 9 * 60, to: 18 * 60)
+    @user.update!(notification_schedule_hours: [
+      { day: 6, start_minute: 22 * 60, end_minute: 6 * 60 },
+      { "day" => "4", "start_minute" => "540", "end_minute" => "780" }
+    ])
+    assert_equal [ { "day" => 4, "start_minute" => 540, "end_minute" => 780 },
+                   { "day" => 6, "start_minute" => 1320, "end_minute" => 360 } ], @user.reload.notification_schedule_hours
+    assert_not @user.notification_schedule_always?
+
+    # Thursday 26, Friday 27, Saturday 28, Sunday 29, Monday 30 November
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 26, 17, 0))
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 27, 12, 59))
+    assert_not @user.notifications_allowed_at?(berlin(2026, 11, 27, 13, 0))
+    assert_not @user.notifications_allowed_at?(berlin(2026, 11, 28, 12, 0))
+    assert_not @user.notifications_allowed_at?(berlin(2026, 11, 29, 21, 59))
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 29, 23, 0))
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 30, 5, 59))
+    assert_not @user.notifications_allowed_at?(berlin(2026, 11, 30, 7, 0))
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 30, 9, 0))
+
+    travel_to berlin(2026, 11, 27, 12, 0) do
+      assert_equal berlin(2026, 11, 27, 13, 0), @user.notification_schedule_closes_at
+    end
+    travel_to berlin(2026, 11, 27, 14, 0) do
+      assert_equal berlin(2026, 11, 29, 22, 0), @user.notifications_paused_until_active
+    end
+    travel_to berlin(2026, 11, 29, 23, 0) do
+      assert_equal berlin(2026, 11, 30, 6, 0), @user.notification_schedule_closes_at
+    end
+    travel_to berlin(2026, 11, 30, 5, 0) do
+      assert_equal berlin(2026, 11, 30, 6, 0), @user.notification_schedule_closes_at
+    end
+    travel_to berlin(2026, 11, 30, 7, 0) do
+      assert_equal berlin(2026, 11, 30, 9, 0), @user.notifications_paused_until_active
+    end
+
+    # Clearing the custom hours goes back to the start and end every day on
+    @user.update!(notification_schedule_hours: [])
+    assert_nil @user.reload.notification_schedule_hours
+    assert @user.notifications_allowed_at?(berlin(2026, 11, 27, 17, 0))
+  end
+
+  test "custom hours of all day on every day are no schedule" do
+    @user.update!(notification_schedule_hours: (0..6).map { |day| { day: day, start_minute: 0, end_minute: 1440 } })
+    assert @user.notification_schedule_always?
+    @user.update!(notification_schedule_hours: [ { day: 2, start_minute: 0, end_minute: 1439 } ])
+    assert_not @user.notification_schedule_always?
+  end
+
+  test "validates the custom hours" do
+    [
+      [ { day: 7, start_minute: 0, end_minute: 60 } ],
+      [ { day: 0, start_minute: 60, end_minute: 60 } ],
+      [ { day: 0, start_minute: 1440, end_minute: 60 } ],
+      [ { day: 0, start_minute: 0, end_minute: 0 } ],
+      [ { day: 0, start_minute: "nine", end_minute: 60 } ],
+      [ { day: 0, start_minute: 0, end_minute: 60 }, { day: 0, start_minute: 0, end_minute: 90 } ],
+      [ 5 ]
+    ].each do |hours|
+      @user.notification_schedule_hours = hours
+      assert_not @user.valid?, hours.inspect
+      assert @user.errors[:notification_schedule_hours].any?
+    end
+
+    @user.notification_schedule_hours = [ { day: 0, start_minute: 0, end_minute: 1440 } ]
+    assert @user.valid?
+  end
+
   test "saving the schedule broadcasts the pause it makes" do
     @user.update!(time_zone: "Europe/Berlin")
     travel_to berlin(2026, 11, 24, 20, 0) do
