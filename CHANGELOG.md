@@ -17,6 +17,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - On a phone, a long press on a message opens its action sheet only when you mean it, like Slack's. The sheet has quick reactions and the emoji picker, Reply in thread, Copy text, Copy link, Pin, and Edit/Delete for your own messages, the same actions and rules as the desktop hover toolbar. It no longer opens on a scroll that starts on a message, while text is selected, or on a link, image, button or reaction, which keep their own long press (a link's or image's menu comes back on iPhone and Android). It opens only at phone width: a long mouse press on the desktop no longer locks page scrolling behind an invisible sheet. Tab stays inside the open sheet, and Escape, the backdrop or the Android back button closes it. The desktop hover toolbar is unchanged. No migration. (PCORE-694)
 
+### Fixed
+
+- The "/" command list now opens for a command typed right after a channel opens. A bot's commands and /topic load with the channel, and a name typed before they arrived (such as "/dep" for a bot's /deploy) left the list closed until the next keystroke. The list now filters again when they arrive, as long as the composer still has focus. No migration. (PCORE-687)
+
 ## [0.1.17] - 2026-12-17
 
 Share to Parletto from other apps through the system share sheet, in the installed web app and in the Android app, and an Analytics page for organization admins with active members, messages per day, the busiest channels and files. Upgrading from v0.1.16 runs no migrations and needs no configuration changes. The Android app needs a new build to receive shares; the iOS app needs none. See [UPGRADING.md](UPGRADING.md#v0116--v0117).
