@@ -116,6 +116,12 @@ describe("message unfurls", () => {
         </QueryClientProvider>
       );
     });
+    // Until the unfurl query has finished: one tick isn't always enough on
+    // a loaded CI runner
+    for (let i = 0; i < 100; i++) {
+      await settle();
+      if (queryClient.isFetching() === 0) break;
+    }
     await settle();
   };
 
