@@ -171,6 +171,51 @@ describe("slash command suggestions", () => {
     expect(text).toBe("/deploy \n");
   });
 
+  describe("a bot's commands that arrive after the name is typed (PCORE-687)", () => {
+    const deploy = {
+      name: "deploy",
+      args: "[env]",
+      hint: "Deploy to an environment",
+      botName: "Deploybot",
+    };
+    const loadBotCommands = async () => {
+      await act(async () => {
+        root.render(
+          <TrixEditor
+            inputId="message_content_1"
+            inputName="message[content]"
+            uploadUrl="/u"
+            deleteUrl="/d"
+            slashCommands={[...SLASH_COMMANDS, deploy]}
+          />
+        );
+      });
+    };
+
+    it("opens the list without another keystroke", async () => {
+      await renderEditor();
+      editor().tabIndex = -1;
+      editor().focus();
+      await type("/dep");
+      expect(listbox()).toBeNull();
+
+      await loadBotCommands();
+      expect(options().map((o) => o.textContent)).toEqual([
+        "/deploy [env]Deploy to an environmentDeploybot",
+      ]);
+      await press("Enter");
+      expect(text).toBe("/deploy \n");
+    });
+
+    it("leaves it closed once the composer has lost focus", async () => {
+      await renderEditor();
+      await type("/dep");
+
+      await loadBotCommands();
+      expect(listbox()).toBeNull();
+    });
+  });
+
   it("narrows the list as the name is typed", async () => {
     await renderEditor();
     await type("/st");

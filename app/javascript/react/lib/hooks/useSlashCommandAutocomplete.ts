@@ -93,6 +93,13 @@ export const useSlashCommandAutocomplete = ({
     [editorRef]
   );
 
+  // The commands can arrive after the "/" (a bot's load with the channel):
+  // filter again then, as a keystroke would, while the composer has focus
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (active && editor?.contains(document.activeElement)) update();
+  }, [active, editorRef, update]);
+
   useEffect(() => {
     if (!active) {
       setIsOpen(false);
