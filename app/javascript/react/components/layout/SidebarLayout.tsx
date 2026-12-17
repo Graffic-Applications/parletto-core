@@ -346,10 +346,14 @@ function SidebarRow({
     : {};
 
   return (
-    <li className={item.mobileOnly ? "md:hidden" : undefined}>
+    <li
+      className={item.mobileOnly ? "md:hidden" : undefined}
+      data-sidebar-mobile-only={item.mobileOnly || undefined}
+    >
       <Link
         ref={linkRef}
         to={item.to}
+        data-sidebar-row
         aria-current={isActive ? "page" : undefined}
         className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
           isActive

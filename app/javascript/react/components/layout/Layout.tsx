@@ -12,6 +12,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { SidebarMenuButton } from "./SidebarRowMenu";
@@ -63,6 +64,9 @@ import { Channel, CustomSidebarSection } from "../../types";
 interface LayoutProps {
   children: ReactNode;
 }
+
+// The sidebar's accessible name, which Alt+Up/Down finds its rows by
+const SIDEBAR_NAV_LABEL = "Channels and direct messages";
 
 // The saved messages belong to the organization's pages: the sidebar counts
 // them and every message's menu can save one. So does presence:
@@ -157,6 +161,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   useQuickSwitcherShortcut(channelsNewPath);
   const shortcut = useQuickSwitcherShortcutHint();
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
+  // Alt+Up/Down opens the sidebar row above or below the open one
+  useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
   // Shift+Esc or the organization menu clears every badge here
   const markAllRead = useMarkAllRead(currentOrganization?.id, [
     ...channels.map((channel) => channel.id),
@@ -418,7 +424,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   });
 
   const config: SidebarConfig = {
-    navLabel: "Channels and direct messages",
+    navLabel: SIDEBAR_NAV_LABEL,
     header: currentOrganization ? (
       <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
     ) : undefined,

@@ -9,7 +9,7 @@ import {
 import { isMacPlatform } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { SLASH_COMMANDS } from "../../lib/utils/slashCommands";
 
-/** "Mod" is Cmd on macOS and Ctrl elsewhere */
+/** "Mod" is Cmd on macOS and Ctrl elsewhere, "Alt" is Option on macOS */
 export type ShortcutKey = string;
 
 export interface KeyboardShortcut {
@@ -32,12 +32,19 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Mod", "K"]],
         description: "Jump to a channel or direct message",
       },
+      {
+        combos: [["Alt", "↑"], ["Alt", "↓"]],
+        description: "Open the channel above or below in the sidebar",
+      },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
       {
         combos: [["?"], ["Mod", "/"]],
         description: "Show keyboard shortcuts",
       },
-      { combos: [["Esc"]], description: "Close a dialog or menu" },
+      {
+        combos: [["Esc"]],
+        description: "Close a dialog, menu or thread",
+      },
     ],
   },
   {
@@ -78,10 +85,11 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
   },
 ];
 
-/** How a key is shown: ⌘ on macOS, Ctrl elsewhere */
+/** How a key is shown: ⌘ and ⌥ on macOS, Ctrl and Alt elsewhere */
 export const formatShortcutKey = (key: ShortcutKey, isMac: boolean): string => {
-  if (key !== "Mod") return key;
-  return isMac ? "⌘" : "Ctrl";
+  if (key === "Mod") return isMac ? "⌘" : "Ctrl";
+  if (key === "Alt") return isMac ? "⌥" : "Alt";
+  return key;
 };
 
 const kbdClass =

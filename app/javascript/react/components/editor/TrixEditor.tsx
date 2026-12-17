@@ -308,6 +308,9 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       <trix-editor
         input={inputId}
         placeholder={placeholder}
+        // Trix adds the same role once it connects; set here, the label is
+        // valid from the first render
+        role="textbox"
         aria-label={ariaLabel || placeholder}
         {...mentionAriaProps}
         className={className || "chat-trix-editor"}

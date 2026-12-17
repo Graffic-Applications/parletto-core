@@ -103,6 +103,23 @@
   }
 }
 
+/* Keyboard focus: one plum ring everywhere, in both themes. :focus-visible,
+   so a mouse click shows none. Rows that fill a scrolling list (the sidebar,
+   menus) draw it inside, where the list's edge can't clip it. A component's
+   own outline-none or ring utilities still win over this. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--outline-color-parletto-plum);
+    outline-offset: 2px;
+  }
+
+  nav a:focus-visible,
+  [role="menuitem"]:focus-visible,
+  [role="option"]:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
 /* Sonner toast customization - override toast colors */
 [data-sonner-toast][data-type="success"] {
   background-color: var(--color-success) !important;
