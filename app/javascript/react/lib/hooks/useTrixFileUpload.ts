@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { toast } from "sonner";
 import { getCSRFToken } from "../utils/csrf";
 import { organizationHeaders } from "../utils/tabOrganization";
+import { focusPopsKeyboard } from "../utils/browser_detection";
 import {
   ATTACHMENT_TOO_LARGE_ERROR,
   MAX_ATTACHMENT_SIZE,
@@ -12,9 +13,9 @@ import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
   PendingUploads,
-  addDeleteButtonsToAttachments,
   blobIdOfAttachment,
   handleAttachmentClick,
+  renderDeleteButtonsWithTrix,
 } from "../utils/trixAttachmentDelete";
 
 export interface UseTrixFileUploadOptions {
@@ -74,16 +75,47 @@ function ensureGlobalInterception() {
         // A failed upload has already shown its error (the server's
         // message, such as an upload policy's reason) in a toast
         handler(attachment)?.catch(() => {});
+        startLineAfterUpload(editorElement as TrixEditorElement, attachment);
       }
     },
     true // capture phase - run before ActionText's handlers
   );
 }
 
+/**
+ * Trix keeps a zero-width character (its cursor target) right after each
+ * attachment, and puts the caret after it. A word typed there starts with
+ * that character, so Android's Gboard stops suggesting, autocorrecting and
+ * capitalising (PCORE-701). On a touch keyboard, a file added at the end of
+ * a line, where the user is about to type, moves the caret to a new line.
+ *
+ * Only while the editor has focus: a voice clip is sent as it is.
+ */
+function startLineAfterUpload(
+  editorElement: TrixEditorElement,
+  attachment: TrixAttachment
+): void {
+  if (!focusPopsKeyboard() || document.activeElement !== editorElement) return;
+  // Once Trix has put the caret after the inserted files
+  setTimeout(() => {
+    const editor = editorElement.editor;
+    if (!editor) return;
+    const [start, end] = editor.getSelectedRange();
+    const doc = editor.getDocument();
+    const range = doc.getRangeOfAttachment?.(attachment);
+    if (start !== end || range?.[1] !== end) return;
+    if (doc.toString().charAt(end) !== "\n") return;
+    editor.insertLineBreak();
+  }, 0);
+}
+
 export function useTrixFileUpload(
   options: UseTrixFileUploadOptions
 ): UseTrixFileUploadState {
   const { editorRef, uploadUrl, deleteUrl, scope } = options;
+
+  // Before the editor first renders an attachment
+  renderDeleteButtonsWithTrix();
 
   const {
     isUploading,
@@ -267,10 +299,6 @@ export function useTrixFileUpload(
     uploads.deleteUrl = deleteUrl;
     const removedWhileUploading = removedWhileUploadingRef.current;
 
-    const handleChange = () => {
-      addDeleteButtonsToAttachments(editor, editorRef, uploads);
-    };
-
     const handleClick = (event: MouseEvent) => {
       handleAttachmentClick(event, editorRef, uploads);
     };
@@ -308,27 +336,16 @@ export function useTrixFileUpload(
       }
     };
 
-    editor.addEventListener("trix-change", handleChange);
-    // Trix re-renders attachments (dropping the buttons) without always
-    // firing trix-change, e.g. once an upload finishes, so add them back
-    // whenever the editor's DOM changes. The buttons are marked mutable, so
-    // adding them doesn't make Trix render again.
-    const observer = new MutationObserver(handleChange);
-    observer.observe(editor, { childList: true, subtree: true });
-    editor.addEventListener("click", handleClick);
+    // Before Trix's own click handling selects the attachment
+    editor.addEventListener("click", handleClick, true);
     editor.addEventListener("keydown", handleInput, true);
     editor.addEventListener("beforeinput", handleInput, true);
     editor.addEventListener("trix-attachment-remove", handleAttachmentRemove);
     editor.addEventListener("trix-attachment-add", handleAttachmentAdd);
 
-    // Initial pass
-    addDeleteButtonsToAttachments(editor, editorRef, uploads);
-
     return () => {
       editorUploadHandlers.delete(editor);
-      editor.removeEventListener("trix-change", handleChange);
-      observer.disconnect();
-      editor.removeEventListener("click", handleClick);
+      editor.removeEventListener("click", handleClick, true);
       editor.removeEventListener("keydown", handleInput, true);
       editor.removeEventListener("beforeinput", handleInput, true);
       editor.removeEventListener("trix-attachment-remove", handleAttachmentRemove);

@@ -77,6 +77,43 @@ class NotificationActionsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The browser's service worker (public/service-worker.js, PCORE-696) makes
+  # these requests as they are here: same origin, so with the Origin header
+  # and the session cookie, and the token from csrf_token
+  test "the service worker's Mark as read on a thread push reads the thread, with forgery protection on" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>root</div>")
+    reply = Message.create!(user: @other, channel: @channel, content: "<div>re</div>", thread_root: root)
+    participation = ThreadParticipation.find_or_create_by!(user: @user, root_message: root)
+    participation.update!(unread_count: 1)
+    origin = "http://www.example.com"
+
+    log_in_as @user
+    broadcasts = []
+    with_forgery_protection do
+      get "/api/v1/csrf_token", headers: { "Accept" => "application/json" }
+      assert_response :success
+      token = response.parsed_body.fetch("token")
+
+      path = "/api/v1/channels/#{@channel.id}/messages/#{root.id}/mark_read"
+      post path, params: "{}", headers: headers.merge("Origin" => origin, "Accept" => "application/json", "Content-Type" => "application/json")
+      assert_response :unprocessable_entity, "without the token the write is refused"
+      assert_equal 1, participation.reload.unread_count
+
+      NotificationBroadcaster.stub(:deliver, ->(**args) { broadcasts << args }) do
+        post path, params: "{}", headers: headers.merge(
+          "Origin" => origin, "Accept" => "application/json", "Content-Type" => "application/json", "X-CSRF-Token" => token
+        )
+      end
+    end
+
+    assert_response :success
+    assert_equal 0, participation.reload.unread_count
+    read = broadcasts.find { |b| b[:payload][:type] == "notifications_read" }
+    assert read, "the thread's notifications close on every device"
+    assert_equal root.id, read[:payload][:root_message_id]
+    assert_equal reply.channel_id, read[:payload][:channel_id]
+  end
+
   test "a bot token gets no CSRF token" do
     bot = Bot.build_for(organization: @organization, created_by: @user, name: "Actions Bot")
     bot.save!
