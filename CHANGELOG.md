@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Security
 
 - Updated the `action_text-trix` gem to 2.1.21 (GHSA-3p5x-v65h-jx8c, GHSA-9hhj-54w9-5589, GHSA-9r93-g3mq-3hqw, GHSA-gvfx-pgvh-w672, GHSA-jx3j-h6w8-gwh2, GHSA-pwv5-32x7-7276) and the `crass` gem, used by the HTML sanitizer, to 1.0.10 (GHSA-cpc4-vxpc-8mf7, GHSA-r354-rvfx-wqvc). No migration. (PCORE-704)
+- Updated the `rubyzip` gem to 3.9.0 ([GHSA-fmhr-2h97-2qjq](https://github.com/advisories/GHSA-fmhr-2h97-2qjq)): before it, reading a zip entry ignored `validate_entry_sizes`, so an entry's declared size did not bound memory. The Slack import was not exposed: it reads entries in 64 KB chunks and stops at its own unzipped-size limit (`SLACK_IMPORT_MAX_MB`), counting the bytes it reads rather than the sizes the zip claims. No migration. (PCORE-707)
 
 ### Fixed
 
