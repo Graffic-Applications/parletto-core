@@ -1,7 +1,12 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { addHours, startOfHour } from "date-fns";
-import { Clock } from "lucide-react";
 import { Button } from "../ui";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import {
@@ -21,6 +26,44 @@ interface SendLaterMenuProps {
 
 // Viewport offsets of the fixed menu, in px
 type MenuPosition = { bottom: number; right: number };
+
+// The send icon (lucide send-horizontal) with a small clock in its bottom
+// right corner, so Send later doesn't look like the send button next to it.
+// The arrow is masked out around the clock, which keeps a gap on any
+// background (hover, armed, dark theme).
+export const SendLaterIcon: React.FC<{ className?: string }> = ({
+  className,
+}) => {
+  const maskId = `send-later-mask-${useId().replace(/[^\w-]/g, "")}`;
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      data-icon="send-later"
+    >
+      <mask id={maskId}>
+        <rect width="24" height="24" fill="white" stroke="none" />
+        <circle cx="18" cy="18" r="7" fill="black" stroke="none" />
+      </mask>
+      {/* Scaled to 0.8, with the stroke widened to match the clock's */}
+      <g mask={`url(#${maskId})`}>
+        <g transform="scale(0.8)" strokeWidth="2.5">
+          <path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" />
+          <path d="M6 12h16" />
+        </g>
+      </g>
+      <circle cx="18" cy="18" r="5" />
+      <path d="M18 15.5V18l1.5 1" />
+    </svg>
+  );
+};
 
 // "Send later" next to the composer: in 1 hour, tomorrow at
 // 9 AM, or a custom date and time, all in the browser's time zone. Picking
@@ -123,7 +166,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <Clock className="w-4 h-4" />
+        <SendLaterIcon className="w-5 h-5" />
       </button>
       {open &&
         position &&

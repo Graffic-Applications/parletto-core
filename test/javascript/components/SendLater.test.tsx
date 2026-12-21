@@ -11,6 +11,7 @@ import { MessageForm } from "../../../app/javascript/react/components/messages/M
 import { scheduledMessagesService } from "../../../app/javascript/react/lib/services/scheduledMessages";
 import type { SubmitOverrides } from "../../../app/javascript/react/lib/hooks/useMessageSubmission";
 import type { ScheduledMessage } from "../../../app/javascript/react/types";
+import { LUCIDE_ICONS } from "../../../app/javascript/react/lib/utils/trixToolbarIcons";
 import { toast } from "sonner";
 
 // Slash commands read the signed-in user; not needed here
@@ -214,17 +215,33 @@ describe("Send later", () => {
     const sendButton = document.createElement("button");
     sendButton.setAttribute("data-trix-send-button", "true");
     sendButton.setAttribute("aria-label", "Send message");
+    sendButton.innerHTML = LUCIDE_ICONS.send;
+    const sendIcon = sendButton.innerHTML;
     form().appendChild(sendButton);
 
     await click(button("Send later"));
     await click(button("In 1 hour"));
     expect(sendButton.getAttribute("aria-label")).toBe("Schedule");
     expect(sendButton.title).toBe("Schedule");
-    expect(sendButton.querySelector("circle")).not.toBeNull();
+    // It stays the plain send icon; the clock is Send later's
+    expect(sendButton.innerHTML).toBe(sendIcon);
 
     await click(button("Clear scheduled time"));
     expect(sendButton.getAttribute("aria-label")).toBe("Send message");
-    expect(sendButton.querySelector("circle")).toBeNull();
+    expect(sendButton.innerHTML).toBe(sendIcon);
+  });
+
+  it("Send later shows the send icon with a clock, unlike the send button", async () => {
+    await render();
+
+    const icon = button("Send later").querySelector("svg")!;
+    expect(icon.getAttribute("data-icon")).toBe("send-later");
+    // The send arrow and the clock face
+    expect(icon.innerHTML).toContain("M3.714 3.048");
+    expect(icon.querySelector(":scope > circle")).not.toBeNull();
+    // The mask the arrow uses is in the icon
+    const maskId = icon.querySelector("mask")!.id;
+    expect(icon.querySelector(`[mask='url(#${maskId})']`)).not.toBeNull();
   });
 
   it("the chip reopens the menu to change the time", async () => {

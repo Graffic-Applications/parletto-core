@@ -12,8 +12,6 @@ export const LUCIDE_ICONS: Record<string, string> = {
   send: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>`,
   // lucide a-large-small, the phone's text formatting button
   "text-format": `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></svg>`,
-  // lucide clock, the send button while a send time is set
-  clock: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
 };
 
 // Map Trix button classes/attributes to Lucide icon names (from icon_replacer.js)
@@ -260,8 +258,9 @@ export function injectSendButton(
 }
 
 /**
- * Turn the injected send button into a "Schedule" button (clock icon) while
- * the composer has a send time set, and back again.
+ * Name the injected send button "Schedule" while the composer has a send
+ * time set, and back again. It keeps the plain send icon: Send later next to
+ * it has the clock, and two clocks side by side read as the same button.
  */
 export function setSendButtonScheduled(
   button: HTMLButtonElement,
@@ -271,7 +270,6 @@ export function setSendButtonScheduled(
   button.setAttribute("aria-label", label);
   button.title = scheduled ? label : "";
   button.toggleAttribute("data-scheduled", scheduled);
-  button.innerHTML = scheduled ? LUCIDE_ICONS.clock : LUCIDE_ICONS.send;
 }
 
 
