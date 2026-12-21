@@ -356,6 +356,36 @@ it, so the app draws these itself:
   (`ServerSettings.server`). A push from a server the app has since left
   would act on the current one (only hosted builds share a Firebase project).
 
+### Mark as read on Web Push
+
+Browser and installed-app (PWA) notifications got the same Mark as read in
+PCORE-696, in `public/service-worker.js`:
+
+- **Showing it.** A push that carries `organization_id`, `channel_id` and
+  `message_id` (every message push, from `WebPushJob#action_ids`) is shown
+  with a `mark-read` action, and the ids are kept in the notification's
+  `data`. A push without them (an older server) has no action.
+- **Clicking it** closes the notification and opens no window. The worker
+  gets `GET /api/v1/csrf_token`, then posts to the endpoints the Android
+  app uses: `…/messages/:thread_root_id/mark_read` for a thread reply,
+  `POST /api/v1/channels/:id/mark_read` with `message_id` for anything else.
+- **Auth.** Same origin, so the browser's session cookie goes along. Both
+  requests send `Accept: application/json`, without which `csrf_token`
+  answers 406. The POST carries `X-CSRF-Token` and
+  `X-Parletto-Organization-Id`. Nothing is exempt from the CSRF check.
+- **Failure.** Signed out, offline or an error: the notification comes back
+  silently with its action, so it can be tried again or opened.
+- **No Reply.** Most browsers can't type into a notification.
+
+Tests: `test/javascript/workers/serviceWorker.test.js` runs the worker file
+in a fake scope (the action, the requests and headers, the thread path, the
+failure cases, no window). `test/integration/notification_actions_api_test.rb`
+makes the worker's requests with forgery protection on. By hand, in Chrome
+(Playwright, headed; headless Chrome lost notifications), a `push` and then a
+`notificationclick` with `action: "mark-read"` dispatched inside the
+registered worker read the channel up to the message (a later one stayed
+unread) and read the thread, against a dev server with forgery protection on.
+
 ## What was verified in PCORE-443, and what was not
 
 Against a local dev server, iOS 17 simulator (iPhone 15 Pro) and Android 16
@@ -607,7 +637,8 @@ session cookie (the web view writes cookies to disk only now and then), so
 the action got a 401. `MainActivity.onPause` now flushes the cookies.
 
 Not run: a real FCM delivery (no Firebase project here) and iOS (no actions
-there yet). Web Push notifications have no Mark as read yet: PCORE-696.
+there yet). Web Push notifications got Mark as read in PCORE-696 (see
+[Mark as read on Web Push](#mark-as-read-on-web-push)).
 
 ## Follow-ups (epic PARLETTO-5)
 

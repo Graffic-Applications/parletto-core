@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Mark as read on browser and installed-app (PWA) notifications for messages, like the Android app's. A Web Push notification for a channel message, a DM, a thread reply or a mention now has a "Mark as read" action. Clicking it reads the channel up to that message (or the thread) without opening Parletto; the notification closes, and the badge and the notifications on your other devices clear too. It uses the browser's own session and the usual CSRF check (`GET /api/v1/csrf_token`, then `POST /api/v1/channels/:id/mark_read` or `…/messages/:root/mark_read`), so it needs no new endpoint. If it can't (signed out, offline), the notification comes back silently. Reply is not offered, since most browsers can't type into a notification. A notification already showing before the update has no action. No migration. (PCORE-696)
+
 ### Fixed
 
 - Switching organization in the sidebar sometimes came undone for new tabs: a request the old organization's page had sent before the switch, answered after it, put the old organization back in the browser's session, so a new tab on `/` opened the old one until a full page load. The session cookie is now sent back only by a request that changed the session, so read-only requests no longer rewrite it. The open tab was never affected. No migration. (PCORE-698)
