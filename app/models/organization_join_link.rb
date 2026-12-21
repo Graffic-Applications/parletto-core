@@ -91,10 +91,12 @@ class OrganizationJoinLink < ApplicationRecord
   # with the membership, as for an accepted invitation), posting "Bo joined
   # #General" in each channel they came into (JoinMessages). Returns :joined,
   # :already_member, or false when the link can no longer be used. A member
-  # opening the link again does not use it up.
+  # opening the link again does not use it up. Raises MembershipPolicy::Denied
+  # when the organization can't take them, without using the link up.
   def join!(user)
     return :already_member if user.member_of?(organization)
 
+    MembershipPolicy.check_add_member!(organization, user)
     transaction do
       # One conditional UPDATE, so concurrent joins never pass max_uses
       claimed = self.class.usable.where(id: id).update_all([ "uses_count = uses_count + 1, updated_at = ?", Time.current ])

@@ -7,6 +7,7 @@ import {
   ATTACHMENT_TOO_LARGE_ERROR,
   MAX_ATTACHMENT_SIZE,
 } from "../utils/attachmentLimits";
+import { isVoiceClipName } from "../utils/voiceClip";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
@@ -132,6 +133,11 @@ export function useTrixFileUpload(
 
       const formData = new FormData();
       formData.append("file", file);
+      // For the server's upload policy (UploadPolicy kinds)
+      formData.append(
+        "kind",
+        isVoiceClipName(file.name) ? "voice_clip" : "attachment"
+      );
 
       const xhr = new XMLHttpRequest();
 

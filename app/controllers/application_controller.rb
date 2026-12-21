@@ -185,15 +185,23 @@ class ApplicationController < ActionController::Base
   end
 
   # With PARLETTO_SIGNUP=invite_only, only owners and the first account create organizations
+  # The instance's sign-up mode, then a host's MembershipPolicy (PCORE-702)
   def require_organization_creation_allowed
-    return if SignupPolicy.can_create_organization?(current_user)
+    unless SignupPolicy.can_create_organization?(current_user)
+      return organization_creation_denied(SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE)
+    end
 
+    decision = MembershipPolicy.can_create_organization?(current_user)
+    organization_creation_denied(decision.reason, code: MembershipPolicy::Denied::CODE) if decision.denied?
+  end
+
+  def organization_creation_denied(message, code: nil)
     respond_to do |format|
       format.html do
-        flash[:danger] = SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE
+        flash[:danger] = message
         redirect_to onboarding_organizations_path
       end
-      format.json { render json: { success: false, errors: [ SignupPolicy::ORGANIZATION_CREATION_CLOSED_MESSAGE ] }, status: :forbidden }
+      format.json { render json: { success: false, error: (message if code), errors: [ message ], code: code }.compact, status: :forbidden }
     end
   end
 

@@ -29,6 +29,10 @@ class OrganizationMembership < ApplicationRecord
   # the same method keep only the last)
   after_commit :broadcast_organizations_changed, on: [ :create, :destroy ]
   after_update_commit -> { broadcast_organizations_changed if saved_change_to_role? }
+  # A host counting seats hears of joins, leaves and role changes; not of
+  # the organization's own deletion (see MembershipPolicy)
+  after_commit :notify_membership_policy, on: [ :create, :destroy ], unless: :destroyed_with_organization?
+  after_update_commit -> { notify_membership_policy if saved_change_to_role? }
 
   scope :owners, -> { where(role: "owner") }
   scope :members, -> { where(role: "member") }
@@ -71,9 +75,17 @@ class OrganizationMembership < ApplicationRecord
   # leaves no one to tell.
   def broadcast_organizations_changed
     MembershipBroadcast.organizations_changed(user_id, organization_id: organization_id)
-    return if destroyed_by_association&.active_record == Organization
+    return if destroyed_with_organization?
 
     MembershipBroadcast.organization_members_changed(organization)
+  end
+
+  def destroyed_with_organization?
+    destroyed_by_association&.active_record == Organization
+  end
+
+  def notify_membership_policy
+    MembershipPolicy.on_membership_change(organization)
   end
 
   def default_channels
