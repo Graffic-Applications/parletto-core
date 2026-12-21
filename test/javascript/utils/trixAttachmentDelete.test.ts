@@ -9,6 +9,7 @@ import {
   PendingUploads,
   UNDO_GRACE_MS,
   addDeleteButtonsToAttachments,
+  handleAttachmentClick,
 } from "../../../app/javascript/react/lib/utils/trixAttachmentDelete";
 import type { TrixEditorElement } from "../../../app/javascript/react/lib/types/trix";
 
@@ -53,17 +54,23 @@ describe("addDeleteButtonsToAttachments", () => {
   const button = () =>
     editor.querySelector<HTMLButtonElement>(".attachment-delete");
 
-  it("marks the button mutable so Trix keeps it when it re-renders", () => {
+  // Adds the buttons, with a press handled on the editor as the composer does
+  const addButtons = (uploads: PendingUploads) => {
+    editor.onclick = (event) => handleAttachmentClick(event, editorRef, uploads);
+    addDeleteButtonsToAttachments(editor);
+  };
+
+  it("marks the button mutable so Trix's mutation observer leaves it alone", () => {
     editor.innerHTML = figureHtml({ "data-trix-blob-id": 7 });
-    addDeleteButtonsToAttachments(editor, editorRef, uploadsWith());
+    addButtons(uploadsWith());
 
     expect(button()?.getAttribute("data-trix-mutable")).toBe("true");
   });
 
   it("adds one button per attachment, however often it runs", () => {
     editor.innerHTML = figureHtml({ "data-trix-blob-id": 7 });
-    addDeleteButtonsToAttachments(editor, editorRef, uploadsWith());
-    addDeleteButtonsToAttachments(editor, editorRef, uploadsWith());
+    addButtons(uploadsWith());
+    addButtons(uploadsWith());
 
     expect(editor.querySelectorAll(".attachment-delete")).toHaveLength(1);
   });
@@ -71,7 +78,7 @@ describe("addDeleteButtonsToAttachments", () => {
   it("deletes a file uploaded from this editor once the undo window has passed", () => {
     const uploads = uploadsWith("7");
     editor.innerHTML = figureHtml({ "data-trix-blob-id": 7 });
-    addDeleteButtonsToAttachments(editor, editorRef, uploads);
+    addButtons(uploads);
 
     button()!.click();
 
@@ -90,8 +97,8 @@ describe("addDeleteButtonsToAttachments", () => {
   it("puts the button on image previews, whose caption is hidden", () => {
     const uploads = uploadsWith("9");
     editor.innerHTML = imageHtml({ "data-trix-blob-id": 9 });
-    addDeleteButtonsToAttachments(editor, editorRef, uploads);
-    addDeleteButtonsToAttachments(editor, editorRef, uploads);
+    addButtons(uploads);
+    addButtons(uploads);
 
     const figure = editor.querySelector("figure")!;
     expect(figure.querySelectorAll(".attachment-delete")).toHaveLength(1);
@@ -112,7 +119,7 @@ describe("addDeleteButtonsToAttachments", () => {
     editor.innerHTML =
       figureHtml({ url: "/uploads/organizations/1/files/a.txt" }) +
       figureHtml({ "data-trix-blob-id": 8, sgid: "abc" });
-    addDeleteButtonsToAttachments(editor, editorRef, uploadsWith("7"));
+    addButtons(uploadsWith("7"));
 
     editor
       .querySelectorAll<HTMLButtonElement>(".attachment-delete")

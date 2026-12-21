@@ -6,8 +6,9 @@
 import {
   PendingUploads,
   UNDO_GRACE_MS,
-  addDeleteButtonsToAttachments,
   blobIdOfAttachment,
+  handleAttachmentClick,
+  renderDeleteButtonsWithTrix,
 } from "../../../app/javascript/react/lib/utils/trixAttachmentDelete";
 import type {
   TrixAttachment,
@@ -52,12 +53,21 @@ describe("the remove button with a real Trix editor", () => {
       if (blobId) uploads.remove(blobId);
     });
 
+    // What useTrixFileUpload does: Trix renders the buttons, the editor
+    // handles a press
+    renderDeleteButtonsWithTrix();
+    editor.addEventListener(
+      "click",
+      (event) => handleAttachmentClick(event, { current: editor }, uploads),
+      true
+    );
+
     const attachment = new window.Trix!.Attachment!({
       content: "<span>a.png</span>",
       "data-trix-blob-id": 7,
     });
     editor.editor!.insertAttachment(attachment);
-    addDeleteButtonsToAttachments(editor, { current: editor }, uploads);
+    await nextTask();
   });
 
   afterEach(() => {

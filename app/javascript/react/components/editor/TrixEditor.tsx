@@ -198,8 +198,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   }, [attachButton, attachMenuOpen]);
   const insertPickedFiles = React.useCallback(
     (files: File[]) => {
-      const editor = (editorRef.current as TrixEditorElement | null)?.editor;
-      editor?.insertFiles?.(files);
+      const editorElement = editorRef.current as TrixEditorElement | null;
+      // The menu took focus; the user goes on typing in the editor, after
+      // the files
+      editorElement?.focus();
+      editorElement?.editor?.insertFiles?.(files);
     },
     [editorRef]
   );
