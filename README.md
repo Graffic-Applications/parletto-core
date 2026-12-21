@@ -4,7 +4,9 @@
 
 # Parletto
 
-Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. PostgreSQL works too ([Use PostgreSQL](#use-postgresql)). [docs/sizing.md](docs/sizing.md) has measured numbers for how many people, messages and connections that holds. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. A hosted version is available at [app.parletto.com](https://app.parletto.com) if you would rather not run it yourself.
+Parletto is an open-source team chat app you can run yourself. It has organizations, public channels, direct messages, threaded replies, @mentions, emoji reactions and real-time delivery over WebSockets. A green dot shows which members are online, and anyone can hide their own from Settings → Notifications. It is a Ruby on Rails 8.1 app with a React front end and SQLite for storage, so one Docker container on one server is enough to run it. PostgreSQL works too ([Use PostgreSQL](#use-postgresql)). [docs/sizing.md](docs/sizing.md) has measured numbers for how many people, messages and connections that holds. Uploaded files are stored on local disk by default, with Cloudflare R2 as an option. The project website is [parletto.com](https://parletto.com), and it has the [self-hosting guide](https://parletto.com/docs/self-hosting/) too.
+
+A hosted version also exists, at [parletto.com](https://parletto.com), if you would rather not run it yourself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
@@ -98,7 +100,7 @@ bin/rails db:reset       # drop, recreate and reseed the development database
 
 ## Self-host with Docker
 
-The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md). For what a healthy install looks like after a week (memory, logs, disk, background jobs) and what to do when it isn't, see [docs/operations.md](docs/operations.md).
+The `Dockerfile` builds a production image. The image runs Rails behind [Thruster](https://github.com/basecamp/thruster), which serves HTTP on port 80. If you give it a domain, it also serves HTTPS on port 443 with an automatic Let's Encrypt certificate. When the container starts, `bin/docker-entrypoint` runs `bin/rails db:prepare`, which creates or migrates the SQLite databases. You don't need Ruby or Node on the server, only Docker. To upgrade an install, see [UPGRADING.md](UPGRADING.md). The same guides are on the website: [Self-hosting](https://parletto.com/docs/self-hosting/) and [Upgrading](https://parletto.com/docs/self-hosting/upgrading/). For what a healthy install looks like after a week (memory, logs, disk, background jobs) and what to do when it isn't, see [docs/operations.md](docs/operations.md).
 
 ### Prepare a server
 
