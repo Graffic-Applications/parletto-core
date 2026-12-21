@@ -38,8 +38,9 @@ module UploadPolicy
     end
   end
 
+  # An unset config.x key is an empty OrderedOptions, so blank
   def self.implementation
-    Rails.configuration.x.upload_policy || Default
+    Rails.configuration.x.upload_policy.presence || Default
   end
 
   def self.can_upload?(organization:, user:, byte_size:, content_type:, kind:)

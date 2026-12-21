@@ -52,8 +52,9 @@ module MembershipPolicy
     def self.on_membership_change(_organization); end
   end
 
+  # An unset config.x key is an empty OrderedOptions, so blank
   def self.implementation
-    Rails.configuration.x.membership_policy || Default
+    Rails.configuration.x.membership_policy.presence || Default
   end
 
   def self.can_add_member?(organization, user = nil)
@@ -76,7 +77,7 @@ module MembershipPolicy
   def self.on_membership_change(organization)
     implementation.on_membership_change(organization) if implementation.respond_to?(:on_membership_change)
 
-    hook = Rails.configuration.x.on_membership_change
+    hook = Rails.configuration.x.on_membership_change.presence
     if hook.respond_to?(:perform_later)
       hook.perform_later(organization)
     elsif hook.respond_to?(:call)

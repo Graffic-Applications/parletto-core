@@ -40,7 +40,7 @@ export interface UseTrixFileUploadState {
 // trix-attachment-add at the document level before ActionText.
 const editorUploadHandlers = new WeakMap<
   HTMLElement,
-  (attachment: TrixAttachment) => void
+  (attachment: TrixAttachment) => Promise<unknown> | undefined
 >();
 let globalInterceptionInitialized = false;
 
@@ -71,7 +71,9 @@ function ensureGlobalInterception() {
       if (attachment && attachment.file && !url) {
         // Prevent ActionText from handling direct uploads
         customEvent.stopImmediatePropagation();
-        handler(attachment);
+        // A failed upload has already shown its error (the server's
+        // message, such as an upload policy's reason) in a toast
+        handler(attachment)?.catch(() => {});
       }
     },
     true // capture phase - run before ActionText's handlers
