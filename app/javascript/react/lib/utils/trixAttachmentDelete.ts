@@ -244,14 +244,11 @@ export async function deleteAttachmentOnServer(
 }
 
 /**
- * Add delete buttons to attachment figures in the editor
+ * Add delete buttons to the attachment figures under `root`. A press is
+ * handled by handleAttachmentClick on the editor.
  */
-export function addDeleteButtonsToAttachments(
-  editor: HTMLElement,
-  editorRef: React.RefObject<TrixEditorElement | null>,
-  pendingUploads: PendingUploads
-): void {
-  const attachments = editor.querySelectorAll<HTMLElement>(
+export function addDeleteButtonsToAttachments(root: ParentNode): void {
+  const attachments = root.querySelectorAll<HTMLElement>(
     "figure[data-trix-attachment]"
   );
 
@@ -265,8 +262,7 @@ export function addDeleteButtonsToAttachments(
       deleteButton.type = "button";
       deleteButton.className = "attachment-delete";
       deleteButton.setAttribute("aria-label", "Remove attachment");
-      // Trix re-renders the editor (dropping this button) on any change it
-      // didn't make itself, unless the node is marked mutable
+      // Trix's mutation observer leaves the node alone
       deleteButton.setAttribute("data-trix-mutable", "true");
       deleteButton.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -274,16 +270,51 @@ export function addDeleteButtonsToAttachments(
           <path d="m6 6 12 12"/>
         </svg>
       `;
-
-      deleteButton.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        removeAttachment(figure, editorRef, pendingUploads);
-      });
-
       container.appendChild(deleteButton);
     }
   });
+}
+
+type DocumentViewPrototype = {
+  element: Element;
+  shadowElement: HTMLElement;
+  render: (...args: unknown[]) => unknown;
+};
+
+let deleteButtonsRendered = false;
+
+/**
+ * Make Trix render the delete buttons itself, in every <trix-editor>.
+ *
+ * After each change Trix renders the document into a detached element and
+ * compares its HTML with the editor's. Buttons added to the editor only were
+ * a difference that never went away, so with an attachment in the message
+ * every keystroke replaced the editor's whole content, the text being typed
+ * included. That reset the keyboard: on Android, Gboard stopped suggesting,
+ * autocorrecting and capitalising (PCORE-701). Rendered by Trix, the buttons
+ * are in both, and Trix leaves the editor's DOM alone again.
+ *
+ * Only editors get them: Trix renders the same way into a plain <div> for
+ * copying, which must not carry them.
+ */
+export function renderDeleteButtonsWithTrix(): void {
+  if (deleteButtonsRendered) return;
+  const DocumentView = (
+    window as { Trix?: { views?: { DocumentView?: { prototype: DocumentViewPrototype } } } }
+  ).Trix?.views?.DocumentView;
+  if (!DocumentView) return;
+  deleteButtonsRendered = true;
+  const render = DocumentView.prototype.render;
+  DocumentView.prototype.render = function (
+    this: DocumentViewPrototype,
+    ...args: unknown[]
+  ) {
+    const result = render.apply(this, args);
+    if (this.element?.tagName === "TRIX-EDITOR") {
+      addDeleteButtonsToAttachments(this.shadowElement);
+    }
+    return result;
+  };
 }
 
 /**
