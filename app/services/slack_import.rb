@@ -389,12 +389,23 @@ class SlackImport
       end
 
       if member_ids.add?(user.id)
+        check_membership_policy(user)
         @organization.organization_memberships.create!(user: user, role: "member")
       end
       @users_by_slack_id[slack_id] = user
     end
     @archived_existing = User.where(email: @archived_names.keys.map { |slack_id| archived_email(slack_id) }).index_by(&:email)
     @archived_reused = @archived_existing.size
+  end
+
+  # A host's MembershipPolicy (a seat cap) stops the import at the first
+  # person it refuses; the people added before stay
+  def check_membership_policy(user)
+    decision = MembershipPolicy.can_add_member?(@organization, user)
+    return if decision.allowed?
+
+    raise Error, "The import stopped adding #{user.email} to the organization: #{decision.reason} " \
+                 "The people added before are kept; run it again once the organization can take more."
   end
 
   # The accounts import_users creates, by Slack id: members with an email no

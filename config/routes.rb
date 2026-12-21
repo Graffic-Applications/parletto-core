@@ -9,6 +9,9 @@ Rails.application.routes.draw do
 
   # Uploaded files when there is no assets CDN (self-host, local disk). See UploadsController.
   get "uploads/*key", to: "uploads#show", as: :upload, format: false
+  # Active Storage's direct upload, for members only and through the
+  # UploadPolicy; matched before Rails' own route. See DirectUploadsController.
+  post "rails/active_storage/direct_uploads", to: "direct_uploads#create"
 
   # Authentication routes
   get    "login",  to: "sessions#new"

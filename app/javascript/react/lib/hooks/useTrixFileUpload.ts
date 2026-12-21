@@ -8,6 +8,7 @@ import {
   ATTACHMENT_TOO_LARGE_ERROR,
   MAX_ATTACHMENT_SIZE,
 } from "../utils/attachmentLimits";
+import { isVoiceClipName } from "../utils/voiceClip";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
@@ -40,7 +41,7 @@ export interface UseTrixFileUploadState {
 // trix-attachment-add at the document level before ActionText.
 const editorUploadHandlers = new WeakMap<
   HTMLElement,
-  (attachment: TrixAttachment) => void
+  (attachment: TrixAttachment) => Promise<unknown> | undefined
 >();
 let globalInterceptionInitialized = false;
 
@@ -71,7 +72,9 @@ function ensureGlobalInterception() {
       if (attachment && attachment.file && !url) {
         // Prevent ActionText from handling direct uploads
         customEvent.stopImmediatePropagation();
-        handler(attachment);
+        // A failed upload has already shown its error (the server's
+        // message, such as an upload policy's reason) in a toast
+        handler(attachment)?.catch(() => {});
         startLineAfterUpload(editorElement as TrixEditorElement, attachment);
       }
     },
@@ -164,6 +167,11 @@ export function useTrixFileUpload(
 
       const formData = new FormData();
       formData.append("file", file);
+      // For the server's upload policy (UploadPolicy kinds)
+      formData.append(
+        "kind",
+        isVoiceClipName(file.name) ? "voice_clip" : "attachment"
+      );
 
       const xhr = new XMLHttpRequest();
 

@@ -161,6 +161,8 @@ async function uploadFile(
 ): Promise<SharedFile> {
   const formData = new FormData();
   formData.append("file", file);
+  // For the server's upload policy (UploadPolicy kinds)
+  formData.append("kind", "share");
   const response = await api.post<SharedFile & { success?: boolean }>(
     `/organizations/${organizationId}/files`,
     formData

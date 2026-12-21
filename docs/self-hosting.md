@@ -35,3 +35,43 @@ To confirm the whole path works, including the browser's permission, the service
 When SMTP is set up ([Email (SMTP)](../DEPLOYMENT.md#email-smtp)), members who missed direct messages or mentions get an email about them, as Slack does: "New messages in Acme: 2 DMs, 1 mention", listing up to 10 of them with the sender, the start of the text and a link to each. Mentions include @name, user groups, @channel/@here and the member's notification keywords. Plain channel messages never send one. Someone gets it only when they have had no Parletto tab open and made no request for `PARLETTO_AWAY_MINUTES` (default 30), only about messages at least that old, and only if no Web Push or app notification reached any of their devices since they left. Outside their notification schedule it waits until the window opens. Each organization sends at most one every `PARLETTO_DIGEST_HOURS` (default 24) per member, and the next one lists only what came after. Without SMTP nothing is sent: `parletto:doctor` reports that mail is off, and Settings → Notifications disables the checkbox below and tells members that email is not configured on this server.
 
 Members turn it off in Settings → Notifications ("Email me about unread DMs and mentions when I'm away", on by default) or with "Stop these emails" in the email's footer, which works without signing in. A background job checks every 15 minutes, so it needs the job runner (`SOLID_QUEUE_IN_PUMA=true` or `bin/jobs`, see [DEPLOYMENT.md](../DEPLOYMENT.md#background-jobs-required)).
+
+## Limit seats, organizations and uploads
+
+**Since the release after v0.1.18.** Parletto never limits how many people join an organization, how many organizations someone creates or what they upload. A server that wants to, for a plan or a quota, plugs in its own rules from an initializer, without editing Parletto's files: for example `config/initializers/policies.rb` in a fork, or a file mounted there with Docker.
+
+```ruby
+Rails.application.config.after_initialize do
+  Rails.configuration.x.membership_policy = SeatPolicy # a class or an instance
+  Rails.configuration.x.upload_policy = QuotaPolicy
+  # Optional: called, or perform_later for a job class, after each membership change
+  Rails.configuration.x.on_membership_change = SeatSyncJob
+end
+
+module SeatPolicy
+  def self.can_add_member?(organization, user = nil) # user is nil when an invitation is sent to a new address
+    return PolicyDecision.allow if organization.users.count < 10
+    PolicyDecision.deny("This organization has 10 people, its limit.")
+  end
+
+  def self.can_create_organization?(user)
+    true # true and false work too; false says "You can't create another organization right now."
+  end
+
+  def self.on_membership_change(organization); end # optional
+end
+
+module QuotaPolicy
+  # kind: :attachment, :voice_clip, :file, :share, :slack_import or :direct_upload
+  def self.can_upload?(organization:, user:, byte_size:, content_type:, kind:)
+    return PolicyDecision.allow if organization.stored_bytes + byte_size <= 20.gigabytes
+    PolicyDecision.deny("This organization has used its 20 GB of files.")
+  end
+end
+```
+
+`can_add_member?` is asked when someone accepts an invitation, joins with an invite link or is added by a Slack or Parletto import, and with no user (or the invitee's existing account) when an owner sends or resends an invitation, so the owner hears of a limit before the invitee does. `can_create_organization?` is asked when anyone creates an organization, after `PARLETTO_SIGNUP`; the first account's setup is always allowed. Bots are not members and are never asked about. `on_membership_change(organization)` runs after a membership is created, removed or changes role, once committed; an error in it is logged and changes nothing. Deleting a whole organization doesn't call it.
+
+`can_upload?` is asked before a file is stored: message attachments and images, voice clips, "Share to Parletto" (also from the Android app), a bot's files and Active Storage's direct upload (`POST /rails/active_storage/direct_uploads`, which needs a signed-in member and is asked with the size and type the client declares). The composer says which kind a file is, so don't rely on it alone. Profile photos, organization icons and custom emoji are not asked about. The Slack import doesn't bring files over, so `:slack_import` isn't asked yet. `organization.stored_bytes` is the total size of the organization's uploaded files; it is one query that sums them each time, so cache it if you ask on every upload.
+
+A refusal shows its reason to the person as an ordinary error, in the browser and the apps. The API answers `403` with `{"success": false, "error": "<reason>", "errors": ["<reason>"], "code": "membership_policy"}` (or `"upload_policy"`), and a bot gets its usual `{"success": false, "errors": ["<reason>"]}`. An import stops at the first person refused, keeping the people added before.

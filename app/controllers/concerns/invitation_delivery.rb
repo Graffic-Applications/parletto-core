@@ -14,6 +14,14 @@ module InvitationDelivery
 
   private
 
+  # A host's MembershipPolicy (a seat cap) refuses before the invitation is
+  # sent or resent, so the owner hears of it, not the invitee
+  # (MembershipPolicy::Denied, see ErrorHandler). The invitee's account, when
+  # they have one, else nil.
+  def check_membership_policy_for_invitation!(organization, email)
+    MembershipPolicy.check_add_member!(organization, User.find_by(email: email.to_s.strip.downcase.presence))
+  end
+
   # Audit log entry for a new invitation, with the role and, for a guest, the
   # channels they will join
   def record_invitation_event(invitation)
