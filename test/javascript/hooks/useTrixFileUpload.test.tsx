@@ -30,13 +30,15 @@ class FakeXHR {
   upload = { addEventListener: () => {} };
   status = 0;
   responseText = "";
+  body: FormData | null = null;
   private listeners: Record<string, () => void> = {};
   addEventListener(type: string, listener: () => void) {
     this.listeners[type] = listener;
   }
   open() {}
   setRequestHeader() {}
-  send() {
+  send(body: FormData) {
+    this.body = body;
     FakeXHR.last = this;
   }
   respond(status: number, body: unknown) {
@@ -256,6 +258,34 @@ describe("useTrixFileUpload removal of pending uploads", () => {
       expect(FakeXHR.last).toBeNull();
       expect(attachment.remove).toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith("video.mp4: File size must be less than 50MB");
+    });
+  });
+
+  describe("a host's upload policy", () => {
+    beforeEach(() => {
+      FakeXHR.last = null;
+      (toast.error as jest.Mock).mockClear();
+    });
+
+    it("says whether the file is a voice clip or an attachment", () => {
+      fire("trix-attachment-add", fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" })));
+      expect(FakeXHR.last!.body!.get("kind")).toBe("attachment");
+
+      const clip = new File(["ogg"], "Voice clip 2026-12-21 at 10.15.42.webm", { type: "audio/webm" });
+      fire("trix-attachment-add", fakeAttachment({}, clip));
+      expect(FakeXHR.last!.body!.get("kind")).toBe("voice_clip");
+    });
+
+    it("shows the policy's reason when it refuses the upload", () => {
+      const attachment = fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" }));
+      fire("trix-attachment-add", attachment);
+      const reason = "Uploading files needs a paid plan.";
+      act(() => {
+        FakeXHR.last!.respond(403, { success: false, error: reason, errors: [reason], code: "upload_policy" });
+      });
+
+      expect(attachment.remove).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(reason);
     });
   });
 

@@ -70,8 +70,8 @@ class SlashCommandsTest < ApplicationSystemTestCase
 
     editor = find("trix-editor")
     editor.click
+    # The bot's commands may load after the keystrokes; the list opens then
     editor.send_keys("/dep")
-    await_bot_command_suggestion(editor)
     within("[role=listbox][aria-label='Command suggestions']") do
       assert_selector "[role=option][aria-selected=true]", text: "/deploy [env]\nDeploy to an environment\nDeploybot"
     end
@@ -85,19 +85,5 @@ class SlashCommandsTest < ApplicationSystemTestCase
     events = bot_request(:Get, "/api/v1/bot/events?after_id=0&commands_after=#{CGI.escape(cursor)}")["events"]
     assert_equal [ [ "command", "deploy", "prod", @channel.id, @user.id ] ],
       events.map { |event| [ event["event"], event["name"], event["text"], event["channel_id"], event.dig("user", "id") ] }
-  end
-
-  private
-
-  # The bot's commands load after the composer (React Query), and the list
-  # only filters again on a change in the editor: "/dep" typed before they
-  # arrive matches nothing and stays closed. Retypes the last letter until
-  # the list offers /deploy (PCORE-676)
-  def await_bot_command_suggestion(editor)
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time * 2
-    until has_selector?("[role=listbox][aria-label='Command suggestions'] [role=option]", text: "/deploy", wait: 1)
-      flunk "The list never offered /deploy" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-      editor.send_keys(:backspace, "p")
-    end
   end
 end
