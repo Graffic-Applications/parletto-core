@@ -51,6 +51,53 @@ module ActiveSupport
       Rails.configuration.x.signup = previous
     end
 
+    # Runs the block with a host's MembershipPolicy / UploadPolicy
+    # (Rails.configuration.x.membership_policy / upload_policy) plugged in.
+    def with_membership_policy(policy, &block)
+      with_config(:membership_policy, policy, &block)
+    end
+
+    def with_upload_policy(policy, &block)
+      with_config(:upload_policy, policy, &block)
+    end
+
+    def with_config(key, value)
+      previous = Rails.configuration.x.public_send(key)
+      Rails.configuration.x.public_send(:"#{key}=", value)
+      yield
+    ensure
+      Rails.configuration.x.public_send(:"#{key}=", previous)
+    end
+
+    # A policy that refuses everything with +reason+, recording what it was asked
+    class DenyingPolicy
+      attr_reader :calls
+
+      def initialize(reason)
+        @reason = reason
+        @calls = []
+      end
+
+      def can_add_member?(organization, user = nil)
+        deny(:can_add_member?, organization, user)
+      end
+
+      def can_create_organization?(user)
+        deny(:can_create_organization?, user)
+      end
+
+      def can_upload?(**args)
+        deny(:can_upload?, args)
+      end
+
+      private
+
+      def deny(*call)
+        @calls << call
+        PolicyDecision.deny(@reason)
+      end
+    end
+
     # Deletes every row, fixtures included, as on a fresh install.
     # The test's transaction rolls it back.
     def empty_database

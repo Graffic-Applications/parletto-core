@@ -52,9 +52,11 @@ class OrganizationInvitation < ApplicationRecord
     expires_at < Time.current
   end
 
+  # Raises MembershipPolicy::Denied when the organization can't take them
   def accept!(user)
     return false if accepted? || expired?
 
+    MembershipPolicy.check_add_member!(organization, user)
     transaction do
       # Create organization membership. A guest gets no default channels
       # (see OrganizationMembership) and joins exactly the chosen ones.
