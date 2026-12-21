@@ -10,7 +10,9 @@
 // A push carries JSON: { title, body, tag, url }. The tag replaces an earlier
 // notification with the same tag (one per channel or thread, and one per
 // mention, as WebPushJob#payload_for sets it); url is a path in
-// Parletto to open on click.
+// Parletto to open on click. A message's push also has the ids its
+// "Mark as read" action needs: organization_id, channel_id, message_id and,
+// for a thread reply, thread_root_id.
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -28,20 +30,27 @@ self.addEventListener("push", (event) => {
     data = { body: event.data.text() };
   }
 
+  const ids = actionIds(data);
   event.waitUntil(
     self.registration.showNotification(data.title || "Parletto", {
       body: data.body || "",
       tag: data.tag || undefined,
       icon: "/android-chrome-192x192.png",
       badge: "/android-chrome-192x192.png",
-      data: { url: sameOriginUrl(data.url) },
+      data: { url: sameOriginUrl(data.url), ...ids },
+      actions: ids ? [{ action: MARK_READ_ACTION, title: "Mark as read" }] : [],
     })
   );
 });
 
-// Focus a Parletto tab already on that URL, or open one
+// Focus a Parletto tab already on that URL, or open one. "Mark as read"
+// opens nothing.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === MARK_READ_ACTION) {
+    event.waitUntil(markRead(event.notification));
+    return;
+  }
   const url = (event.notification.data && event.notification.data.url) || sameOriginUrl("/");
 
   event.waitUntil(
@@ -62,6 +71,75 @@ function sameOriginUrl(url) {
     // fall through
   }
   return new URL("/", self.location.origin).href;
+}
+
+// "Mark as read" on a message's notification (PCORE-696), as on the Android
+// app (PCORE-693, docs/mobile.md): the same endpoints, with the same auth.
+// The session cookie goes along (same origin), and the CSRF token comes from
+// GET /api/v1/csrf_token, as the page's meta tag would give it: no endpoint
+// skips the CSRF check. A thread reply's push reads its thread
+// (messages/:root/mark_read); any other push moves the channel's read point
+// up to its message (channels/:id/mark_read), never back. The server then
+// closes this notification on every other device too (notifications_read).
+// The notification goes at once and comes back, silently, if the request
+// fails, so the action can be tried again or the message opened.
+const MARK_READ_ACTION = "mark-read";
+
+// The ids a push carries for its actions (WebPushJob#action_ids), or null
+// when it lacks them, as one from an older server does
+function actionIds(data) {
+  const id = (value) => (Number.isInteger(value) && value > 0 ? value : undefined);
+  const ids = {
+    organization_id: id(data.organization_id),
+    channel_id: id(data.channel_id),
+    message_id: id(data.message_id),
+    thread_root_id: id(data.thread_root_id),
+  };
+  if (!ids.organization_id || !ids.channel_id || !ids.message_id) return null;
+  if (!ids.thread_root_id) delete ids.thread_root_id;
+  return ids;
+}
+
+async function markRead(notification) {
+  const data = notification.data || {};
+  const ids = actionIds(data);
+  if (!ids) return;
+  try {
+    const tokenResponse = await fetch("/api/v1/csrf_token", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (!tokenResponse.ok) throw new Error(`csrf_token ${tokenResponse.status}`);
+    const { token } = await tokenResponse.json();
+
+    const channelPath = `/api/v1/channels/${ids.channel_id}`;
+    const path = ids.thread_root_id
+      ? `${channelPath}/messages/${ids.thread_root_id}/mark_read`
+      : `${channelPath}/mark_read`;
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-CSRF-Token": token,
+        "X-Parletto-Organization-Id": String(ids.organization_id),
+      },
+      body: ids.thread_root_id ? "{}" : JSON.stringify({ message_id: ids.message_id }),
+    });
+    if (!response.ok) throw new Error(`mark_read ${response.status}`);
+  } catch (_error) {
+    // Signed out, offline or a server error: show it again, without a sound
+    await self.registration.showNotification(notification.title, {
+      body: notification.body,
+      tag: notification.tag || undefined,
+      icon: notification.icon,
+      badge: notification.badge,
+      data: data,
+      actions: [{ action: MARK_READ_ACTION, title: "Mark as read" }],
+      silent: true,
+    });
+  }
 }
 
 // "Share to Parletto" (PCORE-688): the system share sheet POSTs the shared
