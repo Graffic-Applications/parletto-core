@@ -206,10 +206,24 @@ class OrganizationImport
     owner = exported_role == "owner"
     # A guest stays a guest, so the import never opens every channel to them
     role = exported_role == "guest" ? "guest" : (owner && @keep_owners ? "owner" : "member")
-    membership = @organization.organization_memberships.find_or_create_by!(user: user) { |m| m.role = role }
+    membership = @organization.organization_memberships.find_by(user: user)
+    membership ||= begin
+      check_membership_policy(user)
+      @organization.organization_memberships.create!(user: user, role: role)
+    end
     return unless owner
 
     (membership.owner? ? @owners_kept : @owners_demoted) << user
+  end
+
+  # A host's MembershipPolicy (a seat cap) stops the import at the first
+  # person it refuses; the people added before stay
+  def check_membership_policy(user)
+    decision = MembershipPolicy.can_add_member?(@organization, user)
+    return if decision.allowed?
+
+    raise Error, "The import stopped adding #{user.email} to the organization: #{decision.reason} " \
+                 "The people added before are kept; run it again once the organization can take more."
   end
 
   def user_for(export_id)

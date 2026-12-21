@@ -10,6 +10,7 @@ module ErrorHandler
     rescue_from ActiveRecord::RecordInvalid, with: :handle_record_invalid
     rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
     rescue_from ActionController::InvalidAuthenticityToken, with: :handle_invalid_authenticity_token
+    rescue_from MembershipPolicy::Denied, UploadPolicy::Denied, with: :handle_policy_denied
   end
 
   # Helper method to render consistent JSON error responses
@@ -123,6 +124,27 @@ module ErrorHandler
         redirect_to login_path
       end
       format.any { head :unprocessable_entity }
+    end
+  end
+
+  # A host's MembershipPolicy or UploadPolicy said no: its reason is the
+  # message, as a 403. "errors" carries it too, which every client
+  # already shows; "code" tells the two policies apart.
+  def handle_policy_denied(exception)
+    respond_to do |format|
+      format.json do
+        render json: {
+          success: false,
+          error: exception.message,
+          errors: [ exception.message ],
+          code: exception.code
+        }, status: :forbidden
+      end
+      format.html do
+        flash[:danger] = exception.message
+        redirect_back(fallback_location: error_fallback_location)
+      end
+      format.any { render plain: exception.message, status: :forbidden }
     end
   end
 

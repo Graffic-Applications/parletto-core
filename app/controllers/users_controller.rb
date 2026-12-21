@@ -32,18 +32,25 @@ class UsersController < ApplicationController
       # Accept the invitation the token is for, when it was sent to this email,
       # or join through the shareable invite link
       invitation = SignupPolicy.invitation_for(@invitation_token, @user.email)
-      redirect_url = if invitation&.accept!(@user)
-        channels_path
-      elsif join_link&.join!(@user)
-        remember_current_organization(join_link.organization)
-        organization_organization_root_path(join_link.organization)
-      else
+      message = "Welcome to Parletto, #{@user.name}!"
+      redirect_url = begin
+        if invitation&.accept!(@user)
+          channels_path
+        elsif join_link&.join!(@user)
+          remember_current_organization(join_link.organization)
+          organization_organization_root_path(join_link.organization)
+        else
+          onboarding_organizations_path
+        end
+      rescue MembershipPolicy::Denied => e
+        # The account stays; the organization's limit is said on the onboarding page
+        message = "Welcome to Parletto, #{@user.name}! #{e.message}"
         onboarding_organizations_path
       end
 
       respond_to do |format|
         format.html do
-          flash[:success] = "Welcome to Parletto, #{@user.name}!"
+          flash[:success] = message
           redirect_to redirect_url
         end
         format.json do
@@ -51,7 +58,7 @@ class UsersController < ApplicationController
             success: true,
             user: signed_up_user_json,
             redirect_url: redirect_url,
-            message: "Welcome to Parletto, #{@user.name}!"
+            message: message
           }
         end
       end

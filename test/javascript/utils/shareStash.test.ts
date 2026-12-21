@@ -89,6 +89,8 @@ describe("uploadShareStash", () => {
     const file = (body as FormData).get("file") as File;
     expect(file.name).toBe("beach.png");
     expect(file.type).toBe("image/png");
+    // For the server's upload policy
+    expect((body as FormData).get("kind")).toBe("share");
 
     expect(items).toEqual({
       organization_id: 7,
