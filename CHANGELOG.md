@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Policy hooks for servers that limit seats, organizations or uploads: `Rails.configuration.x.membership_policy` (`can_add_member?`, `can_create_organization?`, `on_membership_change`) and `Rails.configuration.x.upload_policy` (`can_upload?` with the organization, user, size, content type and kind), plus `Organization#stored_bytes`. By default everything is allowed, as before. Every way of joining an organization (invitation, invite link, Slack and Parletto imports) and of creating one asks the membership policy, as does sending an invitation; every upload (attachments and images, voice clips, Share to Parletto, bots' files, Active Storage direct uploads) asks the upload policy, while profile photos, icons and custom emoji don't. A refusal shows the policy's reason as a normal error, and the API answers 403 with `code` `membership_policy` or `upload_policy`. Active Storage's direct upload route, which the app doesn't use, now needs a signed-in member and has the 50 MB limit. See [docs/self-hosting.md](docs/self-hosting.md#limit-seats-organizations-and-uploads). No migration. (PCORE-702, PCORE-703)
+
 ### Security
 
 - Updated the `action_text-trix` gem to 2.1.21 (GHSA-3p5x-v65h-jx8c, GHSA-9hhj-54w9-5589, GHSA-9r93-g3mq-3hqw, GHSA-gvfx-pgvh-w672, GHSA-jx3j-h6w8-gwh2, GHSA-pwv5-32x7-7276) and the `crass` gem, used by the HTML sanitizer, to 1.0.10 (GHSA-cpc4-vxpc-8mf7, GHSA-r354-rvfx-wqvc). No migration. (PCORE-704)

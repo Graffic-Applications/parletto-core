@@ -13,7 +13,12 @@ class FilesController < ApplicationController
     render html: "", layout: "react"
   end
 
+  # Where the composer says a file comes from, for the host's UploadPolicy
+  UPLOAD_KINDS = %w[attachment voice_clip file share].freeze
+
   # POST /organizations/:organization_id/files
+  # kind: attachment (the default), voice_clip, file or share. A host's
+  # UploadPolicy refusing is a 403 with its reason (ErrorHandler).
   def create
     file = params[:file]
 
@@ -26,7 +31,8 @@ class FilesController < ApplicationController
       return render_error(errors: OrganizationFileUpload.too_large_error, status: :unprocessable_entity)
     end
 
-    blob = OrganizationFileUpload.call(file: file, organization: @organization, user: current_user)
+    kind = UPLOAD_KINDS.include?(params[:kind]) ? params[:kind].to_sym : :attachment
+    blob = OrganizationFileUpload.call(file: file, organization: @organization, user: current_user, kind: kind)
 
     # Generate CDN URL for the file
     url = PresignedUrlService.generate_for_blob(blob: blob, wait_for_upload: true)
@@ -45,6 +51,8 @@ class FilesController < ApplicationController
       content_type: blob.content_type,
       byte_size: blob.byte_size
     }, status: :created
+  rescue UploadPolicy::Denied
+    raise
   rescue StandardError => e
     Rails.logger.error "File upload failed: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")

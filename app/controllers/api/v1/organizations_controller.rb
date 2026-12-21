@@ -136,6 +136,7 @@ module Api
 
         invitation = @organization.organization_invitations.build(invitation_params)
         invitation.invited_by = current_user
+        check_membership_policy_for_invitation!(@organization, invitation.email)
 
         if invitation.save
           record_invitation_event(invitation)
@@ -199,6 +200,7 @@ module Api
         end
 
         invitation = @organization.organization_invitations.find(params[:invitation_id])
+        check_membership_policy_for_invitation!(@organization, invitation.email) unless invitation.accepted?
 
         if invitation.resend!
           email_sent = deliver_invitation(invitation)

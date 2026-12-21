@@ -3,7 +3,8 @@ require "digest"
 # Stores a file a message will embed, at organizations/{organization_id}/files/{random_id}.
 # The composer's upload (FilesController#create) and a bot's message with
 # files both come through here, so they share the key, the size
-# limit and the storage.
+# limit and the storage, and both ask the host's UploadPolicy first (+kind+,
+# see UploadPolicy::KINDS).
 class OrganizationFileUpload
   class TooLarge < StandardError; end
 
@@ -17,9 +18,13 @@ class OrganizationFileUpload
     "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB"
   end
 
+  # Raises UploadPolicy::Denied, before anything is stored, when the policy says no
   # @return [ActiveStorage::Blob]
-  def self.call(file:, organization:, user:)
+  def self.call(file:, organization:, user:, kind: :attachment)
     raise TooLarge, too_large_error if too_large?(file)
+
+    UploadPolicy.check!(organization: organization, user: user, byte_size: file.size,
+      content_type: file.content_type, kind: kind)
 
     # This key is stored in the database. When uploading to R2, we strip the
     # "organizations/" prefix because the Worker expects keys without it.

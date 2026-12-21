@@ -75,6 +75,18 @@ class Organization < ApplicationRecord
     @guest_user_ids ||= organization_memberships.guests.pluck(:user_id).to_set
   end
 
+  # Bytes of the files uploaded to this organization, for an UploadPolicy
+  # (PCORE-703): message attachments, images and voice clips, Files page and
+  # shared files, bots' files, pending uploads not yet in a message
+  # included, all stored by OrganizationFileUpload under
+  # organizations/{id}/files/. Profile photos, the icon, custom emoji and
+  # link preview images are elsewhere and not counted. One SUM over
+  # active_storage_blobs with a LIKE on the key, which no index serves, so
+  # a policy that asks on every upload may want to cache it.
+  def stored_bytes
+    ActiveStorage::Blob.where("key LIKE ?", "organizations/#{id}/files/%").sum(:byte_size)
+  end
+
   def pending_invitations
     organization_invitations.where(accepted_at: nil).where("expires_at > ?", Time.current)
   end
