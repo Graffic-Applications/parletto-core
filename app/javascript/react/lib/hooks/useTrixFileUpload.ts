@@ -109,6 +109,23 @@ function startLineAfterUpload(
   }, 0);
 }
 
+/**
+ * Trix previews a new image from its file (a blob: URL) and, once the upload
+ * sets its url, from the server; that second preload revokes the blob. When
+ * the file's preload finished last, the preview went back to the revoked blob
+ * and showed a broken image (PCORE-706). Once uploaded, a preview from the
+ * file is ignored.
+ */
+function keepUploadedPreview(attachment: TrixAttachment): void {
+  const trixAttachment = attachment.attachment ?? attachment;
+  const setPreviewURL = trixAttachment.setPreviewURL;
+  if (!setPreviewURL) return;
+  trixAttachment.setPreviewURL = function (url: string) {
+    if (url?.startsWith("blob:")) return;
+    return setPreviewURL.call(this, url);
+  };
+}
+
 export function useTrixFileUpload(
   options: UseTrixFileUploadOptions
 ): UseTrixFileUploadState {
@@ -207,6 +224,7 @@ export function useTrixFileUpload(
 
                 const uploads = ownUploadsRef.current!;
                 uploads.add(String(response.blob_id));
+                keepUploadedPreview(attachment);
                 attachment.setAttributes(attributes);
                 if (removedWhileUploadingRef.current.has(attachment)) {
                   removedWhileUploadingRef.current.delete(attachment);
