@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.18` or `Parletto v0.1.18+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.19` or `Parletto v0.1.19+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. This is the only update check in Parletto: one anonymous request to the GitHub API with a 3-second timeout, made only when you run the doctor, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 
 ## Releases, `latest` and `main`
@@ -488,3 +488,29 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Android apps you build yourself:** Reply and Mark as read on message notifications need a new build of the Android app (the shell adds `NotificationActions.java`, `NotificationActionReceiver.java` and `ParlettoMessagingService.java`; see [mobile/README.md](mobile/README.md)). An older build keeps the plain notifications it had: it doesn't tell the server it can show the actions, so the server keeps sending it the same notifications as before.
 
 Nothing else changes: no new settings in `.env`, and the iOS app needs no new build.
+
+### v0.1.18 → v0.1.19
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.18 needs no restore. This also applies to an upgrade to `main` from v0.1.18. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.19 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.19
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Security updates:** the `rubyzip` gem moves to 3.9.0 ([GHSA-fmhr-2h97-2qjq](https://github.com/advisories/GHSA-fmhr-2h97-2qjq): reading a zip entry ignored `validate_entry_sizes`, so an entry's declared size did not bound memory). The Slack import was not exposed, since it counts the bytes it reads against its own limit, but the gem is updated anyway. The `action_text-trix` gem moves to 2.1.21 and `crass`, used by the HTML sanitizer, to 1.0.10, for the advisories listed in [CHANGELOG.md](CHANGELOG.md#0119---2026-12-22). These are reasons to upgrade soon.
+- **Policy hooks for limits:** `Rails.configuration.x.membership_policy`, `Rails.configuration.x.upload_policy` and `Organization#stored_bytes` let a server limit seats, organizations or uploads (see [docs/self-hosting.md](docs/self-hosting.md#limit-seats-organizations-and-uploads)). By default everything is allowed, as before, so there is nothing to configure.
+- **Mark as read in browser notifications:** Web Push notifications for messages in the browser and the installed web app gain a Mark as read action. No new build of any app is needed; a notification already showing before the upgrade has no action.
+
+Nothing else changes: no new settings in `.env`, and the Android and iOS apps need no new build.

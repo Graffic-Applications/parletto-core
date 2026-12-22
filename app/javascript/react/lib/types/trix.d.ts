@@ -10,6 +10,9 @@ export interface TrixAttachment {
   setUploadProgress?(progress: number): void;
   /** True while a file attachment has no url/href yet (upload in flight). */
   isPending?(): boolean;
+  /** The Trix attachment behind the editor's managed attachment. */
+  attachment?: TrixAttachment;
+  setPreviewURL?(url: string): void;
 }
 
 export interface TrixGlobal {
