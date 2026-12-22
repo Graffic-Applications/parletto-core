@@ -5,17 +5,29 @@ import {
   AtSign,
   ChartColumn,
   Cog,
+  CreditCard,
   Flag,
   Hash,
   HeartPulse,
   History,
+  Link as LinkIcon,
   LogOut,
+  Shield,
   Smile,
   Users,
   Webhook,
 } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { createBackButtonConfig } from "../../lib/utils/backButtonConfig";
+import { inNativeShell } from "../../lib/utils/nativeShell";
+
+// The icons a host's settings link may name; anything else shows "settings"
+const SETTINGS_LINK_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  "credit-card": CreditCard,
+  settings: Cog,
+  link: LinkIcon,
+  shield: Shield,
+};
 
 interface OrganizationSettingsLayoutProps {
   children: ReactNode;
@@ -30,6 +42,8 @@ export const OrganizationSettingsLayout: React.FC<
   const { currentOrganization } = useOrganization();
   const isOwner = currentOrganization?.user_role === "owner";
   const isServerAdmin = currentOrganization?.server_admin === true;
+  // The server sends only the links for this member's role
+  const settingsLinks = currentOrganization?.settings_links;
 
   const detailsPath = `/organizations/${organizationId}/settings/details`;
   const membersPath = `/organizations/${organizationId}/settings/members`;
@@ -144,6 +158,18 @@ export const OrganizationSettingsLayout: React.FC<
             },
           ]
         : []),
+      // A host's own pages, after core's and before Membership; pages that
+      // can't work in the iOS and Android apps (e.g. payments) are web only
+      ...(settingsLinks ?? [])
+        .filter((link) => !(link.web_only && inNativeShell()))
+        .map((link) => ({
+          icon: SETTINGS_LINK_ICONS[link.icon ?? ""] ?? Cog,
+          label: link.label,
+          to: link.path,
+          // Served outside this app
+          reloadDocument: true,
+          isActive: (pathname: string) => pathname.startsWith(link.path),
+        })),
       {
         icon: LogOut,
         label: "Membership",
@@ -182,6 +208,7 @@ export const OrganizationSettingsLayout: React.FC<
     organizationId,
     isOwner,
     isServerAdmin,
+    settingsLinks,
     detailsPath,
     membersPath,
     groupsPath,
