@@ -78,7 +78,7 @@ A refusal shows its reason to the person as an ordinary error, in the browser an
 
 ## Add links to organization settings
 
-**Since the release after v0.1.18.** A server can list its own pages in the organization settings sidebar, for example a billing page for owners. There are none by default. Set them in an initializer:
+**Since v0.1.20.** A server can list its own pages in the organization settings sidebar, for example a billing page for owners. There are none by default. Set them in an initializer:
 
 ```ruby
 Rails.configuration.x.organization_settings_links = [
