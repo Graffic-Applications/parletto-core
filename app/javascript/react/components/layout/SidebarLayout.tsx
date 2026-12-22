@@ -26,6 +26,8 @@ export interface SidebarNavItem {
   // Opened by a right click or a long press on the row, e.g. "Mark as read".
   // Without items the row keeps the browser's own menu.
   menuItems?: SidebarRowMenuItem[];
+  // A full page load, for a page served outside this app (a host's own page)
+  reloadDocument?: boolean;
 }
 
 export interface SidebarSection {
@@ -353,6 +355,7 @@ function SidebarRow({
       <Link
         ref={linkRef}
         to={item.to}
+        reloadDocument={item.reloadDocument}
         data-sidebar-row
         aria-current={isActive ? "page" : undefined}
         className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${

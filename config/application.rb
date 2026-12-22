@@ -34,6 +34,27 @@ module ChatApp
     require_relative "../lib/middleware/unchanged_session_cookie_store"
     config.session_store UnchangedSessionCookieStore, key: "_chat_app_session"
 
+    # Extra links a host adds to the organization settings sidebar, set in an
+    # initializer (none by default; see docs/self-hosting.md "Add links to
+    # organization settings"). Checked once every initializer has run.
+    config.after_initialize do
+      links = Rails.configuration.x.organization_settings_links.presence || []
+      problem = if !links.is_a?(Array)
+        "must be a list of links"
+      else
+        links.each_with_index.filter_map do |link, index|
+          link = link.to_h.symbolize_keys if link.respond_to?(:to_h)
+          unless link.is_a?(Hash) && link[:label].is_a?(String) && link[:label].present? &&
+              link[:path].is_a?(String) && link[:path].start_with?("/")
+            "entry #{index} needs a label and a path starting with \"/\", got #{link.inspect}"
+          end
+        end.first
+      end
+      if problem
+        abort "config.x.organization_settings_links #{problem}. Fix the initializer and restart."
+      end
+    end
+
     # Who may sign up: open (default) or invite_only. See app/models/signup_policy.rb.
     # A bad value exits with one line and no backtrace, so it is the last thing
     # in `docker compose logs` while the container restarts.

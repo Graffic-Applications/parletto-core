@@ -388,9 +388,31 @@ module Api
           link_previews_enabled: organization.link_previews_enabled,
           # Settings → Server health, see ServerAdmin
           server_admin: ServerAdmin.allowed?(current_user, organization),
+          # A host's extra settings links, only those for this role
+          settings_links: settings_links_json(organization, membership&.role),
           created_at: organization.created_at.iso8601,
           updated_at: organization.updated_at.iso8601
         }
+      end
+
+      # Rails.configuration.x.organization_settings_links, checked at boot in
+      # config/application.rb. A link without roles is for every member.
+      def settings_links_json(organization, role)
+        return [] unless role
+
+        links = Rails.configuration.x.organization_settings_links.presence || []
+        links.filter_map do |link|
+          link = link.to_h.symbolize_keys
+          roles = link[:roles]
+          next if roles.present? && Array(roles).map(&:to_s).exclude?(role.to_s)
+
+          {
+            label: link[:label],
+            path: link[:path].gsub(/:id\b/, organization.id.to_s),
+            icon: link[:icon]&.to_s,
+            web_only: link[:web_only] == true
+          }
+        end
       end
 
       # +membership+ is the user's in the organization, looked up for all

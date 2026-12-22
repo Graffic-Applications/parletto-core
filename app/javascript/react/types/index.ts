@@ -85,8 +85,21 @@ export interface Organization {
   // Sees Settings → Server health: the owner of the server's only
   // organization, or listed in PARLETTO_SERVER_ADMINS
   server_admin?: boolean;
+  // A host's extra links in the settings sidebar, only those for the
+  // user's role (Rails.configuration.x.organization_settings_links)
+  settings_links?: OrganizationSettingsLink[];
   created_at: string;
   updated_at: string;
+}
+
+export interface OrganizationSettingsLink {
+  label: string;
+  // The organization id already filled in
+  path: string;
+  // credit-card, settings, link or shield; anything else shows settings
+  icon?: string | null;
+  // Hidden in the iOS and Android apps
+  web_only: boolean;
 }
 
 export interface Channel {
