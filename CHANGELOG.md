@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- An image attached in the composer sometimes showed as broken once its upload finished, most often on a fast connection. The preview from the local file could land after the one from the server, which had already released the local file. The preview now always ends on the uploaded image. Main and thread composers alike. No migration. (PCORE-706)
+
 ## [0.1.19] - 2026-12-22
 
 Security updates for the `rubyzip`, `action_text-trix` and `crass` gems, a Mark as read action on browser and installed-app notifications, policy hooks for servers that limit seats, organizations or uploads, and fixes for the organization switcher, the "/" command list, Gboard after attaching a file and the Send later icon. Upgrading from v0.1.18 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0118--v0119).
@@ -32,7 +36,6 @@ Security updates for the `rubyzip`, `action_text-trix` and `crass` gems, a Mark 
 - The "/" command list now opens for a command typed right after a channel opens. A bot's commands and /topic load with the channel, and a name typed before they arrived (such as "/dep" for a bot's /deploy) left the list closed until the next keystroke. The list now filters again when they arrive, as long as the composer still has focus. No migration. (PCORE-687)
 - On Android, Gboard kept suggesting words, autocorrecting and capitalising in the composer only until an image or file was attached. Two causes. The composer's remove (x) buttons were added to the editor after the editor had drawn its content, so it never matched what the editor expected. With an attachment in the message, every keystroke redrew the whole message, including the word being typed, and that reset the keyboard. The buttons are now drawn with the content, so typing leaves it alone, on every device. Second, the editor keeps an invisible character right after each attachment, so a word typed next to one started with it and Gboard stopped suggesting. On phones and tablets the caret now starts a new line after an attached file, so the text you type next starts a new line (capitalised, with suggestions). With a mouse the caret stays right after the file. Picking a photo from the attach menu also puts the focus back in the composer. Main and thread composers alike. No migration. (PCORE-701)
 - The composer's Send later button and the send button no longer look the same. On a phone, once a send time was set, both showed a clock side by side. Send later now shows the send arrow with a small clock in its corner, and the send button always keeps the plain send arrow. While a time is set, its label still reads "Schedule". The labels and tooltips are unchanged. No migration. (PCORE-700)
-- An image attached in the composer sometimes showed as broken once its upload finished, most often on a fast connection. The preview from the local file could land after the one from the server, which had already released the local file. The preview now always ends on the uploaded image. Main and thread composers alike. No migration. (PCORE-706)
 
 ## [0.1.18] - 2026-12-17
 
