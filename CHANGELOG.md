@@ -8,10 +8,18 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-22
+
+Security updates for the `rubyzip`, `action_text-trix` and `crass` gems, a Mark as read action on browser and installed-app notifications, policy hooks for servers that limit seats, organizations or uploads, and fixes for the organization switcher, the "/" command list, Gboard after attaching a file and the Send later icon. Upgrading from v0.1.18 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0118--v0119).
+
 ### Added
 
 - Policy hooks for servers that limit seats, organizations or uploads: `Rails.configuration.x.membership_policy` (`can_add_member?`, `can_create_organization?`, `on_membership_change`) and `Rails.configuration.x.upload_policy` (`can_upload?` with the organization, user, size, content type and kind), plus `Organization#stored_bytes`. By default everything is allowed, as before. Every way of joining an organization (invitation, invite link, Slack and Parletto imports) and of creating one asks the membership policy, as does sending an invitation; every upload (attachments and images, voice clips, Share to Parletto, bots' files, Active Storage direct uploads) asks the upload policy, while profile photos, icons and custom emoji don't. A refusal shows the policy's reason as a normal error, and the API answers 403 with `code` `membership_policy` or `upload_policy`. Active Storage's direct upload route, which the app doesn't use, now needs a signed-in member and has the 50 MB limit. See [docs/self-hosting.md](docs/self-hosting.md#limit-seats-organizations-and-uploads). No migration. (PCORE-702, PCORE-703)
 - Mark as read on browser and installed-app (PWA) notifications for messages, like the Android app's. A Web Push notification for a channel message, a DM, a thread reply or a mention now has a "Mark as read" action. Clicking it reads the channel up to that message (or the thread) without opening Parletto; the notification closes, and the badge and the notifications on your other devices clear too. It uses the browser's own session and the usual CSRF check (`GET /api/v1/csrf_token`, then `POST /api/v1/channels/:id/mark_read` or `…/messages/:root/mark_read`), so it needs no new endpoint. If it can't (signed out, offline), the notification comes back silently. Reply is not offered, since most browsers can't type into a notification. A notification already showing before the update has no action. No migration. (PCORE-696)
+
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.18, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Security
 
@@ -741,7 +749,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...HEAD
+[0.1.19]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.15...v0.1.16
