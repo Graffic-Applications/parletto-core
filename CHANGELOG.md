@@ -20,6 +20,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - An image attached in the composer sometimes showed as broken once its upload finished, most often on a fast connection. The preview from the local file could land after the one from the server, which had already released the local file. The preview now always ends on the uploaded image. Main and thread composers alike. No migration. (PCORE-706)
 
+### Changed
+
+- Updated JavaScript and Ruby dependencies (patch and minor versions): `@radix-ui/react-dialog`, `@radix-ui/react-slot`, `@tanstack/react-query`, `lucide-react`, `react-router-dom` and `vite`; `thruster`, `aws-sdk-s3`, `aws-sdk-core` and `debug`. No migration. (PCORE-713)
+
 ## [0.1.19] - 2026-12-22
 
 Security updates for the `rubyzip`, `action_text-trix` and `crass` gems, a Mark as read action on browser and installed-app notifications, policy hooks for servers that limit seats, organizations or uploads, and fixes for the organization switcher, the "/" command list, Gboard after attaching a file and the Send later icon. Upgrading from v0.1.18 runs no migrations and needs no configuration changes, and the Android and iOS apps need no new build. See [UPGRADING.md](UPGRADING.md#v0118--v0119).
