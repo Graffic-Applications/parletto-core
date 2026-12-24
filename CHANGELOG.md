@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Security
+
+- Updated the `bootsnap` and `rdoc` gems for GHSA-g89x-j74c-fw84 and GHSA-r7hm-9qmr-qfh4 reported by bundler-audit. No migration. (PCORE-712)
+
 ### Added
 
 - Links to a server's own pages in the organization settings sidebar: `Rails.configuration.x.organization_settings_links`, a list of links with a label, a path (`:id` becomes the organization's id), the roles that see each one, an icon and a `web_only` flag that hides it in the iOS and Android apps. The organization JSON (`settings_links`) carries only the links for the member's role. None by default, so the sidebar is unchanged. See [docs/self-hosting.md](docs/self-hosting.md#add-links-to-organization-settings). No migration. (PCORE-710)
