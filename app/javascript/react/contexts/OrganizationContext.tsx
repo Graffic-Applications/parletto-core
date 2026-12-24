@@ -38,8 +38,19 @@ export const OrganizationProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const location = useLocation();
   const { user } = useAuth();
-  const [organizations, setOrganizations] = useState<Organization[]>([]);
-  const [loading, setLoading] = useState(true);
+  // What this device knew last time draws the very first render. Read only
+  // in the effect below, the first commit showed Layout's "Loading..." until
+  // the effect ran (PCORE-713).
+  const [launchOrganizations] = useState(() => {
+    const cached = user ? readCachedOrganizations(user.id) : null;
+    return cached && cached.organizations.length > 0
+      ? cached.organizations
+      : null;
+  });
+  const [organizations, setOrganizations] = useState<Organization[]>(
+    launchOrganizations ?? []
+  );
+  const [loading, setLoading] = useState(launchOrganizations === null);
   const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   // Only the latest request's answer is kept: a push and a return to the
   // foreground can overlap, and an older answer may arrive last
