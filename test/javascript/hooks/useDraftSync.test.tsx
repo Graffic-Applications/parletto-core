@@ -173,6 +173,73 @@ describe("useDraftSync", () => {
     expect(readStored(CHANNEL_KEY)).toMatchObject({ html: "<div>Mine</div>", synced: false });
   });
 
+  // PCORE-716: a save still on its way when the message was sent came back
+  // as a push after the draft was removed here, and put the sent text back
+  // in the composer
+  describe("after this device removed a draft", () => {
+    const savedAt = "2026-10-28T12:05:00.000Z";
+    const removedAt = "2026-10-28T12:05:01.000Z";
+    let finishSave: () => void;
+
+    beforeEach(async () => {
+      mockSave.mockImplementation((_where, body: string) =>
+        new Promise((resolve) => {
+          finishSave = () =>
+            resolve({ success: true, draft: serverDraft({ body, updated_at: savedAt }) });
+        })
+      );
+      mockDiscard.mockResolvedValue({ success: true, removed_at: removedAt });
+      await mount();
+      // Saved as the send button was tapped, then sent: the draft goes
+      act(() => writeDraft(CHANNEL_KEY, "<div>Sent</div>", 7));
+      act(() => discardDraft(CHANNEL_KEY));
+    });
+
+    it("ignores the push of a save from before, on its way or not", async () => {
+      push(serverDraft({ body: "<div>Sent</div>", updated_at: savedAt }));
+      expect(readStored(CHANNEL_KEY)).toBeNull();
+
+      act(() => finishSave());
+      await flush();
+      expect(mockDiscard).toHaveBeenCalledWith({ channelId: 7, parentMessageId: null });
+
+      // The cable can be slower than the requests
+      push(serverDraft({ body: "<div>Sent</div>", updated_at: savedAt }));
+      expect(readStored(CHANNEL_KEY)).toBeNull();
+    });
+
+    it("ignores it in a merge, but takes a newer draft from another device", async () => {
+      act(() => finishSave());
+      await flush();
+
+      mockList.mockResolvedValue({
+        success: true,
+        drafts: [serverDraft({ body: "<div>Sent</div>", updated_at: savedAt })],
+      });
+      act(() => mockHandlers[mockHandlers.length - 1]({ type: "reconnected" }));
+      await flush();
+      expect(readStored(CHANNEL_KEY)).toBeNull();
+
+      push(serverDraft({ body: "<div>Typed later</div>", updated_at: "2026-10-28T12:06:00.000Z" }));
+      expect(readStored(CHANNEL_KEY)).toMatchObject({ html: "<div>Typed later</div>", synced: true });
+    });
+
+    it("forgets the removal once a draft is typed here again", async () => {
+      act(() => finishSave());
+      await flush();
+
+      act(() => writeDraft(CHANNEL_KEY, "<div>Next one</div>", 7));
+      await flush();
+      act(() => finishSave());
+      await flush();
+      expect(readStored(CHANNEL_KEY)).toMatchObject({ html: "<div>Next one</div>", synced: true });
+
+      // From before the removal, yet taken now: the removal is over
+      push(serverDraft({ body: "<div>From my phone</div>", updated_at: savedAt }));
+      expect(readStored(CHANNEL_KEY)).toMatchObject({ html: "<div>From my phone</div>" });
+    });
+  });
+
   it("ignores sign-out clearing this device's drafts", async () => {
     await mount();
     act(() => writeDraft(CHANNEL_KEY, "<div>Hi</div>", 7));

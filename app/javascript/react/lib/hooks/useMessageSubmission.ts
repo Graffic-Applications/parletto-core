@@ -93,19 +93,14 @@ export function useMessageSubmission({
     [formRef]
   );
 
-  // Set while waiting for the editor to sync, so a second Enter in the same
-  // frame doesn't send the message twice
-  const syncingRef = useRef(false);
+  // Set from the first Enter or tap until the send has finished: waiting for
+  // the editor to sync, a slash command, and the request itself. A second
+  // Enter or tap meanwhile is ignored, so a message can't go twice
+  // (PCORE-716).
+  const busyRef = useRef(false);
 
-  const submitForm = useCallback(async (overrides?: SubmitOverrides) => {
-    if (!enabled || !formRef.current || syncingRef.current) return;
-
-    syncingRef.current = true;
-    try {
-      await waitForEditorSync();
-    } finally {
-      syncingRef.current = false;
-    }
+  const send = useCallback(async (overrides?: SubmitOverrides) => {
+    await waitForEditorSync();
 
     const form = formRef.current;
     if (!form) return;
@@ -136,17 +131,11 @@ export function useMessageSubmission({
     // Slash commands apply to sending now, not to "Send later"
     let content = trimmedHtml;
     if (intercept && !overrides?.onSubmit) {
-      // A command may wait on the API; a second Enter meanwhile is ignored
-      syncingRef.current = true;
-      let outcome: InterceptResult;
-      try {
-        outcome = await intercept({
-          html: trimmedHtml,
-          text: editor.editor.getDocument().toString(),
-        });
-      } finally {
-        syncingRef.current = false;
-      }
+      // A command may wait on the API
+      const outcome: InterceptResult = await intercept({
+        html: trimmedHtml,
+        text: editor.editor.getDocument().toString(),
+      });
       if ("handled" in outcome) {
         if (outcome.handled) {
           clearEditor();
@@ -188,7 +177,6 @@ export function useMessageSubmission({
       }
     }
   }, [
-    enabled,
     formRef,
     onSubmit,
     onSuccess,
@@ -197,6 +185,19 @@ export function useMessageSubmission({
     clearEditor,
     restoreEditor,
   ]);
+
+  const submitForm = useCallback(
+    async (overrides?: SubmitOverrides) => {
+      if (!enabled || !formRef.current || busyRef.current) return;
+      busyRef.current = true;
+      try {
+        await send(overrides);
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [enabled, formRef, send]
+  );
 
   return {
     submitForm,

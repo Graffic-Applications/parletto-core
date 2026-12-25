@@ -174,16 +174,25 @@ export function useDraft(
     const flush = () => {
       if (timerRef.current) saveNow();
     };
+    // A tap on the phone send button takes the focus: what is being sent is
+    // no draft, and saving it would race the send (PCORE-716)
+    const onBlur = (event: FocusEvent) => {
+      const to = event.relatedTarget;
+      if (to instanceof Element && to.closest("[data-trix-send-button]")) {
+        return;
+      }
+      flush();
+    };
 
     editor.addEventListener("trix-change", onChange);
-    editor.addEventListener("blur", flush);
+    editor.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", flush);
     window.addEventListener(DRAFTS_CHANGED_EVENT, onDraftsChanged);
 
     return () => {
       editor.removeEventListener("trix-initialize", restore);
       editor.removeEventListener("trix-change", onChange);
-      editor.removeEventListener("blur", flush);
+      editor.removeEventListener("blur", onBlur);
       window.removeEventListener("pagehide", flush);
       window.removeEventListener(DRAFTS_CHANGED_EVENT, onDraftsChanged);
       // Write out any pending change under the key it was typed for.

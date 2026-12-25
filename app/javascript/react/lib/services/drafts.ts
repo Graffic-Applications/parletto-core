@@ -33,7 +33,8 @@ export const draftsService = {
     ),
 
   discard: (target: DraftTarget) =>
-    api.delete<{ success: true }>(`/api/v1/drafts?${query(target)}`, {
-      keepalive: true,
-    }),
+    api.delete<{ success: true; removed_at?: string }>(
+      `/api/v1/drafts?${query(target)}`,
+      { keepalive: true }
+    ),
 };

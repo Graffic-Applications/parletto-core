@@ -26,10 +26,12 @@ module Api
         render json: { success: true, draft: draft&.as_client_json }
       end
 
-      # DELETE /drafts?channel_id=&parent_message_id=; idempotent
+      # DELETE /drafts?channel_id=&parent_message_id=; idempotent. removed_at
+      # lets the client ignore late pushes of saves from before the removal
       def destroy
+        removed_at = Time.current
         Draft.discard_for(user: current_user, channel: @channel, parent_message: @parent_message)
-        render json: { success: true }
+        render json: { success: true, removed_at: removed_at.iso8601(3) }
       end
 
       private
