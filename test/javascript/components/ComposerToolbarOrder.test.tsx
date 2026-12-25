@@ -73,11 +73,18 @@ jest.mock("../../../app/javascript/react/lib/hooks/useScheduledMessages", () => 
   useScheduledMessages: () => ({ scheduled: [], refresh: jest.fn() }),
 }));
 
+// A pick goes first in the user's quick reactions (PCORE-719)
+const mockRecordRecentEmoji = jest.fn(() => Promise.resolve({ recent_emoji: [] }));
+jest.mock("../../../app/javascript/react/lib/services/users", () => ({
+  usersService: { recordRecentEmoji: (emoji: string) => mockRecordRecentEmoji(emoji) },
+}));
+
 // The picker is emoji-picker-react; here one 👍 and one custom emoji
 jest.mock("emoji-picker-react", () => ({
   __esModule: true,
   Theme: { DARK: "dark", LIGHT: "light" },
   Categories: {},
+  SuggestionMode: { RECENT: "recent", FREQUENT: "frequent" },
   default: ({ onEmojiClick }: { onEmojiClick: (data: unknown) => void }) => (
     <div data-testid="emoji-picker">
       <button type="button" onClick={() => onEmojiClick({ emoji: "👍", isCustom: false })}>
@@ -446,6 +453,7 @@ describe("the composer's emoji button", () => {
     expect(document.querySelector("[data-testid='emoji-picker']")).toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(editor.editor.getDocument().toString()).toBe("Nice👍 work\n");
+    expect(mockRecordRecentEmoji).toHaveBeenCalledWith("👍");
     expect(document.activeElement).toBe(editor);
     expect(editor.editor.getSelectedRange()).toEqual([6, 6]);
   });
@@ -468,6 +476,7 @@ describe("the composer's emoji button", () => {
       (document.querySelectorAll("[data-testid='emoji-picker'] button")[1] as HTMLElement).click();
     });
     expect(editor.editor.getDocument().toString()).toBe(":shipit:\n");
+    expect(mockRecordRecentEmoji).toHaveBeenLastCalledWith(":shipit:");
   });
 
   it("opens from the Aa menu on a phone, closing the menu", async () => {

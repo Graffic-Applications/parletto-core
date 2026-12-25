@@ -1,11 +1,17 @@
 import { ComponentProps, useMemo } from "react";
-import EmojiPicker, { Categories, EmojiClickData } from "emoji-picker-react";
+import EmojiPicker, {
+  Categories,
+  EmojiClickData,
+  SuggestionMode,
+} from "emoji-picker-react";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 
 // The picker's categories in its own order and with its own names, except
-// for its custom group, named "Custom"
+// for its custom group, named "Custom", and its suggested one: the emoji
+// picked last, newest first, as in the quick reactions (this device's
+// picks; the quick reactions' list is the account's)
 const CATEGORIES: ComponentProps<typeof EmojiPicker>["categories"] = [
-  { category: Categories.SUGGESTED, name: "Frequently Used" },
+  { category: Categories.SUGGESTED, name: "Recently Used" },
   { category: Categories.CUSTOM, name: "Custom" },
   { category: Categories.SMILEYS_PEOPLE, name: "Smileys & People" },
   { category: Categories.ANIMALS_NATURE, name: "Animals & Nature" },
@@ -32,6 +38,7 @@ export const useCustomEmojiPicker = () => {
         imgUrl: emoji.url as string,
       })),
       categories: CATEGORIES,
+      suggestedEmojisMode: SuggestionMode.RECENT,
     }),
     [emojis]
   );

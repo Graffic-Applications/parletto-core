@@ -1,4 +1,11 @@
-import React, { useContext, useRef, useState, useEffect, useMemo } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  useEffect,
+  useMemo,
+} from "react";
 import { Message as MessageType } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOptionalOrganization } from "../../contexts/OrganizationContext";
@@ -28,7 +35,8 @@ import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
-import { ReactionEmoji } from "../ui/ReactionEmoji";
+import { ReactionPill } from "./ReactionPill";
+import { ReactionUsersSheet } from "./ReactionUsersSheet";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
@@ -37,6 +45,7 @@ import type { ViewerImage } from "../dialogs/ImageDialog";
 
 // So a message without choices passes the same list on every render
 const NO_CHOICES: never[] = [];
+const NO_REACTION_USERS: never[] = [];
 
 // One string so it can be found in the built bundle
 export const SYSTEM_MESSAGE_MARKER = "data-system-message";
@@ -138,6 +147,20 @@ export const Message: React.FC<MessageProps> = ({
 }) => {
   const [showDeletedDialog, setShowDeletedDialog] = useState(false);
   const [showBottomSheet, setShowBottomSheet] = useState(false);
+  // The reaction whose people are listed (a long press on its pill)
+  const [reactionUsersEmoji, setReactionUsersEmoji] = useState<string | null>(
+    null
+  );
+  const closeReactionUsers = useCallback(() => setReactionUsersEmoji(null), []);
+  const reactionUsers =
+    message.reactions?.find((r) => r.emoji === reactionUsersEmoji)?.users ??
+    NO_REACTION_USERS;
+  // Everyone took theirs back while it was open: nothing left to list
+  const reactionGone =
+    reactionUsersEmoji !== null && reactionUsers.length === 0;
+  useEffect(() => {
+    if (reactionGone) setReactionUsersEmoji(null);
+  }, [reactionGone]);
   // A blocked person's message shows collapsed until clicked
   const [revealed, setRevealed] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
@@ -598,49 +621,35 @@ export const Message: React.FC<MessageProps> = ({
               )}
               {message.reactions && message.reactions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1">
-                  {message.reactions.map((reaction, idx) => {
-                    const userHasReacted =
-                      currentUserId &&
-                      reaction.users.some((u) => u.id === currentUserId);
-                    return (
-                      // The button is the 44x44 hit area on phones; the inner
-                      // span is the pill, so it looks the same at every width.
-                      <button
-                        key={idx}
-                        className="group inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 cursor-pointer"
-                        onClick={() => onReact?.(message.id, reaction.emoji)}
-                        disabled={readOnly}
-                        title={reaction.users.map((u) => u.name).join(", ")}
-                      >
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border transition-colors ${
-                            userHasReacted
-                              ? "bg-parletto-plum/10 border-parletto-plum"
-                              : "border-gray-300 group-hover:border-parletto-plum group-hover:bg-parletto-plum/10"
-                          }`}
-                        >
-                          <span className="text-xs">
-                            <ReactionEmoji emoji={reaction.emoji} />
-                          </span>
-                          <span
-                            className={`text-xs ${
-                              userHasReacted
-                                ? "text-parletto-plum font-medium"
-                                : "text-gray-600"
-                            }`}
-                          >
-                            {reaction.users.length}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {message.reactions.map((reaction) => (
+                    <ReactionPill
+                      key={reaction.emoji}
+                      emoji={reaction.emoji}
+                      users={reaction.users}
+                      reacted={
+                        !!currentUserId &&
+                        reaction.users.some((u) => u.id === currentUserId)
+                      }
+                      disabled={readOnly}
+                      onToggle={() => onReact?.(message.id, reaction.emoji)}
+                      onShowUsers={() => setReactionUsersEmoji(reaction.emoji)}
+                    />
+                  ))}
                 </div>
               )}
             </div>
           )}
         </div>
       </article>
+
+      <ReactionUsersSheet
+        channelId={message.channel_id}
+        messageId={message.id}
+        emoji={reactionUsersEmoji}
+        users={reactionUsers}
+        currentUserId={currentUserId}
+        onClose={closeReactionUsers}
+      />
 
       {/* Mobile bottom sheet */}
       {!readOnly && (

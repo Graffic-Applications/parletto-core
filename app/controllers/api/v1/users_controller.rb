@@ -7,7 +7,7 @@ module Api
       # name the virtual password attributes too.
       wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
 
-      before_action :require_login, only: [ :current, :update, :upload_photo, :destroy ]
+      before_action :require_login, only: [ :current, :update, :upload_photo, :destroy, :record_recent_emoji ]
       # The account itself, read by every page and edited in Settings → About Me
       skip_before_action :require_two_factor_setup
 
@@ -77,6 +77,16 @@ module Api
         render json: { errors: [ e.message ] }, status: :unprocessable_entity
       end
 
+      # An emoji picked in the composer's picker goes first in the quick
+      # reactions, as a reaction does (MessagesController#reactions)
+      def record_recent_emoji
+        unless current_user.record_recent_emoji!(params[:emoji])
+          return render json: { errors: [ "Emoji is required" ] }, status: :unprocessable_entity
+        end
+
+        render json: { recent_emoji: current_user.recent_emoji }
+      end
+
       private
 
       def user_params
@@ -118,6 +128,8 @@ module Api
           notification_schedule_closes_at: user.notification_schedule_closes_at&.iso8601,
           # Highlighted in messages
           notification_keywords: user.notification_keywords.order(:keyword).pluck(:keyword),
+          # Newest first: the quick reactions, the same on every device
+          recent_emoji: Array(user.recent_emoji),
           # Two-factor sign-in
           two_factor_enabled: user.two_factor_enabled?,
           recovery_codes_remaining: user.recovery_codes_remaining,

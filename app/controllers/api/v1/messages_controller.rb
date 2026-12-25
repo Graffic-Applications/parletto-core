@@ -16,8 +16,8 @@ module Api
       before_action :set_channel
       # Reading is open to anyone who can see the channel, so a public channel
       # can be previewed before joining; everything else is members only
-      before_action :require_channel_visibility, only: [ :index, :thread ]
-      before_action :require_channel_membership, except: [ :index, :thread ]
+      before_action :require_channel_visibility, only: [ :index, :thread, :reaction_users ]
+      before_action :require_channel_membership, except: [ :index, :thread, :reaction_users ]
 
       def index
         # Before the reads, so a change they miss is at or after it: the
@@ -252,6 +252,8 @@ module Api
           reaction = message.reactions.create!(user: current_user, emoji: emoji)
           action = "added"
           ReactionEvent.record(message: message, user: current_user, emoji: emoji, action: action)
+          # First in the person's quick reactions, on every device
+          current_user.record_recent_emoji!(emoji)
         end
 
         # Broadcast reaction changes
@@ -265,6 +267,31 @@ module Api
           action: action,
           message: message_json(message)
         }
+      end
+
+      # Everyone who reacted, by emoji, with their photos: the message's own
+      # reactions carry every name but no photos, which would cost a
+      # presigned URL per person on every message
+      def reaction_users
+        message = @channel.messages.find(params[:id])
+        return not_found if message.deleted?
+
+        records = message.reactions.includes(user: { photo_attachment: :blob }).order(:created_at, :id)
+        reactions = records.group_by(&:emoji).map do |emoji, group|
+          {
+            emoji: emoji,
+            users: group.map do |reaction|
+              user = reaction.user
+              {
+                id: user.id,
+                name: user.name,
+                photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil
+              }
+            end
+          }
+        end
+
+        render json: { reactions: reactions }
       end
 
       def destroy_reaction

@@ -180,6 +180,27 @@ class User < ApplicationRecord
     { emoji: status_emoji, text: status_text, expires_at: status_expires_at&.iso8601 }
   end
 
+  # The emoji reacted with or picked last, newest first: the quick reactions
+  # on every device. Only the emoji itself ("👍" or ":name:"), never text.
+  RECENT_EMOJI_MAX = 20
+  RECENT_EMOJI_LENGTH_MAX = 64
+
+  def record_recent_emoji!(emoji)
+    return false unless emoji.is_a?(String)
+
+    emoji = emoji.strip
+    return false if emoji.empty? || emoji.length > RECENT_EMOJI_LENGTH_MAX
+
+    # Read under the lock, so two devices reacting at once both count
+    with_lock do
+      list = Array(recent_emoji).grep(String)
+      next if list.first == emoji
+
+      update_column(:recent_emoji, ([ emoji ] + (list - [ emoji ])).first(RECENT_EMOJI_MAX))
+    end
+    true
+  end
+
   # The away email (AwayDigestJob) needs to know when someone was last here: a
   # request or a PresenceChannel heartbeat, from any tab, visible or not.
   # Throttled to one write per ACTIVITY_THROTTLE, well inside the away window.
@@ -339,6 +360,7 @@ class User < ApplicationRecord
         otp_enabled_at: nil,
         otp_last_used_at: nil,
         otp_recovery_code_digests: [],
+        recent_emoji: [],
         deleted_at: Time.current
       )
     end
