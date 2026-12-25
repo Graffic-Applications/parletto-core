@@ -182,6 +182,8 @@ Rails.application.routes.draw do
       patch "users/current", to: "users#update"
       delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"
+      # An emoji picked in the composer, for the quick reactions (PCORE-719)
+      post "users/current/recent_emoji", to: "users#record_recent_emoji"
       # Two-factor sign-in: setup, turn on, turn off
       post "users/current/two_factor/setup", to: "two_factor#setup"
       post "users/current/two_factor", to: "two_factor#create"
@@ -238,6 +240,8 @@ Rails.application.routes.draw do
             post :mark_unread
             patch "thread/mute", to: "messages#toggle_thread_mute"
             post :reactions
+            # Who reacted, with photos: the long press on a reaction (PCORE-719)
+            get :reactions, to: "messages#reaction_users"
             delete "reactions/:emoji", to: "messages#destroy_reaction", constraints: { emoji: /[^\/]+/ }
             get :edit_history
             # The author's × on the message's link preview
