@@ -1,10 +1,13 @@
 /**
  * PCORE-584: "```", "1. ", "* " and "- " typed at the start of a line start a
  * code block, numbered list or bulleted list; PCORE-641: "> " starts a quote.
+ * PCORE-723: *bold*, _italic_, ~strike~ and `code` format as you type.
  */
 import {
+  applyInlineShortcut,
   applyMarkdownShortcut,
   attachMarkdownShortcutListener,
+  findInlineShortcut,
   findMarkdownShortcut,
 } from "../../../app/javascript/react/lib/utils/trixMarkdownShortcuts";
 
@@ -15,7 +18,11 @@ function fakeEditor(initialText = "") {
   const calls: string[] = [];
   const active = new Set<string>();
   const editor = {
-    getDocument: () => ({ toString: () => `${text}\n` }),
+    getDocument: () => ({
+      toString: () => `${text}\n`,
+      getCommonAttributesAtRange: ([start]: [number, number]) =>
+        codeAt.has(start) ? { inlineCode: true } : {},
+    }),
     getSelectedRange: () => selection,
     setSelectedRange: (range: [number, number]) => {
       selection = range;
@@ -40,11 +47,28 @@ function fakeEditor(initialText = "") {
       calls.push(`activate ${name}`);
       active.add(name);
     },
+    deactivateAttribute: (name: string) => {
+      calls.push(`deactivate ${name}`);
+    },
     attributeIsActive: (name: string) => active.has(name),
+    undo: () => {
+      calls.push("undo");
+      const entry = undoEntries.pop();
+      if (entry) [text, selection] = entry;
+      element.dispatchEvent(new Event("trix-change"));
+    },
+  };
+  // Positions already formatted as inline code
+  const codeAt = new Set<number>();
+  const undoEntries: Array<[string, [number, number]]> = [];
+  const record = editor.recordUndoEntry;
+  editor.recordUndoEntry = (description: string) => {
+    undoEntries.push([text, selection]);
+    record(description);
   };
   const element = document.createElement("trix-editor");
   Object.assign(element, { editor });
-  return { element, editor, calls, active, text: () => text };
+  return { element, editor, calls, active, codeAt, text: () => text };
 }
 
 /** Type like Trix does: beforeinput, the insertion, then trix-change. */
@@ -265,5 +289,237 @@ describe("attachMarkdownShortcutListener", () => {
     type(fake, " ");
     await flush();
     expect(fake.text()).toBe("- ");
+  });
+});
+
+describe("findInlineShortcut", () => {
+  /** The shortcut for `text` typed up to its end, the last character just typed. */
+  const find = (text: string, insertStart = text.length - 1) =>
+    findInlineShortcut(`${text}\n`, text.length, insertStart);
+
+  it.each([
+    ["*hi*", "bold"],
+    ["_hi_", "italic"],
+    ["~hi~", "strike"],
+    ["`hi`", "inlineCode"],
+  ])("%p formats as %s", (text, attribute) => {
+    expect(find(text)).toEqual({ attribute, open: 0, close: 3 });
+  });
+
+  it("finds the span after other text on the line", () => {
+    expect(find("say *it loud*")).toEqual({
+      attribute: "bold",
+      open: 4,
+      close: 12,
+    });
+    expect(find("(*a*")).toEqual({ attribute: "bold", open: 1, close: 3 });
+  });
+
+  it("takes a closing marker and a space typed in one change", () => {
+    expect(findInlineShortcut("*hi* \n", 5, 3)).toEqual({
+      attribute: "bold",
+      open: 0,
+      close: 3,
+    });
+  });
+
+  it("leaves a marker typed before the space alone", () => {
+    // Undone conversion: typing a space after it doesn't convert again
+    expect(findInlineShortcut("*hi* \n", 5, 4)).toBeNull();
+  });
+
+  it("only looks at the line the closing marker is on", () => {
+    expect(find("first\n*second*")).toEqual({
+      attribute: "bold",
+      open: 6,
+      close: 13,
+    });
+    expect(find("*first\nsecond*")).toBeNull();
+  });
+
+  it("can contain other markers", () => {
+    expect(find("`a*b_c`")).toEqual({
+      attribute: "inlineCode",
+      open: 0,
+      close: 6,
+    });
+    expect(find("*a _b c*")).toEqual({ attribute: "bold", open: 0, close: 7 });
+  });
+
+  it.each([
+    "snake_case_",
+    "snake_case_name_",
+    "2*3*",
+    "a~b~",
+    "x`y`",
+    "**",
+    "__",
+    "``",
+    "* *",
+    "*hi *",
+    "* hi*",
+    "hi*",
+    "*",
+    "",
+    "*a\uFFFCb*",
+  ])("leaves %p alone", (text) => {
+    expect(find(text)).toBeNull();
+  });
+
+  it("leaves a closing marker typed into a word alone", () => {
+    // "*hi|there" with "*" typed at the caret
+    expect(findInlineShortcut("*hi*there\n", 4, 3)).toBeNull();
+  });
+
+  it("ignores a span whose closing marker was already there", () => {
+    expect(find("*hi*", 4)).toBeNull();
+  });
+});
+
+describe("applyInlineShortcut", () => {
+  it("records an undo entry, removes both markers, formats the text and stops formatting at the caret", () => {
+    const fake = fakeEditor("say *hi*");
+    applyInlineShortcut(fake.editor, { attribute: "bold", open: 4, close: 7 }, 8);
+
+    expect(fake.calls).toEqual([
+      'undo entry Markdown shortcut at "say *hi*"',
+      "delete 7-8",
+      "delete 4-5",
+      "activate bold",
+      "deactivate bold",
+    ]);
+    expect(fake.text()).toBe("say hi");
+    expect(fake.editor.getSelectedRange()).toEqual([6, 6]);
+  });
+});
+
+describe("attachMarkdownShortcutListener inline", () => {
+  it.each([
+    ["*", "bold"],
+    ["_", "italic"],
+    ["~", "strike"],
+    ["`", "inlineCode"],
+  ])("formats %p spans as they are typed", async (marker, attribute) => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of [..."say ", marker, ..."hi", marker]) {
+      type(fake, key);
+      await flush();
+    }
+    expect(fake.text()).toBe("say hi");
+    expect(fake.calls).toContain(`activate ${attribute}`);
+    expect(fake.editor.getSelectedRange()).toEqual([6, 6]);
+  });
+
+  it("formats a span typed in one go, as a phone keyboard can commit it", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, "*hi* ", "insertCompositionText");
+    await flush();
+    expect(fake.text()).toBe("hi ");
+    expect(fake.calls).toContain("activate bold");
+    expect(fake.editor.getSelectedRange()).toEqual([3, 3]);
+  });
+
+  it("leaves snake_case and 2*3*4 alone", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of "snake_case_name 2*3*4") {
+      type(fake, key);
+      await flush();
+    }
+    expect(fake.text()).toBe("snake_case_name 2*3*4");
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("does not format inside a code block", async () => {
+    const fake = fakeEditor("*hi");
+    fake.active.add("code");
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, "*");
+    await flush();
+    expect(fake.text()).toBe("*hi*");
+  });
+
+  it("does not format inside inline code", async () => {
+    // "a *hi" is code, the caret at its end
+    const fake = fakeEditor("a *hi b");
+    for (let i = 0; i < 5; i++) fake.codeAt.add(i);
+    fake.editor.setSelectedRange([5, 5]);
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, "*");
+    await flush();
+    expect(fake.text()).toBe("a *hi* b");
+  });
+
+  it("does not format a pasted span", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    type(fake, "*hi*", "insertFromPaste");
+    await flush();
+    expect(fake.text()).toBe("*hi*");
+  });
+
+  it("Backspace right after the conversion brings back the markers", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of "*hi*") {
+      type(fake, key);
+      await flush();
+    }
+    expect(fake.text()).toBe("hi");
+
+    const backspace = new InputEvent("beforeinput", {
+      inputType: "deleteContentBackward",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(backspace);
+    expect(backspace.defaultPrevented).toBe(true);
+    expect(fake.text()).toBe("*hi*");
+    expect(fake.editor.getSelectedRange()).toEqual([4, 4]);
+
+    // A space after the restored markers leaves them as text
+    type(fake, " ");
+    await flush();
+    expect(fake.text()).toBe("*hi* ");
+
+    // The next Backspace is a plain one
+    const next = new InputEvent("beforeinput", {
+      inputType: "deleteContentBackward",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  it("Backspace after typing on is a plain one", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of "*hi* x") {
+      type(fake, key);
+      await flush();
+    }
+    const backspace = new InputEvent("beforeinput", {
+      inputType: "deleteContentBackward",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(backspace);
+    expect(backspace.defaultPrevented).toBe(false);
+    expect(fake.calls).not.toContain("undo");
+  });
+
+  it("cancels the browser's own undo right after the conversion", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    for (const key of "_hi_") {
+      type(fake, key);
+      await flush();
+    }
+    const undo = new InputEvent("beforeinput", {
+      inputType: "historyUndo",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(undo);
+    expect(undo.defaultPrevented).toBe(true);
   });
 });

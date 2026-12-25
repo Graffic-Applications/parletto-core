@@ -48,6 +48,7 @@ export interface TrixDocument {
   getAttachments?(): TrixAttachment[];
   getAttachmentById?(id: number): TrixAttachment | undefined;
   getRangeOfAttachment?(attachment: TrixAttachment): [number, number] | undefined;
+  getCommonAttributesAtRange?(range: [number, number]): Record<string, unknown>;
 }
 
 export interface TrixEditor {
@@ -61,6 +62,7 @@ export interface TrixEditor {
   insertLineBreak(): void;
   deleteInDirection?(direction: "forward" | "backward"): void;
   recordUndoEntry?(description: string): void;
+  undo?(): void;
   loadHTML(html: string): void;
   attributeIsActive?(attribute: string): boolean;
   activateAttribute?(attribute: string, value?: unknown): void;
