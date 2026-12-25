@@ -214,7 +214,9 @@ module Api
                  can_remove_members: member && @channel.members_removable_by?(current_user),
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
-                 general: @channel.general?)
+                 general: @channel.general?,
+                 # For the channel details' About tab
+                 member_count: @channel.channel_memberships.count)
 
         render json: {
           channel: channel,
