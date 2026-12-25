@@ -107,25 +107,38 @@ export interface InlineShortcut {
 }
 
 /**
- * The span closed by a marker typed from `insertStart` on, or null. The
- * closing marker is right before the caret, or before one space typed in the
- * same change (a phone keyboard can commit "hi* " at once). Markers have to
- * sit at word boundaries, so "snake_case_name" and "2*3*4" stay text, the
- * span can't be empty or start or end with a space, and it stays on one line.
+ * The span closed by a marker typed from `insertStart` on, or null. Usually
+ * the closing marker is right before the caret, but one change can carry more
+ * (a phone keyboard commits "hi* " at once, a fast typist gets "*hi* there"
+ * into one render), so the rightmost closing marker in the typed text counts.
+ * Markers have to sit at word boundaries, so "snake_case_name" and "2*3*4"
+ * stay text, the span can't be empty or start or end with a space, and it
+ * stays on one line.
  */
 export function findInlineShortcut(
   text: string,
   caret: number,
   insertStart = caret - 1
 ): InlineShortcut | null {
-  let close = caret - 1;
-  if (isSpace(text[close]) && text[close] !== "\n") close--;
+  for (let close = caret - 1; close >= Math.max(insertStart, 0); close--) {
+    const shortcut = inlineShortcutClosedAt(text, close);
+    if (shortcut) return shortcut;
+  }
+  return null;
+}
+
+/** The span whose closing marker is at `close`, or null. */
+function inlineShortcutClosedAt(
+  text: string,
+  close: number
+): InlineShortcut | null {
   const marker = text[close];
-  const attribute = marker === undefined ? undefined : INLINE_MARKERS[marker];
-  if (!attribute || close < insertStart) return null;
+  const attribute = INLINE_MARKERS[marker];
+  if (!attribute) return null;
   const before = text[close - 1];
   if (before === undefined || isSpace(before) || before === marker) return null;
-  if (isWordChar(text[close + 1])) return null;
+  const after = text[close + 1];
+  if (isWordChar(after) || after === marker) return null;
 
   const lineStart = text.lastIndexOf("\n", close - 1) + 1;
   for (let open = close - 2; open >= lineStart; open--) {

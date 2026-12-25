@@ -323,6 +323,14 @@ describe("findInlineShortcut", () => {
     });
   });
 
+  it("takes a closing marker typed in one change with the words after it", () => {
+    expect(findInlineShortcut("*hi* there\n", 10, 0)).toEqual({
+      attribute: "bold",
+      open: 0,
+      close: 3,
+    });
+  });
+
   it("leaves a marker typed before the space alone", () => {
     // Undone conversion: typing a space after it doesn't convert again
     expect(findInlineShortcut("*hi* \n", 5, 4)).toBeNull();
@@ -362,6 +370,7 @@ describe("findInlineShortcut", () => {
     "*",
     "",
     "*a\uFFFCb*",
+    "*hi**",
   ])("leaves %p alone", (text) => {
     expect(find(text)).toBeNull();
   });
