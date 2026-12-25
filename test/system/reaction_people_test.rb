@@ -41,13 +41,14 @@ class ReactionPeopleTest < ApplicationSystemTestCase
     long_press(settled_center_of(pill))
     sheet = find("#{WHO_REACTED}[style*='translateY(0']")
     sheet.assert_text "2 people"
+    # Rows still below the screen mid-slide read as "" to WebDriver
+    wait_for_slide_in(sheet)
     assert_equal [ "Bo Builder", "Ada Lovelace (you)" ], sheet.all("li").map { |li| li.text.sub(/\A[A-Z]\s*/, "") }
     assert_no_selector SHEET, text: "Message options"
     save_screenshot_if_requested("reaction-people-phone")
     # The long press didn't take the reaction back
     within(message_selector) { assert_selector pill, text: "2" }
 
-    wait_for_slide_in(sheet)
     tap(sheet.find("button[aria-label='Close']"))
     assert_no_selector WHO_REACTED
 

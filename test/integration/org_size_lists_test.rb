@@ -71,9 +71,10 @@ class OrgSizeListsTest < ActionDispatch::IntegrationTest
     assert_equal few, many
     # Pinned so that a new query on these pages is a decision, not a drift.
     # channel: +1 for the creator shown in the channel intro (PCORE-529),
-    # +1 for can_remove_members (PCORE-532). unreads: +2 for the badges sent
+    # +1 for can_remove_members (PCORE-532), +1 for member_count in the channel
+    # details (PCORE-725). unreads: +2 for the badges sent
     # with the list, the memberships and their mentions (PCORE-605)
-    assert_equal({ unreads: 10, sidebar: 7, channel: 20, members: 10, mention_suggestions: 12,
+    assert_equal({ unreads: 10, sidebar: 7, channel: 21, members: 10, mention_suggestions: 12,
                    member_page: 10, dm_picker: 9, org_members: 14 }, many)
   end
 
