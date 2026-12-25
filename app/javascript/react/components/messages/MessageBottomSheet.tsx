@@ -26,7 +26,9 @@ import {
   Flag,
   Ban,
 } from "lucide-react";
-import { QUICK_REACTIONS } from "./MessageContextMenu";
+import { useQuickReactions } from "../../lib/hooks/useQuickReactions";
+import { SHEET_QUICK_REACTIONS } from "../../lib/utils/recentEmoji";
+import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
@@ -133,6 +135,9 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
   const messageReminders = useMessageReminders();
+  // The user's recent emoji, newest first (the fixed three until there are
+  // any), the same on every device
+  const quickReactions = useQuickReactions(SHEET_QUICK_REACTIONS);
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -661,8 +666,10 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 Quick reactions
               </span>
             </div>
+            {/* Six and the picker fit a 390px phone: each gives up a
+                little of its 48px when it must */}
             <div className="flex gap-2">
-              {QUICK_REACTIONS.map((emoji) => {
+              {quickReactions.map((emoji) => {
                 const hasReacted = userHasReacted(emoji);
                 return (
                   <button
@@ -670,21 +677,24 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                     onClick={() => handleReactAndClose(emoji)}
                     aria-label={`React with ${emoji}`}
                     aria-pressed={hasReacted}
-                    className={`flex items-center justify-center w-12 h-12 rounded-lg text-2xl transition-colors ${
+                    className={`flex items-center justify-center flex-1 min-w-0 max-w-12 aspect-square rounded-lg text-2xl transition-colors ${
                       hasReacted
                         ? "bg-parletto-plum/10 border-2 border-parletto-plum"
                         : "bg-gray-50 border-2 border-transparent hover:bg-gray-100"
                     }`}
                   >
-                    {emoji}
+                    <ReactionEmoji emoji={emoji} />
                   </button>
                 );
               })}
-              <div ref={emojiPickerRef} className="relative">
+              <div
+                ref={emojiPickerRef}
+                className="relative flex-1 min-w-0 max-w-12 aspect-square"
+              >
                 <button
                   onClick={handleToggleEmojiPicker}
                   aria-label="More reactions"
-                  className="flex items-center justify-center w-12 h-12 rounded-lg bg-gray-50 border-2 border-transparent hover:bg-gray-100 transition-colors"
+                  className="flex items-center justify-center w-full h-full rounded-lg bg-gray-50 border-2 border-transparent hover:bg-gray-100 transition-colors"
                 >
                   <SmilePlus className="w-5 h-5 text-gray-600" />
                 </button>

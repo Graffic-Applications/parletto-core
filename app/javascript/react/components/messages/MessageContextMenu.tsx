@@ -28,6 +28,7 @@ import {
   SidebarRowMenuItem,
 } from "../layout/SidebarRowMenu";
 import { Tooltip } from "../ui/Tooltip";
+import { ReactionEmoji } from "../ui/ReactionEmoji";
 import { DeleteMessageDialog } from "../dialogs/DeleteMessageDialog";
 import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
@@ -49,6 +50,8 @@ import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
+import { useQuickReactions } from "../../lib/hooks/useQuickReactions";
+import { TOOLBAR_QUICK_REACTIONS } from "../../lib/utils/recentEmoji";
 
 interface MessageContextMenuProps {
   message: Message;
@@ -66,8 +69,6 @@ interface MessageContextMenuProps {
   placement?: "after-time" | "corner";
 }
 
-// The same on the hover toolbar and the phone's long-press sheet
-export const QUICK_REACTIONS = ["👍", "❤️", "😂"];
 
 export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   message,
@@ -128,6 +129,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
   const messageReminders = useMessageReminders();
+  // The user's recent emoji, as on the phone's long-press sheet
+  const quickReactions = useQuickReactions(TOOLBAR_QUICK_REACTIONS);
 
   // Check if user has reacted with a specific emoji
   const userHasReacted = (emoji: string): boolean => {
@@ -365,7 +368,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         className="flex gap-1 bg-white rounded-md shadow-sm border border-gray-200 p-1 pointer-events-auto"
       >
         {/* Quick reaction buttons */}
-        {QUICK_REACTIONS.map((emoji) => {
+        {quickReactions.map((emoji) => {
           const hasReacted = userHasReacted(emoji);
           const label = hasReacted
             ? `Remove ${emoji} reaction`
@@ -385,7 +388,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 aria-label={label}
                 aria-pressed={hasReacted}
               >
-                {emoji}
+                <ReactionEmoji emoji={emoji} />
               </button>
             </Tooltip>
           );

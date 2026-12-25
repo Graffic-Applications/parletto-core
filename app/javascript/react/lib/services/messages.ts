@@ -3,8 +3,10 @@ import {
   Message,
   MessagesResponse,
   MessageUnfurl,
+  ReactionUsers,
   ThreadResponse,
 } from "../../types";
+import { announceRecentEmoji } from "../utils/recentEmoji";
 
 export const messagesService = {
   index: (channelId: number, beforeId?: number) =>
@@ -101,10 +103,24 @@ export const messagesService = {
       { message: data }
     ),
 
+  // The server puts emoji first in the person's recent emoji, which the
+  // quick reactions mirror at once
   addReaction: (channelId: number, messageId: number, emoji: string) =>
-    api.post<{ success: true; message: Message }>(
-      `/api/v1/channels/${channelId}/messages/${messageId}/reactions`,
-      { emoji }
+    api
+      .post<{ success: true; message: Message }>(
+        `/api/v1/channels/${channelId}/messages/${messageId}/reactions`,
+        { emoji }
+      )
+      .then((response) => {
+        announceRecentEmoji(emoji);
+        return response;
+      }),
+
+  // Everyone who reacted, by emoji, with photos: the message's reactions
+  // carry the names only
+  reactionUsers: (channelId: number, messageId: number) =>
+    api.get<{ reactions: ReactionUsers[] }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/reactions`
     ),
 
   removeReaction: (channelId: number, messageId: number, emoji: string) =>
