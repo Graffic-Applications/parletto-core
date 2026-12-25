@@ -9,6 +9,7 @@ import { Button } from "../../ui";
 import { THREAD_LIST_LABEL } from "../../../lib/utils/composerLabel";
 import { useLogLive } from "../../../lib/hooks/useLogLive";
 import { groupMessages } from "../../../lib/utils/messageGrouping";
+import type { ViewerImage } from "../../dialogs/ImageDialog";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -18,7 +19,7 @@ interface ThreadRepliesListProps {
   currentUserPhotoUrl?: string;
   organizationId: number;
   repliesContainerRef: RefObject<HTMLDivElement | null>;
-  onImageClick: (imageUrl: string, downloadUrl?: string) => void;
+  onImageClick: (images: ViewerImage[], index: number) => void;
   onEdit: (messageId: number) => void;
   deleteReply: (messageId: number) => Promise<void>;
   // Shown as a "Load older replies" button while older replies remain

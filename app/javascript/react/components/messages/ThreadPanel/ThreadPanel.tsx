@@ -9,7 +9,7 @@ import React, {
 import { useNavigate, useParams } from "react-router-dom";
 import { Message } from "../../../types";
 import { messagesService } from "../../../lib/services/messages";
-import { ImageDialog } from "../../dialogs/ImageDialog";
+import { ImageDialog, type ViewerImage } from "../../dialogs/ImageDialog";
 import { MessageEditDialog } from "../../dialogs/MessageEditDialog";
 import {
   useNotificationSubscription,
@@ -115,8 +115,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     onDeleteMode: "remove",
   });
   const [selectedImage, setSelectedImage] = useState<{
-    url: string;
-    downloadUrl?: string;
+    images: ViewerImage[];
+    index: number;
   } | null>(null);
   const rootMessageElementRef = useRef<HTMLElement | null>(null);
   // The root as last read: the thread's opening snapshot, then each read's
@@ -626,8 +626,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         currentUserPhotoUrl={currentUserPhotoUrl}
         organizationId={organizationId}
         repliesContainerRef={repliesContainerRef}
-        onImageClick={(url, downloadUrl) =>
-          setSelectedImage({ url, downloadUrl })
+        onImageClick={(images, index) =>
+          setSelectedImage({ images, index })
         }
         onEdit={handleEdit}
         deleteReply={deleteReply}
@@ -673,8 +673,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       )}
 
       <ImageDialog
-        imageUrl={selectedImage?.url ?? null}
-        downloadUrl={selectedImage?.downloadUrl}
+        images={selectedImage?.images ?? null}
+        startIndex={selectedImage?.index}
         onClose={() => setSelectedImage(null)}
       />
       {editingMessage && (
