@@ -51,7 +51,7 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
     } ], response.parsed_body
   end
 
-  test "apple-app-site-association lists the invite paths for the iOS app" do
+  test "apple-app-site-association lists the same paths for the iOS app" do
     ENV["APP_LINKS_IOS_APP_IDS"] = "ABCDE12345.com.parletto.app, ABCDE12345.org.example.chat"
 
     get "/.well-known/apple-app-site-association"
@@ -63,7 +63,7 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
       "applinks" => {
         "details" => [ {
           "appIDs" => [ "ABCDE12345.com.parletto.app", "ABCDE12345.org.example.chat" ],
-          "components" => [ { "/" => "/invitations/*" }, { "/" => "/login" }, { "/" => "/signup" }, { "/" => "/join/*" } ]
+          "components" => AppLinksController::PATHS.map { |path| { "/" => path } }
         } ]
       }
     }, JSON.parse(response.body))
@@ -74,7 +74,13 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
     skip "no mobile/ in this checkout" unless manifest.exist?
 
     filter = manifest.read[%r{<activity-alias\s+android:name="\.AppLinks".*?</activity-alias>}m]
-    android = filter.scan(/android:(path|pathPrefix)="([^"]+)"/).map { |kind, path| kind == "pathPrefix" ? "#{path}*" : path }
+    android = filter.scan(/android:(path|pathPrefix|pathPattern)="([^"]+)"/).map do |kind, path|
+      case kind
+      when "pathPrefix" then "#{path}*"
+      when "pathPattern" then path.gsub(".*", "*")
+      else path
+      end
+    end
 
     assert_equal AppLinksController::PATHS.sort, android.sort
   end
@@ -88,4 +94,52 @@ class AppLinksControllerTest < ActionDispatch::IntegrationTest
     assert_includes paths, signup_path
     assert join_link_path("token").start_with?("/join/")
   end
+
+  # PCORE-718: "Copy link" on a message, and links to channels, threads and
+  # the organization's other pages, open in the app
+  test "message, channel and thread links are paths the apps open" do
+    [
+      "/organizations/1/channels/2",
+      "/organizations/1/channels/2/threads/3",
+      "/organizations/12/channels/new",
+      "/organizations/1/dms/new",
+      "/organizations/1/threads",
+      "/organizations/1/mentions",
+      "/organizations/1/files",
+      "/organizations/1/settings",
+      "/organizations/1/settings/members"
+    ].each { |path| assert app_link?(path), "#{path} should open the app" }
+  end
+
+  test "downloads, the API and the server's own paths stay in the browser" do
+    [
+      "/organizations/1/files/download",
+      "/organizations/1/settings/export",
+      "/organizations/1/settings/details/x",
+      "/api/v1/organizations/1/channels/2",
+      "/.well-known/assetlinks.json",
+      "/up",
+      "/rails/active_storage/blobs/redirect/abc/file.png",
+      "/uploads/organizations/1/files/abc",
+      "/channels/2"
+    ].each { |path| assert_not app_link?(path), "#{path} should stay in the browser" }
+  end
+
+  test "every organization path is a page of the app" do
+    AppLinksController::PATHS.grep(%r{\A/organizations/}).each do |pattern|
+      path = pattern.gsub("*", "1")
+      route = Rails.application.routes.recognize_path(path, method: :get)
+      assert_not_equal "not_found", route[:controller], "#{path} isn't a route"
+      assert_not_includes %w[download export], route[:action], "#{path} is a download"
+    end
+  end
+
+  private
+    # As Android's pathPattern and iOS's components match a path: "*" is any
+    # characters, the rest literal, the whole path
+    def app_link?(path)
+      AppLinksController::PATHS.any? do |pattern|
+        Regexp.new("\\A#{Regexp.escape(pattern).gsub('\*', '.*')}\\z").match?(path)
+      end
+    end
 end

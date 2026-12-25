@@ -14,9 +14,24 @@
 # mobile/android/app/src/main/AndroidManifest.xml; keep the two the same.
 # See docs/mobile.md#links-that-open-the-app.
 class AppLinksController < ActionController::Base
+  # The organization's pages (PCORE-718): a channel, a thread or a message
+  # link (?message= on either), and the other pages of the React app. Listed
+  # one by one rather than /organizations/*, since an Android intent filter
+  # can't leave out the downloads under it (files/download, settings/export).
+  ORGANIZATION_PAGES = %w[
+    channels/* dms/new home threads mentions saved drafts unreads catch-up people files
+    settings settings/details settings/members settings/groups settings/integrations
+    settings/emoji settings/channels settings/reports settings/audit-log settings/analytics
+    settings/health settings/membership
+  ].freeze
+
   # The invitation email's link, the links of emails sent before it
-  # (sign in, or sign up with the invitation) and shareable invite links
-  PATHS = [ "/invitations/*", "/login", "/signup", "/join/*" ].freeze
+  # (sign in, or sign up with the invitation), shareable invite links and
+  # the organization's pages. "*" is any characters (Android's ".*").
+  PATHS = [
+    "/invitations/*", "/login", "/signup", "/join/*",
+    *ORGANIZATION_PAGES.map { |page| "/organizations/*/#{page}" }
+  ].freeze
 
   def assetlinks
     package = ENV["APP_LINKS_ANDROID_PACKAGE"].to_s.strip

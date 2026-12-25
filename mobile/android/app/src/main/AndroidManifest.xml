@@ -50,7 +50,8 @@
 
         <!-- Invite links open the app (Android App Links, PCORE-598): the
              invitation email's /invitations/ (older emails' /login and
-             /signup), and /join/ share links,
+             /signup), and /join/ share links, and so do links to the
+             organization's pages (PCORE-718),
              on the server's host (app/build.gradle sets it; off without one).
              The same paths as AppLinksController::PATHS. MainActivity opens
              the link. Android checks /.well-known/assetlinks.json on the host
@@ -71,6 +72,32 @@
                 <data android:path="/login" />
                 <data android:path="/signup" />
                 <data android:pathPrefix="/join/" />
+                <!-- The organization's pages (PCORE-718): channels, threads
+                     and message links, and the other React app pages. Not
+                     files/download or settings/export, which are downloads -->
+                <data android:pathPattern="/organizations/.*/channels/.*" />
+                <data android:pathPattern="/organizations/.*/dms/new" />
+                <data android:pathPattern="/organizations/.*/home" />
+                <data android:pathPattern="/organizations/.*/threads" />
+                <data android:pathPattern="/organizations/.*/mentions" />
+                <data android:pathPattern="/organizations/.*/saved" />
+                <data android:pathPattern="/organizations/.*/drafts" />
+                <data android:pathPattern="/organizations/.*/unreads" />
+                <data android:pathPattern="/organizations/.*/catch-up" />
+                <data android:pathPattern="/organizations/.*/people" />
+                <data android:pathPattern="/organizations/.*/files" />
+                <data android:pathPattern="/organizations/.*/settings" />
+                <data android:pathPattern="/organizations/.*/settings/details" />
+                <data android:pathPattern="/organizations/.*/settings/members" />
+                <data android:pathPattern="/organizations/.*/settings/groups" />
+                <data android:pathPattern="/organizations/.*/settings/integrations" />
+                <data android:pathPattern="/organizations/.*/settings/emoji" />
+                <data android:pathPattern="/organizations/.*/settings/channels" />
+                <data android:pathPattern="/organizations/.*/settings/reports" />
+                <data android:pathPattern="/organizations/.*/settings/audit-log" />
+                <data android:pathPattern="/organizations/.*/settings/analytics" />
+                <data android:pathPattern="/organizations/.*/settings/health" />
+                <data android:pathPattern="/organizations/.*/settings/membership" />
             </intent-filter>
 
         </activity-alias>

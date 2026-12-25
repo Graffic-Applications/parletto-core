@@ -106,10 +106,28 @@ email (Gmail included) opens the app on that page instead of a browser.
 Without the app, the link opens the web page as before. The links are the
 invitation email's `/invitations/<token>` (and the `/login` and
 `/signup?invitation_token=…` links of emails sent before PCORE-596), and
-shareable `/join/<token>` links. The list is
-`AppLinksController::PATHS` and the Android intent filter in
-`AndroidManifest.xml`; a test keeps the two the same. Other links to the
-server still open in the browser.
+shareable `/join/<token>` links.
+
+PCORE-718 added the organization's pages, so a message's "Copy link", or a
+channel or thread URL pasted into another app, opens the app on that
+channel, thread or message too: `/organizations/<id>/channels/…` (channels,
+threads and `?message=` links), `dms/new`, `home`, `threads`, `mentions`,
+`saved`, `drafts`, `unreads`, `catch-up`, `people`, `files` and the
+settings pages. They are listed one by one rather than
+`/organizations/*`, because an Android intent filter can't leave paths out
+(before Android 15) and two paths under it are downloads that must keep
+working as they do: `files/download` and `settings/export`. Not claimed
+either: `/api`, `/.well-known`, `/up`, `/rails/active_storage`, `/uploads`
+and the CDN's file links (another host).
+
+The list is `AppLinksController::PATHS` (iOS `components`, `*` for any
+characters) and the Android intent filter in `AndroidManifest.xml`
+(`pathPattern`, `.*`); a test keeps the two the same, checks that every
+organization path is a page route and that downloads and the API are not
+claimed. Other links to the server still open in the browser. Android takes
+new paths with the app update that carries them (`assetlinks.json` names no
+paths); iOS reads them from `apple-app-site-association`, which Apple's CDN
+caches for up to a day.
 
 The phone only hands a link to the app when the app and the server's host
 vouch for each other:
@@ -142,7 +160,7 @@ What the app does with a link (`MainActivity`, `SceneDelegate` /
 - A link to the server the app loads opens there: a cold start begins at the
   link's path (`server.appStartPath`), and a running app loads it in the web
   view. Signed out, the page works as it does in a browser (sign in or sign
-  up, then join).
+  up, then join; a channel or message link signs in, then opens it).
 - With no server chosen yet (the connect page) and no default, the link's
   server becomes the app's server. On Android that is only the build's link
   host, since any app can send the activity a URL. iOS only hands the app
