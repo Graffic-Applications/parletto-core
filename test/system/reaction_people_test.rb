@@ -38,7 +38,7 @@ class ReactionPeopleTest < ApplicationSystemTestCase
   test "a long press on a pill lists who reacted, and a tap still toggles it" do
     open_channel_on_phone
 
-    long_press(center_of(pill))
+    long_press(settled_center_of(pill))
     sheet = find("#{WHO_REACTED}[style*='translateY(0']")
     sheet.assert_text "2 people"
     assert_equal [ "Bo Builder", "Ada Lovelace (you)" ], sheet.all("li").map { |li| li.text.sub(/\A[A-Z]\s*/, "") }
@@ -140,6 +140,22 @@ class ReactionPeopleTest < ApplicationSystemTestCase
         return [rect.left + rect.width / 2, rect.top + rect.height / 2];
       })()
     JS
+  end
+
+  # The pill's centre once the page stops moving (the channel's slide-in
+  # and scroll to the newest message): pressed any earlier, the finger can
+  # land beside it, on the message, which opens the message sheet instead
+  def settled_center_of(selector)
+    previous = nil
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      loop do
+        point = center_of(selector)
+        return point if point == previous
+
+        previous = point
+        sleep 0.2
+      end
+    end
   end
 
   def touch(type, x, y)
