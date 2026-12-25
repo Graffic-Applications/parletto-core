@@ -5,3 +5,8 @@
 export const loadPage = (path: string) => {
   window.location.href = path;
 };
+
+/** Load the page again from the server, on the same URL */
+export const reloadPage = () => {
+  window.location.reload();
+};

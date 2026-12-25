@@ -12,6 +12,14 @@ module Api
       # Ensure JSON format
       before_action :ensure_json_request
 
+      # The build this server runs, on every response: the web app compares
+      # it with the one its page loaded and offers a reload when they differ
+      # (PCORE-714, lib/utils/appBuild.ts). Prepended, so a request a later
+      # callback stops (a 401, a 403, a 429) carries it too.
+      prepend_before_action :set_build_header
+
+      BUILD_HEADER = "X-Parletto-Build"
+
       # Bot tokens: "Authorization: Bearer <token>" authenticates
       # as that bot, in its organization, for these actions only. Every other
       # action is a 403 for a bot. A bot is in no organization, so the
@@ -417,6 +425,10 @@ module Api
       # A bot token is not a session
       def require_two_factor_setup
         super unless current_bot
+      end
+
+      def set_build_header
+        response.set_header(BUILD_HEADER, Parletto.build_id)
       end
 
       def ensure_json_request
