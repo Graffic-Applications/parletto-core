@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Links to a server's own pages in the organization settings sidebar: `Rails.configuration.x.organization_settings_links`, a list of links with a label, a path (`:id` becomes the organization's id), the roles that see each one, an icon and a `web_only` flag that hides it in the iOS and Android apps. The organization JSON (`settings_links`) carries only the links for the member's role. None by default, so the sidebar is unchanged. See [docs/self-hosting.md](docs/self-hosting.md#add-links-to-organization-settings). No migration. (PCORE-710)
+- Emoji in the composer. Typing `:` and two or more letters of a shortcode (`:thu`) lists the matching emoji, the organization's custom emoji included. Arrow keys and Enter, Tab or a tap put it in, with a custom emoji going in as its `:name:`. A new emoji button opens the reaction picker, custom emoji included, and inserts at the caret. It sits after attach on wider screens and in the "Aa" menu on a phone, so the phone toolbar still fits without scrolling. Every composer has both: channel, DM, thread reply, edit, scheduled message and canvas. The shortcodes are emoji-picker-react's own data, loaded on the first `:`, so no new dependency. No migration. (PCORE-717)
 
 ### Fixed
 

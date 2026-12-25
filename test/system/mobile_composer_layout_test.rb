@@ -47,9 +47,9 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Mobile root text"
     # Trix renders its stock 14-button toolbar first; useTrixToolbar strips it
-    # down to our 8 in a timeout after trix-initialize. Wait for that before
+    # down to our 9 in a timeout after trix-initialize. Wait for that before
     # measuring, or a slow machine measures the stock toolbar.
-    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 9
     # The channel pane also slides in on a full page load. Mid-slide
     # the fractional translateX makes a 32px button measure 31.99997,
     # so measure once the pane is at rest.
@@ -59,7 +59,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
       [...document.querySelectorAll("form trix-toolbar .trix-button-row .trix-button")]
         .map((button) => button.getBoundingClientRect().width)
     JS
-    assert_equal 8, widths.size
+    assert_equal 9, widths.size
     assert widths.all? { |width| width == 32 }, "toolbar buttons narrowed on desktop: #{widths.inspect}"
   end
 
@@ -71,7 +71,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
       width < 768 ? emulate_phone(width) : cdp("Emulation.setDeviceMetricsOverride", width: width, height: 800, deviceScaleFactor: 1, mobile: false)
       visit organization_organization_channel_path(@organization, @channel)
       assert_text "Mobile root text"
-      assert_selector "form trix-toolbar .trix-button-row .trix-button", count: width < 640 ? 3 : 8
+      assert_selector "form trix-toolbar .trix-button-row .trix-button", count: width < 640 ? 3 : 9
       assert_selector "form trix-toolbar [data-composer-actions] button[aria-label='Create poll']"
       assert_selector "main", style: { transform: "none" }
 
@@ -229,7 +229,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
           };
         })()
       JS
-      assert_equal %w[Bold Italic Strikethrough Code Bullets Numbers], menu["buttons"].map { |button| button["title"] }
+      assert_equal %w[Bold Italic Strikethrough Code Bullets Numbers Emoji], menu["buttons"].map { |button| button["title"] }
       assert menu["buttons"].all? { |button| button["tappable"] && button["width"] == 44 }, menu.inspect
       assert_operator menu["menu"]["bottom"], :<=, menu["toggleTop"], menu.inspect
       assert_operator menu["menu"]["left"], :>=, 0, menu.inspect
@@ -292,7 +292,7 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Mobile root text"
     form = "form:has(trix-editor[input='message_content_#{@channel.id}'])"
-    within(form) { assert_selector "trix-toolbar .trix-button-row .trix-button", count: 8 }
+    within(form) { assert_selector "trix-toolbar .trix-button-row .trix-button", count: 9 }
 
     box = editor_box(form)
     assert_equal "128px", box["minHeight"], box.inspect
@@ -303,13 +303,13 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 800, deviceScaleFactor: 1, mobile: false)
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Mobile root text"
-    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 8
+    assert_selector "form trix-toolbar .trix-button-row .trix-button", count: 9
     assert_no_selector "button[aria-label='Text formatting']"
     assert_no_selector ".trix-format-menu", visible: :all
     titles = page.evaluate_script(<<~JS)
       [...document.querySelectorAll("form trix-toolbar .trix-button-row .trix-button")].map((button) => button.title)
     JS
-    assert_equal %w[Bold Italic Strikethrough Link Attach\ Files Code Bullets Numbers], titles
+    assert_equal %w[Bold Italic Strikethrough Link Attach\ Files Emoji Code Bullets Numbers], titles
   end
 
   private
