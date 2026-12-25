@@ -68,6 +68,8 @@ interface ThreadPanelProps {
   repliesClosedNote?: string;
   onClose: () => void;
   onReplyAdded?: (message: Message) => void;
+  // Phones: the header's Search button
+  onSearch?: () => void;
 }
 
 export const ThreadPanel: React.FC<ThreadPanelProps> = ({
@@ -86,6 +88,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   repliesClosedNote,
   onClose,
   onReplyAdded,
+  onSearch,
 }) => {
   const navigate = useNavigate();
   const { organizationId: urlOrganizationId } = useParams<{
@@ -612,6 +615,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         onClose={closePanel}
         onBack={handleBack}
         isMobile={isMobile}
+        onSearch={onSearch}
       />
 
       <ThreadRepliesList

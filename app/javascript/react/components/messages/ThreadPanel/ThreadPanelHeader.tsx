@@ -1,16 +1,19 @@
 import React from "react";
-import { X, MessageSquareMore, ArrowLeft } from "lucide-react";
+import { X, MessageSquareMore, ArrowLeft, Search } from "lucide-react";
 
 interface ThreadPanelHeaderProps {
   onClose: () => void;
   onBack: () => void;
   isMobile: boolean;
+  // Phones only: opens the full-screen search
+  onSearch?: () => void;
 }
 
 export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
   onClose,
   onBack,
   isMobile,
+  onSearch,
 }) => {
   return (
     <div className="px-3 py-1.5 md:p-3 border-b border-gray-200 flex items-center justify-between shrink-0">
@@ -31,6 +34,18 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
           <span>Thread</span>
         </div>
       </div>
+      {/* Search - mobile only */}
+      {isMobile && onSearch && (
+        <button
+          onClick={onSearch}
+          className="inline-flex md:hidden items-center justify-center rounded p-3 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors -mr-2.5"
+          title="Search"
+          aria-label="Search"
+          type="button"
+        >
+          <Search className="w-5 h-5" />
+        </button>
+      )}
       {/* Close button - desktop only */}
       {!isMobile && (
         <button

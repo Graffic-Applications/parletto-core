@@ -8,6 +8,7 @@ import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { ChannelIntro } from "../messages/ChannelIntro";
 import { ChannelCanvasPanel } from "../canvas/ChannelCanvasPanel";
+import { MessageSearchOverlay } from "../search/MessageSearch";
 import {
   CANVAS_TAB_PARAM,
   ChannelView,
@@ -70,6 +71,7 @@ import {
 import {
   openMessageSearch,
   searchInChannelQuery,
+  searchInConversationQuery,
 } from "../../lib/utils/messageSearchFilters";
 
 // Confirms the notification level picked in the header menu
@@ -123,6 +125,10 @@ const ChannelShowPageContent: React.FC = () => {
   } | null>(null);
   const messageListRef = useRef<MessageListHandle>(null);
   const channelPins = useChannelPins();
+  // The phone's full-screen search, with the text it opened with
+  const [searchOverlayQuery, setSearchOverlayQuery] = useState<string | null>(
+    null
+  );
 
   const {
     data: channelData,
@@ -577,13 +583,17 @@ const ChannelShowPageContent: React.FC = () => {
                 : undefined
             }
             onSearchInChannel={() => {
-              // The search box is in the sidebar, which a phone only shows on the
-              // organization root
+              // The sidebar's box is a screen away on a phone, so search
+              // over the channel there instead
               if (window.innerWidth < 768) {
-                navigate(organizationId ? `/organizations/${organizationId}` : "/");
+                setSearchOverlayQuery(searchInChannelQuery(channel.name));
+              } else {
+                openMessageSearch(searchInChannelQuery(channel.name));
               }
-              openMessageSearch(searchInChannelQuery(channel.name));
             }}
+            onSearch={() =>
+              setSearchOverlayQuery(searchInConversationQuery(channel))
+            }
             pinnedCount={channelPins?.pins.length ?? 0}
             notificationLevel={notificationLevel}
             onToggleStar={memberOnly(() => starChannel(channelId, !isStarred))}
@@ -757,6 +767,9 @@ const ChannelShowPageContent: React.FC = () => {
                       ? "This conversation is read-only: the bot was revoked."
                       : "This channel is archived, so the thread takes no new replies."
               }
+              onSearchFromThread={() =>
+                setSearchOverlayQuery(searchInConversationQuery(channel))
+              }
               lastReadAt={readMarker.lastReadAt}
               readStateReady={readMarker.ready}
               // DMs keep the plain empty state
@@ -833,6 +846,13 @@ const ChannelShowPageContent: React.FC = () => {
               />
             )}
           </div>
+          {searchOverlayQuery !== null && (
+            <MessageSearchOverlay
+              organizationId={channel.organization_id}
+              initialQuery={searchOverlayQuery}
+              onClose={() => setSearchOverlayQuery(null)}
+            />
+          )}
         </div>
       </ChannelPreviewContext.Provider>
     </ChannelMentionKeywordsContext.Provider>

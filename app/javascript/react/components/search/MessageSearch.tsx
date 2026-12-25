@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Archive, AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import { Archive, ArrowLeft, AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   channelsService,
@@ -10,6 +11,7 @@ import {
 } from "../../lib/services/channels";
 import { peopleService, Person } from "../../lib/services/people";
 import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
+import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import {
   messageSearchService,
   MessageSearchResult,
@@ -61,6 +63,10 @@ const ChannelIcon: React.FC<{ kind: MessageSearchResult["channel"]["kind"] }> = 
 
 interface MessageSearchProps {
   organizationId: number | string;
+  // Full-screen search (MessageSearchOverlay): starts open with this text,
+  // and onClose ends it, also once a result is opened
+  initialQuery?: string;
+  onClose?: () => void;
 }
 
 // The filters the box understands, listed while it is focused and (nearly)
@@ -80,13 +86,25 @@ const FILTER_HELP: { syntax: string; meaning: string }[] = [
 // Plain text also lists, above the messages, the channels and DMs the user
 // can open and the people (bots too) of the organization; picking a person
 // opens the DM with them.
-export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) => {
+export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, initialQuery = "", onClose }) => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const overlay = !!onClose;
+  const [input, setInput] = useState(initialQuery);
+  const [query, setQuery] = useState(() => normalize(initialQuery));
+  const [open, setOpen] = useState(overlay);
+  // Leaving the panel: the overlay closes, the sidebar box only hides it
+  const dismiss = () => (onClose ? onClose() : setOpen(false));
+
+  // The overlay opens with the keyboard up and the caret after the prefill
+  useLayoutEffect(() => {
+    if (!overlay) return;
+    const box = inputRef.current;
+    if (!box) return;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [overlay]);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(normalize(input)), SEARCH_DEBOUNCE_MS);
@@ -95,6 +113,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
 
   // "Search in this channel" in a channel header fills in the box
   useEffect(() => {
+    if (overlay) return;
     const onOpen = (event: Event) => {
       const { query: text } = (event as CustomEvent<OpenMessageSearchDetail>).detail;
       setInput(text);
@@ -108,17 +127,17 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
     };
     window.addEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen);
-  }, []);
+  }, [overlay]);
 
   // Close when clicking anywhere outside the box and its panel
   useEffect(() => {
-    if (!open) return;
+    if (!open || overlay) return;
     const onPointerDown = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open]);
+  }, [open, overlay]);
 
   const enabled = query.length >= MIN_QUERY_LENGTH;
   // The newest 50 matches first; "Load older" fetches the next page by cursor
@@ -154,7 +173,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   const openPlace = (place: PlaceResult) => {
     const id = place.kind === "channel" ? place.channel.id : place.dm.id;
     navigate(`/organizations/${organizationId}/channels/${id}`);
-    setOpen(false);
+    dismiss();
   };
 
   // A person opens your DM with them; yourself, or a bot you share no
@@ -167,7 +186,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
       const state: PeopleState = { peopleQuery: person.name };
       navigate(`/organizations/${organizationId}/people`, { state });
     }
-    setOpen(false);
+    dismiss();
   };
 
   // Up and Down move between the rows, Up from the first one back to the box
@@ -197,13 +216,14 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
         result.thread_root_id
       )
     );
-    setOpen(false);
+    dismiss();
   };
 
+  // The overlay stays open for the next search
   const clear = () => {
     setInput("");
     setQuery("");
-    setOpen(false);
+    if (!overlay) setOpen(false);
   };
 
   const removeFilter = (key: SearchFilterKey) => {
@@ -244,44 +264,70 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
   const showDirectory = places.length > 0 || people.length > 0;
 
   return (
-    <div ref={containerRef} className="relative px-4 pb-3">
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-        <input
-          ref={inputRef}
-          type="search"
-          value={input}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") clear();
-            else moveFocus(event);
-          }}
-          maxLength={MAX_QUERY_LENGTH}
-          placeholder="Search (in:, from:)"
-          aria-label="Search people, channels and messages"
-          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-10 md:pr-7 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-        />
-        {input && (
+    <div
+      ref={containerRef}
+      className={overlay ? "flex flex-col h-full min-h-0" : "relative px-4 pb-3"}
+    >
+      <div className={overlay ? "flex items-center gap-1 px-2 py-1.5 border-b border-gray-200 shrink-0" : undefined}>
+        {overlay && (
           <button
             type="button"
-            onClick={clear}
-            aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 -mr-3.5 p-3.5 md:mr-0 md:p-0 text-gray-400 hover:text-gray-600"
+            onClick={onClose}
+            aria-label="Close search"
+            className="inline-flex items-center justify-center rounded p-3 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors shrink-0"
           >
-            <X className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5" />
           </button>
         )}
+        <div className={overlay ? "relative flex-1 min-w-0" : "relative"}>
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={input}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                if (onClose) onClose();
+                else clear();
+              } else {
+                moveFocus(event);
+              }
+            }}
+            maxLength={MAX_QUERY_LENGTH}
+            placeholder="Search (in:, from:)"
+            aria-label="Search people, channels and messages"
+            // 16px in the overlay, or iOS zooms in on focus
+            className={`w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-10 md:pr-7 ${
+              overlay ? "text-base" : "text-sm"
+            } text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden`}
+          />
+          {input && (
+            <button
+              type="button"
+              onClick={clear}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 -mr-3.5 p-3.5 md:mr-0 md:p-0 text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {showHelp && (
         <div
           role="note"
           aria-label="Search filters help"
-          className="absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg"
+          className={
+            overlay
+              ? "px-4 py-3"
+              : "absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg"
+          }
         >
           <p className="pb-1.5 text-xs font-medium text-gray-500">Narrow your search</p>
           <dl className="space-y-1 text-xs">
@@ -300,14 +346,20 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
           role="region"
           aria-label="Search results"
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
+            if (event.key === "Escape" && onClose) {
+              onClose();
+            } else if (event.key === "Escape") {
               clear();
               inputRef.current?.focus();
             } else {
               moveFocus(event);
             }
           }}
-          className="absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+          className={
+            overlay
+              ? "flex-1 min-h-0 overflow-y-auto"
+              : "absolute left-4 right-4 md:right-auto md:w-96 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+          }
         >
           {chips.length > 0 && (
             <ul aria-label="Search filters" className="flex flex-wrap gap-1.5 px-4 pt-3 pb-1">
@@ -462,5 +514,34 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId }) 
         </div>
       )}
     </div>
+  );
+};
+
+interface MessageSearchOverlayProps {
+  organizationId: number | string;
+  initialQuery: string;
+  onClose: () => void;
+}
+
+// The search on a phone's channel, DM or thread header: the sidebar's box
+// and results full-screen over the conversation, which stays mounted
+// underneath so closing returns to the same place. Portalled to the body: the
+// channel column slides in with a transform, which would pin a fixed overlay
+// to the column instead of the screen. Above the thread panel (z-50), and the
+// app's back gesture closes it.
+export const MessageSearchOverlay: React.FC<MessageSearchOverlayProps> = ({
+  organizationId,
+  initialQuery,
+  onClose,
+}) => {
+  useCloseOnBack(true, onClose);
+  return createPortal(
+    <div
+      data-search-overlay
+      className="fixed inset-0 z-[60] bg-white text-gray-900 p-safe flex flex-col"
+    >
+      <MessageSearch organizationId={organizationId} initialQuery={initialQuery} onClose={onClose} />
+    </div>,
+    document.body
   );
 };

@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Search from inside a conversation on a phone. Channel, DM and thread headers have a Search button that opens the sidebar's search full-screen over the conversation, with the same messages, channels and people, the keyboard up and the box filled in: `in:#<channel> ` in a channel or its threads, `in:@<person> ` in a DM with one other person, nothing in a group DM. The back arrow, Escape and the Android app's back button close it and leave you where you were in the conversation; opening a result closes it too. "Search in this channel" in the ⋮ menu opens the same search on a phone instead of going back to the sidebar. It now fills in `in:#<channel> ` everywhere, `#` included. Desktop is unchanged. No migration. (PCORE-720)
+
 ## [0.1.20] - 2026-12-25
 
 A fix for a message sent with the phone's send button that could post twice, a "Parletto was updated" toast with a Reload button after a redeploy and a notice for server admins when a newer release is out (turn the check off with `PARLETTO_UPDATE_CHECK=0`, or only the notice with `config.x.update_notice = false`), emoji in the composer with `:shortcode:` autocomplete and an emoji button, security updates for the `bootsnap` and `rdoc` gems, a seam for links in the organization settings sidebar and a fix for composer image previews that ended broken. Upgrading from v0.1.19 runs no migrations and needs no configuration changes. The Android app needs a new build for message, channel and thread links to open in it; the iOS app needs none. See [UPGRADING.md](UPGRADING.md#v0119--v0120).
