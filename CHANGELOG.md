@@ -14,6 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- "Parletto was updated" toast with a Reload button when the server was redeployed with a newer build than the open page: in the browser, the installed web app and the iOS and Android apps. The page knows its build from a `parletto-build` meta tag. It compares that with the `X-Parletto-Build` header on every `/api/v1` response, and asks the new `GET /api/v1/version` when the app comes back to the foreground and every 15 minutes while it is in view. The page never reloads by itself, the reload stays on the same page and keeps an unsent draft, and a closed toast comes back only for a later build. The build id is the version with the commit (`Parletto.build_id`); an image built without `PARLETTO_REVISION` outside Kamal uses a digest of the front end's Vite manifest instead. No migration. (PCORE-714)
 - Links to a server's own pages in the organization settings sidebar: `Rails.configuration.x.organization_settings_links`, a list of links with a label, a path (`:id` becomes the organization's id), the roles that see each one, an icon and a `web_only` flag that hides it in the iOS and Android apps. The organization JSON (`settings_links`) carries only the links for the member's role. None by default, so the sidebar is unchanged. See [docs/self-hosting.md](docs/self-hosting.md#add-links-to-organization-settings). No migration. (PCORE-710)
 
 ### Fixed

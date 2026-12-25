@@ -177,6 +177,8 @@ Rails.application.routes.draw do
       get "users/current", to: "users#current"
       # The session's CSRF token, for the Android app's notification actions
       get "csrf_token", to: "csrf_tokens#show"
+      # The running build, for the web app's "Parletto was updated" toast
+      get "version", to: "versions#show"
       patch "users/current", to: "users#update"
       delete "users/current", to: "users#destroy"
       post "users/current/photo", to: "users#upload_photo"

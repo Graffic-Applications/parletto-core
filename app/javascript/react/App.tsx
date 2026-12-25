@@ -12,6 +12,7 @@ import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotification
 import { InboxNotifier } from "./components/layout/InboxNotifier";
 import { ForegroundRefresher } from "./components/layout/ForegroundRefresher";
 import { AppToaster } from "./components/layout/AppToaster";
+import { UpdateNotifier } from "./components/layout/UpdateNotifier";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
 import LegacyRoutes from "./routes/LegacyRoutes";
@@ -45,6 +46,7 @@ const App = () => {
                   <BrowserNotificationsListener />
                   <InboxNotifier />
                   <ForegroundRefresher />
+                  <UpdateNotifier />
                   <Routes>
                     {PublicRoutes.map((props) => (
                       <Route key={props.path} {...props} />

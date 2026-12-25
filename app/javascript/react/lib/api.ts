@@ -8,6 +8,7 @@ import {
 } from "./utils/twoFactorRequired";
 import { notifyUnauthorized } from "./utils/signedOut";
 import { organizationHeaders } from "./utils/tabOrganization";
+import { noteResponseBuild } from "./utils/appBuild";
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
@@ -87,6 +88,9 @@ class ApiClient {
 
       // Possibly signed out on another device
       if (response.status === 401) notifyUnauthorized();
+
+      // Parletto redeployed since this page loaded: offer a reload
+      noteResponseBuild(response);
 
       // If returnRawResponse is true, return the Response object directly
       if (returnRawResponse) {
