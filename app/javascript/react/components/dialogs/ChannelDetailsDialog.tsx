@@ -408,7 +408,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
         <div
           role="tablist"
           aria-label={isDM ? "Conversation details" : "Channel details"}
-          className="flex items-center gap-1 px-2 border-b border-gray-200 shrink-0 overflow-x-auto"
+          className="flex items-center gap-1 px-2 border-b border-gray-200 shrink-0"
         >
           {tabs.map((each, index) => {
             const selected = shown === each;

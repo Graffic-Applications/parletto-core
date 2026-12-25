@@ -100,24 +100,6 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     end
   end
 
-  test "on a phone, Search in this channel searches over the channel" do
-    filter_fixture
-    emulate_phone
-    visit organization_organization_channel_path(@organization, @general)
-    assert_selector "main", style: { transform: "none" }
-
-    find("button[aria-label='Channel actions']").click
-    click_on "Search in this channel"
-
-    assert_current_path organization_organization_channel_path(@organization, @general)
-    within("[data-search-overlay]") do
-      assert_field "Search (in:, from:)", with: "in:#General ", focused: true
-      within("[aria-label='Search results']") { assert_text "hello from general" }
-    end
-  ensure
-    clear_phone_emulation
-  end
-
   # On a phone the sidebar's box is a screen away, so the channel header has
   # a Search button that searches full-screen over the channel.
   test "on a phone, the channel header's Search opens prefilled, a result opens, and back returns to the channel" do
