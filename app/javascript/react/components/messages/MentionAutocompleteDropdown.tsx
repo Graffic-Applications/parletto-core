@@ -15,6 +15,8 @@ export type SuggestionItem = Pick<
   args?: string;
   /** A bot's slash command: the bot's name, on the right */
   botName?: string;
+  /** An emoji suggestion's emoji or image, before the name */
+  glyph?: React.ReactNode;
 };
 
 interface MentionAutocompleteDropdownProps<T extends SuggestionItem> {
@@ -113,6 +115,11 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                 </span>
               ) : (
                 <>
+                  {member.glyph && (
+                    <span className="inline-flex w-5 mr-2 justify-center" aria-hidden="true">
+                      {member.glyph}
+                    </span>
+                  )}
                   {member.name}
                   {/* A bot in the channel */}
                   {member.bot && (

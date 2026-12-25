@@ -73,6 +73,23 @@ jest.mock("../../../app/javascript/react/lib/hooks/useScheduledMessages", () => 
   useScheduledMessages: () => ({ scheduled: [], refresh: jest.fn() }),
 }));
 
+// The picker is emoji-picker-react; here one 👍 and one custom emoji
+jest.mock("emoji-picker-react", () => ({
+  __esModule: true,
+  Theme: { DARK: "dark", LIGHT: "light" },
+  Categories: {},
+  default: ({ onEmojiClick }: { onEmojiClick: (data: unknown) => void }) => (
+    <div data-testid="emoji-picker">
+      <button type="button" onClick={() => onEmojiClick({ emoji: "👍", isCustom: false })}>
+        thumbs up
+      </button>
+      <button type="button" onClick={() => onEmojiClick({ emoji: "shipit", isCustom: true })}>
+        shipit
+      </button>
+    </div>
+  ),
+}));
+
 jest.mock("../../../app/javascript/react/components/dialogs/CreatePollDialog", () => ({
   CreatePollDialog: () => null,
 }));
@@ -132,11 +149,13 @@ const composers: [string, () => React.ReactElement][] = [
   ],
 ];
 
-// The formatting buttons, in row order, by their Trix icon class
-const EXPECTED_ORDER = ["bold", "italic", "strike", "link", "attach", "code", "bullet-list", "number-list"];
-// Below 640px the formatting buttons sit behind one "Aa" button (PCORE-643)
+// The formatting buttons, in row order, by their Trix icon class, with the
+// emoji picker button after attach (PCORE-717)
+const EXPECTED_ORDER = ["bold", "italic", "strike", "link", "attach", "emoji", "code", "bullet-list", "number-list"];
+// Below 640px the formatting buttons and emoji sit behind one "Aa" button
+// (PCORE-643)
 const PHONE_ROW = ["format", "link", "attach"];
-const PHONE_MENU = ["bold", "italic", "strike", "code", "bullet-list", "number-list"];
+const PHONE_MENU = ["bold", "italic", "strike", "code", "bullet-list", "number-list", "emoji"];
 
 const iconNames = (buttons: Iterable<Element>) =>
   [...buttons].map((button) =>
@@ -284,6 +303,7 @@ describe("the Aa text formatting menu on a phone", () => {
       ["Code", 0],
       ["Bullets", 0],
       ["Numbers", 0],
+      ["Emoji", 0],
     ]);
     // Link, attach, Create poll, Send later and send stay in the row
     const row = toolbar.querySelector(".trix-button-row")!;
@@ -303,7 +323,7 @@ describe("the Aa text formatting menu on a phone", () => {
     expect(document.activeElement).toBe(menu.querySelector(".trix-button--icon-italic"));
     press("ArrowLeft");
     press("ArrowLeft");
-    expect(document.activeElement).toBe(menu.querySelector(".trix-button--icon-number-list"));
+    expect(document.activeElement).toBe(menu.querySelector(".trix-button--icon-emoji"));
 
     press("Escape");
     expect(menu.hidden).toBe(true);
@@ -350,5 +370,116 @@ describe("the Aa text formatting menu on a phone", () => {
     phone = true;
     act(() => mediaListeners.forEach((listener) => listener()));
     expect(buttonOrder(toolbar)).toEqual(PHONE_ROW);
+  });
+});
+
+// The emoji button (PCORE-717): opens the picker, and a pick goes in at the
+// caret the editor had, as text through Trix's document
+describe("the composer's emoji button", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let phone: boolean;
+
+  beforeAll(() => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  beforeEach(async () => {
+    phone = false;
+    (window.matchMedia as jest.Mock).mockImplementation((query: string) => ({
+      get matches() {
+        return phone && query.includes("max-width");
+      },
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await customElements.whenDefined("trix-editor");
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const tap = (element: Element) => {
+    const mousedown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    act(() => {
+      element.dispatchEvent(mousedown);
+      element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    return mousedown;
+  };
+
+  const editorOf = (toolbar: HTMLElement) => {
+    const element = toolbar.parentElement!.querySelector("trix-editor") as HTMLElement & {
+      editor: {
+        insertString: (text: string) => void;
+        setSelectedRange: (range: [number, number]) => void;
+        getSelectedRange: () => [number, number];
+        getDocument: () => { toString: () => string };
+      };
+    };
+    return element;
+  };
+
+  it("inserts the picked emoji at the caret and keeps the editor focused", async () => {
+    const toolbar = await renderToolbar(root, composers[0][1]);
+    const editor = editorOf(toolbar);
+    editor.focus();
+    editor.editor.insertString("Nice work");
+    editor.editor.setSelectedRange([4, 4]);
+
+    const button = toolbar.querySelector<HTMLElement>("button[aria-label='Emoji']")!;
+    expect(button.closest(".trix-button-row")).not.toBeNull();
+    const mousedown = tap(button);
+    expect(mousedown.defaultPrevented).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("[role='dialog'][aria-label='Emoji']")).not.toBeNull();
+
+    act(() => {
+      (document.querySelector("[data-testid='emoji-picker'] button") as HTMLElement).click();
+    });
+    expect(document.querySelector("[data-testid='emoji-picker']")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(editor.editor.getDocument().toString()).toBe("Nice👍 work\n");
+    expect(document.activeElement).toBe(editor);
+    expect(editor.editor.getSelectedRange()).toEqual([6, 6]);
+  });
+
+  it("inserts a custom emoji as its :name: and closes on Escape", async () => {
+    const toolbar = await renderToolbar(root, composers[2][1]);
+    const editor = editorOf(toolbar);
+    editor.focus();
+    const button = toolbar.querySelector<HTMLElement>("button[aria-label='Emoji']")!;
+
+    tap(button);
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.querySelector("[data-testid='emoji-picker']")).toBeNull();
+    expect(document.activeElement).toBe(editor);
+
+    tap(button);
+    act(() => {
+      (document.querySelectorAll("[data-testid='emoji-picker'] button")[1] as HTMLElement).click();
+    });
+    expect(editor.editor.getDocument().toString()).toBe(":shipit:\n");
+  });
+
+  it("opens from the Aa menu on a phone, closing the menu", async () => {
+    phone = true;
+    const toolbar = await renderToolbar(root, composers[0][1]);
+    const toggle = toolbar.querySelector<HTMLElement>("button[aria-label='Text formatting']")!;
+    const menu = toolbar.querySelector<HTMLElement>(".trix-format-menu")!;
+    tap(toggle);
+    expect(menu.hidden).toBe(false);
+
+    tap(menu.querySelector("button[aria-label='Emoji']")!);
+    expect(menu.hidden).toBe(true);
+    expect(document.querySelector("[data-testid='emoji-picker']")).not.toBeNull();
   });
 });

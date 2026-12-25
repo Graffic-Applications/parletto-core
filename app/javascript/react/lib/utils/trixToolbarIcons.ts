@@ -10,6 +10,8 @@ export const LUCIDE_ICONS: Record<string, string> = {
   attach: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`,
   // lucide send-horizontal
   send: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>`,
+  // lucide smile, the emoji picker button
+  smile: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>`,
   // lucide a-large-small, the phone's text formatting button
   "text-format": `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 16 2.536-7.328a1.02 1.02 1 0 1 1.928 0L22 16"/><path d="M15.697 14h5.606"/><path d="m2 16 4.039-9.69a.5.5 0 0 1 .923 0L11 16"/><path d="M3.304 13h6.392"/></svg>`,
 };
@@ -150,6 +152,39 @@ export function placeAttachButtonAfterLink(toolbar: HTMLElement): void {
   if (textTools && textTools !== fileTools) {
     textTools.after(fileTools);
   }
+}
+
+export const EMOJI_BUTTON_SELECTOR = "[data-composer-emoji-button]";
+
+/**
+ * The emoji button, in its own group straight after link and attach. The
+ * editor opens the picker on its click. On a phone it moves into the "Aa"
+ * menu with the formatting buttons (see setupFormatMenu): the row has no
+ * room left for another 44px button at 360px.
+ */
+export function insertEmojiButton(toolbar: HTMLElement): void {
+  if (toolbar.querySelector(EMOJI_BUTTON_SELECTOR)) return;
+  const row = toolbar.querySelector<HTMLElement>(".trix-button-row");
+  if (!row) return;
+
+  const group = document.createElement("span");
+  group.className = "trix-button-group trix-button-group--emoji-tools";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "trix-button trix-button--icon-emoji";
+  button.title = "Emoji";
+  button.setAttribute("aria-label", "Emoji");
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("data-composer-emoji-button", "");
+  // Out of the tab order like Trix's own buttons
+  button.tabIndex = -1;
+  button.innerHTML = LUCIDE_ICONS.smile;
+  group.appendChild(button);
+
+  const fileTools = row.querySelector(".trix-button-group--file-tools");
+  if (fileTools) fileTools.after(group);
+  else row.appendChild(group);
 }
 
 /**

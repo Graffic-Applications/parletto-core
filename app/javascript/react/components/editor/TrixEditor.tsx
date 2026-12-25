@@ -24,6 +24,11 @@ import { useVoiceRecorder } from "../../lib/hooks/useVoiceRecorder";
 import { voiceRecordingSupported } from "../../lib/utils/voiceClip";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
+import { useEmojiAutocomplete } from "../../lib/hooks/useEmojiAutocomplete";
+import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
+import { EMOJI_BUTTON_SELECTOR } from "../../lib/utils/trixToolbarIcons";
+import { FORMAT_MENU_QUERY } from "../../lib/utils/trixFormatMenu";
+import { ComposerEmojiPicker } from "./ComposerEmojiPicker";
 import {
   SLASH_COMMANDS,
   type SlashCommand,
@@ -139,6 +144,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
     withActionsSlot: !!toolbarActions || showVoiceClips,
+    withEmojiButton: !disabled,
   });
 
   // File uploads
@@ -206,6 +212,74 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     },
     [editorRef]
   );
+
+  // The emoji button opens the picker, which inserts at the caret the
+  // editor had when the button was pressed. The button keeps the editor's
+  // focus on mousedown, as Trix's own buttons do. On a phone the editor lets
+  // go of it, so the keyboard makes way for the picker.
+  const [emojiPickerOpen, setEmojiPickerOpen] = React.useState(false);
+  const [emojiButton, setEmojiButton] = React.useState<HTMLElement | null>(
+    null
+  );
+  const emojiRangeRef = useRef<[number, number] | null>(null);
+  const [onPhone, setOnPhone] = React.useState(false);
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container || disabled) return;
+    const emojiButtonOf = (event: Event) =>
+      (event.target as Element | null)?.closest?.<HTMLElement>(
+        EMOJI_BUTTON_SELECTOR
+      );
+    const handleMouseDown = (event: Event) => {
+      if (emojiButtonOf(event)) event.preventDefault();
+    };
+    const handleClick = (event: Event) => {
+      const button = emojiButtonOf(event);
+      if (!button) return;
+      event.preventDefault();
+      const editorElement = editorRef.current as TrixEditorElement | null;
+      const range = editorElement?.editor?.getSelectedRange();
+      if (range) emojiRangeRef.current = [range[0], range[1]];
+      const phone =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia(FORMAT_MENU_QUERY).matches;
+      setOnPhone(phone);
+      if (phone) editorElement?.blur();
+      setEmojiButton(button);
+      setEmojiPickerOpen((open) => !open);
+    };
+    container.addEventListener("mousedown", handleMouseDown, true);
+    container.addEventListener("click", handleClick, true);
+    return () => {
+      container.removeEventListener("mousedown", handleMouseDown, true);
+      container.removeEventListener("click", handleClick, true);
+    };
+  }, [disabled, editorRef]);
+  const insertPickedEmoji = React.useCallback(
+    (emoji: string) => {
+      setEmojiPickerOpen(false);
+      const editorElement = editorRef.current as TrixEditorElement | null;
+      const editor = editorElement?.editor;
+      if (!editorElement || !editor) return;
+      // Focus first: a range set on a blurred editor snaps the caret back
+      editorElement.focus();
+      if (emojiRangeRef.current) editor.setSelectedRange(emojiRangeRef.current);
+      editor.insertString(emoji);
+      // The next pick goes after this one
+      emojiRangeRef.current = null;
+    },
+    [editorRef]
+  );
+
+  // Escape in the picker: back to the editor, where the caret was
+  const restoreEditorFocus = React.useCallback(() => {
+    const editorElement = editorRef.current as TrixEditorElement | null;
+    if (!editorElement?.editor) return;
+    editorElement.focus();
+    if (emojiRangeRef.current) {
+      editorElement.editor.setSelectedRange(emojiRangeRef.current);
+    }
+  }, [editorRef]);
 
   // Block sending while an upload is in flight: the submit path re-checks the
   // editor (see hasPendingAttachments); this keeps the send button in sync.
@@ -312,6 +386,27 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     offerKeywords: offerMentionKeywords,
   });
 
+  // ":thu" suggests 👍, and the organization's custom emoji
+  const { emojis: customEmojis } = useCustomEmoji();
+  const emojiAutocomplete = useEmojiAutocomplete({
+    editorRef: editorRef as React.RefObject<HTMLElement | null>,
+    customEmojis,
+    enabled: !disabled,
+  });
+  const emojiItems = React.useMemo(
+    () =>
+      emojiAutocomplete.suggestions.map((emoji) => ({
+        ...emoji,
+        name: `:${emoji.name}:`,
+        glyph: emoji.imageUrl ? (
+          <img src={emoji.imageUrl} alt="" className="custom-emoji" />
+        ) : (
+          emoji.char
+        ),
+      })),
+    [emojiAutocomplete.suggestions]
+  );
+
   const slashAutocomplete = useSlashCommandAutocomplete({
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     commands: slashCommands,
@@ -339,6 +434,10 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   // boolean true as an empty attribute on custom elements.
   const mentionListboxId = `${inputId}-mention-suggestions`;
   const commandListboxId = `${inputId}-command-suggestions`;
+  const emojiListboxId = `${inputId}-emoji-suggestions`;
+  const emojiListShown =
+    emojiAutocomplete.isOpen && !!emojiAutocomplete.position;
+  const activeEmoji = emojiItems[emojiAutocomplete.selectedIndex];
   const mentionListShown =
     mentionAutocomplete.isOpen && !!mentionAutocomplete.position;
   const commandListShown =
@@ -362,13 +461,24 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
             ? mentionOptionId(commandListboxId, activeCommand)
             : undefined,
         }
-      : {};
+      : emojiListShown
+        ? {
+            "aria-expanded": "true" as const,
+            "aria-controls": emojiListboxId,
+            "aria-activedescendant": activeEmoji
+              ? mentionOptionId(emojiListboxId, activeEmoji)
+              : undefined,
+          }
+        : {};
 
   // Keyboard shortcuts (Enter to submit, Shift+Enter for list items)
   useTrixShortcuts({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     onSubmit,
-    isAutocompleteOpen: mentionAutocomplete.isOpen || slashAutocomplete.isOpen,
+    isAutocompleteOpen:
+      mentionAutocomplete.isOpen ||
+      slashAutocomplete.isOpen ||
+      emojiAutocomplete.isOpen,
     disabled,
   });
 
@@ -418,6 +528,29 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         onSelectMember={slashAutocomplete.selectCommand}
         trigger="/"
         ariaLabel="Command suggestions"
+      />
+
+      <MentionAutocompleteDropdown
+        isOpen={emojiAutocomplete.isOpen}
+        listboxId={emojiListboxId}
+        members={emojiItems}
+        selectedIndex={emojiAutocomplete.selectedIndex}
+        position={emojiAutocomplete.position}
+        onSelectMember={(item) =>
+          emojiAutocomplete.selectEmoji(
+            emojiAutocomplete.suggestions[item.id]
+          )
+        }
+        ariaLabel="Emoji suggestions"
+      />
+
+      <ComposerEmojiPicker
+        open={emojiPickerOpen}
+        anchor={emojiButton}
+        onOpenChange={setEmojiPickerOpen}
+        onEscape={restoreEditorFocus}
+        onPick={insertPickedEmoji}
+        autoFocusSearch={!onPhone}
       />
 
       {shouldShowSendButton && (
