@@ -22,10 +22,26 @@ export function openMessageSearch(query: string): void {
   );
 }
 
-/** `in:general `, or `in:"release planning" ` for a name with spaces. */
+const quoted = (name: string) => (/\s/.test(name) ? `"${name}"` : name);
+
+/** `in:#general `, or `in:#"release planning" ` for a name with spaces. */
 export function searchInChannelQuery(channelName: string): string {
-  const name = channelName.trim();
-  return /\s/.test(name) ? `in:"${name}" ` : `in:${name} `;
+  return `in:#${quoted(channelName.trim())} `;
+}
+
+/**
+ * What the search opened from a channel header starts with: `in:#<channel> `,
+ * or `in:@<person> ` in a DM with one other person. A group DM gets none, as
+ * `in:@` names one person and would match every DM with them.
+ */
+export function searchInConversationQuery(channel: {
+  name: string;
+  kind: string;
+  members?: Array<{ name: string }>;
+}): string {
+  if (channel.kind !== "direct_message") return searchInChannelQuery(channel.name);
+  const name = channel.members?.length === 1 ? channel.members[0].name.trim() : "";
+  return name ? `in:@${quoted(name)} ` : "";
 }
 
 // Same token shape as the server: at the start or after a space, a value in

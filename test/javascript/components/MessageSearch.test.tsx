@@ -5,12 +5,18 @@
  * Past the newest 50 matches, "Load older" fetches the next page by cursor.
  * in:/from: filters show as removable chips; the channel header can open the box.
  * Plain text also lists matching channels and people above the messages.
+ * On a phone a channel header opens it full-screen, prefilled (MessageSearchOverlay).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MessageSearch, SEARCH_DEBOUNCE_MS } from "../../../app/javascript/react/components/search/MessageSearch";
+import {
+  MessageSearch,
+  MessageSearchOverlay,
+  SEARCH_DEBOUNCE_MS,
+} from "../../../app/javascript/react/components/search/MessageSearch";
+import { handleShellBack } from "../../../app/javascript/react/lib/utils/shellBack";
 import { messageSearchService } from "../../../app/javascript/react/lib/services/messageSearch";
 import { openMessageSearch } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
@@ -530,5 +536,120 @@ describe("MessageSearch", () => {
       expect(input().value).toBe("");
       expect(document.activeElement).toBe(input());
     });
+  });
+});
+
+describe("MessageSearchOverlay", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let onClose: jest.Mock;
+
+  const render = async (initialQuery: string) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={["/organizations/7/channels/3"]}>
+            <MessageSearchOverlay organizationId={7} initialQuery={initialQuery} onClose={onClose} />
+            <Routes>
+              <Route path="*" element={<CurrentPath />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    });
+  };
+
+  // Portalled to the body, outside the container
+  const overlay = () => document.querySelector("[data-search-overlay]");
+  const input = () =>
+    overlay()!.querySelector<HTMLInputElement>('input[aria-label="Search people, channels and messages"]')!;
+  const panel = () => overlay()!.querySelector('[aria-label="Search results"]');
+  const path = () => container.querySelector('[data-testid="path"]')!.textContent;
+  const wait = () => act(async () => { await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 20)); });
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    onClose = jest.fn();
+    searchMock.mockReset().mockResolvedValue({ ...results, query: "in:#general" });
+    placesMock.mockReset().mockResolvedValue({ channels: [], direct_messages: [] });
+    peopleMock.mockReset().mockResolvedValue({ people: [], page: 1, has_more: false });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("opens over the page with the prefill focused, the caret after it, and searches it", async () => {
+    await render("in:#general ");
+
+    expect(overlay()!.parentElement).toBe(document.body);
+    expect(container.contains(overlay())).toBe(false);
+    expect(input().value).toBe("in:#general ");
+    expect(document.activeElement).toBe(input());
+    expect(input().selectionStart).toBe("in:#general ".length);
+    expect(input().selectionEnd).toBe("in:#general ".length);
+
+    await wait();
+    await flush();
+
+    expect(searchMock).toHaveBeenCalledWith("in:#general");
+    expect(panel()!.textContent).toContain("Launch moved to Monday");
+  });
+
+  it("shows the filter help with no prefill", async () => {
+    await render("");
+
+    expect(input().value).toBe("");
+    expect(document.activeElement).toBe(input());
+    expect(overlay()!.querySelector('[aria-label="Search filters help"]')).not.toBeNull();
+  });
+
+  it("closes once a result is opened", async () => {
+    await render("in:#general ");
+    await wait();
+    await flush();
+
+    const firstResult = panel()!.querySelector<HTMLButtonElement>("[data-search-option]")!;
+    await act(async () => firstResult.click());
+
+    expect(path()).toBe("/organizations/7/channels/3/threads/40?message=41");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes with its back arrow, Escape and the app's back button", async () => {
+    await render("in:#general ");
+
+    await act(async () => overlay()!.querySelector<HTMLButtonElement>('button[aria-label="Close search"]')!.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    expect(handleShellBack()).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("clearing the box keeps it open", async () => {
+    await render("in:#general ");
+
+    await act(async () => overlay()!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click());
+
+    expect(input().value).toBe("");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(overlay()!.querySelector('[aria-label="Search filters help"]')).not.toBeNull();
+  });
+
+  it("ignores the sidebar's open event", async () => {
+    await render("in:#general ");
+
+    await act(async () => openMessageSearch("in:#random "));
+
+    expect(input().value).toBe("in:#general ");
   });
 });

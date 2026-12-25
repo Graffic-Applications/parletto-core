@@ -44,6 +44,8 @@ interface HeaderProps {
   onToggleOnlyOwnersCanPost?: () => void;
   // Opens the sidebar message search with in:<channel> filled in
   onSearchInChannel?: () => void;
+  // Phones only: a Search button that opens the full-screen search
+  onSearch?: () => void;
   notificationLevel?: NotificationLevel;
   // Stars or unstars it for the current user; isStarred fills the star
   onToggleStar?: () => void;
@@ -104,6 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
   onAddBookmark,
   onToggleOnlyOwnersCanPost,
   onSearchInChannel,
+  onSearch,
   notificationLevel = "all",
   onToggleStar,
   isStarred = false,
@@ -178,6 +181,18 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
       </div>
       <div className="flex items-center gap-2 shrink-0">
+        {/* On a phone the sidebar's search box is a screen away */}
+        {onSearch && (
+          <button
+            type="button"
+            onClick={onSearch}
+            className="md:hidden inline-flex items-center justify-center rounded px-2 py-1.5 min-h-11 min-w-11 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
+            title="Search"
+            aria-label="Search"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+        )}
         {onToggleStar && (
           <button
             type="button"
