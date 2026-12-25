@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-25
+
+A fix for a message sent with the phone's send button that could post twice, a "Parletto was updated" toast with a Reload button after a redeploy and a notice for server admins when a newer release is out (turn the check off with `PARLETTO_UPDATE_CHECK=0`, or only the notice with `config.x.update_notice = false`), emoji in the composer with `:shortcode:` autocomplete and an emoji button, security updates for the `bootsnap` and `rdoc` gems, a seam for links in the organization settings sidebar and a fix for composer image previews that ended broken. Upgrading from v0.1.19 runs no migrations and needs no configuration changes. The Android app needs a new build for message, channel and thread links to open in it; the iOS app needs none. See [UPGRADING.md](UPGRADING.md#v0119--v0120).
+
 ### Security
 
 - Updated the `bootsnap` and `rdoc` gems for GHSA-g89x-j74c-fw84 and GHSA-r7hm-9qmr-qfh4 reported by bundler-audit. No migration. (PCORE-712)
@@ -29,6 +33,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - Updated JavaScript and Ruby dependencies (patch and minor versions): `@radix-ui/react-dialog`, `@radix-ui/react-slot`, `@tanstack/react-query`, `lucide-react`, `react-router-dom` and `vite`; `thruster`, `aws-sdk-s3`, `aws-sdk-core` and `debug`. No migration. (PCORE-713)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.19, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ## [0.1.19] - 2026-12-22
 
@@ -771,7 +776,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.16...v0.1.17
