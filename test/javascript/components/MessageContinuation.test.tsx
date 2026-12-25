@@ -7,6 +7,7 @@ import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { Message } from "../../../app/javascript/react/components/messages/Message";
 import type { Message as MessageType } from "../../../app/javascript/react/types";
+import { setTimeFormatPreference } from "../../../app/javascript/react/lib/utils/timeFormat";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -136,6 +137,26 @@ describe("a continuation message", () => {
     // Still named for screen readers
     expect(article().getAttribute("aria-label")).toBe("Bea, today at 3:07 PM");
     expect(article().className).toContain("pt-1");
+  });
+
+  // PCORE-724: the 12/24-hour setting applies to rendered messages at once
+  it("follows the time format setting in the gutter and the full time", () => {
+    try {
+      render(<Message message={message()} isContinuation />);
+      const gutter = () => container.querySelector("[data-gutter-time]")!;
+      expect(gutter().textContent).toBe("3:07");
+
+      act(() => setTimeFormatPreference("24h"));
+      expect(gutter().textContent).toBe("15:07");
+      expect(gutter().getAttribute("title")).toBe("today at 15:07");
+      expect(article().getAttribute("aria-label")).toBe("Bea, today at 15:07");
+
+      act(() => setTimeFormatPreference("12h"));
+      expect(gutter().textContent).toBe("3:07");
+      expect(article().getAttribute("aria-label")).toBe("Bea, today at 3:07 PM");
+    } finally {
+      setTimeFormatPreference(null);
+    }
   });
 
   it("keeps its hover actions, reactions and thread link", () => {

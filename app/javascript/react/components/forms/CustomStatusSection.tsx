@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { isStatusActive } from "../../contexts/PresenceContext";
 import { usersService } from "../../lib/services/users";
 import { DEFAULT_STATUS_EMOJI as DEFAULT_EMOJI } from "../../lib/utils/slashCommands";
+import { formatLocaleDateTime, formatTime } from "../../lib/utils/timeFormat";
 
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
@@ -72,8 +73,8 @@ const formatExpiry = (expiresAt: string | null | undefined) => {
   const sameDay = date.toDateString() === new Date().toDateString();
   return `Clears ${
     sameDay
-      ? `at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
-      : date.toLocaleString([], {
+      ? `at ${formatTime(date)}`
+      : formatLocaleDateTime(date, {
           weekday: "long",
           hour: "numeric",
           minute: "2-digit",

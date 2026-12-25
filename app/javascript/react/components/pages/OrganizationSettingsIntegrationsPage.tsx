@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { OrganizationSettingsBotsSection } from "./OrganizationSettingsBotsSection";
 import { OrganizationSettingsOutgoingWebhooksSection } from "./OrganizationSettingsOutgoingWebhooksSection";
+import { formatLocaleString } from "../../lib/utils/dateFormatting";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -309,7 +310,7 @@ export const OrganizationSettingsIntegrationsPage: React.FC = () => {
                     <p className="text-xs text-gray-500 truncate">
                       Added by {webhook.created_by.name}
                       {webhook.last_used_at
-                        ? ` · last used ${new Date(webhook.last_used_at).toLocaleString()}`
+                        ? ` · last used ${formatLocaleString(webhook.last_used_at)}`
                         : " · never used"}
                     </p>
                   </div>

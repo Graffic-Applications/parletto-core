@@ -107,6 +107,12 @@ class User < ApplicationRecord
   THEMES = %w[light dark system].freeze
   validates :theme, inclusion: { in: THEMES }
 
+  # Times in the app: "12h" (3:45 PM) or "24h" (15:45). Nil is Auto,
+  # whatever the device's locale uses.
+  TIME_FORMATS = %w[12h 24h].freeze
+  normalizes :time_format, with: ->(value) { value.strip.presence }
+  validates :time_format, inclusion: { in: TIME_FORMATS, message: "must be 12-hour or 24-hour" }, allow_nil: true
+
   # Local time in the user popover: an IANA name, as the
   # browser's Intl reports it ("Europe/Berlin", "Asia/Calcutta"). Null until
   # the browser saves one; the popover then shows nothing.

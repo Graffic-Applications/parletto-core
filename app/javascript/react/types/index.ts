@@ -1,4 +1,5 @@
 import type { ThemePreference } from "../lib/utils/theme";
+import type { TimeFormatPreference } from "../lib/utils/timeFormat";
 import type { NotificationScheduleHours } from "../lib/utils/notificationSchedule";
 
 // =============================================================================
@@ -28,6 +29,8 @@ export interface User {
   mail_configured?: boolean;
   // Light, Dark or Match system
   theme?: ThemePreference;
+  // 12-hour or 24-hour times; null is Auto (the device's locale)
+  time_format?: TimeFormatPreference | null;
   // IANA name for the popover's local time, null until saved
   time_zone?: string | null;
   // Profile, null when blank
