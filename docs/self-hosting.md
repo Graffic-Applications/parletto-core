@@ -8,6 +8,17 @@ The [README](../README.md#self-host-with-docker) covers installing, checking, up
 
 Organization settings → **Server health** runs the checks of [`parletto:doctor`](../README.md#check-your-install) and lists them: a green, amber or red dot, the check's name and its message, and for a warning or failure a "How to fix" link to the docs section. The header shows the version and commit and when the checks ran, and "Run checks again" runs them again. Nothing changes and no email is sent. The latest release is asked from GitHub at most once an hour (after a failure, every 5 minutes), and "Run checks again" asks again; `PARLETTO_UPDATE_CHECK=0` and `PARLETTO_DOCTOR_OFFLINE=1` apply here too. A server's configuration is not for every organization owner on a shared server, so the page is there only for the owner of the server's only organization, or for anyone whose email is in `PARLETTO_SERVER_ADMINS` (comma-separated, any case, for example `PARLETTO_SERVER_ADMINS=ada@example.com`). Everyone else has no sidebar entry, and the page and `GET /api/v1/server_health` are a 404 for them. On a Docker Compose install a Last backup line says when `bin/backup` last ran, and WARNs after 2 days or when it never has. Backups made some other way, or by a `bin/backup` from before this version, don't count.
 
+## Update notice
+
+When a newer Parletto release is out, the same server admins see a banner at the top of organization settings: "Parletto 0.1.20 is available", with links to [How to upgrade](https://parletto.com/docs/self-hosting/upgrading/) and the release notes on GitHub. Closing it hides it for that release, in that browser, and a later release shows it again. Members and other organization owners never see it, and the organization JSON carries `update_available` (`version`, `release_url`, `upgrade_url`) only for server admins. The browser never asks GitHub. The server makes the request in a background job, the same anonymous one as `parletto:doctor`, and keeps the answer for a day (a failure too), so it asks at most once a day and only after a server admin has opened Parletto. Upgrading is still done on the server, as in [UPGRADING.md](../UPGRADING.md).
+
+For an air-gapped server, or to keep Parletto from contacting GitHub at all, set `PARLETTO_UPDATE_CHECK=0` (or `false`) in `.env`. That turns off the notice and the doctor's release check. A host that upgrades every release itself can turn off just the notice in an initializer:
+
+```ruby
+# config/initializers/update_notice.rb
+Rails.application.config.x.update_notice = false
+```
+
 ## Feedback from your members
 
 Anyone signed in can use **Send feedback** in Settings, next to Logout: one box, kept with the page they were on, the version and commit, their browser, who they are and the organization they had open, at most 5 an hour each. The same server admins see it in a Feedback section below the checks on Server health, newest first. Nothing is emailed and nothing leaves the server. From a shell, `docker compose exec web bin/rails "parletto:feedback:list[7d]"` prints what came in over the last 7 days (the default), one block per item with its time, person, organization, page, version, browser and text; `[2026-11-01]` starts at a date instead. Quote the brackets, as some shells read them.

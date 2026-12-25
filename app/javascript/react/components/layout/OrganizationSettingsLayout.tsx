@@ -1,6 +1,7 @@
 import React, { ReactNode, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { SidebarLayout, SidebarConfig, SidebarNavItem } from "./SidebarLayout";
+import { ServerUpdateBanner } from "./ServerUpdateBanner";
 import {
   AtSign,
   ChartColumn,
@@ -224,7 +225,11 @@ export const OrganizationSettingsLayout: React.FC<
 
   return (
     <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
-      <div className="flex-1 overflow-y-auto bg-white">{children}</div>
+      <div className="flex-1 overflow-y-auto bg-white">
+        {/* Server admins only: the server sends it to nobody else */}
+        {isServerAdmin && <ServerUpdateBanner update={currentOrganization?.update_available} />}
+        {children}
+      </div>
     </SidebarLayout>
   );
 };

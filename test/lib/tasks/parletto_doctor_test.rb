@@ -237,9 +237,11 @@ class ParlettoDoctorTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test "version: PARLETTO_UPDATE_CHECK=0 and PARLETTO_DOCTOR_OFFLINE=1 skip the request" do
+  test "version: PARLETTO_UPDATE_CHECK=0 (or false) and PARLETTO_DOCTOR_OFFLINE=1 skip the request" do
     Net::HTTP.stub(:start, ->(*, **) { flunk "must not connect" }) do
       assert_equal "Not checked for a newer release (PARLETTO_UPDATE_CHECK=0).", Parletto::Doctor.new(env: { "PARLETTO_UPDATE_CHECK" => "0" }).send(:check_version).message
+      assert_equal "Not checked for a newer release (PARLETTO_UPDATE_CHECK=false).", Parletto::Doctor.new(env: { "PARLETTO_UPDATE_CHECK" => "false" }).send(:check_version).message
+      assert_equal "Not checked for a newer release (PARLETTO_UPDATE_CHECK=Off).", Parletto::Doctor.new(env: { "PARLETTO_UPDATE_CHECK" => "Off" }).send(:check_version).message
       assert_equal "Not checked for a newer release (PARLETTO_DOCTOR_OFFLINE=1).", Parletto::Doctor.new(env: { "PARLETTO_DOCTOR_OFFLINE" => "1" }).send(:check_version).message
     end
   end
