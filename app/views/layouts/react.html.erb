@@ -33,6 +33,9 @@
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <%= action_cable_meta_tag %>
+    <%# The build this page loaded; lib/utils/appBuild.ts compares it with
+        the server's X-Parletto-Build header to offer a reload (PCORE-714) %>
+    <meta name="parletto-build" content="<%= Parletto.build_id %>">
 
     <%= yield :head %>
 
