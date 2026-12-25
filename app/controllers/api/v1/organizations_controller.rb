@@ -372,6 +372,7 @@ module Api
 
       def organization_json(organization)
         membership = current_user.organization_membership_for(organization)
+        server_admin = ServerAdmin.allowed?(current_user, organization)
         {
           id: organization.id,
           name: organization.name,
@@ -387,7 +388,9 @@ module Api
           # Link previews under messages, on unless owners turn them off there
           link_previews_enabled: organization.link_previews_enabled,
           # Settings → Server health, see ServerAdmin
-          server_admin: ServerAdmin.allowed?(current_user, organization),
+          server_admin: server_admin,
+          # A newer release to upgrade to, server admins only (UpdateNotice)
+          update_available: server_admin ? UpdateNotice.available : nil,
           # A host's extra settings links, only those for this role
           settings_links: settings_links_json(organization, membership&.role),
           created_at: organization.created_at.iso8601,

@@ -85,11 +85,23 @@ export interface Organization {
   // Sees Settings → Server health: the owner of the server's only
   // organization, or listed in PARLETTO_SERVER_ADMINS
   server_admin?: boolean;
+  // A newer Parletto release than the server runs, server admins only;
+  // the server asks GitHub at most once a day
+  update_available?: UpdateAvailable | null;
   // A host's extra links in the settings sidebar, only those for the
   // user's role (Rails.configuration.x.organization_settings_links)
   settings_links?: OrganizationSettingsLink[];
   created_at: string;
   updated_at: string;
+}
+
+export interface UpdateAvailable {
+  // "0.1.20"
+  version: string;
+  // The release on GitHub, with its notes
+  release_url: string;
+  // How to upgrade, on parletto.com
+  upgrade_url: string;
 }
 
 export interface OrganizationSettingsLink {

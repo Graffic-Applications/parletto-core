@@ -13,7 +13,8 @@ module Parletto
   # to the R2/S3 bucket, only when one is configured, one GET of the latest
   # release from the GitHub API (unless PARLETTO_UPDATE_CHECK=0), and in
   # production a TCP connect to each push service. PARLETTO_DOCTOR_OFFLINE=1
-  # skips the last two. Nothing else in Parletto checks for updates.
+  # skips the last two. The only other update check is UpdateNotice's, once a
+  # day for server admins, through the same latest_release_tag.
   #
   # The report starts with a header naming the version, runtimes, database and
   # how Parletto is installed, so a pasted report is enough for a bug report.
@@ -79,8 +80,34 @@ module Parletto
       @cache = cache
     end
 
+    # PARLETTO_UPDATE_CHECK=0 (or false, off, no) turns off every question to
+    # GitHub about a newer release: this check and the admins' update notice
+    def self.update_check_disabled?(env = ENV)
+      %w[0 false off no].include?(env["PARLETTO_UPDATE_CHECK"].to_s.strip.downcase)
+    end
+
     def redact?
       @env["REDACT"] != "0"
+    end
+
+    # The tag of the latest release, kept in the cache when there is one. A
+    # failure is kept for a shorter time, so a private repository or no
+    # network doesn't cost a timeout on every page load. UpdateNotice keeps
+    # its own copy under another key, for a day.
+    def latest_release_tag(cache_key: LATEST_RELEASE_CACHE_KEY, ttl: LATEST_RELEASE_TTL, error_ttl: LATEST_RELEASE_ERROR_TTL)
+      return fetch_latest_release_tag unless @cache
+
+      cached = @cache.read(cache_key)
+      unless cached.is_a?(Hash)
+        cached = begin
+          { "tag" => fetch_latest_release_tag }
+        rescue StandardError => e
+          { "error" => e.is_a?(UpdateCheckError) ? e.message : e.class.name }
+        end
+        @cache.write(cache_key, cached, expires_in: cached["tag"] ? ttl : error_ttl)
+      end
+      raise UpdateCheckError, cached["error"] if cached["error"]
+      cached["tag"]
     end
 
     def results
@@ -178,8 +205,8 @@ module Parletto
     # (a private repository's 404, a 403 rate limit, a timeout, no network) is
     # an OK line saying it could not check.
     def check_version
-      if @env["PARLETTO_UPDATE_CHECK"] == "0"
-        return result(:ok, "Version", "Not checked for a newer release (PARLETTO_UPDATE_CHECK=0).")
+      if self.class.update_check_disabled?(@env)
+        return result(:ok, "Version", "Not checked for a newer release (PARLETTO_UPDATE_CHECK=#{@env["PARLETTO_UPDATE_CHECK"].to_s.strip}).")
       elsif @env["PARLETTO_DOCTOR_OFFLINE"] == "1"
         return result(:ok, "Version", "Not checked for a newer release (PARLETTO_DOCTOR_OFFLINE=1).")
       end
@@ -199,25 +226,6 @@ module Parletto
       end
     rescue StandardError => e
       result(:ok, "Version", "Could not check for a newer release (#{e.is_a?(UpdateCheckError) ? e.message : e.class}). See the releases page, https://github.com/Graffic-Applications/parletto-core/releases, or set PARLETTO_UPDATE_CHECK=0 to skip this.")
-    end
-
-    # The tag of the latest release, kept in the cache when there is one. A
-    # failure is kept for a shorter time, so a private repository or no
-    # network doesn't cost a timeout on every page load.
-    def latest_release_tag
-      return fetch_latest_release_tag unless @cache
-
-      cached = @cache.read(LATEST_RELEASE_CACHE_KEY)
-      unless cached.is_a?(Hash)
-        cached = begin
-          { "tag" => fetch_latest_release_tag }
-        rescue StandardError => e
-          { "error" => e.is_a?(UpdateCheckError) ? e.message : e.class.name }
-        end
-        @cache.write(LATEST_RELEASE_CACHE_KEY, cached, expires_in: cached["tag"] ? LATEST_RELEASE_TTL : LATEST_RELEASE_ERROR_TTL)
-      end
-      raise UpdateCheckError, cached["error"] if cached["error"]
-      cached["tag"]
     end
 
     # The tag of the latest release, such as "v0.1.2". Sends no data about
