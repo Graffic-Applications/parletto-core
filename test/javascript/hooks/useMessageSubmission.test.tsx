@@ -137,6 +137,51 @@ describe("useMessageSubmission", () => {
     });
   });
 
+  // PCORE-716: a second tap on the send button while the first send is on
+  // its way posted the message twice
+  describe("while a send is on its way", () => {
+    let finish: (result: { success: boolean }) => void;
+
+    beforeEach(() => {
+      pending = false;
+      onSubmit.mockImplementation(
+        () => new Promise((resolve) => (finish = resolve))
+      );
+    });
+
+    it("ignores another submit until it has finished", async () => {
+      let first: Promise<void> | undefined;
+      await act(async () => {
+        first = api.submitForm();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(loadHTML).toHaveBeenLastCalledWith("");
+
+      await act(async () => {
+        await api.submitForm();
+      });
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        finish({ success: true });
+        await first;
+      });
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+
+      // Then the next message goes
+      (container.querySelector('input[name="message[content]"]') as HTMLInputElement)
+        .value = "<div>Next</div>";
+      await act(async () => {
+        const next = api.submitForm();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        finish({ success: true });
+        await next;
+      });
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("when sending fails", () => {
     let consoleError: jest.SpyInstance;
 

@@ -216,6 +216,29 @@ describe("useDraft", () => {
     expect(readDraft(KEY)).toBe("<div>Switching apps</div>");
   });
 
+  // PCORE-716: saving what is about to be sent raced the send, and the
+  // save's echo from the server put the message back in the composer
+  it("doesn't save on losing focus to the send button", () => {
+    render();
+    const sendButton = document.createElement("button");
+    sendButton.setAttribute("data-trix-send-button", "true");
+    container.querySelector("form")!.appendChild(sendButton);
+    type(editor(), "<div>Sent with the button</div>");
+    act(() => {
+      editor().dispatchEvent(
+        new FocusEvent("blur", { relatedTarget: sendButton })
+      );
+    });
+
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    // The send clears the editor and removes the draft
+    type(editor(), "");
+    act(() => api.clearDraft());
+    act(() => jest.advanceTimersByTime(DRAFT_SAVE_DELAY_MS));
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+  });
+
   describe("a draft from another device", () => {
     const remote = (html: string) =>
       act(() => writeDraft(KEY, html, 7, { remote: true }));

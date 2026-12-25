@@ -46,12 +46,16 @@ class DraftsApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "organization_id" => @organization.id, "channel_id" => @channel.id, "parent_message_id" => nil,
       "body" => "<div>Half a <strong>thought</strong></div>" }, listed.first.except("updated_at"))
 
+    saved_at = Time.iso8601(listed.first["updated_at"])
     delete "/api/v1/drafts", params: { channel_id: @channel.id }, as: :json
     assert_response :success
     assert_empty Draft.all
+    # When it went, so the client can tell late pushes of older saves apart
+    assert_operator Time.iso8601(response.parsed_body["removed_at"]), :>=, saved_at
     # Idempotent
     delete "/api/v1/drafts", params: { channel_id: @channel.id }, as: :json
     assert_response :success
+    assert response.parsed_body["removed_at"].present?
   end
 
   test "saving again updates the one draft, and an empty body removes it" do

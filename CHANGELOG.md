@@ -20,6 +20,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - An image attached in the composer sometimes showed as broken once its upload finished, most often on a fast connection. The preview from the local file could land after the one from the server, which had already released the local file. The preview now always ends on the uploaded image. Main and thread composers alike. No migration. (PCORE-706)
+- A message sent from a phone with the send button could come back into the composer, so a second tap posted it twice. Tapping the button saved the text as a draft just as it was sent. When that save reached the server after the message, the draft it pushed back refilled the emptied composer. The send button no longer saves a draft, a draft pushed from a save older than its removal on this device is ignored, and a send or Enter while a message is on its way does nothing. `DELETE /api/v1/drafts` now returns `removed_at`. Main and thread composers alike. No migration. (PCORE-716)
 
 ### Changed
 

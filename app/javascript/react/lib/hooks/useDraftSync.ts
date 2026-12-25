@@ -24,6 +24,23 @@ const time = (iso: string | null | undefined) =>
   iso ? new Date(iso).getTime() || 0 : 0;
 
 /**
+ * True when the server's copy of a draft this device has since removed is
+ * from before the removal. A newer one (typed on another device afterwards)
+ * ends the removal.
+ */
+const savedBeforeRemoval = (
+  removedHere: Map<string, number>,
+  key: string,
+  updatedAt: string
+) => {
+  const removedAt = removedHere.get(key);
+  if (removedAt === undefined) return false;
+  if (time(updatedAt) <= removedAt) return true;
+  removedHere.delete(key);
+  return false;
+};
+
+/**
  * Mirrors the user's localStorage drafts (utils/drafts.ts) in the organization
  * to the server, so a draft follows them to their other devices (PCORE-667).
  *
@@ -34,6 +51,10 @@ const time = (iso: string | null | undefined) =>
  *   removed elsewhere, and an unsynced one (typed offline) is sent.
  * - A draft_update push from another device is stored unless this device has
  *   unsent changes to it; useDraft loads it into a composer showing it.
+ * - Once this device removes a draft (sent, or emptied), pushes and merges of
+ *   saves from before the removal are ignored: the echo of a save still on
+ *   its way would otherwise put a sent message back in the composer
+ *   (PCORE-716).
  */
 export function useDraftSync(
   userId: number | undefined,
@@ -44,6 +65,9 @@ export function useDraftSync(
   const queues = useRef(new Map<string, Promise<unknown>>());
   // Removals that didn't reach the server, retried on the next merge
   const pendingRemovals = useRef(new Map<string, ServerDraft>());
+  // Per draft key this device removed: the server's time of the removal,
+  // Infinity until the server has confirmed it
+  const removedHere = useRef(new Map<string, number>());
   const syncRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -98,9 +122,15 @@ export function useDraftSync(
           parentMessageId: removal.parent_message_id,
         };
         enqueue(key, async () => {
-          await draftsService.discard(where);
+          const response = await draftsService.discard(where);
           if (pendingRemovals.current.get(key) === removal) {
             pendingRemovals.current.delete(key);
+          }
+          // Unless typed into again meanwhile
+          if (removedHere.current.get(key) === Infinity) {
+            const removedAt = time(response.removed_at);
+            if (removedAt) removedHere.current.set(key, removedAt);
+            else removedHere.current.delete(key);
           }
         });
       }
@@ -143,8 +173,10 @@ export function useDraftSync(
         const removal = known.get(detail.key);
         if (!removal) return;
         pendingRemovals.current.set(detail.key, removal);
+        removedHere.current.set(detail.key, Infinity);
         known.delete(detail.key);
       } else {
+        removedHere.current.delete(detail.key);
         remember(detail.key);
       }
       push(detail.key);
@@ -173,6 +205,9 @@ export function useDraftSync(
       onServer.forEach((draft, key) => {
         // A request for it is still on its way: its echo settles it
         if (queues.current.has(key)) return;
+        if (savedBeforeRemoval(removedHere.current, key, draft.updated_at)) {
+          return;
+        }
         const local = readStored(key);
         if (
           !local?.html ||
@@ -222,6 +257,10 @@ export function useDraftSync(
     if (!draft.organization_id || !draft.channel_id) return;
 
     const key = keyFor(userId, draft);
+    // An echo of a save from before this device removed it, e.g. by sending
+    if (savedBeforeRemoval(removedHere.current, key, draft.updated_at)) {
+      return;
+    }
     const local = readStored(key);
     const body = draft.body ?? "";
     if (local?.html && !local.synced) {
