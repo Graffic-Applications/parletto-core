@@ -20,8 +20,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ParlettoServerPlugin.class);
-        // Opened with an invite link: the new bridge starts on its page. Taken
-        // off the intent so a recreate (a server change) doesn't open it again.
+        // Opened with an App Link (an invite, a channel, a message): the new
+        // bridge starts on its page. Taken off the intent so a recreate (a
+        // server change) doesn't open it again.
         Uri link = savedInstanceState == null ? link(getIntent()) : null;
         if (link != null) {
             getIntent().setData(null);
@@ -110,7 +111,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * An invite link while the app runs (singleTask: the same activity). A
+     * An App Link while the app runs (singleTask: the same activity). A
      * link to the server loads in the web view, as if followed there; with
      * no server yet (the connect page), a link to the app-link host connects
      * to it; any other link opens in a Custom Tab, where it would have opened
