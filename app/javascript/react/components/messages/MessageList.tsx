@@ -73,6 +73,8 @@ interface MessageListProps {
   alsoSendLabel?: string;
   // An archived channel's threads show this note instead of the reply form
   repliesClosedNote?: string;
+  // Phones: the thread header's Search button
+  onSearchFromThread?: () => void;
   // The channel's last_read_at from before it was opened: the "New messages"
   // divider goes before the first message from someone else after it
   lastReadAt?: string | null;
@@ -137,6 +139,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       ariaLabel,
       alsoSendLabel,
       repliesClosedNote,
+      onSearchFromThread,
       lastReadAt,
       readStateReady = true,
       intro,
@@ -942,6 +945,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               organizationId={currentOrganization?.id || 0}
               alsoSendLabel={alsoSendLabel}
               repliesClosedNote={repliesClosedNote}
+              onSearch={onSearchFromThread}
               onClose={handleCloseThread}
               onReplyAdded={() => {
                 // Don't update reply count here - let the WebSocket notification handle it

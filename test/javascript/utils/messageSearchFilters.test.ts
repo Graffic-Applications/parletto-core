@@ -6,12 +6,33 @@ import {
   openMessageSearch,
   removeSearchFilter,
   searchInChannelQuery,
+  searchInConversationQuery,
 } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
 
 describe("searchInChannelQuery", () => {
   it("prefixes the channel name, quoting a name with spaces", () => {
-    expect(searchInChannelQuery("general")).toBe("in:general ");
-    expect(searchInChannelQuery("Release planning")).toBe('in:"Release planning" ');
+    expect(searchInChannelQuery("general")).toBe("in:#general ");
+    expect(searchInChannelQuery("Release planning")).toBe('in:#"Release planning" ');
+  });
+});
+
+describe("searchInConversationQuery", () => {
+  it("names the channel, or the other person of a one-to-one DM", () => {
+    expect(searchInConversationQuery({ name: "general", kind: "public_channel" })).toBe("in:#general ");
+    expect(searchInConversationQuery({ name: "secret-room", kind: "private_channel" })).toBe("in:#secret-room ");
+    expect(
+      searchInConversationQuery({ name: "Ana Lee", kind: "direct_message", members: [{ name: "Ana Lee" }] })
+    ).toBe('in:@"Ana Lee" ');
+    expect(searchInConversationQuery({ name: "Bo", kind: "direct_message", members: [{ name: "Bo" }] })).toBe(
+      "in:@Bo "
+    );
+  });
+
+  it("leaves a group DM, or one without members, unfiltered", () => {
+    expect(
+      searchInConversationQuery({ name: "Ana, Bo", kind: "direct_message", members: [{ name: "Ana" }, { name: "Bo" }] })
+    ).toBe("");
+    expect(searchInConversationQuery({ name: "Ana", kind: "direct_message" })).toBe("");
   });
 });
 
