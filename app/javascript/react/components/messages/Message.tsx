@@ -33,6 +33,7 @@ import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
+import type { ViewerImage } from "../dialogs/ImageDialog";
 
 // So a message without choices passes the same list on every render
 const NO_CHOICES: never[] = [];
@@ -106,7 +107,7 @@ interface MessageProps {
   onReact?: (messageId: number, emoji: string) => Promise<void>;
   onViewThread?: (messageId: number) => Promise<void>;
   // downloadUrl: the attachment link, which opens outside the app too
-  onImageClick?: (imageUrl: string, downloadUrl?: string) => void;
+  onImageClick?: (images: ViewerImage[], index: number) => void;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   // "Mark unread" from here on; only channel messages in the list get it
   onMarkUnread?: (messageId: number) => void;
@@ -261,17 +262,23 @@ export const Message: React.FC<MessageProps> = ({
         e.preventDefault();
         e.stopPropagation();
 
-        // Get the image URL
-        const img = target as HTMLImageElement;
-        const imageUrl = img.src;
+        // Every image in the message, so the viewer can move between them
+        const imgs = Array.from(
+          container.querySelectorAll<HTMLImageElement>(
+            "img.attachment__preview-image"
+          )
+        );
+        const images = imgs.map((img) => ({
+          url: img.src,
+          downloadUrl:
+            img
+              .closest("figure.attachment")
+              ?.querySelector<HTMLAnchorElement>("a.attachment__fallback")
+              ?.getAttribute("href") ?? undefined,
+        }));
 
-        const downloadUrl =
-          img
-            .closest("figure.attachment")
-            ?.querySelector<HTMLAnchorElement>("a.attachment__fallback")
-            ?.getAttribute("href") ?? undefined;
-
-        onImageClick(imageUrl, downloadUrl);
+        const index = imgs.indexOf(target as HTMLImageElement);
+        onImageClick(images, Math.max(0, index));
       }
     };
 

@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Search from inside a conversation on a phone. Channel, DM and thread headers have a Search button that opens the sidebar's search full-screen over the conversation, with the same messages, channels and people, the keyboard up and the box filled in: `in:#<channel> ` in a channel or its threads, `in:@<person> ` in a DM with one other person, nothing in a group DM. The back arrow, Escape and the Android app's back button close it and leave you where you were in the conversation; opening a result closes it too. "Search in this channel" in the ⋮ menu opens the same search on a phone instead of going back to the sidebar. It now fills in `in:#<channel> ` everywhere, `#` included. Desktop is unchanged. No migration. (PCORE-720)
+- An image viewer over all of a message's images. Tapping an image opens it at that one with a "2 of 5" counter; swipe left or right on a phone, or use the arrow keys or the on-screen chevrons, to move between them. Pinch or double-tap to zoom in, drag to look around and double-tap again to zoom back out. Download saves the image on screen. Tapping beside the image, Escape and the Android app's back button close it. With reduced motion turned on, a short swipe springs back without animating. No new dependency, no migration. (PCORE-721)
 
 ## [0.1.20] - 2026-12-25
 
