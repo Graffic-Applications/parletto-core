@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.19` or `Parletto v0.1.19+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.20` or `Parletto v0.1.20+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. It is one anonymous request to the GitHub API with a 3-second timeout, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 - **Organization settings** shows server admins a "Parletto X is available" banner when a newer release is out, with links to these steps and the release notes (see [Update notice](docs/self-hosting.md#update-notice)). The server makes the same request at most once a day, never the browser. `PARLETTO_UPDATE_CHECK=0` turns this off too, and then Parletto never asks GitHub by itself.
 
@@ -515,3 +515,32 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Mark as read in browser notifications:** Web Push notifications for messages in the browser and the installed web app gain a Mark as read action. No new build of any app is needed; a notification already showing before the upgrade has no action.
 
 Nothing else changes: no new settings in `.env`, and the Android and iOS apps need no new build.
+
+### v0.1.19 → v0.1.20
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.19 needs no restore. This also applies to an upgrade to `main` from v0.1.19. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.20 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.20
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **No more double posts:** a message sent from a phone with the send button could come back into the composer, so a second tap posted it twice. This is the reason to upgrade now.
+- **Update toast:** after you redeploy, the browser, the installed web app and the iOS and Android apps show "Parletto was updated" with a Reload button. The page never reloads by itself, and an unsent draft stays.
+- **Update notice for server admins:** organization settings show server admins a "Parletto X is available" banner when a newer release is out. The server asks GitHub's latest release at most once a day, in a background job (`UpdateCheckJob`). `PARLETTO_UPDATE_CHECK=0` turns the check off (the doctor's too); `config.x.update_notice = false` turns off only the notice. See [docs/self-hosting.md](docs/self-hosting.md#update-notice).
+- **Security updates:** the `bootsnap` gem ([GHSA-g89x-j74c-fw84](https://github.com/advisories/GHSA-g89x-j74c-fw84)) and the `rdoc` gem ([GHSA-r7hm-9qmr-qfh4](https://github.com/advisories/GHSA-r7hm-9qmr-qfh4)) are updated.
+- **Android App Links:** message, channel and thread links (and the organization's other pages) open in the Android app, but only with a new build of the Android app (the shell changes `AndroidManifest.xml` and `MainActivity.java`; see [mobile/README.md](mobile/README.md)). Until then they open in the browser, as before. The iOS app needs no new build: the server serves the paths in `apple-app-site-association`.
+- **Links in organization settings:** `Rails.configuration.x.organization_settings_links` lets a server add links to its own pages in the organization settings sidebar (see [docs/self-hosting.md](docs/self-hosting.md#add-links-to-organization-settings)). There are none by default, so the sidebar is unchanged.
+
+Nothing else changes: no new settings in `.env`. The Android app needs a new build for its links (PCORE-718); the iOS app does not.

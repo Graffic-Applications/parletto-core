@@ -173,6 +173,13 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.18 runs no migrations"
   end
 
+  test "the v0.1.19 -> v0.1.20 notes in UPGRADING.md and CHANGELOG.md say it has no migrations" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.19 → v0\.1\.20\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.19 → v0.1.20 note"
+    assert_includes upgrading, "It has no migrations"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.19 runs no migrations"
+  end
+
   private
 
   def migration_versions
