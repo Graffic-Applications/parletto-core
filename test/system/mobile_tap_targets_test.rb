@@ -42,6 +42,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
 
     assert_tap_targets(
       "button[aria-label='Back to channels']",
+      "main button[aria-label='Search']",
       "button[aria-label^='Pinned messages']",
       "button[aria-label='Channel actions']",
       "form trix-toolbar .trix-button-row .trix-button",
@@ -58,7 +59,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_thread_path(@organization, @channel, @root)
     assert_text "Tap reply text"
 
-    assert_tap_targets("button[aria-label='Back']")
+    assert_tap_targets("button[aria-label='Back']", "button[aria-label='Search']:not(main *)")
   end
 
   test "sidebar section actions and rows are 44px on a 390px phone" do

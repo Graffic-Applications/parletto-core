@@ -59,7 +59,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   def filter_fixture
     @general = @organization.channels.find_by!(name: "General")
     ChannelMembership.find_or_create_by!(user: @user, channel: @general)
-    Message.create!(user: @user, channel: @general, content: "<div>hello from general</div>")
+    @hello = Message.create!(user: @user, channel: @general, content: "<div>hello from general</div>")
     Message.create!(user: @user, channel: @channel, content: "<div>hello from the room</div>")
   end
 
@@ -92,7 +92,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     find("button[aria-label='Channel actions']").click
     click_on "Search in this channel"
 
-    assert_field "Search (in:, from:)", with: "in:General ", focused: true
+    assert_field "Search (in:, from:)", with: "in:#General ", focused: true
     within("[aria-label='Search results']") do
       within("[aria-label='Search filters']") { assert_text "in #General" }
       assert_text "hello from general"
@@ -100,7 +100,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     end
   end
 
-  test "on a phone, Search in this channel goes back to the sidebar with the box filled in" do
+  test "on a phone, Search in this channel searches over the channel" do
     filter_fixture
     emulate_phone
     visit organization_organization_channel_path(@organization, @general)
@@ -109,10 +109,88 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     find("button[aria-label='Channel actions']").click
     click_on "Search in this channel"
 
-    assert_current_path organization_organization_root_path(@organization)
-    assert_no_selector "main"
-    assert_field "Search (in:, from:)", with: "in:General ", focused: true
-    within("[aria-label='Search results']") { assert_text "hello from general" }
+    assert_current_path organization_organization_channel_path(@organization, @general)
+    within("[data-search-overlay]") do
+      assert_field "Search (in:, from:)", with: "in:#General ", focused: true
+      within("[aria-label='Search results']") { assert_text "hello from general" }
+    end
+  ensure
+    clear_phone_emulation
+  end
+
+  # On a phone the sidebar's box is a screen away, so the channel header has
+  # a Search button that searches full-screen over the channel.
+  test "on a phone, the channel header's Search opens prefilled, a result opens, and back returns to the channel" do
+    filter_fixture
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+    within("main #messages") { assert_text "hello from general" }
+
+    find("main button[aria-label='Search']").click
+
+    within("[data-search-overlay]") do
+      assert_field "Search (in:, from:)", with: "in:#General ", focused: true
+      # The caret is after the prefill, so typing adds to it
+      find_field("Search (in:, from:)").send_keys("hello")
+      assert_field "Search (in:, from:)", with: "in:#General hello"
+      within("[aria-label='Search results']") do
+        within("[aria-label='Search filters']") { assert_text "in #General" }
+        assert_no_text "hello from the room"
+        click_on "hello from general"
+      end
+    end
+
+    assert_current_path organization_organization_channel_path(@organization, @general, message: @hello.id)
+    assert_no_selector "[data-search-overlay]"
+    within("main #messages") { assert_selector "[data-message-id='#{@hello.id}']" }
+
+    page.go_back
+
+    assert_current_path organization_organization_channel_path(@organization, @general)
+    assert_no_selector "[data-search-overlay]"
+    within("main #messages") { assert_text "hello from general" }
+  ensure
+    clear_phone_emulation
+  end
+
+  test "on a phone, closing the search returns to the same place in the channel" do
+    filter_fixture
+    30.times { |i| Message.create!(user: @user, channel: @general, content: "<div>filler line #{i}</div>") }
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+    within("main #messages") { assert_text "filler line 29" }
+    scroll_top = scroll_messages_to_middle
+
+    find("main button[aria-label='Search']").click
+    within("[data-search-overlay]") do
+      assert_field "Search (in:, from:)", with: "in:#General ", focused: true
+      find("button[aria-label='Close search']").click
+    end
+
+    assert_no_selector "[data-search-overlay]"
+    assert_current_path organization_organization_channel_path(@organization, @general)
+    assert_equal scroll_top, evaluate_script("document.getElementById('messages').scrollTop")
+  ensure
+    clear_phone_emulation
+  end
+
+  test "on a phone, a thread's Search opens prefilled with its channel over the thread" do
+    filter_fixture
+    emulate_phone
+    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_text "Offsite moved to Thursday"
+
+    # The thread's, portalled out of main, not the channel's under it
+    find("button[aria-label='Search']:not(main *)").click
+
+    within("[data-search-overlay]") do
+      assert_field "Search (in:, from:)", with: "in:#search-system-room ", focused: true
+      find("button[aria-label='Close search']").click
+    end
+    assert_no_selector "[data-search-overlay]"
+    assert_text "Offsite moved to Thursday"
   ensure
     clear_phone_emulation
   end
@@ -178,6 +256,23 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   def emulate_phone
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
     cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+  end
+
+  # Scrolls the message list halfway and waits for it to stay put for 10
+  # frames; returns where it settled
+  def scroll_messages_to_middle
+    evaluate_async_script(<<~JS)
+      const done = arguments[0];
+      const list = document.getElementById("messages");
+      list.scrollTop = (list.scrollHeight - list.clientHeight) / 2;
+      let last = -1, still = 0;
+      const tick = () => {
+        still = list.scrollTop === last ? still + 1 : 0;
+        last = list.scrollTop;
+        still >= 10 ? done(last) : requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    JS
   end
 
   def clear_phone_emulation
