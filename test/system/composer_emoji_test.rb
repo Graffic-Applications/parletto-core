@@ -90,14 +90,24 @@ class ComposerEmojiSystemTest < ApplicationSystemTestCase
 
     choose_message_action(find("#messages [data-message-id='#{mine.id}']"), "Edit message")
     edit_editor = "trix-editor[aria-label='Edit message']"
-    within("[role='dialog']") do
-      assert_selector edit_editor, text: "Edited"
-      find("button[aria-label='Emoji']").click
-    end
+    within("[role='dialog']") { assert_selector edit_editor, text: "Edited" }
+    # The dialog puts the caret after the text once it has opened
+    assert page.evaluate_async_script(<<~JS, edit_editor)
+      const [selector, done] = arguments;
+      const check = () => {
+        const element = document.querySelector(selector);
+        const atEnd = element && document.activeElement === element &&
+          element.editor.getSelectedRange()[0] === element.editor.getDocument().toString().length - 1;
+        atEnd ? done(true) : setTimeout(check, 50);
+      };
+      check();
+    JS
+    within("[role='dialog']") { find("button[aria-label='Emoji']").click }
     picker = find("[role='dialog'][aria-label='Emoji']")
     picker.find("input").send_keys(:escape)
     assert_no_selector "[role='dialog'][aria-label='Emoji']"
-    assert_selector edit_editor
+    # Back in the editor
+    assert_selector "#{edit_editor}:focus"
 
     within("[role='dialog']") { find("button[aria-label='Emoji']").click }
     within("[role='dialog'][aria-label='Emoji']") { find("button[data-unified='shipit']").click }

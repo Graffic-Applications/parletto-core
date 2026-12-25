@@ -461,6 +461,7 @@ describe("the composer's emoji button", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(document.querySelector("[data-testid='emoji-picker']")).toBeNull();
+    expect(document.activeElement).toBe(editor);
 
     tap(button);
     act(() => {

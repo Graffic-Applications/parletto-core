@@ -271,6 +271,16 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     [editorRef]
   );
 
+  // Escape in the picker: back to the editor, where the caret was
+  const restoreEditorFocus = React.useCallback(() => {
+    const editorElement = editorRef.current as TrixEditorElement | null;
+    if (!editorElement?.editor) return;
+    editorElement.focus();
+    if (emojiRangeRef.current) {
+      editorElement.editor.setSelectedRange(emojiRangeRef.current);
+    }
+  }, [editorRef]);
+
   // Block sending while an upload is in flight: the submit path re-checks the
   // editor (see hasPendingAttachments); this keeps the send button in sync.
   const hasPendingUploads = uploadState.pendingUploads > 0;
@@ -538,6 +548,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         open={emojiPickerOpen}
         anchor={emojiButton}
         onOpenChange={setEmojiPickerOpen}
+        onEscape={restoreEditorFocus}
         onPick={insertPickedEmoji}
         autoFocusSearch={!onPhone}
       />

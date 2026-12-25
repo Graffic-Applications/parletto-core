@@ -13,6 +13,8 @@ interface ComposerEmojiPickerProps {
   // picker goes by the toolbar
   anchor: HTMLElement | null;
   onOpenChange: (open: boolean) => void;
+  // Closed with Escape: the editor takes the focus back
+  onEscape?: () => void;
   // The emoji to insert: the character, or ":name:" for a custom emoji
   onPick: (emoji: string) => void;
   // Focus the search box (not on a phone, where it would bring up the keyboard)
@@ -74,6 +76,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
   open,
   anchor,
   onOpenChange,
+  onEscape,
   onPick,
   autoFocusSearch = true,
 }) => {
@@ -117,6 +120,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
       event.preventDefault();
       event.stopPropagation();
       onOpenChange(false);
+      onEscape?.();
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
@@ -126,7 +130,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
       document.removeEventListener("touchstart", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [open, anchor, onOpenChange]);
+  }, [open, anchor, onOpenChange, onEscape]);
 
   if (!open || !placement) return null;
 
