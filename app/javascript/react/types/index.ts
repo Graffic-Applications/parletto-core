@@ -56,6 +56,8 @@ export interface User {
   notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
+  // Reacted with or picked last, newest first: the quick reactions
+  recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages
   bot?: boolean;
   // False when PARLETTO_SIGNUP=invite_only and the server would refuse a new organization.
@@ -176,6 +178,7 @@ export interface Message {
   user?: User | null;
   // The incoming webhook that posted it, shown with an APP badge
   app?: { name: string } | null;
+  // Every reactor's name; their photos come from messagesService.reactionUsers
   reactions?: Array<{
     emoji: string;
     users: Array<{ id: number; name: string }>;
@@ -794,4 +797,10 @@ export interface ThreadResponse {
   synced_at?: string;
   changed?: Message[];
   changed_has_more?: boolean;
+}
+
+// Who reacted with one emoji, in the order they reacted (PCORE-719)
+export interface ReactionUsers {
+  emoji: string;
+  users: Array<{ id: number; name: string; photo_url: string | null }>;
 }

@@ -6,6 +6,13 @@ import {
   useCustomEmojiPicker,
 } from "../../lib/hooks/useCustomEmojiPicker";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
+import { usersService } from "../../lib/services/users";
+
+// A pick goes first in the quick reactions too, as in Slack; failing to
+// save it changes nothing in the message
+const recordPick = (emoji: string) => {
+  usersService.recordRecentEmoji(emoji).catch(() => {});
+};
 
 interface ComposerEmojiPickerProps {
   open: boolean;
@@ -145,7 +152,11 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
     >
       <EmojiPicker
         theme={theme}
-        onEmojiClick={(emojiData: EmojiClickData) => onPick(pickedEmoji(emojiData))}
+        onEmojiClick={(emojiData: EmojiClickData) => {
+          const emoji = pickedEmoji(emojiData);
+          onPick(emoji);
+          recordPick(emoji);
+        }}
         {...customEmojiPicker}
         autoFocusSearch={autoFocusSearch}
         skinTonesDisabled

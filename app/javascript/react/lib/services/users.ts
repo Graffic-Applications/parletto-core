@@ -1,5 +1,6 @@
 import type { ThemePreference } from '../utils/theme';
 import api from '../api';
+import { announceRecentEmoji } from '../utils/recentEmoji';
 import type { NotificationScheduleHours } from '../utils/notificationSchedule';
 
 export interface User {
@@ -34,6 +35,8 @@ export interface User {
   notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
+  // Reacted with or picked last, newest first: the quick reactions
+  recent_emoji?: string[];
   can_create_organization?: boolean;
   // Two-factor sign-in, only on the current user
   two_factor_enabled?: boolean;
@@ -107,6 +110,15 @@ export const usersService = {
     api.delete<{ success: true; redirect_url: string }>('/api/v1/users/current', {
       body: JSON.stringify(data),
     }),
+
+  // An emoji picked in the composer goes first in the quick reactions
+  recordRecentEmoji: (emoji: string) =>
+    api
+      .post<{ recent_emoji: string[] }>('/api/v1/users/current/recent_emoji', { emoji })
+      .then((response) => {
+        announceRecentEmoji(emoji);
+        return response;
+      }),
 
   uploadPhoto: (file: File) => {
     const formData = new FormData();

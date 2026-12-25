@@ -21,6 +21,7 @@ import {
   readCachedUser,
 } from "../lib/utils/organizationCache";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
+import { pushRecentEmoji, RECENT_EMOJI_EVENT } from "../lib/utils/recentEmoji";
 import { browserTimeZone } from "../lib/utils/localTime";
 import { hasNotificationSchedule } from "../lib/utils/notificationSchedule";
 import {
@@ -158,6 +159,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       )
       .catch((error) => console.warn("Failed to save time zone:", error));
   }, [userId, needsTimeZone]);
+
+  // A reaction or a picked emoji the server has recorded goes first in the
+  // quick reactions straight away; another device reads it on its next load
+  useEffect(() => {
+    const handleRecentEmoji = (event: Event) => {
+      const emoji = (event as CustomEvent<string>).detail;
+      setUser((current) =>
+        current
+          ? {
+              ...current,
+              recent_emoji: pushRecentEmoji(current.recent_emoji ?? [], emoji),
+            }
+          : current
+      );
+    };
+    window.addEventListener(RECENT_EMOJI_EVENT, handleRecentEmoji);
+    return () =>
+      window.removeEventListener(RECENT_EMOJI_EVENT, handleRecentEmoji);
+  }, []);
 
   // The next launch draws from this
   useEffect(() => {
