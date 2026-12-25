@@ -101,6 +101,36 @@ class ParlettoVersionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the build id is the full version, or the Vite manifest's digest without a commit" do
+    with_build_id do
+      Parletto.stub(:revision, "9f9baa1") do
+        assert_equal "#{Parletto.version} (9f9baa1)", Parletto.build_id
+      end
+    end
+
+    manifest = Tempfile.new("manifest.json")
+    manifest.write('{"react.tsx":{"file":"assets/react-abc.js"}}')
+    manifest.close
+    digest = Digest::SHA256.file(manifest.path).hexdigest.first(7)
+    with_build_id do
+      Parletto.stub(:revision, nil) do
+        ViteRuby.config.stub(:manifest_paths, [ Pathname("tmp/no-such-manifest.json"), Pathname(manifest.path) ]) do
+          assert_equal "#{Parletto.version} assets #{digest}", Parletto.build_id
+        end
+      end
+    end
+
+    with_build_id do
+      Parletto.stub(:revision, nil) do
+        ViteRuby.config.stub(:manifest_paths, []) do
+          assert_equal Parletto.version, Parletto.build_id
+        end
+      end
+    end
+  ensure
+    manifest&.unlink
+  end
+
   test "a git checkout knows its commit" do
     skip "not a git checkout" unless Rails.root.join(".git").exist?
 
@@ -125,6 +155,14 @@ class ParlettoVersionTest < ActionDispatch::IntegrationTest
     end
   ensure
     Parletto.remove_instance_variable(:@revision) if Parletto.instance_variable_defined?(:@revision)
+  end
+
+  # Parletto.build_id is memoized for the process too
+  def with_build_id
+    Parletto.remove_instance_variable(:@build_id) if Parletto.instance_variable_defined?(:@build_id)
+    yield
+  ensure
+    Parletto.remove_instance_variable(:@build_id) if Parletto.instance_variable_defined?(:@build_id)
   end
 
   def with_changelog(content)

@@ -66,4 +66,19 @@ module Parletto
   def self.full_version
     revision ? "#{version} (#{revision})" : version
   end
+
+  # What a running page compares against the server to tell that Parletto
+  # was redeployed under it (PCORE-714): the layout's parletto-build meta tag
+  # and the X-Parletto-Build header on every /api/v1 response. The full
+  # version with the commit; without a commit (an image built without
+  # PARLETTO_REVISION, outside Kamal) a digest of the Vite manifest stands in,
+  # which changes whenever the front end does.
+  def self.build_id
+    @build_id ||= revision ? full_version : [ version, assets_digest ].compact.join(" ")
+  end
+
+  def self.assets_digest
+    manifest = ViteRuby.config.manifest_paths.find(&:exist?) if defined?(ViteRuby)
+    "assets #{Digest::SHA256.file(manifest).hexdigest.first(7)}" if manifest
+  end
 end
