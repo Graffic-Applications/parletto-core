@@ -4,8 +4,9 @@ import { LUCIDE_ICONS } from "./trixToolbarIcons";
 export const FORMAT_MENU_QUERY = "(max-width: 639px)";
 
 // The Trix groups whose buttons move into the menu: bold, italic and strike;
-// code and the two lists. Link sits with attach in the file tools by then.
-const GROUPED = ["text-tools", "block-tools"];
+// code and the two lists; and the emoji button. Link sits with attach in the
+// file tools by then.
+const GROUPED = ["text-tools", "block-tools", "emoji-tools"];
 
 /**
  * On a phone the formatting buttons don't fit in one row beside link,
@@ -156,6 +157,11 @@ function groupFormatButtons(toolbar: HTMLElement): (() => void) | null {
   // format and focuses the editor, which closes the menu.
   const handleMenuClick = (event: MouseEvent) => {
     const button = (event.target as Element).closest?.("button");
+    // The emoji button opens the picker in place of the menu
+    if (button?.matches("[data-composer-emoji-button]")) {
+      close(false);
+      return;
+    }
     if (event.detail !== 0 || !button || !menu.contains(button)) return;
     button.dispatchEvent(
       new MouseEvent("mousedown", { bubbles: true, cancelable: true })

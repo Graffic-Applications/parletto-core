@@ -9,6 +9,7 @@ import {
   hideDefaultLinkDialog,
   injectSendButton,
   insertActionsSlot,
+  insertEmojiButton,
   syncToolbarButtonStates,
 } from "../utils/trixToolbarIcons";
 import {
@@ -32,6 +33,8 @@ export interface UseTrixToolbarOptions {
    * returned once the toolbar is set up.
    */
   withActionsSlot?: boolean;
+  /** Add the emoji picker button after link and attach */
+  withEmojiButton?: boolean;
 }
 
 export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
@@ -39,6 +42,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
     editorRef,
     sendButtonTemplateSelector = "[data-trix-send-button-template]",
     withActionsSlot = false,
+    withEmojiButton = false,
   } = options;
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
 
@@ -102,6 +106,8 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
 
       removeUnwantedButtons(toolbar);
       placeAttachButtonAfterLink(toolbar);
+      // Before the format menu, which takes it in on a phone
+      if (withEmojiButton) insertEmojiButton(toolbar);
       hideDefaultLinkDialog(toolbar);
       // On a phone: bold to the lists behind one "Aa" button
       if (typeof window.matchMedia === "function") {
@@ -140,7 +146,7 @@ export const useTrixToolbar = (options: UseTrixToolbarOptions) => {
       teardownFormatMenu?.();
       teardownButtonStates?.();
     };
-  }, [editorRef, sendButtonTemplateSelector, withActionsSlot]);
+  }, [editorRef, sendButtonTemplateSelector, withActionsSlot, withEmojiButton]);
 
   return { actionsSlot };
 };
