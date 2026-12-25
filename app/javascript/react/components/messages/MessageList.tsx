@@ -28,7 +28,7 @@ import {
   useNotificationHandlers,
 } from "../../lib/hooks";
 import { MessageEditDialog } from "../dialogs/MessageEditDialog";
-import { ImageDialog } from "../dialogs/ImageDialog";
+import { ImageDialog, type ViewerImage } from "../dialogs/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
@@ -190,8 +190,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // missed while the cable was down is at or after it
     const syncedAtRef = useRef<string | undefined>(undefined);
     const [selectedImage, setSelectedImage] = useState<{
-      url: string;
-      downloadUrl?: string;
+      images: ViewerImage[];
+      index: number;
     } | null>(null);
     const [threadPanelState, setThreadPanelState] =
       useState<ThreadPanelState | null>(null);
@@ -843,8 +843,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                   isContinuation={grouping[i].isContinuation}
                   hasContinuation={grouping[i].hasContinuation}
                   onViewThread={handleViewThread}
-                  onImageClick={(url, downloadUrl) =>
-                    setSelectedImage({ url, downloadUrl })
+                  onImageClick={(images, index) =>
+                    setSelectedImage({ images, index })
                   }
                   onEdit={(messageId) => {
                     const messageToEdit = messages.find(
@@ -912,8 +912,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             />
           )}
           <ImageDialog
-            imageUrl={selectedImage?.url ?? null}
-            downloadUrl={selectedImage?.downloadUrl}
+            images={selectedImage?.images ?? null}
+            startIndex={selectedImage?.index}
             onClose={() => setSelectedImage(null)}
           />
         </div>
