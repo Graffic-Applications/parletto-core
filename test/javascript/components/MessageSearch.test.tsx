@@ -154,6 +154,46 @@ describe("MessageSearch", () => {
     expect(resultButtons()).toHaveLength(2);
   });
 
+  it("shows each author's avatar, marks the searched words and lists files as chips", async () => {
+    searchMock.mockResolvedValue({
+      query: "in:#general Report plans",
+      text: "Report plans",
+      filters: { channel: { id: 3, name: "general" }, from: null },
+      messages: [
+        {
+          ...match(50),
+          excerpt: "Here are the plans for the quarterly report",
+          files: [{ id: 9, filename: "report.pdf", content_type: "application/pdf" }],
+          user: { id: 2, name: "Bea", photo_url: "https://example.test/bea.png" },
+        },
+        { ...match(49), excerpt: "No photo", user: { id: 3, name: "cai", photo_url: null } },
+      ],
+      has_more: false,
+      next_before: null,
+    });
+    await render();
+
+    await type("in:#general Report plans");
+
+    const [first, second] = resultButtons();
+    const avatars = [first, second].map((row) => row.querySelector('[data-testid="user-avatar"]')!);
+    expect(avatars[0].className).toContain("w-9 h-9");
+    expect(avatars[0].querySelector("img")!.getAttribute("src")).toBe("https://example.test/bea.png");
+    expect(avatars[1].querySelector("img")).toBeNull();
+    expect(avatars[1].textContent).toBe("C");
+
+    // Case-insensitive, the filter's words left alone
+    const marks = Array.from(first.querySelectorAll("mark")).map((mark) => mark.textContent);
+    expect(marks).toEqual(["plans", "report", "report"]);
+    expect(first.querySelector("p")!.textContent).toBe("Here are the plans for the quarterly report");
+
+    const chips = first.querySelectorAll('[data-testid="search-result-file"]');
+    expect(Array.from(chips).map((chip) => chip.textContent)).toEqual(["report.pdf"]);
+    expect(first.textContent).not.toContain("[");
+    expect(second.querySelector('[data-testid="search-result-file"]')).toBeNull();
+    expect(second.querySelector("mark")).toBeNull();
+  });
+
   it("does not search for a single character", async () => {
     await render();
 

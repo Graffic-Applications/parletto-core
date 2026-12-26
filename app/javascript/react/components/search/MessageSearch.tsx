@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Archive, ArrowLeft, AtSign, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import { Archive, ArrowLeft, AtSign, File as FileIcon, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   channelsService,
@@ -27,6 +27,7 @@ import {
 import { Button, LoadingSpinner } from "../ui";
 import { BotBadge } from "../ui/BotBadge";
 import { GuestBadge } from "../ui/GuestBadge";
+import { UserAvatar } from "../ui/UserAvatar";
 import type { PeopleState } from "../pages/PeoplePage";
 
 // Wait for a pause in typing before asking the server
@@ -59,6 +60,26 @@ const ChannelIcon: React.FC<{ kind: MessageSearchResult["channel"]["kind"] }> = 
   if (kind === "direct_message") return <AtSign className={className} />;
   if (kind === "private_channel") return <Lock className={className} />;
   return <Hash className={className} />;
+};
+
+// The searched words in a result, marked (case-insensitive), as Slack bolds
+// them. `text` is the query without its filters, as the server matched it.
+export const highlightTerms = (value: string, text: string | undefined): React.ReactNode => {
+  const words = Array.from(new Set((text ?? "").toLowerCase().split(/\s+/).filter(Boolean)))
+    // Longest first, so "plans" wins over "plan"
+    .sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (words.length === 0) return value;
+  // Split with a capture group: the odd parts are the matches
+  return value.split(new RegExp(`(${words.join("|")})`, "i")).map((part, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} className="search-highlight">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
 };
 
 interface MessageSearchProps {
@@ -253,6 +274,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   const showHelp = open && !showPanel;
   const results = data?.pages.flatMap((page) => page.messages) ?? [];
   const resultsQuery = data?.pages[0]?.query;
+  const resultsText = data?.pages[0]?.text;
   // Hide results for an older query while the new one is debouncing or loading
   const resultsCurrent = enabled && resultsQuery === normalize(input);
   const filters = resultsCurrent ? data?.pages[0]?.filters : undefined;
@@ -500,22 +522,44 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
                     type="button"
                     onClick={() => openResult(result)}
                     data-search-option
-                    className="w-full text-left px-4 py-2 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
+                    className="w-full flex items-start gap-2 text-left px-4 py-2 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
                   >
-                    <div className="flex items-center gap-1 text-xs text-gray-500">
-                      <ChannelIcon kind={result.channel.kind} />
-                      <span className="truncate">{result.channel.name}</span>
-                      {result.thread_root_id && (
-                        <span className="flex items-center gap-0.5 flex-shrink-0">
-                          · <MessagesSquare className="w-3 h-3" /> in thread
+                    <UserAvatar name={result.user.name} photoUrl={result.user.photo_url} size="lg" className="mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1 text-xs text-gray-500">
+                        <ChannelIcon kind={result.channel.kind} />
+                        <span className="truncate">{result.channel.name}</span>
+                        {result.thread_root_id && (
+                          <span className="flex items-center gap-0.5 flex-shrink-0">
+                            · <MessagesSquare className="w-3 h-3" /> in thread
+                          </span>
+                        )}
+                        <span className="ml-auto flex-shrink-0">
+                          {formatRelativeTime(result.created_at)}
                         </span>
+                      </div>
+                      <div className="text-sm font-medium text-gray-900">{result.user.name}</div>
+                      {result.excerpt && (
+                        <p className="text-sm text-gray-700 line-clamp-2 break-words">
+                          {highlightTerms(result.excerpt, resultsText)}
+                        </p>
                       )}
-                      <span className="ml-auto flex-shrink-0">
-                        {formatRelativeTime(result.created_at)}
-                      </span>
+                      {/* Its files as chips, not ActionText's "[report.pdf]" */}
+                      {result.files && result.files.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {result.files.map((file) => (
+                            <span
+                              key={file.id}
+                              data-testid="search-result-file"
+                              className="flex items-center gap-1 max-w-full rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-xs text-gray-700"
+                            >
+                              <FileIcon className="w-3 h-3 flex-shrink-0 text-gray-500" aria-hidden="true" />
+                              <span className="truncate">{highlightTerms(file.filename, resultsText)}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-sm font-medium text-gray-900">{result.user.name}</div>
-                    <p className="text-sm text-gray-700 line-clamp-2 break-words">{result.excerpt}</p>
                   </button>
                 </li>
               ))}
