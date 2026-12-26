@@ -12,7 +12,8 @@
 // mention, as WebPushJob#payload_for sets it); url is a path in
 // Parletto to open on click. A message's push also has the ids its
 // "Mark as read" action needs: organization_id, channel_id, message_id and,
-// for a thread reply, thread_root_id.
+// for a thread reply, thread_root_id. badge, the recipient's unread total,
+// goes on the installed app's icon.
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -32,16 +33,32 @@ self.addEventListener("push", (event) => {
 
   const ids = actionIds(data);
   event.waitUntil(
-    self.registration.showNotification(data.title || "Parletto", {
-      body: data.body || "",
-      tag: data.tag || undefined,
-      icon: "/android-chrome-192x192.png",
-      badge: "/android-chrome-192x192.png",
-      data: { url: sameOriginUrl(data.url), ...ids },
-      actions: ids ? [{ action: MARK_READ_ACTION, title: "Mark as read" }] : [],
-    })
+    Promise.all([
+      self.registration.showNotification(data.title || "Parletto", {
+        body: data.body || "",
+        tag: data.tag || undefined,
+        icon: "/android-chrome-192x192.png",
+        badge: "/android-chrome-192x192.png",
+        data: { url: sameOriginUrl(data.url), ...ids },
+        actions: ids ? [{ action: MARK_READ_ACTION, title: "Mark as read" }] : [],
+      }),
+      setAppBadge(data.badge),
+    ])
   );
 });
+
+// The installed app's icon badge (PCORE-726): the recipient's unread total,
+// which a push carries as badge (PushDelivery), as the open page sets it
+// (app/javascript/react/lib/utils/appBadge.ts). A push without one, as from
+// an older server, leaves the badge as it is; so does a browser without the
+// Badging API.
+function setAppBadge(count) {
+  const nav = self.navigator;
+  if (!nav || !("setAppBadge" in nav)) return Promise.resolve();
+  if (!Number.isInteger(count) || count < 0) return Promise.resolve();
+  const badge = count > 0 ? nav.setAppBadge(count) : nav.clearAppBadge();
+  return Promise.resolve(badge).catch(() => {});
+}
 
 // Focus a Parletto tab already on that URL, or open one. "Mark as read"
 // opens nothing.
