@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - On a phone, the bell in the top bar is now Activity, as in Slack. It opens a new Activity page (`/organizations/:id/activity`). Pending invitations to other organizations, with Accept and Decline, sit on top only when there are any. Below them is one list, newest first, of mentions of you, replies in your threads (a thread once, at its newest reply from someone else, with "N new replies") and reactions to your messages. Tapping a row opens the message, or the thread at its first new reply. The bell's number is unread mentions in the organization's channels plus threads with unread replies plus pending invitations. Reactions aren't counted, because they have no read state. The page uses the existing Activity (`/api/v1/activity`) and Threads (`/api/v1/threads`) APIs. The desktop rail's bell still opens the notification inbox. No migration. (PCORE-757)
 
+### Fixed
+
+- On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
+
 ## [0.1.25] - 2026-12-26
 
 More phone polish, as in Slack: the channel header shows the member count and the topic under the channel name, tapping your avatar opens a "You" sheet with your status, Pause notifications, Away and Preferences, the search filters can be tapped to type them, and the iOS app goes back with a swipe from the left edge (this one needs a new iOS app build). The Slack import brings over pins and reactions with the workspace's custom emoji, and dates archived channels from the export. Upgrading from v0.1.24 needs no migration and no configuration changes, and the Android app needs no new build. See [UPGRADING.md](UPGRADING.md#v0124--v0125).
