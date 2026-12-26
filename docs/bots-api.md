@@ -264,13 +264,13 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ```json
 [
-  { "id": 3, "name": "Gail Guest", "bot": false, "guest": true },
-  { "id": 1, "name": "Olive Owner", "bot": false, "guest": false },
-  { "id": 42, "name": "Spar agent", "bot": true, "guest": false }
+  { "id": 3, "name": "Gail Guest", "bot": false, "photo_url": null, "guest": true },
+  { "id": 1, "name": "Olive Owner", "bot": false, "photo_url": "https://assets.example.com/users/1/photos/a1b2c3", "guest": false },
+  { "id": 42, "name": "Spar agent", "bot": true, "photo_url": null, "guest": false }
 ]
 ```
 
-`bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. Emails are never included.
+`bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. `photo_url` is their photo, or `null` without one. Emails are never included.
 
 In a big channel, page through the members the way Slack's `conversations.members` does. Add `?limit=` (1 to 1000), and the answer becomes `{ "members": [ … ], "next_cursor": "…" }` with the first `limit` members in the same order. Pass `next_cursor` back as `?cursor=` for the next page. `next_cursor` is `null` on the last page. A `limit` out of range or a cursor that wasn't given out is a `400`. Without `limit`, the answer is the whole list as above.
 

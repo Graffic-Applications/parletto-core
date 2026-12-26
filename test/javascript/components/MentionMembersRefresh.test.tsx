@@ -16,6 +16,7 @@ import { ChannelMentionKeywordsContext } from "../../../app/javascript/react/con
 import { getConsumer } from "../../../app/javascript/react/lib/actioncable";
 import { FOREGROUND_REFRESH_INTERVAL_MS } from "../../../app/javascript/react/lib/hooks/useRefreshOnForeground";
 import { MENTION_LIST_MAX_AGE_MS } from "../../../app/javascript/react/lib/hooks/useMentionAutocomplete";
+import { optionText } from "../support/optionText";
 
 const mockEditorRef = { current: null as HTMLElement | null };
 
@@ -113,7 +114,7 @@ describe("@-mention members after someone joins", () => {
   const editor = () => container.querySelector("trix-editor") as HTMLElement;
   const optionNames = () =>
     Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).map(
-      (o) => o.textContent
+      optionText
     );
   const memberFetches = () =>
     fetchMock.mock.calls.filter(([url]) => url === MEMBERS_URL).length;

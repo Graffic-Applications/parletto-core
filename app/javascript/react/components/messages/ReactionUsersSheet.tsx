@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { messagesService } from "../../lib/services/messages";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
+import { UserAvatar } from "../ui/UserAvatar";
 import { BACKDROP_CLICK_GUARD_MS } from "./MessageBottomSheet";
 
 // Below Tailwind's sm, as in Message.tsx: a bottom sheet there, a card above
@@ -23,30 +24,6 @@ interface ReactionUsersSheetProps {
 const onPhone = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia(PHONE_LAYOUT_QUERY).matches;
-
-const Avatar: React.FC<{ name: string; photoUrl?: string | null }> = ({
-  name,
-  photoUrl,
-}) => {
-  const [failed, setFailed] = useState(false);
-  return (
-    <div
-      className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-sm overflow-hidden shrink-0"
-      aria-hidden="true"
-    >
-      {photoUrl && !failed ? (
-        <img
-          src={photoUrl}
-          alt=""
-          className="w-full h-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span>{name.charAt(0).toUpperCase() || "U"}</span>
-      )}
-    </div>
-  );
-};
 
 /**
  * Who reacted with one emoji: a long press on a reaction pill (a
@@ -248,7 +225,7 @@ export const ReactionUsersSheet: React.FC<ReactionUsersSheetProps> = ({
               key={user.id}
               className="flex items-center gap-3 px-4 py-2 text-base text-gray-900"
             >
-              <Avatar name={user.name} photoUrl={photos.get(user.id)} />
+              <UserAvatar name={user.name} photoUrl={photos.get(user.id)} />
               <span className="truncate">
                 {user.name}
                 {user.id === currentUserId && (

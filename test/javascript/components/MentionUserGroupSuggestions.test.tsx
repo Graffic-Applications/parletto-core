@@ -8,6 +8,7 @@ import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TrixEditor } from "../../../app/javascript/react/components/editor/TrixEditor";
 import { ChannelMentionKeywordsContext } from "../../../app/javascript/react/contexts/ChannelMentionKeywordsContext";
+import { optionText } from "../support/optionText";
 
 // Trix does not run in jsdom. The other editor hooks are stubbed; the real
 // useMentionAutocomplete runs against a fake Trix editor object.
@@ -121,17 +122,17 @@ describe("user group suggestions", () => {
     });
   };
 
-  it("lists groups after @channel and @here, before people, with the member count", async () => {
+  it("lists groups after people, before @channel and @here, with the member count", async () => {
     await renderEditor(true);
     await type("@");
 
-    expect(options().map((o) => o.textContent)).toEqual([
-      "@channelNotify everyone in this channel",
-      "@hereNotify everyone online",
-      "@designersDesign team · 2 members",
-      "@opsOperations · 1 member",
+    expect(options().map(optionText)).toEqual([
       "Ben Invitee",
       "Benedikt Other",
+      "@designersDesign team · 2 members",
+      "@opsOperations · 1 member",
+      "@channelNotify everyone in this channel",
+      "@hereNotify everyone online",
     ]);
     expect(options()[2].getAttribute("data-mention-group")).toBe("designers");
     expect(options()[2].getAttribute("data-mention-keyword")).toBeNull();
@@ -238,7 +239,7 @@ describe("user group suggestions", () => {
     await renderEditor(false);
     await type("@");
 
-    expect(options().map((o) => o.textContent)).toEqual([
+    expect(options().map(optionText)).toEqual([
       "Ben Invitee",
       "Benedikt Other",
     ]);
