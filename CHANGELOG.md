@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Phone: long-press a channel or DM in the sidebar list for a sheet of its actions, as in Slack: Mark as read (when it has unreads), Star or Unstar, Mute or Unmute, Notifications (All messages / Only mentions / Nothing), Move to section, and Leave channel (not for DMs). A tap still opens the conversation, and neither a scroll nor a pull to refresh opens the sheet. Desktop right-click keeps its menu. No migration. (PCORE-787)
+
 ### Fixed
 
 - Phone browsers: the on-screen keyboard no longer covers the channel or thread composer. Before, in Chrome on Android, tapping the thread composer slid the page up so the header went off the top, and the bottom of the editor and the "Also send to #channel" row stayed behind the keyboard. Now the screen shrinks to the space above the keyboard, as it already did in the Android and iOS apps, so the header, toolbar, editor and "Also send" row all stay in view. iOS Safari gets the same layout through the visual viewport. No migration; the apps need no new build. (PCORE-774)
