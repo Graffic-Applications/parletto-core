@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.23` or `Parletto v0.1.23+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.24` or `Parletto v0.1.24+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. It is one anonymous request to the GitHub API with a 3-second timeout, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 - **Organization settings** shows server admins a "Parletto X is available" banner when a newer release is out, with links to these steps and the release notes (see [Update notice](docs/self-hosting.md#update-notice)). The server makes the same request at most once a day, never the browser. `PARLETTO_UPDATE_CHECK=0` turns this off too, and then Parletto never asks GitHub by itself.
 
@@ -642,5 +642,33 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Slack import brings DMs and group DMs:** `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export.zip]"` now also imports `dms.json` and `mpims.json` when the export has them. A DM goes onto the DM its people already have (or a new one), a DM someone had with themselves onto their own self-DM, and a group DM becomes a group DM. Nobody is notified and the DMs are marked read; running it again adds nothing twice. The summary gains `DMs and group DMs: N created, N already there`. See [docs/slack-import.md](docs/slack-import.md).
 - **Reduce motion:** Parletto follows the device's reduce-motion setting, and Settings → Appearance has a Motion choice ("Match device", the default, or "Reduce motion"). Pages, panels, sheets, the image viewer and toasts then appear in place instead of sliding. The choice is kept on each device, not on the account.
 - **Push delivery log line:** `WebPushJob` logs one info line per message with the ids of the native devices and browser subscriptions delivered to, failed (with the HTTP status) and removed as gone, and the recipients skipped as active. It has ids only, never content, tokens, endpoints or emails.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.23 → v0.1.24
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.23 needs no restore: v0.1.23 has the same schema, and private channels brought over by the Slack import are ordinary private channels that it lists and opens for their members. This also applies to an upgrade to `main` from v0.1.23. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.24 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.24
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Slack import brings private channels:** `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export.zip]"` now also imports `groups.json` when the export has it. Each private channel stays private, with only its Slack members who became organization members; one whose name a public channel already has is created as `name-private`. Nobody is notified and it is marked read; running it again adds nothing twice. The summary gains `Private channels: N created, N already imported, N matched to an existing private channel by name`. See [docs/slack-import.md](docs/slack-import.md).
+- **Phone polish:** the keyboard stays up after Send, "Reply in thread" opens the thread ready to type, the long-press sheet shows which message it is for, and a thread's header shows its channel.
+- **Reply from the Threads page:** each thread has a "Reply…" field that replies in place. The threads API gains `replies_open` on each thread; it is additive.
+- **Policy refusals inline:** a host's upload or membership policy refusal stays on screen next to what was refused, instead of in a toast.
+- **Pull to refresh** follows "Reduce motion" in Settings → Appearance too.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
