@@ -8,10 +8,18 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-26
+
+On a phone, a long press on a channel or DM in the sidebar opens a sheet of its actions (Mark as read, Star, Mute, Notifications, Move to section, Leave), and the sidebar's Activity section collapses like your own sections and remembers it. In phone browsers the on-screen keyboard no longer covers the channel or thread composer. A round of phone layout fixes from a 360/390px audit: reloading the Activity page works, iOS no longer zooms into text fields, long channel, DM and author names end in "…" on one line, the Audit log Member filter fits the screen, and small controls (checkbox rows in settings, sheet and picker Close buttons, "Report a problem") take a 44px tap. The computer layout is unchanged apart from the collapsible Activity section. Upgrading from v0.1.28 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0128--v0129).
+
 ### Added
 
 - Phone: long-press a channel or DM in the sidebar list for a sheet of its actions, as in Slack: Mark as read (when it has unreads), Star or Unstar, Mute or Unmute, Notifications (All messages / Only mentions / Nothing), Move to section, and Leave channel (not for DMs). A tap still opens the conversation, and neither a scroll nor a pull to refresh opens the sheet. Desktop right-click keeps its menu. No migration. (PCORE-787)
 - Sidebar: the Activity section collapses and expands from its header, like your own sections, on the computer and on phones. While collapsed, the header shows your mentions as a number and goes bold for unread messages or threads with new replies. It stays as you left it when you reload, per person and organization on that device. No migration. (PCORE-797)
+
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.28, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -946,7 +954,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.28...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.25...v0.1.26
