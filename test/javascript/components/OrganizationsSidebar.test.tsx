@@ -178,9 +178,9 @@ describe("OrganizationsSidebar", () => {
     expect(mobile?.textContent).toBe("Welcome message");
   });
 
-  // PCORE-730: your DM with yourself, beside the desktop gear and in the
-  // phone menu
-  it("opens Message yourself from the desktop rail and the mobile menu", async () => {
+  // PCORE-730: your DM with yourself, beside the desktop gear. PCORE-777:
+  // not in the phone menu; on a phone it is first in the New DM picker
+  it("opens Message yourself from the desktop rail, not the mobile menu", async () => {
     mockUser = { id: 2, name: "Member" };
     const onMessageYourself = jest.fn();
     await render({ onMessageYourself });
@@ -192,12 +192,10 @@ describe("OrganizationsSidebar", () => {
     expect(onMessageYourself).toHaveBeenCalledTimes(1);
 
     await openMobileMenu();
-    const mobile = Array.from(
-      container.querySelectorAll<HTMLButtonElement>("[data-mobile-org-menu] button"),
-    ).find((button) => button.textContent?.trim() === "Message yourself")!;
-    act(() => mobile.click());
-    expect(onMessageYourself).toHaveBeenCalledTimes(2);
-    expect(container.querySelector("div.block[data-mobile-org-menu]")).toBeNull();
+    expect(container.querySelector("div.block[data-mobile-org-menu]")).not.toBeNull();
+    expect(
+      container.querySelector("div.block[data-mobile-org-menu]")?.textContent,
+    ).not.toContain("Message yourself");
   });
 
   // PCORE-597: the notification inbox's bell on desktop, with the unread
@@ -234,8 +232,8 @@ describe("OrganizationsSidebar", () => {
     mockActivityTotal = 0;
   });
 
-  // PCORE-729: Set yourself as away / active, in the phone menu and the
-  // desktop avatar's menu, from the one manualAway prop
+  // PCORE-729: Set yourself as away / active in the desktop avatar's menu.
+  // PCORE-777: not in the phone menu (the phone You sheet has it)
   describe("manual away", () => {
     const menuItems = () =>
       Array.from(
@@ -256,14 +254,11 @@ describe("OrganizationsSidebar", () => {
       await render({ manualAway: { away: false, onToggle } });
 
       await openMobileMenu();
-      const row = container.querySelector<HTMLButtonElement>(
-        "[data-mobile-org-menu] [data-manual-away-toggle]",
-      )!;
-      expect(row.textContent).toBe("Set yourself as away");
-      await act(async () => row.click());
-      expect(onToggle).toHaveBeenCalledTimes(1);
-      // The menu closes
+      expect(container.querySelector("div.block[data-mobile-org-menu]")).not.toBeNull();
       expect(container.querySelector("[data-manual-away-toggle]")).toBeNull();
+      expect(
+        container.querySelector("div.block[data-mobile-org-menu]")?.textContent,
+      ).not.toContain("Set yourself as");
 
       await openAvatarMenu();
       expect(menuItems().map((item) => item.textContent)).toEqual([
@@ -271,7 +266,7 @@ describe("OrganizationsSidebar", () => {
         "Preferences",
       ]);
       await act(async () => menuItems()[0].click());
-      expect(onToggle).toHaveBeenCalledTimes(2);
+      expect(onToggle).toHaveBeenCalledTimes(1);
       expect(document.querySelector("[role='menu']")).toBeNull();
     });
 
@@ -281,8 +276,8 @@ describe("OrganizationsSidebar", () => {
 
       await openMobileMenu();
       expect(
-        container.querySelector("[data-manual-away-toggle]")?.textContent,
-      ).toBe("Set yourself as active");
+        container.querySelector("div.block[data-mobile-org-menu]")?.textContent,
+      ).not.toContain("Set yourself as");
 
       await openAvatarMenu();
       expect(menuItems()[0].textContent).toBe("Set yourself as active");

@@ -27,14 +27,14 @@ import { YouSheet } from "./YouSheet";
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
   onMarkAllRead?: () => void;
-  /** Opens your DM with yourself (notes to self), beside the desktop gear
-   * and in the phone menu. */
+  /** Opens your DM with yourself (notes to self), beside the desktop gear.
+   * Not in the phone menu (PCORE-777): on a phone it is first in New DM. */
   onMessageYourself?: () => void;
   /** Reopens the organization's welcome message on the dashboard, beside the
    * desktop gear and in the phone menu; set only when it has one. */
   welcomeMessage?: { to: string };
   /** Set yourself as away / active, in the desktop avatar menu and the
-   * phone menu: away is the user's presence_visible turned off. */
+   * phone You sheet: away is the user's presence_visible turned off. */
   manualAway?: { away: boolean; onToggle: () => void };
 }
 
@@ -357,28 +357,6 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 )}
               </div>
             )}
-            {manualAway && (
-              <button
-                type="button"
-                onClick={() => {
-                  manualAway.onToggle();
-                  setShowMobileMenu(false);
-                }}
-                data-manual-away-toggle
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  {manualAway.away ? (
-                    <CircleDot className="w-5 h-5" />
-                  ) : (
-                    <Circle className="w-5 h-5" />
-                  )}
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  {manualAwayLabel(manualAway.away)}
-                </span>
-              </button>
-            )}
             {onMarkAllRead && (
               <button
                 type="button"
@@ -394,23 +372,6 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
                 <span className="flex-1 text-left text-sm font-medium">
                   Mark all as read
-                </span>
-              </button>
-            )}
-            {onMessageYourself && (
-              <button
-                type="button"
-                onClick={() => {
-                  onMessageYourself();
-                  setShowMobileMenu(false);
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
-                  <NotebookPen className="w-5 h-5" />
-                </span>
-                <span className="flex-1 text-left text-sm font-medium">
-                  Message yourself
                 </span>
               </button>
             )}
