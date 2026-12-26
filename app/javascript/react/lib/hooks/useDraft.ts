@@ -174,8 +174,9 @@ export function useDraft(
     const flush = () => {
       if (timerRef.current) saveNow();
     };
-    // A tap on the phone send button takes the focus: what is being sent is
-    // no draft, and saving it would race the send (PCORE-716)
+    // Focus moving to the phone send button (Tab; a tap keeps it in the
+    // editor since PCORE-745): what is being sent is no draft, and saving it
+    // would race the send (PCORE-716)
     const onBlur = (event: FocusEvent) => {
       const to = event.relatedTarget;
       if (to instanceof Element && to.closest("[data-trix-send-button]")) {

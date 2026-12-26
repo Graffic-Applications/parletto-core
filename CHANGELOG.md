@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - On a phone, "Reply in thread" in a message's long-press sheet opens the thread ready to type, as in Slack: the reply composer has the caret and the keyboard is up, with no second tap. Opening a thread to read it ("N replies", a notification, a link) still leaves the keyboard down. No migration. (PCORE-746)
 
+### Fixed
+
+- On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
+
 ## [0.1.23] - 2026-12-26
 
 The Slack import now brings over DMs and group DMs as well as channels: a DM lands on the DM its people already have in Parletto (or a new one), a DM someone had with themselves goes onto their own self-DM, and a group DM becomes a group DM, with messages, threads and reactions, nobody notified and everything marked read. Reduce motion, as in Slack: Parletto follows the device's reduce-motion setting, or a Motion choice in Settings → Appearance, and pages, panels, sheets and toasts appear in place instead of sliding. For operators, the push job now logs one line per message with the ids of the devices that got it, those that failed and the recipients skipped as active, never any content. API change: `messages` on `GET /api/v1/channels/:id` is now opt-in via `?include=messages`, so API clients that read it must add the parameter; the web app never read it, and bots never had it. Upgrading from v0.1.22 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0122--v0123).
