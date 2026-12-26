@@ -10,6 +10,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Changed
 
+- Phone: the channel header no longer shows the member count under the channel name. The second line is now just the channel's topic; a channel without a topic, and any DM (group DMs included), shows the name alone. The member count is still in the channel details and the channel browser. The computer header is unchanged. No migration. (PCORE-785)
 - Phone: on About Me and Organization Details, "Save Changes" sticks to the bottom of the screen (above the keyboard) while the form is on screen, so you can save after editing a field near the top without scrolling past the whole form. Past the form it sits in its usual place, above the sections that follow. On both screens, and on a computer, Save is now disabled until something differs from what's saved. On About Me, a time zone that was never saved (the browser's) counts as a change. The computer layout is otherwise unchanged. No migration. (PCORE-772)
 
 ## [0.1.27] - 2026-12-26
