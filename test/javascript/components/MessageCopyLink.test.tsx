@@ -119,6 +119,30 @@ describe("message links", () => {
     expect(toast.error).toHaveBeenCalledWith("Couldn't copy the link");
   });
 
+  it("copies the link where the clipboard API is denied, as in Android's web view", async () => {
+    writeText.mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+    let copied: string | undefined;
+    const execCommand = jest.fn(() => {
+      copied = document.querySelector("textarea")?.value;
+      return true;
+    });
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    try {
+      renderInChannel(<MessageBottomSheet message={message()} isOpen onClose={jest.fn()} />);
+      await flush();
+
+      await act(async () => copyButton()!.click());
+
+      expect(execCommand).toHaveBeenCalledWith("copy");
+      expect(copied).toBe(`${window.location.origin}/organizations/7/channels/3?message=12`);
+      expect(toast.success).toHaveBeenCalledWith("Link copied");
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(document.querySelector("textarea")).toBeNull();
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+  });
+
   it("offers Copy link in the mobile bottom sheet too", async () => {
     const onClose = jest.fn();
     renderInChannel(<MessageBottomSheet message={message()} isOpen onClose={onClose} />);

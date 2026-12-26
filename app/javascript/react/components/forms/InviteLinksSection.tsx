@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { JoinLink, JoinLinkExpiry } from "../../types";
 import { joinLinksService } from "../../lib/services/joinLinks";
 import { formatFullDate } from "../../lib/utils/dateFormatting";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 import { policyDenial } from "../../lib/utils/policyDenial";
 import { PolicyNotice } from "../ui/PolicyNotice";
 
@@ -82,11 +83,11 @@ export const InviteLinksSection: React.FC = () => {
     }
   };
 
-  // The clipboard API needs HTTPS (or localhost); the link stays in the
-  // page to copy by hand either way.
+  // Where the browser won't copy at all, the link stays in the page to
+  // copy by hand.
   const handleCopy = async (url: string) => {
     try {
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
       toast.success("Invite link copied");
     } catch {
       setCopyFailed(true);

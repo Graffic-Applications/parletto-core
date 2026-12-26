@@ -34,6 +34,7 @@ import {
 } from "../layout/channelHeaderParts";
 import { formatCreatedOn } from "../messages/ChannelIntro";
 import { filesService } from "../../lib/services/files";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 import type { ChannelWithMembership, NotificationLevel } from "../../types";
 
 export type ChannelDetailsTab = "about" | "members" | "pinned" | "files";
@@ -335,7 +336,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(channelUrl(channel));
+      await copyToClipboard(channelUrl(channel));
       toast.success("Link copied");
     } catch {
       toast.error("Couldn't copy the link");
