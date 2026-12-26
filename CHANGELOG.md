@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Phone: your settings list no longer shows "About Me" highlighted as if it were open. On a phone the list is a page of its own, so no row is highlighted, as in Slack. On the computer, About Me stays highlighted while it is open beside the list. No migration; the apps need no new build. (PCORE-799)
+- Phone: Send later and the Scheduled messages list are easier to use on a 360 or 390px screen. The Send later options (In 1 hour, Tomorrow, Custom time…) and the buttons in the custom time dialog and in Scheduled messages (Cancel message, Edit, Send now, Back, Save) now give a finger a 44px tap. Each scheduled message shows on one line ending in "…" (Edit shows all of it), and a long list scrolls inside the dialog so Close stays on screen. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-801)
 
 ## [0.1.29] - 2026-12-26
 
