@@ -297,6 +297,10 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   canRemoveMembers = false,
 }) => {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Run once it has closed, for what focuses something outside it (the
+  // search box): the focus trap holds focus while it is open, and gives it
+  // back to the name as it closes
+  const afterClose = useRef<(() => void) | null>(null);
   const isDM = channel.kind === "direct_message";
   const isPrivate = channel.kind === "private_channel";
   const tabs: ChannelDetailsTab[] = previewing
@@ -439,7 +443,10 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
         {onSearchInChannel && (
           <button
             type="button"
-            onClick={closeThen(onSearchInChannel)}
+            onClick={() => {
+              afterClose.current = onSearchInChannel;
+              onClose();
+            }}
             className={`${actionClass} max-md:hidden`}
           >
             <Search className="w-4 h-4" aria-hidden="true" />
@@ -510,6 +517,14 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
     <Dialog open={tab !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-testid="channel-details"
+        onCloseAutoFocus={(event) => {
+          const action = afterClose.current;
+          afterClose.current = null;
+          if (action) {
+            event.preventDefault();
+            action();
+          }
+        }}
         // Full screen on a phone, inside the notch and home indicator
         className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none p-safe gap-0 flex flex-col border-none sm:rounded-none md:left-[50%] md:top-[50%] md:translate-x-[-50%] md:translate-y-[-50%] md:h-[min(85vh,680px)] md:max-w-lg md:p-0 md:border md:rounded-lg overflow-hidden"
       >

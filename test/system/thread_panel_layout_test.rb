@@ -1,7 +1,8 @@
 require "application_system_test_case"
 
 # With a thread open, the channel column shrinks next to the thread
-# panel, so the header's Pinned button and channel menu stay clickable.
+# panel, so the header's name (which opens the details) and the Messages /
+# Canvas tabs stay clickable.
 class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -15,7 +16,7 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
-  test "the Pinned button and channel menu stay clickable with a thread open" do
+  test "the name and the tabs stay clickable with a thread open" do
     open_thread
     assert_header_controls_clickable
   end
@@ -36,18 +37,17 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   # for each step in turn.
   def open_thread
     visit organization_organization_channel_thread_path(@organization, @channel, @root)
-    assert_selector "button[aria-label='Channel actions']"
+    assert_selector "button[data-channel-details]"
     assert_selector "#messages[role='log']", text: "Thread root text"
     assert_text "Thread reply text"
   end
 
   def assert_header_controls_clickable
-    assert_topmost "button[aria-label='Channel actions']"
+    assert_topmost "[role='tab'][aria-controls='channel-view-canvas']"
+    assert_topmost "button[data-channel-details]"
 
-    # Pinned messages is in the menu (PCORE-733)
-    find("button[aria-label='Channel actions']").click
-    assert_button "Members"
-    find("button[aria-label='Pinned messages (1)']").click
+    # Pinned messages are in the details (PCORE-733, PCORE-780)
+    open_channel_details("Pinned")
     within("[aria-label='Pinned messages']") { assert_text "Thread root text" }
   end
 

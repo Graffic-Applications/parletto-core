@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# Star a channel from its header's three-dot menu and it moves to a "Starred"
+# Star a channel from its details (opened from its name) and it moves to a "Starred"
 # section at the top of the sidebar, keeping its unread badge. It is still
 # starred after a reload, and "Unstar" in the row's menu puts it back under
 # Channels.
@@ -34,34 +34,33 @@ class StarredChannelsSystemTest < ApplicationSystemTestCase
     "contains(@class, 'uppercase') and normalize-space()='#{title}'"
   end
 
-  def channel_actions
-    find("button[aria-label='Channel actions']")
-  end
-
-  # The Star / Unstar item in the channel header's three-dot menu; the
-  # header has no star icon of its own (PCORE-733)
+  # The Star / Starred switch in the channel details (PCORE-780: the header
+  # has no menu or star icon)
   def assert_star_item(label, pressed:)
-    channel_actions.click
-    assert_selector "[data-testid='channel-star'][aria-pressed='#{pressed}']", exact_text: label
-    channel_actions.click
-    assert_no_selector "[data-testid='channel-star']"
+    open_channel_details
+    within("[data-testid='channel-details']") do
+      assert_selector "button[aria-pressed='#{pressed}']", exact_text: label
+    end
+    find("body").send_keys(:escape)
+    assert_no_selector "[data-testid='channel-details']"
   end
 
   def channel_link(channel)
     find("nav a[href='#{organization_organization_channel_path(@organization, channel)}']")
   end
 
-  test "star from the header and the row menu, reload, then unstar" do
+  test "star from the details and the row menu, reload, then unstar" do
     visit organization_organization_channel_path(@organization, @favorite)
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
     assert_no_xpath "//nav//div[#{heading('Starred')}]"
 
-    assert_no_selector "[data-testid='channel-star']"
-    channel_actions.click
-    click_button "Star channel"
+    open_channel_details
+    within("[data-testid='channel-details']") { click_button "Star" }
+    assert_selector "[data-testid='channel-details'] button[aria-pressed='true']", exact_text: "Starred"
+    find("body").send_keys(:escape)
 
-    assert_star_item("Unstar channel", pressed: true)
+    assert_star_item("Starred", pressed: true)
     within(section("Starred")) { assert_link "favorite-room" }
     within(section("Channels")) { assert_no_link "favorite-room" }
 
@@ -74,7 +73,7 @@ class StarredChannelsSystemTest < ApplicationSystemTestCase
 
     visit organization_organization_channel_path(@organization, @favorite)
     assert_selector "main", style: { transform: "none" }
-    assert_star_item("Unstar channel", pressed: true)
+    assert_star_item("Starred", pressed: true)
     within(section("Starred")) do
       assert_link "favorite-room"
       assert_link text: /unread-room\s*2/
@@ -85,7 +84,7 @@ class StarredChannelsSystemTest < ApplicationSystemTestCase
 
     within(section("Channels")) { assert_link "favorite-room" }
     within(section("Starred")) { assert_no_link "favorite-room" }
-    assert_star_item("Star channel", pressed: false)
+    assert_star_item("Star", pressed: false)
     assert_nil @user.channel_memberships.find_by(channel: @favorite).reload.starred_at
 
     channel_link(@unread).right_click

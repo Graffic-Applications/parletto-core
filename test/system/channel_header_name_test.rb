@@ -2,7 +2,8 @@ require "application_system_test_case"
 
 # On a computer the header shows a channel's name in full when there is room,
 # with or without a topic. In a narrow column (next to the thread panel) a
-# long name truncates, and the topic gives up its width first. PCORE-735: a
+# long name truncates, and the topic gives up its width first, while the
+# Messages / Canvas tabs keep theirs. PCORE-735: a
 # negative margin on the name button cut "design" to "des…" at 1400px.
 class ChannelHeaderNameTest < ApplicationSystemTestCase
   NAME = "[data-channel-details] span.truncate".freeze
@@ -47,7 +48,16 @@ class ChannelHeaderNameTest < ApplicationSystemTestCase
       # The topic shrinks 100 times faster, so it ends up the narrower of the two
       raise Capybara::ExpectationNotMet, "topic kept its width: #{sizes}" unless sizes["topic"] < sizes["name"]
     end
-    assert_selector "button[aria-label='Channel actions']"
+    # The tabs at the right of the row go down to their icons and stay whole,
+    # left of the thread panel, with the name still showing
+    canvas = find("[role='tablist'][aria-label='Channel views'] [role='tab'][title='Canvas']")
+    assert_equal "Canvas", canvas.text(:all).strip
+    page.document.synchronize do
+      tab = canvas.rect
+      column = find("#channel-column").rect
+      raise Capybara::ExpectationNotMet, "tabs past the column: #{tab.to_h} #{column.to_h}" if tab.x + tab.width > column.x + column.width
+      raise Capybara::ExpectationNotMet, "name squeezed out: #{widths}" if widths["name"] < 40
+    end
   ensure
     page.current_window.resize_to(1400, 1400)
   end

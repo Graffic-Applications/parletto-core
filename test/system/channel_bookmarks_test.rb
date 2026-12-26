@@ -25,7 +25,7 @@ class ChannelBookmarksSystemTest < ApplicationSystemTestCase
     assert_selector "[data-testid=channel-intro]"
     assert_no_selector "nav[aria-label='Channel bookmarks']"
 
-    find("button[aria-label='Channel actions']").click
+    open_channel_details
     click_button "Add bookmark"
     fill_in "Link", with: "javascript:alert(1)"
     fill_in "Name", with: "Release runbook"

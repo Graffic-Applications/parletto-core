@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# The channel actions menu has "Members" for every channel and
+# The channel details' Members tab is there for every channel, with
 # "Add people" where PATCH member_ids is allowed: any member of a
 # public channel, the creator or an organization owner of a private channel,
 # nobody in a DM.
@@ -23,14 +23,10 @@ class ChannelMembersTest < ApplicationSystemTestCase
     channel
   end
 
-  def open_channel_actions
-    find("button[aria-label='Channel actions']").click
-  end
-
-  def add_carla_from_menu
-    open_channel_actions
+  def add_carla_from_details
+    open_channel_details("Members")
     # The empty channel's intro has an "Add people" button too
-    find(:xpath, "//button[normalize-space()='Add people'][not(ancestor::section[@aria-label='Channel intro'])]").click
+    within("[data-testid='channel-details']") { click_button "Add people" }
     within("[role=dialog]") do
       fill_in placeholder: "Type a name…", with: "Carla"
       click_button "Carla Newcomer"
@@ -58,7 +54,7 @@ class ChannelMembersTest < ApplicationSystemTestCase
     log_in_as(@bruno)
     visit organization_organization_channel_path(@organization, channel)
 
-    add_carla_from_menu
+    add_carla_from_details
 
     assert_carla_listed
     assert channel.channel_memberships.exists?(user: @carla)
@@ -70,8 +66,7 @@ class ChannelMembersTest < ApplicationSystemTestCase
 
     log_in_as(@bruno)
     visit organization_organization_channel_path(@organization, channel)
-    open_channel_actions
-    click_button "Members"
+    open_channel_details("Members")
     within("[role=dialog]") do
       within("ul[aria-label='Channel members']") do
         assert_text "Bruno Member (you)"
@@ -80,14 +75,12 @@ class ChannelMembersTest < ApplicationSystemTestCase
       assert_no_button "Add people"
     end
     find("body").send_keys(:escape)
-    open_channel_actions
-    assert_no_button "Add people"
 
     Capybara.reset_session!
     log_in_as(@olive)
     visit organization_organization_channel_path(@organization, channel)
 
-    add_carla_from_menu
+    add_carla_from_details
 
     assert_carla_listed
     assert channel.channel_memberships.exists?(user: @carla)
@@ -99,9 +92,7 @@ class ChannelMembersTest < ApplicationSystemTestCase
     log_in_as(@bruno)
     visit organization_organization_channel_path(@organization, dm)
 
-    open_channel_actions
-    assert_no_button "Add people"
-    click_button "Members"
+    open_channel_details("Members")
     within("[role=dialog]") do
       within("ul[aria-label='Channel members']") { assert_text "Olive Creator" }
       assert_no_button "Add people"
@@ -117,8 +108,7 @@ class ChannelMembersTest < ApplicationSystemTestCase
     log_in_as(@bruno)
     visit organization_organization_channel_path(@organization, channel)
 
-    open_channel_actions
-    click_button "Members"
+    open_channel_details("Members")
     within("ul[aria-label='Channel members']") do
       bruno = find("li", text: "Bruno Member (you)")
       assert bruno.has_css?(".bg-green-500 .sr-only", text: "Online", visible: :all)

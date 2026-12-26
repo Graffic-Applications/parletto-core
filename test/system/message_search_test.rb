@@ -89,7 +89,7 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @general)
     assert_selector "main", style: { transform: "none" }
 
-    find("button[aria-label='Channel actions']").click
+    open_channel_details
     click_on "Search in this channel"
 
     assert_field "Search (in:, from:)", with: "in:#General ", focused: true

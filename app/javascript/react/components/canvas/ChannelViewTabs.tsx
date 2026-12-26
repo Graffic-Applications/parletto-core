@@ -79,8 +79,9 @@ export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tabView)}
             onKeyDown={(event) => onKeyDown(event, index)}
+            title={inHeader ? label : undefined}
             className={`flex items-center gap-1.5 px-3 ${
-              inHeader ? "" : "min-h-11 md:min-h-9"
+              inHeader ? "@max-lg:px-2" : "min-h-11 md:min-h-9"
             } text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t ${
               selected
                 ? "border-parletto-plum text-parletto-plum font-medium"
@@ -88,7 +89,11 @@ export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({
             }`}
           >
             <Icon className="w-4 h-4" aria-hidden />
-            {label}
+            {/* In a narrow header (next to the thread panel) only the icons,
+                so the channel's name keeps the room */}
+            <span className={inHeader ? "@max-lg:sr-only" : undefined}>
+              {label}
+            </span>
           </button>
         );
       })}

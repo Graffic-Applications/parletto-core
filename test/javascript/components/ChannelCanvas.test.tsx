@@ -274,4 +274,20 @@ describe("ChannelViewTabs", () => {
     });
     expect(onChange).toHaveBeenLastCalledWith("messages");
   });
+
+  it("in the header it has no row of its own: the tabs reach the header's border", async () => {
+    await act(async () => {
+      root.render(<ChannelViewTabs view="canvas" onChange={jest.fn()} />);
+    });
+    const ownRow = container.querySelector('[role="tablist"]')!.className;
+    expect(ownRow).toContain("border-b");
+
+    await act(async () => {
+      root.render(<ChannelViewTabs view="canvas" onChange={jest.fn()} inHeader />);
+    });
+    const tablist = container.querySelector('[role="tablist"]')!;
+    expect(tablist.className).not.toContain("border-b");
+    expect(tablist.className).toContain("self-stretch");
+    expect(tablist.querySelector('[aria-selected="true"]')!.textContent).toBe("Canvas");
+  });
 });

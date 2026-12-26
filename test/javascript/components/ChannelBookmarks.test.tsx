@@ -1,6 +1,6 @@
 /**
  * The bookmarks bar under the channel header, its add/edit dialog,
- * and the header menu's "Add bookmark".
+ * and the channel details' "Add bookmark".
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChannelBookmarksBar } from "../../../app/javascript/react/components/layout/ChannelBookmarksBar";
 import { ChannelBookmarkDialog } from "../../../app/javascript/react/components/dialogs/ChannelBookmarkDialog";
-import { Header } from "../../../app/javascript/react/components/layout/Header";
+import { ChannelDetailsDialog } from "../../../app/javascript/react/components/dialogs/ChannelDetailsDialog";
 import { channelBookmarksService } from "../../../app/javascript/react/lib/services/channelBookmarks";
 import {
   isSafeBookmarkUrl,
@@ -291,16 +291,24 @@ describe("channel bookmarks", () => {
     expect(update).toHaveBeenCalledWith(3, 2, { url: "https://example.com/2", title: "Grafana" });
   });
 
-  it("offers Add bookmark in the channel header menu when it is allowed", async () => {
+  it("offers Add bookmark in the channel details when it is allowed", async () => {
     const onAddBookmark = jest.fn();
-    await render(<Header channel={channel()} onAddBookmark={onAddBookmark} />);
+    const details = (props: { onAddBookmark?: () => void }) => (
+      <ChannelDetailsDialog
+        channel={channel()}
+        tab="about"
+        onTabChange={jest.fn()}
+        onClose={jest.fn()}
+        {...props}
+      />
+    );
+    await render(details({ onAddBookmark }));
 
-    act(() => button("Channel actions")!.click());
     act(() => button("Add bookmark")!.click());
     expect(onAddBookmark).toHaveBeenCalledTimes(1);
 
-    await render(<Header channel={channel({ archived: true })} />);
-    act(() => button("Channel actions")!.click());
+    // The page leaves it out for an archived channel
+    await render(details({}));
     expect(button("Add bookmark")).toBeUndefined();
   });
 });

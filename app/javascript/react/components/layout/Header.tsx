@@ -6,7 +6,7 @@ import {
   Search,
   ChevronDown,
 } from "lucide-react";
-import { ChannelWithMembership, NotificationLevel } from "../../types";
+import { ChannelWithMembership } from "../../types";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { formatDMRecipients } from "./channelHeaderParts";
@@ -65,7 +65,8 @@ export const Header: React.FC<HeaderProps> = ({
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="bg-white text-gray-900 px-4 py-1.5 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
+    // A container, so the tabs can go down to their icons when it is narrow
+    <div className="@container bg-white text-gray-900 px-4 py-1.5 md:p-4 flex justify-between items-center gap-2 border-b border-gray-200 shrink-0">
       {/* min-w-0 lets a long name truncate, so the controls on the right stay
           in view when the column is narrow (e.g. next to the thread panel) */}
       <div className="flex items-center gap-2 min-w-0">

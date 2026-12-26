@@ -24,7 +24,7 @@ class RenameChannelTest < ApplicationSystemTestCase
 
     log_in_as(@user)
     visit organization_organization_channel_path(@organization, @channel)
-    find("button[aria-label='Channel actions']").click
+    open_channel_details
     click_button "Rename channel"
     within("[role=dialog]") do
       fill_in "Channel name", with: "General"

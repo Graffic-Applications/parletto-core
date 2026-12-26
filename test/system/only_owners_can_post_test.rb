@@ -51,15 +51,15 @@ class OnlyOwnersCanPostSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
 
-    find("button[aria-label='Channel actions']").click
-    find("button[role='menuitemcheckbox'][aria-checked='false']", text: "Only owners can post").click
+    open_channel_details
+    find("button[role='switch'][aria-checked='false']", text: "Only owners can post").click
 
     assert_text "Only owners can post in this channel now"
     assert @channel.reload.only_owners_can_post?
     assert_selector "trix-editor[aria-label='Message #announcements']"
     assert_no_text NOTICE
 
-    find("button[aria-label='Channel actions']").click
-    assert_selector "button[role='menuitemcheckbox'][aria-checked='true']", text: "Only owners can post"
+    assert_selector "[data-testid='channel-details'] button[role='switch'][aria-checked='true']",
+      text: "Only owners can post"
   end
 end

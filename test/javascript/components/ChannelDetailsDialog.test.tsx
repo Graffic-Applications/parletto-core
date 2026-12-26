@@ -143,6 +143,7 @@ describe("ChannelDetailsDialog", () => {
           notificationLevel={level}
           onLeave={actions.onLeave}
           onAddPeople={actions.onAddPeople}
+          onSearchInChannel={actions.onSearchInChannel}
         />
       </>
     );
@@ -186,6 +187,7 @@ describe("ChannelDetailsDialog", () => {
       onSetNotificationLevel: jest.fn(),
       onLeave: jest.fn(),
       onAddPeople: jest.fn(),
+      onSearchInChannel: jest.fn(),
     };
     members.mockReset().mockResolvedValue([{ id: 2, name: "Bea" }]);
     pinsList.mockReset().mockResolvedValue({ success: true, pins: [] });
@@ -384,6 +386,16 @@ describe("ChannelDetailsDialog", () => {
     expect(muteSwitch().textContent).toContain("Mute conversation");
   });
 
+  it("Search in this channel, a computer's only, closes it first", async () => {
+    await render();
+    await openDetails();
+    const search = buttonNamed("Search in this channel")!;
+    expect(search.className).toContain("max-md:hidden");
+    await click(search);
+    expect(actions.onSearchInChannel).toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+  });
+
   it("Add people in the Members tab closes it first", async () => {
     await render();
     await openDetails();
@@ -440,41 +452,46 @@ describe("Header with channel details", () => {
     container.remove();
   });
 
-  const render = (onShowDetails?: () => void) =>
+  const render = (onShowDetails?: () => void, tabs?: React.ReactNode) =>
     act(() =>
       root.render(
         <Header
           channel={channel()}
           onShowDetails={onShowDetails}
           onEditTopic={() => {}}
-          onToggleStar={() => {}}
-          onShowPinned={() => {}}
           onSearch={() => {}}
+          tabs={tabs}
         />
       )
     );
 
   const classOf = (selector: string) => container.querySelector(selector)!.className;
 
-  it("hides the topic and the menu (Star, Pinned) on a phone: they're in the details", () => {
+  it("hides the topic on a phone, where it's in the details", () => {
     render(() => {});
     expect(classOf('[data-testid="channel-topic"]')).toContain("max-md:hidden");
-    // No star or pin icons on the header: they're menu items (PCORE-733)
-    expect(container.querySelector('[data-testid="channel-star"]')).toBeNull();
-    expect(container.querySelector('button[aria-label^="Pinned messages"]')).toBeNull();
-    expect(
-      container.querySelector('button[aria-label="Channel actions"]')!.closest(".max-md\\:hidden")
-    ).not.toBeNull();
     // Search stays beside the name
     expect(classOf('button[aria-label="Search"]')).not.toContain("max-md:hidden");
   });
 
-  it("keeps a plain name and every control without it", () => {
+  it("has no menu of its own: the details hold its actions (PCORE-780)", () => {
+    render(() => {});
+    expect(container.querySelector('button[aria-label="Channel actions"]')).toBeNull();
+    expect(container.querySelector('[data-testid="channel-star"]')).toBeNull();
+    expect(container.querySelectorAll("button").length).toBe(3); // name, topic, Search
+  });
+
+  it("puts the tabs it is given at the right of the row", () => {
+    render(() => {}, <div role="tablist" aria-label="Channel views" />);
+    const tablist = container.querySelector('[role="tablist"]')!;
+    expect(tablist.parentElement!.contains(container.querySelector('button[aria-label="Search"]'))).toBe(
+      true
+    );
+  });
+
+  it("keeps a plain name without it", () => {
     render(undefined);
     expect(container.querySelector("button[data-channel-details]")).toBeNull();
     expect(container.querySelector("h2")!.textContent).toBe("design");
-    expect(
-      container.querySelector('button[aria-label="Channel actions"]')!.closest(".max-md\\:hidden")
-    ).toBeNull();
   });
 });
