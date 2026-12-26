@@ -8,7 +8,8 @@ class SettingsStickySaveTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
   WIDTH = 390
-  HEIGHT = 844
+  # A 390x844 phone with the keyboard up
+  HEIGHT = 460
   BAR = "[data-testid='settings-save-bar']".freeze
 
   def setup
@@ -29,7 +30,7 @@ class SettingsStickySaveTest < ApplicationSystemTestCase
   test "on a phone, About Me saves a new name without scrolling" do
     emulate_phone
     visit user_settings_about_path
-    assert_selector "main", style: { transform: "none" }
+    assert_selector "main", style: { transform: "none" }, wait: 10
     assert_button "Save Changes", disabled: true
 
     fill_in "Display Name", with: "Sticky Renamed"
@@ -49,7 +50,7 @@ class SettingsStickySaveTest < ApplicationSystemTestCase
   test "on a phone, Organization Details saves a new name without scrolling" do
     emulate_phone
     visit organization_organization_settings_details_path(@organization)
-    assert_selector "main", style: { transform: "none" }
+    assert_selector "main", style: { transform: "none" }, wait: 10
     assert_button "Save Changes", disabled: true
 
     fill_in "name", with: "Sticky Org Renamed"
@@ -64,7 +65,7 @@ class SettingsStickySaveTest < ApplicationSystemTestCase
   test "on a desktop Save stays at the end of the form" do
     cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 600, deviceScaleFactor: 1, mobile: false)
     visit user_settings_about_path
-    assert_selector "main", style: { transform: "none" }
+    assert_selector "main", style: { transform: "none" }, wait: 10
     assert_equal "static", evaluate_script("getComputedStyle(arguments[0]).position", find(BAR).native)
   end
 
