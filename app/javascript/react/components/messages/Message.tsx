@@ -41,6 +41,7 @@ import { ReactionUsersSheet } from "./ReactionUsersSheet";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
+import { openOwnLinksInPlace } from "../../lib/utils/messageLinks";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
 import type { ViewerImage } from "../dialogs/ImageDialog";
 
@@ -179,13 +180,16 @@ export const Message: React.FC<MessageProps> = ({
   const pin = message.deleted ? undefined : channelPins?.pinFor(message.id);
   // :name: of the organization's custom emoji shows the image
   const { byName: customEmojis } = useCustomEmoji();
-  // The viewer's notification keywords are marked
+  // The viewer's notification keywords are marked, and links to this
+  // server open in place
   const keywords = contextUser?.notification_keywords;
   const contentHtml = useMemo(
     () =>
-      highlightKeywords(
-        renderCustomEmoji(message.content, customEmojis),
-        keywords
+      openOwnLinksInPlace(
+        highlightKeywords(
+          renderCustomEmoji(message.content, customEmojis),
+          keywords
+        )
       ),
     [message.content, customEmojis, keywords]
   );
