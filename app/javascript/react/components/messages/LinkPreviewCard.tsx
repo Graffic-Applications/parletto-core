@@ -37,7 +37,9 @@ export const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({
       target="_blank"
       rel="noopener noreferrer nofollow"
       data-testid="link-preview"
-      className="mt-1.5 flex w-fit max-w-md min-w-0 items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
+      // Never wider than the column: the truncated title's min-content is
+      // the whole title, which would stretch w-fit past a phone's edge
+      className="mt-1.5 flex w-fit max-w-[min(28rem,100%)] min-w-0 items-start gap-3 border-l-2 border-gray-300 hover:border-parletto-plum pl-3 py-0.5 no-underline"
     >
       <span className="block min-w-0 flex-1">
         {preview.site_name && (
