@@ -165,7 +165,10 @@ end
 invitation = OrganizationInvitation.create!(organization: organization, invited_by: olive, email: "ivy@upgrade.test")
 push_endpoint = "https://push.example.test/upgrade-test/#{SecureRandom.hex(8)}"
 if defined?(PushSubscription) && has_table.call("push_subscriptions")
-  PushSubscription.create!(user: alice, endpoint: push_endpoint, p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+  # Made in a signed-in session of Alice's, as the app makes every one: the
+  # daily expired-session cleanup deletes one without a session (PCORE-737)
+  alice_session = Session.create!(user: alice, user_agent: USER_AGENT, ip_address: "127.0.0.1", last_seen_at: Time.current)
+  PushSubscription.create!(user: alice, session: alice_session, endpoint: push_endpoint, p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
     auth: "tBHItJI5svbpez7KI4CCXg", user_agent: USER_AGENT)
   features << "push_subscriptions"
 end

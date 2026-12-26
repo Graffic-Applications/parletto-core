@@ -317,6 +317,10 @@ check "push subscription kept" do
   endpoint = manifest["push_endpoint"]
   alice_id = manifest.dig("users", "alice", "id")
   if endpoint
+    # The daily expired-session cleanup runs first, as it would at 3am UTC
+    # with this puma up (PCORE-737): it keeps a subscription whose session
+    # is still signed in.
+    CleanupExpiredSessionsJob.perform_now
     expect!(PushSubscription.exists?(user_id: alice_id, endpoint: endpoint), "subscription gone")
     nil
   else
