@@ -11,6 +11,11 @@ class AuditLogSystemTest < ApplicationSystemTestCase
     OrganizationMembership.create!(user: @member, organization: @organization, role: "member")
   end
 
+  def teardown
+    cdp("Emulation.clearDeviceMetricsOverride")
+    super
+  end
+
   test "an admin removes a member and sees the entry in the audit log" do
     log_in_as(@user)
     visit organization_organization_settings_members_path(@organization)
@@ -89,5 +94,43 @@ class AuditLogSystemTest < ApplicationSystemTestCase
 
     visit organization_organization_settings_audit_log_path(@organization, from: "2099-01-01")
     assert_text "No events in this range."
+  end
+
+  # PCORE-789: the Member select took the width of its longest option and
+  # ran off a 360px screen.
+  test "the filters fit a 360px phone with a long member name" do
+    long = create_user("audit-system-long@example.com", "Maximiliana Wolfeschlegelsteinhausen-Bergerdorff")
+    OrganizationMembership.create!(user: long, organization: @organization, role: "member")
+
+    log_in_as(@user)
+    cdp("Emulation.setDeviceMetricsOverride", width: 360, height: 800, deviceScaleFactor: 2, mobile: true)
+    visit organization_organization_settings_audit_log_path(@organization)
+    assert_selector "#audit-log-member option", text: long.name, visible: :all
+    # Measure once the phone slide-in has finished
+    assert_selector "main", style: { transform: "none" }
+
+    widths = page.evaluate_script(<<~JS)
+      (() => {
+        const select = document.getElementById("audit-log-member");
+        const content = select.closest(".max-w-6xl").getBoundingClientRect();
+        return {
+          scroll: document.documentElement.scrollWidth,
+          client: document.documentElement.clientWidth,
+          selectRight: select.getBoundingClientRect().right,
+          contentRight: content.right,
+        };
+      })()
+    JS
+    assert_operator widths["scroll"], :<=, widths["client"], widths.inspect
+    # An ancestor clips sideways overflow, so also check the page content
+    # and the select stay inside the screen.
+    assert_operator widths["contentRight"], :<=, widths["client"], widths.inspect
+    assert_operator widths["selectRight"], :<=, widths["contentRight"], widths.inspect
+  end
+
+  private
+
+  def cdp(command, **params)
+    page.driver.browser.execute_cdp(command, **params)
   end
 end
