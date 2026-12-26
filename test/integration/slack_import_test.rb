@@ -229,11 +229,58 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     import
 
     assert channel.public_channel?
-    assert channel.archived_at.present?
+    # As of its last message: the export doesn't say when it was archived
+    assert_equal channel.messages.maximum(:created_at), channel.archived_at
+    assert_operator channel.archived_at, :<, 1.year.ago
     assert_equal "Planning the next release", channel.description
     assert_nil channel("engineering").archived_at
     # No purpose, so its topic
     assert_equal "Builds", channel("engineering").description
+  end
+
+  test "the archived channel is read-only and left out of the sidebar, as other archived channels are" do
+    import
+
+    assert_not_includes @organization.channels.active, channel
+    assert_includes @organization.channels.active, channel("engineering")
+    assert channel.channel_memberships.exists?(user: @olive)
+    assert_no_difference -> { channel.messages.count } do
+      message = MessageCreationService.create(params: { content: "<div>Still here?</div>" }, user: @olive,
+                                              channel: channel, organization: @organization)
+      assert_equal [ Channel::ARCHIVED_ERROR ], message.errors.full_messages
+    end
+  end
+
+  test "an archived channel with no messages is archived as of its creation in Slack" do
+    with_export do |dir|
+      channels = JSON.parse(File.read("#{dir}/channels.json"))
+      channels << { "id" => "C009", "name" => "old-empty", "created" => 1600000000, "is_archived" => true, "members" => [ "U001" ] }
+      File.write("#{dir}/channels.json", JSON.generate(channels))
+
+      import(dir)
+    end
+
+    assert_equal Time.zone.at(1600000000), channel("old-empty").archived_at
+  end
+
+  test "a re-run never archives, unarchives or re-dates a channel" do
+    import
+    archived_at = channel.archived_at
+    channel("engineering").update!(archived_at: 1.day.ago)
+
+    with_export do |dir|
+      File.write("#{dir}/release-planning/2024-03-04.json", JSON.generate([
+        { type: "message", ts: "1709550000.000100", user: "U002", text: "A new day" }
+      ]))
+      import(dir)
+    end
+    assert_equal archived_at, channel.reload.archived_at
+    assert channel("engineering").archived_at.present?
+
+    # Unarchived in Parletto since: stays unarchived
+    channel.update!(archived_at: nil)
+    import
+    assert_nil channel.reload.archived_at
   end
 
   test "messages keep their Slack time, order and formatting, with a mention for a known user" do
@@ -288,6 +335,9 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     edited = message_with_ts("1709290120.000210")
     assert edited.edited?
     assert_equal Time.zone.at(1709290150r), edited.edited_at
+    # Shown "(edited)" as in Slack; the export has no earlier versions
+    assert MessagePresenter.present(edited, organization: @organization, viewer: @olive)[:edited]
+    assert_empty MessageEdit.where(message: edited)
 
     assert message_with_ts("1709290180.000220").also_in_channel?
     assert_not message_with_ts("1709290060.000200").also_in_channel?
