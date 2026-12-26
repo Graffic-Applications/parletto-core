@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Message } from "../../types";
 import { messageUrl } from "../utils/messageLinks";
+import { copyToClipboard } from "../utils/clipboard";
 
 /**
  * "Copy link" for a message: copies its absolute URL (its thread's URL for a
@@ -23,7 +24,7 @@ export function useCopyMessageLink(
       message.thread_root_id
     );
     try {
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
       toast.success("Link copied");
     } catch {
       toast.error("Couldn't copy the link");

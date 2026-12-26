@@ -15,6 +15,7 @@ import { useNotificationSubscription } from "../../contexts/NotificationsContext
 import { PageHeader } from "../layout/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatting";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 import { InviteLinksSection } from "../forms/InviteLinksSection";
 import { GuestBadge } from "../ui/GuestBadge";
 import { TwoFactorBadge, WITHOUT_TWO_FACTOR_FILTER } from "../ui/TwoFactorBadge";
@@ -322,11 +323,11 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   };
 
   // Without SMTP the owner shares each invitation's sign-up link by hand.
-  // The clipboard API needs HTTPS (or localhost), so on a plain-HTTP server
-  // the link is shown in the page to copy from instead.
+  // Where the browser won't copy at all, the link is shown in the page to
+  // copy from instead.
   const handleCopyInvitationLink = async (signupUrl: string) => {
     try {
-      await navigator.clipboard.writeText(signupUrl);
+      await copyToClipboard(signupUrl);
       toast.success("Invitation link copied");
     } catch {
       setInvitationNotice(`Copy this invitation link: ${signupUrl}`);

@@ -92,3 +92,36 @@ export const highlightMessage = (
 
   return () => clearTimeout(findTimer);
 };
+
+/**
+ * Message HTML with links to this server (a message link, say) opening in
+ * place, like a path in the app: no target="_blank", whose new tab in the
+ * Android and iOS apps is a browser without the session. Returns the HTML
+ * unchanged when it has none.
+ */
+export const openOwnLinksInPlace = (html: string): string => {
+  const origin = window.location.origin;
+  if (!html || !html.includes(origin)) return html;
+
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  let changed = false;
+  template.content
+    .querySelectorAll<HTMLAnchorElement>("a[href][target]")
+    .forEach((link) => {
+      let url: URL;
+      try {
+        url = new URL(link.getAttribute("href")!);
+      } catch {
+        return;
+      }
+      if (url.origin !== origin) return;
+      // Attachments (downloads) keep their new tab
+      if (link.closest("figure, .attachment")) return;
+      link.setAttribute("href", `${url.pathname}${url.search}${url.hash}`);
+      link.removeAttribute("target");
+      link.removeAttribute("rel");
+      changed = true;
+    });
+  return changed ? template.innerHTML : html;
+};

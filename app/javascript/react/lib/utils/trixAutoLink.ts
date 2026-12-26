@@ -50,7 +50,14 @@ export function linkRange(
   caret: number
 ): void {
   editor.setSelectedRange(range);
-  editor.activateAttribute?.("href", href);
+  // With a collapsed selection Trix inserts the href as new linked text, so
+  // only link when the range really was selected: typing fast, it may not
+  // be yet, and the URL was sent twice (PCORE-779). Left plain, it is
+  // linked when the message is shown.
+  const [start, end] = editor.getSelectedRange();
+  if (start === range[0] && end === range[1]) {
+    editor.activateAttribute?.("href", href);
+  }
   editor.setSelectedRange([caret, caret]);
 }
 
@@ -69,15 +76,17 @@ export function insertLinkedUrl(editor: TrixEditor, pasted: string): boolean {
 }
 
 /**
- * Link a URL the user just typed when they follow it with a space or Enter.
- * Listens in the capture phase so the link is in place before Trix inserts
- * the space and before the Enter-to-send handler reads the editor.
+ * Link a URL the user just typed when they follow it with a space. Listens in
+ * the capture phase so the link is in place before Trix inserts the space.
+ * Not on Enter: it raced the Enter-to-send handler, which then sent the URL
+ * twice or unlinked (PCORE-779). A sent message's URLs are linked when it is
+ * shown (MessagesHelper#link_bare_urls), however they were typed.
  */
 export function attachAutoLinkListener(editorElement: HTMLElement): void {
   editorElement.addEventListener(
     "keydown",
     (event: KeyboardEvent) => {
-      if (event.key !== " " && event.key !== "Enter") return;
+      if (event.key !== " ") return;
       if (event.isComposing) return;
       const editor = (editorElement as HTMLElement & { editor?: TrixEditor })
         .editor;

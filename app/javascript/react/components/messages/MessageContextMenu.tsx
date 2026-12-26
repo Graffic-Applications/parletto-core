@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
@@ -52,6 +53,14 @@ import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import { useQuickReactions } from "../../lib/hooks/useQuickReactions";
 import { TOOLBAR_QUICK_REACTIONS } from "../../lib/utils/recentEmoji";
+import {
+  fixedOrigin,
+  PickerPlacement,
+  pickerPortalTarget,
+  placeBesideButton,
+} from "../../lib/utils/floatingPicker";
+
+const PICKER_SIZE = { width: 350, height: 400, minHeight: 250 };
 
 interface MessageContextMenuProps {
   message: Message;
@@ -88,7 +97,10 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const customEmojiPicker = useCustomEmojiPicker();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
+  const addReactionRef = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerPlacement, setPickerPlacement] =
+    useState<PickerPlacement | null>(null);
   const { isMuted, toggleThreadMute } = useThreadMute(
     message,
     threadParticipationMuted,
@@ -191,6 +203,28 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     setPickerOpen(false);
     await handleToggleReaction(emoji);
   };
+
+  // The picker is portalled over everything, the composer included, and
+  // opens above the button when there is no room below it (PCORE-782)
+  useLayoutEffect(() => {
+    const button = addReactionRef.current;
+    if (!pickerOpen || !button) {
+      setPickerPlacement(null);
+      return;
+    }
+    const place = () => {
+      const placement = placeBesideButton(button, PICKER_SIZE);
+      const origin = fixedOrigin(pickerPortalTarget(button));
+      setPickerPlacement({
+        ...placement,
+        left: placement.left - origin.left,
+        top: placement.top - origin.top,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [pickerOpen]);
 
   // Close emoji picker when clicking outside
   useEffect(() => {
@@ -350,6 +384,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const barButtonClass =
     "inline-flex items-center justify-center rounded py-1 px-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer";
   const menuOpen = !!moreMenuAt || !!reminderMenuAt;
+  // The picker is outside the message, so the bar stays without the hover
+  const barPinned = menuOpen || pickerOpen;
 
   return (
     // Shown on hover, while a keyboard user is in it, and while its menu is open
@@ -359,7 +395,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
           ? "right-4 top-0 -translate-y-1/2"
           : "ml-[50px] left-full top-1/2 -translate-y-1/2"
       } pointer-events-none group-hover:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
-        menuOpen ? "opacity-100" : "opacity-0"
+        barPinned ? "opacity-100" : "opacity-0"
       }`}
     >
       <span
@@ -398,6 +434,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         <div ref={emojiPickerRef} className="inline-flex relative">
           <Tooltip label="Add reaction">
             <button
+              ref={addReactionRef}
               type="button"
               onClick={handleToggleEmojiPicker}
               className={barButtonClass}
@@ -406,24 +443,28 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               <SmilePlus className="w-4 h-4" />
             </button>
           </Tooltip>
-          {pickerOpen && (
-            <div
-              ref={pickerContainerRef}
-              className="absolute top-full right-0 mt-2 z-[9999] pointer-events-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <EmojiPicker
-                theme={emojiTheme}
-                onEmojiClick={handleEmojiClick}
-                {...customEmojiPicker}
-                autoFocusSearch={false}
-                skinTonesDisabled
-                previewConfig={{ showPreview: false }}
-                width={350}
-                height={400}
-              />
-            </div>
-          )}
+          {pickerOpen &&
+            pickerPlacement &&
+            createPortal(
+              <div
+                ref={pickerContainerRef}
+                className="fixed z-[9999] pointer-events-auto"
+                style={{ left: pickerPlacement.left, top: pickerPlacement.top }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <EmojiPicker
+                  theme={emojiTheme}
+                  onEmojiClick={handleEmojiClick}
+                  {...customEmojiPicker}
+                  autoFocusSearch={false}
+                  skinTonesDisabled
+                  previewConfig={{ showPreview: false }}
+                  width={pickerPlacement.width}
+                  height={pickerPlacement.height}
+                />
+              </div>,
+              pickerPortalTarget(addReactionRef.current)
+            )}
         </div>
 
         {/* Reply in thread button (only show when not in thread panel) */}

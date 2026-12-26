@@ -44,6 +44,9 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     assert_no_selector "[data-testid='channel-star']"
     assert_no_selector "button[aria-label^='Pinned messages']"
     assert_no_selector "[data-testid='channel-topic']"
+    # Under the name only the topic, no member count (PCORE-785)
+    assert_selector "[data-testid='channel-header-subtitle']", exact_text: "Where the details live"
+    assert_no_selector "button[data-channel-details]", text: "member"
     # Messages / Canvas keep their own row under the header (PCORE-780 is a
     # computer's only)
     tablist = find("[role='tablist'][aria-label='Channel views']")

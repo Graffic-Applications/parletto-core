@@ -114,7 +114,49 @@ class MessagesHelperTest < ActionView::TestCase
     assert_equal({ "out" => "_blank", "also out" => "_blank", "Invite your team" => nil }, links)
   end
 
+  # PCORE-779: a URL sent with the Send button, or typed on a phone keyboard,
+  # was stored as plain text
+  test "a bare URL in the text becomes a link that opens in a new tab" do
+    html = render_message("<div>see https://app.parletto.com/organizations/19/channels/51?message=2302</div>")
+
+    assert_equal [ [ "https://app.parletto.com/organizations/19/channels/51?message=2302",
+      "https://app.parletto.com/organizations/19/channels/51?message=2302", "_blank" ] ], links(html)
+    assert_includes html, "see <a"
+  end
+
+  test "www. URLs get https and trailing punctuation stays outside the link" do
+    html = render_message("<div>Try www.example.com/a, or (https://example.com/b). And https://en.wikipedia.org/wiki/Foo_(bar)!</div>")
+
+    assert_equal [
+      [ "www.example.com/a", "https://www.example.com/a" ],
+      [ "https://example.com/b", "https://example.com/b" ],
+      [ "https://en.wikipedia.org/wiki/Foo_(bar)", "https://en.wikipedia.org/wiki/Foo_(bar)" ]
+    ], links(html).map { |text, href, _| [ text, href ] }
+    text = Nokogiri::HTML::DocumentFragment.parse(html).text
+    assert_includes text, "Try www.example.com/a, or (https://example.com/b). And https://en.wikipedia.org/wiki/Foo_(bar)!"
+  end
+
+  test "several URLs and an & in the query are linked, the text escaped" do
+    html = render_message("<div>a https://example.com/?a=1&amp;b=2 &lt;b&gt; http://example.org</div>")
+
+    assert_equal [ "https://example.com/?a=1&b=2", "http://example.org" ], links(html).map { |_, href, _| href }
+    assert_includes html, "&lt;b&gt;"
+    assert_not_includes html, "<b>"
+  end
+
+  test "existing links, code and non-URLs are left alone" do
+    html = render_message(%(<div><a href="https://example.com/x">https://example.com/y</a> ) +
+      "<code>https://example.com/code</code> <pre>https://example.com/pre</pre> " +
+      "someone@www.example.com https://localhost foo.https://example.com wwwexample.com</div>")
+
+    assert_equal [ [ "https://example.com/y", "https://example.com/x", "_blank" ] ], links(html)
+  end
+
   private
+
+  def links(html)
+    Nokogiri::HTML::DocumentFragment.parse(html).css("a").map { |a| [ a.text, a["href"], a["target"] ] }
+  end
 
   def attachment_html(key, filename, content_type)
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: filename,
