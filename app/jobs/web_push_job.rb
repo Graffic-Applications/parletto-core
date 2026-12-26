@@ -82,7 +82,7 @@ class WebPushJob < ApplicationJob
   # +platforms+: the native platforms that can be sent to;
   # +mentioned_ids+: the users the message mentions. Adds to +skipped_active+
   # the ids of those left out for having Parletto in the foreground.
-  def recipients(message, platforms, mentioned_ids, skipped_active)
+  def recipients(message, platforms, mentioned_ids, skipped_active = [])
     channel = message.channel
     participant_ids = ThreadParticipants.ids(message)
     candidate_ids = mentioned_ids.to_a | participant_ids.to_a
