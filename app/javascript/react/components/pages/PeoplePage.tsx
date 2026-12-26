@@ -89,12 +89,12 @@ export const PeoplePage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="p-6 border-b border-gray-200 bg-white">
+      <div className="px-4 py-1.5 md:p-6 border-b border-gray-200 bg-white" data-page-header>
         <div className="flex flex-row items-center gap-2">
           <BackButton onBack={() => navigate(organizationId ? base : "/")} />
           <ChannelName icon={<Users className="w-4 h-4" />} text="People" />
         </div>
-        <div className="relative mt-4">
+        <div className="relative mt-1 mb-1.5 md:mt-4 md:mb-0">
           <Search
             className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
