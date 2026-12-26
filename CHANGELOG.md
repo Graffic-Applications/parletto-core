@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-26
+
+Closes the gaps in Parletto on a phone: a Search button in channel, DM and thread headers that searches inside that conversation; a long press on a reaction to see who reacted, with quick reactions from your recent emoji on the phone sheet and the desktop hover bar; an image viewer that swipes between a message's images with pinch and double-tap zoom and an "n of m" counter; channel details (About, Members, Pinned, Files) from the channel's name, so a phone header is just the name and Search; and `*bold*`, `_italic_`, `~strike~` and `` `code` `` formatted as you type. Then a time format setting in Settings → Appearance: Auto (the device's language and region), 12-hour or 24-hour, for every time in the app. Upgrading from v0.1.20 runs two migrations, both one new column on `users` with no backfill: `users.recent_emoji` (`NOT NULL`, default `[]`, so existing people start with no recent emoji) and `users.time_format` (nullable, null is Auto). Both are quick. The channel JSON gains `member_count`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0120--v0121).
+
 ### Added
 
 - Search from inside a conversation on a phone. Channel, DM and thread headers have a Search button that opens the sidebar's search full-screen over the conversation, with the same messages, channels and people, the keyboard up and the box filled in: `in:#<channel> ` in a channel or its threads, `in:@<person> ` in a DM with one other person, nothing in a group DM. The back arrow, Escape and the Android app's back button close it and leave you where you were in the conversation; opening a result closes it too. "Search in this channel" in the ⋮ menu opens the same search on a phone instead of going back to the sidebar. It now fills in `in:#<channel> ` everywhere, `#` included. Desktop is unchanged. No migration. (PCORE-720)
@@ -17,6 +21,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Inline formatting as you type, as in Slack: `*bold*`, `_italic_`, `~strike~` and `` `code` `` turn into bold, italic, struck-through or code text as soon as the closing marker is typed, and the markers go away. It is the quick way on a phone, where the toolbar is behind "Aa". Markers have to sit at word boundaries, so `snake_case_name` and `2*3*4` stay as typed, and empty spans, spans across lines, pasted text and anything inside a code block or code span are left alone. Backspace or undo (Cmd/Ctrl+Z) right after the conversion brings the markers back. Code spans are sent as `<code>`, as the Slack import and the API already send them, and now keep their formatting when a message is edited. Every composer has it: channel, DM, thread reply, edit, scheduled message and canvas. No migration. (PCORE-723)
 - Channel details, as in Slack. Tapping a channel's or DM's name in its header opens About, Members, Pinned and Files tabs. It fills the screen on a phone and is a panel on a computer. About shows the topic (with Edit topic where you may change it), who created the channel and when, the member count and the channel ID with Copy link. It also has Star, the notification level, and Rename, Add bookmark, Only owners can post, Leave and Delete where you may use them. Members and Pinned are the existing lists. Files lists the files shared in that channel or DM, newest first, from `GET /api/v1/files?channel_id=`. On a phone the header now shows only the name and Search, and the rest has moved into the details. The ⋮ menu's "Search in this channel" is no longer on a phone, where the Search button does the same. A public channel you are only previewing shows About and Pinned. The channel JSON (`GET /api/v1/channels/:id`) now carries `member_count`. Desktop keeps its header buttons. No migration. (PCORE-725)
 - Time format in Settings → Appearance: Auto, 12-hour (3:45 PM) or 24-hour (15:45). Auto, the default, follows the device's language and region, so most of the world now gets 24-hour times without changing anything. It applies to every time the app shows: message times and the hover gutter, edit history, reminders and their presets, "Send later", the notification pause, a custom status's "Clears at", poll close times, a teammate's local time in their popover and the admin pages. The choice is kept on your account, so it follows you to every device. The invitation email still gives its expiry in 12-hour time. One migration adds a nullable `users.time_format` column (null is Auto); no backfill. (PCORE-724)
+
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.20, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ## [0.1.20] - 2026-12-25
 
@@ -785,7 +793,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...v0.1.18
