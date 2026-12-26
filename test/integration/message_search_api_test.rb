@@ -43,7 +43,8 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_nil results.second["thread_root_id"]
     assert_equal "Launch plan for Friday", results.second["excerpt"]
     assert_equal({ "id" => @channel.id, "name" => "search-api-mine", "kind" => "public_channel" }, results.second["channel"])
-    assert_equal({ "id" => @other.id, "name" => "Searcher Other" }, results.second["user"])
+    assert_equal({ "id" => @other.id, "name" => "Searcher Other", "photo_url" => nil }, results.second["user"])
+    assert_equal [], results.second["files"]
     assert_equal root.created_at.iso8601, results.second["created_at"]
   end
 
@@ -300,5 +301,31 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_equal [ late.id ], search_page("before:2026-10-15", tz: "America/Chicago")["messages"].map { |r| r["id"] }
     assert_empty search_page("before:2026-10-15")["messages"]
     assert_empty search_page("before:2026-10-15", tz: "Mars/Olympus")["messages"]
+  end
+
+  test "leaves files out of the excerpt and lists them apart, with the matched text" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("q3"), filename: "report.pdf",
+      content_type: "application/pdf", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
+    mention = %(<action-text-attachment content-type="text/x-mention" content="@Searcher Me"></action-text-attachment>)
+    Message.create!(user: @other, channel: @channel,
+      content: %(<div>#{mention} here is the quarterly report</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+
+    get api_v1_message_search_path(q: "in:#search-api-mine Quarterly"), as: :json
+    body = response.parsed_body
+
+    assert_equal "Quarterly", body["text"]
+    result = body["messages"].sole
+    assert_equal "@Searcher Me here is the quarterly report", result["excerpt"]
+    assert_equal [ { "id" => blob.id, "filename" => "report.pdf", "content_type" => "application/pdf" } ], result["files"]
+    # A match in the filename alone still finds it
+    assert_equal [ result["id"] ], search("report.pdf").map { |r| r["id"] }
+  end
+
+  test "gives the author's photo url" do
+    @other.photo.attach(io: StringIO.new("png"), filename: "me.png", content_type: "image/png",
+      key: "users/#{@other.id}/photos/#{SecureRandom.alphanumeric(12)}.png")
+    send_message(@channel, "photo check")
+
+    assert search("photo check").sole.dig("user", "photo_url").present?
   end
 end

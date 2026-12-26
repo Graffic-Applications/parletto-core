@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- Search results read like messages, as in Slack: each one shows the author's photo (or their initial), the words you searched for are highlighted in the excerpt (not the filters, such as `in:#general`), and a message's files show as small file chips under the text instead of `[report.pdf]` in it. Applies on a phone and on a computer. The message search API (`/api/v1/messages/search`) adds, to each result, the author's `user.photo_url` (or null) and `files` (each with `id`, `filename` and `content_type`), and, to the response, `text`: the query without its filters. The `excerpt` now leaves out file names; a search still matches them. No migration. (PCORE-767)
+
 ### Fixed
 
 - Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)

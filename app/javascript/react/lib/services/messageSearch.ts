@@ -5,13 +5,15 @@ export interface MessageSearchResult {
   created_at: string;
   // Set for thread replies, null for top-level messages
   thread_root_id: number | null;
+  // The message's text without its files, which are in `files`
   excerpt: string;
+  files?: { id: number; filename: string; content_type: string }[];
   channel: {
     id: number;
     name: string;
     kind: 'public_channel' | 'private_channel' | 'direct_message';
   };
-  user: { id: number; name: string };
+  user: { id: number; name: string; photo_url?: string | null };
 }
 
 // The filters the server found in the query. A channel
@@ -28,6 +30,8 @@ export interface MessageSearchFilters {
 
 export interface MessageSearchResponse {
   query: string;
+  // What the messages were matched on: the query without its filters
+  text?: string;
   filters: MessageSearchFilters;
   messages: MessageSearchResult[];
   has_more: boolean;

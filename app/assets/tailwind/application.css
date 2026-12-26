@@ -183,9 +183,11 @@ input[type="submit"] {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
-/* The viewer's notification keywords in message text. Yellow
-   100 is a dark tint in the dark theme, so the text stays readable. */
-mark.keyword-highlight {
+/* The viewer's notification keywords in message text, and the searched
+   words in search results. Yellow 100 is a dark tint in the dark theme, so
+   the text stays readable. */
+mark.keyword-highlight,
+mark.search-highlight {
   @apply bg-yellow-100 text-inherit rounded-sm px-0.5 font-semibold;
 }
 

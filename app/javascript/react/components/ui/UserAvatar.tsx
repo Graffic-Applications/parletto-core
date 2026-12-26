@@ -3,6 +3,8 @@ import React, { useState } from "react";
 const SIZES = {
   sm: "w-6 h-6 text-xs",
   md: "w-8 h-8 text-sm",
+  // A message row's
+  lg: "w-9 h-9 text-sm",
 };
 
 /**
