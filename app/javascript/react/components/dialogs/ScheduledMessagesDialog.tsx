@@ -16,6 +16,7 @@ import {
   fromDateTimeLocal,
   toDateTimeLocal,
 } from "../../lib/utils/sendLaterPresets";
+import { PHONE_TAP } from "../messages/SendLaterMenu";
 
 interface ScheduledMessagesDialogProps {
   channelId: number;
@@ -61,7 +62,9 @@ export const ScheduledMessagesDialog: React.FC<
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent
-        className="max-w-2xl"
+        // On a phone a long list scrolls inside the dialog, so Close stays
+        // on screen
+        className="max-w-2xl max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto"
         onOpenAutoFocus={editing ? (e) => e.preventDefault() : undefined}
       >
         <DialogHeader>
@@ -85,14 +88,15 @@ export const ScheduledMessagesDialog: React.FC<
         ) : (
           <ul
             aria-label="Scheduled messages"
-            className="flex flex-col divide-y divide-gray-100"
+            className="flex flex-col divide-y divide-gray-100 min-w-0"
           >
             {scheduled.map((item) => (
               <li key={item.id} className="py-3 flex flex-col gap-2">
                 <div className="text-xs text-gray-500">
                   Sends {formatReminderTime(item.send_at)}
                 </div>
-                <div className="text-sm text-gray-900 break-words">
+                {/* One line on a phone; Edit shows the whole message */}
+                <div className="text-sm text-gray-900 break-words max-md:truncate">
                   {item.excerpt || "(attachment)"}
                 </div>
                 <div className="flex gap-2 justify-end">
@@ -100,6 +104,7 @@ export const ScheduledMessagesDialog: React.FC<
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className={PHONE_TAP}
                     disabled={busyId === item.id}
                     onClick={() =>
                       run(
@@ -116,6 +121,7 @@ export const ScheduledMessagesDialog: React.FC<
                     type="button"
                     variant="outline"
                     size="sm"
+                    className={PHONE_TAP}
                     disabled={busyId === item.id}
                     onClick={() => setEditing(item)}
                   >
@@ -124,6 +130,7 @@ export const ScheduledMessagesDialog: React.FC<
                   <Button
                     type="button"
                     size="sm"
+                    className={PHONE_TAP}
                     disabled={busyId === item.id}
                     onClick={() =>
                       run(
@@ -239,11 +246,17 @@ const ScheduledMessageEditForm: React.FC<ScheduledMessageEditFormProps> = ({
             type="button"
             variant="ghost"
             size="sm"
+            className={PHONE_TAP}
             onClick={() => onDone(false)}
           >
             Back
           </Button>
-          <Button type="submit" size="sm" disabled={saving || !sendAtInFuture}>
+          <Button
+            type="submit"
+            size="sm"
+            className={PHONE_TAP}
+            disabled={saving || !sendAtInFuture}
+          >
             Save
           </Button>
         </div>
