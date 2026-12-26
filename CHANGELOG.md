@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- On a phone, "Reply in thread" in a message's long-press sheet opens the thread ready to type, as in Slack: the reply composer has the caret and the keyboard is up, with no second tap. Opening a thread to read it ("N replies", a notification, a link) still leaves the keyboard down. No migration. (PCORE-746)
+
 ### Fixed
 
 - On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
