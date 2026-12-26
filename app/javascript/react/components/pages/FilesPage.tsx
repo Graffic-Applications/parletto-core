@@ -88,7 +88,7 @@ export const FilesPage: React.FC = () => {
   const filtered = !!(channelId || person || type);
 
   const selectClass =
-    "min-h-11 md:min-h-0 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-parletto-plum";
+    "min-h-11 md:min-h-0 pl-3 py-2 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-parletto-plum";
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">

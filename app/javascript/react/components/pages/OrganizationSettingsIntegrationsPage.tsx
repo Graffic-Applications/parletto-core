@@ -21,6 +21,10 @@ const errorText = (err: unknown, fallback: string) => {
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
+// Selects keep the right padding for their chevron (application.css)
+const selectClass =
+  "w-full pl-3 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
+
 interface WebhookFormDialogProps {
   open: boolean;
   channels: Channel[];
@@ -156,7 +160,7 @@ const WebhookFormDialog: React.FC<WebhookFormDialogProps> = ({
                 id="incoming-webhook-channel"
                 value={channelId}
                 onChange={(e) => setChannelId(e.target.value)}
-                className={inputClass}
+                className={selectClass}
                 required
               >
                 {channels.map((channel) => (
