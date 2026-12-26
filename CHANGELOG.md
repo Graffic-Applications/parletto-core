@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Phone: your settings list no longer shows "About Me" highlighted as if it were open. On a phone the list is a page of its own, so no row is highlighted, as in Slack. On the computer, About Me stays highlighted while it is open beside the list. No migration; the apps need no new build. (PCORE-799)
+
 ## [0.1.29] - 2026-12-26
 
 On a phone, a long press on a channel or DM in the sidebar opens a sheet of its actions (Mark as read, Star, Mute, Notifications, Move to section, Leave), and the sidebar's Activity section collapses like your own sections and remembers it. In phone browsers the on-screen keyboard no longer covers the channel or thread composer. A round of phone layout fixes from a 360/390px audit: reloading the Activity page works, iOS no longer zooms into text fields, long channel, DM and author names end in "…" on one line, the Audit log Member filter fits the screen, and small controls (checkbox rows in settings, sheet and picker Close buttons, "Report a problem") take a 44px tap. The computer layout is unchanged apart from the collapsible Activity section. Upgrading from v0.1.28 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0128--v0129).
