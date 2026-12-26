@@ -15,8 +15,10 @@ if (typeof window !== "undefined" && window.Trix) {
 }
 import App from "../react/App";
 import { installShellBack } from "../react/lib/utils/shellBack";
+import { installKeyboardInset } from "../react/lib/utils/keyboardInset";
 
 installShellBack();
+installKeyboardInset();
 
 const container = document.getElementById("react-root");
 if (container) {
