@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Phone layout fixes from a 360/390px audit. Reloading the Activity page (the bell), for example with pull to refresh, showed "page not found"; it now reloads in place. Text fields are 16px, so iOS no longer zooms the page in when you tap the sidebar search, People search, the Files filters, Notifications settings or the Audit log filters. On About Me, a field you tap is no longer left half under the sticky Save bar. The search filter chip's ✕, the "#channel" line in the thread header, "N members" in the channel details and the Get started card's ✕ now take a 44px tap; they look the same, and the computer layout is unchanged. No migration; the apps need no new build. (PCORE-786)
+
 ## [0.1.28] - 2026-12-26
 
 Files work in place, as in Slack: videos and audio play full screen in the app, and on a phone other files go to the share sheet (or download in the same tab), with a long-press sheet for Share, Open message and Copy link, so the Android and iOS apps no longer open a file in a browser tab that can't read it. On a computer the channel header's ⋯ menu is gone and the Messages / Canvas tabs sit in its place, with everything the menu had in the channel details. On a phone the channel header drops the member count, and About Me and Organization Details keep Save Changes on screen, disabled until something changes. Every Copy button works in the Android app. The files API (`/api/v1/files`) adds `download_url`, an additive change. Upgrading from v0.1.27 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0127--v0128).
@@ -23,7 +27,6 @@ Files work in place, as in Slack: videos and audio play full screen in the app, 
 ### Fixed
 
 - Android app: every Copy button works. Before, the app's web view refused the clipboard API, so copying a message's link or text, a channel link, an invite or invitation link, a bot token, an incoming webhook URL, an outgoing webhook token, two-factor setup keys and recovery codes, or a canvas's text all said "Couldn't copy". Copying now falls back to the way the web view allows. A canvas still copies with its formatting where the browser allows it, and as plain text in the Android app. No migration; the apps need no new build. (PCORE-781)
-- Phone layout fixes from a 360/390px audit. Reloading the Activity page (the bell), for example with pull to refresh, showed "page not found"; it now reloads in place. Text fields are 16px, so iOS no longer zooms the page in when you tap the sidebar search, People search, the Files filters, Notifications settings or the Audit log filters. On About Me, a field you tap is no longer left half under the sticky Save bar. The search filter chip's ✕, the "#channel" line in the thread header, "N members" in the channel details and the Get started card's ✕ now take a 44px tap; they look the same, and the computer layout is unchanged. No migration; the apps need no new build. (PCORE-786)
 
 ## [0.1.27] - 2026-12-26
 
