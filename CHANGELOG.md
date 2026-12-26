@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- The Slack import brings over private channels, from the `groups.json` of an export that has them. Each one becomes a private channel with its name, description and archived state. Its only members are those of its Slack members who became organization members, so nobody else can see it or read its messages. Its Slack creator, when a member, can manage it. Messages, threads and reactions come over as in channels, nobody is notified, and it is marked read. A private channel is never merged into a public channel with the same name: it is created as `name-private` instead. An existing private channel with the name is reused, as public channels are. A private channel with nobody who became a member is skipped and counted. Group DMs that older exports list in `groups.json` are imported as group DMs. The summary has a new line, `Private channels: N created, N already imported, N matched to an existing private channel by name`, and "Skipped private channels" is gone. A channel with no purpose now takes its Slack topic as its description. Running the import again adds nothing twice. No migration. See docs/slack-import.md. (PCORE-744)
+
 ### Changed
 
 - On a phone, "Reply in thread" in a message's long-press sheet opens the thread ready to type, as in Slack: the reply composer has the caret and the keyboard is up, with no second tap. Opening a thread to read it ("N replies", a notification, a link) still leaves the keyboard down. No migration. (PCORE-746)
