@@ -635,14 +635,51 @@ describe("MessageSearchOverlay", () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("clearing the box keeps it open", async () => {
+  it("clearing the box keeps it open, with the keyboard up", async () => {
     await render("in:#general ");
+    const clearButton = overlay()!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!;
 
-    await act(async () => overlay()!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click());
+    // A tap's mousedown would move focus to the button and drop the keyboard
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    expect(clearButton.dispatchEvent(mouseDown)).toBe(false);
+    act(() => input().blur());
+    await act(async () => clearButton.click());
 
     expect(input().value).toBe("");
+    expect(document.activeElement).toBe(input());
     expect(onClose).not.toHaveBeenCalled();
     expect(overlay()!.querySelector('[aria-label="Search filters help"]')).not.toBeNull();
+  });
+
+  it("tapping a filter in the help types it into the box", async () => {
+    await render("");
+    const filter = (syntax: string) =>
+      Array.from(
+        overlay()!.querySelectorAll<HTMLButtonElement>('[aria-label="Search filters help"] button')
+      ).find((button) => button.textContent!.startsWith(syntax))!;
+
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    expect(filter("from:name").dispatchEvent(mouseDown)).toBe(false);
+    await act(async () => filter("from:name").click());
+    await act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
+
+    expect(input().value).toBe("from:");
+    expect(document.activeElement).toBe(input());
+    expect(input().selectionStart).toBe("from:".length);
+
+    // After what is already there (the help stays below two characters)
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input(), "q ");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => filter("has:link").click());
+    expect(input().value).toBe("q has:link ");
+
+    await act(async () => overlay()!.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click());
+    await act(async () => filter("in:#channel").click());
+    expect(input().value).toBe("in:#");
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("ignores the sidebar's open event", async () => {

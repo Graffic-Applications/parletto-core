@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- Search: the filters listed under the empty box (`in:#channel`, `in:@name`, `from:name`, `after:`, `before:`, `has:link`) can now be tapped or clicked, as Slack's filter chips can. Tapping one types its start (`in:#`, `from:`…) into the box after what is already there, with the caret at the end, so on a phone you type only the name or date instead of switching keyboards for the `:`, `#` and `@`. On a phone, the clear (×) button now keeps the box focused, so the keyboard stays up for the next search; before, it closed and what you typed next went nowhere. The filters work as before. No migration. (PCORE-753)
+
 ## [0.1.24] - 2026-12-26
 
 Phone polish, as in Slack: the keyboard stays up after Send, "Reply in thread" opens the thread ready to type, the long-press sheet shows which message it is for, a thread's header shows the channel it is in, and the Threads page lets you reply to a thread in place. A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone before it could be read. The Slack import brings over private channels from `groups.json`, private with only their members. Pull to refresh follows the "Reduce motion" setting in Settings → Appearance too. The threads API gives each thread a new `replies_open` field; nothing is removed. Upgrading from v0.1.23 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0123--v0124).
