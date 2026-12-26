@@ -339,7 +339,9 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
         )}
 
         <div className="mb-4 flex flex-wrap gap-4">
-          <div>
+          {/* min-w-0 max-w-full let a long member name shrink the select
+              to the screen instead of the select widening the page */}
+          <div className="min-w-0 max-w-full">
             <label
               htmlFor="audit-log-kind"
               className="block text-sm font-medium text-gray-700 mb-1"
@@ -360,7 +362,7 @@ export const OrganizationSettingsAuditLogPage: React.FC = () => {
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0 max-w-full">
             <label
               htmlFor="audit-log-member"
               className="block text-sm font-medium text-gray-700 mb-1"
