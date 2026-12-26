@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)
 - Dropdown pickers (message retention, invite link expiry, notification schedule, time zone, status "Clear after", poll duration, the audit log and Files filters, the incoming webhook and bot channel pickers) now have room on the right, as in Slack. Their text and arrow ran into the right edge, most visibly on a phone. Every picker now draws the same chevron inside its own right padding, in light and dark, and a long label is cut off with "…" before the chevron instead of running under it. No migration. (PCORE-775)
+- On a phone, toasts (including "Parletto was updated") now sit below the status bar and notch, so their buttons (Reload) and their close X can be tapped. Before, on an iPhone with a notch, Android, the installed web app and the iOS and Android apps, they showed under the status bar, where taps don't land. Wider screens are unchanged. No migration. (PCORE-776)
 
 ## [0.1.26] - 2026-12-26
 
