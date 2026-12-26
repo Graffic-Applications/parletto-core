@@ -26,6 +26,7 @@ jest.mock("framer-motion", () => {
         React.createElement("main", strip(props)),
     },
     AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
+    useReducedMotionConfig: () => null,
   };
 });
 
