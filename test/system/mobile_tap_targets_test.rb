@@ -4,7 +4,8 @@ require "application_system_test_case"
 # and Search), thread header, "1 reply" row
 # and composer toolbar controls each give a finger at least a 44x44px target,
 # and the composer still fits the screen. So do the channel details'
-# Close and tabs, the search Clear and the composer's Remove attachment.
+# Close and tabs, the search Clear and the composer's Remove attachment,
+# and the checkbox and radio rows in settings.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -12,6 +13,11 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   MIN = 44
   # Each pill's title lists who reacted
   REACTION_PILL = "button[title='Mobile Tap Targets']".freeze
+  # Settings → Members: the invite's role radios, a guest's channels and the
+  # two-factor filter
+  ROLE_RADIOS = "label:has(> input[name='organization_invitation[role]'])".freeze
+  GUEST_CHANNELS = "label:has(> input[name='organization_invitation[channel_ids][]'])".freeze
+  TWO_FACTOR_FILTER = "label:has(> input[type='checkbox'])".freeze
   REACTION_EMOJIS = %w[❤️ 👍 😂 🎉 👀 🙏 🔥 ✅].freeze
 
   def setup
@@ -251,6 +257,52 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     open_channel_details("Pinned")
     assert_selector "[role='dialog'] ul[aria-label='Pinned messages']"
     assert_equal [ [ 16, 16 ] ], element_sizes("[role='dialog'] > button", text: "Close")
+  end
+
+  # PCORE-790: settings checkbox and radio rows, box and text, are one 44px target
+  test "settings checkbox and radio rows are 44px on a 390px phone" do
+    emulate_phone
+
+    visit organization_organization_settings_default_channels_path(@organization)
+    rows = "ul[aria-label='Default channels'] li > label"
+    assert_selector rows, text: "#mobile-tap-room"
+    assert_tap_targets(rows)
+    assert_selector "main", style: { transform: "none" }
+    assert_corners_hit(rows)
+
+    visit organization_organization_settings_members_path(@organization)
+    assert_selector ROLE_RADIOS, count: 2
+    assert_selector TWO_FACTOR_FILTER, text: "Without two-factor"
+    assert_tap_targets(ROLE_RADIOS)
+    assert_tap_targets(TWO_FACTOR_FILTER, text: "Without two-factor")
+    choose "Guest"
+    assert_selector GUEST_CHANNELS, text: "mobile-tap-room"
+    assert_tap_targets(GUEST_CHANNELS)
+
+    visit user_settings_notifications_path
+    assert_selector "main", style: { transform: "none" }
+    %w[user_away_digest_enabled user_presence_visible].each do |id|
+      assert_selector "label[for='#{id}']"
+      assert_tap_targets("label[for='#{id}']")
+      page.execute_script("document.getElementById(arguments[0]).scrollIntoView({ block: 'center' })", id)
+      assert_corners_hit("label[for='#{id}']")
+    end
+  end
+
+  test "settings checkbox and radio rows keep their size on desktop" do
+    visit organization_organization_settings_default_channels_path(@organization)
+    rows = "ul[aria-label='Default channels'] li > label"
+    assert_selector rows, text: "#mobile-tap-room"
+    assert_equal [ 44 ], element_sizes(rows, text: "#mobile-tap-room").map(&:last)
+
+    visit organization_organization_settings_members_path(@organization)
+    assert_selector ROLE_RADIOS, count: 2
+    assert_selector TWO_FACTOR_FILTER, text: "Without two-factor"
+    assert_operator element_sizes(ROLE_RADIOS).map(&:last).max, :<, MIN
+    assert_operator element_sizes(TWO_FACTOR_FILTER, text: "Without two-factor").map(&:last).max, :<, MIN
+    choose "Guest"
+    assert_selector GUEST_CHANNELS, text: "mobile-tap-room"
+    assert_operator element_sizes(GUEST_CHANNELS).map(&:last).max, :<, MIN
   end
 
   private
