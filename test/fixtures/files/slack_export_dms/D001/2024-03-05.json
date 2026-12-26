@@ -1,0 +1,5 @@
+[
+  { "type": "message", "ts": "1709600100.000100", "user": "U001", "text": "Hi Ben" },
+  { "type": "message", "ts": "1709600160.000200", "user": "U002", "text": "Hi Olive",
+    "reactions": [{ "name": "wave", "users": ["U001"], "count": 1 }] }
+]

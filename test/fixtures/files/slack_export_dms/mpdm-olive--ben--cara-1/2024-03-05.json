@@ -1,0 +1,7 @@
+[
+  { "type": "message", "ts": "1709600400.000100", "user": "U001", "text": "Lunch?", "thread_ts": "1709600400.000100",
+    "reply_count": 1 },
+  { "type": "message", "ts": "1709600460.000200", "user": "U003", "text": "Yes", "thread_ts": "1709600400.000100",
+    "parent_user_id": "U001" },
+  { "type": "message", "ts": "1709600520.000300", "user": "U002", "text": "Me too <@U003>" }
+]

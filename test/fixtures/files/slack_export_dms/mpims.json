@@ -1,0 +1,11 @@
+[
+  {
+    "id": "G001",
+    "name": "mpdm-olive--ben--cara-1",
+    "created": 1709600000,
+    "creator": "U001",
+    "is_archived": false,
+    "members": ["U001", "U002", "U003"],
+    "purpose": { "value": "Group messaging with: @olive @ben @cara", "creator": "U001", "last_set": 1709600000 }
+  }
+]
