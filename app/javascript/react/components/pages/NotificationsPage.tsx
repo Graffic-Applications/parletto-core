@@ -7,6 +7,8 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { INBOX_QUERY_KEY, useInbox } from "../../lib/hooks/useInbox";
 import { inboxService, InboxNotification } from "../../lib/services/inbox";
 import { Button } from "../ui";
+import { PullToRefresh } from "../ui/PullToRefresh";
+import { refreshScreen } from "../layout/ForegroundRefresher";
 
 /**
  * The notification inbox, /notifications: the bell in the org rail, and
@@ -98,7 +100,10 @@ export const NotificationsPage: React.FC = () => {
   };
 
   return (
-    <div className="h-full flex-1 flex flex-col bg-gray-50 overflow-y-auto">
+    <PullToRefresh
+      onRefresh={() => refreshScreen(queryClient, [INBOX_QUERY_KEY])}
+      className="h-full flex-1 flex flex-col bg-gray-50 overflow-y-auto"
+    >
       <div className="w-full max-w-xl mx-auto p-4 md:p-8">
         <div className="flex items-center gap-2 mb-6">
           <Link
@@ -189,6 +194,6 @@ export const NotificationsPage: React.FC = () => {
           </ul>
         )}
       </div>
-    </div>
+    </PullToRefresh>
   );
 };

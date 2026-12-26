@@ -29,6 +29,7 @@ import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
 import { ConfirmDialog, LoadingSpinner } from "../ui";
 import { MessageSearch } from "../search/MessageSearch";
 import { NotificationsPrompt } from "./NotificationsPrompt";
+import { refreshScreen } from "./ForegroundRefresher";
 import {
   SavedMessagesProvider,
   useSavedMessages,
@@ -448,6 +449,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
 
   const config: SidebarConfig = {
     navLabel: SIDEBAR_NAV_LABEL,
+    // The phone's channel list: its rows, sections and Threads' bold
+    onPullToRefresh: () =>
+      refreshScreen(
+        queryClient,
+        ["channels", "directMessages", "sidebarSections", "threadsUnread"].map(
+          (key) => [key, currentOrganization?.id]
+        )
+      ),
     header: currentOrganization ? (
       <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
     ) : undefined,

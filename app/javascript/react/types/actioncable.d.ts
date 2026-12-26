@@ -20,6 +20,8 @@ declare module "@rails/actioncable" {
 
   export interface Connection {
     isOpen(): boolean;
+    // Open or connecting
+    isActive(): boolean;
     close(options?: { allowReconnect?: boolean }): void;
     reopen(): void;
   }
