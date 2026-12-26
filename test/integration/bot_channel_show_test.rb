@@ -134,7 +134,7 @@ class BotChannelShowTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "people still get the channel with its messages, and can preview public channels" do
+  test "people still get the channel, its messages when asked, and can preview public channels" do
     @channel.messages.create!(user: @member, content: "<div>For people</div>")
     lobby = create_channel("show-preview")
     ChannelMembership.create!(user: @user, channel: lobby)
@@ -142,10 +142,15 @@ class BotChannelShowTest < ActionDispatch::IntegrationTest
     log_in_as @member
     get channel_path, as: :json
     assert_response :success
-    assert_equal %w[channel last_read_at messages], response.parsed_body.keys.sort
+    assert_equal %w[channel last_read_at], response.parsed_body.keys.sort
     assert_equal true, response.parsed_body["channel"]["is_member"]
     # For the channel details' About tab (PCORE-725), as bots get it
     assert_equal 3, response.parsed_body["channel"]["member_count"]
+
+    # The latest page is opt-in (PCORE-738)
+    get channel_path, params: { include: "messages" }, as: :json
+    assert_response :success
+    assert_equal %w[channel last_read_at messages], response.parsed_body.keys.sort
     assert_includes response.body, "For people"
 
     get channel_path(lobby), as: :json
