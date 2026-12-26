@@ -149,8 +149,32 @@ describe("FilesPage", () => {
     expect(doc.textContent).toContain("Ada Lovelace (thread)");
     expect(doc.textContent).toContain("2.0 KB");
     expect(photo.querySelector("time")!.textContent).toBe("less than a minute ago");
-    // The name downloads the file
-    expect(photo.querySelector("a[href='/uploads/organizations/7/files/1']")!.textContent).toBe("photo.png");
+    // Another file's name downloads it; an image's opens the viewer
+    expect(doc.querySelector("a[href='/uploads/organizations/7/files/2']")!.textContent).toBe("file-2.pdf");
+    expect(photo.querySelector("a[href='/uploads/organizations/7/files/1']")).toBeNull();
+  });
+
+  it("an image's thumbnail or name opens it in the image viewer, not a new tab", async () => {
+    list.mockResolvedValue({
+      files: [file(1, { filename: "photo.png", content_type: "image/png" })],
+      has_more: false,
+      next_before: null,
+    });
+    await render();
+
+    const viewer = () => document.querySelector("[data-image-viewer-card] img") as HTMLImageElement | null;
+    const [photo] = rows();
+    expect(viewer()).toBeNull();
+
+    const name = Array.from(photo.querySelectorAll("button")).find((b) => b.textContent === "photo.png")!;
+    await act(async () => name.click());
+    expect(viewer()!.getAttribute("src")).toBe("/uploads/organizations/7/files/1");
+
+    await act(async () => (document.querySelector("button[aria-label='Close']") as HTMLButtonElement).click());
+    expect(viewer()).toBeNull();
+
+    await act(async () => (photo.querySelector("button[aria-label='View photo.png']") as HTMLButtonElement).click());
+    expect(viewer()!.getAttribute("src")).toBe("/uploads/organizations/7/files/1");
   });
 
   it("the channel link jumps to the message, in its thread for a reply", async () => {

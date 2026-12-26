@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)
+
 ## [0.1.26] - 2026-12-26
 
 More phone polish, as in Slack: link previews fit the message column, the top-bar bell opens Activity (mentions, thread replies, reactions and invitations in one list), the image viewer is full-bleed black with a Share button that can Save to Photos, the @-mention list shows people first with their photos and never preselects @channel or @here, you edit your message in the composer with an "Editing message" bar, and tapping an avatar or a name opens a profile sheet. The channel member APIs gain a `photo_url` field, an additive change. Upgrading from v0.1.25 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0125--v0126).
