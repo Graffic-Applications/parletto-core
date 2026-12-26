@@ -22,6 +22,8 @@ import { clearUserDrafts } from "../../lib/utils/drafts";
 import { clearOrganizationCache } from "../../lib/utils/organizationCache";
 import { setSigningOut } from "../../lib/utils/signedOut";
 import { SendFeedbackDialog } from "../dialogs/SendFeedbackDialog";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import { PULL_TO_REFRESH_QUERY } from "../ui/PullToRefresh";
 
 export const UserSettingsPage: React.FC = () => {
   const location = useLocation();
@@ -40,6 +42,7 @@ export const UserSettingsPage: React.FC = () => {
   // On desktop, always show content
   // This matches the pattern used in Layout.tsx for channels
   const shouldShowContent = location.pathname !== "/user/settings";
+  const phone = useMediaQuery(PULL_TO_REFRESH_QUERY);
 
   // Parletto.full_version and Parletto.report_problem_url, rendered on
   // <body> by the React layout.
@@ -57,8 +60,10 @@ export const UserSettingsPage: React.FC = () => {
             icon: User,
             label: "About Me",
             to: "/user/settings/about",
+            // /user/settings opens About Me beside the list on a desktop; on
+            // a phone it is the list alone, so no row is the current page
             isActive: (pathname) =>
-              pathname === "/user/settings" ||
+              (pathname === "/user/settings" && !phone) ||
               pathname === "/user/settings/about",
           },
           {

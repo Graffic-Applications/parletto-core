@@ -656,7 +656,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       ref={panelRef}
       className={
         // bottom: above the keyboard in iOS Safari (keyboardInset.ts)
-        "fixed inset-0 bottom-[var(--keyboard-inset,0px)] left-0 w-full md:right-0 md:left-auto md:w-auto p-safe md:pl-0 bg-white shadow-2xl border-l border-gray-200 flex flex-col z-50 overflow-hidden"
+        "fixed inset-0 bottom-[var(--keyboard-inset,0px)] left-0 w-full md:right-0 md:left-auto md:w-auto p-safe md:pl-0 bg-white shadow-2xl md:border-l border-gray-200 flex flex-col z-50 overflow-hidden"
       }
       style={isMobile ? {} : { width: `${panelWidth}px` }}
     >
