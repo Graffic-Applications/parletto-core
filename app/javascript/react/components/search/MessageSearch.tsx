@@ -70,15 +70,19 @@ interface MessageSearchProps {
 }
 
 // The filters the box understands, listed while it is focused and (nearly)
-// empty
-const FILTER_HELP: { syntax: string; meaning: string }[] = [
-  { syntax: "in:#channel", meaning: "in a channel" },
-  { syntax: "in:@name", meaning: "in your DMs with someone" },
-  { syntax: "from:name", meaning: "sent by someone" },
-  { syntax: "after:YYYY-MM-DD", meaning: "sent after that day" },
-  { syntax: "before:YYYY-MM-DD", meaning: "sent before that day" },
-  { syntax: "has:link", meaning: "messages with a link" },
+// empty. Tapping one types its start into the box (insert), so a phone
+// needn't switch keyboards for the : # @
+const FILTER_HELP: { syntax: string; meaning: string; insert: string }[] = [
+  { syntax: "in:#channel", meaning: "in a channel", insert: "in:#" },
+  { syntax: "in:@name", meaning: "in your DMs with someone", insert: "in:@" },
+  { syntax: "from:name", meaning: "sent by someone", insert: "from:" },
+  { syntax: "after:YYYY-MM-DD", meaning: "sent after that day", insert: "after:" },
+  { syntax: "before:YYYY-MM-DD", meaning: "sent before that day", insert: "before:" },
+  { syntax: "has:link", meaning: "messages with a link", insert: "has:link " },
 ];
+
+// Buttons next to the box keep its focus, so a phone keeps its keyboard up
+const keepBoxFocus = (event: React.MouseEvent) => event.preventDefault();
 
 // Search box for the sidebar. Typing opens a panel of matching messages from
 // the user's channels and DMs; picking one opens that message, in its thread
@@ -219,11 +223,25 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
     dismiss();
   };
 
-  // The overlay stays open for the next search
+  // The overlay stays open for the next search, the box focused
   const clear = () => {
     setInput("");
     setQuery("");
-    if (!overlay) setOpen(false);
+    if (overlay) inputRef.current?.focus({ preventScroll: true });
+    else setOpen(false);
+  };
+
+  // A filter from the help, after what is already in the box
+  const insertFilter = (text: string) => {
+    const before = input.trimEnd();
+    const next = before ? `${before} ${text}` : text;
+    setInput(next);
+    setOpen(true);
+    const box = inputRef.current;
+    if (!box) return;
+    box.focus({ preventScroll: true });
+    // After React has put the text in, so the caret lands at its end
+    requestAnimationFrame(() => box.setSelectionRange(next.length, next.length));
   };
 
   const removeFilter = (key: SearchFilterKey) => {
@@ -309,6 +327,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
           {input && (
             <button
               type="button"
+              onMouseDown={keepBoxFocus}
               onClick={clear}
               aria-label="Clear search"
               className="absolute right-2 top-1/2 -translate-y-1/2 -mr-3.5 p-3.5 md:mr-0 md:p-0 text-gray-400 hover:text-gray-600"
@@ -321,23 +340,29 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
 
       {showHelp && (
         <div
-          role="note"
+          role="group"
           aria-label="Search filters help"
+          onKeyDown={moveFocus}
           className={
             overlay
-              ? "px-4 py-3"
-              : "absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg"
+              ? "py-3"
+              : "absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white py-3 shadow-lg"
           }
         >
-          <p className="pb-1.5 text-xs font-medium text-gray-500">Narrow your search</p>
-          <dl className="space-y-1 text-xs">
-            {FILTER_HELP.map((item) => (
-              <div key={item.syntax} className="flex gap-2">
-                <dt className="font-mono text-gray-900">{item.syntax}</dt>
-                <dd className="text-gray-500">{item.meaning}</dd>
-              </div>
-            ))}
-          </dl>
+          <p className="px-4 pb-1.5 text-xs font-medium text-gray-500">Narrow your search</p>
+          {FILTER_HELP.map((item) => (
+            <button
+              key={item.syntax}
+              type="button"
+              data-search-option
+              onMouseDown={keepBoxFocus}
+              onClick={() => insertFilter(item.insert)}
+              className="w-full flex gap-2 text-left px-4 py-0.5 min-h-11 md:min-h-0 items-center text-xs hover:bg-gray-50 focus:bg-gray-50 focus:outline-none cursor-pointer"
+            >
+              <span className="font-mono text-gray-900">{item.syntax}</span>
+              <span className="text-gray-500">{item.meaning}</span>
+            </button>
+          ))}
         </div>
       )}
 
