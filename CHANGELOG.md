@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
+
 ## [0.1.25] - 2026-12-26
 
 More phone polish, as in Slack: the channel header shows the member count and the topic under the channel name, tapping your avatar opens a "You" sheet with your status, Pause notifications, Away and Preferences, the search filters can be tapped to type them, and the iOS app goes back with a swipe from the left edge (this one needs a new iOS app build). The Slack import brings over pins and reactions with the workspace's custom emoji, and dates archived channels from the export. Upgrading from v0.1.24 needs no migration and no configuration changes, and the Android app needs no new build. See [UPGRADING.md](UPGRADING.md#v0124--v0125).
@@ -25,10 +29,6 @@ More phone polish, as in Slack: the channel header shows the member count and th
 - Phone: tapping your avatar in the top bar opens a "You" sheet instead of going straight to Settings, as Slack's You tab does. It shows your name and current status (tap it to edit it in Settings → About Me, scrolled to "Set a status"), Pause notifications with the same choices as Settings → Notifications (or Resume, or Schedule while your notification schedule paused them), Set yourself as away / active, and Preferences, which opens Settings. The moon still shows on the avatar while notifications are paused. Desktop is unchanged. No migration. (PCORE-755)
 - iOS app: swipe from the left edge of the screen to go back, as in Slack and Safari: from a thread to its channel, and from a channel to the channel list. The page follows your finger, and letting go early stays where you are. It goes back through the app's own history, the same steps the back gesture takes on Android. The ← button is unchanged. If a dialog or menu is open, the swipe goes back past it instead of closing it as Android's back does. **Needs a new iOS app build**; the Android app and the web app are unchanged. No migration. (PCORE-756)
 - `bin/upgrade-test all` now also rehearses upgrading from v0.1.24, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
-
-### Fixed
-
-- On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
 
 ## [0.1.24] - 2026-12-26
 
