@@ -276,6 +276,13 @@ export function injectSendButton(
       }
     }
 
+    // A tap leaves the focus in the composer, so the keyboard stays up for
+    // the next message, as in Slack. Taking the focus closed it after every
+    // send. Keyboard users still reach the button with Tab.
+    buttonElement.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+
     if (form) {
       buttonElement.addEventListener("click", (event) => {
         event.preventDefault();

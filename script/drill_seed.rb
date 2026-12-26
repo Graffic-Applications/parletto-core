@@ -218,7 +218,10 @@ end
 
 push = users[4, 3].map do |user|
   endpoint = "https://push.example.test/drill/#{SecureRandom.hex(8)}"
-  PushSubscription.create!(user: user, endpoint: endpoint, p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+  # Made in a signed-in session, as the app makes every one: the daily
+  # expired-session cleanup deletes one without a session (PCORE-742)
+  session = Session.create!(user: user, user_agent: "drill", ip_address: "127.0.0.1", last_seen_at: Time.current)
+  PushSubscription.create!(user: user, session: session, endpoint: endpoint, p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
     auth: "tBHItJI5svbpez7KI4CCXg", user_agent: "drill")
   { email: user.email, endpoint: endpoint }
 end
