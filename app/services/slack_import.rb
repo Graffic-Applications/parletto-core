@@ -1042,7 +1042,7 @@ class SlackImport
     Array(slack_reactions).each do |slack_reaction|
       next unless slack_reaction.is_a?(Hash)
 
-      emoji = Emoji[slack_reaction["name"]]
+      emoji = Emoji[slack_reaction["name"]] || custom_emoji(slack_reaction["name"])
       slack_ids = Array(slack_reaction["users"])
       unless emoji
         @counts[:unknown_emoji] += slack_ids.size
@@ -1063,5 +1063,14 @@ class SlackImport
     end
     Reaction.insert_all(rows) if rows.any?
     @reactions += rows.size
+  end
+
+  # A Slack workspace emoji the organization has re-uploaded under the same
+  # name, as a reaction stores it (":partyparrot:"), or nil. The export has
+  # no emoji images, so the import never creates custom emoji itself.
+  def custom_emoji(slack_name)
+    @custom_emoji_names ||= CustomEmoji.where(organization_id: @organization.id).pluck(:name).to_set
+    name = slack_name.to_s.sub(/::skin-tone-\d\z/, "").downcase
+    ":#{name}:" if @custom_emoji_names.include?(name)
   end
 end

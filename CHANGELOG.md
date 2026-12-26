@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - The Slack import brings over pins. A message pinned in Slack is pinned in the channel, private channel, DM or group DM it is imported into, thread replies included, without notifying anyone or posting a "pinned a message" line. The export doesn't say who pinned it, so it is pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the message's time. The summary has a new line, `Pins: N`. "Skipped pins" now counts only the `pinned_item`, `unpinned_item` and `channel_pin` events and pinned messages that could not be pinned. Pins come only with the messages they are on, so running the import again pins nothing twice and doesn't pin again a message unpinned in Parletto since. No migration. See docs/slack-import.md. (PCORE-750)
+- The Slack import brings over reactions with the workspace's custom emoji. A reaction whose emoji isn't a standard one, but has the name of one of the organization's custom emoji (ignoring case and Slack's skin tone suffix), is imported as that custom emoji. The export has no emoji images, so add your Slack custom emoji with the same names before importing; the import doesn't create any. Other custom emoji are still skipped and counted under "Skipped reactions with an emoji Parletto has no mapping for". No migration. See docs/slack-import.md. (PCORE-752)
 
 ## [0.1.24] - 2026-12-26
 
