@@ -11,7 +11,7 @@ interface ChannelIntroProps {
 }
 
 // "12 November 2026"
-const formatCreatedOn = (createdAt: string) =>
+export const formatCreatedOn = (createdAt: string) =>
   new Date(createdAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",

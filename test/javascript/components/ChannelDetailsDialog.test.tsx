@@ -1,0 +1,394 @@
+/**
+ * The channel details (PCORE-725): the header's channel name opens a dialog
+ * with About, Members, Pinned and Files tabs. About has the topic, who created
+ * it and when, the member count, the id with Copy link, and the actions; the
+ * other tabs reuse the Members and Pinned lists and the Files rows.
+ */
+import React, { act, useState } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  ChannelDetailsDialog,
+  ChannelDetailsTab,
+} from "../../../app/javascript/react/components/dialogs/ChannelDetailsDialog";
+import { Header } from "../../../app/javascript/react/components/layout/Header";
+import { ChannelPinsProvider } from "../../../app/javascript/react/contexts/ChannelPinsContext";
+import { channelsService } from "../../../app/javascript/react/lib/services/channels";
+import { pinsService } from "../../../app/javascript/react/lib/services/pins";
+import { filesService } from "../../../app/javascript/react/lib/services/files";
+import type { ChannelWithMembership } from "../../../app/javascript/react/types";
+
+jest.mock("sonner", () => ({
+  toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() }),
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
+  channelsService: { members: jest.fn(), removeMember: jest.fn() },
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/pins", () => ({
+  pinsService: { list: jest.fn(), pin: jest.fn(), unpin: jest.fn() },
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/files", () => ({
+  filesService: { list: jest.fn() },
+}));
+
+jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
+  useNotificationSubscription: () => {},
+}));
+
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Ada", email: "ada@example.com" } }),
+}));
+
+jest.mock("../../../app/javascript/react/contexts/PresenceContext", () => ({
+  usePresence: () => ({ isOnline: () => false, statusFor: () => null }),
+}));
+
+jest.mock("../../../app/javascript/react/lib/utils/browser_detection", () => ({
+  isMobileDevice: jest.fn(() => false),
+}));
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const members = channelsService.members as jest.Mock;
+const pinsList = pinsService.list as jest.Mock;
+const filesList = filesService.list as jest.Mock;
+
+const flush = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+const channel = (overrides: Partial<ChannelWithMembership> = {}): ChannelWithMembership => ({
+  id: 3,
+  name: "design",
+  description: "Pixels and type",
+  kind: "public_channel",
+  organization_id: 7,
+  archived: false,
+  deleted: false,
+  created_at: "2026-11-12T10:00:00Z",
+  updated_at: "2026-11-12T10:00:00Z",
+  created_by: { id: 2, name: "Bea" },
+  member_count: 2,
+  is_member: true,
+  ...overrides,
+});
+
+const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement | null;
+const tabs = () => Array.from(document.querySelectorAll('[role="tab"]')) as HTMLElement[];
+const tab = (label: string) => tabs().find((t) => t.textContent === label)!;
+const panel = () => document.querySelector('[role="tabpanel"]') as HTMLElement;
+const buttonNamed = (label: string) =>
+  Array.from(document.querySelectorAll("button")).find(
+    (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label
+  ) as HTMLButtonElement | undefined;
+const click = async (element: Element) => {
+  act(() => {
+    (element as HTMLElement).click();
+  });
+  await flush();
+  await flush();
+};
+
+const Location = () => {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+};
+
+describe("ChannelDetailsDialog", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let actions: Record<string, jest.Mock>;
+
+  // The page's wiring: the header's name opens it on About
+  const Page: React.FC<{
+    channel: ChannelWithMembership;
+    previewing?: boolean;
+  }> = ({ channel: shown, previewing }) => {
+    const [detailsTab, setDetailsTab] = useState<ChannelDetailsTab | null>(null);
+    return (
+      <>
+        <Header channel={shown} onShowDetails={() => setDetailsTab("about")} />
+        <ChannelDetailsDialog
+          channel={shown}
+          tab={detailsTab}
+          onTabChange={setDetailsTab}
+          onClose={() => setDetailsTab(null)}
+          previewing={previewing}
+          onEditTopic={actions.onEditTopic}
+          onToggleStar={actions.onToggleStar}
+          onSetNotificationLevel={actions.onSetNotificationLevel}
+          notificationLevel="mentions"
+          onLeave={actions.onLeave}
+          onAddPeople={actions.onAddPeople}
+        />
+      </>
+    );
+  };
+
+  const render = async (shown = channel(), previewing = false) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={["/organizations/7/channels/3"]}>
+            <Routes>
+              <Route
+                path="/organizations/:organizationId/channels/:id/*"
+                element={
+                  <ChannelPinsProvider channelId={3}>
+                    <Page channel={shown} previewing={previewing} />
+                    <Location />
+                  </ChannelPinsProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+    );
+    await flush();
+  };
+
+  const openDetails = () =>
+    click(document.querySelector("button[data-channel-details]")!);
+
+  beforeEach(() => {
+    actions = {
+      onEditTopic: jest.fn(),
+      onToggleStar: jest.fn(),
+      onSetNotificationLevel: jest.fn(),
+      onLeave: jest.fn(),
+      onAddPeople: jest.fn(),
+    };
+    members.mockReset().mockResolvedValue([{ id: 2, name: "Bea" }]);
+    pinsList.mockReset().mockResolvedValue({ success: true, pins: [] });
+    filesList.mockReset().mockResolvedValue({ files: [], has_more: false, next_before: null });
+    (toast.success as jest.Mock).mockReset();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("opens from the channel name on About, with the topic, creator, members and id", async () => {
+    await render();
+    const name = document.querySelector("button[data-channel-details]")!;
+    expect(name.closest("h2")).not.toBeNull();
+    expect(name.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(name.textContent).toContain("design");
+    expect(dialog()).toBeNull();
+
+    await openDetails();
+
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.getAttribute("aria-labelledby")).toBeTruthy();
+    expect(tabs().map((t) => t.textContent)).toEqual(["About", "Members", "Pinned", "Files"]);
+    expect(tab("About").getAttribute("aria-selected")).toBe("true");
+    expect(panel().getAttribute("aria-labelledby")).toBe(tab("About").id);
+    const text = panel().textContent;
+    expect(text).toContain("Pixels and type");
+    expect(text).toContain("By Bea on 12 November 2026");
+    expect(text).toContain("2 members");
+    expect(document.querySelector('[data-testid="channel-details-id"]')!.textContent).toBe("3");
+  });
+
+  it("copies the channel's link", async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    await render();
+    await openDetails();
+
+    await click(buttonNamed("Copy link")!);
+
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/organizations/7/channels/3`);
+    expect(toast.success).toHaveBeenCalledWith("Link copied");
+  });
+
+  it("switches tabs by click and arrow keys: Members, Pinned and the channel's Files", async () => {
+    filesList.mockResolvedValue({
+      files: [
+        {
+          id: 40,
+          filename: "mockup.png",
+          content_type: "image/png",
+          byte_size: 2048,
+          url: "/uploads/mockup.png",
+          shared_at: new Date().toISOString(),
+          message_id: 9,
+          thread_root_id: null,
+          channel: { id: 3, name: "design", kind: "public_channel" },
+          user: { id: 2, name: "Bea" },
+        },
+      ],
+      has_more: false,
+      next_before: null,
+    });
+    await render();
+    await openDetails();
+
+    await click(tab("Members"));
+    expect(tab("Members").getAttribute("aria-selected")).toBe("true");
+    expect(members).toHaveBeenCalledWith(3);
+    expect(panel().querySelector('ul[aria-label="Channel members"]')!.textContent).toContain("Bea");
+    expect(panel().textContent).toContain("2 members");
+
+    act(() => {
+      tab("Members").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await flush();
+    expect(tab("Pinned").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("Pinned"));
+    expect(panel().textContent).toContain("Nothing is pinned yet");
+
+    await click(tab("Files"));
+    await flush();
+    expect(filesList).toHaveBeenCalledWith({ channelId: 3 }, undefined);
+    const row = panel().querySelector("[data-file-row='40']")!;
+    expect(row.textContent).toContain("mockup.png");
+    expect(row.textContent).toContain("Bea");
+
+    // Its message link closes the details and goes to the message
+    await click(Array.from(row.querySelectorAll("a")).find((a) => a.textContent === "Open message")!);
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('[data-testid="location"]')!.textContent).toBe(
+      "/organizations/7/channels/3?message=9"
+    );
+  });
+
+  it("says when a channel has no files", async () => {
+    await render();
+    await openDetails();
+    await click(tab("Files"));
+    await flush();
+    expect(panel().textContent).toContain("No files yet");
+  });
+
+  it("leaves out Members and Files while previewing a public channel", async () => {
+    await render(channel({ is_member: false }), true);
+    await openDetails();
+    expect(tabs().map((t) => t.textContent)).toEqual(["About", "Pinned"]);
+  });
+
+  it("About's actions: Star and notifications stay open, Edit topic and Leave close it first", async () => {
+    await render();
+    await openDetails();
+
+    await click(buttonNamed("Star")!);
+    expect(actions.onToggleStar).toHaveBeenCalled();
+    const radios = Array.from(dialog()!.querySelectorAll('[role="radio"]'));
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    await click(radios[2]);
+    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("muted");
+    expect(dialog()).not.toBeNull();
+
+    await click(buttonNamed("Edit topic")!);
+    expect(actions.onEditTopic).toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+
+    await openDetails();
+    await click(buttonNamed("Leave channel")!);
+    expect(actions.onLeave).toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+  });
+
+  it("Add people in the Members tab closes it first", async () => {
+    await render();
+    await openDetails();
+    await click(tab("Members"));
+    await click(buttonNamed("Add people")!);
+    expect(actions.onAddPeople).toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+  });
+
+  it("Escape closes it", async () => {
+    await render();
+    await openDetails();
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+    });
+    await flush();
+    expect(dialog()).toBeNull();
+  });
+
+  it("a DM shows who it is with and no topic", async () => {
+    await render(
+      channel({
+        kind: "direct_message",
+        name: "dm-1-2",
+        description: null,
+        members: [{ id: 2, name: "Bea" }],
+      })
+    );
+    expect(document.querySelector("button[data-channel-details]")!.textContent).toContain(
+      "DM with Bea"
+    );
+    await openDetails();
+    expect(dialog()!.textContent).toContain("DM with Bea");
+    expect(document.querySelector('[data-testid="channel-details-topic"]')).toBeNull();
+    expect(buttonNamed("Leave channel")).toBeUndefined();
+    expect(tabs().map((t) => t.textContent)).toEqual(["About", "Members", "Pinned", "Files"]);
+  });
+});
+
+describe("Header with channel details", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const render = (onShowDetails?: () => void) =>
+    act(() =>
+      root.render(
+        <Header
+          channel={channel()}
+          onShowDetails={onShowDetails}
+          onEditTopic={() => {}}
+          onToggleStar={() => {}}
+          onShowPinned={() => {}}
+          onSearch={() => {}}
+        />
+      )
+    );
+
+  const classOf = (selector: string) => container.querySelector(selector)!.className;
+
+  it("hides the topic, Star, Pinned and the menu on a phone: they're in the details", () => {
+    render(() => {});
+    expect(classOf('[data-testid="channel-topic"]')).toContain("max-md:hidden");
+    expect(classOf('[data-testid="channel-star"]')).toContain("max-md:hidden");
+    expect(classOf('button[aria-label^="Pinned messages"]')).toContain("max-md:hidden");
+    expect(
+      container.querySelector('button[aria-label="Channel actions"]')!.closest(".max-md\\:hidden")
+    ).not.toBeNull();
+    // Search stays beside the name
+    expect(classOf('button[aria-label="Search"]')).not.toContain("max-md:hidden");
+  });
+
+  it("keeps a plain name and every control without it", () => {
+    render(undefined);
+    expect(container.querySelector("button[data-channel-details]")).toBeNull();
+    expect(container.querySelector("h2")!.textContent).toBe("design");
+    expect(classOf('[data-testid="channel-star"]')).not.toContain("max-md:hidden");
+  });
+});

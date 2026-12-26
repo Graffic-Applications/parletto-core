@@ -144,7 +144,8 @@ class BotChannelShowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal %w[channel last_read_at messages], response.parsed_body.keys.sort
     assert_equal true, response.parsed_body["channel"]["is_member"]
-    assert_not response.parsed_body["channel"].key?("member_count")
+    # For the channel details' About tab (PCORE-725), as bots get it
+    assert_equal 3, response.parsed_body["channel"]["member_count"]
     assert_includes response.body, "For people"
 
     get channel_path(lobby), as: :json

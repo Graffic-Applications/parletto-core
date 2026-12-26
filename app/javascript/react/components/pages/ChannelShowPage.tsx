@@ -34,6 +34,10 @@ import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
 import { PinnedMessagesDialog } from "../dialogs/PinnedMessagesDialog";
 import { ChannelBookmarkDialog } from "../dialogs/ChannelBookmarkDialog";
 import {
+  ChannelDetailsDialog,
+  ChannelDetailsTab,
+} from "../dialogs/ChannelDetailsDialog";
+import {
   ChannelBookmarksBar,
   channelBookmarksQueryKey,
 } from "../layout/ChannelBookmarksBar";
@@ -119,6 +123,10 @@ const ChannelShowPageContent: React.FC = () => {
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
   const [showPinnedDialog, setShowPinnedDialog] = useState(false);
+  // The channel details, open on this tab
+  const [detailsTab, setDetailsTab] = useState<ChannelDetailsTab | null>(
+    null
+  );
   // Open with null to add a bookmark, or with the one being edited
   const [bookmarkDialog, setBookmarkDialog] = useState<{
     bookmark: ChannelBookmark | null;
@@ -526,6 +534,27 @@ const ChannelShowPageContent: React.FC = () => {
     );
   }
 
+  // Shared by the header and the channel details
+  const channelActions = {
+    onSetNotificationLevel: memberOnly((level: NotificationLevel) =>
+      notificationLevelMutation.mutate(level)
+    ),
+    notificationLevel,
+    onLeave: memberOnly(() => leaveMutation.mutate()),
+    onRename: canRename ? () => setShowRenameDialog(true) : undefined,
+    onEditTopic: canEditTopic ? () => setShowTopicDialog(true) : undefined,
+    onAddBookmark:
+      channel.archived || previewing
+        ? undefined
+        : () => setBookmarkDialog({ bookmark: null }),
+    onToggleOnlyOwnersCanPost:
+      canSetPostingRestriction && !previewing
+        ? () => postingRestrictionMutation.mutate(!channel.only_owners_can_post)
+        : undefined,
+    onToggleStar: memberOnly(() => starChannel(channelId, !isStarred)),
+    isStarred,
+  };
+
   return (
     <ChannelMentionKeywordsContext.Provider
       value={channel.kind !== "direct_message"}
@@ -559,49 +588,35 @@ const ChannelShowPageContent: React.FC = () => {
           )}
           <Header
             channel={channel}
-            onSetNotificationLevel={memberOnly((level: NotificationLevel) =>
-              notificationLevelMutation.mutate(level)
-            )}
-            onLeave={memberOnly(() => leaveMutation.mutate())}
+            {...channelActions}
             onDelete={() => setShowChoiceDialog(true)}
             onShowMembers={memberOnly(() => setShowMembersDialog(true))}
             onAddPeople={canAddPeople ? openAddPeople : undefined}
-            onRename={canRename ? () => setShowRenameDialog(true) : undefined}
-            onEditTopic={canEditTopic ? () => setShowTopicDialog(true) : undefined}
             onShowPinned={() => setShowPinnedDialog(true)}
-            onAddBookmark={
-              channel.archived || previewing
-                ? undefined
-                : () => setBookmarkDialog({ bookmark: null })
+            onShowDetails={() => setDetailsTab("about")}
+            // A computer's menu only: a phone has the header's Search
+            onSearchInChannel={() =>
+              openMessageSearch(searchInChannelQuery(channel.name))
             }
-            onToggleOnlyOwnersCanPost={
-              canSetPostingRestriction && !previewing
-                ? () =>
-                    postingRestrictionMutation.mutate(
-                      !channel.only_owners_can_post
-                    )
-                : undefined
-            }
-            onSearchInChannel={() => {
-              // The sidebar's box is a screen away on a phone, so search
-              // over the channel there instead
-              if (window.innerWidth < 768) {
-                setSearchOverlayQuery(searchInChannelQuery(channel.name));
-              } else {
-                openMessageSearch(searchInChannelQuery(channel.name));
-              }
-            }}
             onSearch={() =>
               setSearchOverlayQuery(searchInConversationQuery(channel))
             }
             pinnedCount={channelPins?.pins.length ?? 0}
-            notificationLevel={notificationLevel}
-            onToggleStar={memberOnly(() => starChannel(channelId, !isStarred))}
-            isStarred={isStarred}
             canDelete={canDelete}
             onBack={() => {
               navigate(organizationId ? `/organizations/${organizationId}` : "/");
             }}
+          />
+          <ChannelDetailsDialog
+            channel={channel}
+            tab={detailsTab}
+            onTabChange={setDetailsTab}
+            onClose={() => setDetailsTab(null)}
+            previewing={previewing}
+            {...channelActions}
+            onDelete={canDelete ? () => setShowChoiceDialog(true) : undefined}
+            onAddPeople={canAddPeople ? openAddPeople : undefined}
+            canRemoveMembers={!!channel.can_remove_members}
           />
           {hasCanvas && <ChannelViewTabs view={view} onChange={showView} />}
           <ChannelBookmarksBar

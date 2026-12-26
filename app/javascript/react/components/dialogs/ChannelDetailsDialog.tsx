@@ -1,0 +1,473 @@
+import React, { useRef } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  AtSign,
+  Bookmark,
+  Check,
+  Files,
+  Hash,
+  Link as LinkIcon,
+  Lock,
+  LogOut,
+  Megaphone,
+  Pencil,
+  Star,
+  Trash2,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../ui/dialog";
+import { ChannelMembersList } from "./ChannelMembersDialog";
+import { PinnedMessagesList } from "./PinnedMessagesDialog";
+import { SharedFileRow } from "../files/SharedFileRow";
+import {
+  formatDMRecipients,
+  NOTIFICATION_LEVEL_OPTIONS,
+} from "../layout/channelHeaderParts";
+import { formatCreatedOn } from "../messages/ChannelIntro";
+import { filesService } from "../../lib/services/files";
+import type { ChannelWithMembership, NotificationLevel } from "../../types";
+
+export type ChannelDetailsTab = "about" | "members" | "pinned" | "files";
+
+const TAB_LABELS: Record<ChannelDetailsTab, string> = {
+  about: "About",
+  members: "Members",
+  pinned: "Pinned",
+  files: "Files",
+};
+
+const tabId = (tab: ChannelDetailsTab) => `channel-details-tab-${tab}`;
+const panelId = (tab: ChannelDetailsTab) => `channel-details-panel-${tab}`;
+
+export const channelUrl = (channel: { id: number; organization_id: number }) =>
+  `${window.location.origin}/organizations/${channel.organization_id}/channels/${channel.id}`;
+
+interface ChannelDetailsDialogProps {
+  channel: ChannelWithMembership;
+  // The tab shown, null while closed
+  tab: ChannelDetailsTab | null;
+  onTabChange: (tab: ChannelDetailsTab) => void;
+  onClose: () => void;
+  // A public channel the user hasn't joined: no Members or Files tab, which
+  // the API only serves to members
+  previewing?: boolean;
+  // Each left out where the user may not do it. The ones that open another
+  // dialog, or leave the channel, close this one first.
+  onEditTopic?: () => void;
+  onToggleStar?: () => void;
+  isStarred?: boolean;
+  notificationLevel?: NotificationLevel;
+  onSetNotificationLevel?: (level: NotificationLevel) => void;
+  onRename?: () => void;
+  onAddBookmark?: () => void;
+  onToggleOnlyOwnersCanPost?: () => void;
+  onLeave?: () => void;
+  onDelete?: () => void;
+  onAddPeople?: () => void;
+  canRemoveMembers?: boolean;
+}
+
+const actionClass =
+  "w-full text-left px-4 py-2 min-h-11 md:min-h-0 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2 cursor-pointer";
+
+const ChannelFilesTab: React.FC<{
+  channel: ChannelWithMembership;
+  onOpenMessage: () => void;
+}> = ({ channel, onOpenMessage }) => {
+  const filters = { channelId: channel.id };
+  const {
+    data,
+    isLoading,
+    isError,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["files", channel.organization_id, filters],
+    queryFn: ({ pageParam }) => filesService.list(filters, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.has_more ? (lastPage.next_before ?? undefined) : undefined,
+  });
+  const files = (data?.pages ?? []).flatMap((page) => page.files);
+
+  if (isLoading) {
+    return <p className="p-4 text-sm text-gray-500">Loading files…</p>;
+  }
+  if (isError) {
+    return <p className="p-4 text-sm text-gray-600">Files could not be loaded.</p>;
+  }
+  if (files.length === 0) {
+    return (
+      <div className="p-8 text-center">
+        <Files className="w-10 h-10 mx-auto mb-3 text-gray-300" aria-hidden="true" />
+        <p className="text-sm text-gray-600">
+          No files yet. Files shared here show up in this list.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <ul aria-label="Files">
+        {files.map((file) => (
+          <SharedFileRow
+            key={file.id}
+            file={file}
+            organizationId={channel.organization_id}
+            channelKnown
+            onOpenMessage={onOpenMessage}
+          />
+        ))}
+      </ul>
+      {hasNextPage && (
+        <div className="p-4 text-center">
+          <button
+            type="button"
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+            className="min-h-11 md:min-h-0 rounded px-3 py-1.5 text-sm font-medium text-parletto-plum hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+          >
+            {isFetchingNextPage ? "Loading..." : "Load more files"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
+
+/**
+ * A channel's or DM's details, like Slack's: About, Members, Pinned and
+ * Files tabs. Opened from its name in the header; full screen on a phone,
+ * where the header has room for little else, a panel on a computer.
+ */
+export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
+  channel,
+  tab,
+  onTabChange,
+  onClose,
+  previewing = false,
+  onEditTopic,
+  onToggleStar,
+  isStarred = false,
+  notificationLevel = "all",
+  onSetNotificationLevel,
+  onRename,
+  onAddBookmark,
+  onToggleOnlyOwnersCanPost,
+  onLeave,
+  onDelete,
+  onAddPeople,
+  canRemoveMembers = false,
+}) => {
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const isDM = channel.kind === "direct_message";
+  const isPrivate = channel.kind === "private_channel";
+  const tabs: ChannelDetailsTab[] = previewing
+    ? ["about", "pinned"]
+    : ["about", "members", "pinned", "files"];
+  const shown = tab && tabs.includes(tab) ? tab : "about";
+  const title = isDM
+    ? channel.members
+      ? formatDMRecipients(channel.members)
+      : "Direct message"
+    : channel.name;
+  const TitleIcon = isDM ? AtSign : isPrivate ? Lock : Hash;
+  const topic = channel.description?.trim() ?? "";
+  const memberCount = channel.member_count;
+
+  // Closes this dialog, then does what would open another one
+  const closeThen = (action?: () => void) =>
+    action &&
+    (() => {
+      onClose();
+      action();
+    });
+
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = tabs.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last ? 0 : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0 ? last : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    onTabChange(tabs[next]);
+    tabRefs.current[next]?.focus();
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(channelUrl(channel));
+      toast.success("Link copied");
+    } catch {
+      toast.error("Couldn't copy the link");
+    }
+  };
+
+  const summary = (text: string) => (
+    <p className="text-sm text-gray-500">{text}</p>
+  );
+
+  const about = (
+    <div className="divide-y divide-gray-100">
+      <dl className="px-4 py-3 space-y-3 text-sm">
+        {!isDM && (
+          <div>
+            <dt className="flex items-center justify-between font-medium text-gray-900">
+              Topic
+              {onEditTopic && (
+                <button
+                  type="button"
+                  onClick={closeThen(onEditTopic)}
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 min-h-11 md:min-h-0 text-sm font-normal text-parletto-plum hover:bg-gray-50 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  {topic ? "Edit topic" : "Set a topic"}
+                </button>
+              )}
+            </dt>
+            <dd
+              data-testid="channel-details-topic"
+              className={`mt-0.5 whitespace-pre-wrap break-words ${topic ? "text-gray-700" : "text-gray-400"}`}
+            >
+              {topic || "No topic yet"}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="font-medium text-gray-900">Created</dt>
+          <dd className="mt-0.5 text-gray-700">
+            {channel.created_by
+              ? `By ${channel.created_by.name} on ${formatCreatedOn(channel.created_at)}`
+              : `On ${formatCreatedOn(channel.created_at)}`}
+          </dd>
+        </div>
+        {memberCount !== undefined && (
+          <div>
+            <dt className="font-medium text-gray-900">Members</dt>
+            <dd className="mt-0.5 text-gray-700">
+              {tabs.includes("members") ? (
+                <button
+                  type="button"
+                  onClick={() => onTabChange("members")}
+                  className="text-parletto-plum hover:underline cursor-pointer"
+                >
+                  {memberCount} {memberCount === 1 ? "member" : "members"}
+                </button>
+              ) : (
+                `${memberCount} ${memberCount === 1 ? "member" : "members"}`
+              )}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="font-medium text-gray-900">
+            {isDM ? "Conversation ID" : "Channel ID"}
+          </dt>
+          <dd className="mt-0.5 flex items-center gap-2 text-gray-700">
+            <span data-testid="channel-details-id">{channel.id}</span>
+            <button
+              type="button"
+              onClick={copyLink}
+              className="inline-flex items-center gap-1 rounded px-2 py-1 min-h-11 md:min-h-0 text-parletto-plum hover:bg-gray-50 cursor-pointer"
+            >
+              <LinkIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              Copy link
+            </button>
+          </dd>
+        </div>
+      </dl>
+
+      <div className="py-1">
+        {onToggleStar && (
+          <button
+            type="button"
+            onClick={onToggleStar}
+            aria-pressed={isStarred}
+            className={actionClass}
+          >
+            <Star
+              className={`w-4 h-4 ${isStarred ? "fill-current text-parletto-plum" : ""}`}
+              aria-hidden="true"
+            />
+            {isStarred ? "Starred" : "Star"}
+          </button>
+        )}
+        {!isDM && onRename && (
+          <button type="button" onClick={closeThen(onRename)} className={actionClass}>
+            <Pencil className="w-4 h-4" aria-hidden="true" />
+            Rename channel
+          </button>
+        )}
+        {onAddBookmark && (
+          <button type="button" onClick={closeThen(onAddBookmark)} className={actionClass}>
+            <Bookmark className="w-4 h-4" aria-hidden="true" />
+            Add bookmark
+          </button>
+        )}
+        {!isDM && onToggleOnlyOwnersCanPost && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!channel.only_owners_can_post}
+            onClick={onToggleOnlyOwnersCanPost}
+            className={actionClass}
+          >
+            <Megaphone className="w-4 h-4" aria-hidden="true" />
+            <span className="flex-1">Only owners can post</span>
+            {channel.only_owners_can_post && (
+              <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
+            )}
+          </button>
+        )}
+      </div>
+
+      {onSetNotificationLevel && (
+        <div role="radiogroup" aria-labelledby="channel-details-notifications" className="py-1">
+          <div
+            id="channel-details-notifications"
+            className="px-4 py-1 text-xs font-medium text-gray-500"
+          >
+            Notifications
+          </div>
+          {NOTIFICATION_LEVEL_OPTIONS.map(({ level, label, icon }) => {
+            const selected = notificationLevel === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => {
+                  if (!selected) onSetNotificationLevel(level);
+                }}
+                className={actionClass}
+              >
+                {icon}
+                <span className="flex-1">{label}</span>
+                {selected && (
+                  <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {((!isDM && onLeave) || onDelete) && (
+        <div className="py-1">
+          {!isDM && onLeave && (
+            <button type="button" onClick={closeThen(onLeave)} className={actionClass}>
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              Leave channel
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={closeThen(onDelete)}
+              className={`${actionClass} text-error hover:bg-error/10`}
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              Delete channel
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <Dialog open={tab !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        data-testid="channel-details"
+        // Full screen on a phone, inside the notch and home indicator
+        className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none p-safe gap-0 flex flex-col border-none sm:rounded-none md:left-[50%] md:top-[50%] md:translate-x-[-50%] md:translate-y-[-50%] md:h-[min(85vh,680px)] md:max-w-lg md:p-0 md:border md:rounded-lg overflow-hidden"
+      >
+        <div className="px-4 pt-4 pb-2 pr-12 shrink-0">
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-parletto-plum min-w-0">
+            <TitleIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{title}</span>
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {isDM ? "Conversation details" : "Channel details"}
+          </DialogDescription>
+        </div>
+        <div
+          role="tablist"
+          aria-label={isDM ? "Conversation details" : "Channel details"}
+          className="flex items-center gap-1 px-2 border-b border-gray-200 shrink-0"
+        >
+          {tabs.map((each, index) => {
+            const selected = shown === each;
+            return (
+              <button
+                key={each}
+                ref={(element) => {
+                  tabRefs.current[index] = element;
+                }}
+                type="button"
+                role="tab"
+                id={tabId(each)}
+                aria-selected={selected}
+                aria-controls={panelId(each)}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onTabChange(each)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
+                className={`px-3 min-h-11 md:min-h-9 text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t cursor-pointer ${
+                  selected
+                    ? "border-parletto-plum text-parletto-plum font-medium"
+                    : "border-transparent text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                {TAB_LABELS[each]}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId(shown)}
+          aria-labelledby={tabId(shown)}
+          tabIndex={0}
+          className="flex-1 min-h-0 overflow-y-auto focus-visible:outline-none"
+        >
+          {shown === "about" && about}
+          {shown === "members" && (
+            <div className="p-4 space-y-3">
+              <ChannelMembersList
+                active
+                embedded
+                channelId={channel.id}
+                channelName={channel.name}
+                onAddPeople={closeThen(onAddPeople)}
+                canRemoveMembers={canRemoveMembers}
+                renderSummary={summary}
+              />
+            </div>
+          )}
+          {shown === "pinned" && (
+            <div className="p-4 space-y-3">
+              <PinnedMessagesList onOpen={onClose} renderSummary={summary} embedded />
+            </div>
+          )}
+          {shown === "files" && (
+            <ChannelFilesTab channel={channel} onOpenMessage={onClose} />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
