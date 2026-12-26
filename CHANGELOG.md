@@ -8,6 +8,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- Opening a channel or DM no longer blanks the whole page with "Loading channel...". The header and the composer show at once from the sidebar's entry, and only the messages pane says "Loading messages..." until they arrive. The channel and its messages now load at the same time instead of one after the other. You can type and send straight away, and the composer stays the same one when the channel finishes loading, so nothing typed is lost. The messages still open at the "New messages" divider or at the bottom, without a jump. A channel that isn't in the sidebar (a link to a public channel you haven't joined, or to another organization's) still loads as before. The DM list (`GET /api/v1/channels/direct_messages`) now carries each DM's `members` (id, name, bot) and `system_dm`, so a DM's header and Parletto's read-only welcome DM are right from the start. No migration. (PCORE-732)
+
+## [0.1.21] - 2026-12-26
+
+Closes the gaps in Parletto on a phone: a Search button in channel, DM and thread headers that searches inside that conversation; a long press on a reaction to see who reacted, with quick reactions from your recent emoji on the phone sheet and the desktop hover bar; an image viewer that swipes between a message's images with pinch and double-tap zoom and an "n of m" counter; channel details (About, Members, Pinned, Files) from the channel's name, so a phone header is just the name and Search; and `*bold*`, `_italic_`, `~strike~` and `` `code` `` formatted as you type. Then a time format setting in Settings → Appearance: Auto (the device's language and region), 12-hour or 24-hour, for every time in the app. Upgrading from v0.1.20 runs two migrations, both one new column on `users` with no backfill: `users.recent_emoji` (`NOT NULL`, default `[]`, so existing people start with no recent emoji) and `users.time_format` (nullable, null is Auto). Both are quick. The channel JSON gains `member_count`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0120--v0121).
+
 ### Added
 
 - Search from inside a conversation on a phone. Channel, DM and thread headers have a Search button that opens the sidebar's search full-screen over the conversation, with the same messages, channels and people, the keyboard up and the box filled in: `in:#<channel> ` in a channel or its threads, `in:@<person> ` in a DM with one other person, nothing in a group DM. The back arrow, Escape and the Android app's back button close it and leave you where you were in the conversation; opening a result closes it too. "Search in this channel" in the ⋮ menu opens the same search on a phone instead of going back to the sidebar. It now fills in `in:#<channel> ` everywhere, `#` included. Desktop is unchanged. No migration. (PCORE-720)
@@ -20,7 +28,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Changed
 
-- Opening a channel or DM no longer blanks the whole page with "Loading channel...". The header and the composer show at once from the sidebar's entry, and only the messages pane says "Loading messages..." until they arrive. The channel and its messages now load at the same time instead of one after the other. You can type and send straight away, and the composer stays the same one when the channel finishes loading, so nothing typed is lost. The messages still open at the "New messages" divider or at the bottom, without a jump. A channel that isn't in the sidebar (a link to a public channel you haven't joined, or to another organization's) still loads as before. The DM list (`GET /api/v1/channels/direct_messages`) now carries each DM's `members` (id, name, bot) and `system_dm`, so a DM's header and Parletto's read-only welcome DM are right from the start. No migration. (PCORE-732)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.20, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ## [0.1.20] - 2026-12-25
 
@@ -789,7 +797,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.17...v0.1.18
