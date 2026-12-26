@@ -2,6 +2,7 @@ import React, { ReactNode, RefObject, useRef } from "react";
 import { ArrowDown, Check, Loader2 } from "lucide-react";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { usePullToRefresh, PullStatus } from "../../lib/hooks/usePullToRefresh";
+import { useReducedMotion } from "../../lib/hooks/useReducedMotion";
 
 // Phones only: below the md breakpoint, where the layout is the phone one
 export const PULL_TO_REFRESH_QUERY = "(max-width: 767px)";
@@ -45,7 +46,8 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = scrollRef ?? ownRef;
   const isPhone = useMediaQuery(PULL_TO_REFRESH_QUERY);
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  // The device's setting or Settings → Appearance → Reduce motion
+  const reduceMotion = useReducedMotion().reduced;
   const enabled = isPhone && !!onRefresh;
   const { distance, status } = usePullToRefresh(ref, onRefresh ?? (() => {}), {
     enabled,
