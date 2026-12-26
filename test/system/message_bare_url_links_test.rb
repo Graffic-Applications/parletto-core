@@ -29,7 +29,19 @@ class MessageBareUrlLinksTest < ApplicationSystemTestCase
     composer = find("#{COMPOSER}:focus")
     composer.send_keys("look at https://example.com/a", :enter)
 
+    # Once: the composer's Enter-time link raced the send, which stored the
+    # URL twice
     assert_selector ".prose a[href='https://example.com/a'][target='_blank']", text: "https://example.com/a", count: 1
+    assert_selector ".prose", text: /\Alook at https:\/\/example\.com\/a\z/
+  end
+
+  test "on a desktop, a URL typed and followed by a space is linked once" do
+    visit organization_organization_channel_path(@organization, @channel)
+    composer = find("#{COMPOSER}:focus")
+    composer.send_keys("see https://example.com/c now", :enter)
+
+    assert_selector ".prose a[href='https://example.com/c']", text: "https://example.com/c", count: 1
+    assert_selector ".prose", text: /\Asee https:\/\/example\.com\/c now\z/
   end
 
   test "on a desktop, a URL put in without key events, as autocorrect or a paste, is a link" do

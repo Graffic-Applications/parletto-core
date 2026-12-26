@@ -173,16 +173,16 @@ describe("attachAutoLinkListener", () => {
     return event;
   };
 
-  it.each([" ", "Enter"])("links a typed URL when %p follows it", (key) => {
+  it("links a typed URL when a space follows it", () => {
     const { element, links, selection } = fakeEditor("go to www.example.com");
     attachAutoLinkListener(element);
-    const event = press(element, key);
+    const event = press(element, " ");
 
     expect(links).toEqual([
       { range: [6, 21], href: "https://www.example.com" },
     ]);
     expect(selection()).toEqual([21, 21]);
-    // The key itself still goes through to Trix (or the send handler).
+    // The space itself still goes through to Trix.
     expect(event.defaultPrevented).toBe(false);
   });
 
@@ -190,6 +190,9 @@ describe("attachAutoLinkListener", () => {
     const { element, links } = fakeEditor("https://example.com");
     attachAutoLinkListener(element);
     press(element, "a");
+    expect(links).toEqual([]);
+    // Enter sends; the message's URLs are linked when shown (PCORE-779)
+    press(element, "Enter");
     expect(links).toEqual([]);
 
     const plain = fakeEditor("just words");
