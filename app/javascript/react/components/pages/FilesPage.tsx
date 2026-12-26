@@ -1,28 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import {
-  File as FileIcon,
-  FileAudio,
-  FileImage,
-  FileText,
-  FileVideo,
-  Files,
-  X,
-} from "lucide-react";
+import { Files, X } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
-import {
-  filesService,
-  SharedFile,
-  SharedFileType,
-} from "../../lib/services/files";
+import { filesService, SharedFileType } from "../../lib/services/files";
 import { peopleService } from "../../lib/services/people";
-import { messagePath } from "../../lib/utils/messageLinks";
-import { formatFullDateTime, formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
+import { SharedFileRow } from "../files/SharedFileRow";
+
+export { formatFileSize } from "../files/SharedFileRow";
 
 export const PERSON_FILTER_PLACEHOLDER = "Shared by anyone";
 export const PERSON_SEARCH_DELAY_MS = 250;
@@ -34,60 +23,6 @@ const TYPE_OPTIONS: { value: SharedFileType | ""; label: string }[] = [
   { value: "audio", label: "Audio" },
   { value: "documents", label: "Documents" },
 ];
-
-const channelLabel = (channel: SharedFile["channel"]) =>
-  channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
-
-// 1023 B, 4.2 KB, 12 MB
-export const formatFileSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let size = bytes / 1024;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit += 1;
-  }
-  return `${size < 10 ? size.toFixed(1) : Math.round(size)} ${units[unit]}`;
-};
-
-const kindOf = (file: SharedFile): SharedFileType => {
-  const type = file.content_type ?? "";
-  if (type.startsWith("image/")) return "images";
-  if (type.startsWith("video/")) return "video";
-  if (type.startsWith("audio/")) return "audio";
-  return "documents";
-};
-
-const FilePreview: React.FC<{ file: SharedFile }> = ({ file }) => {
-  const kind = kindOf(file);
-  if (kind === "images" && file.url) {
-    return (
-      <img
-        src={file.url}
-        alt=""
-        loading="lazy"
-        className="w-10 h-10 rounded object-cover bg-gray-100 shrink-0"
-      />
-    );
-  }
-  const Icon =
-    kind === "images"
-      ? FileImage
-      : kind === "video"
-        ? FileVideo
-        : kind === "audio"
-          ? FileAudio
-          : file.content_type?.startsWith("text/") ||
-              file.content_type === "application/pdf"
-            ? FileText
-            : FileIcon;
-  return (
-    <span className="w-10 h-10 rounded bg-gray-100 text-gray-500 flex items-center justify-center shrink-0">
-      <Icon className="w-5 h-5" aria-hidden="true" />
-    </span>
-  );
-};
 
 /**
  * Files: every file shared in the channels and DMs the user is in, newest
@@ -272,56 +207,11 @@ export const FilesPage: React.FC = () => {
           <>
             <ul aria-label="Files">
               {files.map((file) => (
-                <li
+                <SharedFileRow
                   key={file.id}
-                  data-file-row={file.id}
-                  className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 hover:bg-gray-100 transition-colors"
-                >
-                  <FilePreview file={file} />
-                  <div className="flex-1 min-w-0">
-                    {file.url ? (
-                      <a
-                        href={file.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={file.filename}
-                        className="block text-sm font-semibold text-gray-900 truncate hover:underline"
-                      >
-                        {file.filename}
-                      </a>
-                    ) : (
-                      <span className="block text-sm font-semibold text-gray-900 truncate">
-                        {file.filename}
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 mt-0.5">
-                      <span className="text-gray-700">{file.user.name}</span>
-                      <span>in</span>
-                      <Link
-                        to={messagePath(
-                          organizationId as number,
-                          file.channel.id,
-                          file.message_id,
-                          file.thread_root_id
-                        )}
-                        className="text-parletto-plum font-medium hover:underline"
-                        title="Open the message"
-                      >
-                        {channelLabel(file.channel)}
-                        {file.thread_root_id ? " (thread)" : ""}
-                      </Link>
-                      <span aria-hidden="true">·</span>
-                      <time
-                        dateTime={file.shared_at}
-                        title={formatFullDateTime(file.shared_at)}
-                      >
-                        {formatRelativeTime(file.shared_at)}
-                      </time>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatFileSize(file.byte_size)}</span>
-                    </div>
-                  </div>
-                </li>
+                  file={file}
+                  organizationId={organizationId as number}
+                />
               ))}
             </ul>
             {hasNextPage && (

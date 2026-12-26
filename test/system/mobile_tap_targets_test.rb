@@ -1,9 +1,10 @@
 require "application_system_test_case"
 
-# On a phone the channel header, thread header, "1 reply" row
+# On a phone the channel header (its name, which opens the channel details,
+# and Search), thread header, "1 reply" row
 # and composer toolbar controls each give a finger at least a 44x44px target,
-# and the composer still fits the screen. So do the Pinned dialog
-# Close, the search Clear and the composer's Remove attachment.
+# and the composer still fits the screen. So do the channel details'
+# Close and tabs, the search Clear and the composer's Remove attachment.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -43,8 +44,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets(
       "button[aria-label='Back to channels']",
       "main button[aria-label='Search']",
-      "button[aria-label^='Pinned messages']",
-      "button[aria-label='Channel actions']",
+      "button[data-channel-details]",
       "form trix-toolbar .trix-button-row .trix-button",
       "form button[aria-label='Send message']",
       "form button[aria-label='Create poll']",
@@ -108,8 +108,12 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets("button[aria-label='Clear search']")
 
     visit organization_organization_channel_path(@organization, @channel)
-    find("button[aria-label='Pinned messages (1)']").click
+    # A phone's header has no Pinned button: it is in the channel details
+    assert_selector "main", style: { transform: "none" }
+    find("button[data-channel-details]").click
+    find("[role='dialog'] [role='tab']", text: "Pinned").click
     assert_selector "[role='dialog'] ul[aria-label='Pinned messages']"
+    assert_tap_targets("[role='dialog'] [role='tab']")
     assert_tap_targets("[role='dialog'] > button", text: "Close")
     find("[role='dialog'] > button", text: "Close").click
     assert_no_selector "[role='dialog']"

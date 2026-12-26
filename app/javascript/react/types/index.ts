@@ -439,6 +439,8 @@ export interface ChannelWithMembership extends Channel {
   // (null when no creator is recorded) and whether it is General
   created_by?: { id: number; name: string } | null;
   general?: boolean;
+  // GET /api/v1/channels/:id only, for the channel details: everyone in it
+  member_count?: number;
   last_read_at?: string;
   unread_count?: number;
 }

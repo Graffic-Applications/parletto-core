@@ -22,9 +22,7 @@ import { CustomStatus } from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 
-interface ChannelMembersDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
+interface ChannelMembersListProps {
   channelId: number;
   // Shown only where the server would accept PATCH member_ids
   onAddPeople?: () => void;
@@ -85,9 +83,23 @@ const MemberRow: React.FC<MemberRowProps> = ({
   </li>
 );
 
-export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
-  isOpen,
-  onClose,
+/**
+ * The channel's members with Find members, Add people and Remove from
+ * channel: in the Members dialog and the channel details' Members tab.
+ * Fetches only while active; renderSummary places "12 members".
+ */
+export const ChannelMembersList: React.FC<
+  ChannelMembersListProps & {
+    active: boolean;
+    renderSummary: (summary: string) => React.ReactNode;
+    // The dialog scrolls the list and focuses Find members; a tab panel
+    // scrolls itself and leaves focus on its tab
+    embedded?: boolean;
+  }
+> = ({
+  active,
+  renderSummary,
+  embedded = false,
   channelId,
   onAddPeople,
   channelName,
@@ -103,7 +115,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   const { data: members = [], isLoading } = useQuery({
     queryKey: ["channelMembers", channelId],
     queryFn: () => channelsService.members(channelId),
-    enabled: isOpen,
+    enabled: active,
   });
 
   const count = members.length + (user ? 1 : 0);
@@ -111,8 +123,8 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   // "Find members": the loaded list, narrowed by name or email
   const [query, setQuery] = useState("");
   useEffect(() => {
-    if (!isOpen) setQuery("");
-  }, [isOpen]);
+    if (!active) setQuery("");
+  }, [active]);
   const needle = query.trim().toLowerCase();
   const matches = (person: { name: string; email?: string }) =>
     person.name.toLowerCase().includes(needle) ||
@@ -141,77 +153,68 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        // On phones the keyboard would cover the list, so nothing takes focus
-        onOpenAutoFocus={mobile ? (event) => event.preventDefault() : undefined}
-      >
-        <DialogHeader>
-          <DialogTitle>Members</DialogTitle>
-          <DialogDescription>
-            {isLoading
-              ? "Loading members…"
-              : `${needle ? `${shownCount} of ` : ""}${count} ${count === 1 ? "member" : "members"}`}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      {renderSummary(
+        isLoading
+          ? "Loading members…"
+          : `${needle ? `${shownCount} of ` : ""}${count} ${count === 1 ? "member" : "members"}`
+      )}
 
-        {onAddPeople && (
-          <Button variant="outline" onClick={onAddPeople} className="w-full">
-            <UserPlus className="w-4 h-4 mr-2" />
-            Add people
-          </Button>
-        )}
+      {onAddPeople && (
+        <Button variant="outline" onClick={onAddPeople} className="w-full">
+          <UserPlus className="w-4 h-4 mr-2" />
+          Add people
+        </Button>
+      )}
 
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            autoFocus={!mobile}
-            placeholder="Find members"
-            aria-label="Find members"
-            className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none"
-          />
-        </div>
+      <div className="relative">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          autoFocus={!mobile && !embedded}
+          placeholder="Find members"
+          aria-label="Find members"
+          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none"
+        />
+      </div>
 
-        {needle && !isLoading && shownCount === 0 ? (
-          <p className="py-2 text-sm text-gray-500">
-            No one matches &quot;{query.trim()}&quot;
-          </p>
-        ) : (
-          <ul
-            aria-label="Channel members"
-            className="max-h-80 overflow-y-auto divide-y divide-gray-100"
-          >
-            {user && showUser && (
-              <MemberRow
-                name={`${user.name} (you)`}
-                email={user.email}
-                online={isOnline(user.id)}
-                status={statusFor(user.id)}
-              />
-            )}
-            {shownMembers.map((member) => (
-              <MemberRow
-                key={member.id}
-                name={member.name}
-                email={member.email}
-                guest={member.guest}
-                bot={member.bot}
-                online={isOnline(member.id)}
-                status={statusFor(member.id)}
-                onRemove={
-                  canRemoveMembers && member.id !== user?.id
-                    ? () => setRemoving({ id: member.id, name: member.name })
-                    : undefined
-                }
-              />
-            ))}
-          </ul>
-        )}
-      </DialogContent>
+      {needle && !isLoading && shownCount === 0 ? (
+        <p className="py-2 text-sm text-gray-500">
+          No one matches &quot;{query.trim()}&quot;
+        </p>
+      ) : (
+        <ul
+          aria-label="Channel members"
+          className={`divide-y divide-gray-100 ${embedded ? "" : "max-h-80 overflow-y-auto"}`}
+        >
+          {user && showUser && (
+            <MemberRow
+              name={`${user.name} (you)`}
+              email={user.email}
+              online={isOnline(user.id)}
+              status={statusFor(user.id)}
+            />
+          )}
+          {shownMembers.map((member) => (
+            <MemberRow
+              key={member.id}
+              name={member.name}
+              email={member.email}
+              guest={member.guest}
+              bot={member.bot}
+              online={isOnline(member.id)}
+              status={statusFor(member.id)}
+              onRemove={
+                canRemoveMembers && member.id !== user?.id
+                  ? () => setRemoving({ id: member.id, name: member.name })
+                  : undefined
+              }
+            />
+          ))}
+        </ul>
+      )}
       <ConfirmDialog
         isOpen={removing !== null}
         onClose={() => setRemoving(null)}
@@ -227,6 +230,38 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
         onConfirm={() => removing && removeMutation.mutate(removing.id)}
         isLoading={removeMutation.isPending}
       />
-    </Dialog>
+    </>
   );
 };
+
+interface ChannelMembersDialogProps extends ChannelMembersListProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
+  isOpen,
+  onClose,
+  ...listProps
+}) => (
+  <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <DialogContent
+      className="sm:max-w-md"
+      // On phones the keyboard would cover the list, so nothing takes focus
+      onOpenAutoFocus={
+        isMobileDevice() ? (event) => event.preventDefault() : undefined
+      }
+    >
+      <ChannelMembersList
+        {...listProps}
+        active={isOpen}
+        renderSummary={(summary) => (
+          <DialogHeader>
+            <DialogTitle>Members</DialogTitle>
+            <DialogDescription>{summary}</DialogDescription>
+          </DialogHeader>
+        )}
+      />
+    </DialogContent>
+  </Dialog>
+);
