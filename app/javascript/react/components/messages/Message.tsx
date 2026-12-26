@@ -301,6 +301,7 @@ export const Message: React.FC<MessageProps> = ({
               .closest("figure.attachment")
               ?.querySelector<HTMLAnchorElement>("a.attachment__fallback")
               ?.getAttribute("href") ?? undefined,
+          filename: img.alt || undefined,
         }));
 
         const index = imgs.indexOf(target as HTMLImageElement);
