@@ -1,4 +1,5 @@
 import { addDays, addHours, format, setHours, startOfDay } from "date-fns";
+import { formatHour } from "./timeFormat";
 
 // The times "Send later" offers besides a custom one. Tomorrow
 // at 9 AM is in the browser's time zone; the server only gets the instant.
@@ -12,7 +13,10 @@ export const SEND_LATER_PRESETS: SendLaterPreset[] = [
   { id: "1h", label: "In 1 hour", at: (now) => addHours(now, 1) },
   {
     id: "tomorrow",
-    label: "Tomorrow at 9 AM",
+    // "9 AM" or "09:00", the clock in use when the menu renders
+    get label() {
+      return `Tomorrow at ${formatHour(9)}`;
+    },
     at: (now) => setHours(startOfDay(addDays(now, 1)), 9),
   },
 ];

@@ -10,6 +10,7 @@ import {
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
+import { formatLocaleDateTime } from "../../lib/utils/timeFormat";
 
 interface PollCardProps {
   poll: Poll;
@@ -24,7 +25,7 @@ const hasEnded = (poll: Poll) =>
   (poll.closes_at != null && new Date(poll.closes_at).getTime() <= Date.now());
 
 const formatCloseTime = (iso: string) =>
-  new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  formatLocaleDateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
 
 /**
  * A single-choice poll. Clicking an option votes (or moves the vote there).

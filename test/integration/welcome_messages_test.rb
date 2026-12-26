@@ -158,6 +158,12 @@ class WelcomeMessagesTest < ActionDispatch::IntegrationTest
     assert body["system_dm"]
     assert_equal [ "Parletto" ], body["members"].map { |member| member["name"] }
 
+    # So does its sidebar entry, which the page shows while it loads
+    get "/api/v1/channels/direct_messages", as: :json
+    listed = response.parsed_body["channels"].find { |c| c["id"] == channel.id }
+    assert listed["system_dm"]
+    assert_equal [ "Parletto" ], listed["members"].map { |member| member["name"] }
+
     # Any other DM stays open
     other = Channel.find_or_create_dm([ @user.id, @bo.id ], @organization)
     assert_not other.system_dm?

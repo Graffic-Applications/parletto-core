@@ -3,6 +3,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   type Dispatch,
   type ReactNode,
@@ -21,6 +22,7 @@ import {
   readCachedUser,
 } from "../lib/utils/organizationCache";
 import { applyTheme, isThemePreference } from "../lib/utils/theme";
+import { setTimeFormatPreference } from "../lib/utils/timeFormat";
 import { pushRecentEmoji, RECENT_EMOJI_EVENT } from "../lib/utils/recentEmoji";
 import { browserTimeZone } from "../lib/utils/localTime";
 import { hasNotificationSchedule } from "../lib/utils/notificationSchedule";
@@ -137,6 +139,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       ? document.documentElement.dataset.theme
       : "system";
   useEffect(() => applyTheme(themePreference), [themePreference]);
+
+  // 12-hour, 24-hour or Auto (the device's locale) for every time
+  // shown; formatters read it, useTimeFormat() re-renders on a change
+  const savedTimeFormat = user?.time_format;
+  useLayoutEffect(
+    () => setTimeFormatPreference(savedTimeFormat),
+    [savedTimeFormat]
+  );
 
   // Local time: someone who never picked a time zone gets the
   // browser's, saved silently once. A zone the server refuses stays unset.

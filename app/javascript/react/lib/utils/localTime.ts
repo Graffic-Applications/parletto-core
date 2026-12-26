@@ -1,3 +1,5 @@
+import { formatClock } from "./timeFormat";
+
 // Local time in the user popover. Time zones are IANA names, as
 // the browser's Intl reports them and users.time_zone stores them.
 
@@ -45,12 +47,10 @@ export function zoneOffsetMinutes(timeZone: string, date: Date): number {
   return Math.round((wallClockAsUtc - wholeSeconds) / 60_000);
 }
 
-// "3:42 PM", the format of message times, whatever the browser's locale
+// "3:42 PM" or "15:42" in that zone, the format of message times
 export function formatTimeIn(timeZone: string, date: Date): string {
   const local = new Date(date.getTime() + zoneOffsetMinutes(timeZone, date) * 60_000);
-  const hours = local.getUTCHours();
-  const minutes = String(local.getUTCMinutes()).padStart(2, "0");
-  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
+  return formatClock(local.getUTCHours(), local.getUTCMinutes());
 }
 
 // "2 h", "5 h 30 min", "45 min"

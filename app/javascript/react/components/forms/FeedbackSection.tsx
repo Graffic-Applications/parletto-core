@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { FeedbackItem } from "../../types";
 import { feedbackService } from "../../lib/services/feedback";
-import { formatRelativeTime } from "../../lib/utils/dateFormatting";
+import { formatRelativeTime, formatLocaleString } from "../../lib/utils/dateFormatting";
 
 // Settings → Server health, below the checks: what people sent with "Send
 // feedback" anywhere on the server, newest first, 50 at a time. Read only.
@@ -74,7 +74,7 @@ export const FeedbackSection: React.FC = () => {
                 )}
                 <time
                   dateTime={item.created_at}
-                  title={new Date(item.created_at).toLocaleString()}
+                  title={formatLocaleString(item.created_at)}
                   className="text-gray-500"
                 >
                   {formatRelativeTime(item.created_at)}

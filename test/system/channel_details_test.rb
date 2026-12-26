@@ -84,8 +84,14 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     assert_text "The plan"
     assert_selector "main", style: { transform: "none" }
     assert_selector "button[aria-label='Channel actions']"
-    assert_selector "[data-testid='channel-star']"
     assert_selector "[data-testid='channel-topic']", text: "Where the details live"
+    # Star and Pinned are in the three-dot menu, not icons on the header (PCORE-733)
+    assert_no_selector "[data-testid='channel-star']"
+    assert_no_selector "button[aria-label^='Pinned messages']"
+    find("button[aria-label='Channel actions']").click
+    assert_selector "[data-testid='channel-star']", exact_text: "Star channel"
+    assert_selector "button[aria-label='Pinned messages (0)']"
+    find("button[aria-label='Channel actions']").click
 
     find("button[data-channel-details]").click
     within("[role='dialog']") do

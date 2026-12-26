@@ -94,6 +94,10 @@ class ListQueryCountsTest < ActionDispatch::IntegrationTest
     assert_equal 5, dms.size
     assert_equal "Member 0, Member 1, Member 2, …", dms[group.id]["name"]
     assert_equal people.first(4).map(&:id), dms[group.id]["dm_user_ids"]
+    # The channel page's header and composer show from these while it loads
+    assert_equal people.first(4).sort_by(&:name).map { |p| { "id" => p.id, "name" => p.name, "bot" => false } },
+      dms[group.id]["members"]
+    assert_equal false, dms[group.id]["system_dm"]
     assert_includes dms.values.map { |c| c["name"] }, "Member 2"
   end
 end

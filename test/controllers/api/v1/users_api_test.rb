@@ -302,6 +302,36 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal "system", @user.reload.theme
   end
 
+  test "the time format defaults to Auto, saves 12h or 24h, and clears back to Auto" do
+    get "/api/v1/users/current", as: :json
+    assert response.parsed_body["user"].key?("time_format")
+    assert_nil response.parsed_body.dig("user", "time_format")
+
+    patch "/api/v1/users/current", params: { time_format: "24h" }, as: :json
+
+    assert_response :success
+    assert_equal "24h", @user.reload.time_format
+    assert_equal "24h", response.parsed_body.dig("user", "time_format")
+
+    patch "/api/v1/users/current", params: { user: { time_format: "12h" } }, as: :json
+    assert_equal "12h", @user.reload.time_format
+
+    patch "/api/v1/users/current", params: { time_format: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.time_format
+
+    patch "/api/v1/users/current", params: { time_format: " " }, as: :json
+    assert_response :success
+    assert_nil @user.reload.time_format
+  end
+
+  test "an unknown time format is refused" do
+    patch "/api/v1/users/current", params: { time_format: "36h" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_nil @user.reload.time_format
+  end
+
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")
