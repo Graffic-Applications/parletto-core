@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - Search results read like messages, as in Slack: each one shows the author's photo (or their initial), the words you searched for are highlighted in the excerpt (not the filters, such as `in:#general`), and a message's files show as small file chips under the text instead of `[report.pdf]` in it. Applies on a phone and on a computer. The message search API (`/api/v1/messages/search`) adds, to each result, the author's `user.photo_url` (or null) and `files` (each with `id`, `filename` and `content_type`), and, to the response, `text`: the query without its filters. The `excerpt` now leaves out file names; a search still matches them. No migration. (PCORE-767)
+- Phone: the organization menu no longer has "Set yourself as away" / "Set yourself as active" or "Message yourself". Away and active are in the "You" sheet behind your avatar in the top bar (and `/away` and `/active` still work), and your DM with yourself is first in the New DM picker. A computer is unchanged: away is in the avatar menu at the bottom of the left rail, and "Message yourself" is beside the settings gear. No migration. (PCORE-777)
 
 ### Fixed
 
