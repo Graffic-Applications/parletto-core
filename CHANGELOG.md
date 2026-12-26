@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-26
+
+More phone polish, as in Slack: link previews fit the message column, the top-bar bell opens Activity (mentions, thread replies, reactions and invitations in one list), the image viewer is full-bleed black with a Share button that can Save to Photos, the @-mention list shows people first with their photos and never preselects @channel or @here, you edit your message in the composer with an "Editing message" bar, and tapping an avatar or a name opens a profile sheet. The channel member APIs gain a `photo_url` field, an additive change. Upgrading from v0.1.25 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0125--v0126).
+
 ### Added
 
 - On a phone, the bell in the top bar is now Activity, as in Slack. It opens a new Activity page (`/organizations/:id/activity`). Pending invitations to other organizations, with Accept and Decline, sit on top only when there are any. Below them is one list, newest first, of mentions of you, replies in your threads (a thread once, at its newest reply from someone else, with "N new replies") and reactions to your messages. Tapping a row opens the message, or the thread at its first new reply. The bell's number is unread mentions in the organization's channels plus threads with unread replies plus pending invitations. Reactions aren't counted, because they have no read state. The page uses the existing Activity (`/api/v1/activity`) and Threads (`/api/v1/threads`) APIs. The desktop rail's bell still opens the notification inbox. No migration. (PCORE-757)
@@ -18,6 +22,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - On a phone, tapping someone's avatar or their name on a message (in a channel, a DM or a thread) opens their profile as a sheet from the bottom of the screen, as in Slack: a large photo or initial, their name and status emoji, title and pronouns, status text, local time and About text, then a full-width Message button, with Block and Report under it (Edit profile on your own). It replaces the small floating card, which on a phone opened beside the avatar, and tapping the name did nothing. The backdrop, the close button, Escape and Android's back button close it. On a computer the avatar still shows the card on hover, and clicking the name now opens the same card. No migration. (PCORE-766)
 - The @-mention list in a channel lists people first, each with their photo (or their initial), then user groups, then @channel and @here, as in Slack. The first person is highlighted, so pressing Enter or tapping the top row no longer notifies everyone by mistake. Names where your typing starts a word come first, so typing `@cha` still puts @channel on top when nobody's name starts with "cha". Applies on a phone and on a computer; DMs still offer people only. The channel member lists in the API (`/api/v1/channels/:id/members` and `/api/v1/channels/dm_members`) now include each person's `photo_url`, or null. No migration. (PCORE-763)
 - On a phone, editing your message now happens in the composer, as in Slack, not in a dialog in the middle of the screen. Edit in the long-press sheet loads the message into the channel's composer, or into the thread's composer for a reply, with the caret at the end. An "Editing message" bar with a × sits above it, and the send button becomes a ✓ that saves the change. The message stays visible above while you edit. After saving, or tapping × to leave the message as it was, the composer gets back whatever draft you had in it. The edit's text is never saved as a draft. Create poll, Send later, voice clips and "Also send to #channel" are hidden while editing. The desktop edit dialog is unchanged. No migration. (PCORE-764)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.25, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -884,7 +889,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.25...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.26...HEAD
+[0.1.26]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...v0.1.23
