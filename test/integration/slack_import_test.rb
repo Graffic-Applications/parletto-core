@@ -408,6 +408,47 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "🎉", "ben.slack@example.com" ] ], tada.map { |r| [ r.emoji, r.user.email ] }
   end
 
+  test "a reaction with a custom emoji the organization has under the same name comes over as that emoji" do
+    @organization.custom_emojis.create!(name: "partyparrot", created_by: @olive)
+    with_export do |dir|
+      File.write("#{dir}/engineering/2024-03-06.json", JSON.generate([
+        { type: "message", ts: "1709700000.000100", user: "U002", text: "shipped", reactions: [
+          { name: "partyparrot", users: [ "U002" ], count: 1 },
+          { name: "PartyParrot", users: [ "U002", "U003" ], count: 2 },
+          { name: "partyparrot::skin-tone-3", users: [ "U003" ], count: 1 },
+          { name: "unknownthing", users: [ "U002", "U003" ], count: 2 },
+          { name: "+1", users: [ "U002" ], count: 1 }
+        ] }
+      ]))
+
+      result = import(dir)
+
+      reactions = message_with_ts("1709700000.000100", "engineering").reactions
+      assert_equal [ [ ":partyparrot:", "ben.slack@example.com" ], [ ":partyparrot:", archived("U003").email ],
+                     [ "👍", "ben.slack@example.com" ] ],
+                   reactions.map { |r| [ r.emoji, r.user.email ] }.sort
+      assert reactions.all?(&:valid?)
+      # The fixture's one, and unknownthing by two people
+      assert_equal 3, result.counts[:unknown_emoji]
+      assert_equal 0, CustomEmoji.where(name: "unknownthing").count
+    end
+  end
+
+  test "a custom emoji of another organization doesn't match" do
+    organizations(:one).custom_emojis.create!(name: "partyparrot", created_by: @olive)
+    with_export do |dir|
+      File.write("#{dir}/engineering/2024-03-06.json", JSON.generate([
+        { type: "message", ts: "1709700000.000100", user: "U002", text: "shipped",
+          reactions: [ { name: "partyparrot", users: [ "U002" ], count: 1 } ] }
+      ]))
+
+      result = import(dir)
+
+      assert_empty message_with_ts("1709700000.000100", "engineering").reactions
+      assert_equal 2, result.counts[:unknown_emoji]
+    end
+  end
+
   test "imported channels are read for everyone" do
     import
 

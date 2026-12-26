@@ -1,6 +1,7 @@
 # Slack reaction names for the emoji most used as reactions. Parletto stores
 # reactions as the emoji character and had no name mapping of its own. Names
-# not listed here (custom workspace emoji included) are skipped and counted.
+# not listed here are imported as the organization's custom emoji of the same
+# name, if it has one (SlackImport#custom_emoji), or skipped and counted.
 class SlackImport
   module Emoji
     MAP = {

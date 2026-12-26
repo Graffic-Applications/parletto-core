@@ -40,7 +40,7 @@ The quotes matter in most shells because of the square brackets. Without Docker,
   
   A mention of anyone else becomes their name as text (`@Dana Gone`), and an id Slack has no name for stays as it is (`@U0123`). `@here`, `@channel` and `@everyone` stay as text and notify nobody.
 - **Files.** The export holds only links to files, behind a Slack sign-in, so files are not copied. Each file becomes a line in its message. A file uploaded to Slack becomes "📎 notes.pdf (not imported: Slack file)". A file linked from elsewhere (Google Drive and the like) becomes a link to it. A file Slack had already deleted or hidden becomes "📎 A file (not imported: deleted or hidden in Slack)". Download the files you need from Slack before the workspace closes.
-- **Reactions.** Imported for the common emoji, by members and archived accounts. "+1" and "thumbsup" from the same person count once. Custom emoji and less common ones are skipped. Slack lists at most 50 people per reaction, so only those are imported.
+- **Reactions.** Imported for the common emoji, by members and archived accounts. "+1" and "thumbsup" from the same person count once. A reaction with one of the workspace's custom emoji (**since v0.1.25**) comes over as the organization's custom emoji with the same name, ignoring case and Slack's skin tone suffix. The export has no emoji images, so to keep those reactions, add your Slack custom emoji in Organization Settings with the same names before you import. Other custom emoji and less common ones are skipped. Slack lists at most 50 people per reaction, so only those are imported.
 - **Pins** (**since v0.1.25**). A message pinned in Slack (its `pinned_to` names its channel, private channel or DM) is pinned in Parletto too, in the conversation it is imported into, thread replies included. The export doesn't say who pinned it or when, so it shows as pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the time of the message. Pins are added only with the messages they are on, so an import run before v0.1.25 doesn't get them on a second run, and a message someone unpinned in Parletto since is not pinned again. Parletto has no limit on pins in a channel.
 
 Nobody is notified (pins included: nobody gets a "pinned a message" line or a live update), and imported channels, private channels and DMs are marked read for everyone.
@@ -115,7 +115,7 @@ What each line means:
 - **Skipped messages with no text.** Nothing to show: no text, attachments or files.
 - **Skipped messages Parletto can't store (too long or invalid).** Longer than a Parletto message can be, for example.
 - **Skipped entries that are not messages.** An entry in a day file that is not a message, or has no timestamp.
-- **Skipped reactions with an emoji Parletto has no mapping for.** Custom and less common emoji, one per person.
+- **Skipped reactions with an emoji Parletto has no mapping for.** Custom emoji the organization has no emoji with the same name for, and less common emoji, one per person.
 - **Skipped reactions by bots or people not in users.json.**
 - **Private channels renamed with -private (a public channel has their name).** See Private channels above.
 - **Skipped private channels with nobody who became a member.** See Private channels above.
