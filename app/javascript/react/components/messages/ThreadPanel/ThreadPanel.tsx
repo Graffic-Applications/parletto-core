@@ -62,6 +62,9 @@ interface ThreadPanelProps {
   currentUserId?: number;
   currentUserPhotoUrl?: string;
   organizationId: number;
+  // Phones: the conversation under "Thread" in the header ("#general", or
+  // the DM person's name); tapping it goes to the channel
+  channelLabel?: string;
   // Label of the composer's "Also send to #channel" checkbox; none without it
   alsoSendLabel?: string;
   // Shown instead of the reply form when the channel is archived
@@ -84,6 +87,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   currentUserId,
   currentUserPhotoUrl,
   organizationId,
+  channelLabel,
   alsoSendLabel,
   repliesClosedNote,
   onClose,
@@ -436,6 +440,18 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     }
   }, [pushedThreadUrlRef, navigate, channelPath, onClose]);
 
+  // The channel under "Thread" goes to the channel, wherever the thread was
+  // opened from: back when opening the thread pushed its URL over the
+  // channel's, otherwise the thread's entry becomes the channel's
+  const handleOpenChannel = useCallback(() => {
+    if (pushedThreadUrlRef.current) {
+      window.history.back();
+    } else {
+      navigate(channelPath, { replace: true });
+      onClose();
+    }
+  }, [pushedThreadUrlRef, navigate, channelPath, onClose]);
+
   // The browser's back button, or the app's below, leaves the thread's URL:
   // close the thread with it
   useEffect(() => {
@@ -614,6 +630,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       <ThreadPanelHeader
         onClose={closePanel}
         onBack={handleBack}
+        channelLabel={channelLabel}
+        onOpenChannel={handleOpenChannel}
         isMobile={isMobile}
         onSearch={onSearch}
       />

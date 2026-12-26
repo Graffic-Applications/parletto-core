@@ -69,6 +69,9 @@ interface MessageListProps {
   onMessageClick?: (messageId: number) => void;
   // Accessible name of the message log, from messageListLabel
   ariaLabel: string;
+  // Phones: the conversation under "Thread" in the thread header, from
+  // threadChannelLabel
+  threadChannelLabel?: string;
   // The thread composer's "Also send to #channel" checkbox, from alsoSendLabel
   alsoSendLabel?: string;
   // An archived channel's threads show this note instead of the reply form
@@ -138,6 +141,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       linkedMessageId,
       onJumpToLatest,
       ariaLabel,
+      threadChannelLabel,
       alsoSendLabel,
       repliesClosedNote,
       onSearchFromThread,
@@ -946,6 +950,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               currentUserId={currentUserId}
               currentUserPhotoUrl={currentUser?.photo_url}
               organizationId={currentOrganization?.id || 0}
+              channelLabel={threadChannelLabel}
               alsoSendLabel={alsoSendLabel}
               repliesClosedNote={repliesClosedNote}
               onSearch={onSearchFromThread}
