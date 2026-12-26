@@ -172,6 +172,28 @@ describe("OrganizationsSidebar", () => {
     expect(mobile?.textContent).toBe("Welcome message");
   });
 
+  // PCORE-730: your DM with yourself, beside the desktop gear and in the
+  // phone menu
+  it("opens Message yourself from the desktop rail and the mobile menu", async () => {
+    mockUser = { id: 2, name: "Member" };
+    const onMessageYourself = jest.fn();
+    await render({ onMessageYourself });
+
+    const desktop = container.querySelector<HTMLButtonElement>(
+      'aside button[aria-label="Message yourself"]',
+    )!;
+    act(() => desktop.click());
+    expect(onMessageYourself).toHaveBeenCalledTimes(1);
+
+    await openMobileMenu();
+    const mobile = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("[data-mobile-org-menu] button"),
+    ).find((button) => button.textContent?.trim() === "Message yourself")!;
+    act(() => mobile.click());
+    expect(onMessageYourself).toHaveBeenCalledTimes(2);
+    expect(container.querySelector("div.block[data-mobile-org-menu]")).toBeNull();
+  });
+
   // PCORE-597: the notification inbox's bell, on desktop and the phone's top
   // bar, with the unread count, in any organization
   it("links to the notification inbox with its unread count on desktop and phones", async () => {

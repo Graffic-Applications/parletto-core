@@ -174,7 +174,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   const shown = tab && tabs.includes(tab) ? tab : "about";
   const title = isDM
     ? channel.members
-      ? formatDMRecipients(channel.members)
+      ? formatDMRecipients(channel.members, channel.self_dm)
       : "Direct message"
     : channel.name;
   const TitleIcon = isDM ? AtSign : isPrivate ? Lock : Hash;

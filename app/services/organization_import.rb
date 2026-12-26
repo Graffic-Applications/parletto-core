@@ -351,14 +351,23 @@ class OrganizationImport
       return
     end
 
-    user_ids = users.map(&:id)
-    existing = @organization.channels.direct_messages.not_deleted.with_exact_members(user_ids).first
+    # A DM with yourself (notes to self): one per person in the organization
+    self_dm_user_id = users.first.id if exported_channel["self_dm"] == true && users.size == 1
+    existing = if self_dm_user_id
+      @organization.channels.find_by(self_dm_user_id: self_dm_user_id)
+    else
+      # Not someone's DM with themselves, even though it has one member
+      @organization.channels.direct_messages.not_deleted.where(self_dm_user_id: nil)
+        .with_exact_members(users.map(&:id)).first
+    end
     if existing
+      users.each { |user| user.ensure_membership_in(existing) } if self_dm_user_id
       @channels_reused += 1
       return existing
     end
 
-    channel = @organization.channels.create!(kind: :dm, created_at: time(exported_channel["created_at"]) || Time.current)
+    channel = @organization.channels.create!(kind: :dm, self_dm_user_id: self_dm_user_id,
+      created_at: time(exported_channel["created_at"]) || Time.current)
     users.each { |user| user.ensure_membership_in(channel) }
     @channels_created += 1
     channel

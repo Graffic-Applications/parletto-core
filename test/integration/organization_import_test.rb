@@ -267,6 +267,25 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_nil @target.reload.welcome_message
   end
 
+  test "a DM with yourself comes back as the importer's self-DM, and a one-member leftover DM doesn't (PCORE-730)" do
+    notes = Channel.find_or_create_self_dm(@owner.id, @source)
+    post_message(notes, @owner, "Buy milk", at: 1.hour.ago)
+    # Ana left: her DM with the owner keeps only the owner
+    @dm.channel_memberships.where(user: @ana).destroy_all
+    write_export { |export| export }
+
+    import
+    imported = @target.channels.find_by!(self_dm_user_id: @owner.id)
+    assert_equal [ "Buy milk" ], imported.messages.pluck(:plain_text)
+    assert_equal [ @owner.id ], imported.channel_memberships.pluck(:user_id)
+    leftover = @target.channels.direct_messages.where(self_dm_user_id: nil).with_exact_members([ @owner.id ]).sole
+    assert_equal [ "Just between us" ], leftover.messages.pluck(:plain_text)
+
+    assert_no_difference -> { Channel.count } do
+      import
+    end
+  end
+
   test "a second run adds nothing" do
     import
 

@@ -1,6 +1,8 @@
 class Channel < ApplicationRecord
   belongs_to :organization
   belongs_to :created_by, class_name: "User", optional: true
+  # A DM with yourself (notes to self): its one member
+  belongs_to :self_dm_user, class_name: "User", optional: true
   has_many :messages, dependent: :destroy
   has_many :pins
   has_many :channel_bookmarks, dependent: :destroy
@@ -96,6 +98,7 @@ class Channel < ApplicationRecord
   # @return [Channel] The found or newly created DM channel
   def self.find_or_create_dm(member_ids, organization)
     member_ids = Array(member_ids).map(&:to_i).uniq.sort
+    return find_or_create_self_dm(member_ids.first, organization) if member_ids.size == 1
 
     # Find existing DM with exactly these members. An archived one is the DM
     # of a revoked bot, left with only the person in it.
@@ -117,6 +120,23 @@ class Channel < ApplicationRecord
     end
 
     channel
+  end
+
+  # The DM of +user_id+ with themselves, one per person per organization
+  # (the unique index makes a concurrent second one find the first). Not
+  # just any one-member DM: someone who leaves the organization leaves its
+  # DMs, so the other person can be the only member of one.
+  def self.find_or_create_self_dm(user_id, organization)
+    channel = organization.channels.find_by(self_dm_user_id: user_id)
+    return channel if channel
+
+    transaction(requires_new: true) do
+      channel = organization.channels.create!(kind: :dm, self_dm_user_id: user_id)
+      ChannelMembership.create!(channel: channel, user_id: user_id)
+    end
+    channel
+  rescue ActiveRecord::RecordNotUnique
+    organization.channels.find_by(self_dm_user_id: user_id)
   end
 
   # Users who may receive live events about this channel and its messages.
@@ -263,9 +283,14 @@ class Channel < ApplicationRecord
     dm? && (archived? || system_dm?)
   end
 
+  # A DM with yourself (notes to self)
+  def self_dm?
+    dm? && self_dm_user_id.present?
+  end
+
   # The DM where Parletto (SystemSender) sends its welcome
   def system_dm?
-    return false unless dm?
+    return false unless dm? && !self_dm?
     return users.any? { |user| SystemSender.user?(user) } if users.loaded?
 
     users.exists?(bot: true, email: SystemSender::EMAIL)
@@ -275,6 +300,8 @@ class Channel < ApplicationRecord
   # left its DMs, so a read-only DM is named after the bots that
   # posted in it.
   def dm_others(viewer)
+    return users if self_dm?
+
     others = users.where.not(id: viewer.id)
     return others unless read_only? && !others.exists?
 

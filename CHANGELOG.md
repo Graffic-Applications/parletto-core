@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Message yourself, as in Slack: a DM with just you, for notes, links and photos you want to keep. The New DM picker lists you first as "<Name> (you)", and "Message yourself" is a button beside the organization settings gear on a computer and an item in the organization menu on a phone. Each opens your DM with yourself, made the first time. The sidebar, the header and the quick switcher call it "<Name> (you)". What you send there is never unread, never notifies and never pushes. `in:@<your name>` searches it. `POST /api/v1/channels/create_dm` and `GET /api/v1/channels/check_existing_dm` with only your own id open or find it, and DM JSON carries `self_dm`. A Parletto organization export marks it with `self_dm`, and the import brings it back as the importer's own DM with themselves. A DM whose other member left keeps its single member and does not become a self-DM. The Slack import still skips all DMs, so it skips Slack self-DMs too. Migration: adds `channels.self_dm_user_id` with a unique index on (`organization_id`, `self_dm_user_id`); no backfill. (PCORE-730)
+
 ### Changed
 
 - The channel header no longer has star and pin icons. "Star channel" / "Unstar channel" ("Star direct message" in a DM) and "Pinned messages", with the pin count when there are pins, are now items in the channel's ⋮ menu and do what the icons did. On a phone they stay in the channel details. No migration. (PCORE-733)

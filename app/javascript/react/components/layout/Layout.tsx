@@ -1,5 +1,6 @@
 import React, { ReactNode, useState, useEffect } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
 import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
@@ -12,6 +13,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
@@ -177,6 +179,15 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...channels.map((channel) => channel.id),
     ...directMessages.map((channel) => channel.id),
   ]);
+
+  // "Message yourself": your notes-to-self DM, made the first time. The
+  // sidebar lists it without waiting for the cable's new_channel.
+  const queryClient = useQueryClient();
+  const { openDm } = useOpenDirectMessage(currentOrganization?.id);
+  const messageYourself = async (userId: number) => {
+    await openDm(userId);
+    queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+  };
 
   const starChannel = useStarChannel();
   // The user's own sections and the dialogs that manage them
@@ -783,6 +794,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       <OrganizationsSidebar
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
+        }
+        onMessageYourself={
+          user && currentOrganization
+            ? () => void messageYourself(user.id)
+            : undefined
         }
         welcomeMessage={
           currentOrganization?.has_welcome_message
