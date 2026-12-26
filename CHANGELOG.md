@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-26
+
+Phone polish, as in Slack: the keyboard stays up after Send, "Reply in thread" opens the thread ready to type, the long-press sheet shows which message it is for, a thread's header shows the channel it is in, and the Threads page lets you reply to a thread in place. A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone before it could be read. The Slack import brings over private channels from `groups.json`, private with only their members. Pull to refresh follows the "Reduce motion" setting in Settings → Appearance too. The threads API gives each thread a new `replies_open` field; nothing is removed. Upgrading from v0.1.23 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0123--v0124).
+
 ### Added
 
 - Threads page: each thread has a "Reply…" field under it that replies to the thread without leaving the page, as in Slack's Threads view. Tapping it opens the thread's reply composer in the row, focused (on a phone, with the keyboard up), with the same draft as the thread. After sending, the row shows the reply, moves up and stays in view. Replying counts as reading the thread, so "N new replies" clears. Threads in archived channels and Parletto's DM have no field. The threads API gives each thread `replies_open`. (PCORE-749)
@@ -19,6 +23,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - On a phone, the long-press message sheet now shows which message it is for, as in Slack: its header has the author's name and the first line of the message, cut to one line, instead of "Message options". The sheet covers the message you pressed, so before you couldn't see which one you were about to edit, delete or pin. A message without text shows its poll question, "Attachment" or "This message was deleted". Screen readers still hear "Message options" followed by the author and the line. No migration. (PCORE-747)
 - On a phone, "Reply in thread" in a message's long-press sheet opens the thread ready to type, as in Slack: the reply composer has the caret and the keyboard is up, with no second tap. Opening a thread to read it ("N replies", a notification, a link) still leaves the keyboard down. No migration. (PCORE-746)
 - A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone on a phone before a two-sentence reason could be read. The composer shows it above the toolbar when a file is refused; the members page under the invite form, or under the expired invitation whose Resend was refused; the invite links form under the form; and the join link and invitation pages above the Join button. It reads the server's reason exactly, has a Dismiss button, and wraps at phone widths. Only a `403` with code `upload_policy` or `membership_policy` is shown this way; every other error is unchanged. No migration. (PCORE-722)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.23, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -846,7 +851,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.23...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.24...HEAD
+[0.1.24]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...v0.1.21
