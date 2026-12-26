@@ -61,7 +61,8 @@ describe("ThreadPanelHeader", () => {
       isMobile: true,
       channelLabel: threadChannelLabel({
         kind: "direct_message",
-        name: "Alice Smith",
+        name: "dm-1-2",
+        members: [{ id: 2, name: "Alice Smith" }],
       }),
       onOpenChannel: () => {},
     });
