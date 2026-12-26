@@ -1,5 +1,6 @@
 import React, { ReactNode, useState, useEffect } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
 import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
@@ -179,8 +180,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...directMessages.map((channel) => channel.id),
   ]);
 
-  // "Message yourself": your notes-to-self DM, made the first time
+  // "Message yourself": your notes-to-self DM, made the first time. The
+  // sidebar lists it without waiting for the cable's new_channel.
+  const queryClient = useQueryClient();
   const { openDm } = useOpenDirectMessage(currentOrganization?.id);
+  const messageYourself = async (userId: number) => {
+    await openDm(userId);
+    queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+  };
 
   const starChannel = useStarChannel();
   // The user's own sections and the dialogs that manage them
@@ -789,7 +796,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
         }
         onMessageYourself={
-          user && currentOrganization ? () => openDm(user.id) : undefined
+          user && currentOrganization
+            ? () => void messageYourself(user.id)
+            : undefined
         }
         welcomeMessage={
           currentOrganization?.has_welcome_message
