@@ -111,15 +111,18 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Back button - only show on mobile when onBack is provided */}
         {onBack && <BackButton onBack={onBack} />}
         {onShowDetails ? (
-          // The name opens the details; a heading still, for screen readers
-          <h2 className="min-w-0 shrink">
+          // The name opens the details; a heading still, for screen readers.
+          // The -mx-1 that lines the hover box up with the text sits on the
+          // h2, not the button: on the button it took 8px off the h2's width,
+          // and max-w-full then cut a short name ("des…") with room to spare.
+          <h2 className="min-w-0 shrink -mx-1">
             <button
               type="button"
               onClick={onShowDetails}
               aria-haspopup="dialog"
               title={isDM ? "Conversation details" : "Channel details"}
               data-channel-details
-              className="flex items-center gap-2 min-w-0 max-w-full min-h-11 md:min-h-0 rounded px-1 -mx-1 text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
+              className="flex items-center gap-2 min-w-0 max-w-full min-h-11 md:min-h-0 rounded px-1 text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
             >
               <span className="font-semibold text-xl shrink-0">{nameIcon}</span>
               <span className="text-lg font-semibold min-w-0 truncate">{name}</span>
