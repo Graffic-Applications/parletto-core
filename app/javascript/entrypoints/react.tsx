@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "trix"; // Import Trix for custom element registration
+import { INLINE_CODE_ATTRIBUTE } from "../react/lib/utils/trixMarkdownShortcuts";
 
 // Configure Trix mention attribute globally before any editors initialize
 if (typeof window !== "undefined" && window.Trix) {
@@ -9,6 +10,8 @@ if (typeof window !== "undefined" && window.Trix) {
     className: "mention",
     inheritable: false,
   };
+  // `code` inside a line (PCORE-723); "code" is Trix's code block
+  window.Trix.config.textAttributes.inlineCode = INLINE_CODE_ATTRIBUTE;
 }
 import App from "../react/App";
 import { installShellBack } from "../react/lib/utils/shellBack";
