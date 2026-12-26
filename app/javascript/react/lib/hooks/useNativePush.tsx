@@ -7,12 +7,15 @@ import {
   refreshNativePush,
   setNativeBadge,
 } from "../utils/nativePush";
+import { setAppBadge } from "../utils/appBadge";
 
 /**
  * Inside the iOS or Android app: registers this device's push token again
  * for the signed-in user if they opted in here, opens the channel or thread
  * of a tapped notification, and keeps the app icon's badge at the unread
- * total. Does nothing in a browser.
+ * total. In a browser, only the badge: that of Parletto installed as a web
+ * app, where the browser has one (appBadge.ts), cleared at 0 and when
+ * nobody is signed in.
  *
  * Taps are only listened for once someone is signed in. The shell keeps a
  * tap that came before any listener (the one that launched the app) and
@@ -32,6 +35,7 @@ export function useNativePush(userId: number | undefined, unreadTotal: number): 
 
   useEffect(() => {
     setNativeBadge(unreadTotal);
+    setAppBadge(unreadTotal);
   }, [unreadTotal]);
 }
 

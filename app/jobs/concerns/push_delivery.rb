@@ -12,9 +12,16 @@ module PushDelivery
 
   private
 
-  # +payload+: { title, body, tag, url }, as public/service-worker.js shows it
+  # +payload+: { title, body, tag, url }, as public/service-worker.js shows it.
+  # Every push also carries the user's unread total as +badge+, for the app
+  # icon: the iOS badge, and an installed web app's navigator.setAppBadge.
   def deliver_to_user(native, user, platforms, payload)
-    user.push_subscriptions.includes(:session).each do |subscription|
+    subscriptions = user.push_subscriptions.includes(:session).to_a
+    devices = user.native_push_devices.where(platform: platforms).includes(:session).to_a
+    return if subscriptions.empty? && devices.empty?
+
+    payload = payload.merge(badge: user.unread_counts_for_organizations.values.sum)
+    subscriptions.each do |subscription|
       if signed_in?(subscription)
         deliver(subscription, payload)
       else
@@ -22,18 +29,14 @@ module PushDelivery
         subscription.delete
       end
     end
-    deliver_native(native, user, platforms, payload)
+    deliver_native(native, devices, payload)
   end
 
   def signed_in?(device)
     device.session.present? && !device.session.expired?
   end
 
-  def deliver_native(native, user, platforms, payload)
-    devices = user.native_push_devices.where(platform: platforms).includes(:session).to_a
-    return if devices.empty?
-
-    payload = payload.merge(badge: user.unread_counts_for_organizations.values.sum)
+  def deliver_native(native, devices, payload)
     devices.each do |device|
       unless signed_in?(device)
         Rails.logger.info("#{self.class.name}: deleted native push device #{device.id}, its session is gone or expired")

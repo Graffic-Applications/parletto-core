@@ -34,8 +34,9 @@
 # A push service answering 404 or 410 has dropped the subscription, so it is
 # deleted, and so is a native device whose token APNs or FCM calls invalid.
 # Native devices of a platform without keys (NativePush.platforms) are
-# skipped and kept. A native push also sets the app icon's badge to the
-# recipient's unread total, the count the web app shows in the tab title. Failures are logged; the job isn't retried, since a retry would
+# skipped and kept. Every push also carries the app icon's badge, the
+# recipient's unread total, the count the web app shows in the tab title: the
+# iOS app's badge and an installed web app's (public/service-worker.js). Failures are logged; the job isn't retried, since a retry would
 # notify again the devices that already got it.
 class WebPushJob < ApplicationJob
   include PushDelivery
