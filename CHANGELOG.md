@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - Search: the filters listed under the empty box (`in:#channel`, `in:@name`, `from:name`, `after:`, `before:`, `has:link`) can now be tapped or clicked, as Slack's filter chips can. Tapping one types its start (`in:#`, `from:`…) into the box after what is already there, with the caret at the end, so on a phone you type only the name or date instead of switching keyboards for the `:`, `#` and `@`. On a phone, the clear (×) button now keeps the box focused, so the keyboard stays up for the next search; before, it closed and what you typed next went nowhere. The filters work as before. No migration. (PCORE-753)
+- Phone: tapping your avatar in the top bar opens a "You" sheet instead of going straight to Settings, as Slack's You tab does. It shows your name and current status (tap it to edit it in Settings → About Me, scrolled to "Set a status"), Pause notifications with the same choices as Settings → Notifications (or Resume, or Schedule while your notification schedule paused them), Set yourself as away / active, and Preferences, which opens Settings. The moon still shows on the avatar while notifications are paused. Desktop is unchanged. No migration. (PCORE-755)
 
 ## [0.1.24] - 2026-12-26
 

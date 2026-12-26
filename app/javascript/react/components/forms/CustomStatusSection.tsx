@@ -95,6 +95,14 @@ export const CustomStatusSection: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Opened from the phone's You sheet (/user/settings/about#status)
+  useEffect(() => {
+    if (window.location.hash === "#status") {
+      sectionRef.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, []);
 
   const current =
     user &&
@@ -180,6 +188,8 @@ export const CustomStatusSection: React.FC = () => {
 
   return (
     <section
+      ref={sectionRef}
+      id="status"
       aria-labelledby="custom-status-heading"
       className="mt-10 pt-6 border-t border-gray-200"
     >
