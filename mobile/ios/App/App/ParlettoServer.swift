@@ -127,6 +127,10 @@ class MainViewController: CAPBridgeViewController {
             webView?.backgroundColor = background
             webView?.scrollView.backgroundColor = background
         }
+        // Swiping from the left edge goes back, as in Safari: channel →
+        // sidebar, thread → channel are the router's history entries. Android's
+        // back gesture does the same through MainActivity.
+        webView?.allowsBackForwardNavigationGestures = true
         if let webView = webView, let capacitorDelegate = webView.navigationDelegate {
             downloadHandler = DownloadHandler(wrapping: capacitorDelegate, presentingFrom: self,
                                               errorPageURL: bridge?.config.errorPathURL)
