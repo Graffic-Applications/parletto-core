@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-26
+
+More phone polish, as in Slack: the channel header shows the member count and the topic under the channel name, tapping your avatar opens a "You" sheet with your status, Pause notifications, Away and Preferences, the search filters can be tapped to type them, and the iOS app goes back with a swipe from the left edge (this one needs a new iOS app build). The Slack import brings over pins and reactions with the workspace's custom emoji, and dates archived channels from the export. Upgrading from v0.1.24 needs no migration and no configuration changes, and the Android app needs no new build. See [UPGRADING.md](UPGRADING.md#v0124--v0125).
+
 ### Added
 
 - The Slack import brings over pins. A message pinned in Slack is pinned in the channel, private channel, DM or group DM it is imported into, thread replies included, without notifying anyone or posting a "pinned a message" line. The export doesn't say who pinned it, so it is pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the message's time. The summary has a new line, `Pins: N`. "Skipped pins" now counts only the `pinned_item`, `unpinned_item` and `channel_pin` events and pinned messages that could not be pinned. Pins come only with the messages they are on, so running the import again pins nothing twice and doesn't pin again a message unpinned in Parletto since. No migration. See docs/slack-import.md. (PCORE-750)
@@ -20,6 +24,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - On a phone, the channel header shows a smaller second line under the channel name with the member count and the topic ("4 members · Launch plans"), as in Slack. It is cut to one line, and tapping it opens the channel details as the name does. A group DM shows its member count; a one-to-one DM shows no second line. The header is no taller, and the desktop header is unchanged. No migration. (PCORE-754)
 - Phone: tapping your avatar in the top bar opens a "You" sheet instead of going straight to Settings, as Slack's You tab does. It shows your name and current status (tap it to edit it in Settings → About Me, scrolled to "Set a status"), Pause notifications with the same choices as Settings → Notifications (or Resume, or Schedule while your notification schedule paused them), Set yourself as away / active, and Preferences, which opens Settings. The moon still shows on the avatar while notifications are paused. Desktop is unchanged. No migration. (PCORE-755)
 - iOS app: swipe from the left edge of the screen to go back, as in Slack and Safari: from a thread to its channel, and from a channel to the channel list. The page follows your finger, and letting go early stays where you are. It goes back through the app's own history, the same steps the back gesture takes on Android. The ← button is unchanged. If a dialog or menu is open, the swipe goes back past it instead of closing it as Android's back does. **Needs a new iOS app build**; the Android app and the web app are unchanged. No migration. (PCORE-756)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.24, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -868,7 +873,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.24...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.25...HEAD
+[0.1.25]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...v0.1.22
