@@ -33,7 +33,8 @@ class OrganizationInvitationPushJobTest < ActionDispatch::IntegrationTest
       "title" => "You were invited to join Acme",
       "body" => "Olive Owner invited you to Acme. Tap to accept or decline.",
       "tag" => "invitation-#{invitation.id}",
-      "url" => "/notifications"
+      "url" => "/notifications",
+      "badge" => 0
     }, push_payload(pushes.sole))
   end
 

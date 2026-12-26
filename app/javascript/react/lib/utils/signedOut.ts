@@ -8,6 +8,7 @@
 import { clearUserDrafts } from "./drafts";
 import { clearOrganizationCache } from "./organizationCache";
 import { loadPage } from "./fullPageLoad";
+import { clearAppBadge } from "./appBadge";
 
 // SessionsController#new turns this into "You were signed out of this device."
 export const SIGNED_OUT_PATH = "/login?signed_out=1";
@@ -24,6 +25,8 @@ let signingOut = false;
 
 export const setSigningOut = (value: boolean) => {
   signingOut = value;
+  // The installed app's icon must not keep this person's unread count
+  if (value) clearAppBadge();
 };
 
 const sessionEnded = async (): Promise<boolean> => {
@@ -55,6 +58,7 @@ export const confirmSignedOut = (userId: number | null): Promise<boolean> => {
             clearUserDrafts(userId);
             clearOrganizationCache(userId);
           }
+          clearAppBadge();
           loadPage(SIGNED_OUT_PATH);
         }
         return ended && !signingOut;
