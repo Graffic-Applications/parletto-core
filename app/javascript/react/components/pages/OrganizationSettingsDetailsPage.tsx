@@ -16,6 +16,7 @@ import { Download, Upload } from "lucide-react";
 import { PageHeader } from "../layout/PageHeader";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { getCSRFToken } from "../../lib/utils/csrf";
+import { revealFocusedField } from "../../lib/utils/revealFocusedField";
 
 export const OrganizationSettingsDetailsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -254,7 +255,7 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
             </div>
 
             <div className="flex-1 w-full md:w-auto">
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} onFocus={revealFocusedField} className="space-y-6">
                 <ErrorMessage errors={errors} />
 
                 <FormField

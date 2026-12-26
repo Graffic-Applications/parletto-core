@@ -160,7 +160,8 @@ export const UserSettingsPage: React.FC = () => {
         config={config}
         shouldShowContent={() => shouldShowContent}
       >
-        <div className="flex-1 overflow-y-auto bg-white">
+        {/* scroll-pb: a field scrolled to on focus clears the phone's sticky Save bar */}
+        <div className="flex-1 overflow-y-auto bg-white scroll-pb-20 md:scroll-pb-0">
           {isNotificationsPage ? (
             <UserSettingsNotificationsPage />
           ) : isAppearancePage ? (

@@ -225,7 +225,8 @@ export const OrganizationSettingsLayout: React.FC<
 
   return (
     <SidebarLayout config={config} shouldShowContent={shouldShowContent}>
-      <div className="flex-1 overflow-y-auto bg-white">
+      {/* scroll-pb: a field scrolled to on focus clears the phone's sticky Save bar */}
+      <div className="flex-1 overflow-y-auto bg-white scroll-pb-20 md:scroll-pb-0">
         {/* Server admins only: the server sends it to nobody else */}
         {isServerAdmin && <ServerUpdateBanner update={currentOrganization?.update_available} />}
         {children}
