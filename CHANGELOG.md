@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- The Slack import brings over pins. A message pinned in Slack is pinned in the channel, private channel, DM or group DM it is imported into, thread replies included, without notifying anyone or posting a "pinned a message" line. The export doesn't say who pinned it, so it is pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the message's time. The summary has a new line, `Pins: N`. "Skipped pins" now counts only the `pinned_item`, `unpinned_item` and `channel_pin` events and pinned messages that could not be pinned. Pins come only with the messages they are on, so running the import again pins nothing twice and doesn't pin again a message unpinned in Parletto since. No migration. See docs/slack-import.md. (PCORE-750)
+
 ### Changed
 
 - Search: the filters listed under the empty box (`in:#channel`, `in:@name`, `from:name`, `after:`, `before:`, `has:link`) can now be tapped or clicked, as Slack's filter chips can. Tapping one types its start (`in:#`, `from:`…) into the box after what is already there, with the caret at the end, so on a phone you type only the name or date instead of switching keyboards for the `:`, `#` and `@`. On a phone, the clear (×) button now keeps the box focused, so the keyboard stays up for the next search; before, it closed and what you typed next went nowhere. The filters work as before. No migration. (PCORE-753)

@@ -2,7 +2,7 @@
 
 **Since v0.1.3.** v0.1.2 and earlier don't have `parletto:import:slack`.
 
-Moves a Slack workspace's public and private channels, DMs and group DMs into an existing Parletto organization: members, channels, messages, thread replies and reactions.
+Moves a Slack workspace's public and private channels, DMs and group DMs into an existing Parletto organization: members, channels, messages, thread replies, reactions and pins.
 
 1. In Slack, a workspace admin exports the workspace (Workspace settings → Import/Export Data → Export) and downloads the zip.
 2. Create the organization in Parletto first, and note its slug (in its URL and in Settings → Details).
@@ -41,8 +41,9 @@ The quotes matter in most shells because of the square brackets. Without Docker,
   A mention of anyone else becomes their name as text (`@Dana Gone`), and an id Slack has no name for stays as it is (`@U0123`). `@here`, `@channel` and `@everyone` stay as text and notify nobody.
 - **Files.** The export holds only links to files, behind a Slack sign-in, so files are not copied. Each file becomes a line in its message. A file uploaded to Slack becomes "📎 notes.pdf (not imported: Slack file)". A file linked from elsewhere (Google Drive and the like) becomes a link to it. A file Slack had already deleted or hidden becomes "📎 A file (not imported: deleted or hidden in Slack)". Download the files you need from Slack before the workspace closes.
 - **Reactions.** Imported for the common emoji, by members and archived accounts. "+1" and "thumbsup" from the same person count once. Custom emoji and less common ones are skipped. Slack lists at most 50 people per reaction, so only those are imported.
+- **Pins** (**since v0.1.25**). A message pinned in Slack (its `pinned_to` names its channel, private channel or DM) is pinned in Parletto too, in the conversation it is imported into, thread replies included. The export doesn't say who pinned it or when, so it shows as pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the time of the message. Pins are added only with the messages they are on, so an import run before v0.1.25 doesn't get them on a second run, and a message someone unpinned in Parletto since is not pinned again. Parletto has no limit on pins in a channel.
 
-Nobody is notified, and imported channels, private channels and DMs are marked read for everyone.
+Nobody is notified (pins included: nobody gets a "pinned a message" line or a live update), and imported channels, private channels and DMs are marked read for everyone.
 
 ## Message types
 
@@ -58,7 +59,7 @@ Slack marks messages that are not plain posts with a `subtype`. This is what hap
 | `tombstone`, `message_deleted`, or "This message was deleted." | skipped | Skipped deleted messages |
 | `channel_join`, `channel_leave`, `group_join`, `group_leave` | skipped | Skipped joins and leaves |
 | `channel_topic`, `channel_purpose`, `channel_name`, `channel_archive`, `channel_unarchive` | skipped. The current purpose (or topic) becomes the description of a new channel. | Skipped topic, purpose, name and archive changes |
-| `pinned_item`, `unpinned_item`, `channel_pin`, and pins on messages | skipped. The message itself is imported, unpinned. | Skipped pins |
+| `pinned_item`, `unpinned_item`, `channel_pin` | skipped. A pinned message is pinned from its own `pinned_to`, see Pins above. | Skipped pins |
 | `reminder_add`, `reminder_delete` | skipped | Skipped reminders |
 | `bookmark_added`, `bookmark_removed` | skipped | Skipped bookmarks |
 | anything else (huddles, canvases, …) | skipped | Skipped other message types (subtype) |
@@ -75,13 +76,14 @@ Private channels: 1 created, 0 already imported, 0 matched to an existing privat
 DMs and group DMs: 3 created, 0 already there
 Messages: 15 imported (3 of them thread replies), 0 already imported
 Reactions: 3
+Pins: 1
 Thread replies whose parent is not in the export (imported as channel messages with a note): 2
 Files not imported (a line with the file name or link instead): 3
 Messages by people not in users.json (posted by Slack import): 1
 Skipped deleted messages: 2
 Skipped joins and leaves: 1
 Skipped topic, purpose, name and archive changes: 1
-Skipped pins: 2
+Skipped pins: 1
 Skipped reminders: 1
 Skipped bookmarks: 1
 Skipped messages Parletto can't store (too long or invalid): 1
@@ -105,10 +107,11 @@ What each line means:
 - **Messages: N imported (N of them thread replies), N already imported.** Already imported messages were imported before, recognised by their channel and Slack timestamp, and left as they are.
 - **Nothing new: everything in this export was imported before.** Printed when a run found nothing to add.
 - **Reactions: N.** Reactions imported.
+- **Pins: N.** Messages pinned, see Pins above.
 - **Thread replies whose parent is not in the export (imported as channel messages with a note).** See Threads above.
 - **Files not imported (a line with the file name or link instead).** One per file. See Files above.
 - **Messages by people not in users.json (posted by Slack import).** The message has a user id that is not in `users.json` and no name. It is posted by one "Slack import" account per organization, which is not a member and cannot sign in.
-- **Skipped deleted messages, Skipped joins and leaves, Skipped topic, purpose, name and archive changes, Skipped pins, Skipped reminders, Skipped bookmarks, Skipped other message types (subtype).** See the table above.
+- **Skipped deleted messages, Skipped joins and leaves, Skipped topic, purpose, name and archive changes, Skipped pins, Skipped reminders, Skipped bookmarks, Skipped other message types (subtype).** See the table above. Skipped pins also counts pinned messages that could not be pinned: the message itself was skipped (no text, or one Parletto can't store), or its `pinned_to` names another conversation.
 - **Skipped messages with no text.** Nothing to show: no text, attachments or files.
 - **Skipped messages Parletto can't store (too long or invalid).** Longer than a Parletto message can be, for example.
 - **Skipped entries that are not messages.** An entry in a day file that is not a message, or has no timestamp.
@@ -131,7 +134,7 @@ What each line means:
 
 ## Running it again
 
-Running it again with the same export is safe. Channels and private channels already imported are recognised by their Slack id, DMs by their people, messages by their channel and Slack timestamp, people by their email and archived accounts by their Slack id, and nothing is created twice. The summary counts them as already imported. So you can rerun it after fixing a problem, or run it on a later export to add the newer messages. A newer reply goes into its thread when the parent was imported before.
+Running it again with the same export is safe. Channels and private channels already imported are recognised by their Slack id, DMs by their people, messages by their channel and Slack timestamp, people by their email and archived accounts by their Slack id, and nothing is created twice, pins included. The summary counts them as already imported. So you can rerun it after fixing a problem, or run it on a later export to add the newer messages. A newer reply goes into its thread when the parent was imported before.
 
 ## Problems with the export
 
