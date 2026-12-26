@@ -61,19 +61,28 @@ class WebPushJob < ApplicationJob
 
     mentioned_ids = message.mentions.pluck(:user_id).to_set
     platforms = NativePush.platforms
+    outcome = Outcome.new
+    skipped_active = []
     NativePush.session do |native|
-      recipients(message, platforms, mentioned_ids).each do |user|
+      recipients(message, platforms, mentioned_ids, skipped_active).each do |user|
         payload = payload_for(message, mentioned: mentioned_ids.include?(user.id))
-        deliver_to_user(native, user, platforms, payload)
+        deliver_to_user(native, user, platforms, payload, outcome: outcome)
       end
+    end
+  ensure
+    # One line per message, so the logs show which devices got it and who
+    # was left out for having Parletto open. Ids only.
+    if outcome
+      Rails.logger.info("WebPushJob: message #{message.id} #{outcome} skipped_active=[#{skipped_active.join(', ')}]")
     end
   end
 
   private
 
   # +platforms+: the native platforms that can be sent to;
-  # +mentioned_ids+: the users the message mentions
-  def recipients(message, platforms, mentioned_ids)
+  # +mentioned_ids+: the users the message mentions. Adds to +skipped_active+
+  # the ids of those left out for having Parletto in the foreground.
+  def recipients(message, platforms, mentioned_ids, skipped_active)
     channel = message.channel
     participant_ids = ThreadParticipants.ids(message)
     candidate_ids = mentioned_ids.to_a | participant_ids.to_a
@@ -96,7 +105,10 @@ class WebPushJob < ApplicationJob
       next false if user.notifications_paused_until_active
       next false unless mentioned_ids.include?(user.id) || participant_ids.include?(user.id) || level == "all"
 
-      !Presence.active?(channel.organization_id, user.id)
+      next true unless Presence.active?(channel.organization_id, user.id)
+
+      skipped_active << user.id
+      false
     end
   end
 

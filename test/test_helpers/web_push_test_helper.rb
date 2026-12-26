@@ -17,6 +17,18 @@ module WebPushTestHelper
     pushes
   end
 
+  # Runs the block with Rails.logger writing to a string; returns the
+  # WebPushJob summary lines it logged ("WebPushJob: message ...")
+  def capture_push_summaries
+    original = Rails.logger
+    io = StringIO.new
+    Rails.logger = ActiveSupport::Logger.new(io).tap { |logger| logger.level = Logger::INFO }
+    yield
+    io.string.lines.map(&:chomp).grep(/\AWebPushJob: message /)
+  ensure
+    Rails.logger = original
+  end
+
   # A subscription with a real P-256 key pair and auth secret, made in a
   # session of its own that is signed in, as from Settings → Notifications
   def subscribe_device(user, endpoint: "https://push.example.com/send/#{SecureRandom.hex(8)}",

@@ -226,6 +226,45 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
     assert NativePushDevice.exists?(@ana_phone.id)
   end
 
+  test "each message logs one line: the devices delivered to and the recipients skipped as active" do
+    Presence.connect(@organization.id, @ana.id, "ana-app", visible: true)
+
+    lines = capture_push_summaries { deliver { post("<div>@channel hi</div>") } }
+
+    message = @channel.messages.last
+    assert_equal [
+      "WebPushJob: message #{message.id} native delivered=[#{@ben_phone.id}] failed=[] gone=[] " \
+      "web delivered=[] failed=[] gone=[] skipped_active=[#{@ana.id}]"
+    ], lines
+  end
+
+  test "the line has ids only, never the content, tokens or emails" do
+    line = capture_push_summaries { deliver { post("<div>@channel secret plans</div>") } }.sole
+
+    [ "secret plans", @ana_phone.token, @ben_phone.token, @ana.email, @ben.email ].each do |text|
+      assert_not_includes line, text
+    end
+  end
+
+  test "the line lists failures with the provider's status, and tokens it called invalid as gone" do
+    statuses = {
+      @ana_phone.token => [ 410, { reason: "Unregistered" }.to_json ],
+      @ben_phone.token => [ 500, "" ]
+    }
+
+    line = capture_push_summaries do
+      deliver(status: ->(request) { statuses.fetch(request.token) }) { post("<div>@channel hi</div>") }
+    end.sole
+
+    assert_includes line, "native delivered=[] failed=[#{@ben_phone.id}:500] gone=[#{@ana_phone.id}]"
+  end
+
+  test "an unreachable provider is a failure without a status in the line" do
+    line = capture_push_summaries { deliver(status: nil) { post("<div>#{chip('@Ana Member')} hi</div>") } }.sole
+
+    assert_includes line, "native delivered=[] failed=[#{@ana_phone.id}:error] gone=[]"
+  end
+
   private
 
   def deliver(status: 200, platforms: %w[ios android])
