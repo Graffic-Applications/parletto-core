@@ -35,6 +35,8 @@ module ChannelSummaries
   end
 
   def summary_dm_name(channel, viewer)
+    return "#{viewer.name} (you)" if channel.self_dm?
+
     others = channel.users.reject { |user| user.id == viewer.id }
     return viewer.name if others.empty?
 

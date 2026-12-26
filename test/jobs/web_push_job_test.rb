@@ -48,8 +48,19 @@ class WebPushJobTest < ActiveSupport::TestCase
       "body" => "Got a minute?",
       "tag" => "channel-#{dm.id}",
       "url" => "/organizations/#{@organization.id}/channels/#{dm.id}?message=#{message.id}",
-      "organization_id" => @organization.id, "channel_id" => dm.id, "message_id" => message.id
+      "organization_id" => @organization.id, "channel_id" => dm.id, "message_id" => message.id,
+      "badge" => 1
     }, push_payload(pushes.sole))
+  end
+
+  # For the installed web app's icon (PCORE-726), as the iOS app's badge
+  test "the push carries the recipient's unread total as the badge" do
+    other = create_channel("other")
+    ChannelMembership.create!(user: @ana, channel: other, unread_count: 4)
+
+    pushes = deliver { post("<div>#{chip('@Ana Member')} hi</div>") }
+
+    assert_equal 5, push_payload(pushes.sole)["badge"]
   end
 
   test "a DM from someone the recipient blocked pushes nothing to them" do
@@ -77,7 +88,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "body" => "@Ana Member can you review?",
       "tag" => "mention-#{message.id}",
       "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}",
-      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id
+      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id,
+      "badge" => 1
     }, push_payload(pushes.sole))
   end
 
@@ -183,7 +195,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "tag" => "thread-#{root.id}",
       "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}/threads/#{root.id}?message=#{reply_message.id}",
       "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => reply_message.id,
-      "thread_root_id" => root.id
+      "thread_root_id" => root.id,
+      "badge" => 0
     }, push_payload(pushes.sole))
   end
 
@@ -333,7 +346,8 @@ class WebPushJobTest < ActiveSupport::TestCase
       "body" => "Pat Author: Morning all",
       "tag" => "channel-#{@channel.id}",
       "url" => "/organizations/#{@organization.id}/channels/#{@channel.id}?message=#{message.id}",
-      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id
+      "organization_id" => @organization.id, "channel_id" => @channel.id, "message_id" => message.id,
+      "badge" => 1
     }, push_payload(pushes.sole))
   end
 

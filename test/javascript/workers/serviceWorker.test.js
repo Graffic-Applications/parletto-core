@@ -14,11 +14,12 @@ import vm from "node:vm";
 const ORIGIN = "https://app.example.com";
 const SOURCE = readFileSync(join(__dirname, "../../../public/service-worker.js"), "utf8");
 
-function loadWorker({ fetchImpl } = {}) {
+function loadWorker({ fetchImpl, navigator } = {}) {
   const listeners = {};
   const shown = [];
   const self = {
     location: { origin: ORIGIN },
+    navigator,
     addEventListener: (type, listener) => {
       listeners[type] = listener;
     },
@@ -195,5 +196,60 @@ describe("service worker Mark as read", () => {
     expect(worker.self.clients.openWindow).toHaveBeenCalledWith(
       `${ORIGIN}/organizations/2/channels/5?message=9`
     );
+  });
+});
+
+// The installed app's icon badge (PCORE-726): the push's unread total, when
+// it carries one
+describe("service worker app badge", () => {
+  const badgingNavigator = () => ({
+    setAppBadge: jest.fn(async () => {}),
+    clearAppBadge: jest.fn(async () => {}),
+  });
+
+  it("sets the badge to the push's count", async () => {
+    const navigator = badgingNavigator();
+    const worker = loadWorker({ navigator });
+    await worker.push({ ...channelPush, badge: 4 });
+
+    expect(navigator.setAppBadge).toHaveBeenCalledWith(4);
+    expect(navigator.clearAppBadge).not.toHaveBeenCalled();
+    expect(worker.shown).toHaveLength(1);
+  });
+
+  it("clears the badge at 0", async () => {
+    const navigator = badgingNavigator();
+    const worker = loadWorker({ navigator });
+    await worker.push({ ...channelPush, badge: 0 });
+
+    expect(navigator.clearAppBadge).toHaveBeenCalledTimes(1);
+    expect(navigator.setAppBadge).not.toHaveBeenCalled();
+  });
+
+  it("leaves the badge alone on a push without a count", async () => {
+    const navigator = badgingNavigator();
+    const worker = loadWorker({ navigator });
+    await worker.push(channelPush);
+    await worker.push({ ...channelPush, badge: "3" });
+
+    expect(navigator.setAppBadge).not.toHaveBeenCalled();
+    expect(navigator.clearAppBadge).not.toHaveBeenCalled();
+    expect(worker.shown).toHaveLength(2);
+  });
+
+  it("still shows the notification when the browser refuses the badge", async () => {
+    const navigator = badgingNavigator();
+    navigator.setAppBadge.mockRejectedValue(new Error("NotAllowedError"));
+    const worker = loadWorker({ navigator });
+    await worker.push({ ...channelPush, badge: 2 });
+
+    expect(worker.shown).toHaveLength(1);
+  });
+
+  it("shows the notification in a browser without the Badging API", async () => {
+    const worker = loadWorker({ navigator: {} });
+    await worker.push({ ...channelPush, badge: 2 });
+
+    expect(worker.shown).toHaveLength(1);
   });
 });

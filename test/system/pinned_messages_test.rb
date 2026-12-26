@@ -1,6 +1,7 @@
 require "application_system_test_case"
 
-# Pin a message from its menu, see the header's Pinned count go up,
+# Pin a message from its menu, see the Pinned count in the header's
+# three-dot menu go up,
 # and open a pinned message from the list, even one beyond the first page.
 class PinnedMessagesSystemTest < ApplicationSystemTestCase
   def setup
@@ -16,17 +17,32 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
+  # Pinned messages is an item in the channel header's three-dot menu, with
+  # the count in its label; the header has no pin icon (PCORE-733)
+  def assert_pinned_item(count)
+    assert_no_selector "button[aria-label^='Pinned messages']"
+    find("button[aria-label='Channel actions']").click
+    assert_selector "button[aria-label='Pinned messages (#{count})']"
+    find("button[aria-label='Channel actions']").click
+  end
+
+  def open_pinned(count)
+    find("button[aria-label='Channel actions']").click
+    find("button[aria-label='Pinned messages (#{count})']").click
+  end
+
   test "pins a message from its menu and opens an older pin from the Pinned list" do
     visit organization_organization_channel_path(@organization, @channel)
-    assert_selector "button[aria-label='Pinned messages (1)']"
+    assert_selector "main", style: { transform: "none" }
+    assert_pinned_item(1)
 
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
     choose_message_action(latest, "Pin to channel")
 
-    assert_selector "button[aria-label='Pinned messages (2)']"
     assert Pin.exists?(message: @messages.last, pinned_by: @user)
+    assert_pinned_item(2)
 
-    find("button[aria-label='Pinned messages (2)']").click
+    open_pinned(2)
     within("[aria-label='Pinned messages']") do
       entries = all("li").map(&:text)
       assert_match "History line 59", entries.first
@@ -63,7 +79,7 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
       assert_selector "#messages [data-system-message='system_pin']",
         text: "Pinned System pinned a message to this channel"
 
-      find("button[aria-label='Pinned messages (2)']").click
+      open_pinned(2)
       within("[aria-label='Pinned messages']") do
         assert_match "History line 59", all("li").first.text
       end

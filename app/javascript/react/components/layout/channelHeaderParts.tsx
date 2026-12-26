@@ -17,11 +17,17 @@ export const NOTIFICATION_LEVEL_OPTIONS: Array<{
   { level: "muted", label: "Muted", icon: <BellOff className="w-4 h-4" /> },
 ];
 
+// A DM with yourself (+selfDm+) is "<Name> (you)", as in the sidebar
 export const formatDMRecipients = (
-  members: Array<{ id: number; name: string }>
+  members: Array<{ id: number; name: string }>,
+  selfDm = false
 ): string => {
   if (members.length === 0) {
     return "Direct message";
+  }
+
+  if (selfDm) {
+    return `${members[0].name} (you)`;
   }
 
   if (members.length === 1) {

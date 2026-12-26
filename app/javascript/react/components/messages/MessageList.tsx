@@ -78,8 +78,9 @@ interface MessageListProps {
   // The channel's last_read_at from before it was opened: the "New messages"
   // divider goes before the first message from someone else after it
   lastReadAt?: string | null;
-  // False while lastReadAt is still being fetched; the list waits for it
-  // before it picks the scroll position
+  // False while lastReadAt is still being fetched; the list stays in its
+  // loading state until then, so it opens at its scroll position without a
+  // jump (the channel page loads both at once, PCORE-732)
   readStateReady?: boolean;
   // The start of the channel (ChannelIntro): shown when it is empty and
   // above its oldest message once the whole history is loaded. Without it
@@ -227,8 +228,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead, markUnread } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
-    // The list is only rendered once there are messages to show
-    const listMounted = !loading && messages.length > 0;
+    // Loading until the messages and the read state are both in: the list
+    // is only rendered after that, once there are messages to show
+    const pending = loading || !readStateReady;
+    const listMounted = !pending && messages.length > 0;
     useKeepAtBottom(containerRef, listMounted);
 
     // Whether the list was near the newest message before the latest ones
@@ -648,7 +651,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Scroll to the linked message and highlight it. A reply is highlighted
     // in its thread, which opens here unless the thread URL already opened it.
     useEffect(() => {
-      if (loading || !linkTarget) return;
+      if (pending || !linkTarget) return;
       const { id, threadRootId: targetRootId } = linkTarget;
       if (!targetRootId) {
         return highlightMessage(id, () => containerRef.current);
@@ -660,7 +663,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         handleViewThread(targetRootId, id);
       }
       return highlightMessage(id);
-    }, [loading, linkTarget]);
+    }, [pending, linkTarget]);
 
     // Place the "New messages" divider before the first unread message,
     // loading older pages up to it (UNREAD_LOAD_CAP at most). A message link
@@ -773,7 +776,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       followNewest,
     ]);
 
-    if (loading) {
+    if (pending) {
       return (
         <div className="flex-1 overflow-y-auto flex items-center justify-center">
           <LoadingSpinner text="Loading messages..." fullScreen />

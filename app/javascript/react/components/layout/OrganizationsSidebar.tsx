@@ -16,6 +16,7 @@ import {
   CircleDot,
   Keyboard,
   Moon,
+  NotebookPen,
   Settings,
   Sparkles,
 } from "lucide-react";
@@ -25,6 +26,9 @@ import { SidebarMenuButton } from "./SidebarRowMenu";
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
   onMarkAllRead?: () => void;
+  /** Opens your DM with yourself (notes to self), beside the desktop gear
+   * and in the phone menu. */
+  onMessageYourself?: () => void;
   /** Reopens the organization's welcome message on the dashboard, beside the
    * desktop gear and in the phone menu; set only when it has one. */
   welcomeMessage?: { to: string };
@@ -73,6 +77,7 @@ const DoNotDisturbBadge: React.FC<{ label: string; small?: boolean }> = ({
 
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
+  onMessageYourself,
   welcomeMessage,
   manualAway,
 }) => {
@@ -376,6 +381,23 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 </span>
               </button>
             )}
+            {onMessageYourself && (
+              <button
+                type="button"
+                onClick={() => {
+                  onMessageYourself();
+                  setShowMobileMenu(false);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  <NotebookPen className="w-5 h-5" />
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  Message yourself
+                </span>
+              </button>
+            )}
             {welcomeMessage && (
               <Link
                 to={welcomeMessage.to}
@@ -625,6 +647,20 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 data-notifications-paused
               >
                 <BellOff className="w-6 h-6" />
+              </button>
+            </div>
+          )}
+          {/* Your DM with yourself, Slack's notes to self */}
+          {onMessageYourself && (
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={onMessageYourself}
+                className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105 cursor-pointer"
+                title="Message yourself"
+                aria-label="Message yourself"
+              >
+                <NotebookPen className="w-6 h-6" />
               </button>
             </div>
           )}
