@@ -44,7 +44,10 @@ export const mentionOptionId = (listboxId: string, member: SuggestionItem) =>
  * Before a suggestion in the @ list: a person's photo or initial, or a
  * group's or @channel/@here's icon in the same circle, so the names line up.
  */
-const SuggestionAvatar: React.FC<{ member: SuggestionItem }> = ({ member }) => {
+const SuggestionAvatar: React.FC<{
+  member: SuggestionItem;
+  isSelected: boolean;
+}> = ({ member, isSelected }) => {
   if (member.keyword || member.group) {
     const Icon = member.keyword ? Megaphone : Users;
     return (
@@ -56,7 +59,15 @@ const SuggestionAvatar: React.FC<{ member: SuggestionItem }> = ({ member }) => {
       </span>
     );
   }
-  return <UserAvatar name={member.name} photoUrl={member.photo_url} size="sm" />;
+  return (
+    <UserAvatar
+      name={member.name}
+      photoUrl={member.photo_url}
+      size="sm"
+      // Plum on the plum highlight would vanish
+      className={isSelected ? "ring-1 ring-off-white/70" : ""}
+    />
+  );
 };
 
 export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
@@ -172,7 +183,7 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
             >
               {showAvatars ? (
                 <>
-                  <SuggestionAvatar member={member} />
+                  <SuggestionAvatar member={member} isSelected={isSelected} />
                   <span className="min-w-0">{label}</span>
                 </>
               ) : (

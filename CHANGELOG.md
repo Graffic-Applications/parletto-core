@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - On a phone, the bell in the top bar is now Activity, as in Slack. It opens a new Activity page (`/organizations/:id/activity`). Pending invitations to other organizations, with Accept and Decline, sit on top only when there are any. Below them is one list, newest first, of mentions of you, replies in your threads (a thread once, at its newest reply from someone else, with "N new replies") and reactions to your messages. Tapping a row opens the message, or the thread at its first new reply. The bell's number is unread mentions in the organization's channels plus threads with unread replies plus pending invitations. Reactions aren't counted, because they have no read state. The page uses the existing Activity (`/api/v1/activity`) and Threads (`/api/v1/threads`) APIs. The desktop rail's bell still opens the notification inbox. No migration. (PCORE-757)
 
+### Changed
+
+- The @-mention list in a channel lists people first, each with their photo (or their initial), then user groups, then @channel and @here, as in Slack. The first person is highlighted, so pressing Enter or tapping the top row no longer notifies everyone by mistake. Names where your typing starts a word come first, so typing `@cha` still puts @channel on top when nobody's name starts with "cha". Applies on a phone and on a computer; DMs still offer people only. The channel member lists in the API (`/api/v1/channels/:id/members` and `/api/v1/channels/dm_members`) now include each person's `photo_url`, or null. No migration. (PCORE-763)
+
 ### Fixed
 
 - On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
