@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.26` or `Parletto v0.1.26+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.27` or `Parletto v0.1.27+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. It is one anonymous request to the GitHub API with a 3-second timeout, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 - **Organization settings** shows server admins a "Parletto X is available" banner when a newer release is out, with links to these steps and the release notes (see [Update notice](docs/self-hosting.md#update-notice)). The server makes the same request at most once a day, never the browser. `PARLETTO_UPDATE_CHECK=0` turns this off too, and then Parletto never asks GitHub by itself.
 
@@ -722,5 +722,41 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Phone polish:** link previews fit the message column, the top-bar bell opens Activity, the image viewer is full-bleed black with a Share button (Save to Photos on iOS), you edit your message in the composer, and tapping an avatar or a name opens a profile sheet.
 - **@-mention list:** people first with their photos, @channel and @here last and never preselected, on a phone and on a computer.
 - **API:** `/api/v1/channels/:id/members` and `/api/v1/channels/dm_members` gain a `photo_url` field per person (or null). It is additive; nothing is removed or renamed.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.26 → v0.1.27
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, and the same `docker-compose.yml`, `.env` and volume work. This also applies to an upgrade to `main` from v0.1.26. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.27 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.27
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Slack parity:** threads show an "N replies" line under the parent, search results show photos, highlighted words and file chips, and channel notifications are one row (All messages, Only mentions, or the new Nothing) plus a separate Mute switch.
+- **"Message yourself" and Away moved:** the "Message yourself" button beside the settings gear in the desktop rail, and the phone organization menu's "Message yourself" and "Set yourself as away/active", are gone. Your DM with yourself is first in the New DM picker, and Away is in your own menu (the avatar menu at the bottom of the rail on a computer, the "You" sheet on a phone). `/away` and `/active` still work.
+- **Links:** every web address in a message is a link now, in messages already sent too, and links to this server open in the app.
+- **API:** the message APIs return the linked HTML in `content`: a bare `https://…` in the text comes back wrapped in an `<a href>`. The stored message is unchanged, so an integration that posts or edits messages is unaffected, but one that compares `content` with what it sent, or parses it, sees the added links. `PATCH /api/v1/channels/:id/notification_level` also accepts `level: "nothing"`, the thread API adds `older_reply_count`, and search results add `user.photo_url` and `files` and the response adds `text`. Nothing is removed or renamed.
+- **Slack import:** `SLACK_IMPORT_FILES=1` copies the files uploaded to Slack into their messages (with `SLACK_TOKEN` when the export's links need one). It is opt-in; without it the import is unchanged. See [docs/slack-import.md](docs/slack-import.md#copying-files).
+
+Rolling back to v0.1.26 needs no restore, with one step first. v0.1.26 has the same schema, but it doesn't know the new "Nothing" notification level, and for a member who chose it, opening that channel or changing its sidebar place fails until the level is one v0.1.26 knows. Before you roll back, while v0.1.27 still runs, set those channels to Only mentions, the nearest level v0.1.26 has:
+
+```bash
+docker compose exec web bin/rails runner 'ChannelMembership.where(notification_level: "nothing").update_all(notification_level: "mentions")'
+```
+
+Files the Slack import copied stay as ordinary uploads on v0.1.26.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
