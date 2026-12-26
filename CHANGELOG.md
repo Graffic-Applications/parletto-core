@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
+- Pull to refresh on a phone follows "Reduce motion" in Settings → Appearance too. Before, only the device's own reduce-motion setting kept the list still under the finger. With either one on, the list stays put and only the pill shows. No migration. (PCORE-741)
 
 ## [0.1.23] - 2026-12-26
 
