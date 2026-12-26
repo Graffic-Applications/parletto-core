@@ -199,6 +199,10 @@ manifest.fetch("two_factor").each do |user|
   end
 end
 
+# The daily expired-session cleanup runs first, as it would at 3am UTC with
+# the app up (PCORE-742): it keeps a subscription whose session is still
+# signed in. After the row counts, so the sessions it may delete don't count.
+CleanupExpiredSessionsJob.perform_now
 manifest.fetch("push").each do |sub|
   check "push subscription of #{sub["email"]} kept" do
     expect!(PushSubscription.joins(:user).where(endpoint: sub["endpoint"], users: { email: sub["email"] }).exists?, "gone")
