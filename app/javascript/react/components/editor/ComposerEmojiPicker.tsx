@@ -7,6 +7,12 @@ import {
 } from "../../lib/hooks/useCustomEmojiPicker";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { usersService } from "../../lib/services/users";
+import {
+  fixedOrigin,
+  PICKER_MARGIN,
+  PickerPlacement,
+  pickerPortalTarget,
+} from "../../lib/utils/floatingPicker";
 
 // A pick goes first in the quick reactions too, as in Slack; failing to
 // save it changes nothing in the message
@@ -30,46 +36,30 @@ interface ComposerEmojiPickerProps {
 
 const WIDTH = 350;
 const HEIGHT = 400;
-const MARGIN = 8;
-
-type Placement = { left: number; top: number; width: number; height: number };
-
-// Where the picker is portalled: the body, or the dialog the composer is in
-// (the edit dialog), whose focus trap and outside-click close would
-// otherwise take the picker for the page behind it. The editor container
-// clips, and the channel column's transform would offset a fixed element
-// inside it.
-const portalTargetFor = (anchor: HTMLElement | null): HTMLElement =>
-  anchor?.closest<HTMLElement>("[role='dialog']") ?? document.body;
-
-// Where 0,0 of a fixed element in the target lands: a transformed dialog is
-// the containing block of its fixed children
-const fixedOrigin = (target: HTMLElement) => {
-  if (target === document.body) return { left: 0, top: 0 };
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0";
-  target.appendChild(probe);
-  const { left, top } = probe.getBoundingClientRect();
-  probe.remove();
-  return { left, top };
-};
 
 // Above the composer's toolbar, from the button's left edge, inside the
 // viewport
-const placementFor = (anchor: HTMLElement, target: HTMLElement): Placement | null => {
+const placementFor = (anchor: HTMLElement, target: HTMLElement): PickerPlacement | null => {
   const toolbar = anchor.closest("trix-toolbar") ?? anchor;
   const toolbarRect = toolbar.getBoundingClientRect();
   const buttonRect = anchor.getBoundingClientRect();
   const { clientWidth, clientHeight } = document.documentElement;
-  const width = Math.min(WIDTH, clientWidth - 2 * MARGIN);
+  const width = Math.min(WIDTH, clientWidth - 2 * PICKER_MARGIN);
   // The button in the closed Aa menu has no box
   const from = buttonRect.width > 0 ? buttonRect.left : toolbarRect.left;
-  const left = Math.max(MARGIN, Math.min(from, clientWidth - width - MARGIN));
+  const left = Math.max(
+    PICKER_MARGIN,
+    Math.min(from, clientWidth - width - PICKER_MARGIN)
+  );
   const height = Math.max(
     250,
-    Math.min(HEIGHT, toolbarRect.top - 4 - MARGIN, clientHeight - 2 * MARGIN)
+    Math.min(
+      HEIGHT,
+      toolbarRect.top - 4 - PICKER_MARGIN,
+      clientHeight - 2 * PICKER_MARGIN
+    )
   );
-  const top = Math.max(MARGIN, toolbarRect.top - 4 - height);
+  const top = Math.max(PICKER_MARGIN, toolbarRect.top - 4 - height);
   const origin = fixedOrigin(target);
   return { left: left - origin.left, top: top - origin.top, width, height };
 };
@@ -88,7 +78,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
   autoFocusSearch = true,
 }) => {
   const pickerRef = useRef<HTMLDivElement>(null);
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [placement, setPlacement] = useState<PickerPlacement | null>(null);
   const theme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   const customEmojiPicker = useCustomEmojiPicker();
 
@@ -97,7 +87,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
       setPlacement(null);
       return;
     }
-    const place = () => setPlacement(placementFor(anchor, portalTargetFor(anchor)));
+    const place = () => setPlacement(placementFor(anchor, pickerPortalTarget(anchor)));
     place();
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
@@ -165,6 +155,6 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
         height={placement.height}
       />
     </div>,
-    portalTargetFor(anchor)
+    pickerPortalTarget(anchor)
   );
 };
