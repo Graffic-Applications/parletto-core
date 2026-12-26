@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -558,9 +558,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_140000) do
     t.integer "message_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "thread_root_id"
+    t.boolean "also_in_channel", default: false, null: false
     t.index ["channel_id"], name: "index_scheduled_messages_on_channel_id"
     t.index ["message_id"], name: "index_scheduled_messages_on_message_id"
     t.index ["sent_at", "cancelled_at", "send_at"], name: "index_scheduled_messages_on_pending"
+    t.index ["thread_root_id"], name: "index_scheduled_messages_on_thread_root_id"
     t.index ["user_id", "sent_at", "cancelled_at", "send_at"], name: "index_scheduled_messages_on_user_pending"
   end
 
@@ -758,6 +761,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_140000) do
   add_foreign_key "saved_messages", "messages"
   add_foreign_key "saved_messages", "users"
   add_foreign_key "scheduled_messages", "channels"
+  add_foreign_key "scheduled_messages", "messages", column: "thread_root_id", on_delete: :cascade
   add_foreign_key "scheduled_messages", "messages", on_delete: :nullify
   add_foreign_key "scheduled_messages", "users"
   add_foreign_key "sessions", "users"

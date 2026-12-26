@@ -1271,16 +1271,19 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
     "organization_id": 1,
     "content": "<div>Daily status: all green</div>",
     "excerpt": "Daily status: all green",
-    "send_at": "2026-11-06T09:00:00Z"
+    "send_at": "2026-11-06T09:00:00Z",
+    "thread_root_id": null,
+    "also_in_channel": false
   }
 }
 ```
 
-- `GET /api/v1/channels/:channel_id/scheduled_messages` lists the bot's own pending ones in that channel, soonest first, as `{ "success": true, "scheduled_messages": [ … ] }`. Nobody else's are listed, and nobody else sees the bot's.
+- With a `thread_root_id` (a message in the channel; a reply's id stands for its thread) it is a reply in that thread, posted at `send_at` exactly as if the bot had [replied](#reply-in-a-thread) then. `"also_in_channel": true` also sends it to the channel. A deleted or system message is a `404` or `422`, as for a reply sent now. If the thread's first message is deleted before `send_at`, the reply is cancelled unsent.
+- `GET /api/v1/channels/:channel_id/scheduled_messages` lists the bot's own pending ones in that channel, not in a thread, soonest first, as `{ "success": true, "scheduled_messages": [ … ] }`. With `?thread_root_id=` it lists those in that thread instead. Nobody else's are listed, and nobody else sees the bot's.
 - `PATCH /api/v1/scheduled_messages/:id` with a new `content`, `send_at` or both edits one and answers with it in the same shape.
 - `DELETE /api/v1/scheduled_messages/:id` cancels one and answers `{ "success": true }`.
 - Scheduling, editing and cancelling are [writes](#rate-limits); the list is a read. Scheduling takes an [`Idempotency-Key`](#retries).
-- A `send_at` in the past, more than a year ahead or missing, or blank content, is a `422`. An archived channel is a `422`, and an announcement channel a `403`.
+- A `send_at` in the past, more than a year ahead or missing, or blank content, is a `422`. An archived channel is a `422`, and an announcement channel a `403`, unless it is a reply only in its thread.
 - A channel the bot isn't in, another organization's channel, and a scheduled message that isn't the bot's, has already posted or was cancelled are a `404`. If the bot leaves the channel or is revoked, its pending ones there are cancelled unsent.
 - `POST /api/v1/scheduled_messages/:id/send_now` posts one of the bot's own pending ones at once, exactly as if it were due now, and answers `{ "success": true, "message_id": 31 }` with the posted message's id. It is no longer pending, so it drops out of the list. It is a [write](#rate-limits) and takes no `Idempotency-Key`: once sent, sending it again is a `404`, so a retry never posts it twice. If the channel was archived since, or the bot can no longer post there, it is cancelled unsent and the answer is a `422` `{"success":false,"errors":["The message could not be sent."]}`.
 

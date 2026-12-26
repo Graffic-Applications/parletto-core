@@ -34,9 +34,9 @@ class OnlyOwnersCanPostTest < ActionDispatch::IntegrationTest
       params: { message: { content: "<div>Thanks!</div>", also_in_channel: also_in_channel } }, as: :json
   end
 
-  def schedule
+  def schedule(**thread)
     post "/api/v1/channels/#{@channel.id}/scheduled_messages",
-      params: { content: "<div>Later</div>", send_at: 1.hour.from_now.iso8601 }, as: :json
+      params: { content: "<div>Later</div>", send_at: 1.hour.from_now.iso8601, **thread }, as: :json
   end
 
   def forward
@@ -81,6 +81,23 @@ class OnlyOwnersCanPostTest < ActionDispatch::IntegrationTest
       schedule
     end
     assert_refused
+  end
+
+  test "a member schedules a thread reply, but not one also sent to the channel" do
+    log_in_as @member
+
+    assert_no_difference "ScheduledMessage.count" do
+      schedule(thread_root_id: @announcement.id, also_in_channel: true)
+    end
+    assert_refused
+
+    schedule(thread_root_id: @announcement.id)
+    assert_response :created
+    scheduled = ScheduledMessage.sole
+    travel 2.hours do
+      SendScheduledMessagesJob.perform_now(scheduled)
+    end
+    assert_equal @announcement, scheduled.reload.message.thread_root
   end
 
   test "a member can't forward a message into it" do
