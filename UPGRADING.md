@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.22` or `Parletto v0.1.22+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.23` or `Parletto v0.1.23+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. It is one anonymous request to the GitHub API with a 3-second timeout, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 - **Organization settings** shows server admins a "Parletto X is available" banner when a newer release is out, with links to these steps and the release notes (see [Update notice](docs/self-hosting.md#update-notice)). The server makes the same request at most once a day, never the browser. `PARLETTO_UPDATE_CHECK=0` turns this off too, and then Parletto never asks GitHub by itself.
 
@@ -604,5 +604,43 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Pull to refresh on a phone:** the channel list, Notifications, Threads and the home dashboard refetch in place when pulled down from the top.
 - **Faster channel load:** opening a channel shows its header and composer at once, and only the messages pane loads. The DM list (`GET /api/v1/channels/direct_messages`) gains each DM's `members` and `system_dm`, also additive.
 - **Tidier header:** star and pinned messages moved into the channel's ⋮ menu, and a short channel name on a computer shows in full instead of being cut off.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.22 → v0.1.23
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.22 needs no restore: v0.1.22 has the same schema, and DMs, group DMs and self-DMs brought over by the Slack import are ordinary DMs that it lists and opens. This also applies to an upgrade to `main` from v0.1.22. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.23 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.23
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **API change: `messages` on `GET /api/v1/channels/:id` is now opt-in.** The response no longer includes the channel's latest page of `messages` unless you ask for it with `?include=messages`. `channel` and `last_read_at` are unchanged. The web app never read `messages` there (it loads history from `GET /api/v1/channels/:id/messages`), and a bot's response never had it. A script or API client that reads `messages` from this endpoint must add the parameter:
+
+  ```
+  # Before (v0.1.22): the response is { channel, messages, last_read_at }
+  GET /api/v1/channels/42
+
+  # After (v0.1.23): the same request gives { channel, last_read_at } only;
+  # ask for the same page of messages as before with
+  GET /api/v1/channels/42?include=messages
+  ```
+
+  Without the parameter the `messages` key is absent, not an empty list.
+- **Slack import brings DMs and group DMs:** `bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export.zip]"` now also imports `dms.json` and `mpims.json` when the export has them. A DM goes onto the DM its people already have (or a new one), a DM someone had with themselves onto their own self-DM, and a group DM becomes a group DM. Nobody is notified and the DMs are marked read; running it again adds nothing twice. The summary gains `DMs and group DMs: N created, N already there`. See [docs/slack-import.md](docs/slack-import.md).
+- **Reduce motion:** Parletto follows the device's reduce-motion setting, and Settings → Appearance has a Motion choice ("Match device", the default, or "Reduce motion"). Pages, panels, sheets, the image viewer and toasts then appear in place instead of sliding. The choice is kept on each device, not on the account.
+- **Push delivery log line:** `WebPushJob` logs one info line per message with the ids of the native devices and browser subscriptions delivered to, failed (with the HTTP status) and removed as gone, and the recipients skipped as active. It has ids only, never content, tokens, endpoints or emails.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
