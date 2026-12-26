@@ -54,7 +54,10 @@ module Api
               new_reply_count: new_counts.fetch(root.id, 0),
               # The oldest reply the user hasn't seen, where the row opens
               # the thread; nil without new replies
-              first_new_reply_id: first_new[root.id]
+              first_new_reply_id: first_new[root.id],
+              # Whether the row offers "Reply…": archived channels and
+              # Parletto's DM refuse replies, as in the thread
+              replies_open: !root.channel.archived? && !root.channel.system_dm?
             }
           end,
           page: page,

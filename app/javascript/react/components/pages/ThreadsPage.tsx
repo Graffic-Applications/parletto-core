@@ -1,9 +1,11 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { AtSign, Hash, Lock, MessagesSquare } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useAuth } from "../../contexts/AuthContext";
 import { threadsService, ThreadSummary } from "../../lib/services/threads";
+import { messagesService } from "../../lib/services/messages";
 import { useThreadActivity } from "../../lib/hooks/useThreadsUnread";
 import { useRestoredScroll } from "../../lib/hooks/useRestoredScroll";
 import { messagePath } from "../../lib/utils/messageLinks";
@@ -11,6 +13,8 @@ import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { LoadingSpinner } from "../ui";
 import { PullToRefresh } from "../ui/PullToRefresh";
 import { refreshScreen } from "../layout/ForegroundRefresher";
+import { ThreadReplyForm } from "../messages/ThreadPanel/ThreadReplyForm";
+import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 
@@ -37,6 +41,63 @@ const ChannelIcon: React.FC<{ channel: ThreadSummary["channel"] }> = ({
 const newRepliesLabel = (count: number) =>
   `${count} new ${count === 1 ? "reply" : "replies"}`;
 
+const noReplies = () => {};
+
+/**
+ * A row's "Reply…": the thread's own reply composer (same draft, Enter to
+ * send), posting without leaving the list, as in Slack's Threads view. Only
+ * the row being replied to mounts an editor; the others show a field that
+ * opens it. On a phone the tap raises the keyboard right away, for the
+ * composer to take it over when it mounts (PCORE-749).
+ */
+const ThreadRowReply: React.FC<{
+  thread: ThreadSummary;
+  organizationId: number;
+  userId?: number;
+  open: boolean;
+  onOpen: () => void;
+  onSent: () => void;
+}> = ({ thread, organizationId, userId, open, onOpen, onSent }) => {
+  const formRef = useRef<HTMLFormElement>(null);
+  const repliesRef = useRef<HTMLDivElement>(null);
+
+  if (!open) {
+    return (
+      <div className="px-4 pb-3">
+        <button
+          type="button"
+          data-thread-row-reply
+          aria-label={`Reply to ${thread.root.user.name}'s thread in ${channelLabel(thread.channel)}`}
+          onClick={() => {
+            holdKeyboardForThreadReply(thread.id);
+            onOpen();
+          }}
+          className="w-full min-h-11 md:min-h-9 rounded-md border border-gray-300 bg-white px-3 text-left text-sm text-gray-500 hover:border-gray-400 cursor-text"
+        >
+          Reply…
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 pb-3" data-thread-row-composer>
+      <div className="rounded-md border border-gray-300 bg-white [&>div]:border-t-0">
+        <ThreadReplyForm
+          channelId={thread.channel.id}
+          rootMessageId={thread.id}
+          organizationId={organizationId}
+          userId={userId}
+          formRef={formRef}
+          repliesContainerRef={repliesRef}
+          onReplyAdded={onSent}
+          setReplies={noReplies}
+        />
+      </div>
+    </div>
+  );
+};
+
 /**
  * Threads: every thread the user started or replied to, in
  * channels and DMs they are still in, those with new replies first (marked
@@ -44,13 +105,18 @@ const newRepliesLabel = (count: number) =>
  * reply, or its newest; the thread panel marks it read, which clears
  * "N new replies" here and on the parent in the channel. The list is fetched
  * again on every thread reply or read from the cable. Back from a thread
- * lands on the same rows.
+ * lands on the same rows. "Reply…" under a row replies to the thread in
+ * place; the row then shows the reply and moves up, so it is scrolled into
+ * view.
  */
 export const ThreadsPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
   const organizationId = currentOrganization?.id;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  // The row whose "Reply…" is open, one at a time
+  const [replyingTo, setReplyingTo] = useState<number | null>(null);
 
   const {
     data,
@@ -81,6 +147,23 @@ export const ThreadsPage: React.FC = () => {
   const base = `/organizations/${organizationId}`;
   const listRef = useRef<HTMLDivElement>(null);
   useRestoredScroll(listRef, threads.length > 0);
+
+  // Replying reads the thread, as opening it does: no more "N new replies".
+  // The sent reply shows in the row once the list is fetched again, and the
+  // row moves up with it: keep it, and the composer, in view
+  const onReplySent = async (thread: ThreadSummary) => {
+    if (thread.new_reply_count > 0) {
+      await messagesService
+        .markRead(thread.channel.id, thread.id)
+        .catch(console.error);
+    }
+    await refetch();
+    requestAnimationFrame(() =>
+      listRef.current
+        ?.querySelector(`[data-thread-row="${thread.id}"]`)
+        ?.scrollIntoView?.({ block: "nearest" })
+    );
+  };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -175,6 +258,16 @@ export const ThreadsPage: React.FC = () => {
                       </div>
                     </div>
                   </Link>
+                  {thread.replies_open && (
+                    <ThreadRowReply
+                      thread={thread}
+                      organizationId={organizationId as number}
+                      userId={user?.id}
+                      open={replyingTo === thread.id}
+                      onOpen={() => setReplyingTo(thread.id)}
+                      onSent={() => void onReplySent(thread)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

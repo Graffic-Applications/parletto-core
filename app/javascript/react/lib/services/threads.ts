@@ -23,6 +23,8 @@ export interface ThreadSummary {
   new_reply_count: number;
   // The oldest of them, where the row opens the thread; null without any
   first_new_reply_id: number | null;
+  // Whether the row offers "Reply…": not in archived channels or Parletto's DM
+  replies_open: boolean;
 }
 
 export interface ThreadsPage {
