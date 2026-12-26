@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- In a thread, a "1 reply" / "N replies" line now sits between the parent message and the first reply, as in Slack, so you can see where the parent ends and how long the thread is. It's on the phone thread page and the desktop thread panel. The count leaves out deleted replies and includes older ones not loaded yet. It goes up as replies arrive and down when one is deleted, and the line is hidden when a thread has no replies. The "New replies" line still shows where it did. The thread API (`/api/v1/channels/:id/messages/:id/thread`) now returns `older_reply_count`, the replies before `oldest_id` that aren't deleted (0 when `has_more` is false). No migration. (PCORE-768)
+
 ### Fixed
 
 - Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)
@@ -19,7 +23,6 @@ More phone polish, as in Slack: link previews fit the message column, the top-ba
 ### Added
 
 - On a phone, the bell in the top bar is now Activity, as in Slack. It opens a new Activity page (`/organizations/:id/activity`). Pending invitations to other organizations, with Accept and Decline, sit on top only when there are any. Below them is one list, newest first, of mentions of you, replies in your threads (a thread once, at its newest reply from someone else, with "N new replies") and reactions to your messages. Tapping a row opens the message, or the thread at its first new reply. The bell's number is unread mentions in the organization's channels plus threads with unread replies plus pending invitations. Reactions aren't counted, because they have no read state. The page uses the existing Activity (`/api/v1/activity`) and Threads (`/api/v1/threads`) APIs. The desktop rail's bell still opens the notification inbox. No migration. (PCORE-757)
-- In a thread, a "1 reply" / "N replies" line now sits between the parent message and the first reply, as in Slack, so you can see where the parent ends and how long the thread is. It's on the phone thread page and the desktop thread panel. The count leaves out deleted replies and includes older ones not loaded yet. It goes up as replies arrive and down when one is deleted, and the line is hidden when a thread has no replies. The "New replies" line still shows where it did. The thread API (`/api/v1/channels/:id/messages/:id/thread`) now returns `older_reply_count`, the replies before `oldest_id` that aren't deleted (0 when `has_more` is false). No migration. (PCORE-768)
 
 ### Changed
 
