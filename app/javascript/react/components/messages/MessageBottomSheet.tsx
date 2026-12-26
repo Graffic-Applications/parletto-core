@@ -671,9 +671,10 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 {preview}
               </p>
             </div>
+            {/* 44px tap on a phone; the header's two lines are 44px tall */}
             <button
               onClick={closeSheet}
-              className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
+              className="p-3 -mr-3 text-gray-400 hover:text-gray-600 md:p-2 md:-mr-2"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
@@ -924,7 +925,8 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
           <h3 className="text-lg font-semibold text-gray-900">Choose emoji</h3>
           <button
             onClick={() => setPickerOpen(false)}
-            className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
+            // 44px tap on a phone; -my-2 keeps the header's height
+            className="p-3 -my-2 -mr-3 text-gray-400 hover:text-gray-600 md:p-2 md:my-0 md:-mr-2"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
