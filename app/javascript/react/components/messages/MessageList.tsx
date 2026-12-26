@@ -98,8 +98,8 @@ interface MessageListProps {
 
 export interface MessageListHandle {
   openThread: (messageId: number) => void;
-  // Opens the edit dialog for your newest loaded message you can edit;
-  // false when there is none
+  // Edits your newest loaded message you can edit (the edit dialog, or the
+  // composer on a phone); false when there is none
   editLastOwnMessage: () => boolean;
 }
 
