@@ -45,7 +45,7 @@ class ChannelAddBotsTest < ActionDispatch::IntegrationTest
     log_in_as @member
     entry = members_json(@public, addable: true).find { |member| member["id"] == @bot.user_id }
 
-    assert_equal({ "id" => @bot.user_id, "name" => "Ledger bot", "bot" => true, "guest" => false, "addable" => true }, entry)
+    assert_equal({ "id" => @bot.user_id, "name" => "Ledger bot", "bot" => true, "photo_url" => nil, "guest" => false, "addable" => true }, entry)
   end
 
   test "creating a channel with a bot among the members adds it" do

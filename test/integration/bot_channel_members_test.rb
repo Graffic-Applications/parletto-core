@@ -34,7 +34,7 @@ class BotChannelMembersTest < ActionDispatch::IntegrationTest
     assert_response :success
     members = response.parsed_body
     assert_equal [ "Gail Guest", "Members bot", "Mia Member", "Olive Owner" ], members.map { |m| m["name"] }
-    members.each { |m| assert_equal %w[bot guest id name], m.keys.sort }
+    members.each { |m| assert_equal %w[bot guest id name photo_url], m.keys.sort }
     me = members.find { |m| m["id"] == @bot.user_id }
     assert_equal true, me["bot"]
     assert_equal false, members.find { |m| m["id"] == @user.id }["bot"]
