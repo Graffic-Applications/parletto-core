@@ -23,6 +23,12 @@ const reopenWhenRestored = (event: PageTransitionEvent) => {
   if (event.persisted) consumer?.connection.reopen();
 };
 
+// A pull to refresh: a socket that is down may be waiting out a backoff of
+// up to half a minute, so try again now. One open or connecting is left be.
+export const reopenIfClosed = (): void => {
+  if (consumer && !consumer.connection.isActive()) consumer.connection.reopen();
+};
+
 export const getConsumer = (): Cable => {
   if (!consumer) {
     consumer = createConsumer();

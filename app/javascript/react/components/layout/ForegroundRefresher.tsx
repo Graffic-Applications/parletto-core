@@ -1,4 +1,5 @@
-import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryKey, useQueryClient } from "@tanstack/react-query";
+import { reopenIfClosed } from "../../lib/actioncable";
 import { useAuth } from "../../contexts/AuthContext";
 import { useRefreshOnForeground } from "../../lib/hooks/useRefreshOnForeground";
 import { INBOX_QUERY_KEY } from "../../lib/hooks/useInbox";
@@ -15,6 +16,24 @@ export const refreshPushedLists = (queryClient: QueryClient) => {
   queryClient.invalidateQueries({ queryKey: ["directMessages"] }, options);
   queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY }, options);
   invalidateMemberLists(queryClient, options);
+};
+
+/**
+ * A pull to refresh on a phone screen: what coming back to the app refetches,
+ * and the screen's own lists, and the cable reconnected now if it is down.
+ * Settles when the screen's own lists are back (or failed), for the spinner.
+ */
+export const refreshScreen = async (
+  queryClient: QueryClient,
+  queryKeys: QueryKey[] = []
+): Promise<void> => {
+  reopenIfClosed();
+  refreshPushedLists(queryClient);
+  await Promise.allSettled(
+    queryKeys.map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false })
+    )
+  );
 };
 
 /**

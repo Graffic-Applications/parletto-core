@@ -8,6 +8,7 @@ import {
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
+import { PullToRefresh } from "../ui/PullToRefresh";
 
 export interface SidebarNavItem {
   icon: React.ComponentType<{ className?: string }> | ReactNode;
@@ -67,6 +68,8 @@ export interface SidebarConfig {
   header?: ReactNode;
   sections?: SidebarSection[];
   footer?: ReactNode;
+  // Pulling the list down on a phone refetches it (PCORE-727)
+  onPullToRefresh?: () => unknown;
 }
 
 interface SidebarLayoutProps {
@@ -147,7 +150,11 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   const sidebar = (
     <aside className="w-full md:w-64 bg-white text-gray-700 flex flex-col shrink-0 border-r border-gray-200 h-full">
       {config.header && <div className="pt-4">{config.header}</div>}
-      <div className={`flex-1 flex flex-col overflow-y-auto pb-4 ${config.header ? "" : "pt-4"}`}>
+      <PullToRefresh
+        onRefresh={config.onPullToRefresh}
+        className={`flex-1 flex flex-col overflow-y-auto pb-4 ${config.header ? "" : "pt-4"}`}
+        contentClassName="flex-1 flex flex-col"
+      >
         <nav className="flex-1 flex flex-col" aria-label={config.navLabel}>
           {config.backButton && (
             <div className="px-4">
@@ -209,7 +216,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
             </div>
           )}
         </nav>
-      </div>
+      </PullToRefresh>
     </aside>
   );
 
