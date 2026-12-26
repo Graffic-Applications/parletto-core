@@ -30,12 +30,12 @@ import {
 } from "../../lib/hooks";
 import { useReadMarker } from "../../lib/hooks/useReadMarker";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
-import { PinnedMessagesDialog } from "../dialogs/PinnedMessagesDialog";
 import { ChannelBookmarkDialog } from "../dialogs/ChannelBookmarkDialog";
 import {
   ChannelDetailsDialog,
@@ -84,7 +84,10 @@ import {
   searchInConversationQuery,
 } from "../../lib/utils/messageSearchFilters";
 
-// Confirms the notification level picked in the header menu
+// Tailwind's md, where the layout turns from a phone's to a computer's
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+// Confirms the notification level picked in the channel details
 const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   all: "Notifying you of all messages",
   mentions: "Notifying you of mentions only",
@@ -129,7 +132,6 @@ const ChannelShowPageContent: React.FC = () => {
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
-  const [showPinnedDialog, setShowPinnedDialog] = useState(false);
   // The channel details, open on this tab
   const [detailsTab, setDetailsTab] = useState<ChannelDetailsTab | null>(
     null
@@ -337,7 +339,9 @@ const ChannelShowPageContent: React.FC = () => {
   // Parletto's welcome DM takes no messages or replies (the server
   // refuses them too)
   const systemDm = !!channel?.system_dm;
-  // Channels have a Canvas tab (?tab=canvas); DMs only their messages
+  // Channels have a Canvas tab (?tab=canvas); DMs only their messages.
+  // A computer shows the tabs in the header row, a phone under it.
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const hasCanvas = !!channel && channel.kind !== "direct_message";
   const view: ChannelView =
     hasCanvas && searchParams.get(CANVAS_TAB_PARAM) === "canvas"
@@ -612,24 +616,20 @@ const ChannelShowPageContent: React.FC = () => {
           )}
           <Header
             channel={channel}
-            {...channelActions}
-            onDelete={() => setShowChoiceDialog(true)}
-            onShowMembers={memberOnly(() => setShowMembersDialog(true))}
-            onAddPeople={canAddPeople ? openAddPeople : undefined}
-            onShowPinned={() => setShowPinnedDialog(true)}
+            onEditTopic={channelActions.onEditTopic}
             onShowDetails={() => setDetailsTab("about")}
-            // A computer's menu only: a phone has the header's Search
-            onSearchInChannel={() =>
-              openMessageSearch(searchInChannelQuery(channel.name))
-            }
             onSearch={() =>
               setSearchOverlayQuery(searchInConversationQuery(channel))
             }
-            pinnedCount={channelPins?.pins.length ?? 0}
-            canDelete={canDelete}
             onBack={() => {
               navigate(organizationId ? `/organizations/${organizationId}` : "/");
             }}
+            tabs={
+              hasCanvas &&
+              isDesktop && (
+                <ChannelViewTabs view={view} onChange={showView} inHeader />
+              )
+            }
           />
           <ChannelDetailsDialog
             channel={channel}
@@ -640,9 +640,18 @@ const ChannelShowPageContent: React.FC = () => {
             {...channelActions}
             onDelete={canDelete ? () => setShowChoiceDialog(true) : undefined}
             onAddPeople={canAddPeople ? openAddPeople : undefined}
+            // A computer's only: a phone has the header's Search
+            onSearchInChannel={
+              channel.kind === "direct_message"
+                ? undefined
+                : () => openMessageSearch(searchInChannelQuery(channel.name))
+            }
             canRemoveMembers={!!channel.can_remove_members}
           />
-          {hasCanvas && <ChannelViewTabs view={view} onChange={showView} />}
+          {/* A phone's tabs get a row of their own under the header */}
+          {hasCanvas && !isDesktop && (
+            <ChannelViewTabs view={view} onChange={showView} />
+          )}
           <ChannelBookmarksBar
             channelId={channelId}
             readOnly={channel.archived || previewing}
@@ -663,10 +672,6 @@ const ChannelShowPageContent: React.FC = () => {
               });
               toast.success(editing ? "Bookmark updated" : "Bookmark added");
             }}
-          />
-          <PinnedMessagesDialog
-            isOpen={showPinnedDialog}
-            onClose={() => setShowPinnedDialog(false)}
           />
           <ChannelMembersDialog
             isOpen={showMembersDialog}

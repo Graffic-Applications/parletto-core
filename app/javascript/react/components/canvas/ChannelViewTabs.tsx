@@ -18,15 +18,19 @@ export const channelViewTabId = (view: ChannelView) =>
 interface ChannelViewTabsProps {
   view: ChannelView;
   onChange: (view: ChannelView) => void;
+  // A computer's: at the right of the header row, where Slack has them,
+  // underlined on the header's own border; a phone's are a row under it
+  inHeader?: boolean;
 }
 
 /**
- * Messages | Canvas under the channel header. Tabs in the WAI-ARIA way:
- * one tab stop, the arrow keys, Home and End move between them.
+ * Messages | Canvas. Tabs in the WAI-ARIA way: one tab stop, the arrow
+ * keys, Home and End move between them.
  */
 export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({
   view,
   onChange,
+  inHeader = false,
 }) => {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -52,7 +56,12 @@ export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({
     <div
       role="tablist"
       aria-label="Channel views"
-      className="flex items-center gap-1 px-2 md:px-4 border-b border-gray-200 bg-white shrink-0"
+      className={
+        inHeader
+          ? // Through the header's padding to its bottom border
+            "flex items-stretch gap-1 self-stretch -my-4 shrink-0"
+          : "flex items-center gap-1 px-2 md:px-4 border-b border-gray-200 bg-white shrink-0"
+      }
     >
       {TABS.map(({ view: tabView, label, Icon }, index) => {
         const selected = view === tabView;
@@ -70,7 +79,9 @@ export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tabView)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`flex items-center gap-1.5 px-3 min-h-11 md:min-h-9 text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t ${
+            className={`flex items-center gap-1.5 px-3 ${
+              inHeader ? "" : "min-h-11 md:min-h-9"
+            } text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t ${
               selected
                 ? "border-parletto-plum text-parletto-plum font-medium"
                 : "border-transparent text-gray-600 hover:text-gray-900"

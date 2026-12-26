@@ -15,6 +15,7 @@ import {
   LogOut,
   Megaphone,
   Pencil,
+  Search,
   Star,
   Trash2,
 } from "lucide-react";
@@ -73,6 +74,9 @@ interface ChannelDetailsDialogProps {
   onLeave?: () => void;
   onDelete?: () => void;
   onAddPeople?: () => void;
+  // Opens the sidebar message search with in:<channel> filled in; a
+  // computer's only, as a phone has the header's Search
+  onSearchInChannel?: () => void;
   canRemoveMembers?: boolean;
 }
 
@@ -289,6 +293,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onLeave,
   onDelete,
   onAddPeople,
+  onSearchInChannel,
   canRemoveMembers = false,
 }) => {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -429,6 +434,16 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
               aria-hidden="true"
             />
             {isStarred ? "Starred" : "Star"}
+          </button>
+        )}
+        {onSearchInChannel && (
+          <button
+            type="button"
+            onClick={closeThen(onSearchInChannel)}
+            className={`${actionClass} max-md:hidden`}
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+            Search in this channel
           </button>
         )}
         {!isDM && onRename && (
