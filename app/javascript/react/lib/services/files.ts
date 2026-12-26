@@ -9,6 +9,8 @@ export interface SharedFile {
   content_type: string | null;
   byte_size: number;
   url: string | null;
+  // The app's own link (/uploads/...), for a download, share or copied link
+  download_url: string;
   // When its message was sent
   shared_at: string;
   message_id: number;

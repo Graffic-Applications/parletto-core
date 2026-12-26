@@ -44,6 +44,7 @@ const file = (id: number, overrides = {}) => ({
   content_type: "application/pdf",
   byte_size: 2048,
   url: `/uploads/organizations/7/files/${id}`,
+  download_url: `/uploads/organizations/7/files/${id}`,
   shared_at: new Date().toISOString(),
   message_id: 100 + id,
   thread_root_id: null,

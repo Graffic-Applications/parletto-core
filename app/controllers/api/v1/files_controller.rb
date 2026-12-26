@@ -58,6 +58,10 @@ module Api
           content_type: blob.content_type,
           byte_size: blob.byte_size,
           url: PresignedUrlService.url_for_blob(blob),
+          # The app's own link, which redirects to a signed storage URL: what
+          # a download, a share or a copied link uses (the assets CDN needs a
+          # cookie only the app's web view has)
+          download_url: PresignedUrlService.generate_app_url(key: blob.key),
           shared_at: message.created_at.iso8601,
           message_id: message.id,
           thread_root_id: message.thread_root_id,
