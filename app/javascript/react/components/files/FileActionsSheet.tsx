@@ -9,6 +9,7 @@ import {
   fetchShareableFile,
   shareFile,
 } from "../../lib/utils/shareFile";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { BACKDROP_CLICK_GUARD_MS } from "../messages/MessageBottomSheet";
 
@@ -38,9 +39,7 @@ export async function shareOrDownload(file: SharedFile, prepared?: File | null) 
 // The file's own link, which opens it for anyone who can see its channel
 export async function copyFileLink(file: SharedFile) {
   try {
-    await navigator.clipboard.writeText(
-      new URL(file.download_url, window.location.origin).toString()
-    );
+    await copyToClipboard(new URL(file.download_url, window.location.origin).toString());
     toast.success("Link copied");
   } catch {
     toast.error("Couldn't copy the link");

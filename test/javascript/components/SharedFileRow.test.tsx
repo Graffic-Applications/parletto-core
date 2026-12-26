@@ -223,6 +223,32 @@ describe("SharedFileRow", () => {
     );
   });
 
+  it("copies the link where the clipboard API is denied, as in Android's web view", async () => {
+    const writeText = jest.fn().mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+    Object.assign(navigator, { clipboard: { writeText } });
+    let copied: string | null = null;
+    const execCommand = jest.fn(() => {
+      copied = (document.querySelector("textarea") as HTMLTextAreaElement).value;
+      return true;
+    });
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    const { toast } = jest.requireMock("sonner");
+    toast.success.mockClear();
+    try {
+      await render(file());
+      await longPress(row());
+      await act(async () => button("Copy link", sheet()!)!.click());
+      await settle();
+
+      expect(execCommand).toHaveBeenCalledWith("copy");
+      expect(copied).toBe(`${window.location.origin}/uploads/organizations/7/files/abc`);
+      expect(toast.success).toHaveBeenCalledWith("Link copied");
+      expect(document.querySelector("textarea")).toBeNull();
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+  });
+
   it("offers Download in the sheet where the browser can't share files", async () => {
     await render(file());
     await longPress(row());
