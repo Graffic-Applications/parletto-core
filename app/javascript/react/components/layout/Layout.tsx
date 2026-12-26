@@ -17,6 +17,7 @@ import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
+import { useActivitySectionCollapsed } from "../../lib/hooks/useActivitySectionCollapsed";
 import { SidebarMenuButton } from "./SidebarRowMenu";
 import { ChannelActionsSheet } from "./ChannelActionsSheet";
 import {
@@ -161,6 +162,11 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // Threads the user is in with replies they haven't seen, and how many of
   // those replies mention them
   const threadsUnread = useThreadsUnread(currentOrganization?.id);
+  // Activity folds like a custom section, remembered on this device
+  const activitySection = useActivitySectionCollapsed(
+    user?.id,
+    currentOrganization?.id
+  );
   // Everyone in the organization
   const peoplePath = `/organizations/${organizationId ?? currentOrganization?.id}/people`;
   // Files shared in the user's channels and DMs
@@ -462,6 +468,13 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     sections: [
       {
         title: "Activity",
+        collapsed: activitySection.collapsed,
+        onToggleCollapsed: activitySection.toggle,
+        // Mentions in channels and in thread replies; bold for any unread
+        // message or thread with new replies
+        collapsedBadge: organizationMentions + threadsUnread.mentions,
+        collapsedBadgeLabel: { one: "mention", other: "mentions" },
+        collapsedUnread: organizationUnread > 0 || threadsUnread.threads > 0,
         items: [
           // On phones the org root shows only this sidebar, so Home opens the
           // dashboard. Desktop already shows it beside the sidebar.

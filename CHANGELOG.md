@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Phone: long-press a channel or DM in the sidebar list for a sheet of its actions, as in Slack: Mark as read (when it has unreads), Star or Unstar, Mute or Unmute, Notifications (All messages / Only mentions / Nothing), Move to section, and Leave channel (not for DMs). A tap still opens the conversation, and neither a scroll nor a pull to refresh opens the sheet. Desktop right-click keeps its menu. No migration. (PCORE-787)
+- Sidebar: the Activity section collapses and expands from its header, like your own sections, on the computer and on phones. While collapsed, the header shows your mentions as a number and goes bold for unread messages or threads with new replies. It stays as you left it when you reload, per person and organization on that device. No migration. (PCORE-797)
 
 ### Fixed
 
