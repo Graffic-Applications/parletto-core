@@ -426,7 +426,7 @@ export const UserSettingsForm: React.FC = () => {
                 name="user[time_zone]"
                 value={timeZone}
                 onChange={(e) => setTimeZone(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                className="w-full pl-4 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
               >
                 {timeZoneOptions(timeZone).map((zone) => (
                   <option key={zone} value={zone}>

@@ -129,7 +129,7 @@ export const InviteLinksSection: React.FC = () => {
               id="invite-link-expiry"
               value={expiresIn}
               onChange={(e) => setExpiresIn(e.target.value as JoinLinkExpiry)}
-              className="h-10 w-full sm:w-auto px-3 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+              className="h-10 w-full sm:w-auto pl-3 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
             >
               {EXPIRY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>

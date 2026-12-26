@@ -225,7 +225,7 @@ export const NotificationScheduleSection: React.FC = () => {
               id="notification_schedule_mode"
               value={mode}
               onChange={(e) => changeMode(e.target.value as ScheduleMode)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+              className="border border-gray-300 rounded-md pl-2 py-1.5 text-sm bg-white"
             >
               <option value="every_day">Every day</option>
               <option value="weekdays">Weekdays</option>

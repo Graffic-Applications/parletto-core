@@ -11,6 +11,10 @@ import { formatLocaleDateTime, formatTime } from "../../lib/utils/timeFormat";
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
+// Selects keep the right padding for their chevron (application.css)
+const selectClassName =
+  "w-full pl-4 py-2 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
+
 export const STATUS_TEXT_MAX = 100;
 
 export type StatusExpiry =
@@ -318,7 +322,7 @@ export const CustomStatusSection: React.FC = () => {
             id="status_expiry"
             value={expiry}
             onChange={(e) => setExpiry(e.target.value as StatusExpiry)}
-            className={inputClassName}
+            className={selectClassName}
           >
             {STATUS_EXPIRY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>

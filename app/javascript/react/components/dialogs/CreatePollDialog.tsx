@@ -148,7 +148,7 @@ export const CreatePollDialog: React.FC<CreatePollDialogProps> = ({
               onChange={(e) =>
                 setDurationMinutes(e.target.value === "" ? null : Number(e.target.value))
               }
-              className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-base md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum focus-visible:ring-offset-2"
+              className="h-10 w-full rounded-md border border-gray-300 bg-white pl-3 text-base md:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum focus-visible:ring-offset-2"
             >
               {POLL_DURATIONS.map(({ label, minutes }) => (
                 <option key={label} value={minutes ?? ""}>
