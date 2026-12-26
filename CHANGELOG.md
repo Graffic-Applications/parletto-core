@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - On a phone, "Reply in thread" in a message's long-press sheet opens the thread ready to type, as in Slack: the reply composer has the caret and the keyboard is up, with no second tap. Opening a thread to read it ("N replies", a notification, a link) still leaves the keyboard down. No migration. (PCORE-746)
+- A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone on a phone before a two-sentence reason could be read. The composer shows it above the toolbar when a file is refused; the members page under the invite form, or under the expired invitation whose Resend was refused; the invite links form under the form; and the join link and invitation pages above the Join button. It reads the server's reason exactly, has a Dismiss button, and wraps at phone widths. Only a `403` with code `upload_policy` or `membership_policy` is shown this way; every other error is unchanged. No migration. (PCORE-722)
 
 ### Fixed
 

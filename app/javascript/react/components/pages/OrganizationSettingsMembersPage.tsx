@@ -18,6 +18,8 @@ import { formatFullDate, formatLongDateTime } from "../../lib/utils/dateFormatti
 import { InviteLinksSection } from "../forms/InviteLinksSection";
 import { GuestBadge } from "../ui/GuestBadge";
 import { TwoFactorBadge, WITHOUT_TWO_FACTOR_FILTER } from "../ui/TwoFactorBadge";
+import { PolicyNotice } from "../ui/PolicyNotice";
+import { policyDenial } from "../../lib/utils/policyDenial";
 
 // One string so it can be found in the built bundle
 const WITHOUT_TWO_FACTOR_LABEL = "Without two-factor sign-in";
@@ -74,6 +76,13 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   const [invitationNotice, setInvitationNotice] = useState<string | null>(
     null
   );
+  // A host membership policy's reason for refusing an invitation, next to
+  // the invite form or the expired invitation's Resend button, until
+  // dismissed
+  const [policyNotice, setPolicyNotice] = useState<{
+    reason: string;
+    invitationId?: number;
+  } | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState<number | null>(null);
   const [rescindDialogOpen, setRescindDialogOpen] = useState(false);
   const [invitationToRescind, setInvitationToRescind] = useState<{
@@ -155,6 +164,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
     e.preventDefault();
     setErrors([]);
     setInvitationNotice(null);
+    setPolicyNotice(null);
     if (inviteRole === "guest" && inviteChannelIds.length === 0) {
       setErrors(["Choose at least one channel for a guest"]);
       return;
@@ -179,6 +189,11 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       setInviteChannelIds([]);
       await fetchMembers();
     } catch (err: unknown) {
+      const reason = policyDenial(err);
+      if (reason) {
+        setPolicyNotice({ reason });
+        return;
+      }
       const maybeErr = err as { errors?: unknown; message?: string };
       const errorMessage = maybeErr.errors
         ? Array.isArray(maybeErr.errors)
@@ -272,6 +287,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   };
 
   const handleResendInvitation = async (invitationId: number) => {
+    setPolicyNotice(null);
     try {
       const orgId = organizationId
         ? parseInt(organizationId)
@@ -285,6 +301,11 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
       showInvitationResult(response);
       await fetchMembers();
     } catch (err: unknown) {
+      const reason = policyDenial(err);
+      if (reason) {
+        setPolicyNotice({ reason, invitationId });
+        return;
+      }
       const maybeErr = err as { errors?: unknown; message?: string };
       const errorMessage = maybeErr.errors
         ? Array.isArray(maybeErr.errors)
@@ -524,6 +545,14 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                 </fieldset>
               )}
             </form>
+
+            {policyNotice && policyNotice.invitationId === undefined && (
+              <PolicyNotice
+                reason={policyNotice.reason}
+                onDismiss={() => setPolicyNotice(null)}
+                className="mt-4"
+              />
+            )}
 
             {invitationNotice && (
               <div
@@ -834,53 +863,59 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
 
             <div className="divide-y divide-gray-200">
               {expiredInvitations.map((invitation) => (
-                <div
-                  key={invitation.id}
-                  className="px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-center min-w-0">
-                    <div className="shrink-0 w-10 h-10 bg-error/10 rounded-full flex items-center justify-center">
-                      <svg
-                        className="w-5 h-5 text-error"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"
-                        ></path>
-                      </svg>
+                <div key={invitation.id} className="px-6 py-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center min-w-0">
+                      <div className="shrink-0 w-10 h-10 bg-error/10 rounded-full flex items-center justify-center">
+                        <svg
+                          className="w-5 h-5 text-error"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"
+                          ></path>
+                        </svg>
+                      </div>
+                      <div className="ml-4 min-w-0">
+                        <h4 className="text-sm font-medium text-gray-900 truncate">
+                          {invitation.email}
+                        </h4>
+                        <p className="text-sm text-gray-500">
+                          Invited by {invitation.invited_by_name}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {invitationDateLine(invitation)}
+                        </p>
+                      </div>
                     </div>
-                    <div className="ml-4 min-w-0">
-                      <h4 className="text-sm font-medium text-gray-900 truncate">
-                        {invitation.email}
-                      </h4>
-                      <p className="text-sm text-gray-500">
-                        Invited by {invitation.invited_by_name}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {invitationDateLine(invitation)}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center space-x-3 pl-14 sm:pl-0">
-                    <span className="px-3 py-1 text-xs font-medium bg-error/10 text-error rounded-full">
-                      Expired
-                    </span>
-                    <span className="text-xs text-gray-400">
-                      Expired {formatFullDate(invitation.expires_at)}
-                    </span>
-                    <button
-                      onClick={() => handleResendInvitation(invitation.id)}
-                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
-                    >
-                      Resend
-                    </button>
+                    <div className="flex shrink-0 items-center space-x-3 pl-14 sm:pl-0">
+                      <span className="px-3 py-1 text-xs font-medium bg-error/10 text-error rounded-full">
+                        Expired
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        Expired {formatFullDate(invitation.expires_at)}
+                      </span>
+                      <button
+                        onClick={() => handleResendInvitation(invitation.id)}
+                        className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-xs font-medium py-1.5 px-4 rounded-md transition-colors"
+                      >
+                        Resend
+                      </button>
+                    </div>
                   </div>
+                  {policyNotice?.invitationId === invitation.id && (
+                    <PolicyNotice
+                      reason={policyNotice.reason}
+                      onDismiss={() => setPolicyNotice(null)}
+                      className="mt-3"
+                    />
+                  )}
                 </div>
               ))}
             </div>

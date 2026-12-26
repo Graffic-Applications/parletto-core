@@ -133,4 +133,22 @@ describe("invitation page", () => {
 
     expect(container.textContent).toContain("This invitation is no longer valid");
   });
+
+  it("a seat policy's refusal stays above the Join button, dismissible", async () => {
+    const reason = "This organization has no free seats. The owner can add seats on parletto.com.";
+    service.show.mockResolvedValue({ success: true, valid: true, already_member: false, logged_in: true, email_matches: true, organization });
+    service.accept.mockRejectedValue(new ApiError(reason, 403, { success: false, error: reason, errors: [reason], code: "membership_policy" }));
+    await render();
+
+    await act(async () => buttonNamed("Join Acme")!.click());
+
+    const notice = container.querySelector("[data-policy-notice]")!;
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(notice.textContent).toBe(reason);
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(buttonNamed("Join Acme")!.disabled).toBe(false);
+
+    act(() => (notice.querySelector("button[aria-label=Dismiss]") as HTMLButtonElement).click());
+    expect(container.querySelector("[data-policy-notice]")).toBeNull();
+  });
 });

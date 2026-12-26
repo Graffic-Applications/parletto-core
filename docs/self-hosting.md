@@ -85,7 +85,7 @@ end
 
 `can_upload?` is asked before a file is stored: message attachments and images, voice clips, "Share to Parletto" (also from the Android app), a bot's files and Active Storage's direct upload (`POST /rails/active_storage/direct_uploads`, which needs a signed-in member and is asked with the size and type the client declares). The composer says which kind a file is, so don't rely on it alone. Profile photos, organization icons and custom emoji are not asked about. The Slack import doesn't bring files over, so `:slack_import` isn't asked yet. `organization.stored_bytes` is the total size of the organization's uploaded files; it is one query that sums them each time, so cache it if you ask on every upload.
 
-A refusal shows its reason to the person as an ordinary error, in the browser and the apps. The API answers `403` with `{"success": false, "error": "<reason>", "errors": ["<reason>"], "code": "membership_policy"}` (or `"upload_policy"`), and a bot gets its usual `{"success": false, "errors": ["<reason>"]}`. An import stops at the first person refused, keeping the people added before.
+A refusal shows its reason to the person, exactly as the policy gave it, in the browser and the apps: next to the control that was refused (the composer, the invite form, an expired invitation's Resend, the invite links form, the join and invitation pages), where it stays until dismissed rather than in a toast. The API answers `403` with `{"success": false, "error": "<reason>", "errors": ["<reason>"], "code": "membership_policy"}` (or `"upload_policy"`), and a bot gets its usual `{"success": false, "errors": ["<reason>"]}`. An import stops at the first person refused, keeping the people added before.
 
 ## Add links to organization settings
 

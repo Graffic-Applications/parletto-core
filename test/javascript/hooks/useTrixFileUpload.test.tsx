@@ -68,9 +68,16 @@ function fakeAttachment(
 
 function Composer({ scope = "message_content_1" }: { scope?: string }) {
   const editorRef = useRef<TrixEditorElement | null>(null);
-  useTrixFileUpload({ editorRef, uploadUrl: "/organizations/1/files", deleteUrl: DELETE_URL, scope });
+  const { policyNotice, dismissPolicyNotice } = useTrixFileUpload({ editorRef, uploadUrl: "/organizations/1/files", deleteUrl: DELETE_URL, scope });
   return (
-    <trix-editor ref={editorRef as unknown as React.Ref<HTMLElement>} />
+    <>
+      {policyNotice && (
+        <p data-policy-notice onClick={dismissPolicyNotice}>
+          {policyNotice}
+        </p>
+      )}
+      <trix-editor ref={editorRef as unknown as React.Ref<HTMLElement>} />
+    </>
   );
 }
 
@@ -276,7 +283,9 @@ describe("useTrixFileUpload removal of pending uploads", () => {
       expect(FakeXHR.last!.body!.get("kind")).toBe("voice_clip");
     });
 
-    it("shows the policy's reason when it refuses the upload", () => {
+    const notice = () => container.querySelector("[data-policy-notice]");
+
+    it("keeps the policy's reason next to the composer, not in a toast", () => {
       const attachment = fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" }));
       fire("trix-attachment-add", attachment);
       const reason = "Uploading files needs a paid plan.";
@@ -285,7 +294,32 @@ describe("useTrixFileUpload removal of pending uploads", () => {
       });
 
       expect(attachment.remove).toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalledWith(reason);
+      expect(notice()!.textContent).toBe(reason);
+      expect(toast.error).not.toHaveBeenCalled();
+
+      act(() => (notice() as HTMLElement).click());
+      expect(notice()).toBeNull();
+    });
+
+    it("clears the reason when the composer switches conversation", () => {
+      fire("trix-attachment-add", fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" })));
+      act(() => {
+        FakeXHR.last!.respond(403, { error: "No uploads", code: "upload_policy" });
+      });
+      expect(notice()).not.toBeNull();
+
+      act(() => root.render(<Composer scope="message_content_2" />));
+      expect(notice()).toBeNull();
+    });
+
+    it("toasts a refusal that isn't a policy's", () => {
+      fire("trix-attachment-add", fakeAttachment({}, new File(["png"], "a.png", { type: "image/png" })));
+      act(() => {
+        FakeXHR.last!.respond(403, { success: false, errors: ["Not allowed"] });
+      });
+
+      expect(toast.error).toHaveBeenCalledWith("Not allowed");
+      expect(notice()).toBeNull();
     });
   });
 

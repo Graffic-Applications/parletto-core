@@ -18,6 +18,7 @@ import {
   mentionOptionId,
 } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
+import { PolicyNotice } from "../ui/PolicyNotice";
 import { AttachMenu, prefersAttachMenu } from "./AttachMenu";
 import { VoiceRecordButton, VoiceRecordingBar } from "./VoiceRecorder";
 import { useVoiceRecorder } from "../../lib/hooks/useVoiceRecorder";
@@ -494,6 +495,14 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       className="relative rounded-sm overflow-hidden"
       data-uploading={hasPendingUploads || undefined}
     >
+      {/* Above the toolbar's attach button, which the policy refused */}
+      {uploadState.policyNotice && (
+        <PolicyNotice
+          reason={uploadState.policyNotice}
+          onDismiss={uploadState.dismissPolicyNotice}
+          className="m-2"
+        />
+      )}
       <input type="hidden" name={inputName} id={inputId} />
       <trix-editor
         input={inputId}
