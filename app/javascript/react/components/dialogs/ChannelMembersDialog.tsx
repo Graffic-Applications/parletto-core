@@ -161,7 +161,7 @@ export const ChannelMembersList: React.FC<
       )}
 
       {onAddPeople && (
-        <Button variant="outline" onClick={onAddPeople} className="w-full">
+        <Button variant="outline" onClick={onAddPeople} className="w-full max-md:h-11">
           <UserPlus className="w-4 h-4 mr-2" />
           Add people
         </Button>
@@ -176,7 +176,7 @@ export const ChannelMembersList: React.FC<
           autoFocus={!mobile && !embedded}
           placeholder="Find members"
           aria-label="Find members"
-          className="w-full rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none"
+          className="w-full min-h-11 md:min-h-0 rounded-md border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-parletto-plum focus:bg-white focus:outline-none"
         />
       </div>
 
