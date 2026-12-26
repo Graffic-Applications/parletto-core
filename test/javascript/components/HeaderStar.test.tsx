@@ -1,5 +1,6 @@
 /**
- * The star toggle in the channel header.
+ * The Star / Unstar item in the channel header's three-dot menu: the header
+ * itself has no star icon (PCORE-733).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -35,20 +36,36 @@ afterEach(() => {
 });
 
 const star = () => container.querySelector<HTMLButtonElement>('[data-testid="channel-star"]');
+const openMenu = () =>
+  act(() =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Channel actions"]')!.click()
+  );
 
 describe("channel header star", () => {
+  it("is in the three-dot menu, not on the header", () => {
+    act(() => root.render(<Header channel={channel()} onToggleStar={jest.fn()} />));
+
+    expect(star()).toBeNull();
+    openMenu();
+    expect(star()).not.toBeNull();
+  });
+
   it("stars an unstarred channel and unstars a starred one", () => {
     const onToggleStar = jest.fn();
     act(() => root.render(<Header channel={channel()} onToggleStar={onToggleStar} />));
+    openMenu();
 
-    expect(star()?.getAttribute("aria-label")).toBe("Star channel");
+    expect(star()?.textContent).toBe("Star channel");
     expect(star()?.getAttribute("aria-pressed")).toBe("false");
     act(() => star()!.click());
     expect(onToggleStar).toHaveBeenCalledTimes(1);
+    // Picking it closes the menu
+    expect(star()).toBeNull();
 
     act(() => root.render(<Header channel={channel()} onToggleStar={onToggleStar} isStarred />));
+    openMenu();
 
-    expect(star()?.getAttribute("aria-label")).toBe("Unstar channel");
+    expect(star()?.textContent).toBe("Unstar channel");
     expect(star()?.getAttribute("aria-pressed")).toBe("true");
     expect(star()?.querySelector("svg")?.getAttribute("class")).toContain("fill-current");
   });
@@ -59,12 +76,14 @@ describe("channel header star", () => {
         <Header channel={channel({ kind: "direct_message" })} onToggleStar={jest.fn()} />
       )
     );
+    openMenu();
 
-    expect(star()?.getAttribute("aria-label")).toBe("Star direct message");
+    expect(star()?.textContent).toBe("Star direct message");
   });
 
   it("is not shown without onToggleStar", () => {
     act(() => root.render(<Header channel={channel()} />));
+    openMenu();
 
     expect(star()).toBeNull();
   });

@@ -373,11 +373,12 @@ describe("Header with channel details", () => {
 
   const classOf = (selector: string) => container.querySelector(selector)!.className;
 
-  it("hides the topic, Star, Pinned and the menu on a phone: they're in the details", () => {
+  it("hides the topic and the menu (Star, Pinned) on a phone: they're in the details", () => {
     render(() => {});
     expect(classOf('[data-testid="channel-topic"]')).toContain("max-md:hidden");
-    expect(classOf('[data-testid="channel-star"]')).toContain("max-md:hidden");
-    expect(classOf('button[aria-label^="Pinned messages"]')).toContain("max-md:hidden");
+    // No star or pin icons on the header: they're menu items (PCORE-733)
+    expect(container.querySelector('[data-testid="channel-star"]')).toBeNull();
+    expect(container.querySelector('button[aria-label^="Pinned messages"]')).toBeNull();
     expect(
       container.querySelector('button[aria-label="Channel actions"]')!.closest(".max-md\\:hidden")
     ).not.toBeNull();
@@ -389,6 +390,8 @@ describe("Header with channel details", () => {
     render(undefined);
     expect(container.querySelector("button[data-channel-details]")).toBeNull();
     expect(container.querySelector("h2")!.textContent).toBe("design");
-    expect(classOf('[data-testid="channel-star"]')).not.toContain("max-md:hidden");
+    expect(
+      container.querySelector('button[aria-label="Channel actions"]')!.closest(".max-md\\:hidden")
+    ).toBeNull();
   });
 });

@@ -42,13 +42,11 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   end
 
   def assert_header_controls_clickable
-    assert_topmost "button[aria-label^='Pinned messages']"
     assert_topmost "button[aria-label='Channel actions']"
 
+    # Pinned messages is in the menu (PCORE-733)
     find("button[aria-label='Channel actions']").click
     assert_button "Members"
-    send_keys :escape
-
     find("button[aria-label='Pinned messages (1)']").click
     within("[aria-label='Pinned messages']") { assert_text "Thread root text" }
   end
