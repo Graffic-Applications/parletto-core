@@ -54,6 +54,28 @@ class ThreadReplyEditDeleteLiveSystemTest < ApplicationSystemTestCase
     assert_thread_shows_edit_and_delete
   end
 
+  # As in Slack, "N replies" under the root, following replies as they come
+  # and go (PCORE-768)
+  test "the replies line under the root counts a new reply and a deleted one live" do
+    open_thread
+    count_line = "[data-thread-root] + [role='separator'][data-reply-count-divider]"
+    within("[aria-label='Thread']") { assert_selector count_line, text: "3 replies" }
+
+    reply = Message.new(content: "<div>Ship it</div>")
+    ThreadReplyService.create(message: reply, user: @author, channel: @channel,
+      root_message: @root, organization: @organization)
+    within("[aria-label='Thread']") do
+      assert_selector "[data-message-id='#{reply.id}']", text: "Ship it", wait: 15
+      assert_selector count_line, text: "4 replies"
+    end
+
+    MessageDeletionService.delete(message: @replies[1], user: @author, organization: @organization)
+    within("[aria-label='Thread']") do
+      assert_selector "[data-message-id='#{@replies[1].id}']", text: "This message was deleted", wait: 15
+      assert_selector count_line, text: "3 replies"
+    end
+  end
+
   test "an edit and a delete made while disconnected show in the thread after reconnecting" do
     open_thread
     NotificationBroadcaster.stub(:deliver, nil) do

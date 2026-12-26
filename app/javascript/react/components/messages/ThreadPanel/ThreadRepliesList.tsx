@@ -1,7 +1,7 @@
 import React, { Fragment, RefObject } from "react";
 import { Message } from "../../../types";
 import { Message as MessageComponent } from "../Message";
-import { UnreadDividerLine } from "../UnreadDividerLine";
+import { ReplyCountDividerLine, UnreadDividerLine } from "../UnreadDividerLine";
 import { messagesService } from "../../../lib/services/messages";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { handleApiError } from "../../../lib/utils/errorHandling";
@@ -25,6 +25,8 @@ interface ThreadRepliesListProps {
   // Shown as a "Load older replies" button while older replies remain
   onLoadOlder?: () => void;
   loadingOlder?: boolean;
+  // Replies not deleted before the loaded ones, counted in "N replies"
+  olderReplyCount?: number;
   // The "New replies" divider goes before this reply; none when null
   firstNewReplyId?: number | null;
 }
@@ -42,6 +44,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   deleteReply,
   onLoadOlder,
   loadingOlder = false,
+  olderReplyCount = 0,
   firstNewReplyId = null,
 }) => {
   // Opening another thread into the panel swaps the whole log, which is
@@ -49,6 +52,10 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   const ariaLive = useLogLive(loadingOlder, rootMessage.id);
   // Replies from the same person in a row share one avatar and name
   const grouping = groupMessages(replies, { breakBeforeId: firstNewReplyId });
+  // Under the root, as in Slack: where it ends and how long the thread is.
+  // Deleted replies' tombstones aren't counted.
+  const replyCount =
+    olderReplyCount + replies.filter((reply) => !reply.deleted).length;
   return (
     <div
       ref={repliesContainerRef}
@@ -61,7 +68,10 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
         minHeight: 0,
       }}
     >
-      <div className="border-b border-gray-100" data-thread-root>
+      <div
+        className={replyCount > 0 ? undefined : "border-b border-gray-100"}
+        data-thread-root
+      >
         <MessageComponent
           message={rootMessage}
           currentUserId={currentUserId}
@@ -91,6 +101,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
           }}
         />
       </div>
+      {replyCount > 0 && <ReplyCountDividerLine count={replyCount} />}
       {onLoadOlder && (
         <div className="flex justify-center p-3 border-b border-gray-100">
           <Button
