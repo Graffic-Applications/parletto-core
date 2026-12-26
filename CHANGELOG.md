@@ -17,6 +17,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- Phone browsers: the on-screen keyboard no longer covers the channel or thread composer. Before, in Chrome on Android, tapping the thread composer slid the page up so the header went off the top, and the bottom of the editor and the "Also send to #channel" row stayed behind the keyboard. Now the screen shrinks to the space above the keyboard, as it already did in the Android and iOS apps, so the header, toolbar, editor and "Also send" row all stay in view. iOS Safari gets the same layout through the visual viewport. No migration; the apps need no new build. (PCORE-774)
 - Android app: every Copy button works. Before, the app's web view refused the clipboard API, so copying a message's link or text, a channel link, an invite or invitation link, a bot token, an incoming webhook URL, an outgoing webhook token, two-factor setup keys and recovery codes, or a canvas's text all said "Couldn't copy". Copying now falls back to the way the web view allows. A canvas still copies with its formatting where the browser allows it, and as plain text in the Android app. No migration; the apps need no new build. (PCORE-781)
 
 ## [0.1.27] - 2026-12-26
