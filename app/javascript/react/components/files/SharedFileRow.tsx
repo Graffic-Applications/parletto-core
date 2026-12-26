@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   File as FileIcon,
@@ -10,6 +10,7 @@ import {
 import { SharedFile, SharedFileType } from "../../lib/services/files";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatFullDateTime, formatRelativeTime } from "../../lib/utils/dateFormatting";
+import { ImageDialog } from "../dialogs/ImageDialog";
 
 const channelLabel = (channel: SharedFile["channel"]) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
@@ -75,63 +76,101 @@ interface SharedFileRowProps {
 }
 
 /**
- * A file on the Files page and in a channel's details: its name downloads
- * it, the link under it opens its message (in its thread for a reply).
+ * A file on the Files page and in a channel's details: an image's thumbnail
+ * or name opens it in the image viewer, any other file's name downloads it;
+ * the link under it opens its message (in its thread for a reply).
  */
 export const SharedFileRow: React.FC<SharedFileRowProps> = ({
   file,
   organizationId,
   channelKnown = false,
   onOpenMessage,
-}) => (
-  <li
-    data-file-row={file.id}
-    className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 hover:bg-gray-100 transition-colors"
-  >
-    <FilePreview file={file} />
-    <div className="flex-1 min-w-0">
-      {file.url ? (
-        <a
-          href={file.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          download={file.filename}
-          className="block text-sm font-semibold text-gray-900 truncate hover:underline"
+}) => {
+  // In the app, not a new tab: on a phone that left the app (and the native
+  // shell's browser tab can't read the assets CDN)
+  const [viewing, setViewing] = useState(false);
+  const viewable = kindOf(file) === "images" && !!file.url;
+
+  return (
+    <li
+      data-file-row={file.id}
+      className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 hover:bg-gray-100 transition-colors"
+    >
+      {viewable ? (
+        <button
+          type="button"
+          onClick={() => setViewing(true)}
+          className="shrink-0 rounded"
+          aria-label={`View ${file.filename}`}
+          tabIndex={-1}
         >
-          {file.filename}
-        </a>
+          <FilePreview file={file} />
+        </button>
       ) : (
-        <span className="block text-sm font-semibold text-gray-900 truncate">
-          {file.filename}
-        </span>
+        <FilePreview file={file} />
       )}
-      <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 mt-0.5">
-        <span className="text-gray-700">{file.user.name}</span>
-        {!channelKnown && <span>in</span>}
-        <Link
-          to={messagePath(
-            organizationId,
-            file.channel.id,
-            file.message_id,
-            file.thread_root_id
-          )}
-          onClick={onOpenMessage}
-          className="text-parletto-plum font-medium hover:underline"
-          title="Open the message"
-        >
-          {channelKnown
-            ? file.thread_root_id
-              ? "in a thread"
-              : "Open message"
-            : `${channelLabel(file.channel)}${file.thread_root_id ? " (thread)" : ""}`}
-        </Link>
-        <span aria-hidden="true">·</span>
-        <time dateTime={file.shared_at} title={formatFullDateTime(file.shared_at)}>
-          {formatRelativeTime(file.shared_at)}
-        </time>
-        <span aria-hidden="true">·</span>
-        <span>{formatFileSize(file.byte_size)}</span>
+      <div className="flex-1 min-w-0">
+        {viewable ? (
+          <button
+            type="button"
+            onClick={() => setViewing(true)}
+            className="block max-w-full text-left text-sm font-semibold text-gray-900 truncate hover:underline"
+          >
+            {file.filename}
+          </button>
+        ) : file.url ? (
+          <a
+            href={file.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            download={file.filename}
+            className="block text-sm font-semibold text-gray-900 truncate hover:underline"
+          >
+            {file.filename}
+          </a>
+        ) : (
+          <span className="block text-sm font-semibold text-gray-900 truncate">
+            {file.filename}
+          </span>
+        )}
+        <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 mt-0.5">
+          <span className="text-gray-700">{file.user.name}</span>
+          {!channelKnown && <span>in</span>}
+          <Link
+            to={messagePath(
+              organizationId,
+              file.channel.id,
+              file.message_id,
+              file.thread_root_id
+            )}
+            onClick={onOpenMessage}
+            className="text-parletto-plum font-medium hover:underline"
+            title="Open the message"
+          >
+            {channelKnown
+              ? file.thread_root_id
+                ? "in a thread"
+                : "Open message"
+              : `${channelLabel(file.channel)}${file.thread_root_id ? " (thread)" : ""}`}
+          </Link>
+          <span aria-hidden="true">·</span>
+          <time dateTime={file.shared_at} title={formatFullDateTime(file.shared_at)}>
+            {formatRelativeTime(file.shared_at)}
+          </time>
+          <span aria-hidden="true">·</span>
+          <span>{formatFileSize(file.byte_size)}</span>
+        </div>
       </div>
-    </div>
-  </li>
-);
+      {viewable && (
+        <ImageDialog
+          images={
+            viewing
+              ? [{ url: file.url as string, filename: file.filename }]
+              : null
+          }
+          onClose={() => setViewing(false)}
+        />
+      )}
+    </li>
+  );
+};
