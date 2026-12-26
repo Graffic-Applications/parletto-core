@@ -21,6 +21,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)
 - On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
 
 ## [0.1.25] - 2026-12-26
