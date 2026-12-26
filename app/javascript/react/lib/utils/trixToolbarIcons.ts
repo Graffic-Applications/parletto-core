@@ -9,6 +9,8 @@ export const LUCIDE_ICONS: Record<string, string> = {
   "list-ordered": `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4h-1"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>`,
   attach: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`,
   // lucide send-horizontal
+  // lucide check, the send button while a message is being edited
+  check: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
   send: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></svg>`,
   // lucide smile, the emoji picker button
   smile: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>`,
@@ -314,6 +316,26 @@ export function setSendButtonScheduled(
   button.toggleAttribute("data-scheduled", scheduled);
 }
 
+/**
+ * While the composer edits a message (phones, PCORE-764) the send button
+ * saves it: a check mark named "Save", as in Slack, and back again.
+ */
+export function setSendButtonEditing(
+  button: HTMLButtonElement,
+  editing: boolean
+): void {
+  if (button.hasAttribute("data-editing") === editing) return;
+  button.setAttribute(
+    "aria-label",
+    editing
+      ? "Save"
+      : button.hasAttribute("data-scheduled")
+        ? "Schedule"
+        : "Send message"
+  );
+  button.toggleAttribute("data-editing", editing);
+  button.innerHTML = editing ? LUCIDE_ICONS.check : LUCIDE_ICONS.send;
+}
 
 /**
  * Add an empty slot at the end of the toolbar row, before the send button if

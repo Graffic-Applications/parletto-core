@@ -12,6 +12,11 @@ import { messagesService } from "../../../lib/services/messages";
 import { ImageDialog, type ViewerImage } from "../../dialogs/ImageDialog";
 import { MessageEditDialog } from "../../dialogs/MessageEditDialog";
 import {
+  composerKey,
+  editsInComposer,
+  startComposerEdit,
+} from "../../../lib/hooks/useComposerEdit";
+import {
   useNotificationSubscription,
   NotificationData,
 } from "../../../contexts/NotificationsContext";
@@ -584,6 +589,36 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   // Subscribe to notifications via context
   useNotificationSubscription(handleNotification);
 
+  const applyEdit = useCallback(
+    (updatedMessage: Message) => {
+      // A reply, or else the root message
+      if (updatedMessage.thread_root_id === rootMessage.id) {
+        updateMessage(updatedMessage.id, updatedMessage);
+      } else if (updatedMessage.id === rootMessage.id) {
+        setRoot(updatedMessage);
+      }
+    },
+    [rootMessage.id, updateMessage]
+  );
+
+  // On a phone the thread's composer edits the message, elsewhere the edit
+  // dialog (PCORE-764)
+  const editMessage = useCallback(
+    (message: Message) => {
+      if (
+        editsInComposer() &&
+        startComposerEdit(composerKey("thread", rootMessage.id), {
+          message,
+          onSaved: applyEdit,
+        })
+      ) {
+        return;
+      }
+      setEditingMessage(message);
+    },
+    [rootMessage.id, applyEdit, setEditingMessage]
+  );
+
   const handleEdit = useCallback(
     (messageId: number) => {
       const messageToEdit =
@@ -591,10 +626,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           ? root
           : replies.find((m) => m.id === messageId);
       if (messageToEdit) {
-        setEditingMessage(messageToEdit);
+        editMessage(messageToEdit);
       }
     },
-    [root, replies, setEditingMessage]
+    [root, replies, editMessage]
   );
 
   // ArrowUp in the empty reply form: edit your newest loaded reply
@@ -604,9 +639,9 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     repliesContainerRef.current
       ?.querySelector<HTMLElement>(`[data-message-id="${reply.id}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-    setEditingMessage(reply);
+    editMessage(reply);
     return true;
-  }, [replies, currentUserId, setEditingMessage]);
+  }, [replies, currentUserId, editMessage]);
 
   return (
     <div
@@ -703,12 +738,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           isOpen={!!editingMessage}
           onClose={() => setEditingMessage(null)}
           onSave={(updatedMessage) => {
-            // Update the message in replies if it's a reply, otherwise it's the root message
-            if (updatedMessage.thread_root_id === rootMessage.id) {
-              updateMessage(updatedMessage.id, updatedMessage);
-            } else if (updatedMessage.id === rootMessage.id) {
-              setRoot(updatedMessage);
-            }
+            applyEdit(updatedMessage);
             setEditingMessage(null);
           }}
         />

@@ -12,6 +12,7 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
   WIDTH = 390
   SHEET = "[role='dialog'][aria-modal='true']".freeze
   PREVIEW = "[data-testid='message-sheet-preview']".freeze
+  EDIT_BAR = "[data-testid='composer-edit-bar']".freeze
 
   def setup
     @created_objects = []
@@ -100,18 +101,74 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
     within(message_selector(@theirs)) { assert_selector "[data-testid='pinned-marker']", text: "Pinned by Long Press Sheet" }
   end
 
-  test "Reply in thread opens the thread, and Edit opens the edit dialog" do
+  test "Reply in thread opens the thread" do
     open_channel_on_phone
-
-    open_sheet(text_of(@mine))
-    tap(find(SHEET).find("button", text: "Edit message"))
-    assert_selector "[role='dialog']", text: "Edit Message"
-    find("button", text: "Cancel").click
-    assert_no_selector "[role='dialog']"
 
     open_sheet(text_of(@theirs))
     tap(find(SHEET).find("button", text: "Reply in thread"))
     assert_current_path(%r{/threads/#{@theirs.id}})
+  end
+
+  # Slack's: Edit loads the message into the composer under an "Editing
+  # message ×" bar, not a dialog over the channel, and the send button
+  # saves it. The draft that was there comes back after (PCORE-764).
+  test "Edit loads the message into the composer, and Save updates it and brings the draft back" do
+    open_channel_on_phone
+    composer.click
+    composer.send_keys("Half a thought")
+    assert_editor_text "Half a thought"
+
+    open_sheet(text_of(@mine))
+    tap(find(SHEET).find("button", text: "Edit message"))
+    assert_no_selector "[role='dialog']"
+    assert_selector EDIT_BAR, text: "Editing message"
+    assert_editor_text "My own words here"
+    assert_caret_at_end
+    composer.send_keys(", edited")
+    save_screenshot_if_requested("composer-edit")
+
+    tap(find("[data-trix-send-button][aria-label='Save']"))
+    within(message_selector(@mine)) { assert_text "My own words here, edited" }
+    assert_no_selector EDIT_BAR
+    assert_includes @mine.reload.content.to_s, "My own words here, edited"
+    assert_editor_text "Half a thought"
+    assert_selector "[data-trix-send-button][aria-label='Send message']"
+    # The edit was never saved as the draft
+    assert_equal "Half a thought", composer_draft_text
+  end
+
+  test "× on the Editing message bar leaves the message as it was and the composer empty" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@mine))
+    tap(find(SHEET).find("button", text: "Edit message"))
+    assert_editor_text "My own words here"
+    composer.send_keys(" and more")
+
+    tap(find("#{EDIT_BAR} button[aria-label='Cancel editing']"))
+    assert_no_selector EDIT_BAR
+    assert_editor_text ""
+    within(message_selector(@mine)) { assert_no_text "and more" }
+    assert_equal "<div>My own words here</div>", @mine.reload.content.body.to_html.strip
+  end
+
+  test "Edit on a reply in a thread loads it into the thread's composer" do
+    reply = Message.create!(user: @user, channel: @channel, thread_root: @theirs, content: "<div>A reply of mine</div>")
+    open_channel_on_phone
+    visit organization_organization_channel_thread_path(@organization, @channel, @theirs)
+    assert_text "A reply of mine"
+    reply_composer = find("trix-editor[aria-label='Reply in thread']")
+
+    open_sheet(text_of(reply))
+    tap(find(SHEET).find("button", text: "Edit message"))
+    assert_selector EDIT_BAR, text: "Editing message"
+    assert_editor_text "A reply of mine", reply_composer
+    reply_composer.send_keys(", fixed")
+
+    tap(find("[data-trix-send-button][aria-label='Save']"))
+    within(message_selector(reply)) { assert_text "A reply of mine, fixed" }
+    assert_no_selector EDIT_BAR
+    assert_editor_text "", reply_composer
   end
 
   # Slack's: the thread opens ready to type, keyboard up. The tap focuses
@@ -246,6 +303,49 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
   def tap_at(x, y)
     touch("touchStart", x, y)
     touch("touchEnd", x, y)
+  end
+
+  def composer
+    find("trix-editor[input='message_content_#{@channel.id}']")
+  end
+
+  def editor_text(editor)
+    evaluate_script("arguments[0].editor.getDocument().toString().trim()", editor)
+  end
+
+  # The editor's own document, waiting for it to load
+  def assert_editor_text(expected, editor = composer)
+    page.document.synchronize do
+      actual = editor_text(editor)
+      raise Capybara::ExpectationNotMet, "composer has #{actual.inspect}, not #{expected.inspect}" unless actual == expected
+    end
+  end
+
+  def composer_draft_text
+    evaluate_script(<<~JS)
+      (() => {
+        const key = Object.keys(localStorage).find((k) => k.endsWith(":channel:#{@channel.id}"));
+        const raw = key && localStorage.getItem(key);
+        if (!raw) return null;
+        const html = JSON.parse(raw).html;
+        const div = document.createElement("div");
+        div.innerHTML = html;
+        return div.textContent.trim();
+      })()
+    JS
+  end
+
+  def assert_caret_at_end
+    page.document.synchronize do
+      at_end = evaluate_script(<<~JS, composer)
+        (() => {
+          const editor = arguments[0];
+          const end = editor.editor.getDocument().toString().length - 1;
+          return document.activeElement === editor && editor.editor.getSelectedRange()[0] === end;
+        })()
+      JS
+      raise Capybara::ExpectationNotMet, "caret not at the end of the composer" unless at_end
+    end
   end
 
   def save_screenshot_if_requested(name)

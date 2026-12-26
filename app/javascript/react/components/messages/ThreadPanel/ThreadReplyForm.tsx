@@ -8,7 +8,12 @@ import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../../lib/hooks/useEditLastOnArrowUp";
+import {
+  composerKey,
+  useComposerEdit,
+} from "../../../lib/hooks/useComposerEdit";
 import { TypingIndicator } from "../TypingIndicator";
+import { ComposerEditBar } from "../ComposerEditBar";
 import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
 import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
 
@@ -52,8 +57,17 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   const [autoFocus] = useState(
     () => !focusPopsKeyboard() || claimThreadReplyFocus(rootMessageId)
   );
+  // On a phone, Edit on a message loads it in here (PCORE-764)
+  const { editing, saveEdit, cancelEdit } = useComposerEdit({
+    key: composerKey("thread", rootMessageId),
+    channelId,
+    formRef,
+  });
+  // Paused while a message is being edited
   const { clearDraft } = useDraft(
-    userId ? draftKey(userId, organizationId, "thread", rootMessageId) : null,
+    userId && !editing
+      ? draftKey(userId, organizationId, "thread", rootMessageId)
+      : null,
     formRef,
     channelId
   );
@@ -62,6 +76,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     channelId,
     threadRootId: rootMessageId,
     containerRef: formRef,
+    enabled: !editing,
   });
 
   // Setup editor shortcuts (Enter to submit) for the reply editor
@@ -142,7 +157,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await submitForm();
+    await (editing ? saveEdit(submitForm) : submitForm());
   };
 
   const uploadUrl = `/organizations/${organizationId}/files`;
@@ -152,6 +167,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   return (
     <div className="relative border-t border-gray-200 p-0 shrink-0">
       <TypingIndicator users={typingUsers} />
+      {editing && <ComposerEditBar onCancel={cancelEdit} />}
       <form
         ref={formRef}
         action={formAction}
@@ -168,10 +184,10 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           deleteUrl={deleteUrl}
           showSendButton
           autoFocus={autoFocus}
-          voiceClips
+          voiceClips={!editing}
           className="chat-trix-editor"
         />
-        {alsoSendLabel && (
+        {alsoSendLabel && !editing && (
           <label className="flex items-center gap-2 px-3 pb-2 text-xs text-gray-600 cursor-pointer select-none min-h-11 md:min-h-0">
             <input
               type="checkbox"
