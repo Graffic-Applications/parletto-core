@@ -47,7 +47,7 @@ class ThreadPanelPhoneTest < ApplicationSystemTestCase
   def panel_metrics
     page.evaluate_script(<<~JS)
       (() => {
-        const editor = document.querySelector("#{REPLY_EDITOR.gsub('"', '\\"')}");
+        const editor = document.querySelector(#{REPLY_EDITOR.to_json});
         let panel = editor;
         while (panel && getComputedStyle(panel).position !== "fixed") panel = panel.parentElement;
         const rect = panel.getBoundingClientRect();
