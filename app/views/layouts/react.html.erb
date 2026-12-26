@@ -30,7 +30,10 @@
       html { background-color: <%= StartupImagesHelper::BACKGROUNDS["light"] %>; color-scheme: light; }
       html.dark { background-color: <%= StartupImagesHelper::BACKGROUNDS["dark"] %>; color-scheme: dark; }
     </style>
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <%# resizes-content: Android Chrome shrinks the layout (and h-dvh) for the
+        keyboard instead of panning it over the composer (PCORE-774). iOS
+        Safari ignores it; useKeyboardViewport covers Safari. %>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Parletto">
     <meta name="mobile-web-app-capable" content="yes">
@@ -83,7 +86,8 @@
   </head>
 
   <body
-    class="h-screen supports-[height:100dvh]:h-dvh overflow-hidden p-safe bg-white"
+    <%# --keyboard-inset: iOS Safari's keyboard, see keyboardInset.ts %>
+    class="h-screen supports-[height:100dvh]:h-[calc(100dvh-var(--keyboard-inset,0px))] overflow-hidden p-safe bg-white"
     data-logged-in="<%= authenticated? ? "true" : "false" %>"
     <%# Only the id: the app opens from this device's cache of that user (PCORE-654) %>
     <% if authenticated? %>

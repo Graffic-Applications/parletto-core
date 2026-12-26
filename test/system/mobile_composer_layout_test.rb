@@ -42,6 +42,30 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # Android Chrome shrinks the layout for the keyboard (interactive-widget),
+  # iOS Safari only the visual viewport: keyboardInset.ts turns that gap
+  # into --keyboard-inset, set here as Safari's 340px keyboard would
+  # (PCORE-774). The thread and channel composers, the thread's "Also send"
+  # row included, end above it.
+  test "the composers end above an iOS Safari keyboard" do
+    emulate_phone(390)
+    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_text "Mobile reply text"
+    assert_includes find("meta[name='viewport']", visible: false)[:content], "interactive-widget=resizes-content"
+
+    thread_form = "form:has(trix-editor[input^='thread_message_content_'])"
+    assert_selector "#{thread_form} [data-testid='also-send-to-channel']"
+    page.execute_script("document.documentElement.style.setProperty('--keyboard-inset', '340px')")
+    assert_bottom_above(thread_form, 844 - 340)
+    assert_bottom_above("#{thread_form} label:has([data-testid='also-send-to-channel'])", 844 - 340)
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Mobile root text"
+    assert_selector "main", style: { transform: "none" }
+    page.execute_script("document.documentElement.style.setProperty('--keyboard-inset', '340px')")
+    assert_bottom_above("form:has(trix-editor[input^='message_content_'])", 844 - 340)
+  end
+
   # The toolbar buttons only narrow when the row is short of space.
   test "the toolbar buttons keep their full width on a desktop screen" do
     visit organization_organization_channel_path(@organization, @channel)
@@ -407,6 +431,16 @@ class MobileComposerLayoutSystemTest < ApplicationSystemTestCase
       raise Capybara::ExpectationNotMet, "link popover misplaced: #{layout.inspect}" unless ok
     end
     assert_operator layout["bottom"], :<=, layout["toolbarTop"], layout.inspect
+  end
+
+  # The element ends at, or above, the given y (the keyboard's top edge).
+  def assert_bottom_above(selector, y)
+    bottom = nil
+    page.document.synchronize do
+      bottom = page.evaluate_script("document.querySelector(#{selector.to_json}).getBoundingClientRect().bottom")
+      raise Capybara::ExpectationNotMet, "#{selector} ends at #{bottom}, keyboard at #{y}" if bottom > y + 0.5 || bottom < y - 200
+    end
+    assert_operator bottom, :<=, y + 0.5
   end
 
   # The toolbar, editor and send button all end inside the viewport, and the
