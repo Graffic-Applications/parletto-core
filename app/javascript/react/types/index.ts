@@ -375,6 +375,9 @@ export interface ScheduledMessage {
   content: string;
   excerpt: string;
   send_at: string;
+  // A reply in this thread, also sent to the channel if also_in_channel
+  thread_root_id: number | null;
+  also_in_channel: boolean;
 }
 
 export interface PollOption {

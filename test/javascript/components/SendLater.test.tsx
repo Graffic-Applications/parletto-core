@@ -96,6 +96,8 @@ const scheduledItem = (overrides: Partial<ScheduledMessage> = {}): ScheduledMess
   content: "<div>Standup moved</div>",
   excerpt: "Standup moved",
   send_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  thread_root_id: null,
+  also_in_channel: false,
   ...overrides,
 });
 

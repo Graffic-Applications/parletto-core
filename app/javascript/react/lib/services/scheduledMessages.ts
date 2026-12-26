@@ -7,16 +7,31 @@ type ScheduledMessageResponse = {
 };
 
 export const scheduledMessagesService = {
-  // The current user's pending ones in the channel, soonest first
-  list: (channelId: number) =>
+  // The current user's pending ones in the channel, or in one of its
+  // threads, soonest first
+  list: (channelId: number, threadRootId?: number) =>
     api.get<{ success: true; scheduled_messages: ScheduledMessage[] }>(
       `/api/v1/channels/${channelId}/scheduled_messages`,
+      threadRootId !== undefined ? { thread_root_id: threadRootId } : undefined,
     ),
 
-  create: (channelId: number, content: string, sendAt: Date) =>
+  // With a threadRootId, a reply in that thread
+  create: (
+    channelId: number,
+    content: string,
+    sendAt: Date,
+    thread: { threadRootId?: number; alsoInChannel?: boolean } = {},
+  ) =>
     api.post<ScheduledMessageResponse>(
       `/api/v1/channels/${channelId}/scheduled_messages`,
-      { content, send_at: sendAt.toISOString() },
+      {
+        content,
+        send_at: sendAt.toISOString(),
+        ...(thread.threadRootId !== undefined && {
+          thread_root_id: thread.threadRootId,
+          ...(thread.alsoInChannel && { also_in_channel: true }),
+        }),
+      },
     ),
 
   update: (id: number, changes: { content?: string; sendAt?: Date }) =>

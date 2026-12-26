@@ -7,21 +7,29 @@ const POSTED_REFRESH_DELAY_MS = 5000;
 // setTimeout runs at once past about 24.8 days; refresh at least this often
 const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
 
-// The current user's pending "Send later" messages in a channel,
-// soonest first. Refreshes itself once the soonest one has posted.
-export function useScheduledMessages(channelId: number, enabled = true) {
+// The current user's pending "Send later" messages in a channel, or with
+// threadRootId in that thread, soonest first. Refreshes itself once the
+// soonest one has posted.
+export function useScheduledMessages(
+  channelId: number,
+  enabled = true,
+  threadRootId?: number,
+) {
   const [scheduled, setScheduled] = useState<ScheduledMessage[]>([]);
 
   const refresh = useCallback(async () => {
     if (!enabled) return;
     try {
-      const response = await scheduledMessagesService.list(channelId);
+      const response = await scheduledMessagesService.list(
+        channelId,
+        threadRootId,
+      );
       setScheduled(response.scheduled_messages);
     } catch {
       // Not worth an error toast: the composer still sends, and the list
       // loads again on the next refresh
     }
-  }, [channelId, enabled]);
+  }, [channelId, enabled, threadRootId]);
 
   useEffect(() => {
     setScheduled([]);
