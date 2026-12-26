@@ -58,4 +58,21 @@ describe("injectSendButton", () => {
     expect(button.classList).toContain("hover:bg-parletto-plum/90");
     expect(button.className).not.toMatch(/teal/);
   });
+
+  // A tap leaves the focus (and the phone keyboard) in the composer
+  it("keeps the focus in the editor when pressed", () => {
+    const { editor, toolbar } = setupComposer();
+
+    injectSendButton(editor, toolbar, "[data-trix-send-button-template]");
+
+    const button = toolbar.querySelector<HTMLButtonElement>(
+      "button[data-trix-send-button]"
+    )!;
+    const mousedown = new MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+    });
+    button.dispatchEvent(mousedown);
+    expect(mousedown.defaultPrevented).toBe(true);
+  });
 });

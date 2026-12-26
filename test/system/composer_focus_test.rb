@@ -126,6 +126,41 @@ class ComposerFocusTest < ApplicationSystemTestCase
     assert_selector "#{REPLY_COMPOSER}:focus"
   end
 
+  # The keyboard stays up for the next message, as in Slack: a tap on the
+  # phone send button used to take the focus and close it (PCORE-745)
+  test "on a phone tapping Send keeps the focus in the composer" do
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    find(COMPOSER).click
+    assert_focused COMPOSER
+
+    find(COMPOSER).send_keys("First from the phone")
+    finger_tap(find("[data-trix-send-button]"))
+    assert_text "First from the phone"
+    assert_focused COMPOSER
+    wait_for_empty COMPOSER
+
+    # Straight on with the next one, no tap on the composer in between
+    find(COMPOSER).send_keys("Second from the phone")
+    finger_tap(find("[data-trix-send-button]"))
+    assert_text "Second from the phone"
+    assert_focused COMPOSER
+  end
+
+  test "on a phone tapping Send in a thread keeps the focus in the reply composer" do
+    root = MessageCreationService.create(params: { content: "<div>Phone send root</div>" },
+      user: @user, channel: @general, organization: @organization)
+    emulate_phone
+    visit organization_organization_channel_thread_path(@organization, @general, root_id: root.id)
+    find(REPLY_COMPOSER).click
+    assert_focused REPLY_COMPOSER
+
+    find(REPLY_COMPOSER).send_keys("A reply from the phone")
+    finger_tap(find("form:has(#{REPLY_COMPOSER}) [data-trix-send-button]"))
+    assert_text "A reply from the phone"
+    assert_focused REPLY_COMPOSER
+  end
+
   test "on a wide touch screen (an iPad reports a Mac user agent) opening a thread leaves its composer unfocused" do
     root = MessageCreationService.create(params: { content: "<div>Tablet thread root</div>" },
       user: @user, channel: @general, organization: @organization)
@@ -188,5 +223,30 @@ class ComposerFocusTest < ApplicationSystemTestCase
     cdp("Emulation.setUserAgentOverride", userAgent: IPHONE_UA)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
     cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+  end
+
+  # The page's focus, whether or not the test window has the OS focus
+  # (:focus only matches in a focused window)
+  def assert_focused(selector)
+    element = find(selector)
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until evaluate_script("document.activeElement === arguments[0]", element)
+    end
+  rescue Timeout::Error
+    flunk "expected #{selector} to have the focus, not #{evaluate_script('document.activeElement?.outerHTML.slice(0, 120)')}"
+  end
+
+  # The send has finished and cleared the composer
+  def wait_for_empty(selector)
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until evaluate_script("arguments[0].editor.getDocument().toString()", find(selector)) == "\n"
+    end
+  end
+
+  # A real touch (CDP), so the browser moves the focus as a finger would
+  def finger_tap(element)
+    x, y = evaluate_script("(() => { const r = arguments[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()", element)
+    cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x: x, y: y } ])
+    cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
   end
 end
