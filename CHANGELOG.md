@@ -20,6 +20,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Phone: on Organization settings → Audit log, the Member filter no longer runs off the screen when a member has a long name. It now fits the screen, cutting the name short before its arrow; the computer layout is unchanged. No migration; the apps need no new build. (PCORE-789)
 - Phone: the checkbox and radio rows in settings are 44px tap targets, box and text together. Before, the row was about 20px tall: Organization settings → Default channels, the invite's Member / Guest choice, a guest's channels and the "Without two-factor sign-in" filter in Members. In Notifications settings, a tap on the space around the "Email me…" and "Show when I'm online" boxes now ticks them too. They look the same, and the computer layout is unchanged. No migration; the apps need no new build. (PCORE-790)
 - Phone: the ✕ Close in a message's long-press sheet and in its full emoji picker, and the "Report a problem" link at the bottom of your settings, now take a 44px tap. They look the same, and the computer layout is unchanged. No migration; the apps need no new build. (PCORE-791)
+- Phone: a long channel or DM name in the sidebar list stays on one line and ends in "…", as in Slack, so its row is as tall as the others and its mention badge stays in view. Before, a name like "quarterly-planning-and-roadmap-discussions-2027" wrapped onto two lines. The computer sidebar is unchanged. No migration; the apps need no new build. (PCORE-792)
 
 ## [0.1.28] - 2026-12-26
 

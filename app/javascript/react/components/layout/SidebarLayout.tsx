@@ -397,17 +397,18 @@ function SidebarRow({
         }`}
         {...menuHandlers}
       >
-        {renderIcon(item.icon, "w-5 h-5 mr-3")}
-        {item.unread ? (
-          <span
-            data-sidebar-unread
-            className={`font-bold ${isActive ? "" : "text-gray-900"}`}
-          >
-            {item.label}
-          </span>
-        ) : (
-          item.label
-        )}
+        {renderIcon(item.icon, "w-5 h-5 mr-3 max-md:shrink-0")}
+        {/* On a phone a long name ends in an ellipsis on one line, as in
+            Slack, leaving room for the badge; the desktop sidebar wraps it */}
+        <span
+          data-sidebar-label
+          data-sidebar-unread={item.unread || undefined}
+          className={`max-md:min-w-0 max-md:truncate ${
+            item.unread ? `font-bold ${isActive ? "" : "text-gray-900"}` : ""
+          }`}
+        >
+          {item.label}
+        </span>
         {item.afterLabel}
         {/* Nothing to count is no badge, never a pill reading 0 */}
         {item.badge !== undefined && item.badge !== 0 && item.badge !== "" && (
@@ -416,7 +417,7 @@ function SidebarRow({
               item.badgeLabel
                 ? "bg-gray-200 text-gray-700"
                 : "bg-parletto-plum text-off-white"
-            } text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2`}
+            } text-xs w-5 h-5 rounded-full flex items-center justify-center ml-2 max-md:shrink-0`}
           >
             {typeof item.badge === "number" && item.badge > 99
               ? "99+"
