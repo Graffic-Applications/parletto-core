@@ -8,12 +8,17 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-26
+
+Files work in place, as in Slack: videos and audio play full screen in the app, and on a phone other files go to the share sheet (or download in the same tab), with a long-press sheet for Share, Open message and Copy link, so the Android and iOS apps no longer open a file in a browser tab that can't read it. On a computer the channel header's ⋯ menu is gone and the Messages / Canvas tabs sit in its place, with everything the menu had in the channel details. On a phone the channel header drops the member count, and About Me and Organization Details keep Save Changes on screen, disabled until something changes. Every Copy button works in the Android app. The files API (`/api/v1/files`) adds `download_url`, an additive change. Upgrading from v0.1.27 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0127--v0128).
+
 ### Changed
 
 - Phone: the channel header no longer shows the member count under the channel name. The second line is now just the channel's topic; a channel without a topic, and any DM (group DMs included), shows the name alone. The member count is still in the channel details and the channel browser. The computer header is unchanged. No migration. (PCORE-785)
 - Files (the Files page and the Files tab of a channel's details) never open a new browser tab, as in Slack. Tapping a video, or a voice clip or other audio file, plays it full screen in the app; Close, Escape or Android's back button returns to the list. On a phone, tapping any other file (a PDF, a document) hands it to the share sheet (open it in another app, Save to Files), or downloads it in the same tab where the browser can't share files, as in the Android app. Before, the Android and iOS apps opened it in a browser tab without the app's sign-in, which couldn't read the file. On a phone, a long press on a file opens a sheet with Share (Download where sharing isn't possible), Open message and Copy link, which copies the file's own link; it opens for anyone who can see the channel. A computer still downloads other files from their name. The files API (`/api/v1/files`) adds `download_url`, the app's own `/uploads/…` link to each file. No migration; the apps need no new build. (PCORE-773)
 - Phone: on About Me and Organization Details, "Save Changes" sticks to the bottom of the screen (above the keyboard) while the form is on screen, so you can save after editing a field near the top without scrolling past the whole form. Past the form it sits in its usual place, above the sections that follow. On both screens, and on a computer, Save is now disabled until something differs from what's saved. On About Me, a time zone that was never saved (the browser's) counts as a change. The computer layout is otherwise unchanged. No migration. (PCORE-772)
 - Computer: the channel header's ⋯ ("Channel actions") menu is gone, and the Messages / Canvas tabs sit in its place at the right of the header row, as in Slack, so the message list gets back the height of the old tabs row. Everything the menu had is in the channel details you open from the channel's name: Star, Members, Add people, Pinned messages (with the count), Add bookmark, Rename, Only owners can post, Notifications, Leave and Delete. "Search in this channel" moved there too. In a narrow column, such as next to the thread panel, the tabs show only their icons so the name keeps its room. DMs have no tabs, and phones are unchanged. No migration. (PCORE-780)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.27, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -925,7 +930,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.27...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.28...HEAD
+[0.1.28]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.24...v0.1.25
