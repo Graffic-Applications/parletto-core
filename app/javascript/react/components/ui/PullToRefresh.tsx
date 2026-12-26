@@ -46,8 +46,9 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
   const ref = scrollRef ?? ownRef;
   const isPhone = useMediaQuery(PULL_TO_REFRESH_QUERY);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const enabled = isPhone && !!onRefresh;
   const { distance, status } = usePullToRefresh(ref, onRefresh ?? (() => {}), {
-    enabled: isPhone && !!onRefresh,
+    enabled,
   });
 
   const dragging = status === "pulling" || status === "ready";
@@ -58,23 +59,26 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
 
   return (
     <div ref={ref} className={`relative ${className}`} data-pull-to-refresh={status}>
-      <div
-        className="absolute inset-x-0 top-0 z-10 flex items-center justify-center pointer-events-none"
-        style={{ height: reduceMotion ? INDICATOR_PX : Math.max(offset, 0) }}
-        role="status"
-      >
-        {status !== "idle" && (
-          <span className="flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
-            <Icon
-              className={`w-3.5 h-3.5 ${status === "refreshing" ? "animate-spin" : ""} ${
-                status === "ready" && !reduceMotion ? "rotate-180" : ""
-              } transition-transform`}
-              aria-hidden="true"
-            />
-            {LABELS[status]}
-          </span>
-        )}
-      </div>
+      {/* Only where it can pull, so computers get no empty live region */}
+      {enabled && (
+        <div
+          className="absolute inset-x-0 top-0 z-10 flex items-center justify-center pointer-events-none"
+          style={{ height: reduceMotion ? INDICATOR_PX : Math.max(offset, 0) }}
+          role="status"
+        >
+          {status !== "idle" && (
+            <span className="flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-600 shadow-sm">
+              <Icon
+                className={`w-3.5 h-3.5 ${status === "refreshing" ? "animate-spin" : ""} ${
+                  status === "ready" && !reduceMotion ? "rotate-180" : ""
+                } transition-transform`}
+                aria-hidden="true"
+              />
+              {LABELS[status]}
+            </span>
+          )}
+        </div>
+      )}
       <div
         className={contentClassName}
         // No transform at rest: it would make fixed-position menus inside
