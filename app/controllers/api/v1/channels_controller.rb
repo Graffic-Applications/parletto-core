@@ -805,6 +805,12 @@ module Api
           # The sidebar shows the other member's presence
           json[:dm_user_ids] = dm_other_users(channel).map(&:id)
           json[:name] = dm_display_name(channel)
+          # The channel page shows the header and the composer from the
+          # sidebar's entry while the channel itself loads (PCORE-732)
+          json[:system_dm] = channel.system_dm?
+          json[:members] = dm_other_users(channel).sort_by(&:name).map do |user|
+            { id: user.id, name: user.name, bot: user.bot? }
+          end
         end
 
         # Include members for DM channels
