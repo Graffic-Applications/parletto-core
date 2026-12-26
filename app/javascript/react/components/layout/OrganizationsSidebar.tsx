@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { InboxBell } from "./InboxBell";
 import { SidebarMenuButton } from "./SidebarRowMenu";
+import { YouSheet } from "./YouSheet";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
@@ -92,6 +93,8 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
     useNotifications();
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showYouSheet, setShowYouSheet] = useState(false);
+  const closeYouSheet = useCallback(() => setShowYouSheet(false), []);
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   // Pause notifications
   // A pause from the notification schedule can't be resumed here; the
@@ -281,10 +284,17 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
         </div>
         {/* The notification inbox: invitations to other organizations */}
         <InboxBell variant="mobile" />
-        <Link
-          to="/user/settings"
+        {/* You: status, pause notifications, away and Preferences */}
+        <button
+          type="button"
+          onClick={() => {
+            setShowMobileMenu(false);
+            setShowYouSheet(true);
+          }}
           className="group w-11 h-11 flex items-center justify-start shrink-0 -mr-3"
-          title={user?.name || "User Settings"}
+          aria-label="You"
+          aria-haspopup="dialog"
+          data-you-button
         >
           {/* 44px hit area, widened to the right of the 32px avatar */}
           <span className="relative w-8 h-8 shrink-0">
@@ -301,8 +311,14 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
             </span>
             {pausedLabel && <DoNotDisturbBadge label={pausedLabel} small />}
           </span>
-        </Link>
+        </button>
       </div>
+      <YouSheet
+        open={showYouSheet}
+        onClose={closeYouSheet}
+        manualAway={manualAway}
+        manualAwayLabel={manualAwayLabel}
+      />
 
       {/* Mobile Dropdown Menu */}
       {showMobileMenu && (
