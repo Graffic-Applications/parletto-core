@@ -31,6 +31,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_preference("profile.password_manager_leak_detection", false)
     # Keep the browser console readable so tests can assert it stays clean.
     options.add_option("goog:loggingPrefs", { browser: "ALL" })
+    # Headless Chrome still plays sound: the tone VoiceClipTest records came out
+    # of the speakers of whoever ran the suite.
+    options.add_argument("--mute-audio")
   end
 
   # Every visit boots the React app: the session check, the organization

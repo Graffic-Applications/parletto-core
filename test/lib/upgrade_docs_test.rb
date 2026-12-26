@@ -27,6 +27,8 @@ class UpgradeDocsTest < ActiveSupport::TestCase
   V0118_NEWEST_MIGRATION = "20261217160000"
   # The newest migration in v0.1.21
   V0121_NEWEST_MIGRATION = "20261225130000"
+  # The newest migration in v0.1.22
+  V0122_NEWEST_MIGRATION = "20261225140000"
 
   test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.3" do
     count = migration_versions.count { |version| version > V012_NEWEST_MIGRATION && version <= V013_NEWEST_MIGRATION }
@@ -191,6 +193,16 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_not_nil upgrading, "UPGRADING.md should have a v0.1.20 → v0.1.21 note"
     assert_includes upgrading, "It has #{count} new migrations"
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.20 runs two migrations"
+  end
+
+  test "the v0.1.21 -> v0.1.22 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.22" do
+    count = migration_versions.count { |version| version > V0121_NEWEST_MIGRATION && version <= V0122_NEWEST_MIGRATION }
+    assert_equal 1, count
+
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.21 → v0\.1\.22\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.21 → v0.1.22 note"
+    assert_includes upgrading, "It has #{count} new migration,"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.21 runs one migration"
   end
 
   private
