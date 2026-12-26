@@ -315,7 +315,10 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     emulate_phone
 
     visit user_settings_about_path
-    assert_selector "main", style: { transform: "none" }
+    # The page slides in; wait for it to settle so taps land where measured
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script("getComputedStyle(document.querySelector('main')).transform") == "none"
+    end
     assert_selector STATUS_PRESETS, count: 4
     assert_tap_targets(STATUS_PRESETS, "button[aria-label^='Status emoji']", "a[href='/user/settings/export']")
     ABOUT_ME_BUTTONS.each { |label| assert_tap_targets("button", text: label) }
