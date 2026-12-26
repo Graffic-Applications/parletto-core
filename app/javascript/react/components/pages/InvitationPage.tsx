@@ -8,7 +8,8 @@ import { clearUserDrafts } from "../../lib/utils/drafts";
 import { clearOrganizationCache } from "../../lib/utils/organizationCache";
 import { loadPage } from "../../lib/utils/fullPageLoad";
 import { setSigningOut } from "../../lib/utils/signedOut";
-import { Button, ErrorMessage } from "../ui";
+import { Button, ErrorMessage, PolicyNotice } from "../ui";
+import { policyDenial } from "../../lib/utils/policyDenial";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
 export const INVALID_INVITATION_MESSAGE = "This invitation is no longer valid";
@@ -31,6 +32,8 @@ export const InvitationPage: React.FC = () => {
   const [accepting, setAccepting] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // A host membership policy's reason for refusing to add this person
+  const [policyNotice, setPolicyNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +67,7 @@ export const InvitationPage: React.FC = () => {
 
   const handleAccept = async () => {
     setErrors([]);
+    setPolicyNotice(null);
     setAccepting(true);
     try {
       const response = await invitationsService.accept(token);
@@ -71,8 +75,11 @@ export const InvitationPage: React.FC = () => {
       loadPage(response.redirect_url);
     } catch (err: unknown) {
       const maybeErr = err as { status?: number; errors?: string | string[] };
+      const reason = policyDenial(err);
       if (maybeErr.status === 404) {
         setInvalid(true);
+      } else if (reason) {
+        setPolicyNotice(reason);
       } else {
         setErrors(
           Array.isArray(maybeErr.errors)
@@ -174,6 +181,14 @@ export const InvitationPage: React.FC = () => {
       </div>
 
       {errors.length > 0 && <ErrorMessage errors={errors} />}
+
+      {policyNotice && (
+        <PolicyNotice
+          reason={policyNotice}
+          onDismiss={() => setPolicyNotice(null)}
+          className="mb-4"
+        />
+      )}
 
       {info.logged_in ? (
         <Button type="button" className="w-full" onClick={handleAccept} disabled={accepting}>

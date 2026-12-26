@@ -3,7 +3,8 @@ import { useParams } from "react-router-dom";
 import { Link2Off, Users } from "lucide-react";
 import { joinLinksService, JoinLinkInfo } from "../../lib/services/joinLinks";
 import { loadPage } from "../../lib/utils/fullPageLoad";
-import { Button, ErrorMessage } from "../ui";
+import { Button, ErrorMessage, PolicyNotice } from "../ui";
+import { policyDenial } from "../../lib/utils/policyDenial";
 import { AuthLayout, authLinkClassName } from "../layout/AuthLayout";
 
 export const INVALID_INVITE_LINK_MESSAGE = "This invite link is no longer valid";
@@ -20,6 +21,8 @@ export const JoinLinkPage: React.FC = () => {
   const [invalid, setInvalid] = useState(false);
   const [joining, setJoining] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // A host membership policy's reason for refusing to add this person
+  const [policyNotice, setPolicyNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,7 @@ export const JoinLinkPage: React.FC = () => {
 
   const handleJoin = async () => {
     setErrors([]);
+    setPolicyNotice(null);
     setJoining(true);
     try {
       const response = await joinLinksService.join(token);
@@ -60,8 +64,11 @@ export const JoinLinkPage: React.FC = () => {
       loadPage(response.redirect_url);
     } catch (err: unknown) {
       const maybeErr = err as { status?: number; errors?: string | string[] };
+      const reason = policyDenial(err);
       if (maybeErr.status === 404) {
         setInvalid(true);
+      } else if (reason) {
+        setPolicyNotice(reason);
       } else {
         setErrors(
           Array.isArray(maybeErr.errors)
@@ -123,6 +130,14 @@ export const JoinLinkPage: React.FC = () => {
       </div>
 
       {errors.length > 0 && <ErrorMessage errors={errors} />}
+
+      {policyNotice && (
+        <PolicyNotice
+          reason={policyNotice}
+          onDismiss={() => setPolicyNotice(null)}
+          className="mb-4"
+        />
+      )}
 
       {info.logged_in ? (
         <Button type="button" className="w-full" onClick={handleJoin} disabled={joining}>

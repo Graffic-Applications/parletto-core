@@ -9,6 +9,7 @@ import {
   MAX_ATTACHMENT_SIZE,
 } from "../utils/attachmentLimits";
 import { isVoiceClipName } from "../utils/voiceClip";
+import { policyDenial } from "../utils/policyDenial";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
 import { useTrixUploadProgress } from "./useTrixUploadProgress";
 import {
@@ -35,6 +36,9 @@ export interface UseTrixFileUploadState {
   pendingUploads: number;
   progress: number;
   progressPosition: { bottom: number; left: number } | null;
+  /** A host upload policy's reason for refusing a file, until dismissed */
+  policyNotice: string | null;
+  dismissPolicyNotice: () => void;
 }
 
 // Map editor elements to their upload handlers so we can intercept
@@ -72,8 +76,8 @@ function ensureGlobalInterception() {
       if (attachment && attachment.file && !url) {
         // Prevent ActionText from handling direct uploads
         customEvent.stopImmediatePropagation();
-        // A failed upload has already shown its error (the server's
-        // message, such as an upload policy's reason) in a toast
+        // A failed upload has already shown its error: the server's message
+        // in a toast, an upload policy's reason next to the composer
         handler(attachment)?.catch(() => {});
         startLineAfterUpload(editorElement as TrixEditorElement, attachment);
       }
@@ -155,6 +159,13 @@ export function useTrixFileUpload(
   // Attachments the user removed before their upload finished
   const removedWhileUploadingRef = useRef(new WeakSet<TrixAttachment>());
   const [pendingUploads, setPendingUploads] = useState(0);
+  const [policyNotice, setPolicyNotice] = useState<string | null>(null);
+  const dismissPolicyNotice = useCallback(() => setPolicyNotice(null), []);
+
+  // The reason was about this conversation's composer
+  useEffect(() => {
+    setPolicyNotice(null);
+  }, [scope]);
 
   const startUpload = useCallback(() => {
     pendingUploadsRef.current += 1;
@@ -262,6 +273,16 @@ export function useTrixFileUpload(
                 errors?: unknown;
                 error?: string;
               };
+              // A host's upload policy: its reason stays next to the
+              // composer, where a toast would be gone before it is read
+              const reason = policyDenial(xhr.status, error);
+              if (reason) {
+                attachment.remove();
+                finishUpload();
+                setPolicyNotice(reason);
+                reject(new Error(reason));
+                return;
+              }
               const errorMessage = error.errors
                 ? Array.isArray(error.errors)
                   ? (error.errors as string[]).join(", ")
@@ -402,5 +423,12 @@ export function useTrixFileUpload(
     };
   }, [editorRef, scope]);
 
-  return { isUploading, pendingUploads, progress, progressPosition };
+  return {
+    isUploading,
+    pendingUploads,
+    progress,
+    progressPosition,
+    policyNotice,
+    dismissPolicyNotice,
+  };
 }

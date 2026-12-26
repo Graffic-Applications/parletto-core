@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { JoinLink, JoinLinkExpiry } from "../../types";
 import { joinLinksService } from "../../lib/services/joinLinks";
 import { formatFullDate } from "../../lib/utils/dateFormatting";
+import { policyDenial } from "../../lib/utils/policyDenial";
+import { PolicyNotice } from "../ui/PolicyNotice";
 
 const EXPIRY_OPTIONS: { value: JoinLinkExpiry; label: string }[] = [
   { value: "1_day", label: "1 day" },
@@ -39,6 +41,8 @@ export const InviteLinksSection: React.FC = () => {
   // The link just created, the only time its URL is known
   const [newLink, setNewLink] = useState<JoinLink | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
+  // A host membership policy's reason for refusing a new link, until dismissed
+  const [policyNotice, setPolicyNotice] = useState<string | null>(null);
 
   const fetchLinks = async () => {
     try {
@@ -57,6 +61,7 @@ export const InviteLinksSection: React.FC = () => {
     e.preventDefault();
     setCreating(true);
     setCopyFailed(false);
+    setPolicyNotice(null);
     try {
       const response = await joinLinksService.create({
         expires_in: expiresIn,
@@ -66,7 +71,12 @@ export const InviteLinksSection: React.FC = () => {
       setMaxUses("");
       await fetchLinks();
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to create invite link."));
+      const reason = policyDenial(err);
+      if (reason) {
+        setPolicyNotice(reason);
+      } else {
+        toast.error(errorMessage(err, "Failed to create invite link."));
+      }
     } finally {
       setCreating(false);
     }
@@ -154,6 +164,14 @@ export const InviteLinksSection: React.FC = () => {
             {creating ? "Creating..." : "Create invite link"}
           </button>
         </form>
+
+        {policyNotice && (
+          <PolicyNotice
+            reason={policyNotice}
+            onDismiss={() => setPolicyNotice(null)}
+            className="mt-4"
+          />
+        )}
 
         {newLink?.url && (
           <div
