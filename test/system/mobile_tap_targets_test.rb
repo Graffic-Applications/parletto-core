@@ -163,6 +163,8 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     fill_in "Search (in:, from:)", with: "tap"
     assert_equal [ [ 16, 16 ] ], element_sizes("button[aria-label='Clear search']")
 
+    assert_selector "main", style: { transform: "none" }
+    find("button[aria-label='Channel actions']").click
     find("button[aria-label='Pinned messages (1)']").click
     assert_equal [ [ 16, 16 ] ], element_sizes("[role='dialog'] > button", text: "Close")
   end

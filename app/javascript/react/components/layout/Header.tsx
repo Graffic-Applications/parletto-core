@@ -37,7 +37,7 @@ interface HeaderProps {
   onRename?: () => void;
   // Opens the topic dialog; without it the topic is shown read-only
   onEditTopic?: () => void;
-  // Opens the Pinned messages list; pinnedCount is shown on the button
+  // Opens the Pinned messages list; pinnedCount is shown on its menu item
   onShowPinned?: () => void;
   pinnedCount?: number;
   // Opens the Add bookmark dialog; left out for archived channels
@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
   ) : (
     <Hash className="w-4 h-4" />
   );
-  // On a phone the details hold the topic, Star, Pinned and the menu
+  // On a phone the details hold the topic and what the menu has (Star, Pinned)
   const desktopOnly = onShowDetails ? "max-md:hidden" : "";
   const starLabel = `${isStarred ? "Unstar" : "Star"} ${
     isDM ? "direct message" : "channel"
@@ -174,41 +174,9 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="w-4 h-4" />
           </button>
         )}
-        {onToggleStar && (
-          <button
-            type="button"
-            onClick={onToggleStar}
-            aria-pressed={isStarred}
-            className={`${desktopOnly} inline-flex items-center justify-center rounded px-2 py-1.5 min-h-11 min-w-11 md:min-h-0 md:min-w-0 hover:bg-gray-50 cursor-pointer transition-colors ${
-              isStarred
-                ? "text-parletto-plum"
-                : "text-gray-500 hover:text-parletto-plum"
-            }`}
-            title={starLabel}
-            aria-label={starLabel}
-            data-testid="channel-star"
-          >
-            <Star className={`w-4 h-4 ${isStarred ? "fill-current" : ""}`} />
-          </button>
-        )}
-        {onShowPinned && (
-          <button
-            type="button"
-            onClick={onShowPinned}
-            className={`${desktopOnly} inline-flex items-center justify-center gap-1 rounded px-2 py-1.5 min-h-11 min-w-11 md:min-h-0 md:min-w-0 text-sm text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors`}
-            title="Pinned messages"
-            aria-label={`Pinned messages (${pinnedCount})`}
-          >
-            <Pin className="w-4 h-4" />
-            <span className="hidden sm:inline">Pinned</span>
-            {/* No count without pins: on a phone the label is hidden, so a 0
-                would sit next to the pin like an unread badge */}
-            {pinnedCount > 0 && (
-              <span data-testid="pinned-count">{pinnedCount}</span>
-            )}
-          </button>
-        )}
-        <div className={desktopOnly || undefined}>
+        {/* Above the message list: a message's hover toolbar (z-50, later in
+            the page) drew over the menu's first items */}
+        <div className={`relative z-[60] ${desktopOnly}`}>
           <Dropdown
             align="right"
             button={
@@ -221,6 +189,42 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             }
           >
+            {/* Star or unstar it for the current user */}
+            {onToggleStar && (
+              <button
+                type="button"
+                onClick={onToggleStar}
+                aria-pressed={isStarred}
+                data-testid="channel-star"
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+              >
+                <Star
+                  className={`w-4 h-4 ${
+                    isStarred ? "fill-current text-parletto-plum" : ""
+                  }`}
+                />
+                {starLabel}
+              </button>
+            )}
+
+            {/* Pinned messages, with the count when there are any */}
+            {onShowPinned && (
+              <button
+                type="button"
+                onClick={onShowPinned}
+                aria-label={`Pinned messages (${pinnedCount})`}
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors flex items-center gap-2"
+              >
+                <Pin className="w-4 h-4" />
+                <span className="flex-1">Pinned messages</span>
+                {pinnedCount > 0 && (
+                  <span data-testid="pinned-count" className="text-gray-500">
+                    {pinnedCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Members list - for every channel, DMs included */}
             {onShowMembers && (
               <button
