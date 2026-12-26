@@ -1,6 +1,7 @@
 /**
  * In an "Only mentions" channel a plain message shows no desktop
  * notification, a mention (direct, @channel/@here or a group) still does.
+ * In a "Nothing" one neither does; a followed thread's reply still does.
  * A pause wins over every level.
  */
 import { act } from "react";
@@ -79,6 +80,19 @@ describe("desktop notifications by channel notification level", () => {
 
   it("fires for a reply in a followed thread in an Only mentions channel", () => {
     handle(payload({ type: "thread_reply", root_message_id: 12, notification_level: "mentions" }));
+    expect(NotificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("fires for nothing but a followed thread's reply in a Nothing channel", () => {
+    handle(payload({ notification_level: "nothing" }));
+    handle(payload({ type: "mention", is_mention: true, notification_level: "nothing" }));
+    expect(NotificationMock).not.toHaveBeenCalled();
+    handle(payload({ type: "thread_reply", root_message_id: 12, notification_level: "nothing" }));
+    expect(NotificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("fires for a mention in a muted channel", () => {
+    handle(payload({ type: "mention", is_mention: true, notification_level: "muted" }));
     expect(NotificationMock).toHaveBeenCalledTimes(1);
   });
 

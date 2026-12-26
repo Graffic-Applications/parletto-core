@@ -437,7 +437,7 @@ module Api
       end
 
       # Sets the current user's notification level for the channel or DM:
-      # "all", "mentions" or "muted"
+      # "all", "mentions", "nothing" or "muted"
       def notification_level
         membership = current_user.channel_memberships.find_by(channel: @channel)
         unless membership

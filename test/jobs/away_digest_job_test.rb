@@ -120,6 +120,15 @@ class AwayDigestJobTest < ActiveSupport::TestCase
     assert_empty emails_to(@ana)
   end
 
+  test "a mention in a channel on Nothing is skipped, as for push" do
+    @channel.channel_memberships.where(user: @ana).update_all(notification_level: "nothing")
+    travel_to(1.hour.ago) { post("<div>#{chip('@Ana Member')} can you review?</div>") }
+
+    run_job
+
+    assert_empty emails_to(@ana)
+  end
+
   test "a DM set to only mentions or muted is skipped, as for push" do
     dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
     dm.channel_memberships.where(user: @ana).update_all(notification_level: "mentions")

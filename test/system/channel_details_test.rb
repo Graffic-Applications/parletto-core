@@ -51,7 +51,8 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
       assert_text "Where the details live"
       assert_text "By Details Owner on"
       assert_text "2 members"
-      assert_selector "[role='radio']", count: 3
+      assert_button "Notifications"
+      assert_selector "button[role='switch']", text: "Mute channel"
       assert_button "Leave channel"
     end
     # It fills the screen
@@ -63,7 +64,8 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     within("[role='dialog']") do
       find("[role='tab']", text: "Files").click
       within("[role='tabpanel']") do
-        assert_link "floor-plan.png"
+        # An image opens in the viewer (PCORE-770), so a button, not a link
+        assert_button "floor-plan.png"
         assert_text "Details Teammate"
       end
 
@@ -77,6 +79,53 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     find("[role='dialog'] > button", text: "Close").click
     assert_no_selector "[role='dialog']"
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+  end
+
+  # Slack mobile (PCORE-771): one Notifications row opens a bottom sheet of
+  # levels; Mute is a switch of its own
+  test "on a 390px phone Notifications opens a bottom sheet of levels, and Mute is its own switch" do
+    membership = ChannelMembership.find_by!(user: @user, channel: @channel)
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "The plan"
+    assert_selector "main", style: { transform: "none" }
+    find("button[data-channel-details]", text: "details-room").click
+
+    details = find("[data-testid='channel-details']")
+    notifications = details.find("button[aria-haspopup='dialog']", text: "Notifications")
+    assert_equal "All messages", details.find("[data-testid='channel-details-notification-level']").text
+    notifications.click
+
+    sheet = find("[data-testid='notification-level-sheet']")
+    assert_equal [ "All messages", "Only mentions", "Nothing" ],
+      sheet.all("[role='radio']").map { |radio| radio.text.lines.first.strip }
+    sheet.assert_selector "[role='radio'][aria-checked='true']", text: "All messages"
+    # A bottom sheet: full width, on the bottom edge
+    assert_selector "[data-testid='notification-level-sheet']", style: { transform: "none" }
+    assert_equal [ 0, WIDTH, 844 ], page.evaluate_script(<<~JS)
+      (() => { const r = document.querySelector("[data-testid='notification-level-sheet']").getBoundingClientRect();
+               return [Math.round(r.left), Math.round(r.width), Math.round(r.bottom)]; })()
+    JS
+
+    sheet.find("[role='radio']", text: "Nothing").click
+    assert_no_selector "[data-testid='notification-level-sheet']"
+    assert_text "Not notifying you of this channel"
+    details.assert_selector "[data-testid='channel-details-notification-level']", text: "Nothing"
+    assert_equal "nothing", membership.reload.notification_level
+
+    mute = details.find("button[role='switch']", text: "Mute channel")
+    assert_equal "false", mute["aria-checked"]
+    mute.click
+    assert_text "Channel muted"
+    details.assert_selector "button[role='switch'][aria-checked='true']", text: "Mute channel"
+    details.assert_selector "button[aria-haspopup='dialog'][disabled]", text: "Notifications"
+    assert membership.reload.muted
+
+    details.find("button[role='switch']", text: "Mute channel").click
+    assert_text "Notifying you of all messages"
+    details.assert_selector "button[role='switch'][aria-checked='false']", text: "Mute channel"
+    details.assert_selector "[data-testid='channel-details-notification-level']", text: "All messages"
+    assert_equal "all", membership.reload.notification_level
   end
 
   test "on a computer the name opens the details as a panel, Escape closes it, and the header keeps its buttons" do

@@ -88,6 +88,7 @@ import {
 const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
   all: "Notifying you of all messages",
   mentions: "Notifying you of mentions only",
+  nothing: "Not notifying you of this channel",
   muted: "Channel muted",
 };
 

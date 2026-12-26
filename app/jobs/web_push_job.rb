@@ -104,6 +104,8 @@ class WebPushJob < ApplicationJob
       level = memberships[user.id].notification_level
       next false if user.notifications_paused_until_active
       next false unless mentioned_ids.include?(user.id) || participant_ids.include?(user.id) || level == "all"
+      # "Nothing": not even a mention, only threads they follow
+      next false if level == "nothing" && !participant_ids.include?(user.id)
 
       next true unless Presence.active?(channel.organization_id, user.id)
 

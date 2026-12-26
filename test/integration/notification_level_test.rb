@@ -2,9 +2,10 @@ require "test_helper"
 require "minitest/mock"
 
 # Each member picks a notification level per channel: "all"
-# (default), "mentions" or "muted". "mentions" keeps the unread badge and
-# leaves desktop notifications to the client, which skips plain messages,
-# so the level travels with every new_message and mention payload.
+# (default), "mentions", "nothing" or "muted". "mentions" and "nothing" keep
+# the unread badge and leave desktop notifications to the client, which
+# skips plain messages (and, on "nothing", mentions too), so the level
+# travels with every new_message and mention payload.
 class NotificationLevelTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -54,6 +55,22 @@ class NotificationLevelTest < ActionDispatch::IntegrationTest
     patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "muted" }, as: :json
     assert_equal true, response.parsed_body["muted"]
     assert membership.reload.muted
+
+    patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "nothing" }, as: :json
+    assert_equal({ "success" => true, "notification_level" => "nothing", "muted" => false }, response.parsed_body)
+  end
+
+  test "nothing keeps the unread badge and still sends mentions with its level for the client to skip" do
+    nothing = create_user("level-nothing@example.com", "Level Nothing")
+    OrganizationMembership.create!(user: nothing, organization: @organization, role: "member")
+    ChannelMembership.find_or_create_by!(user: nothing, channel: @channel).update!(notification_level: "nothing")
+
+    deliveries = post_message("<div>@channel heads up</div>")
+    payload = deliveries.find { |id, p| id == nothing.id && p[:type] == "mention" }&.last
+
+    assert_equal "nothing", payload[:notification_level]
+    assert_equal 1, membership(nothing).unread_count
+    assert_equal 1, nothing.unread_counts_for_channels[@channel.id]
   end
 
   test "rejects an unknown level and a channel the user is not in" do

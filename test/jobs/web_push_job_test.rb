@@ -279,7 +279,7 @@ class WebPushJobTest < ActiveSupport::TestCase
     root = post("<div>Release notes</div>", user: @ana)
     membership = @ana.channel_memberships.find_by(channel: @channel)
 
-    %w[mentions muted].each do |level|
+    %w[mentions nothing muted].each do |level|
       membership.update!(notification_level: level)
       assert_equal [ @ana_device.endpoint ], deliver { reply(root, "<div>#{level}</div>") }.map(&:url), level
     end
@@ -415,11 +415,21 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_equal [ @ana_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} lunch</div>") }.map(&:url)
   end
 
+  # Slack's "Nothing": not even an @name or @channel, but still a thread they follow
+  test "a member on Nothing gets no push for a plain message or any mention" do
+    @ana.channel_memberships.find_by(channel: @channel).update!(notification_level: "nothing")
+    all_messages(@ben)
+
+    assert_equal [ @ben_device.endpoint ], deliver { post("<div>Plain</div>") }.map(&:url)
+    assert_equal [ @ben_device.endpoint ], deliver { post("<div>@channel lunch</div>") }.map(&:url)
+    assert_equal [ @ben_device.endpoint ], deliver { post("<div>#{chip('@Ana Member')} lunch</div>") }.map(&:url)
+  end
+
   test "a DM that is muted or set to only mentions pushes nothing" do
     dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
     membership = @ana.channel_memberships.find_by(channel: dm)
 
-    %w[muted mentions].each do |level|
+    %w[muted mentions nothing].each do |level|
       membership.update!(notification_level: level)
       assert_empty deliver { post("<div>ping</div>", channel: dm) }, level
     end
