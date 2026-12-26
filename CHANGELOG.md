@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Phone browsers: the on-screen keyboard no longer covers the channel or thread composer. Before, in Chrome on Android, tapping the thread composer slid the page up so the header went off the top, and the bottom of the editor and the "Also send to #channel" row stayed behind the keyboard. Now the screen shrinks to the space above the keyboard, as it already did in the Android and iOS apps, so the header, toolbar, editor and "Also send" row all stay in view. iOS Safari gets the same layout through the visual viewport. No migration; the apps need no new build. (PCORE-774)
+
 ## [0.1.28] - 2026-12-26
 
 Files work in place, as in Slack: videos and audio play full screen in the app, and on a phone other files go to the share sheet (or download in the same tab), with a long-press sheet for Share, Open message and Copy link, so the Android and iOS apps no longer open a file in a browser tab that can't read it. On a computer the channel header's ⋯ menu is gone and the Messages / Canvas tabs sit in its place, with everything the menu had in the channel details. On a phone the channel header drops the member count, and About Me and Organization Details keep Save Changes on screen, disabled until something changes. Every Copy button works in the Android app. The files API (`/api/v1/files`) adds `download_url`, an additive change. Upgrading from v0.1.27 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0127--v0128).
@@ -22,7 +26,6 @@ Files work in place, as in Slack: videos and audio play full screen in the app, 
 
 ### Fixed
 
-- Phone browsers: the on-screen keyboard no longer covers the channel or thread composer. Before, in Chrome on Android, tapping the thread composer slid the page up so the header went off the top, and the bottom of the editor and the "Also send to #channel" row stayed behind the keyboard. Now the screen shrinks to the space above the keyboard, as it already did in the Android and iOS apps, so the header, toolbar, editor and "Also send" row all stay in view. iOS Safari gets the same layout through the visual viewport. No migration; the apps need no new build. (PCORE-774)
 - Android app: every Copy button works. Before, the app's web view refused the clipboard API, so copying a message's link or text, a channel link, an invite or invitation link, a bot token, an incoming webhook URL, an outgoing webhook token, two-factor setup keys and recovery codes, or a canvas's text all said "Couldn't copy". Copying now falls back to the way the web view allows. A canvas still copies with its formatting where the browser allows it, and as plain text in the Android app. No migration; the apps need no new build. (PCORE-781)
 
 ## [0.1.27] - 2026-12-26
