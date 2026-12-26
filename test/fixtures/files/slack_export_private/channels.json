@@ -1,0 +1,12 @@
+[
+  {
+    "id": "C001",
+    "name": "general",
+    "created": 1709600000,
+    "creator": "U001",
+    "is_archived": false,
+    "is_general": true,
+    "members": ["U001", "U002", "U003"],
+    "purpose": { "value": "Everyone", "creator": "U001", "last_set": 1709600000 }
+  }
+]

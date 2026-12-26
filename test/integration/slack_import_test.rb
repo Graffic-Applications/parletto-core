@@ -8,7 +8,8 @@ require "test_helper"
 # a bot message, files, a tombstone with a reply, a reply whose parent is
 # outside the export, rich text, joins, topic, pins, a reminder, someone from
 # another workspace, someone unknown, an unknown subtype, a deleted message)
-# and #engineering. groups.json holds one private channel.
+# and #engineering. groups.json holds one private channel, #secret-plans,
+# with Olive and no folder.
 class SlackImportTest < ActionDispatch::IntegrationTest
   EXPORT = Rails.root.join("test/fixtures/files/slack_export")
 
@@ -44,8 +45,9 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
   test "imports users, channels, messages, thread replies and reactions, with exact counts" do
     result = nil
-    # Ben, archived Dana, Gus and Connie, and the Slack import placeholder
-    assert_difference -> { User.count } => 5, -> { Channel.count } => 2, -> { Message.count } => 15,
+    # Ben, archived Dana, Gus and Connie, and the Slack import placeholder;
+    # the two channels and #secret-plans
+    assert_difference -> { User.count } => 5, -> { Channel.count } => 3, -> { Message.count } => 15,
                       -> { Reaction.count } => 3, -> { Mention.count } => 2 do
       result = import
     end
@@ -55,12 +57,13 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal 3, result.archived_created
     assert_equal 0, result.archived_reused
     assert_equal 2, result.channels_created
+    assert_equal 1, result.private_created
     assert_equal 15, result.messages
     assert_equal 3, result.replies
     assert_equal 3, result.reactions
     assert_equal({ parentless_replies: 2, files: 3, unknown_authors: 1, deleted_messages: 2, joins: 1,
                    channel_changes: 1, pins: 2, reminders: 1, unknown_emoji: 1, unknown_reactors: 2,
-                   private_conversations: 1 }, result.counts.to_h)
+                   missing_folders: 1 }, result.counts.to_h)
     assert_equal({ "huddle_thread" => 1 }, result.other_subtypes.to_h)
     assert_equal 3, result.files_skipped
     assert_equal 2, result.parentless_replies
@@ -74,6 +77,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
       Users: 1 created, 1 reused
       Archived accounts (deleted in Slack or without an email, can't sign in): 3 created, 0 reused
       Channels: 2 created, 0 already imported, 0 matched to an existing channel by name
+      Private channels: 1 created, 0 already imported, 0 matched to an existing private channel by name
       Messages: 15 imported (3 of them thread replies), 0 already imported
       Reactions: 3
       Thread replies whose parent is not in the export (imported as channel messages with a note): 2
@@ -86,7 +90,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
       Skipped reminders: 1
       Skipped reactions with an emoji Parletto has no mapping for: 1
       Skipped reactions by bots or people not in users.json: 2
-      Skipped private channels: 1
+      Channels with no folder of messages in the export (no messages imported): 1
       Skipped other message types (huddle_thread): 1
       Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):
         Ben Slack <ben.slack@example.com>
@@ -98,7 +102,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     SlackImport::COUNTERS.each_value { |label| assert_includes docs, label }
     [ "Users: ", "Archived accounts (deleted in Slack or without an email, can't sign in): ", "Channels: ",
-      "DMs and group DMs: ", "Messages: ", "Reactions: ", "File dms.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
+      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "File dms.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
     (SlackImport::SKIPPED_SUBTYPES.keys + SlackImport::IMPORTED_SUBTYPES.compact).each do |subtype|
       assert_includes docs, "`#{subtype}`"
     end
@@ -217,13 +221,15 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal [ ben ], channel("engineering").users.to_a
   end
 
-  test "the archived channel is archived and keeps its purpose as the description" do
+  test "the archived channel is archived and keeps its purpose as the description, else the topic" do
     import
 
     assert channel.public_channel?
     assert channel.archived_at.present?
     assert_equal "Planning the next release", channel.description
     assert_nil channel("engineering").archived_at
+    # No purpose, so its topic
+    assert_equal "Builds", channel("engineering").description
   end
 
   test "messages keep their Slack time, order and formatting, with a mention for a known user" do

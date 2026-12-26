@@ -1,0 +1,26 @@
+[
+  {
+    "id": "U001",
+    "name": "olive",
+    "real_name": "Olive Existing",
+    "profile": { "real_name": "Olive Existing", "email": "test1@example.com" }
+  },
+  {
+    "id": "U002",
+    "name": "ben",
+    "real_name": "Ben Slack",
+    "profile": { "real_name": "Ben Slack", "email": "ben.slack@example.com" }
+  },
+  {
+    "id": "U003",
+    "name": "cara",
+    "real_name": "Cara Slack",
+    "profile": { "real_name": "Cara Slack", "email": "cara.slack@example.com" }
+  },
+  {
+    "id": "U004",
+    "name": "dana",
+    "deleted": true,
+    "profile": { "real_name": "Dana Gone", "email": "dana.gone@example.com" }
+  }
+]

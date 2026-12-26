@@ -10,14 +10,16 @@
 # under an archived account of their own (their name, no sign-in, not a
 # member). Bots post as app messages under their name, and anyone the export
 # has no name for as one "Slack import" placeholder per organization. Public
-# channels are imported, and DMs and group DMs (dms.json, mpims.json) between
+# channels are imported; private channels (groups.json) as private channels
+# with only their members who became organization members, never into a
+# public channel; and DMs and group DMs (dms.json, mpims.json) between
 # members: onto their DM with exactly those people, a DM with oneself onto the
-# person's self-DM. Private channels (groups.json) are not.
+# person's self-DM.
 #
 # Running it again with the same export creates nothing new: each imported
 # message stores its Slack `ts` in messages.import_ref, unique per channel,
-# and each channel its Slack id in channels.import_ref. A DM is found again by
-# its members.
+# and each channel, private ones too, its Slack id in channels.import_ref. A
+# DM is found again by its members.
 #
 # What makes the whole export unusable (see Archive, and a missing or empty
 # users.json or channels.json) raises Error before anything is written. What
@@ -49,6 +51,9 @@ class SlackImport
   class Error < StandardError; end
 
   PLACEHOLDER_NAME = "Slack import".freeze
+  # Added to a private channel's name when a public channel has it, so its
+  # messages never land where the whole organization reads them
+  PRIVATE_SUFFIX = "-private".freeze
   SLACKBOT_ID = "USLACKBOT".freeze
   IMPORTED_SUBTYPES = [ nil, "thread_broadcast", "reply_broadcast", "bot_message", "me_message", "file_share" ].freeze
   # The summary's wording for everything counted besides users, channels,
@@ -71,11 +76,12 @@ class SlackImport
     non_messages: "Skipped entries that are not messages",
     unknown_emoji: "Skipped reactions with an emoji Parletto has no mapping for",
     unknown_reactors: "Skipped reactions by bots or people not in users.json",
-    private_conversations: "Skipped private channels",
+    renamed_private: "Private channels renamed with #{PRIVATE_SUFFIX} (a public channel has their name)",
+    memberless_private: "Skipped private channels with nobody who became a member",
     unmapped_dms: "Skipped DMs and group DMs with someone who is not a member (deleted, a bot, no email or not in users.json)",
     empty_dms: "Skipped DMs and group DMs with no folder of messages in the export",
     deleted_channels: "Skipped channels deleted in Slack",
-    unreadable_entries: "Skipped entries in users.json, channels.json, dms.json or mpims.json with no id or name",
+    unreadable_entries: "Skipped entries in users.json, channels.json, groups.json, dms.json or mpims.json with no id or name",
     missing_folders: "Channels with no folder of messages in the export (no messages imported)",
     unlisted_folders: "Folders not listed in channels.json (not imported)"
   }.freeze
@@ -103,7 +109,7 @@ class SlackImport
   DELETED_TEXT = "This message was deleted.".freeze
   PARENTLESS_NOTE = "<div><em>Reply in a Slack thread whose first message is not in the export</em></div>".freeze
   # Private channels, in the exports that have them
-  PRIVATE_FILES = %w[groups.json].freeze
+  PRIVATE_FILE = "groups.json".freeze
   # DMs and group DMs, in the exports that have them
   DM_FILES = %w[dms.json mpims.json].freeze
   # Slack timestamps: seconds, then microseconds
@@ -124,7 +130,8 @@ class SlackImport
   Imported = Struct.new(:id, :root, :user_id)
 
   attr_reader :created_users, :users_reused, :archived_created, :archived_reused, :channels_created,
-              :channels_already_imported, :channels_reused, :dms_created, :dms_reused, :messages, :replies,
+              :channels_already_imported, :channels_reused, :private_created, :private_already_imported,
+              :private_reused, :dms_created, :dms_reused, :messages, :replies,
               :messages_reused, :reactions, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
 
   def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes, batch_seconds: BATCH_SECONDS,
@@ -143,6 +150,9 @@ class SlackImport
     @channels_created = 0
     @channels_already_imported = 0
     @channels_reused = 0
+    @private_created = 0
+    @private_already_imported = 0
+    @private_reused = 0
     @dms_created = 0
     @dms_reused = 0
     @messages = 0
@@ -154,10 +164,11 @@ class SlackImport
     @channel_errors = {}
     # Channels that failed after committing some messages: name => messages saved
     @channels_stopped = {}
-    # How the summary names each DM: "the DM between Olive and Ben"
-    @dm_labels = Set.new
+    # How the summary names each DM and private channel: "the DM between
+    # Olive and Ben", "private channel #plans"
+    @full_labels = Set.new
     @file_errors = {}
-    # dms.json or mpims.json that can't be read: file => reason
+    # groups.json, dms.json or mpims.json that can't be read: file => reason
     @list_errors = {}
   end
 
@@ -166,19 +177,19 @@ class SlackImport
       @path = root
       slack_users = read_entries("users.json", "users")
       slack_channels = read_entries("channels.json", "channels")
-      count_private_conversations
-      slack_dms = read_dm_lists
+      @private_folders = Set.new
+      slack_groups, slack_dms = read_private_lists
       count_unlisted_folders(slack_channels)
       if @dry_run
         on_scratch_copy do
           ActiveRecord::Base.transaction do
-            import(slack_users, slack_channels, slack_dms)
+            import(slack_users, slack_channels, slack_groups, slack_dms)
             raise ActiveRecord::Rollback
           end
         end
       else
         # One members refetch for the import, not one per membership
-        MembershipBroadcast.batch { import(slack_users, slack_channels, slack_dms) }
+        MembershipBroadcast.batch { import(slack_users, slack_channels, slack_groups, slack_dms) }
       end
     end
     self
@@ -222,6 +233,10 @@ class SlackImport
              "#{@archived_created} created, #{@archived_reused} reused"
     lines << "Channels: #{@channels_created} created, #{@channels_already_imported} already imported, " \
              "#{@channels_reused} matched to an existing channel by name"
+    if (@private_created + @private_already_imported + @private_reused).positive?
+      lines << "Private channels: #{@private_created} created, #{@private_already_imported} already imported, " \
+               "#{@private_reused} matched to an existing private channel by name"
+    end
     if (@dms_created + @dms_reused).positive?
       lines << "DMs and group DMs: #{@dms_created} created, #{@dms_reused} already there"
     end
@@ -233,7 +248,7 @@ class SlackImport
     @list_errors.each { |file, error| lines << "File #{file} skipped: #{error}" }
     @file_errors.each { |file, error| lines << "Day file #{file} skipped: #{error}" }
     @channel_errors.each do |label, error|
-      subject = @dm_labels.include?(label) ? label.upcase_first : "Channel ##{label}"
+      subject = @full_labels.include?(label) ? label.upcase_first : "Channel ##{label}"
       lines << if @channels_stopped.key?(label)
         "#{subject} stopped partway, with #{@channels_stopped[label]} of its messages saved: #{error}. Run the import again to add the rest."
       else
@@ -248,13 +263,13 @@ class SlackImport
   end
 
   def nothing_new?
-    @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @dms_created.zero? && @messages.zero? &&
-      @reactions.zero? && @messages_reused.positive?
+    @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @private_created.zero? &&
+      @dms_created.zero? && @messages.zero? && @reactions.zero? && @messages_reused.positive?
   end
 
   private
 
-  def import(slack_users, slack_channels, slack_dms)
+  def import(slack_users, slack_channels, slack_groups, slack_dms)
     # Hashing a password takes a quarter of a second with production's bcrypt
     # cost, too long to do inside a transaction for each new account
     new_users = build_new_users(slack_users)
@@ -263,6 +278,7 @@ class SlackImport
     @mrkdwn = Mrkdwn::Context.new(users_by_slack_id: @users_by_slack_id, names_by_slack_id: @names_by_slack_id,
                                   channel_names_by_id: @channel_names_by_id)
     slack_channels.each { |slack_channel| import_channel(slack_channel) }
+    slack_groups.each { |slack_group| import_private_channel(slack_group) }
     slack_dms.each { |slack_dm| import_dm(slack_dm) }
     @current_channel = nil
   end
@@ -325,43 +341,45 @@ class SlackImport
     raise JSON::ParserError, e.message.lines.first.to_s.strip.truncate(120)
   end
 
-  def count_private_conversations
-    @private_folders = Set.new
-    PRIVATE_FILES.each do |relative|
-      next unless @path.join(relative).file?
-
-      entries = read_json(relative)
-      @counts[:private_conversations] += entries.size
-      entries.each { |entry| @private_folders.merge([ entry["name"], entry["id"] ].map(&:to_s)) if entry.is_a?(Hash) }
-    rescue Error
-      # Not imported either way, so an unreadable one is no reason to stop
-    end
+  # [private channels, DMs and group DMs]: the entries of groups.json, and of
+  # dms.json and mpims.json. Older exports list group DMs in groups.json too
+  # (is_mpim); those join the DMs, once.
+  def read_private_lists
+    groups = read_list(PRIVATE_FILE)
+    dms = DM_FILES.flat_map { |relative| read_list(relative) }
+    dm_ids = dms.to_set { |dm| dm["id"] }
+    group_dms, groups = groups.partition { |group| group["is_mpim"] }
+    [ groups, dms + group_dms.reject { |group_dm| dm_ids.include?(group_dm["id"]) } ]
   end
 
-  # The entries of dms.json and mpims.json with an id, each with the folder
-  # of its messages ("folder", nil when the export has none): a group DM's
-  # is named after it, a DM's after its id. A file that can't be read is
-  # named in the summary, and the rest is imported.
-  def read_dm_lists
-    DM_FILES.flat_map do |relative|
-      next [] unless @path.join(relative).file?
+  # The entries of +relative+ with an id (and, for private channels, a
+  # name), each with the folder of its messages ("folder", nil when the
+  # export has none): a channel's or group DM's is named after it, a DM's
+  # after its id. A file that can't be read is named in the summary, and the
+  # rest is imported.
+  def read_list(relative)
+    return [] unless @path.join(relative).file?
 
-      entries = parse_json(@path.join(relative))
-      next skip_list_file(relative, "not a list") unless entries.is_a?(Array)
+    entries = parse_json(@path.join(relative))
+    return skip_list_file(relative, "not a list") unless entries.is_a?(Array)
 
-      entries.filter_map do |entry|
-        unless entry.is_a?(Hash) && entry["id"].is_a?(String) && entry["id"].present?
-          @counts[:unreadable_entries] += 1
-          next
-        end
-
-        names = [ entry["name"], entry["id"] ].select { |name| name.is_a?(String) && safe_folder_name?(name) }
-        @private_folders.merge(names)
-        entry.merge("folder" => names.find { |name| @path.join(name).directory? })
+    entries.filter_map do |entry|
+      unless entry.is_a?(Hash) && entry["id"].is_a?(String) && entry["id"].present? &&
+             (relative != PRIVATE_FILE || (entry["name"].is_a?(String) && safe_folder_name?(entry["name"])))
+        @counts[:unreadable_entries] += 1
+        next
       end
-    rescue JSON::ParserError => e
-      skip_list_file(relative, e.message == "the file is empty" ? "the file is empty" : "not valid JSON (#{e.message})")
+
+      names = [ entry["name"], entry["id"] ].select { |name| name.is_a?(String) && safe_folder_name?(name) }
+      @private_folders.merge(names)
+      if entry["is_deleted"]
+        @counts[:deleted_channels] += 1
+        next
+      end
+      entry.merge("folder" => names.find { |name| @path.join(name).directory? })
     end
+  rescue JSON::ParserError => e
+    skip_list_file(relative, e.message == "the file is empty" ? "the file is empty" : "not valid JSON (#{e.message})")
   end
 
   def skip_list_file(relative, reason)
@@ -576,14 +594,33 @@ class SlackImport
 
     names = users.map(&:name)
     label = users.one? ? "the self-DM of #{names.first}" : "the #{"group " if users.size > 2}DM between #{names.to_sentence}"
-    @dm_labels << label
+    @full_labels << label
     import_conversation(label, slack_dm["folder"]) { find_or_create_dm(users) }
   end
 
+  # A private channel, with only those of its members who became members of
+  # the organization. One with none of them is skipped: nobody could open it.
+  def import_private_channel(slack_group)
+    users = Array(slack_group["members"]).filter_map { |slack_id| @users_by_slack_id[slack_id.to_s] }
+    if users.empty?
+      @counts[:memberless_private] += 1
+      return
+    end
+
+    label = "private channel ##{slack_group["name"]}"
+    @full_labels << label
+    import_conversation(label, slack_group["folder"] || slack_group["name"]) do
+      find_or_create_private_channel(slack_group, users).tap do |channel|
+        add_channel_members(channel, slack_group["members"])
+      end
+    end
+  end
+
   # Imports the messages in +folder+ into the channel the block finds or
-  # creates. +label+ is a channel's name, or a DM's in @dm_labels.
+  # creates. +label+ is a channel's name, or a DM's or private channel's in
+  # @full_labels.
   def import_conversation(label, folder)
-    @current_channel = @dm_labels.include?(label) ? label : "##{label}"
+    @current_channel = @full_labels.include?(label) ? label : "##{label}"
     channel = nil
     messages_before = @messages
     write { channel = yield }
@@ -649,8 +686,8 @@ class SlackImport
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
-  TALLIES = %i[@channels_created @channels_already_imported @channels_reused @dms_created @dms_reused @messages @replies
-               @messages_reused @reactions].freeze
+  TALLIES = %i[@channels_created @channels_already_imported @channels_reused @private_created @private_already_imported
+               @private_reused @dms_created @dms_reused @messages @replies @messages_reused @reactions].freeze
 
   def channel_tallies
     TALLIES.to_h { |name| [ name, instance_variable_get(name) ] }
@@ -692,17 +729,71 @@ class SlackImport
       return existing
     end
 
-    description = dig(slack_channel, "purpose", "value").to_s.squish.truncate(250).presence
+    channel = create_channel(slack_channel, name: name, kind: :public_channel)
+    @channels_created += 1
+    channel
+  end
+
+  # The private channel an earlier run made from this Slack one, even renamed
+  # since; else a private channel with its name. A public channel with its
+  # name never takes the messages: the private channel is made as
+  # name-private instead.
+  def find_or_create_private_channel(slack_group, users)
+    slack_id = slack_group["id"]
+    channels = @organization.channels.not_deleted
+    if (existing = channels.private_channels.find_by(import_ref: slack_id))
+      @private_already_imported += 1
+      return existing
+    end
+
+    name = slack_group["name"].squish
+    taken = channels.non_direct.find_by("LOWER(name) = LOWER(?)", name)
+    if taken&.private_channel?
+      taken.update_column(:import_ref, slack_id) if taken.import_ref.nil?
+      @private_reused += 1
+      return taken
+    end
+    if taken
+      name = free_private_name(name)
+      @counts[:renamed_private] += 1
+    end
+
+    # The Slack creator can manage it, as a channel's creator can in Parletto
+    creator = @users_by_slack_id[slack_group["creator"].to_s]
+    channel = create_channel(slack_group, name: name, kind: :private_channel,
+                                          created_by: users.include?(creator) ? creator : nil)
+    @private_created += 1
+    channel
+  end
+
+  # +name+ with PRIVATE_SUFFIX, and a number when that is taken too
+  def free_private_name(name)
+    taken = @organization.channels.not_deleted.non_direct.pluck(:name).to_set(&:downcase)
+    # Room for the suffix within the 100 characters of a name
+    base = name.truncate(88, omission: "")
+    candidate = "#{base}#{PRIVATE_SUFFIX}"
+    (2..).each do |number|
+      return candidate unless taken.include?(candidate.downcase)
+
+      candidate = "#{base}#{PRIVATE_SUFFIX}-#{number}"
+    end
+  end
+
+  # The Slack purpose becomes the description, or the topic when it has no
+  # purpose: a Parletto channel has the one
+  def create_channel(slack_channel, name:, kind:, created_by: nil)
+    description = [ dig(slack_channel, "purpose", "value"), dig(slack_channel, "topic", "value") ]
+      .map { |text| text.to_s.squish.truncate(250) }.find(&:present?)
     channel = @organization.channels.create!(
       name: name,
-      kind: :public_channel,
+      kind: kind,
       description: description,
       archived_at: slack_channel["is_archived"] ? Time.current : nil,
-      import_ref: slack_id
+      import_ref: slack_channel["id"],
+      created_by: created_by
     )
     # Or the organization keeps each channel, and the channel its messages
     @organization.channels.reset
-    @channels_created += 1
     channel
   end
 

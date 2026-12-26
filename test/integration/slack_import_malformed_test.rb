@@ -518,19 +518,19 @@ class SlackImportMalformedTest < ActionDispatch::IntegrationTest
     assert_includes summary, "Folders not listed in channels.json (not imported): 2"
   end
 
-  test "groups.json and dms.json there with their folders: the private channel is skipped, the DM imported" do
-    dir = write_export("export", "groups.json" => [ { id: "G1", name: "secret" } ],
+  test "groups.json and dms.json there with their folders: both imported, their folders not counted as unlisted" do
+    dir = write_export("export", "groups.json" => [ { id: "G1", name: "secret", members: %w[U1] } ],
                                  "dms.json" => [ { id: "D1", members: %w[U1 U2] } ],
                                  "secret/2024-01-01.json" => [ slack_message("1704100500.000100", "Private") ],
                                  "D1/2024-01-01.json" => [ slack_message("1704100600.000100", "Direct") ])
 
     result = import(dir)
 
-    assert_equal 1, result.counts[:private_conversations]
     assert_equal 0, result.counts[:unlisted_folders]
-    assert_nil @organization.channels.find_by(name: "secret")
+    assert @organization.channels.find_by!(name: "secret").private_channel?
+    assert_equal 1, result.private_created
     assert_equal 1, result.dms_created
-    assert_equal 5, result.messages
+    assert_equal 6, result.messages
   end
 
   test "channels.json entries with no id, no name or a name that is a path are skipped and never read" do
@@ -544,7 +544,7 @@ class SlackImportMalformedTest < ActionDispatch::IntegrationTest
     result = import(dir)
 
     assert_equal 4, result.counts[:unreadable_entries]
-    assert_includes result.summary, "Skipped entries in users.json, channels.json, dms.json or mpims.json with no id or name: 4"
+    assert_includes result.summary, "Skipped entries in users.json, channels.json, groups.json, dms.json or mpims.json with no id or name: 4"
     assert_equal 0, channel("linked").messages.count, "a folder linked outside the export is not read"
     assert_nil Message.find_by(import_ref: "1704100700.000100")
   end
