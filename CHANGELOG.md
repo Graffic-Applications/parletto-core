@@ -14,6 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Changed
 
+- Phone image viewer: the image now shows edge to edge on a solid black background, as in Slack, instead of in a white card over the dimmed channel. Where the browser can share files (Safari and Chrome on a phone, and the iOS app), a Share button replaces Download and opens the system share sheet with the image itself, so you can Save to Photos (iOS) or send it to another app. Where sharing isn't available, Download works as before, including in the Android app, whose web view has no Web Share. If sharing fails, the image downloads instead. Pinch, double tap, swipe and the "n of m" counter are unchanged, and the desktop viewer is unchanged. Neither app needs a new build. No migration. (PCORE-762)
 - The @-mention list in a channel lists people first, each with their photo (or their initial), then user groups, then @channel and @here, as in Slack. The first person is highlighted, so pressing Enter or tapping the top row no longer notifies everyone by mistake. Names where your typing starts a word come first, so typing `@cha` still puts @channel on top when nobody's name starts with "cha". Applies on a phone and on a computer; DMs still offer people only. The channel member lists in the API (`/api/v1/channels/:id/members` and `/api/v1/channels/dm_members`) now include each person's `photo_url`, or null. No migration. (PCORE-763)
 
 ### Fixed

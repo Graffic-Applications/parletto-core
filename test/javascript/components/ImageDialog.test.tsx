@@ -346,3 +346,189 @@ describe("ImageDialog with several images", () => {
     });
   }
 });
+
+// PCORE-762: on a phone, Share (the system sheet: Save to Photos, send it
+// on) in place of Download where the browser can share the file
+describe("ImageDialog Share on a phone", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let onClose: jest.Mock;
+  let phone: boolean;
+  let share: jest.Mock;
+  let canShare: jest.Mock;
+  let fetchMock: jest.Mock;
+  const originalMatchMedia = window.matchMedia;
+
+  const images = [
+    {
+      url: "https://assets.example.com/organizations/1/files/abc",
+      downloadUrl: "/uploads/organizations/1/files/abc",
+      filename: "beach.png",
+    },
+    { url: "/uploads/organizations/1/files/def" },
+  ];
+
+  const content = () => document.querySelector('[role="dialog"]') as HTMLElement;
+  const shareButton = () =>
+    content().querySelector('button[aria-label="Share image"]') as HTMLButtonElement | null;
+  const downloadLink = () =>
+    content().querySelector('a[aria-label="Download image"]') as HTMLAnchorElement | null;
+
+  // fetch, then the blob, then the state update
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+  };
+
+  const open = async () => {
+    act(() => {
+      root.render(<ImageDialog images={images} onClose={onClose} />);
+    });
+    await settle();
+  };
+
+  const tap = async (el: Element) => {
+    await act(async () => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await settle();
+  };
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    onClose = jest.fn();
+    phone = true;
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: phone && query === "(max-width: 639px)",
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    })) as unknown as typeof window.matchMedia;
+    share = jest.fn().mockResolvedValue(undefined);
+    canShare = jest.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(navigator, "canShare", { value: canShare, configurable: true });
+    fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+    });
+    global.fetch = fetchMock;
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    window.matchMedia = originalMatchMedia;
+    delete (navigator as unknown as Record<string, unknown>).share;
+    delete (navigator as unknown as Record<string, unknown>).canShare;
+    delete (global as unknown as Record<string, unknown>).fetch;
+  });
+
+  it("shares the image as a file in place of Download", async () => {
+    await open();
+
+    expect(fetchMock).toHaveBeenCalledWith(images[0].url, { credentials: "include" });
+    expect(downloadLink()).toBeNull();
+    await tap(shareButton()!);
+
+    expect(share).toHaveBeenCalledTimes(1);
+    const [file] = share.mock.calls[0][0].files as File[];
+    expect(file).toBeInstanceOf(File);
+    expect(file.name).toBe("beach.png");
+    expect(file.type).toBe("image/png");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("names the file after the URL when there is no file name", async () => {
+    act(() => {
+      root.render(<ImageDialog images={images} startIndex={1} onClose={onClose} />);
+    });
+    await settle();
+    await tap(shareButton()!);
+
+    expect(share.mock.calls[0][0].files[0].name).toBe("def");
+  });
+
+  it("fetches the next image's file after a swipe or arrow", async () => {
+    await open();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    });
+    await settle();
+
+    expect(fetchMock).toHaveBeenLastCalledWith(images[1].url, { credentials: "include" });
+    await tap(shareButton()!);
+    expect(share.mock.calls[0][0].files[0].name).toBe("def");
+  });
+
+  it("keeps Download where files can't be shared", async () => {
+    canShare.mockReturnValue(false);
+    await open();
+
+    expect(shareButton()).toBeNull();
+    expect(downloadLink()!.getAttribute("href")).toBe(images[0].downloadUrl);
+  });
+
+  it("keeps Download without Web Share (Android's WebView)", async () => {
+    delete (navigator as unknown as Record<string, unknown>).share;
+    await open();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(shareButton()).toBeNull();
+    expect(downloadLink()).not.toBeNull();
+  });
+
+  it("keeps Download when the image can't be fetched", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await open();
+
+    expect(shareButton()).toBeNull();
+    expect(downloadLink()).not.toBeNull();
+  });
+
+  it("stays on Share when the sheet is dismissed", async () => {
+    share.mockRejectedValue(new DOMException("cancelled", "AbortError"));
+    await open();
+    await tap(shareButton()!);
+
+    expect(shareButton()).not.toBeNull();
+  });
+
+  it("downloads instead when sharing fails", async () => {
+    share.mockRejectedValue(new DOMException("no gesture", "NotAllowedError"));
+    const clicked = jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    await open();
+    await tap(shareButton()!);
+
+    expect(shareButton()).toBeNull();
+    expect(clicked).toHaveBeenCalled();
+    expect(clicked.mock.contexts[0]).toBe(downloadLink());
+    clicked.mockRestore();
+  });
+
+  // Solid black below sm (the phone layout); the overlay shows through above
+  it("is full-bleed black on a phone, as before on a desktop", async () => {
+    await open();
+    const classes = content().className.split(/\s+/);
+
+    expect(classes).toContain("bg-black");
+    expect(classes).toContain("sm:bg-transparent");
+    expect(classes).not.toContain("bg-transparent");
+  });
+
+  it("keeps Download, not Share, on a desktop", async () => {
+    phone = false;
+    await open();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(shareButton()).toBeNull();
+    expect(downloadLink()).not.toBeNull();
+  });
+});
