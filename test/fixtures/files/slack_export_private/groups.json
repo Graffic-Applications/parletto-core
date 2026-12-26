@@ -1,0 +1,47 @@
+[
+  {
+    "id": "G001",
+    "name": "secret-plans",
+    "created": 1709600000,
+    "creator": "U001",
+    "is_archived": false,
+    "members": ["U001", "U002", "U004"],
+    "topic": { "value": "Q3", "creator": "U001", "last_set": 1709600000 },
+    "purpose": { "value": "Plans nobody else sees", "creator": "U001", "last_set": 1709600000 }
+  },
+  {
+    "id": "G002",
+    "name": "old-board",
+    "created": 1709600000,
+    "creator": "U004",
+    "is_archived": true,
+    "members": ["U002", "U003"],
+    "topic": { "value": "Board stuff", "creator": "U002", "last_set": 1709600000 },
+    "purpose": { "value": "", "creator": "", "last_set": 0 }
+  },
+  {
+    "id": "G003",
+    "name": "ghosts",
+    "created": 1709600000,
+    "creator": "U004",
+    "is_archived": false,
+    "members": ["U004"]
+  },
+  {
+    "id": "G004",
+    "name": "design",
+    "created": 1709600000,
+    "creator": "U003",
+    "is_archived": false,
+    "members": ["U003"]
+  },
+  {
+    "id": "G005",
+    "name": "mpdm-olive--ben--cara-1",
+    "created": 1709600000,
+    "creator": "U001",
+    "is_archived": false,
+    "is_mpim": true,
+    "members": ["U001", "U002", "U003"]
+  }
+]
