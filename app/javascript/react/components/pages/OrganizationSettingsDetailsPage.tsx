@@ -183,6 +183,12 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
     }
   };
 
+  // Save stays disabled until the name or description differs from what's saved
+  const changed =
+    !!organization &&
+    (name.trim() !== organization.name ||
+      description.trim() !== (organization.description || ""));
+
   if (loading) {
     return (
       <div className="p-6">
@@ -285,8 +291,13 @@ export const OrganizationSettingsDetailsPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex justify-end pt-4 border-t border-gray-200">
-                  <Button type="submit" disabled={submitting}>
+                {/* On a phone Save sticks to the bottom while the form is
+                    on screen, so it's reachable without scrolling past it */}
+                <div
+                  data-testid="settings-save-bar"
+                  className="sticky bottom-0 z-10 py-3 bg-white flex justify-end border-t border-gray-200 md:static md:pb-0 md:pt-4"
+                >
+                  <Button type="submit" disabled={submitting || !changed}>
                     {submitting ? "Saving..." : "Save Changes"}
                   </Button>
                 </div>
