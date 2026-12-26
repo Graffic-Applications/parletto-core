@@ -351,7 +351,10 @@ export const UserSettingsNotificationsPage: React.FC = () => {
         {/* The away email (AwayDigestJob) */}
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Email</h3>
-          <div className="flex items-start gap-3">
+          <label
+            htmlFor="user_away_digest_enabled"
+            className="flex items-start gap-3"
+          >
             <input
               type="checkbox"
               id="user_away_digest_enabled"
@@ -361,7 +364,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
               onChange={(e) => updateAwayDigestEnabled(e.target.checked)}
               className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
             />
-            <label htmlFor="user_away_digest_enabled" className="text-sm">
+            <span className="text-sm">
               <span className="block font-medium text-gray-700">
                 Email me about unread DMs and mentions when I'm away
               </span>
@@ -379,8 +382,8 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                   not sent. Ask the person who runs it to set up SMTP.
                 </span>
               )}
-            </label>
-          </div>
+            </span>
+          </label>
         </div>
 
         {/* Notification keywords */}
@@ -388,7 +391,10 @@ export const UserSettingsNotificationsPage: React.FC = () => {
 
         <div className="bg-white border border-gray-200 rounded-lg p-6 mt-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Presence</h3>
-          <div className="flex items-start gap-3">
+          <label
+            htmlFor="user_presence_visible"
+            className="flex items-start gap-3"
+          >
             <input
               type="checkbox"
               id="user_presence_visible"
@@ -398,7 +404,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
               onChange={(e) => updatePresenceVisible(e.target.checked)}
               className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
             />
-            <label htmlFor="user_presence_visible" className="text-sm">
+            <span className="text-sm">
               <span className="block font-medium text-gray-700">
                 Show when I'm online
               </span>
@@ -406,8 +412,8 @@ export const UserSettingsNotificationsPage: React.FC = () => {
                 Members of your organizations see a green dot next to your
                 name while you have Parletto open.
               </span>
-            </label>
-          </div>
+            </span>
+          </label>
         </div>
       </div>
     </div>
