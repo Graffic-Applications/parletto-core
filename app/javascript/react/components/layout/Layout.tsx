@@ -14,7 +14,6 @@ import {
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useManualAway } from "../../lib/hooks/useManualAway";
-import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
@@ -184,14 +183,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...directMessages.map((channel) => channel.id),
   ]);
 
-  // "Message yourself": your notes-to-self DM, made the first time. The
-  // sidebar lists it without waiting for the cable's new_channel.
   const queryClient = useQueryClient();
-  const { openDm } = useOpenDirectMessage(currentOrganization?.id);
-  const messageYourself = async (userId: number) => {
-    await openDm(userId);
-    queryClient.invalidateQueries({ queryKey: ["directMessages"] });
-  };
 
   const starChannel = useStarChannel();
   // The user's own sections and the dialogs that manage them
@@ -807,11 +799,6 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       <OrganizationsSidebar
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
-        }
-        onMessageYourself={
-          user && currentOrganization
-            ? () => void messageYourself(user.id)
-            : undefined
         }
         welcomeMessage={
           currentOrganization?.has_welcome_message
