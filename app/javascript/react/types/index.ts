@@ -794,6 +794,9 @@ export interface ThreadResponse {
   has_more: boolean;
   oldest_id: number | null;
   newest_id?: number | null;
+  // A page read (not after_id): how many replies before oldest_id aren't
+  // deleted, 0 without has_more
+  older_reply_count?: number;
   // A page read (not after_id): the oldest reply from someone else since
   // the viewer last opened the thread, read before the panel marks it
   // read, where the "New" divider goes. null without new replies.
