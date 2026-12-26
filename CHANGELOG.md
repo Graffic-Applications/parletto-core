@@ -16,6 +16,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - Search: the filters listed under the empty box (`in:#channel`, `in:@name`, `from:name`, `after:`, `before:`, `has:link`) can now be tapped or clicked, as Slack's filter chips can. Tapping one types its start (`in:#`, `from:`…) into the box after what is already there, with the caret at the end, so on a phone you type only the name or date instead of switching keyboards for the `:`, `#` and `@`. On a phone, the clear (×) button now keeps the box focused, so the keyboard stays up for the next search; before, it closed and what you typed next went nowhere. The filters work as before. No migration. (PCORE-753)
+- On a phone, the channel header shows a smaller second line under the channel name with the member count and the topic ("4 members · Launch plans"), as in Slack. It is cut to one line, and tapping it opens the channel details as the name does. A group DM shows its member count; a one-to-one DM shows no second line. The header is no taller, and the desktop header is unchanged. No migration. (PCORE-754)
 
 ## [0.1.24] - 2026-12-26
 
