@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
+
 ## [0.1.23] - 2026-12-26
 
 The Slack import now brings over DMs and group DMs as well as channels: a DM lands on the DM its people already have in Parletto (or a new one), a DM someone had with themselves goes onto their own self-DM, and a group DM becomes a group DM, with messages, threads and reactions, nobody notified and everything marked read. Reduce motion, as in Slack: Parletto follows the device's reduce-motion setting, or a Motion choice in Settings → Appearance, and pages, panels, sheets and toasts appear in place instead of sliding. For operators, the push job now logs one line per message with the ids of the devices that got it, those that failed and the recipients skipped as active, never any content. API change: `messages` on `GET /api/v1/channels/:id` is now opt-in via `?include=messages`, so API clients that read it must add the parameter; the web app never read it, and bots never had it. Upgrading from v0.1.22 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0122--v0123).
@@ -22,10 +26,6 @@ The Slack import now brings over DMs and group DMs as well as channels: a DM lan
 - The push job now logs one info line per message, so the logs show who got a push without a look at the database: `WebPushJob: message <id> native delivered=[…] failed=[…] gone=[…] web delivered=[…] failed=[…] gone=[…] skipped_active=[…]`. It lists the ids of the iOS/Android devices and browser subscriptions that got the push, those that failed with the provider's HTTP status (`<id>:500`, or `<id>:error` when it couldn't be reached), and those deleted because APNs, FCM or the push service no longer knows them. `skipped_active` lists the ids of recipients left out because Parletto was open in the foreground. The line has ids only: never message content, tokens, endpoints or emails. No migration. (PCORE-711)
 - Opening a channel is quicker to place its "New messages" divider. `GET /api/v1/channels/:id` no longer includes the channel's latest page of `messages`, which the web app never read (it loads history from `GET /api/v1/channels/:id/messages`). On a channel of long messages the response went from about 260 ms and 245 KB to about 4 ms and under 1 KB in a local test. A script that reads `messages` from it can add `?include=messages` to get the same page as before. Bots are unchanged: their `GET /api/v1/channels/:id` never had messages. No migration. (PCORE-738)
 - `bin/upgrade-test all` now also rehearses upgrading from v0.1.22, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
-
-### Fixed
-
-- On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
 
 ## [0.1.22] - 2026-12-26
 
