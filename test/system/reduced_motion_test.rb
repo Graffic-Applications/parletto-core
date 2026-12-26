@@ -31,6 +31,8 @@ class ReducedMotionTest < ApplicationSystemTestCase
     assert_equal "0s", transition_duration("a[data-sidebar-row]")
 
     visit user_settings_about_path
+    # Save is disabled until something changes
+    fill_in "Title", with: "Calm engineer"
     click_button "Save Changes"
     assert_selector "[data-sonner-toast]", text: "Profile updated successfully"
     assert_equal "0s", transition_duration("[data-sonner-toast]")

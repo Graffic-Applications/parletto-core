@@ -124,6 +124,18 @@ export const UserSettingsForm: React.FC = () => {
   const emailChanged =
     !!user && email.trim().toLowerCase() !== (user.email || "").toLowerCase();
 
+  // Save stays disabled until a field differs from what's saved. A zone that
+  // was never saved (the browser's) counts as a change.
+  const changed =
+    !!user &&
+    (emailChanged ||
+      name.trim() !== (user.name || "") ||
+      description.trim() !== (user.description || "") ||
+      title.trim() !== (user.title || "") ||
+      pronouns.trim() !== (user.pronouns || "") ||
+      showLinkPreviews !== (user.show_link_previews !== false) ||
+      timeZone !== (user.time_zone || ""));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
@@ -464,11 +476,15 @@ export const UserSettingsForm: React.FC = () => {
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end pt-6 border-t border-gray-200">
+          {/* Actions: on a phone they stick to the bottom while the form is
+              on screen, so Save is reachable without scrolling past it */}
+          <div
+            data-testid="settings-save-bar"
+            className="sticky bottom-0 z-10 -mx-6 px-6 py-3 bg-white flex items-center justify-end border-t border-gray-200 md:static md:mx-0 md:px-0 md:pb-0 md:pt-6"
+          >
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !changed}
               className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Saving..." : "Save Changes"}
