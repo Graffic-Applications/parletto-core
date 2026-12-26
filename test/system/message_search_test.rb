@@ -136,6 +136,39 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     clear_phone_emulation
   end
 
+  # A result row reads like a message: the author's avatar, the searched
+  # words marked, and a file as a chip rather than ActionText's "[report.pdf]"
+  test "on a phone, a result shows the author's avatar, the searched words marked and its file as a chip" do
+    filter_fixture
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("q3"), filename: "report.pdf",
+      content_type: "application/pdf", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
+    file_message = Message.create!(user: @user, channel: @general,
+      content: %(<div>Here is the quarterly report</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+
+    find("main button[aria-label='Search']").click
+    find_field("Search (in:, from:)").send_keys("Report")
+
+    within("[data-search-overlay] [aria-label='Search results']") do
+      row = find("[data-search-option]", text: "Here is the quarterly report")
+      within(row) do
+        assert_selector "[data-testid='user-avatar']", text: "S", style: { width: "36px", height: "36px" }
+        assert_equal [ "report", "report" ], all("mark.search-highlight").map(&:text)
+        assert_selector "[data-testid='search-result-file']", text: "report.pdf", count: 1
+        assert_no_text "["
+        # The filter isn't marked
+        assert_no_selector "mark", text: "General"
+      end
+      row.click
+    end
+
+    assert_current_path organization_organization_channel_path(@organization, @general, message: file_message.id)
+  ensure
+    clear_phone_emulation
+  end
+
   test "on a phone, closing the search returns to the same place in the channel" do
     filter_fixture
     30.times { |i| Message.create!(user: @user, channel: @general, content: "<div>filler line #{i}</div>") }
