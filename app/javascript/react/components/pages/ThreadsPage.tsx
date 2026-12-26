@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { AtSign, Hash, Lock, MessagesSquare } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { threadsService, ThreadSummary } from "../../lib/services/threads";
@@ -9,6 +9,8 @@ import { useRestoredScroll } from "../../lib/hooks/useRestoredScroll";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { LoadingSpinner } from "../ui";
+import { PullToRefresh } from "../ui/PullToRefresh";
+import { refreshScreen } from "../layout/ForegroundRefresher";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 
@@ -48,6 +50,7 @@ export const ThreadsPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
   const organizationId = currentOrganization?.id;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const {
     data,
@@ -91,7 +94,11 @@ export const ThreadsPage: React.FC = () => {
         </div>
       </div>
 
-      <div ref={listRef} className="flex-1 overflow-y-auto bg-gray-50">
+      <PullToRefresh
+        scrollRef={listRef}
+        onRefresh={() => refreshScreen(queryClient, [["threads", organizationId]])}
+        className="flex-1 overflow-y-auto bg-gray-50"
+      >
         {isLoading ? (
           <LoadingSpinner text="Loading..." fullScreen />
         ) : isError ? (
@@ -192,7 +199,7 @@ export const ThreadsPage: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </PullToRefresh>
     </div>
   );
 };

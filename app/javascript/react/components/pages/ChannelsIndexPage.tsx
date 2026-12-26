@@ -7,6 +7,8 @@ import { useNotificationSubscription } from '../../contexts/NotificationsContext
 import { dashboardService, Dashboard, DashboardChannel } from '../../lib/services/dashboard';
 import { formatRelativeTime } from '../../lib/utils/dateFormatting';
 import { LoadingSpinner } from '../ui';
+import { PullToRefresh } from '../ui/PullToRefresh';
+import { refreshScreen } from '../layout/ForegroundRefresher';
 import BackButton from '../ui/BackButton';
 import { GetStartedCard } from './GetStartedCard';
 import { WelcomeMessageCard } from './WelcomeMessageCard';
@@ -105,7 +107,10 @@ export const ChannelsIndexPage: React.FC = () => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-gray-50">
+    <PullToRefresh
+      onRefresh={() => refreshScreen(queryClient, [queryKey])}
+      className="flex-1 overflow-y-auto bg-gray-50"
+    >
       <div className="max-w-5xl mx-auto p-6">
         <div className="flex items-center gap-2">
           {isHomePage && <BackButton onBack={() => navigate(base || '/')} />}
@@ -211,6 +216,6 @@ export const ChannelsIndexPage: React.FC = () => {
           </Widget>
         </div>
       </div>
-    </div>
+    </PullToRefresh>
   );
 };
