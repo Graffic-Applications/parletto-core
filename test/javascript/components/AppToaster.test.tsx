@@ -1,14 +1,17 @@
 /**
  * Toasts show at the top on a phone, where at the bottom they covered the
- * composer, and bottom right on wider screens.
+ * composer, and bottom right on wider screens. On a phone they start below
+ * the safe area: under the status bar or notch their buttons couldn't be
+ * tapped (PCORE-776).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { AppToaster } from "../../../app/javascript/react/components/layout/AppToaster";
 
-const mockToaster = jest.fn((_props: { position: string }) => null);
+type ToasterProps = { position: string; offset?: unknown; mobileOffset?: unknown };
+const mockToaster = jest.fn((_props: ToasterProps) => null);
 jest.mock("sonner", () => ({
-  Toaster: (props: { position: string }) => mockToaster(props),
+  Toaster: (props: ToasterProps) => mockToaster(props),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,17 +44,46 @@ describe("AppToaster", () => {
     window.matchMedia = originalMatchMedia;
   });
 
-  const position = () => mockToaster.mock.calls.at(-1)![0].position;
+  const props = () => mockToaster.mock.calls.at(-1)![0];
+  const position = () => props().position;
+  const safeTop = { top: "calc(env(safe-area-inset-top, 0px) + 16px)" };
 
   it("is bottom right on wider screens", () => {
     act(() => root.render(<AppToaster />));
     expect(position()).toBe("bottom-right");
+    expect(props().offset).toBeUndefined();
+    expect(props().mobileOffset).toBeUndefined();
   });
 
   it("is at the top on a phone", () => {
     phone = true;
     act(() => root.render(<AppToaster />));
     expect(position()).toBe("top-center");
+  });
+
+  it("starts below the status bar and notch on a phone", () => {
+    phone = true;
+    act(() => root.render(<AppToaster />));
+    // sonner reads mobileOffset under 600px wide and offset above it
+    expect(props().offset).toEqual(safeTop);
+    expect(props().mobileOffset).toEqual(safeTop);
+  });
+
+  it("hands the safe-area offset to sonner's CSS", async () => {
+    const { Toaster, toast } = jest.requireActual("sonner");
+    mockToaster.mockImplementation((p: ToasterProps) => <Toaster {...p} />);
+    phone = true;
+    act(() => root.render(<AppToaster />));
+    // sonner adds the toast on a timeout
+    await act(async () => {
+      toast("Parletto was updated");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const toaster = container.querySelector<HTMLElement>("[data-sonner-toaster]")!;
+    mockToaster.mockImplementation(() => null);
+    expect(toaster.dataset.yPosition).toBe("top");
+    expect(toaster.style.getPropertyValue("--mobile-offset-top")).toBe(safeTop.top);
+    expect(toaster.style.getPropertyValue("--offset-top")).toBe(safeTop.top);
   });
 
   it("moves when the viewport narrows", () => {

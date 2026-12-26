@@ -58,6 +58,24 @@ class ThreadRepliesApiTest < ActionDispatch::IntegrationTest
     assert_equal replies.first.id, response.parsed_body["oldest_id"]
   end
 
+  test "older_reply_count counts the replies before the page that aren't deleted" do
+    replies = send_replies(60)
+    replies[0].update_columns(deleted_at: Time.current)
+    replies[59].update_columns(deleted_at: Time.current)
+
+    thread
+    assert_equal 60 - LIMIT - 1, response.parsed_body["older_reply_count"]
+
+    thread(before_id: response.parsed_body["oldest_id"])
+    assert_not response.parsed_body["has_more"]
+    assert_equal 0, response.parsed_body["older_reply_count"]
+
+    thread(around: replies[30].id)
+    body = response.parsed_body
+    assert body["has_more"]
+    assert_equal replies.count { |r| r.id < body["oldest_id"] } - 1, body["older_reply_count"]
+  end
+
   test "a short thread is one page" do
     replies = send_replies(3)
 

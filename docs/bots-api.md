@@ -603,10 +603,12 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
   ],
   "has_more": false,
   "oldest_id": 43,
+  "older_reply_count": 0,
   "first_new_reply_id": 44
 }
 ```
 
+- `older_reply_count` is how many replies before `oldest_id` aren't deleted, `0` when `has_more` is `false`. Add the page's replies that aren't deleted to it for the thread's reply count. It isn't in an `after_id` answer.
 - `first_new_reply_id` is the oldest reply from someone else since the bot last [marked the thread read](#threads-you-are-in), in a thread it started or replied to; `null` without new replies, in a thread it never wrote in, and with `after_id`. Reading the thread doesn't mark it read. In the app, the thread panel puts a "New replies" line before this reply.
 - A thread whose first message is deleted, or a deleted reply's id, is a `404`. A deleted reply in a readable thread stays in its place with `"deleted": true` and empty `content`, as in the channel timeline.
 
